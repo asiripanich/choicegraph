@@ -6,12 +6,12 @@ play it.
 ![The last three releases in order. 0.2, 26 December 2026, match them to the world: calibration and
 estimation, a browser app, answers in plain sentences, a range for a forecast, checked against ActivitySim. 0.3, 27 December 2026,
 trust the numbers: a new city from open data, a household's day on a map, targets from your survey, how sure each number is, calibrate in the browser. 0.4, 28 December 2026, easier to
-try, safer to trust: a model in a browser tab, a map from your zone file, a whole region on Windows, silent faults repaired, Brisbane
-fitted again](../_static/whats-new.svg)
+try, safer to trust: a model in a browser tab, a map from your zone file, a whole region on Windows, silent faults repaired, blocks
+for each step](../_static/whats-new.svg)
 
 | Release | In one line |
 | --- | --- |
-| [**0.4**](0.4.md), 28 December 2026 | A map from the zone file that you have, a model that runs inside a browser tab, and repairs. |
+| [**0.4**](0.4.md), 28 December 2026 | A map from the zone file that you have, a model that runs inside a browser tab, blocks for each step, and repairs. |
 | [**0.3**](0.3.md), 27 December 2026 | A model of Brisbane from open data, a household's day on a map, and calibrations that say how far to trust them. |
 | [**0.2**](0.2.md), 26 December 2026 | Calibration, estimation, studies of uncertainty, a browser app, and `explain` in plain sentences. |
 | [**0.1**](0.1.md), 25 December 2026 | The first release: ActivitySim's models, faster and in less memory. |

@@ -7,7 +7,7 @@ With no budget the run is given the memory available when it starts, less a marg
 When it does not, it runs as many blocks at once as the cores (up to 8) and 85% of the budget allow, with at least
 100,000 households in each block (each block pays a fixed cost to load its share and start its kernels); with no
 such pick it runs one block at a time, in the fewest blocks that fit. The same rule holds for a budget asked for
-and for the default. It counts all three phases of a run in blocks, not only
+and for the default. It counts every phase of a run in blocks, not only
 the blocks: a project whose shared phase alone is over the budget is told so, because more blocks cannot help it.
 `--workers N` runs N blocks at once (`for_workers` picks the blocks for them) and `--blocks` overrides the count.
 
@@ -74,6 +74,9 @@ FIGURES = {
     # full region (real 5.67 and 6.20); its price array is capped by the chunk, so most of it is fixed
     "shared meeting": Figure(0.8, 1.9),  # one process; on several, each is `SHARED_PROCESS` at its share
     "shared inputs": Figure(0.55, 0.6),  # the shared phase that only loads the inputs and the zones' steps
+    # a step that runs together after tours are made (a mode choice of every tour of the region), hub included: 1.20 GB at
+    # 500,000 households, 4.40 at the full region. It loads every table, and works in chunks of rows
+    "together": Figure(0.6, 1.35),
     "block": BLOCK_FIGURE,  # a block: its process, and its households (8.89 GB at 1.44 million, real 8.90)
     # the combine phase without summaries: it stacks the blocks' final tables (3.09 at the full region; real 2.92, 3.05 on a Mac)
     "combine": Figure(0.5, 0.9),
@@ -166,6 +169,9 @@ class Pick:
     phases: dict[str, float] = field(default_factory=dict)  # estimated own memory of each phase at its peak, GB
     one_piece_gb: float = 0.0
     block_households: float = 0.0
+    own: dict[int, int] = field(
+        default_factory=dict
+    )  # for steps that ask for their own number of blocks: how many at once
     notes: list[str] = field(default_factory=list)
 
     @property
@@ -243,12 +249,15 @@ def pick(
             )
         return out
     assert plan is not None
+    parts = [part for where in ("before", "in", "after") for part in plan.parts(where)]
     shared_gb = _shared_gb(plan, households, plan.shared_processes(at_once or 1, blocks))
     combine_gb = FIGURES["combine with summaries" if plan.summaries else "combine"].gb(households)
     once = FIGURES["loop once-steps"].gb(households) if plan.loop is not None else None
     if blocks is None and whole <= budget_gb:
         return out
     user_blocks = blocks is not None
+    alike = [part for part in parts if part.together]
+    together_gb = max((_together_gb(households, part.processes(at_once or 1)) for part in alike), default=0.0)
 
     def shared_fits(n: int) -> bool:
         """Whether the shared phase, on the processes that n blocks at once give it, takes no more than the budget, or
@@ -264,9 +273,9 @@ def pick(
         else:
             most = max(1, households // MIN_BLOCK_HOUSEHOLDS)
             blocks = next((b for b in range(1, most + 1) if blocks_gb(households, b, 1) <= budget_gb), most)
-        if max(shared_gb, combine_gb, once or 0.0, blocks_gb(households, blocks, at_once or 1)) >= whole:
+        if max(shared_gb, together_gb, combine_gb, once or 0.0, blocks_gb(households, blocks, at_once or 1)) >= whole:
             out.notes.append(
-                "blocks would not lower the peak of this project (the shared phase or the combine phase is as large as one piece)"
+                "blocks would not lower the peak of this project (a phase that holds every household is as large as one piece)"
             )
             return out
     blocks = max(1, blocks)
@@ -286,7 +295,14 @@ def pick(
     shared_gb = _shared_gb(plan, households, plan.shared_processes(k, blocks))
     out.blocks, out.at_once = blocks, k
     out.block_households = households / blocks
-    out.phases = {"shared": shared_gb, "blocks": blocks_gb(households, blocks, k)}
+    room = max(budget_gb, blocks_gb(households, blocks, k))
+    for n in sorted({part.own for part in parts if part.own is not None}):
+        out.own[n] = next((j for j in range(min(k, n), 1, -1) if blocks_gb(households, n, j) <= room), 1)
+    of_blocks = max([blocks_gb(households, blocks, k), *(blocks_gb(households, n, j) for n, j in out.own.items())])
+    out.phases = {"shared": shared_gb, "blocks": of_blocks}
+    if alike:
+        together_gb = max(_together_gb(households, part.processes(k)) for part in alike)
+        out.phases["together"] = together_gb
     if once is not None:  # a loop: the process that runs its once-steps each pass, beside the blocks phase in time
         out.phases["loop once-steps"] = once
     out.phases["combine"] = combine_gb
@@ -294,6 +310,18 @@ def pick(
         out.notes.append(
             f"the shared phase alone takes about {shared_gb:.1f} GB ({'; '.join(plan.meeting()) or 'only the inputs'}), over the "
             "budget: more blocks cannot lower it"
+        )
+    if together_gb > budget_gb:
+        steps = ", ".join(str(s) for part in alike for s in part.steps)
+        out.notes.append(
+            f"the steps that run together take about {together_gb:.1f} GB ({steps}), over the budget: more blocks cannot "
+            "lower it"
+        )
+    if of_blocks > budget_gb >= blocks_gb(households, blocks, k):
+        few = min(out.own)
+        out.notes.append(
+            f"steps that ask for {few} blocks take about {blocks_gb(households, few, out.own[few]):.1f} GB, over the budget: "
+            "give them more blocks"
         )
     if combine_gb > budget_gb:
         reads = (
@@ -305,6 +333,12 @@ def pick(
             f"the combine phase alone takes about {combine_gb:.1f} GB ({reads}), over the budget: more blocks cannot lower it"
         )
     return out
+
+
+def _together_gb(households: float, processes: int) -> float:
+    """Steps that run together after tours are made, on one process, or on several with a share of the households each."""
+    each = FIGURES["together"].gb(households / processes)
+    return each if processes == 1 else HUB_GB + processes * each
 
 
 def cores_at_once() -> int:

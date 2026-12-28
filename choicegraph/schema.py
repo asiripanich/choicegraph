@@ -67,6 +67,11 @@ AS = {
     "maxProperties": 1,
     "description": "the column the choice is written to, or {column: alternative} for a yes/no flag",
 }
+BLOCKS = {
+    "type": "integer",
+    "minimum": 1,
+    "description": "how many blocks of households the step runs in, in a run in blocks (1: every household together)",
+}
 CHUNK_MB = {
     "type": ["number", "null"],
     "exclusiveMinimum": 0,
@@ -425,6 +430,7 @@ MODEL_STEP = obj(
         "model": described(STR, "the spec file"),
         "kind": STR,
         "chunk_mb": CHUNK_MB,
+        "blocks": BLOCKS,
         "as": AS,
         "link": STR,
         "then": STR,
@@ -433,7 +439,12 @@ MODEL_STEP = obj(
     ("model",),
 )
 PYTHON_STEP = obj(
-    {"python": described(STR, "module.function in the package folder"), "skims": NAMES, **_STEP_COMMON},
+    {
+        "python": described(STR, "module.function in the package folder"),
+        "skims": NAMES,
+        "blocks": BLOCKS,
+        **_STEP_COMMON,
+    },
     ("python",),
 )
 USE_STEP = obj(
@@ -444,6 +455,7 @@ USE_STEP = obj(
         "description": STR,
         "with": ANY_MAP,
         "chunk_mb": CHUNK_MB,
+        "blocks": BLOCKS,
     },
     ("use",),
 )
@@ -494,6 +506,7 @@ STEP_SETTINGS = {
     "writes": NAMES,
     "skims": NAMES,
     "chunk_mb": CHUNK_MB,
+    "blocks": BLOCKS,
     "description": described(STR, "what the step is for, which the graph shows"),
     "spec": described(STR, "another model's spec file, beside this one, that this step runs"),
     "with": described(ANY_MAP, "the options of the step or of its kind"),

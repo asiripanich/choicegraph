@@ -179,7 +179,9 @@ function Changes({ panel, rows, columns, base, open, each }) {
   const [width, setWidth] = useState(Infinity);
   useLayoutEffect(() => {
     if (!open) return;
-    const seen = new ResizeObserver(() => setWidth(body.current ? body.current.clientWidth : Infinity));
+    // in the next frame: a chart drawn anew here can change the width again, which browsers report as an error. A page behind the list of
+    // a phone (Fold) has no width, and keeps its charts
+    const seen = new ResizeObserver(() => requestAnimationFrame(() => { if (body.current && body.current.clientWidth) setWidth(body.current.clientWidth); }));
     setWidth(body.current.clientWidth);
     seen.observe(body.current);
     return () => seen.disconnect();

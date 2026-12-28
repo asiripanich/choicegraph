@@ -232,6 +232,7 @@ stops at a key that it doesn't know.
 | `like:` | the same | start from the `with:` of another step of the package |
 | `spec:` | an extension's model | another model's file, when this one shares its spec |
 | `as:`, `link:`, `then:`, `chunk_mb:` | a model step | what happens to the choice (below) |
+| `blocks:` | any | the blocks of households it runs in, in a run in blocks; `1` is every household together ([blocks for one step](workers-memory-chunks.md#blocks-for-one-step-blocks)) |
 | `description:` | any | what the step is for, which `choicegraph graph` shows |
 
 After a model step has made and logged its choices, it can:

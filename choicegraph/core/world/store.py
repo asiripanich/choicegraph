@@ -40,8 +40,9 @@ from ...narrow import WEIGHT, is_mixed, label_type, mixed_type, narrow, narrowab
 from ...rng import RandomStreams
 from ..packages.decl import HOUSEHOLDS, Declarations, EntityDecl
 from ..packages.depends import ALL, Names, stored
-from ..tables.stack import is_empty, mixes, sort_of
+from ..tables.stack import is_empty, mixes, sort_of, stack_scan
 from .catalog import SkimCatalog, SkimSource
+from .share import overlap, share_keys
 from .snapshot import Snapshot
 
 # A key made from a parent: parent * KEY_BASE + maker * KEY_ROWS + ordinal (child_keys)
@@ -196,6 +197,13 @@ def _wider(old: pl.Series, new: pl.Series) -> pl.DataType | type[pl.DataType]:
     return pl.concat(both, how="vertical_relaxed")["x"].dtype
 
 
+def _among(file: Path, key: str, keys: np.ndarray) -> pl.Expr:
+    """Which rows of a saved table have one of these keys of its own."""
+    if len(keys) == pl.scan_parquet(file).select(pl.len()).collect().item():
+        return pl.lit(True)
+    return pl.col(key).is_in(pl.Series(keys).implode())
+
+
 def _asked_for(only: dict[str, set[str] | None], kind: str, name: str) -> bool:
     """Whether a load of `only` these tables and columns reads the file of a table, or of a link to many rows."""
     if kind == "entity":
@@ -235,7 +243,8 @@ class World:
         self._wanted: frozenset[tuple[str, str]] | None = None  # None: keep every derived column
         self.sample_rates: dict[str, float] = {}  # table -> the share of its input rows that sample kept
         self._slice: tuple[int, int] | None = None  # (block, blocks): this world holds one share of the households
-        self._share: dict[str, np.ndarray] | None = None  # table -> keys of its rows in that share, when loaded as one
+        # when loaded as one: of each save it is loaded from, table -> the keys of its rows in that share
+        self._shares: list[dict[str, np.ndarray]] = []
 
     # ---------------------------------------------------------------- skims
     def use_skims(self, skims: Skims, zones: str = "zones") -> None:
@@ -750,42 +759,51 @@ class World:
         links: bool = True,
     ) -> "World":
         """A saved world. slice=(rank, blocks): only that block's households and what belongs to them, and in the first
-        block what belongs to no household; the other tables whole. saves: the folders of the worlds the blocks divide
-        between them, when there are several (core.world.share). households: only the households with these keys and what
+        block what belongs to no household; the other tables whole. saves: the folders of the worlds that hold a share of
+        the households each, when there are several, to read in place of `folder`: those that hold some of the block's
+        (core.world.share), and without a slice every one. households: only the households with these keys and what
         belongs to them (to look at one: core.diary). only: the tables
         to read, each with the columns wanted besides its key and links to one row (None: every column); the other tables
         are left out, as are the other columns of a table (what a step that writes a file reads). A link to many rows is
         read when it is among the columns wanted (`depends.stored` names it for a column that counts over it). links: False
         leaves out the links to one row that are not among them either."""
-        folder = Path(folder)
         world = cls(decl, skims, streams=streams)
-        keep: dict[str, np.ndarray] = {}
-        if slice is not None or households is not None:
-            from .share import share_keys
-
-            world._slice = slice
-            if slice is not None:
-                keep = share_keys(folder, decl, world._in_slice, slice, saves)
-            else:  # as a block that is not the first, which has the rows of no household too
-                keep = share_keys(folder, decl, lambda keys, _: np.isin(keys, list(households or ())), (1, 2))
-            world._share = keep
+        world._slice, share = slice, slice or (0, 1)
+        folders = [Path(saves[k]) for k in overlap(*share, len(saves))] if saves else [Path(folder)]
+        if households is not None:  # as a block that is not the first, which has the rows of no household too
+            wanted = list(households)
+            world._shares = [share_keys(folders[0], decl, lambda keys, _: np.isin(keys, wanted), (1, 2))]
+        elif slice is not None or len(folders) > 1:
+            world._shares = [share_keys(f, decl, world._in_slice, share, [Path(s) for s in saves]) for f in folders]
+        keep = world._shares or [{}]
+        divided = set().union(*keep)
         for kind, tables in (("entity", world._rows), ("link", world._links), ("measure", world._measures)):
-            for path in sorted((folder / kind).glob("*.parquet")):
-                name = path.stem
+            for name in sorted({path.stem for f in folders for path in (f / kind).glob("*.parquet")}):
                 if only is not None and not _asked_for(only, kind, name):
                     continue
-                lazy = pl.scan_parquet(path)
-                if kind == "entity" and name in keep:
-                    lazy = lazy.filter(pl.col(decl.entities[name].key).is_in(pl.Series(keep[name]).implode()))
-                elif kind == "link" and name in decl.links and decl.links[name].source in keep:
-                    lazy = lazy.filter(pl.col("source").is_in(pl.Series(keep[decl.links[name].source]).implode()))
+                # a block that made no joint tour has no such table
+                files = [(path, k) for f, k in zip(folders, keep) if (path := f / kind / f"{name}.parquet").exists()]
+                if kind == "entity" and name in divided:
+                    key = decl.entities[name].key
+                    lazy = stack_scan(
+                        [path for path, _ in files], name, rows=[_among(p, key, k[name]) for p, k in files]
+                    )
+                elif kind == "link" and name in decl.links and (source := decl.links[name].source) in divided:
+                    of = [
+                        pl.col("source").is_in(pl.Series(k.get(source, []), dtype=pl.Int64).implode()) for _, k in files
+                    ]
+                    lazy = stack_scan([path for path, _ in files], name, rows=of)
+                else:  # every save has the whole of it
+                    lazy = pl.scan_parquet(files[0][0])
                 if only is not None and kind == "entity" and only[name] is not None:
                     have = lazy.collect_schema().names()
-                    wanted = {decl.entities[name].key, WEIGHT, *only[name]}  # type: ignore[misc]
-                    wanted |= {link.name for link in decl.one_links(name)} if links else set()
-                    lazy = lazy.select([c for c in have if c in wanted])
+                    asked = {decl.entities[name].key, WEIGHT, *only[name]}  # type: ignore[misc]
+                    asked |= {link.name for link in decl.one_links(name)} if links else set()
+                    lazy = lazy.select([c for c in have if c in asked])
                 tables[name] = lazy.collect()
-        world._max_key = {k: int(v) for k, v in json.loads((folder / "keys.json").read_bytes()).items()}
+        for f in folders:
+            for name, last in json.loads((f / "keys.json").read_bytes()).items():
+                world._max_key[name] = max(world._max_key.get(name, 0), int(last))
         return world
 
     def _borrow(self, other: "World") -> None:

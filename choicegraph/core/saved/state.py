@@ -32,7 +32,7 @@ from __future__ import annotations
 import contextlib
 import shutil
 import warnings
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -48,7 +48,7 @@ from ...timetable import Timetable
 from ..choices.rounds import Chain
 from ..packages.decl import Declarations
 from ..tables.matrices import OdMatrices
-from ..tables.stack import is_empty, link_file, mixes, sort_of, stack_files
+from ..tables.stack import is_empty, link_file, mixes, sort_of, stack_files, stack_scan
 from ..world.layout import Layout
 from . import resume, runs
 
@@ -216,36 +216,92 @@ class Held:
 
     def read(
         self,
-        state: Path,
-        saved: dict,
-        keep: dict[str, np.ndarray],
+        saves: Sequence[tuple[Path, dict]],
+        keep: Sequence[dict[str, np.ndarray]] = (),
         only: dict[str, set[str] | None] | None = None,
     ) -> None:
-        """Take in the files write() made, with what it returned. keep: the keys of the rows wanted, by table; every row
-        of a table not in it. only: the tables wanted, and the columns of each besides its key (None: every column)."""
-        for entity in saved["extra"]:
-            if only is not None and entity not in only:
-                continue
-            frame = pl.read_parquet(state / "extra" / f"{entity}.parquet")
+        """Take in the files write() made: of a saved run, or of the parts of one in blocks that this project holds, each
+        its state folder with what write() returned. keep: for each of them the keys of the rows wanted, by table; every row
+        of a table not in it. only: the tables wanted, and the columns of each besides its key (None: every column).
+        A step may return early in a block where it has nothing to do, so a table of columns, a timetable or a chain is put
+        together from the parts that have it, and one of a table that no part divides is the first's."""
+        keep = keep or [{} for _ in saves]
+        divided = frozenset().union(*keep)
+        found: dict[str, list[tuple[Path, pl.Expr]]] = {}
+        for (state, saved), keys in zip(saves, keep):
+            for entity in saved["extra"]:
+                if only is not None and entity not in only:
+                    continue
+                file, mine = state / "extra" / f"{entity}.parquet", pl.lit(True)
+                if entity in divided:
+                    mine = pl.col(self._key(entity)).is_in(pl.Series(keys.get(entity, []), dtype=pl.Int64).implode())
+                elif entity in found:
+                    continue
+                found.setdefault(entity, []).append((file, mine))
+        for entity, files in found.items():
+            scan = stack_scan([file for file, _ in files], entity, fill=True, rows=[mine for _, mine in files])
             wanted = None if only is None else only[entity]
             if wanted is not None:
-                frame = frame.select([c for c in frame.columns if c == self._key(entity) or c in wanted])
-            self._frames[entity] = self._rows(entity, frame, pl.Series(keep[entity]) if entity in keep else None)
-        if saved["timetables"]:
-            with np.load(state / "timetables.npz") as z:
-                for n, (owner, alternatives) in enumerate(saved["timetables"]):
-                    got = {name: z[f"arr_{n * len(_TIMETABLE_ARRAYS) + k}"] for k, name in enumerate(_TIMETABLE_ARRAYS)}
-                    if owner in keep:  # the windows of these owners
-                        mine = np.isin(got["owners"], keep[owner])
-                        got["owners"], got["windows"] = got["owners"][mine], got["windows"][mine]
-                    self.timetables[owner, alternatives] = Timetable(**got)
-        for n, (choosers, previous_by, alternatives) in enumerate(saved["chains"]):
-            df = pl.read_parquet(state / "chains" / f"{n}.parquet")
-            if "chooser" not in df.columns:  # choicegraph 0.2.0 saved it; only a run in blocks reads who chose
-                df = df.with_columns(chooser=pl.lit(-1, pl.Int64))
-            if choosers in keep:  # those that these rows began: a chain's own key is of whatever previous_by names
-                df = df.filter(pl.col("chooser").is_in(pl.Series(keep[choosers]).implode()))
-            self.chains[choosers, previous_by, alternatives] = Chain(*(df[c].to_numpy() for c in df.columns))
+                scan = scan.select([c for c in scan.collect_schema().names() if c == self._key(entity) or c in wanted])
+            self._frames[entity] = scan.collect()
+        parts = [_windows_and_chains(state, saved, keys) for (state, saved), keys in zip(saves, keep)]
+        self.timetables, self.chains = _joined(parts, divided)
+
+
+Kept = tuple[dict[tuple[str, str], Timetable], dict[tuple[str, str | None, str], Chain]]
+
+
+def _windows_and_chains(state: Path, saved: dict, keep: dict[str, np.ndarray]) -> Kept:
+    """The timetables and the chains that one save holds, of these owners and choosers."""
+    timetables: dict[tuple[str, str], Timetable] = {}
+    chains: dict[tuple[str, str | None, str], Chain] = {}
+    if saved["timetables"]:
+        with np.load(state / "timetables.npz") as z:
+            for n, (owner, alternatives) in enumerate(saved["timetables"]):
+                got = {name: z[f"arr_{n * len(_TIMETABLE_ARRAYS) + k}"] for k, name in enumerate(_TIMETABLE_ARRAYS)}
+                if owner in keep:  # the windows of these owners
+                    mine = np.isin(got["owners"], keep[owner])
+                    got["owners"], got["windows"] = got["owners"][mine], got["windows"][mine]
+                timetables[owner, alternatives] = Timetable(**got)
+    for n, (choosers, previous_by, alternatives) in enumerate(saved["chains"]):
+        df = pl.read_parquet(state / "chains" / f"{n}.parquet")
+        if "chooser" not in df.columns:  # choicegraph 0.2.0 saved it; only a run in blocks reads who chose
+            df = df.with_columns(chooser=pl.lit(-1, pl.Int64))
+        if choosers in keep:  # those that these rows began: a chain's own key is of whatever previous_by names
+            df = df.filter(pl.col("chooser").is_in(pl.Series(keep[choosers]).implode()))
+        chains[choosers, previous_by, alternatives] = Chain(*(df[c].to_numpy() for c in df.columns))
+    return timetables, chains
+
+
+def _joined(parts: Sequence[Kept], divided: Collection[str]) -> Kept:
+    """The timetables and chains of several parts of a run as one. divided: the tables whose rows the parts share out;
+    those of another table are the same in every part."""
+    if len(parts) == 1:
+        return parts[0]
+    timetables: dict[tuple[str, str], list[Timetable]] = {}
+    chains: dict[tuple[str, str | None, str], list[Chain]] = {}
+    for held, begun in parts:
+        for key, tt in held.items():
+            timetables.setdefault(key, []).append(tt)
+        for chained, last in begun.items():
+            chains.setdefault(chained, []).append(last)
+    out: Kept = ({}, {})
+    for key, windows in timetables.items():
+        windows = windows if key[0] in divided else windows[:1]
+        out[0][key] = replace(
+            windows[0],
+            owners=np.concatenate([tt.owners for tt in windows]),
+            windows=np.concatenate([tt.windows for tt in windows]),
+        )
+    for chained, lasts in chains.items():
+        # an empty one says nothing of the type of the keys
+        lasts = [c for c in (lasts if chained[0] in divided else lasts[:1]) if len(c)]
+        out[1][chained] = Chain()
+        if lasts:
+            out[1][chained].update(
+                *(np.concatenate([getattr(c, part) for c in lasts]) for part in ("keys", "positions", "choosers"))
+            )
+    return out
 
 
 def _clash(df: pl.DataFrame, others: pl.DataFrame) -> str:
@@ -317,47 +373,30 @@ def _drop_ours(still_there: Callable[[], None], folder: Path) -> None:
         drop(folder)
 
 
+def views(metas: Iterable[dict]) -> list[dict]:
+    """The columns `as:` made (`Held.chosen`), as the run.json of the parts of a run list them: one with no chooser of a
+    model has no column of it."""
+    out: dict[tuple[str, str], dict] = {}
+    for view in (v for meta in metas for v in meta["views"]):
+        out.setdefault((view["entity"], view["column"]), view)
+    return list(out.values())
+
+
 def merge(saves: list[Path], states: list[dict], out: Path, partitioned: frozenset[str]) -> dict:
     """Put the state files of a run in blocks together under out/state, and return what run.json says of them. saves,
     states: the folder of each block's save and what its run.json says; partitioned: the tables whose rows the blocks
-    share out (every block holds the others whole). A step may return early in a block where it has nothing to do, so a
-    table of columns, a timetable or a chain is put together from the blocks that have it."""
+    share out (every block holds the others whole)."""
     whole = Held(Declarations())
     extra: dict[str, list[Path]] = {}
-    timetables: dict[tuple[str, str], list[Timetable]] = {}
-    chains: dict[tuple[str, str | None, str], list[Chain]] = {}
     for folder, saved in zip(saves, states):
         for entity in saved["extra"]:
             extra.setdefault(entity, []).append(folder / "state" / "extra" / f"{entity}.parquet")
-        block = Held(Declarations())
-        block.read(folder / "state", saved, {}, only={})  # the tables of columns are stacked as files, not held
-        for key, tt in block.timetables.items():
-            timetables.setdefault(key, []).append(tt)
-        for chained, last in block.chains.items():
-            chains.setdefault(chained, []).append(last)
-
-    def rows(table: str, found: list) -> list:
-        return found if table in partitioned else found[:1]
-
-    for key, windows in timetables.items():
-        windows = rows(key[0], windows)
-        whole.timetables[key] = replace(
-            windows[0],
-            owners=np.concatenate([tt.owners for tt in windows]),
-            windows=np.concatenate([tt.windows for tt in windows]),
-        )
-    for chained, lasts in chains.items():
-        lasts = [c for c in rows(chained[0], lasts) if len(c)]  # an empty one says nothing of the type of the keys
-        if not lasts:
-            whole.chains[chained] = Chain()
-            continue
-        whole.chains[chained] = Chain()
-        whole.chains[chained].update(
-            *(np.concatenate([getattr(c, part) for c in lasts]) for part in ("keys", "positions", "choosers"))
-        )
+    parts = [_windows_and_chains(folder / "state", saved, {}) for folder, saved in zip(saves, states)]
+    whole.timetables, whole.chains = _joined(parts, partitioned)
     named = whole.write(out / "state")
-    for entity, files in extra.items():
-        stack_files(rows(entity, files), out / "state" / "extra" / f"{entity}.parquet", fill=True)
+    for entity, files in extra.items():  # stacked as files, not held
+        files = files if entity in partitioned else files[:1]
+        stack_files(files, out / "state" / "extra" / f"{entity}.parquet", fill=True)
     versions = rebase(states[0]["skim_versions"], saves[0], out)  # every block has the same
     return {**states[0], **named, "extra": list(extra), "skim_versions": versions}
 
@@ -389,16 +428,18 @@ def read(
     project: Project,
     folder: Path,
     saved: dict,
-    keep: dict[str, np.ndarray] | None = None,
+    keep: Sequence[dict[str, np.ndarray]] = (),
     only: dict[str, set[str] | None] | None = None,
     versions: list[dict] | None = None,
+    saves: Sequence[tuple[Path, dict]] = (),
 ) -> None:
     """Put the state that run.json and the files beside it hold back into a loaded project.
-    keep: the keys of the rows a block of households holds, by table (core.world.share): the state of other
-    rows is left out.
+    saves: the folders the project was loaded from, each with the state of its run.json, when there are several, this one
+    first (World.load). keep: of each, the keys of the rows a block of households holds, by table (core.world.share): the
+    state of other rows is left out.
     versions: the skim versions to lay over the skims, every one of which has to be there, instead of the ones the save
     lists, of which those that are gone are a warning (a run in blocks keeps its own list, which moves on after a save)."""
-    project._held.read(folder / "state", saved, keep or {}, only)
+    project._held.read([(at / "state", said) for at, said in saves or [(folder, saved)]], keep, only)
     for name in saved.get("matrices", ()):
         project._matrices[name] = OdMatrices.load(folder / "state" / "matrices" / f"{name}.npz")
     if not project._team.alone and saved["skims"] not in (None, now := project.world.skim_catalog.digest()):

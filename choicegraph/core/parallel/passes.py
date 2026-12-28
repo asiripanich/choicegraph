@@ -6,7 +6,8 @@
                                    from the prices of the pass before. Saved. (None: the loop has no such step.)
                       blocks       B blocks, K at a time, each with its share of what the shared phase saved: the rest of
                                    the loop's household steps. Each block saves its own files and its share of the
-                                   trips the loop adds up.
+                                   trips the loop adds up. Where a step among them needs every household, that step
+                                   runs together between blocks (core.parallel.block_plan.Part).
                       once a pass  a process with no household table: adds up the blocks' shares, averages them
                                    over the passes (MSA), and runs the steps that need the whole region (the road
                                    assignment), which writes a new skim version.
@@ -27,22 +28,20 @@ from __future__ import annotations
 
 import shutil
 import time
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import polars as pl
 
 from ..packages.phases import BLOCKS, ONCE, SHARED
-from ..reporting.board import Board
 from ..reporting.colour import mark
 from ..reporting.progress import SCHEMA
 from ..saved.resume import Made
 from ..steps.loop import LoopState
 from ..tables.matrices import OdMatrices
-from .hub import Hub, Outcome
+from .hub import Hub, Outcome, Ran, Start
 from .merge import read_shadow_rounds, read_skipped, read_steps
-from .phase_work import Block, OncePass, SharedPass, shared
-from .processes import Job
+from .phase_work import OncePass, SharedPass, shared
 
 
 @dataclass
@@ -70,20 +69,31 @@ class _Pass:
     state: LoopState  # with the loop's matrices averaged over the passes so far
     summed: frozenset[str]  # those that a step of the shared phase adds up
     shared: list[Path]  # the saves of its shared phase; none when the loop has no such step
-    saves: list[Path]  # of its last phase that holds households
+    before: list[
+        list[Path]
+    ]  # the saves of the phases before its parts: that of the steps before the loop, and the shared one's
+    ran: list[Ran]  # its parts
     rows: int  # choice rows
 
+    @property
+    def saves(self) -> list[Path]:
+        """Those of its last phase that holds households."""
+        return self.ran[-1].saves if self.ran else self.before[-1]
 
-def run_passes(job: Job, board: Board) -> Outcome:
+
+AFTER = "after the last pass, "
+
+
+def run_passes(hub: Hub) -> Outcome:
     """Run the plan's loop pass by pass, then what is left of the run (core.parallel.blocks.run calls this when the
     plan has a loop that runs in blocks)."""
-    plan, lp = job.plan, job.plan.loop
+    plan, lp, board = hub.job.plan, hub.job.plan.loop, hub.board
     assert lp is not None
-    hub, looped = Hub(replace(job, folder=job.folder.resolve()), board), Looped()
+    looped = Looped()
     first, start = hub.run(shared, "before the loop", len(plan.steps_in(SHARED, "before")), note=", together")
     board.say(f"{mark('good', 'before the loop done')} in {hub.seconds} s ({len(first.steps)} steps)")
     looped.take(start)
-    last, done, k = _Pass(LoopState(lp), frozenset(), [], start, 0), False, 0
+    last, done, k = _Pass(LoopState(lp), frozenset(), [], [start], [], 0), False, 0
     while k < lp.max_iterations and not done:
         k += 1
         board.loop_pass(f"pass {k}")
@@ -100,35 +110,29 @@ def run_passes(job: Job, board: Board) -> Outcome:
         board.say(", ".join([f"{ended} in {round(time.perf_counter() - began, 1)} s", *said]))
         board.loop_pass(f"pass {k}", ", ".join(said))
     looped.averages = last.state.averages()
-    rows, saves = first.rows + last.rows, last.saves
-    if tail := plan.steps_in(BLOCKS, "after"):  # in blocks again, from the last pass's saves
-        earlier = tuple(s for s in (start, last.shared) if s and s is not saves)
-        block = Block(saves, keep_log=bool(plan.steps_in(BLOCKS, "in")), earlier=earlier)
-        after, saves = hub.blocks(
-            block, "after the last pass, blocks", len(tail), place="after the loop, ", within="tail"
-        )
-        rows += after.rows
-        looped.take(saves)
-    hub.combine(start + last.shared, saves, looped)
-    return hub.outcome(rows, passes=k)
+    # blocks again, from the last pass's saves
+    after = hub.parts(plan.parts("after"), [*last.before, *(r.saves for r in last.ran)], name=AFTER, within="tail")
+    for ran in after:
+        looped.take(ran.saves)
+    hub.combine(last.before, [*last.ran, *after], looped)
+    return hub.outcome(first.rows + last.rows + sum(r.done.rows for r in after), passes=k)
 
 
 def _run_pass(hub: Hub, k: int, start: list[Path], last: _Pass, looped: Looped) -> _Pass:
     """Pass k of the loop. start: the save of the steps before the loop. last: the pass before."""
     plan, lp = hub.job.plan, hub.job.plan.loop
     assert lp is not None
-    meeting, inside, once = (plan.steps_in(phase, "in") for phase in (SHARED, BLOCKS, ONCE))
+    meeting, once = (plan.steps_in(phase, "in") for phase in (SHARED, ONCE))
     name, within = f"pass {k}", f"passes/{k}"
     state, rows = LoopState(lp, k), 0
     of_shared: list[Path] = []
-    measures = last.saves[0] if k > 1 else None  # every process holds the whole of them
+    left = last.saves[0] if k > 1 else None  # every process holds the whole of its prices and measures
     if meeting:
         state.msa = {n: last.state.msa[n] for n in last.summed}
         if hub.shared_procs == 1:  # a step on one of several may not read it (StepContext.kept)
             state.kept = last.state.kept
-        prices = last.shared[0] if last.shared else None  # every process works out the same prices
         done, of_shared = hub.run(
-            SharedPass(start[0], lp.first + len(meeting), prices, measures),
+            SharedPass(start[0], lp.first + len(meeting), left),
             f"{name}, shared",
             len(meeting),
             place=f"{name}, shared phase",
@@ -140,24 +144,29 @@ def _run_pass(hub: Hub, k: int, start: list[Path], last: _Pass, looped: Looped) 
         assert done.carried.loop is not None
         state, rows = done.carried.loop, done.rows
         looped.take(of_shared)
-    summed, saves = frozenset(state.msa), of_shared or start
-    if inside:
-        block = Block(
-            saves,
-            stop=min([s.position for s in once], default=lp.last + 1),  # the steps for the whole region wait
-            # The combine phase adds up the sums of the last blocks to run. With steps after the loop, those are not
-            # these, and a summary may read a column those steps make.
-            sums=not plan.steps_in(BLOCKS, "after"),
-            measures=None if of_shared else measures,
-        )
-        in_block = LoopState(lp, k, block=True)
-        done, saves = hub.blocks(block, f"{name}, blocks", len(inside), place=f"{name}, ", within=within, loop=in_block)
-        rows += done.rows
-        looped.take(saves)
+    summed = frozenset(state.msa)
+    before = [start, of_shared] if of_shared else [start]
+    ran = hub.parts(
+        plan.parts("in"),
+        before,
+        name=f"{name}, ",
+        within=within,
+        state=state,
+        start=Start(None if of_shared else left, last.state.kept),
+        # The combine phase adds up the sums of the last blocks to run. With steps after the loop, those are not
+        # these, and a summary may read a column those steps make.
+        sums=not plan.parts("after"),
+    )
+    for part in ran:
+        looped.take(part.saves)
+        state = part.state or state
+        rows += part.done.rows
     state.msa = {**last.state.msa, **state.msa}
     state.kept = {**last.state.kept, **state.kept}
-    done, _ = hub.run(OncePass(saves), f"{name}, once", len(once), loop=state, kind="loop once-steps")
+    summing = tuple(r.saves for r in ran for s in r.part.steps if s.phase == BLOCKS)
+    saves = ran[-1].saves if ran else before[-1]
+    done, _ = hub.run(OncePass(saves, summing), f"{name}, once", len(once), loop=state, kind="loop once-steps")
     assert done.carried.loop is not None
     looped.made = done.made
     looped.steps.append(pl.DataFrame(done.steps, schema=SCHEMA))
-    return _Pass(done.carried.loop, summed, of_shared, saves, rows)
+    return _Pass(done.carried.loop, summed, of_shared, before, ran, rows)

@@ -77,6 +77,7 @@ def build(docs: Path, root: Path) -> None:
         "model-step",
         "code-map",
         "workers-blocks",
+        "blocks-per-step",
         "quickstart-steps",
         "dev-workflow",
         "ci-checks",
