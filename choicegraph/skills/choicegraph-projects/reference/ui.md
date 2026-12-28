@@ -25,7 +25,7 @@ In a folder without a project, it opens on [a page that opens or makes one](ui-s
 |---|---|
 | **Project** | [the settings that hold for every run](ui-project.md): your data files, the constants, how it runs, what a run keeps, this computer, and the files themselves |
 | **Models** | [read](#reading-a-model) and [change](#editing-a-model) a model, its [settings and the run order](#settings-and-run-order) |
-| **Scenarios** | [every scenario side by side](https://cg.amarin.dev/stable/ui-scenarios.html): what each one changes, in a sheet that you type in, and your [studies](ui-studies.md) beside them |
+| **Scenarios** | [every scenario side by side](https://cg.amarin.dev/stable/ui-scenarios.html): what each changes, in a sheet that you type in, your [studies](ui-studies.md), and [finding a value](find-a-value.md) |
 | **Run** | the whole model as [a graph](ui-run.md#the-graph): [start runs or a calibration](ui-run.md), [fit a model to a survey](ui-estimate.md), and see the time of each step on it |
 | **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), [summaries of your own](ui-summaries.md), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
 | **Explain** | [the day of one household](ui-results.md#explain), and [a whole model](ui-whole-model.md): why people chose what they did |

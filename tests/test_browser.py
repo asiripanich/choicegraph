@@ -2026,6 +2026,42 @@ def test_a_scenario_is_copied_renamed_and_deleted_from_its_menu(app, page, city)
     assert [p.name for p in folder.iterdir()] == ["short_walks.yaml"]
 
 
+def test_a_value_is_found_and_kept_as_a_scenario(app, page, city):
+    """How far may people walk at most, so that 40% fewer do? The runs are the model's own."""
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="Find a value").click()
+    page.get_by_label("Change", exact=True).fill("walk_limit")
+    page.get_by_label("The lowest value").fill("1")
+    page.get_by_label("The highest value").fill("9")
+    page.get_by_label("Until", exact=True).select_option("tour_mode")
+    page.locator(".fnd-chip", has_text=re.compile("^Walk$")).click()
+    page.get_by_label("Is", exact=True).fill("less")
+    sees(page, "less", ".fit.bad")
+    assert page.get_by_role("button", name="Start the search").is_disabled()
+    page.get_by_label("Is", exact=True).fill("-40%")
+    page.get_by_role("button", name="How near, and how many runs").click()
+    page.get_by_label("Near enough").fill("15%")
+    sees(
+        page,
+        "choicegraph find constants/walk_limit --between 1 9 --until 'tour_mode[walk]' --is -40% --within 15%",
+        ".r-cmd",
+    )
+    page.get_by_role("button", name="Start the search").click()
+    page.get_by_role("button", name="Keep it as a scenario").click(timeout=120_000)
+    page.get_by_label("Name of the scenario").fill("fewer_walks")
+    page.get_by_role("button", name="Keep it", exact=True).click()
+    sees(page, "Kept as fewer_walks")
+    found = float(page.locator(".fnd-answer strong").inner_text())
+    assert yaml.safe_load((city / "scenarios/fewer_walks.yaml").read_text(encoding="utf-8"))["constants"] == {
+        "walk_limit": found
+    }
+    assert page.locator(".fnd-curve .pt").count() == page.locator(".fnd-runs tbody tr").count() >= 4
+    page.get_by_role("button", name="See it in the sheet").click()
+    sees(page, "From the search find-walk_limit")
+    page.locator(".scn-from").get_by_role("button", name="See it").click()
+    page.locator(".fnd-answer").wait_for()
+
+
 def test_a_scenario_that_starts_from_another_has_its_numbers_in_grey(app, page, city):
     file = city / "scenarios/shorter.yaml"
     go(page, app, "scenarios")

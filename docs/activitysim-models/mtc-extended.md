@@ -110,6 +110,11 @@ what the model does, not as a forecast.
 26 of the 28 models compared choose the same as ActivitySim 1.6.0; `stop_frequency` and `trip_mode_choice` differ by faults of
 ActivitySim. The disaggregate accessibilities were not compared. [Checking an import](../import-check.md) has the counts.
 
+## With 100,000 households
+
+```{include} ../_generated/showcase/asim-model-mtc-extended-larger.md
+```
+
 ## What it is not
 
 - **Not a picture of San Francisco.** It has 5,000 households and 25 zones cut out of the region, and most of the households drawn

@@ -124,9 +124,8 @@ Write `PACKAGE.STEP` when two packages have a step of that name. `lint` says to 
   there keeps the results only (`outputs/`, and shadow prices), which saves most of the disk, but that run can't be explained,
   resumed or loaded again, and no scenario's loop can start from its road times: keep the base run whole. `margin: true`
   (default false) fills the choice log's `margin` column: how far ahead of the runner-up each choice came, with `method: eet`.
-- **Named numbers** (costs per mile, a walk speed) go in `constants.yaml`, read as `c.name` in a spec; a
-  project that extends another overrides one value by listing it alone. A
-  coefficient is an estimated value (see "An estimation" below); a constant is not.
+- **Named numbers** (costs per mile, a walk speed) go in `constants.yaml`, read as `c.name` in a spec; a project that extends another overrides one value
+  by listing it alone. A coefficient is an estimated value (see "An estimation" below); a constant is not.
 - **Options** of the project's own are `options:` of `project.yaml`, each changed for one run with `--option name=value`
   (repeat the flag). They fill `{name}` in `inputs:` and reach a `data:` function.
 
@@ -156,6 +155,7 @@ sample: that is another project, which `extends:` the base. `--scenario` also ta
    another sample or seed. `--models` adds what every model chose, and `choicegraph compare A,B,C` puts several scenarios side by side.
 4. **Who gains from it:** `choicegraph compare NAME --benefits`, in money and minutes a day by income, or `--by persons.age` (`reference/who-gains.md`). It needs `method: eet` and a `benefits:` block in the trip mode choice. Report the minutes and the share of income beside the money, and what is left out: costs of the scenario, tolls and fares received, crashes, emissions.
 5. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add `--segment low_income`: no run is made again (`reference/segments.md`). `--parts` says how much each of its changes did, on average over their orders.
+6. What must a toll or a fare be to reach a goal? Don't try scenarios by hand: `choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[AUTO]' --is -5%` makes 4 to 10 runs, in the background (`reference/find-a-value.md`). Report the value **with its range**; on exit code 1 no value gives the goal: say the nearest.
 
 A scenario's loop and shadow prices start from those of `runs/base`, or of the run of the scenario that it starts from, when that run matches, and `compare` uses
 the same run. `--base RUN` names another base run for both, and `--cold` starts afresh. `--option keep_shadow_prices=true` keeps the base's prices as they are.
