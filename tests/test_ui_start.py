@@ -12,13 +12,13 @@ from urllib.parse import parse_qs, quote, urlparse
 
 import pytest
 
+from activitysim_configs import FREE_SPEC, make_configs
 from choicegraph import SpecError
 from choicegraph.ui import server
 from choicegraph.ui.server import App
 from choicegraph.ui.start import KEPT, Recent, recent_file
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
-from test_activitysim_import_project import FREE_SPEC, make_configs
 
 
 class Page:
