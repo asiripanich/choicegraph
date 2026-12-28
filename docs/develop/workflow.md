@@ -113,7 +113,8 @@ then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shape
 3. **The maintainer starts the workflow** [release draft](https://github.com/asiripanich/choicegraph/actions/workflows/release-draft.yml)
    on `main`, with the version. It makes a draft release from the notes and prints its address. It stops when `pyproject.toml` has
    another version or the tests have not passed, and it never publishes.
-4. **The maintainer reads the draft and presses Publish.** The upload to PyPI and the release's docs start by themselves.
+4. **The maintainer reads the draft and presses Publish.** The upload to PyPI and the release's docs start by themselves. So does the maintainer's
+   scheduled task in Claude Code, which `release-task.yml` calls while the repository has the secrets `ASK_ROUTINE_URL` and `ASK_ROUTINE_TOKEN`.
 
 <https://cg.amarin.dev> opens the docs of `dev`, which follow `main`, until 1.0 is released. From then on it opens `stable`, the latest
 release (`scripts/publish_docs.py`). The links in `README.md` name `dev` too: change `/dev/` to `/stable/` there in the release pull request of 1.0.
