@@ -19,6 +19,7 @@ prints the same options.
 | [`ui`](ui.md) | YAML only | opens the project in your browser: read and edit models, run them and compare the results |
 | [`run`](#run) | everything | lints, then runs the project in its run order |
 | [`study`](#study) | everything | runs the project many times with uncertain numbers drawn, and says how far its results can move and why |
+| [`find`](#find) | everything | runs the project until a result is what you want, and gives the value of one number at which it is |
 | [`new`](#new) | a starter | makes a project folder with every file of a starter, yours to change |
 | [`copy`](#copy) | YAML only | in a project that extends another, brings one model's files into it, to edit there |
 | [`import`](#import) | another tool's configs | turns an ActivitySim configs folder into a project |
@@ -652,6 +653,34 @@ $ choicegraph study fares_and_fuel
 
 It writes every result to `runs/NAME/`, and exits with 1 when a run failed. The same command then tries that run again, and makes any run
 that is missing.
+
+## find
+
+Finds the value of one number at which a result is what you want. Three values run at the same time, then one after another, each nearer.
+[Find a value](find-a-value.md) is the guide.
+
+```console
+$ choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[AUTO]' --is -5%
+$ choicegraph find '*_FAR' --between 0 1 --until 'trip_mode_choice[TRANSIT]' --is +10% --keep cheaper_transit
+```
+
+The first word is what changes: a constant, one number of a table of constants (`fare_factor[bus]`), or skims by name, which are read times the number.
+
+| option | meaning |
+|---|---|
+| `--between LOW HIGH` | the lowest and the highest value to try, or changes from the project's own, `+10%` |
+| `--until TABLE[ROWS]` | the result to watch: a table of the [Results tab](ui-results.md), and in brackets its rows, added up. `*` is any text, `a\|b` is either, `a/b` is one for each column that names the rows, and a nest is all its alternatives |
+| `--is GOAL` | a change from the base, `-5%` or `+2000`, or the value itself: `330000`, or `12%` of a share |
+| `--value COLUMN` | what to watch of the table: `count` (the default), `share`, `mean` ... |
+| `--within NEAR` | how near is near enough, `0.1%` or `500` (default: a hundredth of the way to the goal) |
+| `--runs N` | the most runs to make (default 10) |
+| `--keep SCENARIO` | write the answer as `scenarios/SCENARIO.yaml` |
+| `--base RUN` | the saved run to start from (default: the project's own) |
+| `--name NAME` | the folder in `runs/` for its runs (default: `find-` and the number's name) |
+| `--again` | make every run again, also those that are there |
+| `--at-once N`, `--memory GB`, `--cores N`, `--flow` | as for [`study`](#study) |
+
+It exits with 1 when no value gives the goal, and says the nearest. The same command goes on from the runs that are there.
 
 ## local.yaml
 

@@ -312,6 +312,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../what-did-what.html">What did what?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../how-sure.html">How sure is a forecast?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies: uncertain numbers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../find-a-value.html">Find a value that meets a goal</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../who-gains.html">Who gains, in dollars and minutes</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
@@ -470,8 +471,7 @@ side is enough, so it costs no time. Only traffic, the riders of a transit line 
 <span class="w">  </span><span class="nt">estimations</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">modes</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">destinations</span><span class="p p-Indicator">]</span>
 </pre></div>
 </div>
-<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME</span></code> on any scenario that you have run. <a class="reference internal" href="../how-sure.html"><span class="std std-doc">How sure is a forecast?</span></a> says what each range holds, and shows a forecast for Brisbane
-with its own.</p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME</span></code> on any scenario that you have run. <a class="reference internal" href="../how-sure.html"><span class="std std-doc">How sure is a forecast?</span></a> says what each range holds.</p>
 </section>
 <section id="one-place-for-your-results">
 <h2>One place for your results<a class="headerlink" href="#one-place-for-your-results" title="Link to this heading">¶</a></h2>
@@ -597,9 +597,8 @@ reason beside it.</p>
 </section>
 <section id="change-every-number-of-a-model">
 <h2>Change every number of a model<a class="headerlink" href="#change-every-number-of-a-model" title="Link to this heading">¶</a></h2>
-<p>Click a number, type a new one, and it is saved. That goes for every model, also for the numbers that a calibration or an estimation found. A starter's
-files stay as they are: your project keeps only the numbers that you changed, one line each in a small file of its own, so the starter's later
-improvements still reach you.</p>
+<p>Click a number, type a new one, and it is saved. That goes for every model, also one that was calibrated or estimated. A starter's
+files stay as they are: your project keeps only the numbers that you changed, so the starter's later improvements still reach you.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../ui.html#editing-a-model" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/4ec216a4f3a0baeea0868cf91806d0a0ea92a66e/videos/app-edit.mp4" aria-label="Play the video: Change a model, and take it back, 1:04">
@@ -641,7 +640,6 @@ One button takes all that look right, and the run reads your file as it is.</p>
 <figcaption><strong>Bring your own data</strong> <span>0:44</span></figcaption></figure>
 </div>
 <p><img alt="The Data page: each column that the models need, beside the column of my_households.csv that fills it and some of its values" src="../_images/ui-project-data.png" /></p>
-<p>What is still missing is named at the top, with the command that brings it.</p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Project</strong> and <strong>Data</strong> (<a class="reference internal" href="../ui-project.html#data"><span class="std std-ref">more</span></a>).</p>
 </section>
 <section id="scenarios-side-by-side">
@@ -685,6 +683,18 @@ with today.</p>
 </svg>
 </div>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, <strong>Scenarios</strong>, <strong>⋯</strong>, then <strong>New scenario from it</strong> (<a class="reference internal" href="../future-years.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="find-the-value-that-meets-a-goal">
+<h2>Find the value that meets a goal<a class="headerlink" href="#find-the-value-that-meets-a-goal" title="Link to this heading">¶</a></h2>
+<p>What must a mile cost, for 5% fewer car trips? Your model runs until it knows, and says how far chance could move the answer.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../find-a-value.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/b074bfbac301b76dd88d0ab06bcab876f2723c02/videos/find-a-value.mp4" aria-label="Play the video: Find the value that meets a goal, 0:51">
+<img src="../_static/video/find-a-value.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Find the value that meets a goal</strong> <span>0:51</span></figcaption></figure>
+</div>
+<p><img alt="Four runs on a curve, and the value found" src="../_images/ui-find.png" /></p>
+<p><strong>Try it:</strong> press <strong>Find a value</strong> on the Scenarios tab (<a class="reference internal" href="../find-a-value.html"><span class="std std-doc">more</span></a>).</p>
 </section>
 <section id="how-sure-is-your-forecast-ask-in-the-app">
 <h2>How sure is your forecast? Ask in the app<a class="headerlink" href="#how-sure-is-your-forecast-ask-in-the-app" title="Link to this heading">¶</a></h2>
@@ -771,7 +781,7 @@ with today.</p>
 <section id="your-region-in-the-app">
 <h2>Your region in the app<a class="headerlink" href="#your-region-in-the-app" title="Link to this heading">¶</a></h2>
 <p>Import a project from ActivitySim and run it. <strong>Explain</strong> plays each day by the clock, also where the region counts in half hours, with a trip
-as long as it takes and an icon for each mode. <strong>Results</strong> has times such as 7:30 am for those half hours.</p>
+as long as it takes and an icon for each mode.</p>
 <p><img alt="A student of ARC's example by the hour: public transport at 7:52, then the university, and two outings" src="../_images/ui-other-region.png" /></p>
 <p>The modes of the regions that we tried have their names and icons. For one of your own, two lines in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/words.yaml</span></code> say it:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">names</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">WALK_BRT</span><span class="p">:</span><span class="w"> </span><span class="nv">Rapid line</span><span class="p p-Indicator">}</span>
@@ -904,7 +914,7 @@ as long as it takes and an icon for each mode. <strong>Results</strong> has time
 </svg>
 </div>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">python</span> <span class="pre">examples/activitysim/build.py</span> <span class="pre">arc</span> <span class="pre">WORK</span></code>, then <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">WORK/arc</span> <span class="pre">--sample</span> <span class="pre">2000</span></code>.
-<a class="reference internal" href="../activitysim-models.html"><span class="std std-doc">ActivitySim's models</span></a> compares them, with a page for each.</p>
+<a class="reference internal" href="../activitysim-models.html"><span class="std std-doc">ActivitySim's models</span></a> compares them.</p>
 </section>
 <section id="every-core-with-nothing-to-set">
 <h2>Every core, with nothing to set<a class="headerlink" href="#every-core-with-nothing-to-set" title="Link to this heading">¶</a></h2>
@@ -1087,6 +1097,7 @@ said in the travel survey, to about a minute.</p>
 <li><a class="reference internal" href="#your-own-data-whatever-its-columns-are-called">Your own data, whatever its columns are called</a></li>
 <li><a class="reference internal" href="#scenarios-side-by-side">Scenarios side by side</a></li>
 <li><a class="reference internal" href="#a-future-year-and-what-you-try-in-it">A future year, and what you try in it</a></li>
+<li><a class="reference internal" href="#find-the-value-that-meets-a-goal">Find the value that meets a goal</a></li>
 <li><a class="reference internal" href="#how-sure-is-your-forecast-ask-in-the-app">How sure is your forecast? Ask in the app</a></li>
 <li><a class="reference internal" href="#set-up-a-calibration-with-no-file-to-write">Set up a calibration with no file to write</a></li>
 <li><a class="reference internal" href="#fit-a-model-to-your-survey-and-see-what-changed">Fit a model to your survey, and see what changed</a></li>

@@ -312,6 +312,7 @@
 <li class="toctree-l1"><a class="reference internal" href="what-did-what.html">What did what?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="how-sure.html">How sure is a forecast?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: uncertain numbers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="find-a-value.html">Find a value that meets a goal</a></li>
 <li class="toctree-l1"><a class="reference internal" href="who-gains.html">Who gains, in dollars and minutes</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
@@ -474,71 +475,75 @@ prints the same options.</p>
 <td><p>everything</p></td>
 <td><p>runs the project many times with uncertain numbers drawn, and says how far its results can move and why</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#new"><code class="docutils literal notranslate"><span class="pre">new</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#find"><code class="docutils literal notranslate"><span class="pre">find</span></code></a></p></td>
+<td><p>everything</p></td>
+<td><p>runs the project until a result is what you want, and gives the value of one number at which it is</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#new"><code class="docutils literal notranslate"><span class="pre">new</span></code></a></p></td>
 <td><p>a starter</p></td>
 <td><p>makes a project folder with every file of a starter, yours to change</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#copy"><code class="docutils literal notranslate"><span class="pre">copy</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#copy"><code class="docutils literal notranslate"><span class="pre">copy</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>in a project that extends another, brings one model's files into it, to edit there</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#import"><code class="docutils literal notranslate"><span class="pre">import</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#import"><code class="docutils literal notranslate"><span class="pre">import</span></code></a></p></td>
 <td><p>another tool's configs</p></td>
 <td><p>turns an ActivitySim configs folder into a project</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#list"><code class="docutils literal notranslate"><span class="pre">list</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#list"><code class="docutils literal notranslate"><span class="pre">list</span></code></a></p></td>
 <td><p>each run's run.json</p></td>
 <td><p>lists the project's saved runs</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#status"><code class="docutils literal notranslate"><span class="pre">status</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#status"><code class="docutils literal notranslate"><span class="pre">status</span></code></a></p></td>
 <td><p>a saved run and the YAML</p></td>
 <td><p>says which steps of a saved run an edit made stale</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#compare"><code class="docutils literal notranslate"><span class="pre">compare</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#compare"><code class="docutils literal notranslate"><span class="pre">compare</span></code></a></p></td>
 <td><p>saved runs</p></td>
 <td><p>puts the results of scenarios beside their base run's</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#compare-activitysim"><code class="docutils literal notranslate"><span class="pre">compare</span> <span class="pre">activitysim</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#compare-activitysim"><code class="docutils literal notranslate"><span class="pre">compare</span> <span class="pre">activitysim</span></code></a></p></td>
 <td><p>a finished ActivitySim run</p></td>
 <td><p>lists the choices that differ from ActivitySim's, model by model</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#calibrate"><code class="docutils literal notranslate"><span class="pre">calibrate</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#calibrate"><code class="docutils literal notranslate"><span class="pre">calibrate</span></code></a></p></td>
 <td><p>everything</p></td>
 <td><p>moves coefficients until the summaries you name meet their targets</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#estimate"><code class="docutils literal notranslate"><span class="pre">estimate</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#estimate"><code class="docutils literal notranslate"><span class="pre">estimate</span></code></a></p></td>
 <td><p>a survey project</p></td>
 <td><p>experimental: fits the models' coefficients to what its people chose</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#trace"><code class="docutils literal notranslate"><span class="pre">trace</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#trace"><code class="docutils literal notranslate"><span class="pre">trace</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>says where a column comes from and which steps use it</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#compile"><code class="docutils literal notranslate"><span class="pre">compile</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#compile"><code class="docutils literal notranslate"><span class="pre">compile</span></code></a></p></td>
 <td><p>YAML and the skims</p></td>
 <td><p>builds the kernels the project's models need, so that runs start warm</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#explain"><code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#explain"><code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
 <td><p>a saved run</p></td>
 <td><p>says why choosers chose what they chose</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#coefficients"><code class="docutils literal notranslate"><span class="pre">coefficients</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#coefficients"><code class="docutils literal notranslate"><span class="pre">coefficients</span></code></a></p></td>
 <td><p>one spec and its CSV</p></td>
 <td><p>prints coefficients by key and alternative</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#spec-show"><code class="docutils literal notranslate"><span class="pre">spec</span> <span class="pre">show</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#spec-show"><code class="docutils literal notranslate"><span class="pre">spec</span> <span class="pre">show</span></code></a></p></td>
 <td><p>one spec</p></td>
 <td><p>prints the joined terms and attributes</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#tables"><code class="docutils literal notranslate"><span class="pre">tables</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#tables"><code class="docutils literal notranslate"><span class="pre">tables</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>describes every table: its columns, units, ranges, codes and links</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#schema"><code class="docutils literal notranslate"><span class="pre">schema</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#schema"><code class="docutils literal notranslate"><span class="pre">schema</span></code></a></p></td>
 <td><p>nothing</p></td>
 <td><p>writes JSON Schemas so editors check and complete the YAML</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#skills"><code class="docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#skills"><code class="docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
 <td><p>nothing</p></td>
 <td><p>puts the agent skills choicegraph ships into a folder an AI agent reads</p></td>
 </tr>
@@ -1603,6 +1608,61 @@ prints the range of each main result and the input that moves it most. <a class=
 <p>It writes every result to <code class="docutils literal notranslate"><span class="pre">runs/NAME/</span></code>, and exits with 1 when a run failed. The same command then tries that run again, and makes any run
 that is missing.</p>
 </section>
+<section id="find">
+<h2>find<a class="headerlink" href="#find" title="Link to this heading">¶</a></h2>
+<p>Finds the value of one number at which a result is what you want. Three values run at the same time, then one after another, each nearer.
+<a class="reference internal" href="find-a-value.html"><span class="std std-doc">Find a value</span></a> is the guide.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">find</span> costPerMile <span class="na">--between</span> <span class="m">18</span> <span class="m">73</span> <span class="na">--until</span> <span class="s">'trip_mode_choice[AUTO]'</span> <span class="na">--is</span> <span class="na">-5%</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">find</span> <span class="s">'*_FAR'</span> <span class="na">--between</span> <span class="m">0</span> <span class="m">1</span> <span class="na">--until</span> <span class="s">'trip_mode_choice[TRANSIT]'</span> <span class="na">--is</span> +10% <span class="na">--keep</span> cheaper_transit
+</pre></div>
+</div>
+<p>The first word is what changes: a constant, one number of a table of constants (<code class="docutils literal notranslate"><span class="pre">fare_factor[bus]</span></code>), or skims by name, which are read times the number.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>option</p></th>
+<th class="head"><p>meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--between</span> <span class="pre">LOW</span> <span class="pre">HIGH</span></code></p></td>
+<td><p>the lowest and the highest value to try, or changes from the project's own, <code class="docutils literal notranslate"><span class="pre">+10%</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--until</span> <span class="pre">TABLE[ROWS]</span></code></p></td>
+<td><p>the result to watch: a table of the <a class="reference internal" href="ui-results.html"><span class="std std-doc">Results tab</span></a>, and in brackets its rows, added up. <code class="docutils literal notranslate"><span class="pre">*</span></code> is any text, <code class="docutils literal notranslate"><span class="pre">a|b</span></code> is either, <code class="docutils literal notranslate"><span class="pre">a/b</span></code> is one for each column that names the rows, and a nest is all its alternatives</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--is</span> <span class="pre">GOAL</span></code></p></td>
+<td><p>a change from the base, <code class="docutils literal notranslate"><span class="pre">-5%</span></code> or <code class="docutils literal notranslate"><span class="pre">+2000</span></code>, or the value itself: <code class="docutils literal notranslate"><span class="pre">330000</span></code>, or <code class="docutils literal notranslate"><span class="pre">12%</span></code> of a share</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--value</span> <span class="pre">COLUMN</span></code></p></td>
+<td><p>what to watch of the table: <code class="docutils literal notranslate"><span class="pre">count</span></code> (the default), <code class="docutils literal notranslate"><span class="pre">share</span></code>, <code class="docutils literal notranslate"><span class="pre">mean</span></code> ...</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--within</span> <span class="pre">NEAR</span></code></p></td>
+<td><p>how near is near enough, <code class="docutils literal notranslate"><span class="pre">0.1%</span></code> or <code class="docutils literal notranslate"><span class="pre">500</span></code> (default: a hundredth of the way to the goal)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--runs</span> <span class="pre">N</span></code></p></td>
+<td><p>the most runs to make (default 10)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--keep</span> <span class="pre">SCENARIO</span></code></p></td>
+<td><p>write the answer as <code class="docutils literal notranslate"><span class="pre">scenarios/SCENARIO.yaml</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--base</span> <span class="pre">RUN</span></code></p></td>
+<td><p>the saved run to start from (default: the project's own)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--name</span> <span class="pre">NAME</span></code></p></td>
+<td><p>the folder in <code class="docutils literal notranslate"><span class="pre">runs/</span></code> for its runs (default: <code class="docutils literal notranslate"><span class="pre">find-</span></code> and the number's name)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--again</span></code></p></td>
+<td><p>make every run again, also those that are there</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--at-once</span> <span class="pre">N</span></code>, <code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">GB</span></code>, <code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">N</span></code>, <code class="docutils literal notranslate"><span class="pre">--flow</span></code></p></td>
+<td><p>as for <a class="reference internal" href="#study"><code class="docutils literal notranslate"><span class="pre">study</span></code></a></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>It exits with 1 when no value gives the goal, and says the nearest. The same command goes on from the runs that are there.</p>
+</section>
 <section id="local-yaml">
 <span id="localyaml"></span><h2>local.yaml<a class="headerlink" href="#local-yaml" title="Link to this heading">¶</a></h2>
 <p>A file at the project root, not in Git, with this machine's settings. The browser app has them under <a class="reference internal" href="ui-project.html#this-machine"><span class="std std-ref">This machine</span></a>.
@@ -1923,6 +1983,7 @@ other skills alone; a link of the same name is refused. <code class="docutils li
 </li>
 <li><a class="reference internal" href="#calibrate">calibrate</a></li>
 <li><a class="reference internal" href="#study">study</a></li>
+<li><a class="reference internal" href="#find">find</a></li>
 <li><a class="reference internal" href="#local-yaml">local.yaml</a></li>
 <li><a class="reference internal" href="#explain">explain</a></li>
 <li><a class="reference internal" href="#coefficients">coefficients</a></li>

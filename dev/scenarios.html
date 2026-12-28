@@ -312,6 +312,7 @@
 <li class="toctree-l1"><a class="reference internal" href="what-did-what.html">What did what?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="how-sure.html">How sure is a forecast?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: uncertain numbers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="find-a-value.html">Find a value that meets a goal</a></li>
 <li class="toctree-l1"><a class="reference internal" href="who-gains.html">Who gains, in dollars and minutes</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
@@ -461,7 +462,7 @@ run it beside the base run, and <code class="docutils literal notranslate"><span
 </div>
 <p>Both runs have the same seed and the same households, so they differ <a class="reference internal" href="#why-a-change-is-the-scenario-s"><span class="xref myst">only by what the scenario changes</span></a>.
 A <a class="reference internal" href="future-years.html"><span class="std std-doc">future year</span></a> is a scenario too, with its own people, land use and roads, and the policies of that year start from it.</p>
-<p><a class="reference internal" href="segments.html"><span class="std std-doc">Segments</span></a> and <a class="reference internal" href="studies.html"><span class="std std-doc">studies</span></a> answer other questions about the future:</p>
+<p><a class="reference internal" href="segments.html"><span class="std std-doc">Segments</span></a>, <a class="reference internal" href="studies.html"><span class="std std-doc">studies</span></a> and <a class="reference internal" href="find-a-value.html"><span class="std std-doc">a search for a value</span></a> answer other questions about the future:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -486,6 +487,11 @@ A <a class="reference internal" href="future-years.html"><span class="std std-do
 <td><p>How sure is that result?</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">studies/NAME.yaml</span></code>: how uncertain the numbers are</p></td>
 <td><p>many, each with other numbers</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Find a value</strong></p></td>
+<td><p>What must fuel cost, for 5% fewer car trips?</p></td>
+<td><p>one line: <a class="reference internal" href="find-a-value.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">find</span></code></span></a></p></td>
+<td><p>4 to 10, one after another</p></td>
 </tr>
 </tbody>
 </table>
@@ -903,11 +909,6 @@ scenario beside it unless you give another. <code class="docutils literal notran
 when it cannot, because the base was run again since or is gone.</p>
 </section>
 </section>
-<section id="many-runs-of-uncertain-numbers">
-<h2>Many runs of uncertain numbers<a class="headerlink" href="#many-runs-of-uncertain-numbers" title="Link to this heading">¶</a></h2>
-<p>To see how far results move when costs, fares or coefficients are uncertain, write a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a>: one file with the
-ranges and one command that makes all the runs.</p>
-</section>
 <section id="scenario-or-extends">
 <span id="scenario-or-a-project-of-its-own"></span><h2>Scenario or a project of its own<a class="headerlink" href="#scenario-or-extends" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">extends:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> makes <a class="reference internal" href="concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">a project of its own</span></a> that starts from another one.</p>
@@ -1002,7 +1003,6 @@ ranges and one command that makes all the runs.</p>
 <li><a class="reference internal" href="#starting-from-the-base-run">Starting from another run</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#many-runs-of-uncertain-numbers">Many runs of uncertain numbers</a></li>
 <li><a class="reference internal" href="#scenario-or-extends">Scenario or a project of its own</a></li>
 </ul>
 </li>
