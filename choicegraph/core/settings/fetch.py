@@ -1,5 +1,5 @@
 """fetch: of project.yaml: the commands that bring the project's data files, for `choicegraph lint`, a run and the browser
-app to show when a file is not there (core.lint.ready). choicegraph never runs them.
+app to show when a file is not there (core.lint.ready). Only the app runs one, once its reader has said so (ui/getting.py).
 
     fetch:
       the example's data:                       # what it brings, as a message names it
@@ -18,11 +18,12 @@ import os
 import re
 import shlex
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 KEY = "fetch"
+TABLES = (".csv", ".parquet")  # the endings that a table's file may be named without
 _PLACE = re.compile(r"\{(inputs|here|python)\}([^\s\"']*)")
 
 
@@ -35,14 +36,20 @@ class Fetch:
     command: str
     here: Path  # the folder of the project.yaml that has the entry
 
-    def shown(self, inputs: Path) -> str:
-        """The command with its places filled in, each a whole path."""
+    def shown(self, inputs: Path, quote: Callable[[str], str] | None = None) -> str:
+        """The command with its places filled in, each a whole path. quote: as another shell than a reader's takes them."""
         places = {"inputs": str(Path(inputs).resolve()), "here": str(self.here.resolve()), "python": sys.executable}
 
         def put(found: re.Match) -> str:
-            return quoted(os.path.normpath(places[found[1]] + found[2]))
+            return (quote or quoted)(os.path.normpath(places[found[1]] + found[2]))
 
         return _PLACE.sub(put, " ".join(self.command.split()))
+
+    def paths(self, inputs: Path) -> dict[str, list[Path]]:
+        """Where each of its files may be: in the run's inputs folder or in that of its own project, whose files a project
+        that extends it may read where they are; with the ending it was given, or with .csv or .parquet."""
+        folders = dict.fromkeys((inputs, self.here / "inputs"))
+        return {f: [Path(f"{folder / f}{end}") for folder in folders for end in ("", *TABLES)] for f in self.files}
 
 
 def quoted(path: str) -> str:
@@ -63,14 +70,13 @@ def parse(
 
 
 def bringing(entries: Sequence[Fetch], file: Path, inputs: Path) -> Fetch | None:
-    """The entry that brings a file: one that names it, with or without its .csv or .parquet, in the run's inputs folder
-    or in that of its own project, whose files a project that extends it may read where they are."""
+    """The entry that brings a file: one that names it, with or without its .csv or .parquet (`Fetch.paths`)."""
 
     def plain(path: Path) -> str:
         whole = os.path.abspath(path)
         return whole.removesuffix(".csv").removesuffix(".parquet")
 
     def named(entry: Fetch) -> set[str]:
-        return {plain(folder / f) for folder in (inputs, entry.here / "inputs") for f in entry.files}
+        return {plain(path) for paths in entry.paths(inputs).values() for path in paths}
 
     return next((e for e in entries if plain(file) in named(e)), None)

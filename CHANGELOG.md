@@ -120,6 +120,12 @@ can change between releases, and no compatibility shims are kept.
   tab and name the run's output folder. A model that differs opens on its first differing choices, with the utilities behind them term by term. The command also writes
   `report.json`, which holds all that it prints, and says on stderr which step it is at
   ([Check that it chooses the same](docs/import-check.md#in-the-browser-app)).
+- **The browser app gets missing input files.** **Get it** beside a command of `fetch:` runs it after one more question, says how much has come, and can be stopped. What a command
+  that stopped half way left can be removed, so that no run reads half a file. A command that installs a Python package is only shown
+  ([When the button is grey](docs/ui-run.md#when-the-button-is-grey)).
+- **The Run form of the browser app has what few runs need, under one fold**: the run that scenarios start from, or a start afresh (`--base`, `--cold`), shares in place of single
+  choices (`--mode fractional`), and other values for the project's own options (`--option`). A calibration takes its cores and options there too, and one that was saved under
+  another name can be carried on ([Rarely needed](docs/ui-run.md#rarely-needed)).
 - **What the members of a household gain by doing the same can be added in the browser app**, for two or three people of some types or for the whole household, and the choice that all
   of them make at once has its settings there ([What a household does together](docs/ui-model.md#what-a-household-does-together)). So does how many versions of the skims a loop
   keeps, and what the loop is for ([The limits of a loop](docs/ui-run.md#the-limits-of-a-loop)).

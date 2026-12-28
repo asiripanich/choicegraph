@@ -21,8 +21,11 @@ What the form sends (POST run):
     sample, seed, seeds                          how much: which households, the seed, how many seeds each
     memory, workers, at_once, cores, checkpoint  the machine; checkpoint: all, or as the project says
     again        make every run again of a study that changed since its runs were made
+    start        what scenarios start from: a saved run (--base), or :cold (--cold); empty: the run of the project as it is
+    mode         fractional: shares in place of one choice for each person
+    options      {name: value} of the project's own options, for these runs alone; an empty value: as the project says
     from, name, cores, checkpoint                `choicegraph run --from` instead: the saved run to carry on from (carry.py)
-    calibration, name, sample, passes, resume    `choicegraph calibrate` instead
+    calibration, name, sample, passes, cores, options, resume    `choicegraph calibrate` instead
     find         `choicegraph find` instead: {what, low, high, until, value, is, within, runs, again}
     split        {run, base, again}: `choicegraph compare RUN --parts` instead, asked for in Results
 """
@@ -38,15 +41,17 @@ from pathlib import Path
 
 from ..core.launch import parse_workers
 from ..core.saved import runs, seeds, warm
-from ..core.settings import scenarios, studies
+from ..core.settings import options as project_options, scenarios, studies
 from ..core.settings.project_decl import ProjectDecl
 from ..core.world.store import parse_sample
 from ..errors import ChoicegraphError, SpecError
 from ..machine import cores
 from ..machine.memory import parse_memory
 from .carry import kept_places
+from .settings import text_of
 
 BASE = "base"  # the project as it is
+COLD = ":cold"  # of `start`: afresh, as the project's own run did
 ONE_PROCESS = "a browser tab has one process: {}. choicegraph on your own computer does all of these"
 NAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
 
@@ -137,6 +142,31 @@ def _flags(given: dict[str, str]) -> list[str]:
     return [word for flag, value in given.items() if value for word in (flag, value)]
 
 
+def _options(root: Path, args: dict, decl: ProjectDecl | None = None) -> dict[str, str]:
+    """The project's own options that are given a value for these runs."""
+    given = {str(name): str(value).strip() for name, value in (args.get("options") or {}).items()}
+    given = {name: value for name, value in given.items() if value}
+    if not given:
+        return {}
+    own = own_options(decl or ProjectDecl.load(root))
+    for name, value in given.items():
+        if name not in own:
+            raise SpecError(f"{name}: the project has no such option; it has {', '.join(own) or 'none'}")
+        if "\n" in value:
+            raise SpecError(f"{name}: one value, on one line")
+    return given
+
+
+def own_options(decl: ProjectDecl) -> dict[str, object]:
+    """The options that the project's own code and its inputs: read, with their values; None for one that has none."""
+    names = [*decl.options, *sorted((project_options.taken(decl) or set()) - set(decl.options))]
+    return {str(n): decl.options.get(n) for n in names if n not in project_options.RUN_OPTIONS}
+
+
+def _given(options: dict[str, str]) -> list[str]:
+    return [word for name, value in options.items() for word in ("--option", f"{name}={value}")]
+
+
 def _typed(words: Iterable[str]) -> str:
     return shlex.join(["choicegraph", *words])
 
@@ -178,6 +208,12 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
         )
     if not several and (seeds > 1 or of["study"] or at_once or any(machine.values())):
         raise SpecError(ONE_PROCESS.format("one seed at a time, no study, and nothing to say of the machine"))
+    mode, own = _text(args, "mode"), _options(root, args, decl)
+    if mode not in ("", "micro", "fractional"):
+        raise SpecError(f"Choices: micro or fractional, not {mode!r}")
+    start = _value(args, "start") if of["scenario"] else ""
+    if start and start != COLD and not _finished(runs.run_folder(root, _name(start))):
+        raise SpecError(f"Scenarios start from: runs/{start} is no run that finished")
     much = {"--sample": _sample(args), "--seed": _whole(args, "seed", "Random seed", 0)}
     if seeds > 1:
         much["--seeds"] = str(seeds)
@@ -188,6 +224,8 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
         flags = {
             "--flow": flow or "",
             "--scenario": ",".join(named),
+            "--base": start if named and start != COLD else "",
+            "--mode": mode if mode == "fractional" else "",
             "--name": name if alone and name != usual else "",
             **much,
             "--memory": machine["--memory"],
@@ -197,12 +235,15 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
             "--checkpoint": "all" if whole else "",
         }
         way = tuple(n for n in these if runs.run_folder(root, n).exists())
-        typed = _typed(["run", ".", *_flags(flags)])
+        words = [*_flags(flags), *(["--cold"] if named and start == COLD else []), *_given(own)]
         its = {n: read[each] for n, each in these.items() if each in read}
-        bases = {n: _read_against(root, one, set(saves.values()) - {n}) for n, one in its.items()}
-        lone = {n: _above(one)[0] for n, one in its.items() if _above(one) and bases[n][0] != warm.bases(one)[0]}
-        words = ("run", str(root), *_flags(flags))
-        return Command(words, these, typed, count=len(these) * seeds, way=way, bases=bases, lone=lone)
+        if named and start not in ("", COLD):  # the run that all of them start from
+            bases, lone = {n: [start] for n in its}, {}
+        else:
+            bases = {n: _read_against(root, one, set(saves.values()) - {n}) for n, one in its.items()}
+            lone = {n: _above(one)[0] for n, one in its.items() if _above(one) and bases[n][0] != warm.bases(one)[0]}
+        typed, argv = _typed(["run", ".", *words]), ("run", str(root), *words)
+        return Command(argv, these, typed, count=len(these) * seeds, way=way, bases=bases, lone=lone)
 
     # the project with each scenario; one that another starts from goes before it
     read = {f"scenario/{each}": ProjectDecl.load(root, flow=flow, scenario=each) for each in of["scenario"]}
@@ -222,7 +263,7 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
     out = [run({saves[BASE]: BASE})] if BASE in saves else []
     if named:
         out += [run(named)] if several else [run({n: thing}) for n, thing in named.items()]
-    return out + [_study(root, decl, each, flow, args, much, machine, at_once) for each in of["study"]]
+    return out + [_study(root, decl, each, flow, args, much, machine, at_once, own) for each in of["study"]]
 
 
 def _read_against(root: Path, decl: ProjectDecl, made: set[str]) -> list[str]:
@@ -238,19 +279,27 @@ def _above(decl: ProjectDecl) -> list[str]:
 
 
 def _study(
-    root: Path, decl: ProjectDecl, name: str, flow: str | None, args: dict, much: dict, machine: dict, at_once: str
+    root: Path,
+    decl: ProjectDecl,
+    name: str,
+    flow: str | None,
+    args: dict,
+    much: dict,
+    machine: dict,
+    at_once: str,
+    own: dict[str, str],
 ) -> Command:
     """`choicegraph study`, which draws the seeds of its runs itself and shares the machine out among them."""
     from ..core.launch import option_pairs
     from ..core.study import standing
     from ..core.study_plan import Plan
 
-    given = option_pairs([f"sample={much['--sample']}"] if much["--sample"] else None, "Households")
+    given = option_pairs([f"{k}={v}" for k, v in {"sample": much["--sample"], **own}.items() if v], "Households")
     plan = Plan.of(str(root), name, flow, given, None, make_skims=False)
     have, changed = standing(plan)
     again, kept = bool(changed and args.get("again")), 0 if changed else have
     flags = {"--flow": flow or "", "--sample": much["--sample"], "--memory": machine["--memory"], "--at-once": at_once}
-    words = [*_flags({**flags, "--cores": machine["--cores"]}), *(["--again"] if again else [])]
+    words = [*_flags({**flags, "--cores": machine["--cores"]}), *_given(own), *(["--again"] if again else [])]
     return Command(
         ("study", name, str(root), *words),
         {plan.folder.name: f"study/{name}"},
@@ -295,10 +344,12 @@ def _calibration(root: Path, args: dict) -> Command:
         "--name": name if name != calibration else "",
         "--sample": _sample(args),
         "--passes": _whole(args, "passes", "Passes", 1),
+        "--cores": _whole(args, "cores", "Processor cores", 1),
     }
     if args.get("resume"):  # one that carries on keeps the options it had
         flags["--sample"] = ""
-    words = [*(["--resume"] if args.get("resume") else []), *_flags(flags)]
+    own = {} if args.get("resume") else _options(root, args)
+    words = [*(["--resume"] if args.get("resume") else []), *_flags(flags), *_given(own)]
     way = (name,) if runs.run_folder(root, name).exists() else ()
     return Command(
         ("calibrate", calibration, str(root), *words),
@@ -407,11 +458,13 @@ def holds(decl: ProjectDecl) -> dict:
         "memory": "automatic" if decl.memory_gb is None else f"{decl.memory_gb:g} GB",
         "cores": str(decl.cores or f"all {cores.machine()}"),
         "checkpoint": decl.save.checkpoints.on,
+        "base": warm.bases(decl)[-1],
+        "options": {name: text_of(value) for name, value in own_options(decl).items()},
     }
 
 
 def things(decl: ProjectDecl) -> list[dict]:
-    """What can be ticked: {id, name, says, draws}, the project as it is first. says: how its file describes it, or why the file
+    """What can be ticked: {id, name, says, draws, below: of a scenario that starts from another}, the project as it is first. says: how its file describes it, or why the file
     does not read (wrong)."""
     out: list[dict] = [{"id": BASE, "name": "", "says": "", "wrong": "", "draws": None}]
     for name in scenarios.names(decl.chain):
@@ -427,5 +480,5 @@ def _described(read, decl: ProjectDecl, name: str) -> dict:
         found = read(decl.chain, name)
     except (ChoicegraphError, OSError) as exc:
         return {"says": "", "wrong": str(exc)}
-    more = {"runs": found.runs} if isinstance(found, studies.Study) else {}
+    more = {"runs": found.runs} if isinstance(found, studies.Study) else {"below": bool(found.below)}
     return {"says": found.description or "", "wrong": "", **more}

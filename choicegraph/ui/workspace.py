@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import NOT_YAML, load_yaml, with_names
-from ..errors import SpecError
+from ..errors import ChoicegraphError, SpecError
 from ..spec_files import named_file
 from ..yaml_lines import key_lines, shown
 from .edits import Change, EditError, NotRead, Session, change
@@ -88,6 +88,7 @@ class _Loaded:
     given: "Given | None" = None  # what coefficients: says (given.py), once it is asked for
     _below: dict | None = None
     _things: list[dict] | None = None
+    _choose: list[str] | None = None
 
     def things(self) -> list[dict]:
         """What the Run form can tick: the project as it is, its scenarios and its studies (commands.things)."""
@@ -96,6 +97,18 @@ class _Loaded:
 
             self._things = things(self.decl)
         return self._things
+
+    def choose(self) -> list[str]:
+        """The steps that need one choice for each chooser, so that a fractional run is refused."""
+        if self._choose is None:
+            packages, found = self.declarations.packages, {}
+            for package, i in self.graph.plan.steps:
+                step = packages[package].steps[i]
+                with suppress(ChoicegraphError):  # a model that does not read is one of lint's problems
+                    if step.micro_only(self.declarations):
+                        found[step.label] = True
+            self._choose = list(found)
+        return self._choose
 
     def files(self, ws: "Workspace") -> dict[Path, list[str]]:
         """The files of each step's model and settings -> the steps that read them."""
@@ -191,12 +204,14 @@ class Workspace:
         self.turned: Turned | None = None  # a scenario that the app made the project, until it is another's turn
         from .against import Against
         from .estimating import Estimating
+        from .getting import Getting
         from .runner import Runner
 
         self.runner = Runner(self.root)  # the run the app started, if any
         self.beside: list[Child] = []  # what the app starts that is no run, one of them at a time
         self.estimating = Estimating(self.root, self.runner, self.beside)
         self.against = Against(self.root, self.runner, self.beside)  # the comparison with an ActivitySim run
+        self.getting = Getting(self.root, self.runner, self.beside)  # a command of fetch: that brings files
 
     # ------------------------------------------------------------------ reading
     def signature(self) -> str:
@@ -223,11 +238,13 @@ class Workspace:
                     return True
         return False
 
-    @staticmethod
-    def _lacks(loaded: _Loaded | None) -> "list[ToGet]":
-        """What a run needs and does not find now, whenever the project was read."""
+    def _lacks(self, loaded: _Loaded | None) -> "list[ToGet]":
+        """What a run needs and does not find now, whenever the project was read. While the app brings some of it, what it lacked
+        before: a file that is there by then may not be whole yet."""
         from ..core.lint.ready import to_get
 
+        if self.getting.running():
+            return self.getting.lacks
         return [] if loaded is None else to_get(loaded.graph, loaded.declarations, loaded.decl, loaded.decl.options)
 
     def _watched(self) -> Iterator[Path]:
@@ -406,6 +423,8 @@ class Workspace:
 
     # ------------------------------------------------------------------ answers
     def project(self) -> dict:
+        from . import getting
+
         s = self.state()
         out: dict = {
             "root": str(self.root),
@@ -422,12 +441,14 @@ class Workspace:
                 flows=list(decl.flows),
                 order=graph.order_text,
                 problems=[{"text": f.text, "steps": f.steps} for f in self._faults(s.loaded)],
-                to_get=[{"text": t.text, "how": t.how, "command": t.command} for t in s.lacks],
+                to_get=[getting.said(self, t) for t in s.lacks],
+                choose=s.loaded.choose(),
             )
         return out
 
     def steps(self) -> dict:
         """The run order: every step in the order it runs, with its stage and loop."""
+
         from . import loops
         from .left_out import left_out
 
@@ -1342,6 +1363,7 @@ class Workspace:
             "error": project["error"],
             "problems": project.get("problems", []),
             "to_get": project.get("to_get", []),
+            "choose": project.get("choose", []),
             "order": ws.steps(),
         }
 

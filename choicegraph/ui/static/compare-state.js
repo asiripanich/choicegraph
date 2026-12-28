@@ -2,8 +2,8 @@
 // click.
 //
 // #results?base=base&runs=a,,b&f.households=income < 50000&anyway=b&view=values&order=moved&open=tour_mode_choice&row=nest:["TRANSIT"]
-// Each run stands beside that of the scenario that it starts from, where that is ticked too, and else beside the base (`ownBases`). all=1: all of
-// them beside the base, which a person picked for all.
+// Each run stands beside that of the scenario that it starts from, or the one that it was told to start from (run --base), where that is ticked
+// too, and else beside the base (`ownBases`). all=1: all of them beside the base, which a person picked for all.
 // #results?base=base&show=could&open=tour_mode_choice&by=households.cars&likely=1&of=a
 // what the people of one run (`of`; without it the base) could choose, beside what they chose (compare-could.js).
 // #results?base=base&runs=a&show=map&open=trip_mode_choice&pick=nest:["TRANSIT"]&at=households.home_zone_id&area=county&unit=percent
@@ -74,8 +74,11 @@ export function bases(runs) {
   return runs.filter((r) => r.kind !== "study").sort((a, b) => rank(a) - rank(b));
 }
 
-// Among these runs the one of the nearest scenario that a run starts from; of several of that one the run of as many households and seeds
+// Among these runs the one that a run was told to start from, else that of the nearest scenario that it starts from; of several of that one the
+// run of as many households and seeds
 function above(run, among) {
+  const told = among.find((r) => r !== run && r.name === run.base_run);
+  if (told) return told;
   const near = (r) => (r.kind === run.kind && r.about === run.about ? 0 : 2) + (r.name === r.scenario ? 0 : 1);
   return run.extends.map((s) => among.filter((r) => r !== run && r.kind !== "study" && r.scenario === s).sort((a, b) => near(a) - near(b))[0]).find(Boolean);
 }
@@ -101,10 +104,11 @@ export function toTick(runs, state) {
   return out;
 }
 
-// whether each of these runs, {run: what it stands beside}, does stand beside what it starts from: the project as it is, or a scenario
+// whether each of these runs, {run: what it stands beside}, does stand beside what it starts from: the project as it is, a scenario, or the run
+// that it was told to
 export const eachItsOwn = (runs, beside) => Object.entries(beside).every(([name, base]) => {
   const [run, other] = [name, base].map((n) => runs.find((r) => r.name === n));
-  return run && other && (other.scenario || "") === (run.extends[0] || "");
+  return run && other && (run.base_run ? base === run.base_run : (other.scenario || "") === (run.extends[0] || ""));
 });
 
 // what most likely stands beside a run: those of scenarios on the same households and seeds, beside a scenario's the project's

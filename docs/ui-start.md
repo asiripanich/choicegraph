@@ -41,6 +41,10 @@ a name, and press **Import it**. ActivitySim itself is not needed, and your conf
 The page says how many rows of the specs came over. It names each row and model that did not, with the reason, for you to write by hand. All of it is in `import_report.md`,
 in the project's folder, too. [Import your ActivitySim configs](import-activitysim.md) says what becomes what, and how to check that the project chooses the same.
 
+## The data
+
+A new project has no data yet. The **Run** tab names each file that is missing, and [**Get it**](ui-run.md#when-the-button-is-grey) downloads the ones that the project knows a source of.
+
 ## Several projects at once
 
 Each project has an address of its own, so two can be open in two tabs of the browser. A run that you started goes on while you look at another project.

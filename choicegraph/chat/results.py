@@ -112,8 +112,8 @@ def base_of(dashboard: "Dashboard", run: str) -> str:
 def _beside(
     dashboard: "Dashboard", have: Mapping[str, dict], run: str, against: str, filters: Mapping[str, str]
 ) -> tuple[dict, str, str]:
-    """The run beside another: (the view, the base, what to say of it). The base is the one that is named, else the newest run of what
-    the scenario starts from that is of the same people; a run of the project as it is stands alone."""
+    """The run beside another: (the view, the base, what to say of it). The base is the one that is named, else the one that run --base
+    gave, else the newest run of what the scenario starts from that is of the same people; a run of the project as it is stands alone."""
     if against:
         view = dashboard.view(against, [run], filters)
         if run not in {c["name"] for c in view["columns"]}:
@@ -124,9 +124,10 @@ def _beside(
     scenario = _scenario(have[run])
     note = ""
     if scenario:
-        start = _starts_from(dashboard, scenario)
+        given, start = have[run]["base_run"], _starts_from(dashboard, scenario)
         note = f"No run of {start or 'the project as it is'} is there to read it against, so these are its own numbers."
         its = [r for r in have.values() if _scenario(r) == start and r["name"] != run]
+        its = [have[given]] if given in have else its
         for base in sorted(its, key=lambda r: str(r["ended"] or ""), reverse=True):
             view = dashboard.view(base["name"], [run], filters)
             if run in {c["name"] for c in view["columns"]}:

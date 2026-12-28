@@ -11,7 +11,7 @@ from choicegraph.chat.results import told
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.dashboard import Dashboard, do
 from choicegraph.ui.workspace import Workspace
-from dashboard_city import make, years
+from dashboard_city import edit_meta, make, years
 
 POLICY, OWN = "2050_walks", {"2050_walks": "2050"}
 WALKING = {"panel": "tour_mode", "key": '["walk"]'}
@@ -52,6 +52,15 @@ def test_a_chat_is_told_the_same(answers):
     of_2050, of_policy = (told(answers.dashboard, run).text for run in ("2050", POLICY))
     assert ", beside base (" in of_2050 and "\nNote: 2050 has other households than base, 120 instead of 80." in of_2050
     assert ", beside 2050 (" in of_policy and "Note:" not in of_policy
+
+
+def test_a_run_is_read_against_the_one_that_it_was_told_to_start_from(city, tmp_path):
+    root = shutil.copytree(city, tmp_path / "city")
+    shutil.copytree(root / "runs" / "2050", root / "runs" / "last_week")
+    edit_meta(root / "runs" / POLICY, base_run="runs/last_week")  # as choicegraph run --base last_week leaves it
+    dashboard = Dashboard(Workspace(root))
+    assert {run["name"]: run["base_run"] for run in dashboard.runs() if run["base_run"]} == {POLICY: "last_week"}
+    assert ", beside last_week (" in told(dashboard, POLICY).text
 
 
 @pytest.mark.parametrize("wrong", ['["2050"]', '{"2050": 1}', "2050,", "nonsense"])

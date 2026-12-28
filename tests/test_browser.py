@@ -1153,6 +1153,23 @@ def test_a_policy_runs_with_the_year_that_it_starts_from_and_is_compared_with_it
     page.get_by_role("heading", name=f"2050 and 2050_walks, {EACH_ITS_OWN}").wait_for()
 
 
+def test_scenarios_told_to_start_from_a_run_are_compared_with_it(app, page, city):
+    shutil.copytree(city / "runs" / "base", city / "runs" / "last_week")
+    (city / "scenarios" / "shorter.yaml").write_text("extends: short_walks\nconstants: {walk_limit: 0.2}\n")
+    go(page, app, "run")
+    page.get_by_label("The project as it is").uncheck()
+    for name in ("short_walks", "shorter"):
+        page.get_by_label(name, exact=True).check()
+    page.get_by_role("button", name="Rarely needed").click()
+    page.get_by_label("Scenarios start from").select_option("last_week")
+    page.get_by_text("--base last_week").wait_for()
+    page.get_by_role("button", name="Start 2 runs").click()
+    page.get_by_role("button", name="Replace").click()
+    page.get_by_role("button", name="Compare them").click(timeout=90 * SECONDS)
+    page.locator(".clegend").first.wait_for()  # the numbers are there, and with them which run each stands beside
+    page.get_by_role("heading", name="short_walks and shorter beside last_week", exact=True).wait_for()
+
+
 def goes(folder: Path, lines: list[dict]) -> None:
     """Make a saved run one that this process is running, as far as `lines` of its progress."""
     now = datetime.now().isoformat()
@@ -1542,6 +1559,37 @@ def test_a_file_that_is_not_there_is_said_before_a_run_until_it_comes(lacking, p
     (tmp_path / "inputs" / "zones.csv").write_text("zone_id,area\n1,2.5\n", encoding="utf-8")
     note.wait_for(state="detached")  # with no reload
     start.click(trial=True)  # which waits until it can be pressed: what would run is asked again first
+
+
+def test_get_it_runs_the_command_after_one_more_question(lacking, page, tmp_path):
+    (tmp_path / "get.py").write_text(
+        "import pathlib, sys\nto = pathlib.Path(sys.argv[1])\nto.mkdir(exist_ok=True)\n"
+        "whole = pathlib.Path(__file__).with_name('ready').exists()\n"
+        "(to / 'zones.csv').write_bytes(b'zone_id,area\\n1,2.5\\n' if whole else b'zone')\n"
+        "sys.exit(None if whole else 'the site is down')\n",
+        encoding="utf-8",
+    )
+    project = tmp_path / "project.yaml"
+    said = project.read_text(encoding="utf-8")
+    project.write_text(said.replace("get-zones --all", "'{python} {here}/get.py {inputs}'"), encoding="utf-8")
+    go(page, lacking, "project/data")
+    get = page.get_by_role("button", name="Get it")
+    get.click()
+    page.get_by_role("group", name="Run this command?").get_by_text("from project.yaml").wait_for()
+    page.get_by_role("button", name="Cancel").click()
+    get.click()
+    page.get_by_role("button", name="Run it").click()
+    wrong = page.get_by_role("alert").filter(has_text="The command could not get the zones.")
+    wrong.get_by_text("the site is down").wait_for()
+    wrong.get_by_text("It left inputs/zones.csv, which may not be whole.").wait_for()
+    wrong.get_by_role("button", name="Remove it").click()
+    (tmp_path / "ready").touch()
+    go(page, lacking, "run")
+    get.click()
+    page.get_by_role("button", name="Run it").click()
+    page.get_by_role("status").filter(has_text="Got the zones: 19 bytes in").wait_for()
+    page.get_by_role("status").filter(has_text="Before a run").wait_for(state="detached")
+    page.get_by_role("button", name="Start the run").click(trial=True)
 
 
 def test_two_runs_are_compared_for_everyone_and_for_a_part(app, page, city):
@@ -3230,10 +3278,26 @@ def test_a_calibration_stopped_past_the_passes_of_its_file_carries_on_with_more(
         made(self, project, at, values, number)
 
     monkeypatch.setattr(calibrate.Pass, "__init__", init)
-    assert main(["calibrate", "modes", str(city), "--passes", "9"]) == 130
+    assert main(["calibrate", "modes", str(city), "--passes", "9", "--name", "try_b"]) == 130
     go(page, to_calibrate, "run/calibrate/modes")
+    page.get_by_role("region", name="Carry on").get_by_text("Saved as runs/try_b").wait_for()  # not its own name
     page.get_by_role("button", name="Carry on from pass 2").click()
-    page.get_by_text("calibrate modes --resume --passes 4").first.wait_for()  # without --passes no pass would follow
+    # without --passes no pass would follow
+    page.get_by_text("calibrate modes --resume --name try_b --passes 4").first.wait_for()
+
+
+def test_what_few_runs_need_is_under_a_fold_that_says_how_much_of_it_is_set(app, page):
+    go(page, app, "run")
+    page.get_by_role("button", name="Rarely needed").click()
+    page.get_by_text("needs one each").wait_for()
+    assert page.get_by_label("Scenarios start from").count() == 0  # none is ticked
+    page.get_by_role("checkbox", name="The project as it is").uncheck()
+    page.get_by_role("checkbox", name="short_walks").check()
+    page.get_by_label("Scenarios start from").select_option("nothing: afresh")
+    page.get_by_role("textbox", name="households", exact=True).fill("90")
+    page.get_by_text("--cold --option households=90").wait_for()
+    page.get_by_role("button", name="Rarely needed (2 set)").click()
+    page.get_by_text("--cold --option households=90").wait_for()  # folded away, it still counts
 
 
 @pytest.fixture
