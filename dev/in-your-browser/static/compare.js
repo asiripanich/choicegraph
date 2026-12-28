@@ -118,19 +118,19 @@ export function NoRuns({ error, some, toRun }) {
     <div class="row-gap"><button class="btn strong" onClick=${toRun}>Go to Run</button></div></section>`;
 }
 
-// while an answer is worked out: the first time, which run is being read
-export function Waiting({ first }) {
+// while the first answer is worked out: which run is being read
+export function Waiting() {
   const [now, setNow] = useState(null);
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     const later = setTimeout(() => setSlow(true), 250);
-    const timer = first && setInterval(() => api("dashboard/reading").then((d) => setNow(d.reading ? d : null), () => {}), 400);
+    const timer = setInterval(() => api("dashboard/reading").then((d) => setNow(d.reading ? d : null), () => {}), 400);
     return () => { clearTimeout(later); clearInterval(timer); };
   }, []);
   if (!slow) return null;
-  return html`<section class=${first ? "ccard cstate cwait" : "cwait quick"} role="status">
-    <p>${first ? now ? html`Reading <span class="mono">${now.reading}</span>${now.of > 1 && now.at ? `, ${now.at} of ${now.of}` : ""}…` : "Working out the numbers…" : "Working out the new numbers…"}</p>
-    ${first ? html`<p class="mut sm">A run is read whole the first time, which can take some seconds. After that a filter is quick.</p>` : null}
+  return html`<section class="ccard cstate cwait" role="status">
+    <p>${now ? html`Reading <span class="mono">${now.reading}</span>${now.of > 1 && now.at ? `, ${now.at} of ${now.of}` : ""}…` : "Working out the numbers…"}</p>
+    <p class="mut sm">A run is read whole the first time, which can take some seconds. After that a filter is quick.</p>
     <div class="ctrack" aria-hidden="true"><i class="going"></i></div>
   </section>`;
 }
