@@ -492,7 +492,7 @@ class Workspace:
         from ..core.lint.render import as_dict
         from ..core.packages.depends import node_id
 
-        if (other := self._on_flow(flow)) is not self:
+        if (other := self.on_flow(flow)) is not self:
             return other.graph()
         state = self.state()
         if state.loaded is None:
@@ -1314,7 +1314,7 @@ class Workspace:
         return change(project, put)
 
     # ------------------------------------------------------------------ runs
-    def _on_flow(self, flow: str | None) -> "Workspace":
+    def on_flow(self, flow: str | None) -> "Workspace":
         """The project read with a flow of run:, which may be another than the app shows."""
         if not flow or flow == self.project().get("flow"):
             return self
@@ -1323,7 +1323,7 @@ class Workspace:
 
     def of_flow(self, flow: str) -> dict:
         """The run order, lint's problems and what a run lacks, of a flow of run:."""
-        ws = self._on_flow(flow)
+        ws = self.on_flow(flow)
         project = ws.project()
         return {
             "flow": flow,
@@ -1338,7 +1338,7 @@ class Workspace:
         """What a flow of run: runs, as the page arranges it (arrange.py), with its steps."""
         from . import arrange
 
-        ws = self._on_flow(flow)
+        ws = self.on_flow(flow)
         return {**arrange.view(ws), "order": ws.steps()}
 
     def calibrations(self) -> dict:
@@ -1357,7 +1357,7 @@ class Workspace:
         if loaded is None:
             raise SpecError(self.state().error or "the project could not be read")
         # one that names no flow runs the first
-        ws = self._on_flow(calibration.read(loaded.decl.chain, name).flow or next(iter(loaded.decl.flows), None))
+        ws = self.on_flow(calibration.read(loaded.decl.chain, name).flow or next(iter(loaded.decl.flows), None))
         state = ws.state()
         if state.loaded is None:
             raise SpecError(state.error or "the project could not be read")

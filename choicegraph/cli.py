@@ -58,7 +58,7 @@ from .core.launch import (
     say_extends,
     say_local,
 )
-from .core.lint import render, trace
+from .core.lint import render, tables_page, trace
 from .core.lint.graph import describe
 from .core.lint.problems import Problem
 from .core.packages.columns import to_markdown
@@ -1462,18 +1462,24 @@ def cmd_spec_show(args) -> int:
 
 def add_tables(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser(
-        "tables", help="describe every table as Markdown: its columns, units, ranges, codes and links"
+        "tables", help="describe every table, as a page or as Markdown: its columns, units, ranges, codes and links"
     )
     p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     p.add_argument("--packages", help="comma-separated subset of packages")
-    p.add_argument("-o", "--out", help="file to write; without it, the text goes to stdout")
+    p.add_argument(
+        "-o", "--out", help="file to write: .html for a page, else Markdown; without it, the Markdown goes to stdout"
+    )
     p.set_defaults(fn=cmd_tables)
 
 
 def cmd_tables(args) -> int:
     packages = package_list(args.packages)
     g = describe(args.project, packages, {})  # what the steps read, for the columns an input must fill
-    text = to_markdown(ProjectDecl.load(args.project).declarations(packages), g.needs)
+    decl = ProjectDecl.load(args.project).declarations(packages)
+    if args.out and render.SUFFIX.get(Path(args.out).suffix.lower()) == "html":
+        text = tables_page.to_html(g.name, decl, g.needs)
+    else:
+        text = to_markdown(decl, g.needs)
     if args.out:
         Path(args.out).write_text(text, encoding="utf-8")
         print(f"wrote {args.out}", file=sys.stderr)

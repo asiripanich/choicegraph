@@ -223,6 +223,23 @@ def test_the_exported_graph_page_opens_on_the_table_of_its_address(page, city, t
     panel.get_by_role("heading", name="The model").wait_for()
 
 
+def test_the_graph_and_the_tables_are_saved_as_pages_that_need_no_app(app, page, tmp_path):
+    for place, name in {"run": "city-graph.html", "project/tables/households": "city-tables.html"}.items():
+        go(page, app, place)
+        with page.expect_download() as got:
+            page.get_by_role("button", name="Save as a page").click()
+        assert got.value.suggested_filename == name
+        got.value.save_as(tmp_path / name)
+    page.goto((tmp_path / "city-graph.html").as_uri())
+    page.get_by_role("button", name=re.compile("^tour mode,")).wait_for()
+    page.goto((tmp_path / "city-tables.html").as_uri())
+    page.get_by_role("searchbox").fill("income")
+    page.get_by_text("income", exact=True).first.wait_for()
+    assert 0 < page.locator("tbody tr:visible").count() < page.locator("tbody tr").count()
+    page.get_by_role("searchbox").fill("no such column")
+    page.get_by_text("Nothing matches.").wait_for()
+
+
 def test_the_graph_of_a_starter_lights_what_is_linked(starter, page):
     go(page, starter, "run")
 

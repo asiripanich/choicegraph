@@ -1,7 +1,7 @@
 // Tables and columns, a page of the Project screen: what each column of a table holds, the formulas, links and checks beside
 // them, and a form for a new one of each (ui/tables.py). A column opens into its settings, a row each (setting.js).
 import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { Box, plural, soft, useDraft, useKept } from "./common.js";
+import { Box, plural, SavePage, soft, useDraft, useKept } from "./common.js";
 import { changesOf, Control, From, Readers, Rows } from "./setting.js";
 
 const KINDS = [["int", "Whole number"], ["float", "Number"], ["bool", "Yes or no"], ["str", "Text"], ["none", "Anything, not checked"]];
@@ -15,7 +15,7 @@ export function TableList({ page, name, changes, visit }) {
 }
 
 // post: sends an edit; shown(page): the page as it reads after it
-export function TablePage({ page, changes, post, shown, undo, open, visit }) {
+export function TablePage({ page, changes, post, shown, undo, open, visit, said }) {
   const [find, setFind] = useState("");
   const [opened, setOpened] = useKept(`table ${page.table}`, {});  // the rows that are open
   const going = useRef(new Map());  // the edits of a row on their way to the file: the next one waits
@@ -44,7 +44,8 @@ export function TablePage({ page, changes, post, shown, undo, open, visit }) {
   const names = [...attrs, ...derived, ...links].map((x) => x.name).concat(page.key);
   const section = (title, says, rows, form) => words && !rows.length ? null : html`<section><div class="shead"><h2>${title}</h2><span class="mut sm">${says}</span></div>${rows}${words ? null : form}</section>`;
   return html`<div class="sheet settings">
-    <div class="tfind"><input class="find" type="search" aria-label="Find a column" placeholder="Find a column" value=${find} onInput=${(e) => setFind(e.target.value)} /></div>
+    <div class="tfind"><input class="find" type="search" aria-label="Find a column" placeholder="Find a column" value=${find} onInput=${(e) => setFind(e.target.value)} />
+      <${SavePage} of="tables" says="What every table holds as one file, to send or to keep: it opens in any browser" said=${said} /></div>
     ${nothing ? html`<p class="mut sfile">Nothing matches.</p>` : null}
     ${section("Columns", "That the inputs have, or a model fills in.", things("attrs", columns), html`<${NewThing} what="column" names=${names} fields=${COLUMN} save=${(f) => add("attrs", f.name, { type: f.type === "none" ? null : f.type, unit: f.unit, description: f.description })} />`)}
     ${section("Worked out by a formula", "Every model that reads this table can use them.", formulas.map((x) => html`<${Formula} key=${x.name} x=${x} drop=${() => send(x.row.file, x.row.at, null)} ...${more} />`), html`<${NewThing} what="formula" names=${names} fields=${FORMULA} save=${(f) => add("derived", f.name, f.formula)} />`)}

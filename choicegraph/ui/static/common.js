@@ -173,3 +173,21 @@ export const sentence = (text, names = []) => {
 export const coded = (text) => text.split("`").map((part, i) => i % 2 ? html`<span class="mono">${part}</span>` : part);
 // puts the keyboard on this, where the button that was pressed goes away
 export const focusNow = (what) => { if (what) what.focus({ preventScroll: true }); };
+
+// A button that saves a page the server makes (ui/saved_page.py) as a file, where the browser saves its downloads.
+// of: which one; says: what it is good for; said(text): shows what went wrong
+export function SavePage({ of, says, said }) {
+  const [state, setState] = useState("");  // "", busy, or done for a moment
+  const save = async () => {
+    setState("busy");
+    try {
+      const { name, text } = await api(`page/${of}`);
+      const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([text], { type: "text/html" })), download: name });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);  // Safari asks the person first, and reads it after that
+      setState("done");
+      setTimeout(() => setState(""), 3000);
+    } catch (e) { setState(""); said(String(e.message || e)); }
+  };
+  return html`<button class="btn savepage" title=${says} disabled=${state === "busy"} onClick=${save}>${{ busy: "Saving…", done: "Saved" }[state] || "Save as a page"}</button>`;
+}
