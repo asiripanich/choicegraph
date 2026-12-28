@@ -16,6 +16,8 @@ Choice simulation for strategic transport models, built to be faster than Activi
 less memory. The demand models are YAML specs and CSV coefficients, with a road assignment that
 repeats until trips settle.
 
+**[Try it in your browser](https://cg.amarin.dev/dev/in-your-browser.html)**: change a number and run a real model, with nothing to install.
+
 > **Early release.** Until 1.0, names and file formats may change between releases, with no upgrade steps. For a project that
 > must stay the same, pin the version you use: `choicegraph==X.Y.Z`. [What works today](https://cg.amarin.dev/stable/status.html).
 
