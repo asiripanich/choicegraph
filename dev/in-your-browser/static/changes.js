@@ -1,6 +1,6 @@
 // The bar at the bottom: what the project changes in its models and settings, each change with its Undo, "Revert this model",
 // or this page of settings, and "Revert all".
-import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { html, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { fmt, focusOn, labelOf, plural } from "./common.js";
 import { fileAddress } from "./project-files.js";
 
@@ -51,7 +51,7 @@ export function ChangeBar({ changes, step, saving, idle, undo }) {
   const [show, setShow] = useState(false);
   const [asking, setAsking] = useState(null);  // a revert that would also take back changes the app did not make since it started
   const { groups, counts, total } = changes;
-  useEffect(() => { if (!total) setShow(false); setAsking(null); }, [total]);
+  useLayoutEffect(() => { if (!total) setShow(false); setAsking(null); }, [total]);  // before the page is painted: later, it would close what a click has just asked
   const all = groups.flatMap((g) => g.items);
   const here = step && counts[step] || 0;
   const asked = useRef(null);
