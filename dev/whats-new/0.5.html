@@ -210,6 +210,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-chat.html">Ask from an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -476,8 +477,8 @@ side is enough, so it costs no time. Only traffic, the riders of a transit line 
 </section>
 <section id="one-place-for-your-results">
 <h2>One place for your results<a class="headerlink" href="#one-place-for-your-results" title="Link to this heading">¶</a></h2>
-<p>The Results tab lists the saved runs with a box for each. Tick one to see what it gave. Tick more, and the same page puts them side by side: the headline
-figures, every decision, what people could choose, and how long each step took.</p>
+<p>Tick a saved run on the Results tab to see what it gave. Tick more, and the page puts them side by side: the headline
+figures, every decision, and how long each step took.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../ui-results.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/67833310cfe0c5c887303030cdfd08eb3f9b094e/videos/app-results.mp4" aria-label="Play the video: Read your results in the browser, 1:17">
@@ -560,14 +561,14 @@ transit line. A road's card has a bar for each income group and purpose.</p>
 <img src="../_static/video/app-homes.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>See where the people on a road live</strong> <span>1:05</span></figcaption></figure>
 </div>
-<p><img alt="Where the people live who drive over the bridge from San Francisco to Oakland in the morning peak" src="../_images/ui-roads-homes.png" /></p>
+<p><img alt="Where the people live who drive over the Bay Bridge in the morning" src="../_images/ui-roads-homes.png" /></p>
 <p><strong>Try it:</strong> click a road (<a class="reference internal" href="../ui-roads.html#where-they-live"><span class="std std-ref">more</span></a>).</p>
 </section>
 </section>
 <section id="the-model-and-its-times-on-one-page">
 <h2>The model and its times on one page<a class="headerlink" href="#the-model-and-its-times-on-one-page" title="Link to this heading">¶</a></h2>
-<p>The Run tab shows every step of your model by name, with its time as the run goes. The step that runs is yellow, and the longer the bar behind a name, the more
-time that step took. A run in blocks counts them (<code class="docutils literal notranslate"><span class="pre">2/4</span></code>), a loop has a button for each pass, and a step that failed is red, with the
+<p>The Run tab shows every step of your model with its time as the run goes. The step that runs is yellow, and a longer bar is more
+time. A run in blocks counts them (<code class="docutils literal notranslate"><span class="pre">2/4</span></code>), a loop has a button for each pass, and a step that failed is red, with the
 reason beside it.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
@@ -575,7 +576,7 @@ reason beside it.</p>
 <img src="../_static/video/run-tab.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Run your model and see where the time goes</strong> <span>1:07</span></figcaption></figure>
 </div>
-<p><img alt="A finished run: every step with its time, and where the time went" src="../_images/ui-run-done.png" /></p>
+<p><img alt="A finished run: every step has its time" src="../_images/ui-run-done.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Run</strong>, and press <strong>Start the run</strong> (<a class="reference internal" href="../ui-run.html"><span class="std std-doc">more</span></a>).</p>
 </section>
 <section id="run-the-project-and-its-scenarios-in-one-go">
@@ -655,7 +656,7 @@ One button takes all that look right, and the run reads your file as it is.</p>
 <img src="../_static/video/your-own-data.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Bring your own data</strong> <span>0:44</span></figcaption></figure>
 </div>
-<p><img alt="The Data page: each column that the models need, beside the one of my_households.csv that fills it" src="../_images/ui-project-data.png" /></p>
+<p><img alt="The Data page: each column that the models need, beside yours" src="../_images/ui-project-data.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Project</strong> and <strong>Data</strong> (<a class="reference internal" href="../ui-project.html#data"><span class="std std-ref">more</span></a>).</p>
 </section>
 <section id="scenarios-side-by-side">
@@ -667,7 +668,7 @@ One button takes all that look right, and the run reads your file as it is.</p>
 <img src="../_static/video/scenarios-side-by-side.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Scenarios side by side</strong> <span>0:51</span></figcaption></figure>
 </div>
-<p><img alt="Four scenarios side by side: a column for each, with the values that it changes" src="../_images/ui-scenarios.png" /></p>
+<p><img alt="Four scenarios side by side, a column for each" src="../_images/ui-scenarios.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Scenarios</strong> (<a class="reference internal" href="../ui-scenarios.html"><span class="std std-doc">more</span></a>).</p>
 </section>
 <section id="a-future-year-and-what-you-try-in-it">
@@ -716,6 +717,18 @@ with today. The Scenarios tab draws the tree of them, and each value as a band o
 <p><img alt="Four runs on a curve, and the value found" src="../_images/ui-find.png" /></p>
 <p><strong>Try it:</strong> press <strong>Find a value</strong> on the Scenarios tab (<a class="reference internal" href="../find-a-value.html"><span class="std std-doc">more</span></a>).</p>
 </section>
+<section id="ask-from-an-ai-chat">
+<h2>Ask from an AI chat<a class="headerlink" href="#ask-from-an-ai-chat" title="Link to this heading">¶</a></h2>
+<p>&quot;What if transit cost half as much?&quot; Ask the Claude desktop app or another AI program: it writes the scenario, runs your model on your own computer, and shows the result.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ai-chat.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/3d893f14e05591dd1a80427cdf008bfe859ba953/videos/ask-from-an-ai-chat.mp4" aria-label="Play the video: Ask your model from an AI chat, 1:40">
+<img src="../_static/video/ask-from-an-ai-chat.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Ask your model from an AI chat</strong> <span>1:40</span></figcaption></figure>
+</div>
+<p><img alt="Vehicle miles fall by 5.9%, and walk to bus gains most" src="../_images/chat-chart.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;choicegraph[mcp]&quot;</span></code>, then <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span></code> (<a class="reference internal" href="../ai-chat.html"><span class="std std-doc">more</span></a>).</p>
+</section>
 <section id="how-sure-is-your-forecast-ask-in-the-app">
 <h2>How sure is your forecast? Ask in the app<a class="headerlink" href="#how-sure-is-your-forecast-ask-in-the-app" title="Link to this heading">¶</a></h2>
 <p>Type <code class="docutils literal notranslate"><span class="pre">-20%</span> <span class="pre">to</span> <span class="pre">+50%</span></code> for next year's price of fuel: the app runs your model many times, and shows how far each result can move.</p>
@@ -749,7 +762,7 @@ with today. The Scenarios tab draws the tree of them, and each value as a band o
 <img src="../_static/video/fit-a-model-to-a-survey.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Fit a model to a survey in the browser</strong> <span>1:15</span></figcaption></figure>
 </div>
-<p><img alt="The result of an estimation: how well the choices are explained before and after, the share of each mode, and each number with a band" src="../_images/ui-estimate-result.png" /></p>
+<p><img alt="The result of an estimation: the share of each mode, and each number with a band" src="../_images/ui-estimate-result.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Run</strong>, <strong>Estimate it</strong> and <strong>+ New estimation</strong> (<a class="reference internal" href="../ui-estimate.html"><span class="std std-doc">more</span></a>).</p>
 </section>
 <section id="ask-your-own-question-of-a-run">
@@ -1139,6 +1152,7 @@ said in the survey.</p>
 <li><a class="reference internal" href="#scenarios-side-by-side">Scenarios side by side</a></li>
 <li><a class="reference internal" href="#a-future-year-and-what-you-try-in-it">A future year, and what you try in it</a></li>
 <li><a class="reference internal" href="#find-the-value-that-meets-a-goal">Find the value that meets a goal</a></li>
+<li><a class="reference internal" href="#ask-from-an-ai-chat">Ask from an AI chat</a></li>
 <li><a class="reference internal" href="#how-sure-is-your-forecast-ask-in-the-app">How sure is your forecast? Ask in the app</a></li>
 <li><a class="reference internal" href="#set-up-a-calibration-with-no-file-to-write">Set up a calibration with no file to write</a></li>
 <li><a class="reference internal" href="#fit-a-model-to-your-survey-and-see-what-changed">Fit a model to your survey, and see what changed</a></li>

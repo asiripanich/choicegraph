@@ -25,8 +25,8 @@ vary:
 
 ## One place for your results
 
-The Results tab lists the saved runs with a box for each. Tick one to see what it gave. Tick more, and the same page puts them side by side: the headline
-figures, every decision, what people could choose, and how long each step took.
+Tick a saved run on the Results tab to see what it gave. Tick more, and the page puts them side by side: the headline
+figures, every decision, and how long each step took.
 
 ```{clips} app-results
 ```
@@ -102,20 +102,20 @@ Whose road is it? Click any road or transit line, then **Show where they live**:
 ```{clips} app-homes
 ```
 
-![Where the people live who drive over the bridge from San Francisco to Oakland in the morning peak](../ui-roads-homes.png)
+![Where the people live who drive over the Bay Bridge in the morning](../ui-roads-homes.png)
 
 **Try it:** click a road ([more](../ui-roads.md#where-they-live)).
 
 ## The model and its times on one page
 
-The Run tab shows every step of your model by name, with its time as the run goes. The step that runs is yellow, and the longer the bar behind a name, the more
-time that step took. A run in blocks counts them (`2/4`), a loop has a button for each pass, and a step that failed is red, with the
+The Run tab shows every step of your model with its time as the run goes. The step that runs is yellow, and a longer bar is more
+time. A run in blocks counts them (`2/4`), a loop has a button for each pass, and a step that failed is red, with the
 reason beside it.
 
 ```{clips} run-tab
 ```
 
-![A finished run: every step with its time, and where the time went](../ui-run-done.png)
+![A finished run: every step has its time](../ui-run-done.png)
 
 **Try it:** `choicegraph ui`, then **Run**, and press **Start the run** ([more](../ui-run.md)).
 
@@ -180,7 +180,7 @@ One button takes all that look right, and the run reads your file as it is.
 ```{clips} your-own-data
 ```
 
-![The Data page: each column that the models need, beside the one of my_households.csv that fills it](../ui-project-data.png)
+![The Data page: each column that the models need, beside yours](../ui-project-data.png)
 
 **Try it:** `choicegraph ui`, then **Project** and **Data** ([more](../ui-project.md#data)).
 
@@ -191,7 +191,7 @@ The Scenarios tab is one sheet: a row for each thing that changes, and a column 
 ```{clips} scenarios-side-by-side
 ```
 
-![Four scenarios side by side: a column for each, with the values that it changes](../ui-scenarios.png)
+![Four scenarios side by side, a column for each](../ui-scenarios.png)
 
 **Try it:** `choicegraph ui`, then **Scenarios** ([more](../ui-scenarios.md)).
 
@@ -222,6 +222,17 @@ What must a mile cost, for 5% fewer car trips? Your model runs until it knows, a
 
 **Try it:** press **Find a value** on the Scenarios tab ([more](../find-a-value.md)).
 
+## Ask from an AI chat
+
+"What if transit cost half as much?" Ask the Claude desktop app or another AI program: it writes the scenario, runs your model on your own computer, and shows the result.
+
+```{clips} ask-from-an-ai-chat
+```
+
+![Vehicle miles fall by 5.9%, and walk to bus gains most](../_static/chat-chart.png)
+
+**Try it:** `pip install "choicegraph[mcp]"`, then `choicegraph mcp` ([more](../ai-chat.md)).
+
 ## How sure is your forecast? Ask in the app
 
 Type `-20% to +50%` for next year's price of fuel: the app runs your model many times, and shows how far each result can move.
@@ -251,7 +262,7 @@ Pick a survey and a model, and one button finds the numbers that explain best wh
 ```{clips} fit-a-model-to-a-survey
 ```
 
-![The result of an estimation: how well the choices are explained before and after, the share of each mode, and each number with a band](../ui-estimate-result.png)
+![The result of an estimation: the share of each mode, and each number with a band](../ui-estimate-result.png)
 
 **Try it:** `choicegraph ui`, then **Run**, **Estimate it** and **+ New estimation** ([more](../ui-estimate.md)).
 
