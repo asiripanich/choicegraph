@@ -484,7 +484,7 @@ def test_a_number_typed_while_the_one_before_makes_its_row_all_equal_is_the_one_
 def test_a_setting_typed_while_the_one_before_is_saved_is_the_one_kept(app, page, city, written, typed):
     file = with_settings(city, "{rounds: 5}")
     go(page, app, "travel.accessibility")
-    type_over(page, written, page.get_by_label("rounds, Value"), typed, "1 thing changed")
+    type_over(page, written, page.get_by_label("Rounds"), typed, "1 thing changed")
     assert f"with: {{rounds: {typed[-1]}}}" in file.read_text(encoding="utf-8")
 
 
@@ -507,6 +507,37 @@ def child(tmp_path):
     """A project of its own that extends the MTC starter."""
     (tmp_path / "project.yaml").write_text("name: kid\nextends: activitysim/mtc\n", encoding="utf-8")
     yield from served(tmp_path)
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_a_step_is_set_with_the_controls_of_its_settings(child, page, tmp_path, width):
+    page.set_viewport_size({"width": width, "height": 900})
+    go(page, child, "activitysim.workplace_location")
+    page.locator(".tabbar").get_by_role("button", name="Settings").click()
+    size = page.locator(".srow", has_text="Zones sampled for each person")
+    size.get_by_role("textbox").fill("50")
+    page.keyboard.press("Enter")
+    size.get_by_text("was 30").wait_for()
+    file = tmp_path / "packages/activitysim/models/workplace_location.yaml"
+    assert "size: 50" in file.read_text(encoding="utf-8")
+    size.get_by_role("button", name="Undo").click()
+    size.get_by_text("activitysim/mtc").wait_for()
+    assert not file.exists()
+    page.get_by_role("switch", name="Make everyone fit").click()  # and the settings of how go with it
+    page.get_by_text("How they are found").wait_for(state="detached")
+    page.get_by_role("switch", name="Make everyone fit").click()
+    page.get_by_role("group", name="How they are found").get_by_role("button", name="DaySim").click()
+    page.locator(".srow", has_text="How they are found").get_by_text("was simulation").wait_for()
+    page.get_by_role("group", name="Memory for one chunk").get_by_role("button", name="Its own").click()
+    memory = page.get_by_role("textbox", name="Memory for one chunk")
+    memory.fill("512")
+    page.keyboard.press("Enter")
+    page.locator(".srow", has_text="Memory for one chunk").get_by_text("was as the run").wait_for()
+    sees(page, "2 things changed", ".savebar")
+    page.locator(".savebar").get_by_text("saving").wait_for(state="detached")
+    said = (tmp_path / "project.yaml").read_text(encoding="utf-8")
+    assert "method: daysim" in said and "chunk_mb: 512" in said
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
 def test_people_per_vehicle_are_of_the_modes_typed_just_before(child, page, monkeypatch):

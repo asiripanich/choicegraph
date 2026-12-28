@@ -1,0 +1,142 @@
+"""The settings of a step in the app: a row for each, with its control and what it does (ui/step_settings.py)."""
+
+import pytest
+
+from choicegraph.ui import step_settings
+from choicegraph.ui.edits import EditError
+from choicegraph.ui.workspace import Workspace
+
+TOP = "name: kid\nextends: activitysim/mtc\n"
+WORK = "activitysim.workplace_location"
+MODEL = "packages/activitysim/models/workplace_location.yaml"
+
+
+@pytest.fixture
+def ws(tmp_path):
+    (tmp_path / "project.yaml").write_text(TOP, encoding="utf-8")
+    return Workspace(tmp_path)
+
+
+def rows(step: dict) -> dict[tuple, dict]:
+    return {tuple(r["at"]): r for g in step["settings"]["groups"] for r in g["rows"]}
+
+
+def put(ws, step: str, at: str, value) -> dict:
+    """The rows of a step once one of them is set."""
+    return rows(ws.edit(step, None, "set_row", {"at": at.split("."), "value": value})["step"])
+
+
+def text(ws, file: str = "project.yaml") -> str:
+    return (ws.root / file).read_text(encoding="utf-8")
+
+
+def items(ws) -> list[dict]:
+    return [i for g in ws.changes()["groups"] for i in g["items"]]
+
+
+def test_every_setting_has_a_name_a_control_and_a_sentence(ws):
+    step = ws.step(WORK)
+    assert [g["title"] for g in step["settings"]["groups"]] == [
+        "Which zones", "Shadow prices", "Its own settings", "The model", "The step"
+    ]  # fmt: skip
+    said = rows(step)
+    for at, r in said.items():
+        assert r["name"] and r["says"].endswith("."), at
+        assert r["control"]["kind"] != "yaml" or r["rare"], at  # none of those that one sees first is a box of YAML
+    size = said["spec", "sample", "size"]
+    assert (size["name"], size["text"], size["from"]) == ("Zones sampled for each person", "30", "activitysim/mtc")
+    assert said["shadow_pricing", "method"]["control"]["choices"][0] == ["expected", "Expected demand"]
+    assert said["step", "blocks"]["control"]["kind"] == "said"  # everyone competes for the same jobs
+    assert "compete for the same places" in said["step", "blocks"]["says"]
+
+
+@pytest.mark.slow
+def test_a_change_goes_to_the_models_file_and_back(ws):
+    said = put(ws, WORK, "spec.sample.size", "50")
+    assert "sample: {size: 50, cap_at_available: true}" in text(ws, MODEL)
+    size = said["spec", "sample", "size"]
+    assert (size["value"], size["below"], size["written"], size["file"]) == (50, 30, True, MODEL)
+    assert ("step", "spec") not in said  # the copy is of its own model, not of another
+    assert [i["key"] for i in items(ws)] == [["sample"]]  # by which the page knows the row it is of
+    said = put(ws, WORK, "spec.sample.size", None)  # everyone looks at every zone: nothing is left of the draw
+    assert "sample:" not in text(ws, MODEL) and ("spec", "sample", "method") not in said
+    said = put(ws, WORK, "spec.sample.size", 30)
+    assert not (ws.root / MODEL).exists()  # as it came, what else the draw says too
+
+
+def test_what_holds_without_a_key_is_not_written(ws):
+    assert put(ws, WORK, "spec.sample.method", "poisson")["spec", "sample", "method"]["value"] == "poisson"
+    put(ws, WORK, "spec.sample.method", "replacement")
+    assert not (ws.root / MODEL).exists() and items(ws) == []
+
+
+@pytest.mark.slow
+def test_a_way_to_find_shadow_prices_keeps_only_what_it_takes(ws):
+    said = put(ws, WORK, "shadow_pricing.method", "ctramp")
+    assert "shadow_pricing: {method: ctramp" in text(ws)
+    assert ("shadow_pricing", "target_threshold") not in said and said["shadow_pricing", "damping"]["value"] == 1
+    rounds = said["shadow_pricing", "max_iterations"]
+    assert (rounds["text"], rounds["from"]) == ("10", "activitysim/mtc")  # which both take
+    said = put(ws, WORK, "shadow_pricing", False)
+    assert text(ws) == TOP + "steps:\n  workplace_location:\n    shadow_pricing: null\n"
+    assert ("shadow_pricing", "method") not in said and said["shadow_pricing",]["value"] is False
+    put(ws, WORK, "shadow_pricing", True)
+    assert text(ws) == TOP
+
+
+@pytest.mark.slow
+def test_blocks_and_memory_go_to_steps(ws):
+    step = "activitysim.auto_ownership"
+    put(ws, step, "step.blocks", 1)
+    put(ws, step, "step.chunk_mb", "null")
+    said = put(ws, step, "step.description", "Cars of a household.")
+    entry = "blocks: 1\n    chunk_mb: null\n    description: Cars of a household.\n"
+    assert text(ws) == TOP + f"steps:\n  auto_ownership:\n    {entry}"
+    assert ws.step(step)["says"] == "Cars of a household."
+    assert [said["step", k]["control"].get("way") for k in ("blocks", "chunk_mb")] == ["one", "all"]
+    assert {i["name"]: i["now"] for i in items(ws)} == {
+        "blocks": "1", "chunk_mb": "null", "description": "Cars of a household."
+    }  # fmt: skip
+    ws.undo({"items": [i["id"] for i in items(ws) if i["name"] == "chunk_mb"]})
+    put(ws, step, "step.blocks", None)
+    put(ws, step, "step.description", "")
+    assert text(ws) == TOP
+
+
+def test_what_a_step_does_not_take_is_refused_and_nothing_is_written(ws):
+    for at, value, why in (
+        ("spec.sample.size", "many", "Zones sampled for each person"),
+        ("step.blocks", "0", "Blocks of its own"),
+        ("spec.nothing", "1", "no setting nothing"),
+    ):
+        with pytest.raises(EditError, match=why):
+            put(ws, WORK, at, value)
+    assert text(ws) == TOP and items(ws) == []
+
+
+@pytest.mark.slow
+def test_settings_of_a_kind_of_model_are_offered_before_anyone_gives_them(ws):
+    step = "activitysim.cdap"
+    workers = rows(ws.step(step))["with", "workers"]
+    assert (workers["name"], workers["control"]["kind"], workers["value"]) == ("Workers", "names", ["1", "2"])
+    put(ws, step, "with.workers", ["1", "2", "3"])
+    assert "with: {workers: [1, 2, 3]}" in text(ws)  # numbers, as they were
+    put(ws, step, "with.workers", ["1", "2"])
+    assert text(ws) == TOP
+    told = rows(ws.step(WORK))["with", "logsum_as"]
+    assert told["written"] is False and told["from"] == "standard value"
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("starter", ["mtc", "sandag"])
+def test_every_step_of_a_starter_shows_its_settings(tmp_path, starter):
+    (tmp_path / "project.yaml").write_text(f"name: kid\nextends: activitysim/{starter}\n", encoding="utf-8")
+    ws = Workspace(tmp_path)
+    assert len(ws.steps()["steps"]) > 40
+    for step in ws.steps()["steps"]:
+        held = ws.step(step["id"])["settings"]
+        assert held["groups"][-1]["title"] == "The step", step["id"]
+        for r in (r for g in held["groups"] for r in g["rows"]):
+            assert r["name"] and r["control"]["kind"] and r["at"][0] in ("with", "spec", "step", step_settings.PRICES)
+        spots = [tuple(r["at"]) for g in held["groups"] for r in g["rows"]]
+        assert len(spots) == len(set(spots)), step["id"]

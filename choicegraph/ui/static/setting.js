@@ -5,9 +5,11 @@ import { html, useContext, useEffect, useLayoutEffect, useRef, useState } from "
 import { Box, Stopped, useDraft } from "./common.js";
 import { Steps } from "./shares.js";
 
-// the changes of this key, and of those under it: changes is what the bar lists
+// the changes of this key, of those under it (not for a row that is exact), and of a whole that it is in, where this part of
+// it is another: changes is what the bar lists
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const changesOf = (row, changes) => changes.groups.flatMap((g) => g.items).filter((c) =>
-  c.key && c.file === row.file && row.path.every((k, i) => String(c.key[i]) === String(k)));
+  c.key && c.file === row.file && !(row.exact && c.key.length > row.path.length) && (c.key.length >= row.path.length || !same(row.value, row.below)) && row.path.every((k, i) => i >= c.key.length || String(c.key[i]) === String(k)));
 
 // set(row, value) for rows that the server gives as a page: post sends an edit (app.js), and answers null when it was
 // refused; shown(page): the page as it reads after it. value left out: only the comment beside it changes ({note}). The next
@@ -35,9 +37,10 @@ export const Rows = ({ rows, ...more }) => html`<div class="srows">${rows.map((r
 export function Setting({ row, changes, set, undo, open }) {
   const mine = changesOf(row, changes);
   const [c] = mine;
+  const whole = mine.some((x) => x.key.length < row.path.length);
   const made = mine.some((x) => x.here), noted = mine.every((x) => x.kind === "note");
   // what is picked again as it is without the key: the key goes, unless the file had it before the app
-  const put = (v, picked) => set(row, picked && c && c.added && JSON.stringify(v) === JSON.stringify(row.below) ? null : v);
+  const put = (v, picked) => set(row, picked && c && !whole && c.added && same(v, row.below) ? null : v);
   const note = (at) => html`<label class="snote"># <${Box} aria-label=${`The note beside ${row.name}`} placeholder=${at} value=${row.note} save=${(text) => set(row, undefined, { note: text })} /></label>`;
   const drop = row.own && row.written && !(c && c.added);  // Undo takes a new one away
   const steps = (row.used || []).filter((id) => id.includes(".")), others = (row.used || []).filter((id) => !id.includes("."));
@@ -48,8 +51,8 @@ export function Setting({ row, changes, set, undo, open }) {
       ${row.written && row.note && !row.own ? note("") : null}</div>
     <div class="ssays">${row.says}${steps.length ? html`Used by <${Steps} ids=${steps} open=${open} />${others.length ? ` and in ${others.join(", ")}` : ""}` : others.length ? `Used in ${others.join(", ")}` : row.used ? "No model reads it." : null}
       ${row.warn ? html`<p class="warn">${row.warn}</p>` : null}</div>
-    <div class="sfrom">${mine.length ? html`<span class="was">${noted ? "note changed" : wasOf(mine, made, row)}</span>
-        <button class="link" aria-label=${`Undo ${row.name}`} onClick=${() => undo({ items: mine.map((x) => x.id), made_here: made })}>Undo</button>` : html`<span class=${row.written ? "own" : ""}>${row.from}</span>`}
+    <div class="sfrom">${mine.length ? html`<span class="was">${noted ? "note changed" : whole ? wasIn(row) : wasOf(mine, made, row)}</span>
+        <button class="link" aria-label=${`Undo ${row.name}`} onClick=${() => whole ? set(row, "") : undo({ items: mine.map((x) => x.id), made_here: made })}>Undo</button>` : html`<span class=${row.written ? "own" : ""}>${row.from}</span>`}
       ${drop ? html`<button class="link" aria-label=${`Delete ${row.name}`} disabled=${(row.used || []).length > 0} title=${(row.used || []).length ? "It is in use" : ""} onClick=${() => set(row, null)}>Delete</button>` : null}</div></div>`;
 }
 
@@ -59,12 +62,19 @@ function wasOf(mine, made, row) {
   if (mine.length > 1) return "changed";
   const [c] = mine;
   const was = made && c.older ? c.held : c.was;
-  if (was === null || was === undefined) {
+  if (was === null || was === undefined || was === "") {
     if (c.nothing === "not there") return "new";
-    return `was ${textOf(row.below) ? inWords(row.control, textOf(row.below)) : row.control.empty || c.nothing}`;
+    const none = row.control.kind === "ways" && row.control.choices.find((choice) => choice[2] === null);  // As the run
+    return `was ${textOf(row.below) ? inWords(row.control, textOf(row.below)) : none ? none[1] : row.control.empty || c.nothing || "empty"}`;
   }
   const said = inWords(row.control, was);
   return said.length > 34 ? "changed" : `was ${said}`;
+}
+
+// the same for one part of a whole that changed: Undo of it leaves the others as they are
+function wasIn(row) {
+  const was = inWords(row.control, textOf(row.below));
+  return was && was.length <= 30 ? `was ${was}` : "changed";
 }
 
 // a value of the file as its control says it: Monte Carlo draws, for monte_carlo. A number, and what was typed, as it is
@@ -97,6 +107,7 @@ export function Control({ control: c, value, text = textOf(value), written = tru
   if (c.kind === "switch") return html`<button class="switch" role="switch" aria-checked=${now ? "true" : "false"} aria-label=${label} disabled=${locked} onClick=${() => pick(!now)}><i></i></button><span class="sm">${now ? c.on : c.off}</span>`;
   if (c.kind === "buttons") return group(c.choices, now, pick);
   if (c.kind === "ways") return html`<${Ways} control=${c} way=${now} ...${{ group, pick, written, edited, label, save, locked }} />`;
+  if (c.kind === "said") return html`<span class="sm">${c.text}</span>`;  // nothing to choose, and what holds
   if (c.kind === "names") return html`<${Names} control=${c} names=${value || []} label=${label} save=${save} locked=${locked} />`;
   if (c.kind === "list" && !c.free) return html`<select aria-label=${label} class=${edited ? "edited" : ""} disabled=${locked} value=${textOf(now)} onChange=${(e) => pick(c.choices[e.target.selectedIndex][0])}>${c.choices.map(([v, word]) => html`<option value=${textOf(v)}>${word}</option>`)}</select>`;
   if (c.kind === "list" || c.kind === "file") {

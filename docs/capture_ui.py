@@ -76,7 +76,7 @@ class Camera:
 
 def type_number(page: Page, label: str, number: str) -> None:
     page.wait_for_timeout(500)  # the page may still be reading the files again after the last edit
-    page.get_by_label(label).first.fill(number)
+    page.get_by_role("textbox", name=label).first.fill(number)
     page.keyboard.press("Enter")
     page.wait_for_timeout(500)
 
@@ -120,10 +120,17 @@ def edits(camera: Camera) -> None:
     page.get_by_role("button", name="1 problem found").wait_for()
     camera.go("activitysim.school_location")
     page.get_by_role("button", name=re.compile("^Settings")).click()
-    type_number(page, "max_iterations", "20")
+    type_number(page, "Rounds at most", "20")
     page.get_by_text("2 things changed").wait_for(timeout=5000)
     page.get_by_role("button", name="More about this step").click()
     camera.shoot("ui-steps")
+    page.get_by_role("button", name="Revert all").click()
+    page.get_by_text("Everything is back as it was").wait_for()
+    camera.go("activitysim.workplace_location", height=760)
+    page.get_by_role("button", name=re.compile("^Settings")).click()
+    type_number(page, "Zones sampled for each person", "50")
+    page.get_by_text("was 30").wait_for()
+    camera.shoot("ui-step-settings")
 
 
 OTHER_NAMES = {
