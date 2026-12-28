@@ -13,8 +13,8 @@ export const blocked = (plan) => !plan || Boolean(plan.error) || plan.problems.l
 
 // data: the saved runs and scenarios; flows, chosen: those of run:, and the one to run; here: the steps that can be opened;
 // send(body, form): start it, and what the form holds then; calibrates: null, or {list, name, what} of the calibrations;
-// calibrate(name): show one (null: a run); close: back to the run that is shown, when there is one
-export function RunForm({ data, form, setForm, plan, flows, chosen, open, here, send, calibrates, calibrate, close }) {
+// calibrate(name): show one (null: a run); setUp(name): the page to change one, or to make one with no name; close: back to the run that is shown, when there is one
+export function RunForm({ data, form, setForm, plan, flows, chosen, open, here, send, calibrates, calibrate, setUp, close }) {
   const [asking, setAsking] = useState(null);  // the saved run that a second click replaces
   const names = data.runs.map((r) => r.name);
   const free = form.scenario && !names.includes(form.scenario) ? form.scenario : data.free_name;
@@ -41,7 +41,7 @@ export function RunForm({ data, form, setForm, plan, flows, chosen, open, here, 
   return html`${close ? html`<button class="g-close" aria-label="Close" onClick=${close}>×</button>` : null}
     <nav class="vtabs" aria-label="What to start">${tab(!calibrates, null, "Run the model")}${tab(Boolean(calibrates), "", "Calibrate it")}</nav>
     ${calibrates ? calibrates.list ? html`${before}<${CalibrateForm} list=${calibrates.list} name=${calibrates.name} pick=${calibrate} what=${calibrates.what} form=${form} setForm=${setForm} runs=${data.runs}
-      send=${send} lint=${blocked(plan)} open=${open} here=${here} />` : html`<p>Reading…</p>` : html`
+      send=${send} lint=${blocked(plan)} open=${open} here=${here} setUp=${setUp} />` : html`<p>Reading…</p>` : html`
     ${before}
     ${data.scenarios.length ? html`<label class="r-field"><span>Scenario</span><select value=${form.scenario} onChange=${set("scenario")}>
       <option value="">none: the project as it is</option>${data.scenarios.map((f) => html`<option value=${f}>${f}</option>`)}</select></label>` : null}
