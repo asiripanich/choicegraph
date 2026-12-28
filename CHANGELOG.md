@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **An example for fractional runs**, `examples/mtc_segments`: the 5,000 households of prototype_mtc as 1,477 weighted segments, each with the probability
+  of every number of cars, and the expected households by zone ([Micro and fractional runs](docs/concepts/micro-fractional.md#try-it-car-ownership-by-segment)).
 - **The Run tab of the browser app is the graph of the model, and each step on it has its time**, while a run goes and after it. A step that runs is yellow, one in a
   run in blocks says how many of them have done it (`2/4`), and a failed one is red, with the reason beside it. Each pass of a loop has a button with its time and how much of the
   demand it moved. Several runs at once have a button each, and any saved run can be picked, also from the Results tab. The Graph tab is part of it

@@ -1,0 +1,4 @@
+entities:
+  households:
+    key: household_id
+    weight: true                 # a row is a segment: the households it stands for

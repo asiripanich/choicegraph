@@ -7,6 +7,7 @@ repository (`git clone`, then `uv sync`), because the example folders are not in
 |---|---|---|
 | [`mtc_region`](#mtc_region) | the MTC models with a road assignment loop on the whole Bay Area, 50,000 households | [Run the MTC loop example](mtc-loop.md) |
 | [`mtc_small`](#mtc_small) | the same loop, small: 25 zones of San Francisco, 5,000 households | [The small version](mtc-loop.md#the-small-version) |
+| [`mtc_segments`](#mtc_segments) | car ownership on weighted segments of households, in a fractional run | [Micro and fractional runs](concepts/micro-fractional.md) |
 | [`mtc_estimation`](#mtc_estimation) | the coefficients of the MTC models fitted to a survey, ActivitySim's own estimation example | [Estimation](estimation.md) |
 | [`brisbane`](#brisbane) | a new city from open data: survey, map and timetable to fitted and calibrated models and a run of the whole region | [Brisbane, step by step](brisbane.md) |
 | [`own_code`](#own_code) | the MTC models plus a Python step, a summary and an extension kind of the project's own | [Write your own step](models/write-your-own-step.md), [Writing an extension](develop/extensions.md) |
@@ -61,6 +62,25 @@ $ uv run choicegraph run WORK/project --out WORK/run
 **Expected output.** Four passes in 405 seconds on 4 cores, with a 1.5 GB peak. [Its README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#readme) has the options:
 transit in every pass, shadow prices, the traffic that households don't make, and
 [the whole region](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region).
+
+## mtc_segments
+
+**What it shows.** A [fractional run](concepts/micro-fractional.md): each row is a segment of households that are alike, and
+gets the probability of every number of cars. The models are accessibility and car ownership of the MTC starter, on the
+5,000 households of prototype_mtc, which become 1,477 segments.
+
+**What to look at.** `adapters.py`, which makes the segments, and `packages/report/`, which adds up the expected households
+by zone.
+
+**How to run it.** [Its README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_segments#readme) downloads the data (4 MB) to the
+project's `inputs/`, then:
+
+```console
+$ uv run choicegraph run examples/mtc_segments --mode fractional --name base
+```
+
+**Expected output.** A second or two once the skim store is built. `runs/base/outputs/report/summaries/cars.csv` has 3,206
+households with no car, 1,723 with one and 72 with two or more.
 
 ## mtc_estimation
 

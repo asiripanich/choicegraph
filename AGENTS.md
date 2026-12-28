@@ -177,6 +177,7 @@ examples/brisbane/survey/                            # the travel survey as a pr
 examples/mtc_estimation/                             # `choicegraph estimate` on the survey of ActivitySim's estimation example: build.py downloads it, imports the configs and makes project/ and survey/ (docs/capture_estimation_example.py draws the docs' chart)
 examples/mtc_estimation/survey/                      # the survey's settings, and the adapters that make ActivitySim's survey files what the models read; build.py copies them beside project/
 examples/mtc_region/                                 # mtc_small for all 1,454 zones, the docs' MTC loop example: build.py downloads the data and makes the project, with a household count and a loop pass limit (docs/mtc-loop.md)
+examples/mtc_segments/                               # a fractional run: prototype_mtc's households as weighted segments, the MTC car ownership and the expected households by zone; the example of docs/concepts/micro-fractional.md (needs data)
 examples/mtc_small/                                  # prototype_mtc's 5,000 households with an AequilibraE road assignment loop: the small version, and the project mtc_region extends (needs data and a download)
 examples/own_code/                                   # the MTC starter with a project Python step (cars_per_worker), summaries and the pip extension cg_av (kind av.target_share, AV ownership); its README has the commands (needs data)
 scripts/                                             # repository tooling, such as update_agents_md.py
