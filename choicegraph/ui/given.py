@@ -116,17 +116,11 @@ def given_then(ws: "Workspace", loaded: "_Loaded", look: Callable[[Path], str | 
         held = look(path)
         return _on_disk(path) if held is None else plain(held)
 
-    now, said = given(ws, loaded), _said_in(text_of(ws.root / PROJECT))
-    beside = [path for path in ws.session.files if path.suffix == ".csv" and _has_values(said)]
+    now, csvs = given(ws, loaded), [path for path in ws.session.files if path.suffix == ".csv"]
     same = all(text_of(path) == text for path, text in now.csvs.items())
-    if said == now.said and same and all(text_of(path) == _on_disk(path) for path in beside):
+    if _said_in(text_of(ws.root / PROJECT)) == now.said and same and all(text_of(p) == _on_disk(p) for p in csvs):
         return now
-    return _read(ws, loaded, text_of, beside)
-
-
-def _has_values(said: Mapping[str, Any]) -> bool:
-    """Whether project.yaml gives numbers itself. Which ones a value stands for, the CSV beside the model says."""
-    return any(what != FILE for entry in said.values() if isinstance(entry, dict) for what in entry)
+    return _read(ws, loaded, text_of, csvs)
 
 
 def _on_disk(path: Path) -> str | None:
@@ -189,12 +183,12 @@ def _tables(
 ) -> Iterator[tuple[Path, pl.DataFrame]]:
     """Those of these files that are of the package, by their paths in it. A copy that goes leaves the starter's."""
     for path in beside:
-        text, below = text_of(path), starter_of(ws, pkg, path)
-        text = _on_disk(below) if text is None and below is not None else text
         with suppress(SpecError):  # not in its folders
+            table, text, below = pkg.relative(path), text_of(path), starter_of(ws, pkg, path)
+            text = _on_disk(below) if text is None and below is not None else text
             if text:
                 rows = pl.read_csv(io.BytesIO(text.encode()), comment_prefix="#", infer_schema_length=0)
-                yield pkg.relative(path), as_coef_table(rows, path.stem)
+                yield table, as_coef_table(rows, path.stem)
 
 
 def starter_of(ws: "Workspace", pkg: "PackageDecl", path: Path) -> Path | None:
