@@ -76,6 +76,10 @@ export function useAway(box, close) {
   }, []);
 }
 
+// the bar that a list at the left is folded into on a phone (.folds in app.css): a tap opens the list in place of the page
+export const Fold = ({ name, at, shown, show }) => html`<button class="fold" aria-expanded=${shown ? "true" : "false"} onClick=${() => show(!shown)}>
+  <b>${shown ? "Close" : name}</b><span>${shown ? "" : at}</span></button>`;
+
 // puts the keyboard on what find() gives, once the page shows the last change
 export const focusOn = (find) => requestAnimationFrame(() => { const to = find(); if (to) to.focus(); });
 

@@ -56,7 +56,7 @@ export function Could({ runs, run, asks, found, go, some, clear }) {
     ${error ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${error}</p>${some ? html`<button class="btn" onClick=${clear}>Clear filters</button>` : null}</section>` : null}
     ${wait ? html`<${Working} />` : null}
     ${view && !error ? html`<div class=${wait ? "cresult cdim" : "cresult"} inert=${wait}>${view.why ? html`<section class="ccard cstate"><h2 class="mono">${soft(view.panel)}</h2>
-      <p>What people could choose here can't be shown: ${view.why}${/[.!?]$/.test(view.why) ? "" : "."}</p><p class="mut">Pick another decision on the left.</p></section>`
+      <p>What people could choose here can't be shown: ${view.why}${/[.!?]$/.test(view.why) ? "" : "."}</p><p class="mut">Pick another decision.</p></section>`
       : html`<${Card} key=${view.panel} view=${view} run=${run} likely=${asks.likely} some=${some} clear=${clear} />`}</div>` : null}`;
 }
 

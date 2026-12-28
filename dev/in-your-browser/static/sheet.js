@@ -5,6 +5,7 @@ import { bands, first, fmt, focusOn, hourName, labelOf, leave, plural, shade, St
 import { Tokens, useAsked } from "./names.js";
 import { TermEditor, newRows, oneLine } from "./terms.js";
 
+const nameWidth = (px) => `min(${px}px, var(--names, 300px))`;  // the least width of the names of the rows: --names is small on a phone (app.css)
 const NO_CELL = -1;
 const ROWS_SHOWN = 40;
 const NBSP = "\u00a0";
@@ -229,8 +230,8 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   const said = heads.map((h) => h.flip ? `${h.name}${NBSP}${h.open ? "▾" : "▸"}` : h.name);  // the arrow stays with the last word
   const { wide, text: headText } = fitHeads(said, one ? 120 : sheet.shape === "keys" ? n > 9 ? 84 : 96 : nested ? 76 : n > 18 ? 62 : n > 10 ? 72 : n > 4 ? 96 : 118);
   const narrow = wide < 66;
-  const cols = `34px minmax(${n > 18 ? 240 : 280}px, 1fr) repeat(${n}, ${wide}px)`;
-  const minWidth = (n > 18 ? 274 : 314) + n * wide;
+  const cols = `34px minmax(${nameWidth(n > 18 ? 240 : 280)}, 1fr) repeat(${n}, ${wide}px)`;
+  const minWidth = `calc(${nameWidth(n > 18 ? 240 : 280)} + ${34 + n * wide}px)`;
 
   // ---- cells
   const cellsOf = (ref) => ref.cells[ref.picks.map((i) => picked[i] || 0).join(",")] || [];
@@ -380,8 +381,8 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   }
   const unused = sheet.unused || [];
   const longest = hours ? Math.max(0, ...hours.parts.map((p) => p.hours.length)) : 0;
-  const least = longest ? Math.max(1090, longest > 20 ? 274 + longest * 48 : 0) : minWidth;
-  return html`<div class="sheet" tabindex="-1"><div style=${`min-width: ${least}px`}>
+  const least = longest ? `${Math.max(1090, longest > 20 ? 274 + longest * 48 : 0)}px` : minWidth;
+  return html`<div class="sheet" tabindex="-1"><div style=${`min-width: ${least}`}>
     ${locked ? html`<${ChangedRows} files=${model.coefficients_changed} />` : null}
     ${model.shared_with.length ? html`<p class="note">${model.shared_with.map(labelOf).join(" and ")} ${model.shared_with.length === 1 ? "uses" : "use"} the same numbers, so an edit here changes ${model.shared_with.length === 1 ? "both" : "them all"}.</p>` : null}
     ${tables}
@@ -460,7 +461,7 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
   let some = 0;
   const tables = parts.map((p) => {
     const m = p.hours.length;
-    const cols = `34px minmax(240px, 1fr) repeat(${m}, minmax(${m > 20 ? 48 : 43}px, 48px))`;
+    const cols = `34px minmax(${nameWidth(240)}, 1fr) repeat(${m}, minmax(${m > 20 ? 48 : 43}px, 48px))`;
     const word = PARTS[p.by];
     const rows = p.rows.filter((r) => matches(r.terms, r.label));
     if (!rows.length) return null;
@@ -508,7 +509,7 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
   const timesAmount = (r) => r.each ? r.each.amounts.length > 0 : r.runs.some((run) => run.amounts.length);
   const without = [apart.some((r) => !timesAmount(r)) && "the terms of some travellers only", apart.some(timesAmount) && `${apart.every(timesAmount) ? "the terms" : "those"} that multiply an amount`,
     rest.length && `${rest.length === 1 ? "the one" : `the ${rest.length}`} at the end that no single ${clock ? "hour" : "period"} decides, such as travel time`].filter(Boolean);
-  const cols = "34px minmax(280px, 1fr) 120px";
+  const cols = `34px minmax(${nameWidth(280)}, 1fr) 120px`;
   const loose = (title, terms) => terms.length ? html`<section><div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><span class="bt">${title}</span><span class="hc">Value</span></div>
       ${terms.map((t) => {
         const refs = sheet.refs[t];
@@ -569,11 +570,11 @@ export function Together({ step, edit, find, changes }) {
   const pairs = new Map(sheet.sets.filter((s) => s.types.length === 2).map((s) => [s.types.join("|"), s.cells]));
   const pairOf = (a, b) => pairs.get([a, b].sort().join("|")) || pairs.get([a, b].join("|")) || pairs.get([b, a].join("|")) || {};
   const sizes = [...new Set(sheet.sets.map((s) => s.types.length))].filter((k) => k !== 2).sort();
-  const wide = `34px minmax(270px, 1fr) repeat(${sheet.types.length}, 88px)`;
-  const three = `34px minmax(270px, 1fr) repeat(${alternatives.length}, 118px)`;
+  const wide = `34px minmax(${nameWidth(270)}, 1fr) repeat(${sheet.types.length}, 88px)`;
+  const three = `34px minmax(${nameWidth(270)}, 1fr) repeat(${alternatives.length}, 118px)`;
   const dayName = alternatives.find((a) => a.id === day).name;
   const fits = (label) => !words || label.toLowerCase().includes(words);
-  return html`<div class="sheet"><div style=${`min-width: ${304 + sheet.types.length * 88}px`}>
+  return html`<div class="sheet"><div style=${`min-width: calc(${nameWidth(270)} + ${34 + sheet.types.length * 88}px)`}>
     ${pairs.size ? html`<section><div class="segs inner" role="group" aria-label="Kind of day">${alternatives.map((a) => html`<button class=${`seg${a.id === day ? " on" : ""}`} aria-pressed=${a.id === day ? "true" : "false"} onClick=${() => setDay(a.id)}>${a.name}</button>`)}</div>
       ${head("Two people do the same", sheet.types.map((t) => t.name), wide)}
       <p class="note">Added when both have this kind of day. The table reads the same both ways.</p>
@@ -591,8 +592,8 @@ export function Together({ step, edit, find, changes }) {
 
 export function Fixed({ step }) {
   const { alternatives, rows } = step.model.sheet;
-  const cols = `34px minmax(270px, 1fr) repeat(${alternatives.length}, 118px)`;
-  return html`<div class="sheet"><div style="min-width: 700px"><section>
+  const cols = `34px minmax(${nameWidth(270)}, 1fr) repeat(${alternatives.length}, 118px)`;
+  return html`<div class="sheet"><div style=${`min-width: min(700px, calc(var(--names, 700px) + ${34 + alternatives.length * 118}px))`}><section>
     <div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><span class="bt">Fixed shares</span>${alternatives.map((a) => html`<span class="hc">${a.name}</span>`)}</div>
     <p class="note">The spec gives these shares as they are: nothing is weighed up.</p>
     ${rows.map((r) => html`<div class="tr plain" style=${`grid-template-columns: ${cols}`}><span></span><span class="tl pad">${r.name}</span>
