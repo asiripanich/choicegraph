@@ -730,8 +730,9 @@ def _blank(name: str, going: bool, status: str | None) -> dict:
 
 
 def _batch(meta: dict) -> dict:
-    """What a batch of test runs is for, so that the page can go to what it says: {kind, base}, by the name of its base run."""
-    return {"kind": meta.get("kind"), "base": (meta.get("base") or {}).get("name")}
+    """What a batch of test runs is for, so that the page can go to what it says: {kind, base, about}: the name of its base run,
+    and what the question keeps for itself."""
+    return {"kind": meta.get("kind"), "base": (meta.get("base") or {}).get("name"), "about": meta.get("about") or {}}
 
 
 def _apart(console: list[str], scenario: str) -> list[str]:

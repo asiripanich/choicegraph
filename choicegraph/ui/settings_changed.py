@@ -52,6 +52,7 @@ KINDS = {
     "constants": "constants",
     "entities": "tables",
     "segments": "segments",
+    "reactions": "reactions",
 }  # of file -> the same
 
 

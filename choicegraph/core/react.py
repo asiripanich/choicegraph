@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -29,6 +29,7 @@ import numpy as np
 from ..errors import SpecError
 from . import batch
 from .batch import Asked, asked
+from .dashboard.board import Board
 from .dashboard.rows import Measured, Shown, measured, plain
 from .launch import NotRun
 from .panels.index import Table
@@ -163,16 +164,19 @@ def answer(
     base: str | Path | None = None,
     filters: Mapping[str, str] | None = None,
     only: Collection[str] | None = None,
+    board: Callable[[Path], Board] = batch.board_of,
 ) -> dict[str, Any]:
     """What the runs that are there say, for the command and the app:
 
     base, folder     the base run, and the batch
-    cannot           why no run can be made beside it now; empty when all is well
+    cannot           why no run can be made beside it now; empty when all is well. What was made before is said all the same
+    changed          why the runs from before would all be made again; empty when they would not
     chosen_again     the models that a run chooses again, in their order
     tests            [{name, title, by, constants, skims, share, of: what the constants were and are, made, why,
                      reacts: [{name, title, summary, rows, range, range_for, source, link, note,
                                before, after, elasticity, low, high, verdict, why}]}]
 
+    board: what reads the runs of the batch, which the app keeps from one question to the next.
     verdict: inside or outside the range; None without one, or when the range is for a part of the constants and share: does
     not say how large it is."""
     decl, base_folder, cannot = _base(project, base)
@@ -180,10 +184,11 @@ def answer(
     todo, wrong = _asked(tests, decl)
     folder = runs.run_folder(decl.root, called(base_folder))
     there: dict[str, Path | None] = {}
-    if not cannot:
-        there, _ = batch.standing(decl.root, todo, kind=KIND, name=folder.name, base=base_folder)
+    changed = ""
+    if runs.is_run(base_folder):
+        there, changed = batch.found(decl, base_folder, todo, kind=KIND, name=folder.name, own=True)
     meta = batches.read(folder)["runs"] if batches.is_batch(folder) else {}
-    shown = _look(folder, [n for n, at in there.items() if at is not None], filters)
+    shown = _look([n for n, at in there.items() if at is not None], filters, lambda: board(folder))
     out = []
     for name, test in tests.items():
         why = wrong.get(name) or ("" if there.get(name) else str((meta.get(name) or {}).get("message") or ""))
@@ -207,6 +212,7 @@ def answer(
         "base": base_folder.name,
         "folder": folder.name,
         "cannot": cannot,
+        "changed": changed,
         "chosen_again": again,
         "tests": out,
     }
@@ -229,11 +235,13 @@ def _before_after(test: Reaction, decl: ProjectDecl) -> list[list]:
     return [[n, decl.constants.values[n], new[n]] for n in new if not isinstance(new[n], dict)]
 
 
-def _look(folder: Path, names: list[str], filters: Mapping[str, str] | None) -> dict[str, dict[str, Shown]]:
+def _look(
+    names: list[str], filters: Mapping[str, str] | None, opened: Callable[[], Board]
+) -> dict[str, dict[str, Shown]]:
     """run -> panel -> the tables of the run beside those it is measured from."""
     if not names:
         return {}
-    board = batch.board_of(folder)
+    board = opened()
     out: dict[str, dict[str, Shown]] = {}
     for name in names:
         view = board.look(batches.START, [name], filters)

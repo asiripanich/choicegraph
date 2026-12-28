@@ -1,0 +1,100 @@
+/* How strongly the results react to small changes, beside real life (results-react.js), and the settings of its tests (react-tests.js). */
+.react { display: grid; gap: 14px; max-width: 980px; }
+.react[aria-busy="true"] .rx { opacity: .6; }
+.react p { max-width: 74ch; }
+.rx-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 24px; }
+.rx-head > div { flex: 1 1 380px; }
+.rx-head h2 { font-size: var(--t-head); margin-bottom: 4px; }
+.rx-goes { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px 14px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; }
+.rx-goes > p { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 12px; max-width: none; font-variant-numeric: tabular-nums; }
+
+.rx-card { display: grid; gap: 14px; }
+.rx { width: 100%; border-collapse: collapse; font-size: var(--t-body); }
+.rx th { text-align: left; font-weight: 600; vertical-align: top; }
+.rx thead th { font-weight: 400; font-size: var(--t-small); color: var(--mut); padding: 0 14px 6px 0; vertical-align: bottom; white-space: nowrap; }
+.rx .r { text-align: right; }
+.rx tbody { border-top: 1px solid var(--line); }
+.rx tbody:last-child { border-bottom: 1px solid var(--line); }
+.rx tbody th { width: 27%; padding: 11px 16px 11px 0; }
+.rx tbody th small { display: block; font-weight: 400; font-size: var(--t-small); }
+.rx td { padding: 9px 14px 9px 0; }
+.rx td + td.rx-bar { width: 36%; }
+.rx .rx-bar, .rx thead .rx-scale { padding-left: 16px; }
+.rx tr + tr:not(.rx-more) td { border-top: 1px solid var(--thin); }
+.rx-what .link { text-align: left; color: var(--ink); text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; }
+.rx-what .link:hover, .rx-what .link[aria-expanded="true"] { color: var(--acc); text-decoration-color: currentColor; }
+.rx-number { font-variant-numeric: tabular-nums; font-weight: 600; }
+.rx .rx-says { padding-right: 0; text-align: right; }
+.rx .chip { margin: 0; }
+.chip.ok { background: var(--good-bg); color: var(--good); }
+.chip.rx-out { background: #fff1d6; color: #7a4b00; }
+.rx-scale > div { position: relative; height: 18px; }
+.rx-scale div span { position: absolute; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
+.rx-line { position: relative; height: 20px; }
+.rx-line::before { content: ""; position: absolute; inset: 9.5px 0 auto; height: 1px; background: var(--line); }
+.rx-line i { position: absolute; }
+.rx-zero { top: 5px; width: 1px; height: 10px; background: var(--edge-strong); }
+i.rx-range { top: 3px; height: 14px; border-radius: 4px; background: #d8c6f8; }
+i.rx-range.other { background: repeating-linear-gradient(135deg, #d8c6f8 0 4px, #f3edfd 4px 8px); }
+i.rx-chance { top: 8.5px; height: 3px; min-width: 3px; background: var(--ink); }
+i.rx-dot { top: 5px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--ink); }
+.rx tr.on td { padding-bottom: 4px; }
+.rx .rx-more td { padding: 4px 0 16px; }
+.rx-more td > * + * { margin-top: 7px; }
+.rx-ask { padding: 11px 14px; border-radius: 9px; background: var(--acc-bg); }
+.rx-ask > * + * { margin-top: 6px; }
+.rx-ask label { display: flex; align-items: center; gap: 6px; }
+.rx-legend { display: grid; gap: 6px; }
+.rx-legend p:first-child { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: var(--t-small); color: var(--mut); }
+.rx-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.rx-legend span i { position: static; margin: 0; display: inline-block; }
+.rx-legend span .rx-range { width: 30px; }
+.rx-legend span .rx-chance { width: 18px; }
+.rx-legend a, .rx-more a { color: var(--acc); }
+.rx-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; }
+
+/* the settings of the tests */
+.rx-tests { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.rx-tests > section { border-bottom: 1px solid var(--line); }
+.rx-test { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 16px; width: 100%; padding: 12px 20px; border: 0; background: transparent; text-align: left; }
+.rx-test:hover { background: var(--soft); }
+.rx-test small { color: var(--mut); font-size: var(--t-small); }
+.rx-test::before { content: "›"; color: var(--mut); transition: transform .12s; }
+.rx-test b { flex: 1; }
+.rx-test[aria-expanded="true"]::before { transform: rotate(90deg); }
+.rx-tests h3 { font-size: var(--t-body); font-weight: 600; }
+.rx-result .shead { justify-content: space-between; background: var(--soft); padding: 10px 20px; }
+.rx-tests .srow { grid-template: auto 1fr / minmax(150px, 210px) minmax(0, 1fr) 100px; }
+.rx-tests .srow .sname, .rx-tests .srow .sfrom { grid-row: 1 / span 2; align-self: start; padding-top: 5px; }
+.rx-tests .srow .ssays { grid-column: 2; grid-row: 2; align-self: start; }
+.rx-tests .srow .sfrom { grid-column: 3; padding-top: 7px; }
+.rx-do { padding: 12px 20px; }
+.rx-left { padding: 12px 20px 0; }
+.rx-new { display: grid; gap: 10px; padding: 16px 20px 4px; background: var(--acc-bg); }
+.rx-new .rx-do { padding: 4px 0 12px; }
+.rx-new label, .rx-field { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 4px 14px; }
+.rx-new label small { grid-column: 2; font-size: var(--t-small); }
+.rx-new select { max-width: 100%; justify-self: start; }
+@media (max-width: 800px) {
+  .rx, .rx tbody, .rx tr, .rx td, .rx tbody th { display: block; }
+  .rx thead { display: none; }
+  .rx tbody:first-of-type { border-top: 0; }
+  .rx tbody { padding: 12px 0; }
+  .rx tbody th { width: auto; padding: 0 0 6px; }
+  .rx tr:not(.rx-more) { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 8px 0; }
+  .rx tr th { grid-column: 1 / -1; }
+  .rx td, .rx td + td.rx-bar { padding: 0; width: auto; border: 0 !important; }
+  .rx .rx-says { grid-column: 1; grid-row: auto; text-align: left; }
+  .rx-number { font-size: var(--t-head); }
+  .rx td.rx-bar { grid-column: 1 / -1; }
+  .rx .rx-more td { padding: 6px 0 10px; }
+  .rx-what .link { min-height: 40px; }
+  .rx-goes { grid-template-columns: 1fr auto; }
+  .rx-goes .ctrack { grid-column: 1 / -1; }
+  .rx-tests .srow { grid-template: none / minmax(0, 1fr) auto; }
+  .rx-tests .srow .sname { grid-column: 1; grid-row: auto; padding-top: 0; }
+  .rx-tests .srow .sfrom { grid-column: 2; grid-row: 1; padding-top: 0; }
+  .rx-tests .srow .sctl, .rx-tests .srow .ssays { grid-column: 1 / -1; grid-row: auto; }
+  .rx-new label, .rx-field { grid-template-columns: minmax(0, 1fr); }
+  .rx-new label small { grid-column: 1; }
+}
