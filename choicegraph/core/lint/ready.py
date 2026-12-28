@@ -118,14 +118,19 @@ def missing_skims(pdecl: ProjectDecl, options: dict) -> tuple[list[Path], list[s
 
 
 def map_notes(pdecl: ProjectDecl, options: dict) -> list[str]:
-    """What is wrong with the file of map:, as far as that is seen without reading it whole."""
+    """What is wrong with the files of map:, as far as that is seen without reading them whole."""
+    return [str(note) for notes in map_says(pdecl, options) for note in notes]
+
+
+def map_says(pdecl: ProjectDecl, options: dict) -> tuple[list[ToGet], list[ToGet]]:
+    """`map_notes` of the shapes of the zones, and of the points of the network."""
     given = pdecl.zone_map
     if given is None:
-        return []
-    return [*(_zones_notes(pdecl, given, options) if given.places else []), *_nodes_notes(pdecl, given, options)]
+        return [], []
+    return _zones_notes(pdecl, given, options) if given.places else [], _nodes_notes(pdecl, given, options)
 
 
-def _nodes_notes(pdecl: ProjectDecl, given: zone_map.ZoneMap, options: dict) -> list[str]:
+def _nodes_notes(pdecl: ProjectDecl, given: zone_map.ZoneMap, options: dict) -> list[ToGet]:
     if given.nodes is None or given.nodes.is_file():
         return []
     text = (
@@ -135,13 +140,13 @@ def _nodes_notes(pdecl: ProjectDecl, given: zone_map.ZoneMap, options: dict) -> 
     return [_with_command(pdecl, text, given.nodes, inputs_folder(pdecl.root, options))]
 
 
-def _with_command(pdecl: ProjectDecl, text: str, file: Path, inputs: Path) -> str:
+def _with_command(pdecl: ProjectDecl, text: str, file: Path, inputs: Path) -> ToGet:
     """The text, with the command of fetch: that brings the file, where there is one."""
     fetch = bringing(pdecl.fetch, file, inputs)
-    return str(ToGet(text, f"To bring {fetch.name}, run", fetch.shown(inputs)) if fetch else ToGet(text))
+    return ToGet(text, f"To bring {fetch.name}, run", fetch.shown(inputs)) if fetch else ToGet(text)
 
 
-def _zones_notes(pdecl: ProjectDecl, given: zone_map.ZoneMap, options: dict) -> list[str]:
+def _zones_notes(pdecl: ProjectDecl, given: zone_map.ZoneMap, options: dict) -> list[ToGet]:
     file, inputs = _shown(given.file, pdecl.root), inputs_folder(pdecl.root, options)
     if not given.file.is_file():
         text = (
@@ -151,20 +156,19 @@ def _zones_notes(pdecl: ProjectDecl, given: zone_map.ZoneMap, options: dict) -> 
     try:
         seen = zone_files.look(given.file, given.layer)
     except (DataError, OSError) as exc:
-        return [f"{zone_map.KEY}: {str(exc).replace(str(given.file), file)}"]
+        return [ToGet(f"{zone_map.KEY}: {str(exc).replace(str(given.file), file)}")]
     has, notes = seen.names, []
     if seen.without:
-        notes.append(
-            f"{zone_map.KEY}: {file} may be drawn without a scale: {seen.without}. Shapes in degrees are drawn right"
-        )
+        said = f"{file} may be drawn without a scale: {seen.without}. Shapes in degrees are drawn right"
+        notes.append(ToGet(f"{zone_map.KEY}: {said}"))
     if has is None or given.id in (*has, "id"):  # id may be the feature's own
         return notes
     if given.id:
-        return [*notes, f"{zone_map.KEY}: {zone_map.lacks(file, given.id, has)}"]
+        return [*notes, ToGet(f"{zone_map.KEY}: {zone_map.lacks(file, given.id, has)}")]
     key = _key_of_zones(pdecl, has)
     if not key or seen.numbered is not False:
         return notes
-    return [*notes, f"{zone_map.KEY}: {zone_map.unnamed(file, key, has)}"]
+    return [*notes, ToGet(f"{zone_map.KEY}: {zone_map.unnamed(file, key, has)}")]
 
 
 def _key_of_zones(pdecl: ProjectDecl, has: Collection[str]) -> str | None:

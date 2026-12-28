@@ -2,6 +2,7 @@
 
     page(ws, "constants")  ->  {"page", "title", "says", "file", "groups": [{"title", "says", "rows", "add"}]}
 
+    data         the files of the tables and their columns, the skims, the maps (data_page.py)
     constants    every constant that the formulas read, of constants.yaml
     run          how every run goes, of project.yaml: the method, the seed, the households, the project's own options
     keep         what a run keeps beside its results: `save:` of project.yaml
@@ -30,7 +31,7 @@ from ..core.tables import constants
 from ..core.world.store import parse_sample
 from ..errors import ChoicegraphError, SpecError
 from ..machine import cores
-from . import settings_changed
+from . import data_page, settings_changed
 from .files import plain, read
 from .history import ORDER, _raw
 from .settings import GONE, STANDARD, held, is_whole, kind_of, note_at, row_of, schema_at, text_of, value_at
@@ -479,6 +480,7 @@ def _no_folder(root: Path, said: object) -> str:
 
 
 PAGES: dict[str, Callable[["Workspace", "_Loaded"], dict]] = {
+    "data": data_page.page,
     "constants": _constants,
     "run": _run,
     "keep": _keep,

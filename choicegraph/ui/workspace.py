@@ -51,6 +51,7 @@ SKIP = frozenset({"runs", "inputs", ".git", "__pycache__", ".choicegraph", ".ven
 OPS = {
     "set_key": "settings",
     "set_text": "settings",
+    **dict.fromkeys(("set_table", "set_skims"), "data_page"),
     **dict.fromkeys(
         ("set_cell", "new_scenario", "describe_scenario", "rename_scenario", "delete_scenario"), "scenario_sheet"
     ),

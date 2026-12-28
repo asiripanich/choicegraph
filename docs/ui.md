@@ -23,7 +23,7 @@ open http://127.0.0.1:52817/?token=...
 
 | Tab | What it is for |
 |---|---|
-| **Project** | [the settings that hold for every run](ui-project.md): the constants, how it runs, what a run keeps, and this computer's memory and folders |
+| **Project** | [the settings that hold for every run](ui-project.md): your data files, the constants, how it runs, what a run keeps, and this computer |
 | **Models** | [read](#reading-a-model) and [change](#editing-a-model) a model, its [settings and the run order](#settings-and-run-order) |
 | **Scenarios** | [every scenario side by side](ui-scenarios.md): what each one changes, in a sheet that you type in |
 | **Run** | the whole model as [a graph](ui-run.md#the-graph): [start a run or a calibration](ui-run.md), and see the time of each step on it |
