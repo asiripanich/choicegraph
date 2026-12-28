@@ -399,6 +399,12 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>The Run tab of the browser app is the graph of the model, and each step on it has its time</strong>, while a run goes and after it. A step that runs is yellow, one in a
+run in blocks says how many of them have done it (<code class="docutils literal notranslate"><span class="pre">2/4</span></code>), and a failed one is red, with the reason beside it. Each pass of a loop has a button with its time and how much of the
+demand it moved. Several runs at once have a button each, and any saved run can be picked, also from the Results tab. The Graph tab is part of it
+(<a class="reference internal" href="../ui-run.html"><span class="std std-doc">Run in the app</span></a>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">progress.jsonl</span></code> has a line for each pass of a loop that ended</strong>: its seconds, how much demand moved, and whether that settled the loop. The lines of a run in blocks say
+how many blocks there are.</p></li>
 <li><p><strong>One Results tab in the browser app for one run and for several.</strong> Tick one saved run to see its results, or more to put them side by side; the name of a run shows that run
 only. How long each step took, its memory and its engine stand side by side too, a run of several seeds shows the average of its seeds, and a study stands beside its own run of
 the project (<a class="reference internal" href="../ui-results.html"><span class="std std-doc">Results and households</span></a>). The Compare tab is gone, and its addresses <code class="docutils literal notranslate"><span class="pre">#compare</span></code> with it: use <code class="docutils literal notranslate"><span class="pre">#results?base=NAME&amp;runs=NAME,NAME</span></code>.</p></li>

@@ -71,24 +71,26 @@ function apart(step, base, k) {
 const labelled = (s) => html`<span class="mono">${soft(s.name)}</span>${passOf(s) ? html` <span class="mut">${passOf(s)}</span>` : null}`;
 
 // names: the runs that are ticked, the base first, and studies: those of them that are studies; slot(name): the colour of a run; size(name): its
-// MB on disk; open(id): a step on the Models screen; toRun(): the Run screen
-export function HowItRan({ names, studies, views, slot, size, open, toRun }) {
+// MB on disk; open(id): a step on the Models screen; toRun(): the Run screen; seeTimes(run): its times there, on the graph
+export function HowItRan({ names, studies, views, slot, size, open, toRun, seeTimes }) {
   const runs = names.filter((n) => !studies.includes(n));
   if (runs.some((n) => !views[n])) return html`<p class="mut">Reading ${runs.length === 1 ? "the run" : "the runs"}…</p>`;
   const read = runs.filter((n) => !views[n].failed);
   return html`${runs.filter((n) => views[n].failed).map((n) => html`<p class="error" key=${n}>${n}: ${views[n].failed}</p>`)}
     ${studies.map((n) => html`<p class="mut" key=${n}><span class="mono">${n}</span> is a study of many runs.${n === (names[0] || "").split("/")[0] ? " Below is its own run of the project as it is." : " They are not listed here."}</p>`)}
-    ${read.length === 1 ? html`<${One} v=${views[read[0]]} open=${open} toRun=${toRun} />` : read.length ? html`<${Several} names=${read} views=${views} slot=${slot} size=${size} open=${open} />` : null}`;
+    ${read.length === 1 ? html`<${One} name=${read[0]} seeTimes=${seeTimes} v=${views[read[0]]} open=${open} toRun=${toRun} />` : read.length ? html`<${Several} names=${read} views=${views} slot=${slot} size=${size} open=${open} seeTimes=${seeTimes} />` : null}`;
 }
 
-function One({ v, open, toRun }) {
+const Times = ({ run, see }) => html`<button class="link right" onClick=${() => see(run)}>See the times on the graph</button>`;
+
+function One({ name, v, open, toRun, seeTimes }) {
   const m = v.meta, finished = m.status === "finished" || m.outcome === "finished", going = m.status === "running";
   return html`
     ${finished ? html`<section class="ccard"><h2>Since this run</h2><${Stale} v=${v} open=${open} />
       <p class="mut sm">From <span class="mono">choicegraph status</span>: the specs, coefficients, code, constants and settings each step ran with. The inputs and skims are not checked.</p></section>`
       : going ? html`<p class="mut">This run is still going: what its people chose is here once it has finished. <button class="link" onClick=${toRun}>Follow it on the Run screen</button></p>`
       : html`<p class="mut">This run did not finish, so there are no choices to show. Below is how far it got.</p>`}
-    <section class="ccard"><h2>Time per step</h2>
+    <section class="ccard"><div class="rhead"><h2>Time per step</h2>${v.steps.length ? html`<${Times} run=${name} see=${seeTimes} />` : null}</div>
       ${v.seeds ? html`<p class="mut sm">The average of its ${plural(v.seeds, "seed")}, and the highest peak.</p>` : null}
       ${v.steps.length ? html`<div class="table-wrap rlong"><table class="run-table"><thead><tr><th>step</th><th class="r">seconds</th><th class="r">rows</th>${PEAK}</tr></thead>
         <tbody>${v.steps.map((s) => html`<tr><td>${labelled(s)}${s.parts > 1 ? html` <span class="mut">(${s.parts} parts)</span>` : null}${s.status !== "stopped" ? null : going ? html` <span class="mut">running now</span>` : html` <span class="error">${m.status} here</span>`}</td>
@@ -96,7 +98,7 @@ function One({ v, open, toRun }) {
         : html`<p class="mut">${going ? "No step has begun yet." : "No step ran."}</p>`}</section>`;
 }
 
-function Several({ names, views, slot, size, open }) {
+function Several({ names, views, slot, size, open, seeTimes }) {
   const [measure, setMeasure] = useState("seconds");
   const steps = new Map();  // of every run, in the order of the first that has it
   for (const n of names) for (const s of views[n].steps) {
@@ -105,7 +107,7 @@ function Several({ names, views, slot, size, open }) {
     steps.get(key).by[n] = s;
   }
   const [base, ...others] = names;
-  const heads = (align) => names.map((n) => html`<th scope="col" class=${align} key=${n}><${Mark} slot=${slot(n)} /> <span class="mono">${soft(n)}</span></th>`);
+  const heads = (align) => names.map((n) => html`<th scope="col" class=${align} key=${n}><${Mark} slot=${slot(n)} /> ${align ? html`<button class="link mono" title="See its times on the graph" onClick=${() => seeTimes(n)}>${soft(n)}</button>` : html`<span class="mono">${soft(n)}</span>`}</th>`);
   const row = (name, cell) => names.some((n) => cell(views[n], n)) ? html`<tr><th scope="row">${name}</th>${names.map((n) => html`<td>${cell(views[n], n) || html`<span class="mut">none</span>`}</td>`)}</tr>` : null;
   const averaged = names.filter((n) => views[n].seeds);
   return html`

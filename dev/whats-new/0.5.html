@@ -394,7 +394,7 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-5">
 <span id="whats-new-in-05"></span><h1>What's new in 0.5<a class="headerlink" href="#what-s-new-in-0-5" title="Link to this heading">¶</a></h1>
-<p><strong>Read one run, or put many side by side, on one page of the browser app.</strong> Version 0.5 is not released yet: what is on this page is on the main branch,
+<p><strong>See where the time of a run goes, and read one run or put many side by side, in the browser app.</strong> Version 0.5 is not released yet: what is on this page is on the main branch,
 and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else is on its way.</p>
 <section id="one-place-for-your-results">
 <h2>One place for your results<a class="headerlink" href="#one-place-for-your-results" title="Link to this heading">¶</a></h2>
@@ -409,6 +409,20 @@ figures, every decision, what people could choose, and how long each step took.<
 <p><img alt="Three runs side by side: when each ran, how long it took, its memory and disk, and the seconds of every step with the difference from the base" src="../_images/ui-results-how.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Results</strong>, or <a class="reference internal" href="../in-your-browser.html"><span class="std std-doc">run a model in your browser</span></a> first. <a class="reference internal" href="../ui-results.html"><span class="std std-doc">Results and households</span></a>
 says how to read the page.</p>
+</section>
+<section id="the-model-and-its-times-on-one-page">
+<h2>The model and its times on one page<a class="headerlink" href="#the-model-and-its-times-on-one-page" title="Link to this heading">¶</a></h2>
+<p>The Run tab shows every step of your model by name, and each one has its time as the run goes. The step that runs is yellow, and the longer the bar behind a
+name, the more of the time that step took. A run in blocks counts them (<code class="docutils literal notranslate"><span class="pre">2/4</span></code>), a loop has a button for each pass, and a step that failed is red, with the
+reason beside it.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-run.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/3191c31225ac42cde3debeb661ba3eb7493cf0e4/videos/run-tab.mp4" aria-label="Play the video: Run your model and see where the time goes, 1:07">
+<img src="../_static/video/run-tab.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Run your model and see where the time goes</strong> <span>1:07</span></figcaption></figure>
+</div>
+<p><img alt="A finished run: every step of the model has its time, and the panel beside it lists where the time went" src="../_images/ui-run-done.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Run</strong>, and press <strong>Start the run</strong>. <a class="reference internal" href="../ui-run.html"><span class="std std-doc">Run and calibrate in the app</span></a> says what each colour means.</p>
 </section>
 </section>
 
@@ -469,6 +483,7 @@ says how to read the page.</p>
             <ul>
 <li><a class="reference internal" href="#">What's new in 0.5</a><ul>
 <li><a class="reference internal" href="#one-place-for-your-results">One place for your results</a></li>
+<li><a class="reference internal" href="#the-model-and-its-times-on-one-page">The model and its times on one page</a></li>
 </ul>
 </li>
 </ul>

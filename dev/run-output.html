@@ -804,10 +804,14 @@ a folder there. A rerun keeps the link, and the run it replaces waits beside tha
 <td><p>it failed</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">seconds</span></code></p></td>
 </tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">pass</span></code></p></td>
+<td><p>a pass of a loop ended</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">seconds</span></code>, <code class="docutils literal notranslate"><span class="pre">demand_change</span></code>, <code class="docutils literal notranslate"><span class="pre">converged</span></code>; no step</p></td>
+</tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">where</span></code> is the block or phase in a run in blocks. <code class="docutils literal notranslate"><span class="pre">run.json</span></code> says when the whole run has ended.</p>
+<p><code class="docutils literal notranslate"><span class="pre">where</span></code> is the block or phase in a run in blocks, and <code class="docutils literal notranslate"><span class="pre">blocks</span></code> how many blocks there are. <code class="docutils literal notranslate"><span class="pre">run.json</span></code> says when the whole run has ended.</p>
 <p>A project that Python opened and runs (<code class="docutils literal notranslate"><span class="pre">project.simulate()</span></code>) prints nothing by default. Turn on Python's logging to see the rows of the
 steps. <code class="docutils literal notranslate"><span class="pre">project.progress.frame()</span></code> holds them as a table either way:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>

@@ -462,23 +462,20 @@ coefficient's value and not its name.</p>
 <tr class="row-even"><td><p><strong>Models</strong></p></td>
 <td><p><a class="reference internal" href="#reading-a-model">read</a> and <a class="reference internal" href="#editing-a-model">change</a> a model, its <a class="reference internal" href="#settings-and-run-order">settings and the run order</a></p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Graph</strong></p></td>
-<td><p><a class="reference internal" href="#the-graph">the whole model as a drawing</a></p></td>
+<tr class="row-odd"><td><p><strong>Run</strong></p></td>
+<td><p>the whole model as <a class="reference internal" href="ui-run.html#the-graph"><span class="std std-ref">a graph</span></a>: <a class="reference internal" href="ui-run.html"><span class="std std-doc">start a run or a calibration</span></a>, and see the time of each step on it</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Run</strong></p></td>
-<td><p><a class="reference internal" href="ui-run.html"><span class="std std-doc">start a run or a calibration</span></a> and follow it</p></td>
-</tr>
-<tr class="row-odd"><td><p><strong>Results</strong></p></td>
+<tr class="row-even"><td><p><strong>Results</strong></p></td>
 <td><p><a class="reference internal" href="ui-results.html#results"><span class="std std-ref">one saved run, or several side by side</span></a>, <a class="reference internal" href="ui-results.html#what-people-could-choose"><span class="std std-ref">what people could choose</span></a>, and the <a class="reference internal" href="ui-results.html#the-report-of-a-calibration"><span class="std std-ref">report of a calibration</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Households</strong></p></td>
+<tr class="row-odd"><td><p><strong>Households</strong></p></td>
 <td><p><a class="reference internal" href="ui-results.html#households"><span class="std std-ref">the day of one household</span></a>, and why its people chose what they did</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <p>On other pages:</p>
-<p id="the-limits-of-a-loop"><span id="a-calibration"></span><span id="while-it-runs"></span><span id="before-a-run"></span><span id="running"></span><strong><a class="reference internal" href="ui-run.html"><span class="std std-doc">Run and calibrate in the app</span></a></strong>: start and follow a run, a scenario or a calibration, and set the limits of a loop.</p>
+<p id="the-limits-of-a-loop"><span id="a-calibration"></span><span id="while-it-runs"></span><span id="before-a-run"></span><span id="running"></span><strong><a class="reference internal" href="ui-run.html"><span class="std std-doc">Run and calibrate in the app</span></a></strong>: start and follow a run, a scenario or a calibration, see what feeds each step, and set the limits of a loop.</p>
 <p id="what-a-run-must-have"><span id="what-a-project-can-tell-the-page"></span><span id="keys"></span><span id="find-a-household"></span><span id="one-choice"></span><span id="one-person"></span><span id="households"></span><span id="what-people-could-choose"></span><span id="how-sure-the-numbers-are"></span><span id="the-report-of-a-calibration"></span><span id="results"></span><span id="compare"></span><strong><a class="reference internal" href="ui-results.html"><span class="std std-doc">Results and households</span></a></strong>: read a saved run, put runs side by side, and follow one household.</p>
 </section>
 <section id="reading-a-model">
@@ -616,25 +613,6 @@ the Results tab names it too:</p>
 </div>
 </details>
 </section>
-</section>
-<section id="the-graph">
-<h2>The graph<a class="headerlink" href="#the-graph" title="Link to this heading">¶</a></h2>
-<figure class="cg-video">
-<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/graph-tab.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/a64a7f1884952fccba69c9d347997540befca77a/videos/graph-tab.mp4" aria-label="Video: Your whole model on one page, 1:02"></video>
-<figcaption><strong>Video, 1:02.</strong> Every step by name: see what feeds it, what it feeds, and all that a change to it can reach. Made with the development version, December 2026; the voice is computer-generated,
-and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
-</figure>
-<p><img alt="the Graph tab with tour_mode_choice picked: 16 steps that feed it in blue, 7 that it feeds in orange, and a wire from each" src="_images/ui-graph.png" /></p>
-<p>The <strong>Graph</strong> tab shows every step by name, a card for each stage, in the order they run. The colour before a step is the table that it writes.</p>
-<ul class="simple">
-<li><p><strong>Click a step</strong>: what feeds it turns blue, what it feeds turns orange, and the panel names the columns that pass between them.
-<strong>Open the step</strong> goes to its page. <strong>Show in the graph</strong>, in the step's <strong>⋯</strong> menu, comes back.</p></li>
-<li><p><strong>All the way</strong> adds the steps that are linked through others: everything that a change to this step can reach.</p></li>
-<li><p><strong>Click a table</strong> above the drawing: blue steps write it, orange ones only read it.</p></li>
-<li><p><strong>!</strong> marks a step that does not fit.</p></li>
-</ul>
-<p><a class="reference internal" href="cli.html#the-interactive-page"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">graph</span> <span class="pre">-o</span> <span class="pre">page.html</span></code></span></a> saves the same drawing as a page to send to someone.</p>
 </section>
 <section id="on-a-phone">
 <h2>On a phone<a class="headerlink" href="#on-a-phone" title="Link to this heading">¶</a></h2>
@@ -922,7 +900,6 @@ your network cannot reach it. To use it on another machine, run it there and for
 <li><a class="reference internal" href="#plain-names">Plain names</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#the-graph">The graph</a></li>
 <li><a class="reference internal" href="#on-a-phone">On a phone</a></li>
 <li><a class="reference internal" href="#editing-a-model">Editing a model</a><ul>
 <li><a class="reference internal" href="#undo-and-revert">Undo and revert</a></li>
