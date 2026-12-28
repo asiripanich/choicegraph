@@ -324,6 +324,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/household-cars.html">Cars of a household</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/telework.html">Telework</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/park-and-ride.html">Park and ride</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/school-escorting.html">School escorting</a></li>
@@ -428,6 +429,17 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>A household shares its cars, so that none is in two places at once.</strong> <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{cars:</span> <span class="pre">{modes:</span> <span class="pre">[...]}}</span></code> on the tour mode choice of the ActivitySim extension says which modes take a car. Every
+tour first chooses as if one were there. Where a home has too few, the cars go to the tours that together gain the most by them, error terms included, and the others choose again without one.
+<code class="docutils literal notranslate"><span class="pre">tours.car_available</span></code> and <code class="docutils literal notranslate"><span class="pre">tours.car</span></code> say who had which. It needs <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> works out whether a car was left for a tour, so the survey need not say it
+(<a class="reference internal" href="../extensions/activitysim/household-cars.html"><span class="std std-doc">Cars of a household</span></a>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> names each model that reads the logsum of a later one, where that one reads a column that only its own step fills.</strong> The run stopped at them one by one, as the column is blank until
+then.</p></li>
+<li><p><strong>The day of a household in the browser app draws a car once when one person hands it to another within the hour.</strong> The minutes of a trip are the page's own, and they could put the car in two places.</p></li>
+<li><p><strong>The browser app offers every setting inside <code class="docutils literal notranslate"><span class="pre">pnr:</span></code></strong> of a tour mode choice step, each with what holds without it. It showed only those that the step already gave.</p></li>
+<li><p><strong>A package can take <code class="docutils literal notranslate"><span class="pre">atwork_subtour_mode_choice</span></code> without <code class="docutils literal notranslate"><span class="pre">tour_mode_choice</span></code></strong>, whose spec it shares, when that file has <code class="docutils literal notranslate"><span class="pre">with:</span></code> too. It did not load, as nothing read those settings.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">Kind.fills</span></code> of an extension's kind</strong> names the columns that its <code class="docutils literal notranslate"><span class="pre">on_survey</span></code> works out from what everybody took, and <code class="docutils literal notranslate"><span class="pre">on_survey</span></code> is given the columns that hold it, as a third argument
+(<a class="reference internal" href="../develop/extensions.html#a-kind-kinds"><span class="std std-ref">A kind</span></a>).</p></li>
 <li><p><strong>Ask from an AI chat, with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span></code>.</strong> The Claude desktop app, Claude Code or another program that speaks the Model Context Protocol can read a project on the same
 computer, write a scenario, with a constant, skims or coefficients changed, run it and read the results beside the project's own run. A program that supports MCP Apps shows them as a chart in
 the chat, and &quot;open it in the app&quot; opens the browser app on that run. The chat never changes the project itself, and its answers hold totals only: no household, no person, no zone. It needs <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;choicegraph[mcp]&quot;</span></code>

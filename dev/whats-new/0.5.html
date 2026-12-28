@@ -324,6 +324,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/household-cars.html">Cars of a household</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/telework.html">Telework</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/park-and-ride.html">Park and ride</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/school-escorting.html">School escorting</a></li>
@@ -424,8 +425,8 @@
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-5">
 <span id="whats-new-in-05"></span><h1>What's new in 0.5<a class="headerlink" href="#what-s-new-in-0-5" title="Link to this heading">¶</a></h1>
 <p><strong>A forecast says how sure it is, and the browser app does the whole job: set a project up, change a model, compare scenarios, calibrate, estimate, run it all in one go and
-read the results on charts and maps, for any ActivitySim region. And Brisbane makes its own traffic.</strong> Version 0.5 is not released yet: what is on this page is on the main
-branch, and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else is on its way.</p>
+read the results on charts and maps, for any ActivitySim region. And Brisbane makes its own traffic.</strong> Version 0.5 is not released yet: all of this is on the main
+branch, and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what comes next.</p>
 <section id="a-range-on-every-forecast">
 <h2>A range on every forecast<a class="headerlink" href="#a-range-on-every-forecast" title="Link to this heading">¶</a></h2>
 <p>Compare a scenario with its base, and every change shows how far chance could move it: in the terminal, in the files and in the browser app. One run of each
@@ -468,7 +469,7 @@ side is enough, so it costs no time. Only traffic, the riders of a transit line 
   <text x="596.0" y="204" text-anchor="middle">test it on what it has not seen</text>
 </svg>
 </div>
-<p>For the doubts that chance does not hold, a study now draws the coefficients that you estimated: all of them together, as far from their estimates as the survey allows.</p>
+<p>For the other doubts, a study draws the coefficients that you estimated, all together, as far from their estimates as the survey allows.</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">vary</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">estimations</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">modes</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">destinations</span><span class="p p-Indicator">]</span>
 </pre></div>
@@ -477,8 +478,8 @@ side is enough, so it costs no time. Only traffic, the riders of a transit line 
 </section>
 <section id="one-place-for-your-results">
 <h2>One place for your results<a class="headerlink" href="#one-place-for-your-results" title="Link to this heading">¶</a></h2>
-<p>Tick a saved run on the Results tab to see what it gave. Tick more, and the page puts them side by side: the headline
-figures, every decision, and how long each step took.</p>
+<p>Tick a saved run on the Results tab to see what it gave, or several to see them side by side: the headline
+figures, every decision and the time of each step.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../ui-results.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/67833310cfe0c5c887303030cdfd08eb3f9b094e/videos/app-results.mp4" aria-label="Play the video: Read your results in the browser, 1:17">
@@ -491,7 +492,7 @@ figures, every decision, and how long each step took.</p>
 <section id="a-change-on-a-map">
 <h2>A change on a map<a class="headerlink" href="#a-change-on-a-map" title="Link to this heading">¶</a></h2>
 <p>A scenario adds 2,935 tours by bike. Where do these people live, and where do they go? The Results tab draws the change on your zones, or on suburbs,
-counties or any areas that a column of the zones makes: blue for more, orange for less, pale where it could be chance.</p>
+counties or any areas in a column of the zones: blue for more, orange for less, pale where it could be chance.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../ui-map.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/cb4a94f15dc1fd2246b1b3cbaeb82a9ef7284e4f/videos/app-map.mp4" aria-label="Play the video: See where a scenario changes something, 1:07">
@@ -528,7 +529,7 @@ says how many more runs it takes.</p>
 </section>
 <section id="the-roads-and-the-transit-lines-on-a-map">
 <h2>The roads and the transit lines on a map<a class="headerlink" href="#the-roads-and-the-transit-lines-on-a-map" title="Link to this heading">¶</a></h2>
-<p>Which roads are full in the evening, and which ones does a scenario empty? The Results tab draws every road as wide as its traffic and as dark as it is full, and every
+<p>Which roads are full in the evening, and which does a scenario empty? The Results tab draws every road as wide as its traffic and as dark as it is full, and every
 transit line as wide as its riders, at any time of day. Click one for its numbers in both runs.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
@@ -537,8 +538,8 @@ transit line as wide as its riders, at any time of day. Click one for its number
 <figcaption><strong>See what the roads and transit lines carry</strong> <span>1:13</span></figcaption></figure>
 </div>
 <p><img alt="The roads of the Bay Area in the evening peak, with the longest full stretches beside the map" src="../_images/ui-roads.png" /></p>
-<p><strong>Try it:</strong> open a run that assigns its trips, and press <strong>Roads and transit</strong> at the top of the Results tab. It needs a file that says where the nodes of your
-network are (<a class="reference internal" href="../ui-roads.html"><span class="std std-doc">more</span></a>).</p>
+<p><strong>Try it:</strong> open a run that assigns its trips, and press <strong>Roads and transit</strong> at the top of the Results tab. It needs a file with the places of your
+network's nodes (<a class="reference internal" href="../ui-roads.html"><span class="std std-doc">more</span></a>).</p>
 <section id="who-uses-each-road">
 <h3>Who uses each road<a class="headerlink" href="#who-uses-each-road" title="Link to this heading">¶</a></h3>
 <p>Which roads do people with a low income drive on? Press <strong>Who uses it</strong> and pick a group: the map draws where they are more, or less, than their usual share, on every road and
@@ -554,7 +555,7 @@ transit line. A road's card has a bar for each income group and purpose.</p>
 </section>
 <section id="where-they-live">
 <h3>Where they live<a class="headerlink" href="#where-they-live" title="Link to this heading">¶</a></h3>
-<p>Whose road is it? Click any road or transit line, then <strong>Show where they live</strong>: the map shades the homes of the people who use it, for everybody or for one group.</p>
+<p>Whose road is it? Click any road or transit line, then <strong>Show where they live</strong>: the map shades the homes of all who use it, or of one group.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../ui-roads.html#where-they-live" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/8844ac302b3204db7ae893088ebb18d52534e51c/videos/app-homes.mp4" aria-label="Play the video: See where the people on a road live, 1:05">
@@ -581,7 +582,7 @@ reason beside it.</p>
 </section>
 <section id="run-the-project-and-its-scenarios-in-one-go">
 <h2>Run the project and its scenarios in one go<a class="headerlink" href="#run-the-project-and-its-scenarios-in-one-go" title="Link to this heading">¶</a></h2>
-<p>Tick the project as it is, your scenarios and a study, and press Start. They go one after the other, each with its time and a Stop of its own. When all are over,
+<p>Tick the project as it is, your scenarios and a study, and press Start. They go one after the other, each with its time and a Stop. Then
 <strong>Compare them</strong> puts them side by side. After an edit, <strong>Only what changed</strong> takes the steps before it from a saved run, and runs the rest.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
@@ -636,8 +637,8 @@ it is.</p>
 </div>
 <p><img alt="The Constants page: costPerMile is 21, it was 18.29, and the models that read it are beside it" src="../_images/ui-project.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Project</strong> (<a class="reference internal" href="../ui-project.html"><span class="std std-doc">more</span></a>).</p>
-<p><strong>Files</strong>, the last page, shows every file of the project with your lines marked. <strong>Edit as text</strong> changes a file as a whole, and a text that would not load is
-refused with its line.</p>
+<p><strong>Files</strong>, the last page, shows every file of the project with your lines marked. <strong>Edit as text</strong> changes a whole file, and refuses what would not load, naming the
+line.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../ui-project.html#files" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/7af846b11c3f6865d354822ad5ced7e0cbafcb94/videos/project-files.mp4" aria-label="Play the video: See and edit the files of your project, 0:43">
@@ -743,7 +744,7 @@ with today. The Scenarios tab draws the tree of them, and each value as a band o
 </section>
 <section id="set-up-a-calibration-with-no-file-to-write">
 <h2>Set up a calibration with no file to write<a class="headerlink" href="#set-up-a-calibration-with-no-file-to-write" title="Link to this heading">¶</a></h2>
-<p>Say what your model should match, and see at once how far it is: each row has the model's own share with a box for your target beside it. One button makes the new numbers your model's own.</p>
+<p>Say what your model should match, and see at once how far it is: each row has the model's own share and a box for your target. One button makes the new numbers your model's own.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../ui-run.html#set-one-up" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/729ed07a8226fb685c5a918f17c7390cca2f926b/videos/set-up-a-calibration.mp4" aria-label="Play the video: Set up a calibration in the browser, 1:09">
@@ -831,7 +832,6 @@ as long as it takes and an icon for each mode.</p>
 <span class="nt">looks</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">WALK_BRT</span><span class="p">:</span><span class="w"> </span><span class="nv">transit</span><span class="p p-Indicator">}</span><span class="w">      </span><span class="c1"># or walk, bike, car, taxi</span>
 </pre></div>
 </div>
-<p>The SANDAG starter has the same <a class="reference internal" href="../models/summaries.html"><span class="std std-doc">summaries</span></a> as the MTC starter.</p>
 <p><strong>Try it:</strong> <a class="reference internal" href="../import-activitysim.html"><span class="std std-doc">Import your ActivitySim configs</span></a>, then <a class="reference internal" href="../ui-results.html#explain"><span class="std std-ref">see a household's day</span></a>.</p>
 </section>
 <section id="build-a-model-in-the-app">
@@ -959,10 +959,73 @@ as long as it takes and an icon for each mode.</p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">python</span> <span class="pre">examples/activitysim/build.py</span> <span class="pre">arc</span> <span class="pre">WORK</span></code>, then <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">WORK/arc</span> <span class="pre">--sample</span> <span class="pre">2000</span></code>.
 <a class="reference internal" href="../activitysim-models.html"><span class="std std-doc">Compare them</span></a>, also with 100,000 households.</p>
 </section>
+<section id="a-car-is-in-one-place-at-a-time">
+<h2>A car is in one place at a time<a class="headerlink" href="#a-car-is-in-one-place-at-a-time" title="Link to this heading">¶</a></h2>
+<p>The people of a home share its cars: each goes where the home gains the most, and whoever finds none chooses again.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../extensions/activitysim/household-cars.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/94b859c02a663f1985fc70653a1eb4c6d3150263/videos/household-cars.mp4" aria-label="Play the video: Cars of a household, 1:29">
+<img src="../_static/video/household-cars.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Cars of a household</strong> <span>1:29</span></figcaption></figure>
+</div>
+<div class="cg-figure">
+<svg role="img" aria-label="Who gets a home&#x27;s only car" class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 306">
+  <style>.cg-flow .cg-grid { stroke: var(--cg-edge); stroke-width: 1; } .cg-flow .cg-clash { fill: var(--cg-second); fill-opacity: 0.12; } .cg-flow .cg-warn { fill: var(--cg-low); font-weight: 600; }</style>
+  <text class="cg-name" x="20" y="18">1. Everybody chooses as if the car were there</text>
+  <text class="cg-name" x="640" y="18">What the car is worth</text>
+  <rect class="cg-clash" x="166" y="28" width="39" height="92" rx="0"/>
+  <text class="cg-name" x="20" y="56">Ann</text>
+  <text class="cg-name" x="20" y="100">Ben</text>
+  <rect class="cg-e2" x="127" y="36" width="351" height="30" rx="4"/>
+  <text class="cg-sub cg-strong" x="302.5" y="55" text-anchor="middle">drives to work</text>
+  <rect class="cg-e2" x="166" y="80" width="39" height="30" rx="4"/>
+  <text class="cg-sub cg-strong" x="213" y="99">drives a child to school</text>
+  <rect class="cg-e2" x="517" y="80" width="39" height="30" rx="4"/>
+  <text class="cg-sub cg-strong" x="564" y="99">shops</text>
+  <text class="cg-sub cg-warn" x="185.5" y="136" text-anchor="middle">one car, two places</text>
+  <text class="cg-sub" x="640" y="55">to Ann's work</text>
+  <rect class="cg-c2" x="728" y="45" width="24.3" height="12" rx="2"/>
+  <text class="cg-sub" x="758.8" y="55">0.9</text>
+  <text class="cg-sub" x="640" y="90">to school</text>
+  <rect class="cg-c2" x="728" y="80" width="86.4" height="12" rx="2"/>
+  <text class="cg-sub" x="820.9" y="90">3.2</text>
+  <text class="cg-sub" x="640" y="110">to the shops</text>
+  <rect class="cg-c2" x="728" y="100" width="29.7" height="12" rx="2"/>
+  <text class="cg-sub" x="764.2" y="110">1.1</text>
+  <text class="cg-name" x="20" y="176">2. The car goes where the home gains the most</text>
+  <text class="cg-name" x="640" y="176">What the home gains</text>
+  <text class="cg-name" x="20" y="214">Ann</text>
+  <text class="cg-name" x="20" y="258">Ben</text>
+  <rect class="cg-box" x="127" y="194" width="351" height="30" rx="4"/>
+  <text class="cg-sub cg-strong" x="302.5" y="213" text-anchor="middle">chooses again, without the car: by bus</text>
+  <rect class="cg-c1" x="166" y="238" width="39" height="30" rx="4"/>
+  <text class="cg-sub cg-strong" x="213" y="257">drives a child to school</text>
+  <rect class="cg-c1" x="517" y="238" width="39" height="30" rx="4"/>
+  <text class="cg-sub cg-strong" x="564" y="257">shops</text>
+  <text class="cg-sub" x="640" y="213">work, shops</text>
+  <rect class="cg-f-rest" x="728" y="203" width="24.3" height="12" rx="2"/>
+  <rect class="cg-f-rest" x="753.8" y="203" width="29.7" height="12" rx="2"/>
+  <text class="cg-sub" x="790" y="213">2.0</text>
+  <text class="cg-sub cg-strong" x="640" y="257">school, shops</text>
+  <rect class="cg-c1" x="728" y="247" width="86.4" height="12" rx="2"/>
+  <rect class="cg-c1" x="815.9" y="247" width="29.7" height="12" rx="2"/>
+  <text class="cg-sub cg-strong" x="852.1" y="257">4.3</text>
+  <path class="cg-grid" d="M88,284 H595"/>
+  <text class="cg-sub" x="88" y="300" text-anchor="middle">6:00</text>
+  <text class="cg-sub" x="166" y="300" text-anchor="middle">8:00</text>
+  <text class="cg-sub" x="244" y="300" text-anchor="middle">10:00</text>
+  <text class="cg-sub" x="322" y="300" text-anchor="middle">12:00</text>
+  <text class="cg-sub" x="400" y="300" text-anchor="middle">14:00</text>
+  <text class="cg-sub" x="478" y="300" text-anchor="middle">16:00</text>
+  <text class="cg-sub" x="556" y="300" text-anchor="middle">18:00</text>
+</svg>
+</div>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{cars:</span> <span class="pre">...}</span></code> on the tour mode choice (<a class="reference internal" href="../extensions/activitysim/household-cars.html"><span class="std std-doc">more</span></a>).</p>
+</section>
 <section id="every-core-with-nothing-to-set">
 <h2>Every core, with nothing to set<a class="headerlink" href="#every-core-with-nothing-to-set" title="Link to this heading">¶</a></h2>
-<p>A run divides the households so that every core has work, and stays within the memory. 500,000 households of the MTC starter take 2 minutes 19 seconds on 4 cores, where one process takes 4 minutes 54 seconds, and the
-choices are the same.</p>
+<p>A run divides the households over every core, and stays within the memory. 500,000 households of the MTC starter take 2 minutes 19 seconds on 4 cores and 4 minutes 54 seconds in one process, with
+the same choices.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../workers-memory-chunks.html#what-a-run-picks" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/3625bfb758f5aef2113ae4f56e321389cdfa4763/videos/every-core.mp4" aria-label="Play the video: Every core, with nothing to set, 1:07">
@@ -1060,7 +1123,7 @@ a planner expected.</p>
   <text x="360" y="234" text-anchor="middle" fill="var(--cg-ink, #17141f)">again, until under 1% of the car trips change</text>
 </svg>
 </div>
-<p><strong>On the whole region, 3.78 million people, it takes 33 minutes and 4.0 GB of memory</strong> on 4 cores. At every distance a car trip takes about as long as people
+<p><strong>For all 3.78 million people it takes 33 minutes and 4.0 GB of memory</strong> on 4 cores, and a car trip takes about as long as people
 said in the survey.</p>
 <p><strong>Try it:</strong> <a class="reference internal" href="../brisbane-roads.html"><span class="std std-doc">Its own traffic</span></a>.</p>
 </section>
@@ -1165,6 +1228,7 @@ said in the survey.</p>
 <li><a class="reference internal" href="#build-a-model-in-the-app">Build a model in the app</a></li>
 <li><a class="reference internal" href="#take-your-model-home-from-the-browser">Take your model home from the browser</a></li>
 <li><a class="reference internal" href="#activitysim-s-models-of-six-regions-to-try">ActivitySim's models of six regions to try</a></li>
+<li><a class="reference internal" href="#a-car-is-in-one-place-at-a-time">A car is in one place at a time</a></li>
 <li><a class="reference internal" href="#every-core-with-nothing-to-set">Every core, with nothing to set</a></li>
 <li><a class="reference internal" href="#six-policies-on-the-whole-bay-area">Six policies on the whole Bay Area</a></li>
 <li><a class="reference internal" href="#brisbane-makes-its-own-traffic">Brisbane makes its own traffic</a></li>

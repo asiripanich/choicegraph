@@ -324,6 +324,7 @@
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/household-cars.html">Cars of a household</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/park-and-ride.html">Park and ride</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
@@ -664,7 +665,8 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <details>
 <summary>What is only drawn, and why more cars can be out than a household owns</summary>
 <p><strong>What is only drawn.</strong> A run knows the zones of a trip and the hour in which it begins. The minutes inside the hour and the straight lines are the page's.</p>
-<p><strong>2 cars out, owns 1</strong> is no mistake of the page: each person chooses how to travel without asking who else has the car. The row counts
+<p><strong>2 cars out, owns 1</strong> is no mistake of the page: each person chooses how to travel without asking who else has the car, unless the model
+lets a household <a class="reference internal" href="extensions/activitysim/household-cars.html"><span class="std std-doc">share its cars</span></a>. The row counts
 only trips that take a car of the household for certain, as when someone drives alone.</p>
 <p><strong>A run made again under its name</strong> shows what its households do now a few seconds after it has finished.</p>
 </details>
@@ -787,7 +789,7 @@ on what would have changed the choice. The project that <a class="reference inte
 <td><p>every trip is drawn ten minutes long</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">uses_car</span></code>, a derived column of the trips</p></td>
-<td><p>whether a trip takes a car of the household for certain</p></td>
+<td><p>whether a trip takes a car of the household for certain; <code class="docutils literal notranslate"><span class="pre">tour.car</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> where a household <a class="reference internal" href="extensions/activitysim/household-cars.html"><span class="std std-doc">shares its cars</span></a></p></td>
 <td><p>no row for the cars</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">clock</span></code>, a derived column of the trips</p></td>

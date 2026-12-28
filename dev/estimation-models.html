@@ -324,6 +324,7 @@
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/household-cars.html">Cars of a household</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/park-and-ride.html">Park and ride</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
@@ -930,6 +931,11 @@ for each person on each joint tour. Lint asks for the table when a model needs i
 <p>A stop is chosen on the way to the end of its leg, so trip destination reads the time from there to where the leg ends. Give
 the trips their own start (<code class="docutils literal notranslate"><span class="pre">trips.origin</span></code>), and <code class="docutils literal notranslate"><span class="pre">trips.school_escort</span></code>, true or false, when the project has escorting.</p>
 </section>
+<section id="the-car-of-a-tour">
+<h3>The car of a tour<a class="headerlink" href="#the-car-of-a-tour" title="Link to this heading">¶</a></h3>
+<p>Where a household <a class="reference internal" href="extensions/activitysim/household-cars.html"><span class="std std-doc">shares its cars</span></a>, the mode choice knows whether one was left for each tour. The
+survey need not say it: it follows from who else was out with a car at that time.</p>
+</section>
 </section>
 <section id="choices-made-together">
 <h2>Choices made together<a class="headerlink" href="#choices-made-together" title="Link to this heading">¶</a></h2>
@@ -1285,6 +1291,7 @@ and fitted every coefficient, on 4 cores:</p>
 </li>
 <li><a class="reference internal" href="#tours-in-rounds">Tours in rounds</a><ul>
 <li><a class="reference internal" href="#stops">Stops</a></li>
+<li><a class="reference internal" href="#the-car-of-a-tour">The car of a tour</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#choices-made-together">Choices made together</a></li>

@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Telework" href="telework.html"><link rel="prev" title="Location models and accessibility" href="location-models.html">
+<link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Cars of a household" href="household-cars.html"><link rel="prev" title="Location models and accessibility" href="location-models.html">
         <link rel="canonical" href="https://cg.amarin.dev/dev/extensions/activitysim/vehicles.html">
         <link rel="prefetch" href="../../_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="../../_static/logo/choicegraph-dark.svg" as="image">
@@ -324,6 +324,7 @@
 <li class="toctree-l2"><a class="reference internal" href="coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="household-cars.html">Cars of a household</a></li>
 <li class="toctree-l2"><a class="reference internal" href="telework.html">Telework</a></li>
 <li class="toctree-l2"><a class="reference internal" href="park-and-ride.html">Park and ride</a></li>
 <li class="toctree-l2"><a class="reference internal" href="school-escorting.html">School escorting</a></li>
@@ -449,7 +450,8 @@ ActivitySim's own tours and vehicles over 4 seeds, the chosen types, grouped by 
 fuel and age band, match what our probabilities expect at every level (the largest gap is
 2.1 standard errors among the cells with variance over 5). In our own runs about 53.5% of
 tours borrow a vehicle at each level, against ActivitySim's 53.8%, and the body and fuel
-shares differ no more than ActivitySim's own seeds differ from each other. ActivitySim's
+shares differ no more than ActivitySim's own seeds differ from each other. It looks at each tour alone: for no car to be in two places at once, the tour mode choice
+<a class="reference internal" href="household-cars.html"><span class="std std-doc">shares them</span></a>. ActivitySim's
 extended tour mode choice reads these columns. The MTC project's spec does not, and the SANDAG project's reads the operating cost of the vehicle.</p>
 </section>
 
@@ -458,12 +460,12 @@ extended tour mode choice reads these columns. The MTC project's spec does not, 
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="telework.html">
+          <a class="next-page" href="household-cars.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Telework</div>
+                <div class="title">Cars of a household</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>

@@ -158,7 +158,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     e_persons[(&quot;&lt;b&gt;persons&lt;/b&gt;&lt;br/&gt;key person_id&lt;br/&gt;attrs: age, PNUM, sex, pemploy, pstudent_input, ptype, free_parking_at_work, cdap_activity, mandatory_tour_frequency, non_mandatory_tour_frequency&quot;)]
     e_vehicles[(&quot;&lt;b&gt;vehicles&lt;/b&gt;&lt;br/&gt;key vehicle_id&lt;br/&gt;attrs: body_type, age, fuel_type, auto_operating_cost, Range, MPG, vehicle_num&quot;)]
     e_vehicle_types[(&quot;&lt;b&gt;vehicle_types&lt;/b&gt;&lt;br/&gt;key vehicle_type_id&lt;br/&gt;attrs: body_type, fuel_type, vehicle_year, NumMakes, NumModels, MPG, Range, NewPrice, auto_operating_cost, co2gpm&quot;)]
-    e_tours[(&quot;&lt;b&gt;tours&lt;/b&gt;&lt;br/&gt;key tour_id&lt;br/&gt;attrs: tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, start, end, duration, composition, number_of_participants, tour_mode, atwork_subtour_frequency, stop_frequency, school_esc_outbound, school_esc_inbound, num_escortees, school_escort_direction, next_pure_escort_start&quot;)]
+    e_tours[(&quot;&lt;b&gt;tours&lt;/b&gt;&lt;br/&gt;key tour_id&lt;br/&gt;attrs: tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, start, end, duration, composition, number_of_participants, tour_mode, car_available, car, atwork_subtour_frequency, stop_frequency, school_esc_outbound, school_esc_inbound, num_escortees, school_escort_direction, next_pure_escort_start&quot;)]
     e_trips[(&quot;&lt;b&gt;trips&lt;/b&gt;&lt;br/&gt;key trip_id&lt;br/&gt;attrs: outbound, trip_num, trip_count, purpose, failed, depart, trip_mode, school_escort, escort_participants, num_escortees, earliest, latest&quot;)]
     e_jtfc_alts[(&quot;&lt;b&gt;jtfc_alts&lt;/b&gt;&lt;br/&gt;key alt&lt;br/&gt;attrs: purpose1, purpose2, party1, party2&quot;)]
     e_tdd_alts[(&quot;&lt;b&gt;tdd_alts&lt;/b&gt;&lt;br/&gt;key tdd&lt;br/&gt;attrs: start, end&quot;)]
@@ -628,7 +628,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
    "order": null,
    "detail": [
     "key tour_id",
-    "attrs: tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, start, end, duration, composition, number_of_participants, tour_mode, atwork_subtour_frequency, stop_frequency, school_esc_outbound, school_esc_inbound, num_escortees, school_escort_direction, next_pure_escort_start",
+    "attrs: tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, start, end, duration, composition, number_of_participants, tour_mode, car_available, car, atwork_subtour_frequency, stop_frequency, school_esc_outbound, school_esc_inbound, num_escortees, school_escort_direction, next_pure_escort_start",
     "derived: primary_purpose, num_outbound_stops, num_inbound_stops, num_work_stops_ob, num_school_stops_ob, num_escort_stops_ob, num_shopping_stops_ob, num_maint_stops_ob, num_eat_out_stops_ob, num_social_visit_stops_ob, num_discr_stops_ob, num_work_stops_ib, num_school_stops_ib, num_escort_stops_ib, num_shopping_stops_ib, num_maint_stops_ib, num_eat_out_stops_ib, num_social_visit_stops_ib, num_discr_stops_ib, last_outbound_stop, first_inbound_stop, outbound_duration, inbound_duration, is_outbound_school_escort, is_inbound_school_escort, is_outbound_pure_escort, is_inbound_pure_escort, is_pure_escort, escortees_in_car, first_depart"
    ],
    "stage": null,

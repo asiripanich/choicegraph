@@ -324,6 +324,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/household-cars.html">Cars of a household</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/telework.html">Telework</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/park-and-ride.html">Park and ride</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/school-escorting.html">School escorting</a></li>
@@ -549,7 +550,7 @@ ActivitySim's are:</p>
 <td><p>the <code class="docutils literal notranslate"><span class="pre">&lt;start&gt;_&lt;end&gt;</span></code> choice; writing the tours' hours is left out</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">activitysim.mode</span></code></p></td>
-<td><p>the tour mode choice on the tours as they stand; with <code class="docutils literal notranslate"><span class="pre">pnr:</span></code> a note says the lots are those the tables hold, not the rounds that moved tours off full lots</p></td>
+<td><p>the tour mode choice on the tours as they stand; with <code class="docutils literal notranslate"><span class="pre">pnr:</span></code> a note says the lots are those the tables hold, not the rounds that moved tours off full lots. With <code class="docutils literal notranslate"><span class="pre">cars:</span></code> a tour that found no car can't drive, as in its last choice; before the run, each tour of a home with a car has one</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">activitysim.location</span></code></p></td>
 <td><p>the destination choice, with the shadow prices the run settled on</p></td>
