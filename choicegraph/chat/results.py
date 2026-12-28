@@ -42,10 +42,7 @@ class Told:
 
 def told(dashboard: "Dashboard", run: str, against: str = "", table: str = "", segment: str = "") -> Told:
     """The totals of a run, and what changed most in it; table: every row of one table; segment: of a part of the people."""
-    have = {r["name"]: r for r in dashboard.board.runs() if r["kind"] in (RUN, SEEDS) and not r["study"]}
-    for name in filter(None, (run, against)):
-        if name not in have:
-            raise SpecError(f"no finished run {name!r}: {', '.join(have) or 'there is none yet'}")
+    have = _finished(dashboard, run, against)
     view, base, note = _beside(dashboard, have, run, against, _filters(dashboard, segment) if segment else {})
     panels = [p for p in (*view["heads"], *view["panels"]) if not _private(p)]
     beside = "" if base == run else run
@@ -95,6 +92,20 @@ def _filters(dashboard: "Dashboard", name: str) -> dict[str, str]:
     if name not in have:
         raise SpecError(f"no segment {name!r}: {', '.join(have) or 'the project has none (segments.yaml)'}")
     return dict(have[name].filters)
+
+
+def _finished(dashboard: "Dashboard", *names: str) -> dict[str, dict]:
+    """The runs that have results, by name, once each of `names` that is not empty is one of them."""
+    have = {r["name"]: r for r in dashboard.board.runs() if r["kind"] in (RUN, SEEDS) and not r["study"]}
+    for name in filter(None, names):
+        if name not in have:
+            raise SpecError(f"no finished run {name!r}: {', '.join(have) or 'there is none yet'}")
+    return have
+
+
+def base_of(dashboard: "Dashboard", run: str) -> str:
+    """The run that a finished one is read against, or itself where there is none."""
+    return _beside(dashboard, _finished(dashboard, run), run, "", {})[1]
 
 
 def _beside(

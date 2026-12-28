@@ -67,6 +67,7 @@ def build(chat: Chat) -> MCPServer:
     apps.add_html_resource(CHART, (Path(__file__).parent / "chart.html").read_text(encoding="utf-8"), title="Results")
     reads = ToolAnnotations(read_only_hint=True, open_world_hint=False)
     adds = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
+    opens = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
     stops = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=False)
 
     def said(fn: Callable[P, R]) -> Callable[P, R]:
@@ -132,6 +133,17 @@ def build(chat: Chat) -> MCPServer:
         """Stop a run that this chat started, and those that wait for it. Only when the person asks."""
         return chat.stop_run(run)
 
+    @said
+    def open_app(
+        run: Annotated[
+            str, Field(description="The run whose results it opens on, as about_project says it; empty: its first page")
+        ] = "",
+    ) -> str:
+        """Open the choicegraph app in the browser of the person's computer, on the results of a run beside the one it is read against.
+        It has what no tool here has: maps, single households, every table. Call it when the person asks to open or see something in
+        the app. You can't see the app, or do anything in it."""
+        return chat.open_app(run)
+
     @apps.tool(resource_uri=CHART, title="The results of a run", annotations=reads, structured_output=False)
     @said
     def results(
@@ -162,6 +174,7 @@ def build(chat: Chat) -> MCPServer:
         (run_scenario, "Run a scenario", adds),
         (run_status, "How a run goes", reads),
         (stop_run, "Stop a run", stops),
+        (open_app, "Open the app", opens),
     ):
         server.add_tool(fn, title=title, annotations=hints, structured_output=False)
     return server

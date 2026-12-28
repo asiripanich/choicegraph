@@ -7,7 +7,7 @@ can change between releases, and no compatibility shims are kept.
 
 - **Ask from an AI chat, with `choicegraph mcp`.** The Claude desktop app, Claude Code or another program that speaks the Model Context Protocol can read a project on the same
   computer, write a scenario, with a constant, skims or coefficients changed, run it and read the results beside the project's own run. A program that supports MCP Apps shows them as a chart in
-  the chat. It never changes the project itself, and its answers hold totals only: no household, no person, no zone. It needs `pip install "choicegraph[mcp]"`
+  the chat, and "open it in the app" opens the browser app on that run. The chat never changes the project itself, and its answers hold totals only: no household, no person, no zone. It needs `pip install "choicegraph[mcp]"`
   ([Ask from an AI chat](docs/ai-chat.md)).
 - **How much each change of a scenario did.** When a scenario changes several things at once, `choicegraph compare NAME --parts` and **What did what** on the Results tab of the browser app
   make the few runs that tell the changes apart, and give each its share of the result with the range that chance leaves it. `parts:` in the scenario's file names the changes and

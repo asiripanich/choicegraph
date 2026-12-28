@@ -31,6 +31,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 from ..core.lint.render import GRAPH_PAGE
 from ..core.reporting.colour import mark, show
 from ..errors import SpecError
+from . import running
 from .answers import Answers, error, said
 from .start import PROJECT, Start
 from .workspace import Workspace
@@ -229,7 +230,8 @@ def serve(project: str | Path | None, port: int = 0, open_browser: bool = True, 
     if open_browser:
         webbrowser.open(app.url)
     try:
-        app.serve_forever()
+        with running.noted(app):
+            app.serve_forever()
     except KeyboardInterrupt:
         print("stopped", file=sys.stderr)
     finally:

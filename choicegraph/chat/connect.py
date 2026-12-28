@@ -29,7 +29,10 @@ def serve(project: str | Path, flow: str | None = None) -> int:
     if sys.stdin.isatty():
         show(setup(root, flow))
     else:
-        build(chat).run()
+        try:
+            build(chat).run()
+        finally:
+            chat.app.close()
     return 0
 
 

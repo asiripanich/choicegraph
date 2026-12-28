@@ -849,7 +849,7 @@ $ choicegraph mcp my_city
 ```
 
 Typed in a terminal, it prints how to connect the Claude desktop app, Claude Code or another program, and ends. The program then starts the
-same command by itself and talks to it over standard input and output: nothing listens on a port.
+same command by itself and talks to it over standard input and output. Nothing listens on a port until the chat opens the app.
 
 | tool | what it answers |
 |---|---|
@@ -858,6 +858,7 @@ same command by itself and talks to it over standard input and output: nothing l
 | `write_scenario` | writes a new file of `scenarios/`, checked first, and says each number before and after |
 | `run_scenario` | runs it, and the project as it is first where that has no run yet |
 | `run_status`, `stop_run` | how far a run is; stops one that the chat started |
+| `open_app` | opens [the browser app](ui.md) on this computer, on the results of a run |
 | `results` | totals and shares beside the run without the scenario, with ranges, and a chart where the program can show one |
 
 | option | meaning |

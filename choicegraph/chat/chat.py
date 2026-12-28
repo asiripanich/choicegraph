@@ -12,7 +12,7 @@ from ..errors import SpecError
 from ..ui.commands import BASE
 from ..ui.dashboard import Dashboard
 from ..ui.workspace import Workspace, shorter
-from . import about, change, results
+from . import about, app, change, results
 
 WAIT = 25.0  # seconds that run_scenario and run_status wait for a run to end: a chat gives a tool about a minute
 LOOK = 0.25  # seconds between two looks at a run
@@ -25,6 +25,7 @@ class Chat:
         self.workspace = Workspace(Path(project).resolve(), flow=flow)
         self.dashboard = Dashboard(self.workspace)
         self.wait = wait
+        self.app = app.Opened(self.workspace)
 
     def clean(self, message: str) -> str:
         """An error without the paths of this computer in it."""
@@ -98,6 +99,29 @@ class Chat:
             raise SpecError(f"no run {run} that this chat started is going")
         self.workspace.runner.stop()
         return f"Asked {run} to stop. It keeps nothing that results can read."
+
+    # ---------------------------------------------------------------- the app
+    def open_app(self, run: str = "") -> str:
+        """Open the browser app on this computer, on a run's results, or on its progress while it has none."""
+        place = where = ""
+        if run:
+            meta = about.run_of(self.workspace, run)
+            if meta is None:
+                have = ", ".join(r["name"] for r in runs.list_runs(self.workspace.root))
+                raise SpecError(f"no run {run!r}: {have or 'there is none yet'}")
+            if meta["status"] == "finished":
+                base = results.base_of(self.dashboard, run)
+                where = f", on the results of {run}" + (f" beside {base}" if base != run else "")
+                place = app.results_page(run, base)
+            else:
+                where, place = f", on the Run screen of {run}, which has no results", app.run_page(run)
+        address, own = self.app.address()
+        if not app.in_browser(address + place):
+            raise SpecError(
+                "no browser could be opened from here: the person can type `choicegraph ui .` in the project's folder"
+            )
+        ends = " It runs until this AI program is closed." if own else ""
+        return f"Opened the choicegraph app in the person's browser{where}.{ends} You can't see what they do there."
 
     # ---------------------------------------------------------------- how a run goes
     def _row(self, run: str) -> dict | None:

@@ -53,9 +53,20 @@ From then on the program starts the command by itself. Your project needs its [i
 | What if time and cost weighed 20% more when people choose how to travel? | the same with a coefficient, **in the scenario only** |
 | How does that differ by income? | reads another table of the same run |
 | How far is it? Stop it. | follows a long run, or stops one that the chat started |
+| Open it in the app | starts the [browser app](ui.md) on your computer and opens your browser on the results of that run |
 
 **Say which numbers you mean** when you know them. The chat has to tell you each number before and after, so read that line first: it shows
 whether it understood you.
+
+## Open it in the app
+
+The chat is quick for a question. The [browser app](ui.md) shows what the chat never gets: maps, single households, every table. Say **"open it in the app"**:
+
+![The browser app on the results of half_fares beside base: vehicle miles fall by 5.9%, and the runs and the decisions of the model are listed on the left](_static/chat-open-app.png)
+
+- **It opens on the run that you talk about**, beside the one it is read against. A run that has no results opens on its progress.
+- **One app per project.** If `choicegraph ui` already runs on the project, the chat opens that one. An app that the chat started ends when you quit your AI program.
+- **The AI can't see the app or press anything in it.** It is yours, and it can change the project itself.
 
 ## Where the chart shows
 
@@ -75,6 +86,7 @@ it how, with a dot and a range for each change, so it means the same everywhere.
 - **It never changes your project.** Every change, a coefficient's too, goes into a new file of `scenarios/`. To make one the project's own,
   use the [browser app](ui.md) or edit the file.
 - **It never overwrites or deletes** a scenario or a finished run, and it stops only the runs that it started.
+- **It can't open the app on another computer.** The app opens where the project is.
 - **It can't change what belongs to one zone, road or person**, such as a parking price, or a model's formulas.
 
 ## What the AI sees

@@ -3,14 +3,21 @@ the Model Context Protocol has them."""
 
 import asyncio
 import shutil
+import subprocess
+import sys
+import threading
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from choicegraph.chat import connect, results
+from choicegraph.chat import app, connect, results
 from choicegraph.chat.chat import Chat
 from choicegraph.errors import ChoicegraphError
+from choicegraph.ui import running
+from choicegraph.ui.server import App
+from choicegraph.ui.workspace import Workspace
 from citydata import copy_city, copy_loop
 
 SECRET = "acme-region"  # the project's folder, which no answer names
@@ -157,6 +164,69 @@ def test_no_answer_holds_a_place_a_handful_of_people_or_a_path(ran):
     assert not results._few(few, {"values": {"": 3, "dearer": 20}}, "dearer")
 
 
+# --------------------------------------------------------------------------- the app
+@pytest.fixture
+def pages(tmp_path, monkeypatch) -> list[str]:
+    """The addresses that a browser was asked to open, in place of one; the apps of this computer are those of the test."""
+    opened: list[str] = []
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setattr(app, "in_browser", lambda url: opened.append(url) or True)
+    return opened
+
+
+def test_the_app_opens_on_the_results_of_a_run(ran, pages):
+    chat, _ = ran
+    said = [chat.open_app("dearer"), chat.open_app("base"), chat.open_app()]
+    chat.app.close()
+    assert "on the results of dearer beside base. It runs until this AI program is closed." in said[0]
+    assert "on the results of base. " in said[1] and "browser. " in said[2]
+    front = pages[2]
+    assert pages[:2] == [f"{front}#results?base=base&runs=dearer", f"{front}#results?base=base"]  # one app
+    assert not any(hidden in text for text in said for hidden in ("token", "http", "127.0.0.1", SECRET))
+    with pytest.raises(ChoicegraphError, match="no run 'half': .*dearer"):
+        chat.open_app("half")
+
+
+def test_a_run_without_results_opens_on_the_run_screen(chat, pages):
+    folder = chat.workspace.root / "runs" / "broken"
+    folder.mkdir(parents=True)
+    (folder / "run.json").write_text('{"name": "broken", "status": "failed"}', encoding="utf-8")
+    assert "on the Run screen of broken, which has no results" in chat.open_app("broken")
+    chat.app.close()
+    assert pages[0].endswith("#run?of=broken")
+
+
+def test_an_app_that_already_runs_on_the_project_is_the_one_that_opens(chat, pages, tmp_path):
+    root, folder = chat.workspace.root, tmp_path / "config/choicegraph/running"
+    there = App(Workspace(root))
+    with running.noted(there):
+        threading.Thread(target=there.serve_forever, daemon=True).start()
+        [file] = folder.iterdir()
+        assert sys.platform == "win32" or file.stat().st_mode & 0o077 == 0  # it holds the token
+        assert "until this AI program" not in chat.open_app()
+        assert running.address(root, flow="other") is None and running.address(root.parent) is None
+        killed = folder / "1.json"
+        killed.write_text(file.read_text(encoding="utf-8"), encoding="utf-8")
+        assert running.address(root) == there.url and not killed.exists()
+        there.shutdown()
+    there.server_close()
+    assert pages == [there.url] and not list(folder.iterdir())
+
+
+def test_a_browser_gets_the_address_where_no_other_user_can_read_it(chat, tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    asked = []
+    monkeypatch.setattr(
+        app.subprocess, "run", lambda argv, **how: asked.append((argv, how)) or SimpleNamespace(returncode=1)
+    )
+    with pytest.raises(ChoicegraphError, match="no browser could be opened"):
+        chat.open_app()
+    chat.app.close()
+    [(argv, how)] = asked
+    assert "token=" in how["input"] and not any("token=" in part for part in argv)
+    assert how["stdout"] == how["stderr"] == subprocess.DEVNULL  # the protocol's own channel is standard output
+
+
 # --------------------------------------------------------------------------- the protocol
 def test_the_server_answers_as_the_protocol_has_it(ran):
     """An app that draws charts gets the numbers of one beside the text; another gets how to draw them."""
@@ -174,7 +244,7 @@ def test_the_server_answers_as_the_protocol_has_it(ran):
 
     tools, page, wrong, plain = asyncio.run(talk())
     writes = [name for name, tool in tools.items() if not tool.annotations.read_only_hint]
-    assert writes == ["write_scenario", "run_scenario", "stop_run"]
+    assert writes == ["write_scenario", "run_scenario", "stop_run", "open_app"]
     assert page.mime_type == "text/html;profile=mcp-app" and "ui/initialize" in page.text
     assert wrong.is_error and SECRET not in wrong.content[0].text
     assert plain.structured_content is None and "draw each change as a dot" in plain.content[0].text
