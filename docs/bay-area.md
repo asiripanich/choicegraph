@@ -49,10 +49,18 @@ $ uv run python examples/mtc_region/build.py WORK --calibrated --shadow-pricing 
 $ uv run choicegraph run WORK/project --name calibrated
 ```
 
+## Try projects and policies on it
+
+Seventeen [scenarios](scenarios.md) come with the example: tolls and fares, a rail line, a closed bridge, a wider highway, more and fewer jobs.
+Each has a range for what a planner would expect, written down before the run. On 50,000 households, every result came out inside its range.
+
+[Policies tested on the whole Bay Area](bay-area-policies.md) shows what six of them do to all 2.9 million households, on charts and maps.
+
 ```{toctree}
 :hidden:
 
 Traffic counts <bay-area-counts>
 Targets <bay-area-targets>
 Calibration <bay-area-calibration>
+Policies <bay-area-policies>
 ```

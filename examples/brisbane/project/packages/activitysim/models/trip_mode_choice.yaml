@@ -44,6 +44,9 @@ labels:
   travel time: [ride, walk, bike]
   walking, waiting and driving to a station: [outside]
   the tour's mode: [asc]
+benefits:                                        # who gains from a scenario, in minutes: the model has no costs
+  minutes: -p.ride
+  check: {minutes: {CAR_TIME: 1}}
 availability:
   DRIVEALONE: >-
     chooser.licence and chooser.age >= 16 and not chooser.is_joint and (tour_by_car or chooser.tour_mode == 'PARK_RIDE' or chooser.tour_mode == 'RIDEHAIL')

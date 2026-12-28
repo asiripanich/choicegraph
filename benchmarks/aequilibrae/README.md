@@ -89,6 +89,7 @@ and 15 GB (`results/mtc_region_30k.json`):
 | `compare_counts.py` | one or more runs over the counts, by time of day, county, road, bridge and county line, and for large trucks |
 | `compare_shares.py` | runs beside the trips by mode that MTC calibrates to, the transit trips of its on-board surveys, the boardings of each transit operator, and where people live and work |
 | `count_charts.py` | the charts and the map of the docs page |
+| `policy_charts.py` | the charts and maps of what the projects and policies of `examples/mtc_region` did |
 | `calibration_chart.py` | the [targets](../../docs/bay-area-targets.md) of a [calibrated](../../docs/bay-area-calibration.md) project beside two of its runs |
 
 What `counts.py` drops and why, and what `other_traffic.py` had to assume, stand in the scripts. Two separate reviews checked them
