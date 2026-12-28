@@ -303,10 +303,13 @@ class Given:
     value: float
 
 
-def each_row(rows: Rows, pkg: PackageDecl, said: Mapping[Path, str] = {}) -> Iterator[Given]:
-    """The rows in the order that `apply` puts them in place; the last that gives a row holds. said: the texts of CSVs of
-    changed rows that are not as they are on the disk."""
-    for part in _each(rows, pkg, {}, said):
+def each_row(
+    rows: Rows, pkg: PackageDecl, said: Mapping[Path, str] = {}, beside: Mapping[Path, pl.DataFrame] = {}
+) -> Iterator[Given]:
+    """The rows in the order that `apply` puts them in place; the last that gives a row holds. For files that are not as
+    they are on the disk: said, the texts of CSVs of changed rows, and beside, the package's own coefficients files, by
+    their paths in it."""
+    for part in _each(rows, pkg, dict(beside), said):
         for name, index, value in part.rows.select("name", "index", "value").iter_rows():
             yield Given(part.named, part.path, row(name, index), part.there(name), index, value)
 

@@ -50,7 +50,9 @@ def put(ws: Workspace, cells: dict[str, str], step: str = MODE, file: str | None
     for cell, value in cells.items():
         key, _, column = cell.partition(" ")
         row, column = rows[key], column or "value"
-        some.append({"line": row["line"], "expect": key, "column": column, "was": row["values"][column], "value": value})
+        some.append(
+            {"line": row["line"], "expect": key, "column": column, "was": row["values"][column], "value": value}
+        )
     return ws.edit(step, file, "set_cells", {"cells": some})
 
 

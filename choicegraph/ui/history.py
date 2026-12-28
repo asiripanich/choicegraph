@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Collection, Iterable, Iterator
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -39,7 +39,7 @@ from .changes import (
 )
 from .edits import Change, EditError
 from .files import as_was, plain, read
-from .given import Number
+from .given import Number, starter_of
 from .step_edits import TAKE_OUT, _steps_as_block, flow, set_step_change
 
 if TYPE_CHECKING:
@@ -142,16 +142,6 @@ def _named(raw: Any) -> Iterator[str]:
         yield raw
 
 
-def starter_of(ws: "Workspace", pkg: Any, path: Path) -> Path | None:
-    """The starter's file that the project's own copy at `path` stands in for."""
-    try:
-        rel = pkg.relative(path)
-    except SpecError:
-        return None
-    below = (r / rel for r in pkg.roots if not ws.owned(r))
-    return next((p for p in below if p.exists()), None)
-
-
 def _bases(ws: "Workspace", loaded: "_Loaded") -> dict[Path, tuple[str, list[str], bool]]:
     """The files that may hold changes -> (what to compare them with, their steps, whether that is a starter's)."""
     out = {}
@@ -185,7 +175,7 @@ def changes(ws: "Workspace") -> list[Item]:
     if loaded is None:
         return []
     out: list[Item] = []
-    for path, (base, steps, _) in _bases(ws, loaded).items():
+    for path, (base, steps, starter) in _bases(ws, loaded).items():
         now, original = plain(read(path)), _plain(ws.session.original(path))
         original = now if original is None else original  # the app has not written it: every change is older
         mine = _plain(ws.session.mine(path)) or now
@@ -197,6 +187,9 @@ def changes(ws: "Workspace") -> list[Item]:
         except (yaml.YAMLError, SpecError, ValueError, LookupError):  # being edited by hand
             continue
         shown, shares = ws._shown(path), "\nprobabilities:" in now
+        if path.suffix == ".csv" and not starter and found:
+            was = numbers.blanked(ws, loaded, path)
+            found = [replace(c, was=was(c)) for c in found]
         for c in found:
             part, older, held = when[c.id]
             here = bool(part) and c.id in made

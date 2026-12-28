@@ -13,7 +13,7 @@ the project's copy of it: a cell made blank, or filled where it was blank, a coe
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -23,6 +23,7 @@ from ..core.settings.coefficient_rows import KEY
 from ..core.settings.fitted import joined, unused
 from ..engine import ALT_COLUMN, KEY_SEP, index_patterns, load_coefficients
 from ..errors import SpecError
+from .changes import Difference
 from .edits import (
     ROW_OPS,
     Change,
@@ -53,6 +54,7 @@ from .given import (
     homes,
     parents_rows,
     shown,
+    starter_of,
     written,
 )
 from .model import Row, read_rows, rows_in
@@ -110,9 +112,14 @@ def _laid_over(
     return columns, list(out.values())
 
 
-def _index_of(row: Row, column: str) -> str:
-    """The place of a cell as a changed row names it: the row's index, with the alternative last."""
-    return joined(row.index.strip(), "" if column == "value" else column)
+def _index_of(index: str, column: str) -> str:
+    """The place of a cell as a changed row names it: its row's index, with the alternative last."""
+    return joined(index.strip(), "" if column == "value" else column)
+
+
+def _keys(index: str, column: str) -> list[tuple[str, ...]]:
+    """The keys of the numbers that a cell stands for."""
+    return index_patterns(_index_of(index, column))
 
 
 def _cells(rows: Iterable[Row]) -> Iterator[tuple[At, Row, str]]:
@@ -120,7 +127,7 @@ def _cells(rows: Iterable[Row]) -> Iterator[tuple[At, Row, str]]:
     for r in rows:
         for column, text in r.values.items():
             if text.strip():
-                for keys in index_patterns(_index_of(r, column)):
+                for keys in _keys(r.index, column):
                     yield (r.name, keys), r, column
 
 
@@ -136,8 +143,6 @@ def _below(ws: "Workspace", loaded: "_Loaded", pkg: "PackageDecl", csv: Path) ->
 
 def _starters(ws: "Workspace", pkg: "PackageDecl", csv: Path) -> bool:
     """Whether the CSV is a starter's, or stands in for one of a starter's."""
-    from .history import starter_of
-
     return starter_of(ws, pkg, csv) is not None
 
 
@@ -186,7 +191,7 @@ def plan(
 
     def put(row: Row, column: str, text: str) -> None:
         """One cell set to a number, or made blank."""
-        index, was = _index_of(row, column), row.values.get(column, "").strip()
+        index, was = _index_of(row.index, column), row.values.get(column, "").strip()
         numbers = tuple(Number(pkg.name, table, row.name, keys) for keys in index_patterns(index))
         own, theirs = numbers[0] in now.own, now.below.get(numbers[0])
         if theirs and not text:
@@ -301,7 +306,10 @@ def changed(ws: "Workspace", loaded: "_Loaded") -> Iterator[Changed]:
             continue
         starters, below = _starters(ws, pkg, csv), _below(ws, loaded, pkg, csv)
         at = {number: (r, column) for number, r, column in _cells(rows_of(ws, loaded, pkg, csv)[1])}
-        gone = [] if starters else [(e, [n for n in its if n not in now.own]) for e, its in then.entries().items()]
+        # what went with a cell of the CSV is that cell's change; what went by itself is one here
+        away = () if starters else _cells_then(ws, csv) - below.keys()
+        left = [] if starters else then.entries().items()
+        gone = [(e, [n for n in its if n not in now.own and n.at not in away]) for e, its in left]
         for entry, its in [*now.entries().items(), *gone]:
             numbers = [n for n in its if n.of == of]
             began, alone, is_now = (_texts(some, below, numbers) for some in (then, apps, now))
@@ -315,11 +323,30 @@ def changed(ws: "Workspace", loaded: "_Loaded") -> Iterator[Changed]:
                 if n.at in at:
                     r, column = at[n.at]
                     cells[r.name, r.index, column] = text or ""
-            index, column = next(iter(cells))[1:] if len(cells) == 1 else (entry.index, "")
+            index, column = KEY_SEP.join(numbers[0].keys) if len(numbers) == 1 else entry.index, ""
+            if len(cells) == 1:
+                index, column = next(iter(cells))[1:]
             yield Changed(
                 csv, entry.file, tuple(numbers), [(*c, text) for c, text in cells.items()], index, column,
                 _one(was), _one(is_now), _one(began) if here and older else None, here, older,
             )  # fmt: skip
+
+
+def _cells_then(ws: "Workspace", csv: Path) -> set[At]:
+    """The numbers that a CSV of the project had before the app."""
+    text = ws.session.original(csv)
+    return {at for at, _, _ in _cells(rows_in(plain(read(csv) if text is None else text))[1])}
+
+
+def blanked(ws: "Workspace", loaded: "_Loaded", csv: Path) -> Callable[[Difference], str | None]:
+    """What a cell of a CSV of the project was before it was made blank: the number that `coefficients:` gave, if any."""
+    of = {(pkg.name, table) for pkg in loaded.declarations.packages.values() if (table := _table_of(pkg, csv))}
+    given = {n.at: entry.text for n, entry in given_then(ws, loaded, ws.session.original).own.items() if n.of in of}
+
+    def was(c: Difference) -> str | None:
+        return c.was if c.now or c.kind != "number" else given.get((c.name, _keys(*c.at)[0]), c.was)
+
+    return was
 
 
 def _texts(some: Given, below: Mapping[At, str], numbers: Iterable[Number]) -> list[str | None]:
@@ -378,14 +405,12 @@ def take_back(
         mine = as_said(ws, loaded, then, start)
     else:
         want = [Wanted((n,), KEY_SEP.join(n.keys), _text(entry)) for n, entry in to.items()]
-        mine = written(ws, loaded, want, [str(model) for model in then.said], start)
+        mine = written(ws, loaded, want, [str(model) for model in then.said], made)
     return [*(c for c in made if c.path != top), *mine]
 
 
 def _again(ws: "Workspace", pkg: "PackageDecl", csv: Path, made: list[Change]) -> set[At]:
     """The numbers of a model's own CSV that it has again after these changes."""
-    from .history import starter_of
-
     c = next((c for c in made if c.path.resolve() == csv.resolve()), None)
     if c is None:
         return set()

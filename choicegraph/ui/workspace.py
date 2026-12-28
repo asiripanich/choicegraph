@@ -834,7 +834,7 @@ class Workspace:
     def _settings_json(self, loaded: _Loaded, package: str, step: "StepDecl") -> dict:
         """The step's settings as groups of rows (page.py), and the file a change of one goes to."""
         from ..core.packages.extensions import find_step
-        from .history import starter_of
+        from .given import starter_of
         from .page import file_tables, groups_of, matrix_groups
 
         if not step.file:

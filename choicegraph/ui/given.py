@@ -12,17 +12,20 @@ or in a new one. With its last row a CSV goes, and with the last entry `coeffici
 
 from __future__ import annotations
 
+import io
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
+import polars as pl
+
 from .._yaml import load_yaml
 from ..core.settings import coefficient_rows
 from ..core.settings.coefficient_rows import FILE, KEY, Named
 from ..core.settings.fitted import unused
-from ..engine import KEY_SEP
+from ..engine import KEY_SEP, as_coef_table
 from ..errors import SpecError
 from .edits import Change, EditError, _line, _rows, _with_column, edit_rows
 from .files import as_was, plain, read
@@ -38,6 +41,7 @@ HEAD = "name,index,value\n"  # of a new CSV of changed rows
 
 Table = tuple[str, Path]  # a coefficients file: its package, and its path in the package
 At = tuple[str, tuple[str, ...]]  # a number in it: the coefficient, and its index with the alternative last
+Tables = Mapping[Path, pl.DataFrame]  # a package's own coefficients files that are not as they are on the disk
 
 
 class Number(NamedTuple):
@@ -112,10 +116,17 @@ def given_then(ws: "Workspace", loaded: "_Loaded", look: Callable[[Path], str | 
         held = look(path)
         return _on_disk(path) if held is None else plain(held)
 
-    now = given(ws, loaded)
-    if _said_in(text_of(ws.root / PROJECT)) == now.said and all(text_of(p) == t for p, t in now.csvs.items()):
+    now, said = given(ws, loaded), _said_in(text_of(ws.root / PROJECT))
+    beside = [path for path in ws.session.files if path.suffix == ".csv" and _has_values(said)]
+    same = all(text_of(path) == text for path, text in now.csvs.items())
+    if said == now.said and same and all(text_of(path) == _on_disk(path) for path in beside):
         return now
-    return _read(ws, loaded, text_of)
+    return _read(ws, loaded, text_of, beside)
+
+
+def _has_values(said: Mapping[str, Any]) -> bool:
+    """Whether project.yaml gives numbers itself. Which ones a value stands for, the CSV beside the model says."""
+    return any(what != FILE for entry in said.values() if isinstance(entry, dict) for what in entry)
 
 
 def _on_disk(path: Path) -> str | None:
@@ -139,7 +150,10 @@ def parents_rows(ws: "Workspace", loaded: "_Loaded") -> list[Named]:
     return [n for n in loaded.decl.changed_rows if Path(n.by).resolve() != ws.root / PROJECT]
 
 
-def _read(ws: "Workspace", loaded: "_Loaded", text_of: Callable[[Path], str | None]) -> Given:
+def _read(
+    ws: "Workspace", loaded: "_Loaded", text_of: Callable[[Path], str | None], beside: Collection[Path] = ()
+) -> Given:
+    """beside: the models' own CSVs that text_of may give another text of than the disk."""
     top = ws.root / PROJECT
     out, mine = Given(_said_in(text_of(top))), []
     for model, entry in out.said.items():
@@ -157,7 +171,8 @@ def _read(ws: "Workspace", loaded: "_Loaded", text_of: Callable[[Path], str | No
     decl = replace(loaded.decl, changed_rows=[*theirs, *mine])
     texts = {path: _numbers_of(text) for path, text in out.csvs.items()}
     for pkg in loaded.declarations.packages.values():
-        for line in _lines(theirs, mine, decl.with_named(pkg), out.csvs):
+        tables = dict(_tables(ws, pkg, text_of, beside))
+        for line in _lines(theirs, mine, decl.with_named(pkg), out.csvs, tables):
             named, at = line.named, coefficient_rows.row(line.name, line.index)
             entry = Entry(named.file, at, line.index, texts.get(named.file, {}).get(at) or shown(line.value))
             if named.value is not None:
@@ -169,19 +184,46 @@ def _read(ws: "Workspace", loaded: "_Loaded", text_of: Callable[[Path], str | No
     return out
 
 
+def _tables(
+    ws: "Workspace", pkg: "PackageDecl", text_of: Callable[[Path], str | None], beside: Collection[Path]
+) -> Iterator[tuple[Path, pl.DataFrame]]:
+    """Those of these files that are of the package, by their paths in it. A copy that goes leaves the starter's."""
+    for path in beside:
+        text, below = text_of(path), starter_of(ws, pkg, path)
+        text = _on_disk(below) if text is None and below is not None else text
+        with suppress(SpecError):  # not in its folders
+            if text:
+                rows = pl.read_csv(io.BytesIO(text.encode()), comment_prefix="#", infer_schema_length=0)
+                yield pkg.relative(path), as_coef_table(rows, path.stem)
+
+
+def starter_of(ws: "Workspace", pkg: "PackageDecl", path: Path) -> Path | None:
+    """The starter's file that the project's own copy at `path` stands in for."""
+    try:
+        rel = pkg.relative(path)
+    except SpecError:
+        return None
+    below = (r / rel for r in pkg.roots if not ws.owned(r))
+    return next((p for p in below if p.exists()), None)
+
+
 def _lines(
-    theirs: list[Named], mine: list[Named], pkg: "PackageDecl", csvs: Mapping[Path, str]
+    theirs: list[Named],
+    mine: list[Named],
+    pkg: "PackageDecl",
+    csvs: Mapping[Path, str],
+    tables: Tables,
 ) -> Iterator[coefficient_rows.Given]:
     try:
-        yield from list(coefficient_rows.each_row([*theirs, *mine], pkg, csvs))
+        yield from list(coefficient_rows.each_row([*theirs, *mine], pkg, csvs, tables))
         return
     except SpecError:  # at another time, something for a number that is not there now: the rest is as it was
-        yield from coefficient_rows.each_row(theirs, pkg)
+        yield from coefficient_rows.each_row(theirs, pkg, {}, tables)
     for n in mine:
         with suppress(SpecError, StopIteration):
-            there = {c.name for c in coefficient_rows.cells(pkg, n.model)}
+            there = {c.name for c in coefficient_rows.cells(pkg, n.model, tables)}
             some = {} if n.value is not None else {n.file: _only(csvs[n.file], there)}
-            yield from [g for g in coefficient_rows.each_row([*theirs, n], pkg, some) if g.named is n]
+            yield from [g for g in coefficient_rows.each_row([*theirs, n], pkg, some, tables) if g.named is n]
 
 
 def _only(text: str, names: Collection[str]) -> str:
@@ -207,14 +249,26 @@ def equal(a: str | None, b: str | None) -> bool:
 
 # ---------------------------------------------------------------------- writing
 def written(
-    ws: "Workspace", loaded: "_Loaded", want: Sequence[Wanted], models: Collection[str], start: str | None = None
+    ws: "Workspace",
+    loaded: "_Loaded",
+    want: Sequence[Wanted],
+    models: Collection[str],
+    others: Sequence[Change] = (),
 ) -> list[Change]:
     """The changes of project.yaml and of the CSVs it names that give these numbers. models: more of them to name for a
-    row (homes). start: project.yaml's text to change, when it is not the file as it is."""
-    then, gives = _with(ws, loaded, want, models)
-    made = as_said(ws, loaded, then, start)
-    after = {c.path: None if c.after is None else plain(c.after) for c in made}
-    got = _read(ws, loaded, lambda path: after[path] if path in after else _on_disk(path)).own
+    row (homes). others: the changes of files that are written with these; one of project.yaml is where these start."""
+    top = ws.root / PROJECT
+    after = {c.path: None if c.after is None else plain(c.after) for c in others if c.path != top}
+    beside = [path for path in after if path.suffix == ".csv"]
+
+    def text_of(path: Path) -> str | None:
+        return after[path] if path in after else _on_disk(path)
+
+    tables = {p.name: dict(_tables(ws, p, text_of, beside)) for p in loaded.declarations.packages.values()}
+    then, gives = _with(ws, loaded, want, models, tables)
+    made = as_said(ws, loaded, then, next((c.after for c in others if c.path == top), None))
+    after |= {c.path: None if c.after is None else plain(c.after) for c in made}
+    got = _read(ws, loaded, text_of, beside).own
     if got.keys() != gives.keys() or not all(equal(got[n].text, text) for n, text in gives.items()):
         raise NotAsRows(f"{KEY}: in project.yaml cannot give this number to one model alone; change it in the files")
     return made
@@ -234,10 +288,10 @@ def as_said(ws: "Workspace", loaded: "_Loaded", what: Given, start: str | None =
 
 
 def _with(
-    ws: "Workspace", loaded: "_Loaded", want: Sequence[Wanted], models: Collection[str]
+    ws: "Workspace", loaded: "_Loaded", want: Sequence[Wanted], models: Collection[str], tables: Mapping[str, Tables]
 ) -> tuple[Given, dict[Number, str]]:
     """What `coefficients:` says with these numbers as wanted, and what each number then is. What stands for several
-    that are no longer the same becomes a row for each."""
+    that are no longer the same becomes a row for each. tables: of each package (_tables)."""
     now = given(ws, loaded)
     said = {model: dict(entry) if isinstance(entry, dict) else entry for model, entry in now.said.items()}
     csvs, gives = dict(now.csvs), {n: e.text for n, e in now.own.items()}
@@ -262,7 +316,8 @@ def _with(
     added: dict[Path, list[tuple[str, str, str]]] = {}
     for of in dict.fromkeys(numbers[0].of for numbers, _, _ in more):
         some = [m for m in more if m[0][0].of == of]
-        model, names = _home(ws, loaded, said, of, {numbers[0].name for numbers, _, _ in some}, models)
+        wanted = {numbers[0].name for numbers, _, _ in some}
+        model, names = _home(ws, loaded, said, of, wanted, models, tables[of[0]])
         path = csv_of(ws, said.get(model))
         if path is None:
             path = unused(ws.root / KEY, model).resolve()
@@ -304,12 +359,18 @@ def homes(
 
 
 def _home(
-    ws: "Workspace", loaded: "_Loaded", said: Mapping[str, Any], of: Table, wanted: set[str], more: Collection[str]
+    ws: "Workspace",
+    loaded: "_Loaded",
+    said: Mapping[str, Any],
+    of: Table,
+    wanted: set[str],
+    more: Collection[str],
+    tables: Tables,
 ) -> tuple[str, dict[str, str]]:
     """The first of them that has these coefficients of the file, and each one's name in a CSV of changed rows."""
     pkg = loaded.decl.with_named(loaded.declarations.packages[of[0]])
     for model in homes(ws, loaded, said, of, more):
-        its = [c.name for c in coefficient_rows.cells(pkg, model) if c.file == of[1]]
+        its = [c.name for c in coefficient_rows.cells(pkg, model, tables) if c.file == of[1]]
         names = {name.rpartition(".")[2]: name for name in reversed(its)}  # its own before its sample's
         if wanted <= names.keys():
             return model, names
