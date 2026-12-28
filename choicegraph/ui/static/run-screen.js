@@ -39,13 +39,16 @@ function useAnswer(address, wait, again, said) {
 
 // picked: the step of the address, or a table by the name that graph.js knows it by; of: the saved run whose times are asked
 // for; calibrates, calibration: the form is that of a calibration, and of which; see(step, run, calibration): go to an address
-// with these (calibration null: none); form, setForm: what is typed, kept while other screens show;
-// setUp(name): the page that sets a calibration up, a new one with no name; seeResults(run): on the Results screen;
-// compare({base, places}): several of them there; open(step): to edit it; reads: grows when the project was read again
-export function RunScreen({ project, order, reads, picked, of, see, calibrates, calibration, form: typed, setForm, setUp, seeResults, compare, open }) {
+// with these (calibration null: none); form, setForm: what is typed, kept while other screens show (asked: the form opens at once);
+// setUp(name): the page that sets a calibration up, a new one with no name; estimates, estimate(name): the same of an estimation
+// (run-form.js);
+// seeResults(run): on the Results screen; compare({base, places}): several of them there; open(step): to edit it; reads: grows when
+// the project was read again
+export function RunScreen({ project, order, reads, picked, of, see, calibrates, calibration, form: typed, setForm, setUp, estimates, estimate, seeResults, compare, open }) {
   const form = { ...FORM, ...typed };
   const [error, setError] = useState(null);
-  const [asks, setAsks] = useState(null);  // whether the form is asked for; null: nobody said
+  const [asks, setAsks] = useState(typed.asked || null);  // whether the form is asked for, here or where the reader came from; null: nobody said
+  useEffect(() => { if (typed.asked) setForm({ ...typed, asked: false }); }, []);
   const [view, setView] = useState(null);  // the pass whose times are shown; null: the one that goes, then all
   const [rows, setRows] = useState(false);  // the rows of each step, in place of its time
   const [printed, setPrinted] = useState(false);
@@ -76,7 +79,7 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
 
   // ---- the form, and what it is about to do
   const failed = active && !going && (!["finished", "checkpoint"].includes(active.status) || asked.some((r) => r.state !== "finished"));
-  const home = going ? "" : asks ?? (calibrates || !(of || failed)) ? "form" : "";
+  const home = going ? "" : asks ?? (calibrates || estimates || !(of || failed)) ? "form" : "";
   const cals = useAnswer(calibrates || run && run.calibration ? "calibrations" : null, 0, `${project.signature} ${going}`, setError);
   const list = cals && cals.calibrations;
   const aim = calibrates && list ? calibration || (list[0] || {}).name || "" : "";
@@ -161,7 +164,7 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
     <${Into} to=${parts.under}>${it && !again ? html`<${Passes} it=${it} view=${shown} setView=${setView} />` : null}<//>
     <${Into} to=${parts.says}>${it && picked && it.ran.has(picked) ? html`${broke === picked ? html`<${Why} message=${run.message} />` : null}<${StepTimes} it=${it} step=${picked} view=${shown} />` : null}<//>
     <${Into} to=${parts.home}>${!data ? html`<p>Reading…</p>` : home ? html`<${RunForm} data=${data} form=${form} setForm=${setForm} plan=${plan} flows=${flows} chosen=${chosen} reads=${project.signature} open=${open} here=${here} send=${send}
-        calibrates=${calibrates ? { list, name: aim, what } : null} calibrate=${(n) => see("", of, n)} setUp=${setUp} close=${asks ? () => ask(false) : null} />` :
+        calibrates=${calibrates ? { list, name: aim, what } : null} calibrate=${(n) => see("", of, n)} setUp=${setUp} estimates=${estimates} estimate=${estimate} close=${asks ? () => ask(false) : null} />` :
       html`${listed ? html`<${Asked} asked=${asked} name=${name.split("/")[0]} show=${(n) => see("", n)} halt=${halt} stopping=${stopping} compare=${beside && (() => compare(beside))} />` : null}
         ${it ? html`<${HowItGoes} ...${tell} among=${Boolean(beside)} carry=${cut ? html`<${CarryOn} key=${cut.name} c=${cut} send=${send} lint=${blocked(plan)} />` : null} />` : html`<p>Reading the run…</p>`}`}<//>
     <${Into} to=${parts.foot}>${run ? html`<${Printed} lines=${run.console} shown=${printed} show=${setPrinted} />` : null}<//>
