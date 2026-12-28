@@ -449,8 +449,8 @@ tables.</p>
 <p>The first three take <code class="docutils literal notranslate"><span class="pre">from:</span></code>, the table as the run ends, and <code class="docutils literal notranslate"><span class="pre">where:</span></code>, an expression for
 the rows to take. <code class="docutils literal notranslate"><span class="pre">value:</span></code> and <code class="docutils literal notranslate"><span class="pre">where:</span></code> are <a class="reference internal" href="spec.html"><span class="std std-doc">expressions</span></a> over the table's
 columns: its attributes, derived columns, the choices a step wrote with <code class="docutils literal notranslate"><span class="pre">as:</span></code> and the
-columns python steps made. A column of a linked row, such as the household's income,
-needs a derived column.</p>
+columns python steps made. A column of a linked row, such as the household's income, and a count or a sum of other rows
+need a derived column.</p>
 <p>Every row counts its <code class="docutils literal notranslate"><span class="pre">weight</span></code> column, or 1. So a table with weights and one with a row
 per person give the same summaries.</p>
 <p>Bins hold values above their lower edge up to and including their upper edge; the

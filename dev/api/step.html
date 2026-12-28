@@ -1361,6 +1361,27 @@ read other household columns.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.core.world.snapshot.Snapshot.by_owner">
+<span class="sig-name descname"><span class="pre">by_owner</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">aggs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/snapshot.html#Snapshot.by_owner"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.snapshot.Snapshot.by_owner" title="Link to this definition">¶</a></dt>
+<dd><p>Aggregates over the same related rows, as (some of them, a frame of <cite>_owner</cite>, the keys of <cite>name</cite> that have
+such rows, and a column named by each one's text), which <cite>aligned</cite> puts beside any rows of <cite>name</cite>. They are
+worked out in batches of AGGREGATE_BATCH: a batch's value columns, joined rows and groups are let go before the
+next, so a household with forty counts of its members holds a few columns at a time, not forty.</p>
+<p><cite>table(entity)</cite>, when given: as in path_values, for columns of the related rows that earlier steps attached.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> (<em>str</em>)</p></li>
+<li><p><strong>aggs</strong> (<em>list</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>Iterator</em>[tuple[list[<em>Call</em>], <em>DataFrame</em>]]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.core.world.snapshot.Snapshot.path_values">
 <span class="sig-name descname"><span class="pre">path_values</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paths</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/snapshot.html#Snapshot.path_values"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.snapshot.Snapshot.path_values" title="Link to this definition">¶</a></dt>
 <dd><p>The values at the end of link paths (parcel.zone_id), path -&gt; its values, aligned to the rows of df, which are
@@ -1553,6 +1574,7 @@ share one (the chunks of a step) work out the positions in a related table once.
 <li><a class="reference internal" href="#choicegraph.core.world.snapshot.Snapshot.table"><code class="docutils literal notranslate"><span class="pre">Snapshot.table()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.core.world.snapshot.Snapshot.columns"><code class="docutils literal notranslate"><span class="pre">Snapshot.columns()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.core.world.snapshot.Snapshot.formula"><code class="docutils literal notranslate"><span class="pre">Snapshot.formula()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.snapshot.Snapshot.by_owner"><code class="docutils literal notranslate"><span class="pre">Snapshot.by_owner()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.core.world.snapshot.Snapshot.path_values"><code class="docutils literal notranslate"><span class="pre">Snapshot.path_values()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.core.world.snapshot.Snapshot.relations"><code class="docutils literal notranslate"><span class="pre">Snapshot.relations()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.core.world.snapshot.Snapshot.context"><code class="docutils literal notranslate"><span class="pre">Snapshot.context()</span></code></a></li>
