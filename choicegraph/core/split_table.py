@@ -22,7 +22,9 @@ def before(split: Split, there: Mapping[str, Path | None], why: str, again: bool
     left = len(there) if again else sum(folder is None for folder in there.values())
     whole = len(there) + 1  # with the base run
     if left:
-        out.append(f"{whole} runs tell them apart; {whole - left} of them are there, so {left} are made now")
+        out.append(
+            f"{whole} runs tell them apart; {whole - left} of them {'is' if whole - left == 1 else 'are'} there, so {left} {'is' if left == 1 else 'are'} made now"
+        )
     if why and not again:
         out += wrapped(f"note: {why}, so they are made again")
     return out

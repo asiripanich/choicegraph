@@ -294,6 +294,8 @@ def _what_did_what(args) -> int:
     base = args.base or base
     if split.parts.wrong:
         raise SpecError(split.parts.wrong)
+    if refused := split.refused(base):
+        raise NotRun(refused)
     there, why = split.standing(base)
     if args.segment and not args.again:
         filters = segments.one(extends.chain_of(split.root)[0], args.segment).filters

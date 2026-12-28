@@ -30,11 +30,14 @@ const rowsIn = (panel) => [...panel.groups.map((row) => ({ row, id: rowId(row, t
   .filter(({ row }) => row.changes[ALL] && row.changes[ALL].change !== null);
 const isOne = (panel) => !panel.groups.length && panel.alternatives.length === 1 && !panel.alternatives[0].key.length;
 
+// how much a panel's largest change says: one that is clear before any other, and then the most people, tours or trips
+const weight = (p) => { const big = p.biggest[ALL]; return !big ? 0 : (big.clear ? 1e12 : 0) + Math.abs(big.change); };
+
 // the panel and the row that the address names, or else the largest clear change of all parts together
 function picked(view, { open, pick }) {
   const panels = panelsOf(view).filter((p) => rowsIn(p).length);
-  const rank = { of: [{ name: ALL }], ranged: true };
-  const best = [...panels].filter((p) => !isOne(p)).sort((a, b) => moved(b, rank) - moved(a, rank))[0] || panels[0];
+  const rank = { of: [{ name: ALL }], ranged: true }, several = panels.filter((p) => !isOne(p)), counts = several.filter((p) => p.value === "count");
+  const best = counts.sort((a, b) => weight(b) - weight(a))[0] || several.sort((a, b) => moved(b, rank) - moved(a, rank))[0] || panels[0];
   const panel = panels.find((p) => p.name === open) || (open ? null : best);
   if (!panel) return { panels, panel: null };
   const rows = rowsIn(panel), big = panel.biggest[ALL];
@@ -94,18 +97,27 @@ function eachOther({ panel, row, n }) {
 export function WhatDidWhat({ base, runs, run, asks, found, going, ended, took, go, start, name, toRun, some, clear, askSave }) {
   const { view: it, fresh, error } = found, wait = !fresh && !error;
   const picks = runs.length > 1 ? html`<div class="cask"><div class="cviews" role="group" aria-label="Which run">${runs.map((r) => html`<button key=${r} class="mono" aria-pressed=${r === run} onClick=${() => go({ of: r === runs[0] ? "" : r })}>${r}</button>`)}</div></div>` : null;
-  const state = !it ? null : it.why || it.cannot || !it.view;
+  const state = !it ? null : it.why || it.refused || it.cannot || !it.view;
   return html`${picks}
     ${error ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${error}</p></section>` : null}
     ${wait && !(it && going) ? html`<${Working}>Adding up what each change did…<//>` : null}
     ${it && !error ? html`<div class=${wait && !going ? "cresult cdim" : "cresult"} inert=${wait && !going}>
       ${it.why ? html`<section class="ccard cstate"><h2>${it.lines.length < 2 ? "There is nothing to take apart" : it.parts.length < 2 ? "Its changes are all in one part" : "First put its changes into parts"}</h2><p>${first(it.why)}.</p>${it.lines.length > 1 ? null : html`<p class="mut">A scenario that changes two things or more can be split into what each of them did.</p>`}</section>`
+        : it.refused ? html`<${Refused} text=${it.refused} toRun=${toRun} />`
         : it.cannot ? html`<section class="ccard cstate"><h2>These filters can't be asked here</h2><p>${first(it.cannot)}.</p>
           <p class="mut">The runs that tell the changes apart keep their numbers for everyone and for each saved segment, not every household.${askSave ? " Save these filters as a segment, and the runs can be made again with it." : ""}</p>
           <${Start} label=${askSave ? "" : "Make the runs again"} make=${() => start(true)} going=${going}><button class=${askSave ? "btn" : "btn strong"} onClick=${clear}>Clear filters</button>${askSave ? html`<button class="btn strong" onClick=${askSave}>Save as a segment</button>` : null}<//></section>`
         : !it.view ? html`<${Ask} it=${it} run=${run} going=${going} ended=${ended} took=${took} start=${start} toRun=${toRun} />`
         : html`<${Card} key=${`${run} ${it.view.segment}`} view=${it.view} parts=${it.parts} base=${base} asks=${asks} go=${go} />`}
       ${it.lines.length > 1 ? html`<${Names} key=${JSON.stringify(it.lines)} it=${it} open=${Boolean(state && it.why)} name=${name} />` : null}</div>` : null}`;
+}
+
+// the base can't have runs beside it: why, and what changed since, each on a line of its own
+function Refused({ text, toRun }) {
+  const [why, ...changed] = text.split("\n  - ");
+  return html`<section class="ccard cstate"><h2>Run the project again first</h2><p>${first(why)}${changed.length ? null : "."}</p>
+    ${changed.length ? html`<ul>${changed.map((c) => html`<li key=${c}>${c}</li>`)}</ul>` : null}
+    <div class="row-gap"><button class="btn strong" onClick=${toRun}>To the Run screen</button></div></section>`;
 }
 
 // before the runs are there: how many it takes, and the button that makes them

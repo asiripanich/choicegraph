@@ -25,7 +25,7 @@ from typing import Any
 
 from ..errors import SpecError
 from . import compare_table
-from .batch import Asked, Batch, standing
+from .batch import Asked, Batch, base_of, standing
 from .compare_many import Compared, named, not_reached, region
 from .dashboard import shares
 from .dashboard.board import Board, View
@@ -94,6 +94,14 @@ class Split:
     def asked(self) -> list[Asked]:
         """The runs, as a batch makes them."""
         return [Asked(run, self.parts.files(run, shares.named(self.names, those))) for run, those in self.runs.items()]
+
+    def refused(self, base: str | Path | None = None) -> str:
+        """Why no run can stand beside this base: it is not there, or the project was edited since. Empty when one can."""
+        try:
+            base_of(self.root, base, self.flow)
+        except NotRun as exc:
+            return str(exc).replace(str(base), runs.called(base)) if isinstance(base, Path) else str(exc)
+        return ""
 
     def standing(self, base: str | Path | None = None) -> tuple[dict[str, Path | None], str]:
         """What is there of the runs, and what stands in the way (`batch.standing`)."""

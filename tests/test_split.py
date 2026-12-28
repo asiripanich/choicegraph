@@ -153,6 +153,22 @@ def test_the_app_offers_it_for_a_scenario_that_changes_several_things(city, app)
         file.write_text(PRICING)
 
 
+def test_a_base_that_no_run_can_stand_beside(city, app, capsys):
+    assert main(["compare", "pricing", str(city), "--parts", "--base", "nope"]) == 2
+    said = capsys.readouterr()
+    assert "nope" in said.err and "made" not in said.out + said.err
+    file = city / "constants.yaml"
+    was = file.read_text()
+    file.write_text(was.replace("walk_limit: 9", "walk_limit: 8"))
+    try:
+        found = parts(app)
+        assert found["refused"].startswith("the project was edited since the run base") and "\n  - " in found["refused"]
+        assert found["view"] is None and not found["why"]
+    finally:
+        file.write_text(was)
+    assert parts(app)["view"] and not parts(app)["refused"]
+
+
 def test_the_app_asks_for_the_runs_that_are_missing(city):
     def split(**more):
         (it,) = asked(city, {"split": {"run": "pricing", "base": "base", **more}})

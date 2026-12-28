@@ -1107,6 +1107,10 @@ def test_what_each_change_of_a_scenario_did(app, page, city):
     wide = "document.querySelector('.main').scrollWidth <= document.querySelector('.main').clientWidth"
     page.wait_for_function(wide)
 
+    (city / "constants.yaml").write_text("walk_limit: 8\n")  # the base is of another project now
+    page.reload()
+    page.get_by_role("heading", name="Run the project again first").wait_for()
+
 
 def test_a_run_is_ticked_alone_or_beside_others(app, page, city):
     """The project as it is becomes the base, whichever was ticked first; a run alone shows its values, not a change."""

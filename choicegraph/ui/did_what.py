@@ -6,6 +6,7 @@
         lines                   what the scenario changes: {name, says, part}, part being the one that it is in
         parts                   the names of the parts
         needs, there            how many runs tell them apart, with the base, and how many of them are saved
+        refused                 why no run can be made beside the base, such as an edit since; its lines after the first are what changed
         changed                 why the runs from before count no more, so that all are made again; empty when they do
         view                    once they are all there: as `Dashboard.view` says it, with core.split.columns in place of runs
         cannot                  why the filters can't be asked of them
@@ -42,7 +43,7 @@ class DidWhat:
         board = self.dashboard.board
         meta = runs.read(board.folder(run))
         out: dict = {"run": run, "base": base, "scenario": meta.get("scenario"), "why": "", "lines": [], "parts": []}
-        out |= {"needs": 0, "there": 0, "changed": "", "view": None, "cannot": ""}
+        out |= {"needs": 0, "there": 0, "refused": "", "changed": "", "view": None, "cannot": ""}
         if not meta.get("scenario"):
             return {**out, "why": f"{run} is a run of no scenario"}
         root = self.dashboard.workspace.root
@@ -60,6 +61,9 @@ class DidWhat:
         out["parts"] = split.names
         if wrong:
             return {**out, "why": wrong}
+        out["refused"] = split.refused(board.folder(base))
+        if out["refused"]:
+            return out
         there, out["changed"] = split.standing(board.folder(base))
         out["needs"], out["there"] = len(there) + 1, 1 + sum(folder is not None for folder in there.values())
         if None in there.values() or out["changed"]:
