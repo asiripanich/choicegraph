@@ -65,6 +65,7 @@ RUNS = "runs"
 CONFIG = "config"  # a run's copy of what it was made from
 STUDY = "study.json"
 BATCH = "batch.json"
+PANELS = "panels.parquet"  # in outputs/: the tables of a run that keeps no rows (core.panels.kept)
 # what makes a folder a saved run: one run, a run per seed (core.saved.seeds), or the runs of a study (core.saved.study_runs) or
 # of a batch (core.saved.batches)
 MARKERS = ("run.json", "seeds.json", STUDY, BATCH)

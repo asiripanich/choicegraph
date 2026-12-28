@@ -49,7 +49,7 @@ from .panels import Panel, Panels, panels
 if TYPE_CHECKING:
     from ..project import Project
 
-FILE = "panels.parquet"
+FILE = runs.PANELS
 EVERYONE = ""  # the name of the set of tables without filters, as no segment can be called
 LOTS_OF, COUNTS_OF = "lots", "counts"  # the columns of what each lot adds; the others are called by their number
 Filters = Mapping[str, str]  # table -> the rows it keeps, as an expression
