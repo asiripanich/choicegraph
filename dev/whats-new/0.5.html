@@ -394,7 +394,7 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-5">
 <span id="whats-new-in-05"></span><h1>What's new in 0.5<a class="headerlink" href="#what-s-new-in-0-5" title="Link to this heading">¶</a></h1>
-<p><strong>See where the time of a run goes, read one run or put many side by side, and see how every trip of a person's day was made, in the browser app.</strong> Version 0.5 is not released yet: what is on this page is on the main branch,
+<p><strong>See where the time of a run goes, read one run or put many side by side, and see how every trip of a person's day was made, in the browser app, for any ActivitySim region.</strong> Version 0.5 is not released yet: what is on this page is on the main branch,
 and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else is on its way.</p>
 <section id="one-place-for-your-results">
 <h2>One place for your results<a class="headerlink" href="#one-place-for-your-results" title="Link to this heading">¶</a></h2>
@@ -436,6 +436,20 @@ says what it is as clearly as an hour on a train. Taxi has an icon of its own, a
 </div>
 <p><img alt="A day with 14 trips: under When and Where, a line each for walking, transit, car and taxi, and every trip on the line of its mode" src="../_images/ui-household-modes.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Households</strong>, and click a person. <a class="reference internal" href="../ui-results.html#one-person"><span class="std std-ref">One person</span></a> says what else the page shows of them.</p>
+</section>
+<section id="your-region-in-the-app">
+<h2>Your region in the app<a class="headerlink" href="#your-region-in-the-app" title="Link to this heading">¶</a></h2>
+<p>Import a project from ActivitySim, run it, and open <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>. <strong>Households</strong> plays each day by the clock, also where the region counts in half hours, with a trip
+as long as it takes and an icon for each mode. <strong>Results</strong> has times such as 7:30 am for those half hours.</p>
+<p><img alt="A student of ARC's example by the hour: public transport at 7:52, then the university from half past nine, and two outings before the evening" src="../_images/ui-other-region.png" /></p>
+<p>The modes of the regions whose configs we tried (ARC, SANDAG, SEMCOG, PSRC and MWCOG) have their names and icons. For one of your own, two lines in
+<code class="docutils literal notranslate"><span class="pre">packages/activitysim/words.yaml</span></code> say it:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">names</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">WALK_BRT</span><span class="p">:</span><span class="w"> </span><span class="nv">Rapid line</span><span class="p p-Indicator">}</span>
+<span class="nt">looks</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">WALK_BRT</span><span class="p">:</span><span class="w"> </span><span class="nv">transit</span><span class="p p-Indicator">}</span><span class="w">      </span><span class="c1"># or walk, bike, car, taxi</span>
+</pre></div>
+</div>
+<p>The SANDAG starter has the same <a class="reference internal" href="../models/summaries.html"><span class="std std-doc">summaries</span></a> as the MTC starter: trips by mode, purpose and time of day, and the distance driven per person.</p>
+<p><strong>Try it:</strong> <a class="reference internal" href="../import-activitysim.html"><span class="std std-doc">Import your ActivitySim configs</span></a>, then <a class="reference internal" href="../ui-results.html#households"><span class="std std-ref">see a household's day</span></a>.</p>
 </section>
 </section>
 
@@ -498,6 +512,7 @@ says what it is as clearly as an hour on a train. Taxi has an icon of its own, a
 <li><a class="reference internal" href="#one-place-for-your-results">One place for your results</a></li>
 <li><a class="reference internal" href="#the-model-and-its-times-on-one-page">The model and its times on one page</a></li>
 <li><a class="reference internal" href="#every-trip-s-mode">Every trip's mode</a></li>
+<li><a class="reference internal" href="#your-region-in-the-app">Your region in the app</a></li>
 </ul>
 </li>
 </ul>

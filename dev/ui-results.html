@@ -711,32 +711,40 @@ on what would have changed the choice. The project that <a class="reference inte
 <td><p>the name of each place; the first such column counts</p></td>
 <td><p><em>zone 614</em></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">asks:</span></code> in a <a class="reference internal" href="ui.html#plain-names"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">words.yaml</span></code></span></a></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">looks:</span></code> in a <a class="reference internal" href="ui.html#plain-names"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">words.yaml</span></code></span></a></p></td>
+<td><p>how a mode is drawn: <code class="docutils literal notranslate"><span class="pre">walk</span></code>, <code class="docutils literal notranslate"><span class="pre">bike</span></code>, <code class="docutils literal notranslate"><span class="pre">car</span></code>, <code class="docutils literal notranslate"><span class="pre">taxi</span></code> or <code class="docutils literal notranslate"><span class="pre">transit</span></code></p></td>
+<td><p>the page goes by its plain name, such as <em>Walk to bus</em>, and for a mode without one by the nest that it is in</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">asks:</span></code> in a <a class="reference internal" href="ui.html#plain-names"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">words.yaml</span></code></span></a></p></td>
 <td><p>what a step decides, such as <em>Where to go to school</em></p></td>
 <td><p>the <a class="reference internal" href="ui.html#plain-names"><span class="std std-ref">plain name</span></a> of the step</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">labels:</span></code> in a model</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">labels:</span></code> in a model</p></td>
 <td><p>the <a class="reference internal" href="models/spec.html#labels"><span class="std std-ref">parts of its utility</span></a>, for the bars and the small maps</p></td>
 <td><p>a part for each coefficient, with its plain name</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">minutes</span></code>, a derived column of the trips</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">minutes</span></code>, a derived column of the trips</p></td>
 <td><p>how long each trip takes</p></td>
 <td><p>every trip is drawn ten minutes long</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">uses_car</span></code>, a derived column of the trips</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">uses_car</span></code>, a derived column of the trips</p></td>
 <td><p>whether a trip takes a car of the household for certain</p></td>
 <td><p>no row for the cars</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">clock</span></code>, a derived column of the trips</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">clock</span></code>, a derived column of the trips</p></td>
 <td><p>the hour at which a period begins, where the periods are not hours</p></td>
 <td><p>no times and no timeline: the trips are a list</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The steps of ActivitySim have their words already. For a step of your own, say what it decides in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/words.yaml</span></code>:</p>
+<p>The steps and modes of ActivitySim have their words already. For a step or a mode of your own, write them in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/words.yaml</span></code>:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">asks</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">bike_parking</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Where to leave the bike</span>
+<span class="nt">names</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">WALK_BRT</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Rapid line</span>
+<span class="nt">looks</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">WALK_BRT</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">transit</span>
 </pre></div>
 </div>
 <p>The three columns stand in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/entities.yaml</span></code>, and no model reads them:</p>
@@ -751,8 +759,9 @@ on what would have changed the choice. The project that <a class="reference inte
 <span class="w">      </span><span class="nt">clock</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3 + (depart - 1) / 2</span>
 </pre></div>
 </div>
-<p>The MTC starter has <code class="docutils literal notranslate"><span class="pre">minutes</span></code> and <code class="docutils literal notranslate"><span class="pre">uses_car</span></code>, the SANDAG starter has <code class="docutils literal notranslate"><span class="pre">uses_car</span></code> and <code class="docutils literal notranslate"><span class="pre">clock</span></code>, and a project that extends one has them too.</p>
-<p>A change of <code class="docutils literal notranslate"><span class="pre">map:</span></code> or <code class="docutils literal notranslate"><span class="pre">asks:</span></code> shows at once, also for the runs that you have. The others are read from the run's own copy of the
+<p>The MTC and SANDAG starters have the columns that they need, and so has a project that extends one or is
+<a class="reference internal" href="import-activitysim.html#what-becomes-what"><span class="std std-ref">imported from ActivitySim</span></a>.</p>
+<p>A change of <code class="docutils literal notranslate"><span class="pre">map:</span></code> or of <code class="docutils literal notranslate"><span class="pre">words.yaml</span></code> shows at once, also for the runs that you have. The others are read from the run's own copy of the
 project, so run it again after you change one.</p>
 </details>
 </section>
