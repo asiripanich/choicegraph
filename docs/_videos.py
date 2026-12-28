@@ -20,6 +20,7 @@ from typing import Any
 
 RAW = "https://raw.githubusercontent.com/asiripanich/choicegraph/"
 DECEMBER = "eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc"  # the commit that holds the videos of December 2026
+CHECKED = "ab5fd6ff8199e1c049457f20a5bf41bc6afd2ddb"  # that holds the ten made again for the docs of 0.6
 REMADE = "8b123a9422e5c7336ec3f9d90b6ec69420333ff7"  # that holds getting-started and read-a-model
 
 
@@ -110,7 +111,7 @@ VIDEOS = (
         "1:14",
         "explain",
         "Why a teenager stays at home when the others do, and four more models that explain answers for.",
-        commit="cd16a9ce9e4ce2bee858255b32a27bec0d6b7ba4",
+        commit=CHECKED,
         section="#choices-that-hang-together",
     ),
     Video(
@@ -159,17 +160,18 @@ VIDEOS = (
     Video(
         "switching",
         "Does it choose the same?",
-        "2:17",
+        "2:12",
         "import-check",
         "Compare every choice with your own ActivitySim run, find a wrong sign, and see how six example regions do.",
+        commit=CHECKED,
     ),
     Video(
         "terminal-colours",
         "What the colours in the terminal mean",
-        "1:11",
+        "1:06",
         "cli",
         "Green, red, yellow, light blue and dim mean the same in every command, and a file gets plain text.",
-        commit="a0b2e06b72f3e8a85461b3b1a3bd38a1dc0b937e",
+        commit=CHECKED,
         section="#colours",
     ),
     Video(
@@ -181,11 +183,12 @@ VIDEOS = (
     ),
     Video(
         "faster-loop",
-        "A faster loop",
-        "1:15",
+        "Each pass starts from the last one",
+        "1:14",
         "extensions/aequilibrae",
         "Roads go on from the last pass, and transit is worked out again only where buses changed.",
         "Measured on a cloud machine with 4 cores, December 2026",
+        commit=CHECKED,
         section="#in-a-loop",
     ),
     Video(
@@ -217,19 +220,19 @@ VIDEOS = (
     Video(
         "can-you-trust",
         "Can you trust a calibrated number?",
-        "1:50",
+        "1:18",
         "calibration-targets",
         "Every target can be met and a number still be wrong. A calibration says how far off each could be.",
-        commit="7977e94330e060379548d2f99d7f0fe0cbc99644",
+        commit=CHECKED,
         section="#does-anything-hold-this-shift",
     ),
     Video(
         "calibrate-to-your-survey",
         "Calibrate to your survey",
-        "1:34",
+        "1:32",
         "calibration-targets",
         "Name the survey, and choicegraph works out the targets from it, counted the way the run is.",
-        commit="1001a1ca6a7acc1d591129c58dc9e45e7d717796",
+        commit=CHECKED,
         section="#targets-from-a-survey",
     ),
     Video(
@@ -256,6 +259,7 @@ VIDEOS = (
         "1:09",
         "import-activitysim",
         "The import writes ActivitySim's shadow pricing settings into each location model, and the zones fill as well.",
+        commit=CHECKED,
         section="#shadow-prices",
     ),
     Video(
@@ -265,6 +269,7 @@ VIDEOS = (
         "extensions/activitysim/telework",
         "Who does some of the day's work at home, and for how long, with the same choices as ActivitySim.",
         "Made with the development version, December 2026",
+        commit=CHECKED,
     ),
     Video(
         "park-and-ride",
@@ -280,15 +285,16 @@ VIDEOS = (
         "1:48",
         "estimation-models",
         "Day patterns, joint tours, tour times and stops, each fitted to what its turn in a run would see.",
+        commit=CHECKED,
         section="#tours-in-rounds",
     ),
     Video(
         "estimate-vehicles",
         "Fit the vehicles of your survey",
-        "1:29",
+        "1:30",
         "estimation-models",
         "The types of vehicle a household owns, chosen one by one, and the vehicle each tour uses.",
-        commit="6896f9e83016ef8c7c71e2af65626e0363522aa4",
+        commit=CHECKED,
         section="#vehicles",
     ),
     Video(
