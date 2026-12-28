@@ -70,7 +70,8 @@ export function RunOrder({ order, current, open, stepEdit, counts }) {
     <h2>Run order</h2>
     <p class="hint" role="status">${!drag ? "Click to open, drag to move." : drag.scope === "stage" ? `${drag.label} can move only inside ${stageName(drag.stage)}.` :
       several ? `${drag.label} can move only among the steps of ${drag.package}.` : "The line shows where it lands."}</p>
-    <div class="rbtns"><button class="btn" aria-current=${current === "run:" ? "true" : "false"} title="Move stages, loops and packages" onClick=${() => pick("run:")}>Arrange${arranged ? html` <span class="nc" title="The order was changed here">${arranged}</span>` : null}</button></div>
+    <div class="rbtns"><button class="btn" aria-current=${current === "run:" ? "true" : "false"} title="Move stages, loops and packages" onClick=${() => pick("run:")}>Arrange${arranged ? html` <span class="nc" title="The order was changed here">${arranged}</span>` : null}</button>
+      <button class="btn" aria-current=${current === "add:" ? "true" : "false"} title="A ready one, one of another starter, or a new one" onClick=${() => pick("add:")}>Add a step</button></div>
     <div class="list" ref=${list}>${order.error ? html`<p class="error">${order.error}</p>` : items}</div>
     ${out.length ? html`<div class="taken-out" aria-label="Taken out of the run">
       <div class="stage">Taken out of the run</div>

@@ -5,7 +5,7 @@
 **Coming from ActivitySim:** a model looks like its spec CSV, a row for each term and a column for each option, but each cell shows the
 coefficient's value and not its name.
 
-**[Try it in your browser](in-your-browser.md)**, with nothing to install. The app is experimental: its screens and what they write may still change.
+**[Try it in your browser](in-your-browser.md)**, with nothing to install. The app is experimental and may still change.
 
 ```{raw} html
 :file: _generated/showcase/ui-flow.html
@@ -229,7 +229,7 @@ hand. In a project that owns its files, it is any difference from what the file 
   not take, shows under **Does not fit**.
 - **Move a step**: drag it to another place in its package, or use **Move up** and **Move down** in its **⋯** menu. The steps it cannot go beside
   fade. A step that then reads a column before it is written does not fit.
-- **Move whole stages, or change a loop**: press **Arrange** ([The order of the run](ui-model.md#the-order-of-the-run)).
+- **Move whole stages, or change a loop**: press **Arrange** ([The order of the run](ui-model.md#the-order-of-the-run)). **Add a step** [puts in one more](ui-model.md#add-a-step).
 - **Take out**, in the same menu, takes a step out of the run. It is then listed under the run order, with **Put back**, which also brings its
   settings back. A step that `steps:` in project.yaml adds comes back with **Undo**.
 
