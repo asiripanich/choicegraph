@@ -52,7 +52,7 @@ $ uv run choicegraph run WORK/project --name calibrated
 ## Try projects and policies on it
 
 Seventeen [scenarios](scenarios.md) come with the example: tolls and fares, a rail line, a closed bridge, a wider highway, more and fewer jobs.
-Each has a range for what a planner would expect, written down before the run. All those that ran on 50,000 households came out inside it.
+Each has a range for what a planner would expect, written down before the run. On 50,000 households, every result came out inside its range.
 
 ![For each policy, the range that a planner expected for one figure, and what the run said, in percent of the base run: every result
 is inside its range](_static/policies.svg)
