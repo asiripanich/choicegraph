@@ -40,6 +40,7 @@ def text(root: Path, name: str) -> str:
 
 
 # ------------------------------------------------------------------ the settings
+@pytest.mark.slow
 def test_the_tree_is_turned_and_every_scenario_chooses_as_it_did(tree):
     first, was = contents(tree), chosen(tree, "2050", "toll", "rail", "dearer")
     assert len({str(its) for its in was.values()}) == 5
@@ -59,7 +60,8 @@ def test_the_tree_is_turned_and_every_scenario_chooses_as_it_did(tree):
     assert now.keys() == first.keys() - {"scenarios/toll.csv"}
     differ = [name for name in now if now[name] != first[name]]  # three are written another way
     assert differ == ["project.yaml", "scenarios/2050.yaml", "scenarios/toll.yaml"]
-    assert first["project.yaml"].decode() == now["project.yaml"].decode().replace("description: today\n", "")
+    lines = first["project.yaml"].splitlines()
+    assert [line for line in now["project.yaml"].splitlines() if line != b"description: today"] == lines
     assert every(tree, tree, ["2050", "toll", "rail"]) == numbers
 
 
@@ -215,6 +217,7 @@ def compared(root: Path, base: str, capsys) -> list[str]:
     return [word for word in tables.split() if word != base]
 
 
+@pytest.mark.slow
 def test_the_saved_runs_go_along_and_none_has_to_run_again(ran):
     out = promote(ran, "2050", "today").runs
     assert (out.along, out.names, out.left) == (3, {"2050": "base", "base": "today"}, {})
@@ -248,6 +251,7 @@ def test_compare_says_the_same_of_two_runs_as_before(ran, capsys):
     assert compared(ran, "base", capsys) == was and len(was) > 50
 
 
+@pytest.mark.slow
 def test_the_undo_puts_every_run_back(ran):
     was = contents(ran)
     promote(ran, "2050", "today").back()
@@ -263,6 +267,7 @@ def test_the_runs_go_three_steps_and_back(ran):
     assert said(ran) == {"base": [], "2050": ["2050"], "rail": ["rail", "toll", "2050"]}
 
 
+@pytest.mark.slow
 def test_a_run_with_other_numbers_stays_as_it_was(ran):
     """That of a scenario that follows the project. One with a name of its own keeps the name."""
     (ran / "scenarios" / "slow.yaml").write_text("constants: {walk_limit: 1}\n")
@@ -275,6 +280,7 @@ def test_a_run_with_other_numbers_stays_as_it_was(ran):
     assert stale(ran, "trains") == [] and set(stale(ran, "slow")) == {"changed for the whole run: firms 2000, now 1500"}
 
 
+@pytest.mark.slow
 def test_a_run_that_can_not_be_renamed_leaves_everything_as_it_was(ran, monkeypatch):
     was, rename, left = contents(ran), promote_runs._rename, [2]
 
