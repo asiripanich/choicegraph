@@ -1,0 +1,66 @@
+{
+ "zones": 25,
+ "large_zones": null,
+ "households": 5000,
+ "steps": 44,
+ "seconds": 6.3,
+ "peak_gb": 0.36,
+ "trips": 10700,
+ "modes": [
+  {
+   "mode": "WALK",
+   "kind": "foot",
+   "trips": 7208
+  },
+  {
+   "mode": "WALK_LOC",
+   "kind": "transit",
+   "trips": 1956
+  },
+  {
+   "mode": "WALK_LRF",
+   "kind": "transit",
+   "trips": 840
+  },
+  {
+   "mode": "BIKE",
+   "kind": "foot",
+   "trips": 312
+  },
+  {
+   "mode": "TNC_SINGLE",
+   "kind": "other",
+   "trips": 165
+  },
+  {
+   "mode": "SHARED2FREE",
+   "kind": "car",
+   "trips": 84
+  },
+  {
+   "mode": "SHARED3FREE",
+   "kind": "car",
+   "trips": 53
+  },
+  {
+   "mode": "TNC_SHARED",
+   "kind": "other",
+   "trips": 34
+  },
+  {
+   "mode": "WALK_HVY",
+   "kind": "transit",
+   "trips": 29
+  },
+  {
+   "mode": "TAXI",
+   "kind": "other",
+   "trips": 15
+  },
+  {
+   "mode": "DRIVE_LOC",
+   "kind": "transit",
+   "trips": 4
+  }
+ ]
+}
