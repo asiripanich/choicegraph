@@ -27,6 +27,7 @@ from citydata import copy_city
 MODE, ACCESS = "travel.tour_mode", "travel.accessibility"
 CSV = "packages/travel/models/tour_mode.csv"
 SPEC_FILE = "packages/travel/models/tour_mode.yaml"
+CHANGED = "coefficients/tour_mode.csv"  # the changed rows of a starter's CSV
 
 ROWS = "name,index,value,a,note\n# constants\nasc,low,,1.0,\nasc,high,,2.0,\nb_cost,,-0.50,,per dollar\nb_time,,1,,\n"
 SPEC = """\
@@ -185,12 +186,11 @@ def test_one_model_is_reverted_and_the_others_keep_their_changes_and_a_revert_ca
 
 
 def test_a_copy_that_an_edit_puts_back_as_the_starter_has_it_goes(ws):
-    set_number(ws, "b_cost", "-9")
-    ws.edit(MODE, None, "add_term", {"text": "p.b_new * od.dist"})
+    ws.edit(MODE, None, "add_term", {"text": "p.b_new * od.dist", "rows": [{"name": "b_new", "value": "1"}]})
     assert len(list((ws.root / "packages").rglob("*.*"))) == 2
     got = ws.edit(MODE, None, "delete_term", {"index": 6})
     assert not got["step"]["model"]["owned"] and got["step"]["model"]["coefficients_owned"]
-    set_number(ws, "b_cost", "-0.35")
+    ws.edit(MODE, None, "delete_row", {"expect": "b_new"})
     assert ws.changes()["total"] == 0 and not (ws.root / "packages").exists()
 
 
@@ -284,20 +284,20 @@ def test_after_any_edits_revert_all_gives_the_files_back_byte_for_byte(tmp_path,
 
 def test_a_number_changed_before_the_app_started_and_again_since_can_go_back_to_what_it_was_then(ws):
     set_number(ws, "b_cost", "-0.5")
-    (ws.root / CSV).write_text((ws.root / CSV).read_text() + "# calibrated\n")
-    was = (ws.root / CSV).read_text()
+    (ws.root / CHANGED).write_text((ws.root / CHANGED).read_text() + "# calibrated\n")
+    was = (ws.root / CHANGED).read_text()
     again = Workspace(ws.root)
     set_number(again, "b_cost", "-0.6")
     (item,) = again.changes()["groups"][0]["items"]
     assert (item["was"], item["held"], item["now"]) == ("-0.35", "-0.5", "-0.6") and item["here"] and item["older"]
     again.undo({"items": [item["id"]], "made_here": True})
-    assert (ws.root / CSV).read_text() == was
+    assert (ws.root / CHANGED).read_text() == was
     again.undo({"bring_back": True})
     set_number(again, "b_pass", "3")
     again.undo({"items": [item["id"]], "made_here": True})  # with another change of the file that stays
-    assert (ws.root / CSV).read_text() == was.replace("b_pass,,0.8", "b_pass,,3")
+    assert (ws.root / CHANGED).read_text() == was + "b_pass,,3\n"
     again.undo({"all": True})
-    assert again.changes()["total"] == 0 and (ws.root / CSV).read_text().endswith("# calibrated\n")
+    assert again.changes()["total"] == 0 and not (ws.root / CHANGED).exists()
 
 
 def test_a_setting_changed_before_the_app_started_and_again_since_is_asked_about_too(ws):
@@ -479,9 +479,7 @@ def test_a_step_put_back_in_the_run_stays_when_another_change_is_undone(ws):
 def test_what_a_thing_was_when_the_app_started_is_said_of_that_thing(ws):
     project = ws.root / "project.yaml"
     project.write_text(project.read_text() + "steps:\n  accessibility:\n    with: {a: 5, b: {c: 1}}\n")
-    set_number(ws, "b_pass", "3")
-    path = ws.root / CSV
-    path.write_text("".join(s for s in path.read_text().splitlines(keepends=True) if not s.startswith("b_pass")))
+    ws.edit(MODE, None, "delete_row", {"expect": "b_pass"})
     was = project.read_text()
     again = Workspace(ws.root)
     again.edit(MODE, None, "add_rows", {"rows": [{"name": "b_pass", "value": "2"}]})

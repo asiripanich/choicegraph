@@ -227,34 +227,38 @@ def test_an_edit_does_not_parse_the_models_that_it_leaves_as_they_are(tmp_path, 
     assert not any("model: tour_destination" in text for text in parsed)
 
 
-def test_a_starters_file_is_copied_on_its_first_edit_and_undo_all_takes_the_copies_away(child):
-    ws = Workspace(child / "child")
-    starter = child / "city" / "packages" / "travel" / "models"
-    own = child / "child" / "packages" / "travel" / "models"
-    before = {p.name: p.read_text() for p in starter.iterdir()}
+def test_a_starters_files_are_never_written_and_undo_all_takes_away_what_the_edits_added(child):
+    """A number goes in a CSV of the changed rows, which project.yaml names; a term in a copy of the spec."""
+    root, starter = child / "child", child / "city" / "packages" / "travel" / "models"
+    ws = Workspace(root)
+    before, project = {p.name: p.read_text() for p in starter.iterdir()}, (root / "project.yaml").read_text()
     model = ws.step("travel.tour_mode")["model"]
-    assert not model["owned"]
+    assert not (model["owned"] or model["coefficients_owned"])
+    assert model["numbers_go_to"] == "coefficients/tour_mode.csv"
     row = next(r for r in model["rows"] if r["name"] == "b_cost")
 
     cell = {"line": row["line"], "expect": "b_cost", "column": "value", "value": "-9"}
     got = ws.edit("travel.tour_mode", None, "set_cells", {"cells": [cell]})
-    assert sorted(p.name for p in own.iterdir()) == ["tour_mode.csv"]  # only the CSV
-    assert got["step"]["model"]["coefficients_owned"] and not got["step"]["model"]["owned"]
+    assert (root / "coefficients" / "tour_mode.csv").read_text() == "name,index,value\nb_cost,,-9\n"
+    assert (root / "project.yaml").read_text() == project + (
+        "\ncoefficients:\n  tour_mode: coefficients/tour_mode.csv\n"
+    )
+    assert not (root / "packages").exists() and not got["step"]["model"]["coefficients_owned"]
     (group,) = got["changes"]["groups"]
-    assert group["files"] == ["packages/travel/models/tour_mode.csv"]
-    assert [(c["kind"], c["name"], c["now"]) for c in group["items"]] == [("number", "b_cost", "-9")]
+    assert group["files"] == ["coefficients/tour_mode.csv"]
+    assert [(c["kind"], c["name"], c["was"], c["now"]) for c in group["items"]] == [("number", "b_cost", "-0.35", "-9")]
 
     term = got["step"]["model"]["terms"][0]["text"]
     got = ws.edit("travel.tour_mode", None, "set_term", {"index": 0, "expect": term, "text": term + " * 2"})
-    assert sorted(p.name for p in own.iterdir()) == ["tour_mode.csv", "tour_mode.yaml"]
+    assert [p.name for p in (root / "packages" / "travel" / "models").iterdir()] == ["tour_mode.yaml"]  # only the spec
     assert got["step"]["model"]["owned"] and ws.step("travel.tour_mode")["problems"] == []
-    assert {p.name: p.read_text() for p in starter.iterdir()} == before  # the starter is never written
+    assert {p.name: p.read_text() for p in starter.iterdir()} == before
 
     (term,) = [c["id"] for g in ws.changes()["groups"] for c in g["items"] if c["kind"] == "term"]
-    ws.undo({"items": [term]})  # the spec copy goes, the CSV copy stays
-    assert sorted(p.name for p in own.iterdir()) == ["tour_mode.csv"]
+    ws.undo({"items": [term]})  # the copy goes, the number stays
+    assert not (root / "packages").exists() and ws.changes()["total"] == 1
     ws.undo({"all": True})
-    assert not (child / "child" / "packages").exists() and ws.changes()["total"] == 0
+    assert [p.name for p in root.iterdir()] == ["project.yaml"] and (root / "project.yaml").read_text() == project
 
 
 def test_an_edit_in_a_project_that_owns_the_file_writes_it_in_place(tmp_path):

@@ -56,7 +56,7 @@ import numpy as np
 import polars as pl
 
 from ..._near import near
-from ...errors import DataError, SpecError
+from ...errors import BlocksError, DataError, SpecError
 from ..packages.decl import HOUSEHOLDS, PERSONS
 from ..packages.own_code import load_file
 from ..packages.step_changes import merge, null_paths
@@ -394,7 +394,7 @@ def keep_share(world: World, left: LeftOut) -> dict[str, pl.Series]:
 
 
 def check_numbered(world: World, data: str, gather: Callable[[str, dict], list[dict]]) -> None:
-    """Raise DataError when new rows of two processes have one key: the data: function took it from world.new_keys for the
+    """Raise BlocksError when new rows of two processes have one key: the data: function took it from world.new_keys for the
     households that its process holds, and not for all of the run's. gather: every process's keys, by table (`Team.gather`)."""
     mine, numbered = {}, world._numbered or {}
     for table in partitioned_entities(world.decl) & world._rows.keys() & numbered.keys():
@@ -405,7 +405,7 @@ def check_numbered(world: World, data: str, gather: Callable[[str, dict], list[d
         found = pl.Series(np.concatenate([keys[table] for keys in each if table in keys]))
         twice = found.filter(found.is_duplicated()).unique().sort()
         if twice.len():
-            raise DataError(
+            raise BlocksError(
                 f"data: {data} gives new {table} of two processes one {world.decl.entities[table].key}, in {twice.len():,} "
                 f"rows, e.g. {', '.join(map(str, twice.head(5)))}: each process of a run with --workers holds a share of the "
                 "households, and world.new_keys counts on from the last key of the file in all of them. Make each key from "

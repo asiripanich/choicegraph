@@ -79,6 +79,7 @@ def build(docs: Path, root: Path) -> None:
         "run-flow",
         "model-step",
         "code-map",
+        "every-core",
         "workers-blocks",
         "blocks-per-step",
         "quickstart-steps",
