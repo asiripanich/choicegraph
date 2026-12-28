@@ -287,7 +287,7 @@ $ choicegraph import activitysim CONFIGS_DIR OUT_DIR
 
 Puts a [scenario](scenarios.md#compare-it-with-the-base)'s saved run beside its base run: summaries, trips, roads, and the time and
 memory of each run, each change with [the range that chance leaves it](how-sure.md#chance-shown-by-itself). It prints what changed most and writes every table to
-`runs/NAME/compare/`.
+`runs/NAME/compare/`. It loads no model, but for `--parts`.
 
 ```console
 $ choicegraph compare dearer_driving
@@ -305,6 +305,7 @@ $ choicegraph compare dearer_driving --benefits
 | `--segment low_income` | a [segment](segments.md) of the project's `segments.yaml` |
 | `--models` | what every model chose too, of one run; several runs, a segment and a study have it anyway |
 | `--benefits` | [who gains](who-gains.md), in dollars and minutes a day, by income. `--by persons.age` takes other groups. It takes about a minute for 50,000 households |
+| `--parts` | [what each change of the scenario did](what-did-what.md), from a few more runs that it makes. `--memory`, `--cores` and `--at-once` are those of [`run`](#run), and `--again` makes them all again |
 | `--anyway` | also runs of another sample or seed, which are refused otherwise |
 
 Households that either run skipped are left out of both. A `note:` line names whatever else differs between the runs: an option,

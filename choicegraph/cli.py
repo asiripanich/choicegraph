@@ -225,10 +225,27 @@ def add_compare(commands: argparse._SubParsersAction) -> None:
         metavar="TABLE.COLUMN",
         help="with --benefits, what the groups are of, such as persons.age (default: the income of the households)",
     )
+    p.add_argument(
+        "--parts",
+        action="store_true",
+        help="of one scenario that changes several things: how much of its change each of them did. This runs the scenario "
+        "with some of its changes and without the others, as often as it takes to tell them apart (4 runs of 2 changes, 8 of "
+        "3, 2 more for each one after that; the scenario and its base run are two of them), and keeps the runs in "
+        "runs/NAME-parts for the next time. `parts:` in the scenario's file names the changes, and puts together those that "
+        "belong together",
+    )
+    p.add_argument("--again", action="store_true", help="with --parts, make its runs again, also those that are there")
+    p.add_argument("--at-once", type=int, metavar="N", help="with --parts, how many runs go at the same time")
+    p.add_argument("--memory", metavar="GB|PERCENT", help="with --parts, the memory that its runs may use together")
+    p.add_argument("--cores", metavar="N", help="with --parts, the processor cores that its runs may use together")
     p.set_defaults(fn=cmd_compare)
 
 
 def cmd_compare(args) -> int:
+    if args.parts:
+        return _what_did_what(args)
+    if used := [f for f in ("again", "at_once", "memory", "cores") if getattr(args, f)]:
+        raise SpecError(f"--{used[0].replace('_', '-')} goes with --parts: compare reads runs that are there")
     if args.project and not args.base and not (Path(args.project) / "project.yaml").exists():
         root = runs.find_project()  # compare A B: B is a run, not a project
         places = [Path(args.project), *([] if root is None else [root / runs.RUNS / args.project])]
@@ -270,6 +287,55 @@ def cmd_compare(args) -> int:
     if not models:
         show(f"\n{mark('quiet', 'what every model chose too: add')} {mark('next', '--models')}")
     return 1 if found.view.said["refused"] or found.view.said["cannot"] else 0
+
+
+def _what_did_what(args) -> int:
+    from .core.settings import extends, segments
+    from .core.split import Split, out_of_reach
+    from .core.split_table import before, lines
+
+    if other := [f for f in ("models", "anyway", "benefits", "by") if getattr(args, f)]:
+        raise SpecError(f"--parts has no --{other[0]}: it says what each change did to the tables of `compare`")
+    if args.at_once is not None and args.at_once < 1:
+        raise NotRun("--at-once is at least 1")
+    scenario, base, flow = _scenario_of(args.run, args.project)
+    project = args.project or runs.find_project() or "."
+    split = Split.of(project, scenario, flow)
+    base = args.base or base
+    if split.parts.wrong:
+        raise SpecError(split.parts.wrong)
+    if refused := split.refused(base):
+        raise NotRun(refused)
+    there, why = split.standing(base)
+    if args.segment and not args.again:
+        filters = segments.one(extends.chain_of(split.root)[0], args.segment).filters
+        if wrong := out_of_reach({name: f for name, f in there.items() if f is not None}, filters):
+            raise SpecError(f"{wrong}: make them again with --again")
+    show("\n".join(before(split, there, why, args.again)))
+    machine = {"memory": args.memory, "cores": args.cores, "at_once": args.at_once, "again": args.again}
+    with split.made(base, **machine) as (board, called):
+        show("\n" + "\n".join(lines(board, called, split, args.segment)))
+    return 0
+
+
+def _scenario_of(given: str, project: str | None) -> tuple[str, Path | None, str | None]:
+    """The scenario that `compare NAME --parts` is about, and the base run and the flow of its run. NAME: that run, or a scenario that
+    was not run yet."""
+    if "," in given:
+        raise SpecError("--parts takes one scenario at a time apart")
+    try:
+        run = runs.resolve_run(given, project)
+    except SpecError:
+        return given, None, None
+    if seeds.is_seeds(run):
+        run = next(iter(seeds.finished(run).values()), run)
+    meta = runs.read(run)
+    if not meta.get("scenario"):
+        raise SpecError(f"{given} is a run of no scenario, so there is nothing to take apart")
+    base = None
+    if meta.get("base_run"):
+        base = Path(runs.project_of(run, meta)) / meta["base_run"]
+    return meta["scenario"], base if base is not None and base.is_dir() else None, meta.get("flow")
 
 
 def add_compare_activitysim(commands: argparse._SubParsersAction) -> None:
@@ -1610,7 +1676,7 @@ def _wanted_cores(args) -> int | None:
         return None
     try:
         project = runs.project_of(runs.resolve_run(start)) if start else args.project
-        return ProjectDecl.load(project, flow=args.flow).cores
+        return ProjectDecl.load(project, flow=getattr(args, "flow", None)).cores
     except (SpecError, DataError, OSError, KeyError, ValueError):
         return None  # the command reports it
 
@@ -1636,7 +1702,7 @@ def main(argv: list[str] | None = None) -> int:
     args.argv = given  # a run of several scenarios runs each with it
     try:
         _find_project(args)
-        if hasattr(args, "cores"):
+        if hasattr(args, "cores") and getattr(args, "parts", True):  # compare makes runs only with --parts
             code, more = cores.apply(_wanted_cores(args), sys.argv[1:] if argv is None else None)
             if code is not None:  # the command ran again, with every thread pool sized to --cores
                 return code

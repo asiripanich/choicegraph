@@ -10,6 +10,7 @@ This page shows how to read these two tabs of [the browser app](ui.md).
 | what a run gave | [Results](#results) |
 | what a scenario changes, and for whom | [What they chose](#compare) |
 | where it changes something | [On a map](ui-map.md) |
+| which change did what | [What did what](https://cg.amarin.dev/stable/what-did-what.html) |
 | who gains, in dollars and minutes | [Who gains](who-gains.md) |
 | which roads are full | [Roads and transit](ui-roads.md) |
 | why few people take the bus | [What people could choose](#what-people-could-choose) |
@@ -117,7 +118,7 @@ gave a real chance:
 
 **Group by** splits the choosers by any column of their own, or of their person or household. The filters work here too, and buttons above the table pick the run.
 
-The app works the options out again from the run's tables, skims and coefficients, which takes a few seconds for each decision.
+Working the options out takes a few seconds for each decision.
 
 <details>
 <summary>Its limits</summary>
