@@ -28,14 +28,14 @@ So you see at a glance how your scenarios differ, and you type in a cell to chan
 - **Type in a cell** and press Enter. The number is saved at once, with *was 25* and **Undo** under it.
 - **Empty a cell** to have the project's value again.
 - **Click the words under a name** to say what the scenario is.
-- **Run it** opens the [Run tab](ui-run.md) with the scenario picked.
+- **Run it** opens the [Run tab](ui-run.md) with the scenario ticked.
 
 A value that a run would not read is refused with the reason, and nothing is written.
 
 ## Change something else
 
-**Change something else** lists what has no row yet: a constant, a coefficient of any model, a skim, the file of a table, the skim files or an option. Pick one, and type its new
-value in the new row.
+**Change something else** (**Change something**, while there is no row) lists what has no row yet: a constant, a coefficient of any model, a skim, the file of a table, the
+skim files or an option. Pick one, and type its new value in the new row.
 
 ![The list under the sheet: the coefficients of tour_mode_choice with ivt in their name, one for each purpose, each with its number](ui-scenarios-add.png)
 

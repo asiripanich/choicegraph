@@ -401,9 +401,9 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="run-and-calibrate-in-the-app">
 <h1>Run and calibrate in the app<a class="headerlink" href="#run-and-calibrate-in-the-app" title="Link to this heading">¶</a></h1>
-<p><strong>Open the Run tab and press Start the run: each step of the model shows its time as it runs, and you see where the time goes.</strong>
-This page shows how to run the model or a scenario, read the graph of the model, set the limits of a loop, and start a calibration, all in
-<a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a>.</p>
+<p><strong>Open the Run tab, tick what to run and press Start. The runs go one after the other, each step of the model shows its time, and one click compares them.</strong>
+This page shows how to start runs, read the graph of the model, set the limits of a loop, and start a calibration, all in <a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a>.</p>
+<p><strong>Coming from ActivitySim:</strong> the form stands for a script with an <code class="docutils literal notranslate"><span class="pre">activitysim</span> <span class="pre">run</span> <span class="pre">-c</span> <span class="pre">...</span> <span class="pre">-o</span> <span class="pre">...</span></code> line for each scenario.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/run-tab.jpg"
  src="https://raw.githubusercontent.com/asiripanich/choicegraph/3191c31225ac42cde3debeb661ba3eb7493cf0e4/videos/run-tab.mp4" aria-label="Video: Run your model and see where the time goes, 1:07"></video>
@@ -412,39 +412,69 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </figure>
 <section id="start-a-run">
 <h2>Start a run<a class="headerlink" href="#start-a-run" title="Link to this heading">¶</a></h2>
-<p><img alt="the Run tab before a run: every step of the model by name, a card for each stage, and beside it the form that starts a run" src="_images/ui-run-form.png" /></p>
-<p>The <strong>Run</strong> tab shows every step of the model in the order they run, and beside them the form. The name is filled in already, and the rest may stay as it is:</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/run-in-one-go.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/0e693c02af3e911a481c8a0ae1c09f1da7fa02af/videos/run-in-one-go.mp4" aria-label="Video: Run the project and its scenarios in one go, 1:05"></video>
+<figcaption><strong>Video, 1:05.</strong> Tick the project, two scenarios and a study. They run one after the other, and one click puts them side by side. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="the Run tab before a run: every step of the model by name, a card for each stage, and beside it the form. The project as it is and the scenario dearer_driving are ticked, and the button says Start 2 runs" src="_images/ui-run-form.png" /></p>
+<p><strong>Tick what to run</strong>, and press the button:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>Field</p></th>
-<th class="head"><p>What it does</p></th>
+<tr class="row-odd"><th class="head"><p>You tick</p></th>
+<th class="head"><p>What it makes</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><strong>Scenario</strong></p></td>
-<td><p>one of the project's <a class="reference internal" href="scenarios.html"><span class="std std-doc">scenarios</span></a>, or none for the project as it is</p></td>
+<tr class="row-even"><td><p><strong>The project as it is</strong></p></td>
+<td><p>one run, <code class="docutils literal notranslate"><span class="pre">base</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Flow</strong></p></td>
-<td><p>shown when the project has several. The graph and the check follow your choice</p></td>
+<tr class="row-odd"><td><p><strong>a <a class="reference internal" href="scenarios.html"><span class="std std-doc">scenario</span></a></strong></p></td>
+<td><p>one run with its changes, under its own name</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Save it as</strong></p></td>
-<td><p>the run is saved to <code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code>. The name offered is a free one: <code class="docutils literal notranslate"><span class="pre">base</span></code>, then <code class="docutils literal notranslate"><span class="pre">run-2</span></code>, or the scenario's</p></td>
-</tr>
-<tr class="row-odd"><td><p><strong>Memory</strong></p></td>
-<td><p>the memory budget: GB (<code class="docutils literal notranslate"><span class="pre">16</span></code>) or a percent of the machine's (<code class="docutils literal notranslate"><span class="pre">80%</span></code>)</p></td>
-</tr>
-<tr class="row-even"><td><p><strong>Workers</strong></p></td>
-<td><p>a number, or <code class="docutils literal notranslate"><span class="pre">auto</span></code> (<a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">what they do</span></a>)</p></td>
+<tr class="row-even"><td><p><strong>a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a></strong></p></td>
+<td><p>many runs, each with other numbers: the form says how many. It keeps the ones that are there already</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>Under the button stands the <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span></code> command that it starts, the same as you would type. The app starts one run at a time.</p>
-<p><strong>To compare a scenario with the project as it is</strong>, run the project once with no scenario, then again with the scenario picked. Then open
-<a class="reference internal" href="ui-results.html#compare"><span class="std std-ref">Results</span></a> and tick both.</p>
-<p><strong>To replace a saved run</strong>, type its name. The button then asks once more. The old run is kept beside the new one as <code class="docutils literal notranslate"><span class="pre">NAME.before</span></code> until the
-new one finishes, and stays when the new one fails.</p>
+<p>The project as it is goes first, because the scenarios <a class="reference internal" href="scenarios.html#starting-from-the-base-run"><span class="std std-ref">start from the road times</span></a> that it ends on and are compared with it.
+Several scenarios go <a class="reference internal" href="scenarios.html#memory-and-time"><span class="std std-ref">at the same time</span></a> where the memory and the cores allow.</p>
+<p><strong>An empty box means as the project says</strong>, which stands in it in grey. What holds for every run is on <a class="reference internal" href="ui-project.html"><span class="std std-doc">the Project tab</span></a>.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Box</p></th>
+<th class="head"><p>What it does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Save it as</strong></p></td>
+<td><p>shown when one thing is ticked. The name offered is a free one: <code class="docutils literal notranslate"><span class="pre">base</span></code>, then <code class="docutils literal notranslate"><span class="pre">run-2</span></code>, or the scenario's</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Flow</strong></p></td>
+<td><p>shown when the project has several. The graph and the check follow your choice</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Households</strong></p></td>
+<td><p>a number, a share such as <code class="docutils literal notranslate"><span class="pre">10%</span></code>, or <a class="reference internal" href="models/inputs.html#run-on-a-sample"><span class="std std-ref">some of them</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Random seed</strong></p></td>
+<td><p>another one makes other draws</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Again with other seeds</strong></p></td>
+<td><p>how many runs of each. One run is enough for <a class="reference internal" href="how-sure.html#when-to-run-several-seeds"><span class="std std-ref">most ranges</span></a>; the roads and the matrices need several</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Memory, cores, checkpoints</strong></p></td>
+<td><p>what this computer gives the runs. <a class="reference internal" href="workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">A run picks it by itself</span></a>. <strong>Places to carry on from</strong> keeps a <a class="reference internal" href="models/call.html#checkpoints-as-the-run-goes"><span class="std std-ref">checkpoint</span></a> after every step</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Under the button stand the commands that it starts, the same as you would type.</p>
+<p><strong>When a run of that name is there</strong>, the button asks once more, and says which runs it replaces. The old run is kept as <code class="docutils literal notranslate"><span class="pre">NAME.before</span></code> until the new one
+finishes, and stays when the new one fails. To keep both, run it alone and give it another name.</p>
 </section>
 <section id="when-the-button-is-grey">
 <h2>When the button is grey<a class="headerlink" href="#when-the-button-is-grey" title="Link to this heading">¶</a></h2>
@@ -487,15 +517,23 @@ new one finishes, and stays when the new one fails.</p>
 of its time.</p>
 <p>Above the graph stand the time so far, the pass of the loop, the memory in use and how long your last run took. <strong>What it prints</strong>, at the bottom, opens
 what a shell would show.</p>
-<p><strong>Several at once.</strong> Runs that you start from a shell show here too, each with a button at the top. Click one to see its times. Of a run of several seeds, each
-seed has a button.</p>
-<p><strong>Stop</strong> ends the run whose times you see, as Ctrl-C would, and saves it as stopped. One that goes on all the same is ended after 20 seconds. You can close
-the app: the run goes on, and the app follows it when you open it again.</p>
+<section id="several-one-after-the-other">
+<h3>Several, one after the other<a class="headerlink" href="#several-one-after-the-other" title="Link to this heading">¶</a></h3>
+<p><img alt="two runs were asked for: base is done, dearer_driving runs and has Stop beside it, and the graph shows its times" src="_images/ui-run-asked.png" /></p>
+<p>The panel lists the runs that you asked for, with the time of each. Click one to see its times on the graph. A study has a bar with how many of its runs are done.</p>
+<ul class="simple">
+<li><p><strong>Stop</strong> beside a run ends that one, as Ctrl-C would, and the others go on. <strong>Stop all</strong>, at the top, ends them all, and what waits does not start.</p></li>
+<li><p><strong>When a scenario fails</strong>, the others go on. When the project as it is fails, they do not start.</p></li>
+<li><p><strong>When you close the app</strong>, the run that goes goes on, and the app follows it when you open it again. The ones that wait do not start.</p></li>
+</ul>
+<p>Runs that you start from a shell show here too, each with a button at the top. Of a run of several seeds, each seed has a button.</p>
+</section>
 </section>
 <section id="when-it-ends">
 <h2>When it ends<a class="headerlink" href="#when-it-ends" title="Link to this heading">¶</a></h2>
-<p><img alt="a finished run: assign and free_flow have the longest bars, the passes stand above the graph, and the panel lists where the time went" src="_images/ui-run-done.png" /></p>
-<p>The times stay on the graph, and the panel lists the steps that took the longest. <strong>See the results</strong> opens <a class="reference internal" href="ui-results.html"><span class="std std-doc">its results</span></a>.</p>
+<p><img alt="two finished runs with a Compare them button. The times of base are on the graph: transit assign and assign have the longest bars, and the panel lists where the time went" src="_images/ui-run-done.png" /></p>
+<p><strong>Compare them</strong> opens <a class="reference internal" href="ui-results.html#compare"><span class="std std-ref">Results</span></a> with the runs side by side, the project as it is as the base. <strong>See the results</strong> opens those of one run.
+The times stay on the graph, and the panel lists the steps that took the longest.</p>
 <ul class="simple">
 <li><p><strong>Each pass of a <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a></strong> has a button with its time and how much of the demand it moved. The tick marks the pass that settled it.</p></li>
 <li><p><strong>Click a step</strong> for its time, rows and memory in each pass and in each block.</p></li>
@@ -690,7 +728,10 @@ columns since, they are worked out as you pick the calibration.</p>
 <li><a class="reference internal" href="#">Run and calibrate in the app</a><ul>
 <li><a class="reference internal" href="#start-a-run">Start a run</a></li>
 <li><a class="reference internal" href="#when-the-button-is-grey">When the button is grey</a></li>
-<li><a class="reference internal" href="#while-it-runs">While it runs</a></li>
+<li><a class="reference internal" href="#while-it-runs">While it runs</a><ul>
+<li><a class="reference internal" href="#several-one-after-the-other">Several, one after the other</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#when-it-ends">When it ends</a></li>
 <li><a class="reference internal" href="#the-graph">What feeds a step</a></li>
 <li><a class="reference internal" href="#the-limits-of-a-loop">The limits of a loop</a></li>

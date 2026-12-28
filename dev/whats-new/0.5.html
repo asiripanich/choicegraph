@@ -401,8 +401,8 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-5">
 <span id="whats-new-in-05"></span><h1>What's new in 0.5<a class="headerlink" href="#what-s-new-in-0-5" title="Link to this heading">¶</a></h1>
-<p><strong>A forecast says how sure it is. The browser app changes the numbers, rules, nests and options of a model and the settings of the project, puts every scenario in one sheet, sets a calibration
-up, and shows where the time of a run goes, one run or many side by side, where on the map a scenario changes something, what every road and transit line carries, and how every trip of a
+<p><strong>A forecast says how sure it is. The browser app changes the numbers, rules, nests and options of a model and the settings of the project, puts every scenario in one
+sheet, sets a calibration up, runs the project and its scenarios in one go, and shows where the time of a run goes, one run or many side by side, where on the map a scenario changes something, what every road and transit line carries, and how every trip of a
 person's day was made, for any ActivitySim region.</strong> <strong>And Brisbane makes its own traffic.</strong> Version 0.5 is not released yet: what is on this page is on the main branch, and the
 <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else is on its way.</p>
 <section id="a-range-on-every-forecast">
@@ -537,6 +537,19 @@ reason beside it.</p>
 </div>
 <p><img alt="A finished run: every step of the model has its time, and the panel beside it lists where the time went" src="../_images/ui-run-done.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Run</strong>, and press <strong>Start the run</strong>. <a class="reference internal" href="../ui-run.html"><span class="std std-doc">Run and calibrate in the app</span></a> says what each colour means.</p>
+</section>
+<section id="run-the-project-and-its-scenarios-in-one-go">
+<h2>Run the project and its scenarios in one go<a class="headerlink" href="#run-the-project-and-its-scenarios-in-one-go" title="Link to this heading">¶</a></h2>
+<p>Tick the project as it is, your scenarios and a study, and press Start. They go one after the other, each with its time and a Stop of its own. When all are over,
+<strong>Compare them</strong> puts them side by side. Before anything starts, the form says how many runs that makes, which saved ones they replace, and the commands that do the same.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-run.html#start-a-run" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/0e693c02af3e911a481c8a0ae1c09f1da7fa02af/videos/run-in-one-go.mp4" aria-label="Play the video: Run the project and its scenarios in one go, 1:05">
+<img src="../_static/video/run-in-one-go.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Run the project and its scenarios in one go</strong> <span>1:05</span></figcaption></figure>
+</div>
+<p><img alt="Two runs were asked for: base is done, and dearer_driving goes, with the time of each step on the graph" src="../_images/ui-run-asked.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Run</strong>, tick a scenario too, and press <strong>Start 2 runs</strong>. <a class="reference internal" href="../ui-run.html#start-a-run"><span class="std std-ref">Start a run</span></a> says what each box does.</p>
 </section>
 <section id="change-every-number-of-a-model">
 <h2>Change every number of a model<a class="headerlink" href="#change-every-number-of-a-model" title="Link to this heading">¶</a></h2>
@@ -810,6 +823,7 @@ said in the travel survey, to about a minute, and no number was moved to make it
 </ul>
 </li>
 <li><a class="reference internal" href="#the-model-and-its-times-on-one-page">The model and its times on one page</a></li>
+<li><a class="reference internal" href="#run-the-project-and-its-scenarios-in-one-go">Run the project and its scenarios in one go</a></li>
 <li><a class="reference internal" href="#change-every-number-of-a-model">Change every number of a model</a></li>
 <li><a class="reference internal" href="#the-settings-of-your-project-in-the-app">The settings of your project in the app</a></li>
 <li><a class="reference internal" href="#your-own-data-whatever-its-columns-are-called">Your own data, whatever its columns are called</a></li>

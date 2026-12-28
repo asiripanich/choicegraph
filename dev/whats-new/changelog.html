@@ -451,6 +451,19 @@ of the file that fills it, with some of its values. Those that look right are ta
 there yet with the command that brings it, and sets the skims (files, stores over one another, <code class="docutils literal notranslate"><span class="pre">times:</span></code>), the files of the maps, a <code class="docutils literal notranslate"><span class="pre">data:</span></code> function and the commands of <code class="docutils literal notranslate"><span class="pre">fetch:</span></code>
 (<a class="reference internal" href="../ui-project.html#data"><span class="std std-ref">Data</span></a>).</p></li>
 <li><p><strong>A file over another project's inputs may name the column of a link under <code class="docutils literal notranslate"><span class="pre">links:</span></code> alone.</strong> <code class="docutils literal notranslate"><span class="pre">lint</span></code> and the run asked to take the <code class="docutils literal notranslate"><span class="pre">rename:</span></code> of the project below for that link out first.</p></li>
+<li><p><strong>The Run tab of the browser app starts several things in one go.</strong> Tick the project as it is, its scenarios and its studies. They go one after the other, the project as it is first,
+and scenarios several at once where they fit. The panel lists them, each with its time and a Stop of its own, and <strong>Compare them</strong> opens Results on them when all are over
+(<a class="reference internal" href="../ui-run.html#start-a-run"><span class="std std-ref">Start a run</span></a>).</p>
+<ul>
+<li><p>The form has the households, the seed, runs with other seeds, the runs and blocks at once, the cores and the places to carry on from. An empty box shows what the project says.</p></li>
+<li><p>Before anything starts it says how many runs that makes, which saved ones they replace, and the commands that do the same. A study says how many of its runs are there already,
+and what changed when they are of an older project.</p></li>
+</ul>
+</li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">--checkpoint</span> <span class="pre">all</span></code> works with several scenarios or seeds at once.</strong> Each run was also given a share of the memory, which it refuses beside <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>, so all of them stopped.</p></li>
+<li><p>In the browser app, a project with no saved run had no button to start one on a phone, and a <strong>Start the run</strong> that waits for something could not be read.</p></li>
+<li><p>On Windows, the browser app no longer shows an empty line after each line that a run prints.</p></li>
+<li><p>When a download of the app in a browser tab fails, the bar at its top says so. It said <code class="docutils literal notranslate"><span class="pre">app</span> <span class="pre">is</span> <span class="pre">undefined</span></code>.</p></li>
 <li><p><strong>Every number of a model can be changed in the browser app, also after a calibration.</strong> A model with numbers that <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in project.yaml changes, as
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">--accept</span></code> leaves it, could only be read there. A number now changes where it stands: as a value in project.yaml, in the CSV of changed rows that it
 names, or in the project's own CSV.</p></li>
