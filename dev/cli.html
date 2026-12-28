@@ -307,6 +307,7 @@
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios: what if?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="future-years.html">Future years: what if, in 2050?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="what-did-what.html">What did what?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="how-sure.html">How sure is a forecast?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: uncertain numbers</a></li>
 </ul>
@@ -941,7 +942,7 @@ project's own <code class="docutils literal notranslate"><span class="pre">packa
 <h2>compare<a class="headerlink" href="#compare" title="Link to this heading">¶</a></h2>
 <p>Puts a <a class="reference internal" href="scenarios.html#compare-it-with-the-base"><span class="std std-ref">scenario</span></a>'s saved run beside its base run: summaries, trips, roads, and the time and
 memory of each run, each change with <a class="reference internal" href="how-sure.html#chance-shown-by-itself"><span class="std std-ref">the range that chance leaves it</span></a>. It prints what changed most and writes every table to
-<code class="docutils literal notranslate"><span class="pre">runs/NAME/compare/</span></code>. It loads no model.</p>
+<code class="docutils literal notranslate"><span class="pre">runs/NAME/compare/</span></code>. It loads no model, but for <code class="docutils literal notranslate"><span class="pre">--parts</span></code>.</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> dearer_driving
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> dearer_driving <span class="na">--base</span> b2
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> dearer_driving,fast_transit <span class="na">--segment</span> low_income
@@ -973,7 +974,10 @@ memory of each run, each change with <a class="reference internal" href="how-sur
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--models</span></code></p></td>
 <td><p>what every model chose too, of one run; several runs, a segment and a study have it anyway</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--anyway</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--parts</span></code></p></td>
+<td><p><a class="reference internal" href="what-did-what.html"><span class="std std-doc">what each change of the scenario did</span></a>, from a few more runs that it makes. <code class="docutils literal notranslate"><span class="pre">--memory</span></code>, <code class="docutils literal notranslate"><span class="pre">--cores</span></code> and <code class="docutils literal notranslate"><span class="pre">--at-once</span></code> are those of <a class="reference internal" href="#run"><code class="docutils literal notranslate"><span class="pre">run</span></code></a>, and <code class="docutils literal notranslate"><span class="pre">--again</span></code> makes them all again</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--anyway</span></code></p></td>
 <td><p>also runs of another sample or seed, which are refused otherwise</p></td>
 </tr>
 </tbody>

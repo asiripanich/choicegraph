@@ -307,6 +307,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../scenarios.html">Scenarios: what if?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../future-years.html">Future years: what if, in 2050?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../segments.html">Segments: who is affected?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../what-did-what.html">What did what?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../how-sure.html">How sure is a forecast?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies: uncertain numbers</a></li>
 </ul>
@@ -421,6 +422,9 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>How much each change of a scenario did.</strong> When a scenario changes several things at once, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME</span> <span class="pre">--parts</span></code> and <strong>What did what</strong> on the Results tab of the browser app
+make the few runs that tell the changes apart, and give each its share of the result with the range that chance leaves it. <code class="docutils literal notranslate"><span class="pre">parts:</span></code> in the scenario's file names the changes and
+puts some together (<a class="reference internal" href="../what-did-what.html"><span class="std std-doc">What did what?</span></a>).</p></li>
 <li><p><strong>A scenario can start from another one</strong>, with <code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">2050</span></code> in its file, and holds only what it changes. So a future year with its own people, land use and roads is one scenario, and each policy of
 that year is another. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span></code> names the file of every value. A run starts from the road times and shadow prices of the run of the scenario that its own starts from, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> puts it beside
 that run, and several at once go in that order. The Scenarios tab of the browser app has <strong>Starts from</strong> and <strong>New scenario from it</strong>, and shows in grey what comes from the other scenario

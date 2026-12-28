@@ -307,6 +307,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../scenarios.html">Scenarios: what if?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../future-years.html">Future years: what if, in 2050?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../segments.html">Segments: who is affected?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../what-did-what.html">What did what?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../how-sure.html">How sure is a forecast?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies: uncertain numbers</a></li>
 </ul>
@@ -496,6 +497,19 @@ counties or any areas that a column of the zones makes: blue for more, orange fo
 <p>It follows the filters and segments, by the zone of the home, the workplace, or the start or end of a trip, in numbers or in percent.</p>
 <p><strong>Try it:</strong> press <strong>On a map</strong> at the top of the Results tab (<a class="reference internal" href="../ui-map.html"><span class="std std-doc">more</span></a>).</p>
 </section>
+<section id="what-each-change-of-a-scenario-did">
+<h2>What each change of a scenario did<a class="headerlink" href="#what-each-change-of-a-scenario-did" title="Link to this heading">¶</a></h2>
+<p>Driving costs more, transit is free, and it is faster too: 32,417 car trips go. Which of the three did it? Each change gets its share, with the range that chance leaves it. It takes a few
+more runs, and the page says how many.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../what-did-what.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/27ea6318b01e6489010b7b77890427b111495df6/videos/what-did-what.mp4" aria-label="Play the video: What did what?, 1:17">
+<img src="../_static/video/what-did-what.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>What did what?</strong> <span>1:17</span></figcaption></figure>
+</div>
+<p><img alt="Car trips as steps from the base to the scenario: dearer driving takes 11,378 of them away, free transit 18,101 and faster transit 2,938" src="../_images/ui-parts.png" /></p>
+<p><strong>Try it:</strong> press <strong>What did what</strong> at the top of the Results tab, or type <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME</span> <span class="pre">--parts</span></code> (<a class="reference internal" href="../what-did-what.html"><span class="std std-doc">more</span></a>).</p>
+</section>
 <section id="the-roads-and-the-transit-lines-on-a-map">
 <h2>The roads and the transit lines on a map<a class="headerlink" href="#the-roads-and-the-transit-lines-on-a-map" title="Link to this heading">¶</a></h2>
 <p>Which roads are full in the evening, and which ones does a scenario empty? The Results tab draws every road as wide as its traffic and as dark as it is full, and every
@@ -578,20 +592,19 @@ improvements still reach you.</p>
 <img src="../_static/video/app-edit.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Change a model, and take it back</strong> <span>1:04</span></figcaption></figure>
 </div>
-<p><img alt="The table of the car ownership model with three changed numbers, and under it the list of changes: what each number was, what it is, and Undo" src="../_images/ui-edit.png" /></p>
+<p><img alt="The table of the car ownership model, and under it the list of changes: what each number was, what it is, and Undo" src="../_images/ui-edit.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then open a model (<a class="reference internal" href="../ui.html#which-file-an-edit-goes-to"><span class="std std-ref">more</span></a>).</p>
 </section>
 <section id="the-settings-of-your-project-in-the-app">
 <h2>The settings of your project in the app<a class="headerlink" href="#the-settings-of-your-project-in-the-app" title="Link to this heading">¶</a></h2>
-<p>The cost of a mile, the random seed, how many households run, what a run keeps: the new Project tab has a row for each. Type your own value, and the row says what
-it was, with Undo beside it. Each constant names the models that read it.</p>
+<p>The cost of a mile, the random seed, how many households run: the Project tab has a row for each. Type your own value, and the row says what it was, with Undo beside it. Each constant names the models that read it.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../ui-project.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/15be613d6b03f4c8748fb01a30f608834a4ec18f/videos/project-settings.mp4" aria-label="Play the video: Change the settings of your project, 0:58">
 <img src="../_static/video/project-settings.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Change the settings of your project</strong> <span>0:58</span></figcaption></figure>
 </div>
-<p><img alt="The Constants page of the Project tab: costPerMile is 21, it was 18.29, and the models that read it are named beside it" src="../_images/ui-project.png" /></p>
+<p><img alt="The Constants page: costPerMile is 21, it was 18.29, and the models that read it are beside it" src="../_images/ui-project.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Project</strong> (<a class="reference internal" href="../ui-project.html"><span class="std std-doc">more</span></a>).</p>
 <p><strong>Files</strong>, the last page, shows every file of the project with your lines marked. <strong>Edit as text</strong> changes a file as a whole, and a text that would not load is
 refused with its line.</p>
@@ -619,15 +632,15 @@ One button takes all that look right, and the run reads your file as it is.</p>
 </section>
 <section id="scenarios-side-by-side">
 <h2>Scenarios side by side<a class="headerlink" href="#scenarios-side-by-side" title="Link to this heading">¶</a></h2>
-<p>The new Scenarios tab is one sheet: a row for each thing that some scenario changes, a column for each scenario, and your project's own value first. An empty
-cell is as the project has it. Type in a cell and it is saved, or empty it to go back.</p>
+<p>The Scenarios tab is one sheet: a row for each thing that some scenario changes, a column for each scenario, and your project's own value first. Type in a cell
+and it is saved, or empty it to go back.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../ui-scenarios.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/eb947de97c66bcfa4c4b1ddd3b5a6ee67e6f4b64/videos/scenarios-side-by-side.mp4" aria-label="Play the video: Scenarios side by side, 0:51">
 <img src="../_static/video/scenarios-side-by-side.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Scenarios side by side</strong> <span>0:51</span></figcaption></figure>
 </div>
-<p><img alt="Three scenarios side by side: one has another price of driving, one reads the transit times 0.8 times, and one has another coefficient that was just changed" src="../_images/ui-scenarios.png" /></p>
+<p><img alt="Three scenarios side by side: another price of driving, transit times 0.8 times as long, and another coefficient" src="../_images/ui-scenarios.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Scenarios</strong> (<a class="reference internal" href="../ui-scenarios.html"><span class="std std-doc">more</span></a>).</p>
 </section>
 <section id="a-future-year-and-what-you-try-in-it">
@@ -704,7 +717,7 @@ with today.</p>
 <img src="../_static/video/ask-your-own-question.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Ask your own question of a run</strong> <span>0:57</span></figcaption></figure>
 </div>
-<p><img alt="A table of the project's own on the Results tab: the change in the share of each mode, within each income group" src="../_images/ui-summary.png" /></p>
+<p><img alt="A table of the project's own: the change in the share of each mode, within each income group" src="../_images/ui-summary.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Results</strong> and <strong>+ New summary</strong> (<a class="reference internal" href="../ui-summaries.html"><span class="std std-doc">more</span></a>).</p>
 </section>
 <section id="why-so-few-take-an-option">
@@ -727,14 +740,14 @@ with today.</p>
 <img src="../_static/video/every-trips-mode.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Every trip&#x27;s mode, in one look</strong> <span>0:49</span></figcaption></figure>
 </div>
-<p><img alt="A day with 14 trips: under When and Where, a line each for walking, transit, car and taxi, and every trip on the line of its mode" src="../_images/ui-household-modes.png" /></p>
+<p><img alt="A day with 14 trips: a line each for walking, transit, car and taxi, and every trip on the line of its mode" src="../_images/ui-household-modes.png" /></p>
 <p><strong>Try it:</strong> click a person (<a class="reference internal" href="../ui-results.html#one-person"><span class="std std-ref">more</span></a>).</p>
 </section>
 <section id="your-region-in-the-app">
 <h2>Your region in the app<a class="headerlink" href="#your-region-in-the-app" title="Link to this heading">¶</a></h2>
 <p>Import a project from ActivitySim, run it, and open <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>. <strong>Explain</strong> plays each day by the clock, also where the region counts in half hours, with a trip
 as long as it takes and an icon for each mode. <strong>Results</strong> has times such as 7:30 am for those half hours.</p>
-<p><img alt="A student of ARC's example by the hour: public transport at 7:52, then the university from half past nine, and two outings before the evening" src="../_images/ui-other-region.png" /></p>
+<p><img alt="A student of ARC's example by the hour: public transport at 7:52, then the university, and two outings" src="../_images/ui-other-region.png" /></p>
 <p>The modes of the regions whose configs we tried (ARC, SANDAG, SEMCOG, PSRC and MWCOG) have their names and icons. For one of your own, two lines in
 <code class="docutils literal notranslate"><span class="pre">packages/activitysim/words.yaml</span></code> say it:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">names</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">WALK_BRT</span><span class="p">:</span><span class="w"> </span><span class="nv">Rapid line</span><span class="p p-Indicator">}</span>
@@ -872,8 +885,7 @@ as long as it takes and an icon for each mode. <strong>Results</strong> has time
 </section>
 <section id="every-core-with-nothing-to-set">
 <h2>Every core, with nothing to set<a class="headerlink" href="#every-core-with-nothing-to-set" title="Link to this heading">¶</a></h2>
-<p>A run looks at your machine before it starts: the cores, the free memory and the number of households. It divides the households so that every core has work, and
-stays within the memory. 500,000 households of the MTC starter take 2 minutes 19 seconds on 4 cores, where one process takes 4 minutes 54 seconds, and the
+<p>A run looks at your machine before it starts, and divides the households so that every core has work, within the memory. 500,000 households of the MTC starter take 2 minutes 19 seconds on 4 cores, where one process takes 4 minutes 54 seconds, and the
 choices are the same.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
@@ -936,14 +948,12 @@ choices are the same.</p>
   <text class="cg-sub cg-strong" x="388.2108843537415" y="415" text-anchor="start">139 with every core</text>
 </svg>
 </div>
-<p>The first lines say what it picked and why. <code class="docutils literal notranslate"><span class="pre">--workers</span></code>, <code class="docutils literal notranslate"><span class="pre">--memory</span></code> and <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> overrule it.</p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">PROJECT</span> <span class="pre">--blocks</span></code> says what a run would pick, without running (<a class="reference internal" href="../workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">more</span></a>).</p>
 </section>
 <section id="brisbane-makes-its-own-traffic">
 <h2>Brisbane makes its own traffic<a class="headerlink" href="#brisbane-makes-its-own-traffic" title="Link to this heading">¶</a></h2>
-<p>The model of <a class="reference internal" href="../brisbane.html"><span class="std std-doc">Brisbane</span></a>, made from open data alone, now fills its own roads. Everybody chooses, their cars go on the roads with trucks and
-cars from outside the region, and everybody chooses again with the new travel times, until they agree. So a policy that takes cars off the road also makes the road
-faster.</p>
+<p>The model of <a class="reference internal" href="../brisbane.html"><span class="std std-doc">Brisbane</span></a> now fills its own roads. Everybody chooses, their cars go on the roads, and everybody chooses again with the new travel times, until they agree.
+So a policy that takes cars off the road also makes the road faster.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../brisbane-roads.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/57e32c20cb17498fc9b869b0ae952dfbd9ef7369/videos/own-traffic.mp4" aria-label="Play the video: A city that makes its own traffic, 1:17">
@@ -951,7 +961,7 @@ faster.</p>
 <figcaption><strong>A city that makes its own traffic</strong> <span>1:17</span></figcaption></figure>
 </div>
 <div class="cg-figure">
-<svg role="img" aria-label="A loop: everybody chooses, their cars and the other traffic go on the roads, the roads get slower where they fill, and everybody chooses again with the new times, until under 1% of the car trips change" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 246" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+<svg role="img" aria-label="A loop: everybody chooses, the roads get slower where they fill, and everybody chooses again, until under 1% of the car trips change" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 246" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
   <defs><marker id="own-roads-own" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cg-focus, #6d28e8)"/></marker><marker id="own-roads-own-in" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cg-mid, #5e596b)"/></marker></defs>
   <rect width="720" height="246" rx="6" fill="var(--cg-paper, #ffffff)"/>
   <g fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"><rect x="158" y="14" width="194" height="52" rx="6"/><rect x="368" y="14" width="194" height="52" rx="6"/></g>
@@ -966,7 +976,7 @@ faster.</p>
 </div>
 <p><strong>On the whole region, 3.78 million people, it takes 33 minutes and 4.0 GB of memory</strong> on 4 cores. At every distance a car trip then takes about as long as people
 said in the travel survey, to about a minute, and no number was moved to make it so.</p>
-<p><strong>Try it:</strong> <a class="reference internal" href="../brisbane-roads.html"><span class="std std-doc">Its own traffic</span></a> has the command, and says where each number comes from, so that you can do the same for your city.</p>
+<p><strong>Try it:</strong> <a class="reference internal" href="../brisbane-roads.html"><span class="std std-doc">Its own traffic</span></a> has the command, and says where each number comes from.</p>
 </section>
 </section>
 
@@ -1029,6 +1039,7 @@ said in the travel survey, to about a minute, and no number was moved to make it
 <li><a class="reference internal" href="#a-range-on-every-forecast">A range on every forecast</a></li>
 <li><a class="reference internal" href="#one-place-for-your-results">One place for your results</a></li>
 <li><a class="reference internal" href="#a-change-on-a-map">A change on a map</a></li>
+<li><a class="reference internal" href="#what-each-change-of-a-scenario-did">What each change of a scenario did</a></li>
 <li><a class="reference internal" href="#the-roads-and-the-transit-lines-on-a-map">The roads and the transit lines on a map</a><ul>
 <li><a class="reference internal" href="#who-uses-each-road">Who uses each road</a></li>
 <li><a class="reference internal" href="#where-they-live">Where they live</a></li>
