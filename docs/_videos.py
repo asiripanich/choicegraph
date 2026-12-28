@@ -188,6 +188,15 @@ VIDEOS = (
         commit="d0d7bc4df562ced42513eca97b832310e04db68a",
     ),
     Video(
+        "own-traffic",
+        "A city that makes its own traffic",
+        "1:17",
+        "brisbane-roads",
+        "The cars of a run fill the roads of Brisbane, and everybody chooses again with the new travel times, until they agree.",
+        "Recorded on a cloud machine with 4 cores and 16 GB, December 2026",
+        commit="57e32c20cb17498fc9b869b0ae952dfbd9ef7369",
+    ),
+    Video(
         "how-sure-is-a-target",
         "How sure is a calibration target?",
         "1:41",

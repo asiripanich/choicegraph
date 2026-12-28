@@ -4,6 +4,10 @@
 up, the trips over it take longer, and everybody chooses again with the new times. Now a policy that takes cars off the road also makes the
 road faster, and a new suburb makes it slower.
 
+```{raw} html
+:file: _generated/showcase/video-own-traffic.html
+```
+
 ![A loop: everybody chooses, their cars and the other traffic go on the roads, the roads get slower where they fill, and everybody chooses again with the new times, until under 1% of the car trips change](_static/brisbane/own-roads.svg)
 
 ## Do the times agree with what people said?
@@ -13,12 +17,12 @@ trip takes 1.31 times as long as on empty roads, and people said the same.
 
 ![How many times as long as on empty roads a car trip takes, by the part of the day, and the minutes of a car trip by distance, as people of the survey said it and on the roads as the run fills them](_static/brisbane/own-times.svg)
 
-**Nothing here was moved to fit.** One number comes from the survey: at night, on nearly empty roads, a trip takes 1.14 times as long as the
-map says. Traffic makes the rest. The lanes of a road, what a lane can take and how a full road slows down come from the map and from
+**Nothing here was moved to fit.** Two things come from the survey: at night, on nearly empty roads, a trip takes 1.14 times as long as the
+map says, and how the car trips of a period spread over its hours. Traffic makes the rest. The lanes of a road, what a lane can take and how a full road slows down come from the map and from
 handbooks. The chart adds the 3 minutes that people take to get in and out.
 
 **In the middle of the day and the evening peak the run is too quick**: 1.15 and 1.24 times as long as on empty roads, where people said 1.27 and 1.37.
-We left it, because a number moved to fit would hide why. The [traffic counts](#what-a-road-can-take) can say whether cars are missing at these hours.
+We left it, because a number moved to fit would hide why. The [traffic counts](brisbane-calibration.md#what-is-left-to-check-against) can say whether cars are missing at these hours.
 
 ![Map of the main roads around Brisbane from 6 to 9 in the morning. The motorways and many main roads towards the city have more cars than they can take](_static/brisbane/full-roads.svg)
 
@@ -31,7 +35,7 @@ in the second pass, 2.3% and 1.2% in the next two, and 0.9% in the last.
 $ uv run --extra aequilibrae choicegraph run examples/brisbane/calibrated --name base --blocks 4 --workers 2
 ```
 
-To run the models once, on the times they were calibrated with, add `--flow models`.
+To run the models once, without the loop, add `--flow models`. They then read [the travel times that the survey gave](brisbane-network.md#check-the-times-before-you-use-them).
 
 | In a pass | How |
 | --- | --- |
@@ -61,6 +65,7 @@ to drop somebody there.
 | --- | --- | --- |
 | Lanes | 1.0 to 3.3 a direction, by the kind of road and how many people live and work near it | the mean of these roads on OpenStreetMap; a guess for the smaller ones |
 | Vehicles an hour in a lane | 1,800 on a motorway, 900 on a main road with traffic lights, 600 to 800 on smaller ones | Austroads, Guide to Traffic Management, parts 2 and 3; a guess for the smaller ones |
+| Hours that the cars of a period fill | 1.7 before 6:00, 2.6 of the three to 9:00, 5.6 to 15:00, 3.5 to 19:00, 3.7 after | when the survey's people set out: the busiest hour of a period carries more than its share |
 | How a full road slows down | 15% longer when as many cars come as it can take, and 3.4 times as long with twice as many | the curve of the US Bureau of Public Roads |
 | Tolls | a car's prices of July 2026 at eight places | [Linkt](https://www.linkt.com.au) |
 | Minutes that a toll is worth | an hour for $21.93, 40% of the average wage | [Australian Transport Assessment and Planning](https://www.atap.gov.au) |
