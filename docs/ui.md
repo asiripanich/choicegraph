@@ -6,8 +6,7 @@ This page shows how to find your way, change a model, and what the app writes to
 **Coming from ActivitySim:** a model looks like its spec CSV, a row for each term and a column for each option, but each cell shows the
 coefficient's value and not its name.
 
-**[Try it in this browser](demo.md)**, without installing anything, or [run a model in your browser](in-your-browser.md): the app itself, inside a
-page. The app is experimental: its screens and what they write may still change.
+**[Try it in your browser](in-your-browser.md)**, without installing anything: the app itself, inside a page. The app is experimental: its screens and what they write may still change.
 
 ```{raw} html
 :file: _generated/showcase/ui-flow.html

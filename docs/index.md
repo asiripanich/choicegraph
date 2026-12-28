@@ -4,6 +4,8 @@
 ones, written as YAML specs with CSV coefficients. A run is usually a demand and supply loop: the models
 and a road assignment repeat until trips settle. These docs are written for people who know ActivitySim.
 
+**[Try it in your browser](in-your-browser.md)**: change a number and run a real model, with nothing to install.
+
 ```{raw} html
 :file: _generated/showcase/video-promo.html
 ```
@@ -21,7 +23,6 @@ been reviewed by a person. Check results against a model you trust before relyin
 | --- | --- |
 | see how ActivitySim's files and ideas map to choicegraph | [Coming from ActivitySim](activitysim-users.md) |
 | run something now | [Quickstart](quickstart.md) |
-| click through the app without installing it | [Try the app](demo.md) |
 | change and run a model without installing it | [Run a model in your browser](in-your-browser.md) |
 | let an AI agent do it with you | [Agent skills](agent-skills.md) |
 | bring your own ActivitySim configs | [Import your ActivitySim configs](import-activitysim.md) |
@@ -71,8 +72,8 @@ tests. The whole MTC region, 2.9 million households, takes **6.3 minutes on 8 co
 :caption: Get started
 
 quickstart
+in-your-browser
 activitysim-users
-demo
 videos
 agent-skills
 ```

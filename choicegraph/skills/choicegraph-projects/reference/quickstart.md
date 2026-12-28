@@ -8,7 +8,8 @@ compiling the models' kernels.
 
 
 
-You need Python 3.11 or newer (see [Install](https://cg.amarin.dev/stable/install.html)).
+You need Python 3.11 or newer (see [Install](https://cg.amarin.dev/stable/install.html)). To try choicegraph before you install it,
+**[run a model in your browser](https://cg.amarin.dev/stable/in-your-browser.html)**.
 
 ## 1. Install and make a project
 

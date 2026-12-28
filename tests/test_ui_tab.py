@@ -16,11 +16,14 @@ from polars.testing import assert_frame_equal
 
 import day_project
 from choicegraph.core.reporting import progress
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.zone_files import parts
 from choicegraph.errors import SpecError
 
 TAB = Path(__file__).resolve().parents[1] / "scripts" / "ui_tab"
 sys.path.insert(0, str(TAB))
-import lacks  # these two are found on the path set above
+import build
+import lacks  # these three are found on the path set above
 import tab
 
 
@@ -199,3 +202,13 @@ def test_a_run_gives_the_same_choices_with_what_a_tab_has(tmp_path):
     for file in files:
         there = lacks.read_table(root / "runs" / "tab" / file).drop("run")
         assert_frame_equal(there, pl.read_parquet(mine / file).drop("run"), rel_tol=1e-6)
+
+
+# ---------------------------------------------------------------------------- the project of the page
+def test_the_project_has_the_shapes_that_its_map_names(tmp_path):
+    (tmp_path / "inputs").mkdir()
+    for name in (*build.INPUTS, *build.SHAPEFILE):
+        (tmp_path / "inputs" / name).write_text("", encoding="utf-8")
+    build.make_project(tmp_path / "project", tmp_path / "inputs")
+    named = ProjectDecl.load(tmp_path / "project").zone_map.file
+    assert named == tmp_path / "project" / "inputs" / build.SHAPEFILE[0] and all(p.is_file() for p in parts(named))

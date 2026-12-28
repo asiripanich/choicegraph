@@ -12,7 +12,8 @@ compiling the models' kernels.
 :file: _generated/showcase/video-getting-started.html
 ```
 
-You need Python 3.11 or newer (see [Install](install.md)).
+You need Python 3.11 or newer (see [Install](install.md)). To try choicegraph before you install it,
+**[run a model in your browser](in-your-browser.md)**.
 
 ## 1. Install and make a project
 

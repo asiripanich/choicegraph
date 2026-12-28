@@ -41,6 +41,7 @@ No starter and no example but Brisbane chooses otherwise than with 0.3.1. These 
 - **Run a model in your browser, with nothing to install and no server.** A page of the docs holds the whole browser app: change a number, run the 45 steps of the MTC
   example (25 zones, 5,000 households) in about half a minute, compare, and follow a household. Python runs in the page and nothing is sent anywhere
   ([Run a model in your browser](docs/in-your-browser.md)). On a phone the app and a run share one Python, to take less memory.
+  The recorded demo of the app is gone from the docs, and its address leads to this page.
 - **choicegraph runs where Numba does not exist**, such as in a browser tab. NumPy then computes everything and the choices are the same; the run says so.
   With `kernels=require` it is an error. Numba is still installed with choicegraph, and a large run needs it for its speed.
 - **Polars 1.36.1 is the oldest that choicegraph installs with**: older ones stop at a GeoParquet file as GeoPandas writes it.
