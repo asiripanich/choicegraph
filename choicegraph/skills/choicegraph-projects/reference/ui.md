@@ -160,6 +160,12 @@ The **Graph** tab shows every step by name, a card for each stage, in the order 
 
 [`choicegraph graph -o page.html`](https://cg.amarin.dev/stable/cli.html#the-interactive-page) saves the same drawing as a page to send to someone.
 
+## On a phone
+
+The list at the left folds into a bar: **Steps** on Models, **Runs and decisions** on Compare. Tap it to open the list.
+
+![Three phone screens: a model, its steps opened, and Compare](https://cg.amarin.dev/stable/_images/ui-phone.png)
+
 ## Editing a model
 
 

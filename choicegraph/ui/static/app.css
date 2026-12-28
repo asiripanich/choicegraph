@@ -127,6 +127,20 @@ button.nofit { text-decoration: underline dotted; text-underline-offset: 3px; }
 .taken-row { display: flex; align-items: baseline; gap: 8px; padding: 3px 8px; font-size: 12.5px; }
 .taken-row .sl { text-decoration: line-through; color: var(--mut); }
 
+.fold { display: none; }
+@media (max-width: 760px) {  /* a phone: a bar over the model, which opens the steps in its place */
+  .cols:has(> .folds) { flex-direction: column; }
+  .cols > aside.folds { width: auto; border-right: 0; padding: 0; }
+  .folds.shown { flex: 1; }
+  .folds:not(.shown) > :not(.fold), .cols > .folds.shown ~ * { display: none; }
+  .fold { display: flex; gap: 8px; align-items: baseline; border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 11px 16px; text-align: left; }
+  .fold span { color: var(--mut); }
+  .fold::after { content: ""; width: 7px; height: 7px; margin: 0 4px 3px auto; border: solid var(--mut); border-width: 0 2px 2px 0; transform: rotate(45deg); align-self: center; }
+  .fold[aria-expanded="true"]::after { transform: rotate(225deg); margin-bottom: -4px; }
+  .folds .step { padding: 9px 8px; font-size: 14px; }
+  .menus { flex-wrap: wrap; white-space: normal; overflow-wrap: anywhere; }
+}
+
 /* the head of a step */
 .head { flex: none; display: flex; align-items: baseline; gap: 14px; padding: 16px 20px 6px; }
 .head h1 { font-size: 19px; font-weight: 600; white-space: nowrap; }
@@ -230,6 +244,13 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .where p { overflow-wrap: anywhere; }
 .note { font-size: 12.5px; color: var(--mut); padding: 7px 20px 7px 42px; border-bottom: 1px solid var(--thin); }
 .note > span { display: inline-block; position: sticky; left: 42px; max-width: min(1100px, calc(100vw - 320px)); }
+@media (max-width: 760px) {  /* a phone: narrower names, so that the numbers are in sight beside them */
+  .sheet { --names: 170px; }
+  .sheet .tl { white-space: normal; overflow-wrap: anywhere; }
+  .stay { left: 208px; }
+  .sheet .note { position: sticky; left: 0; width: 100vw; }
+  .note > span { max-width: none; }
+}
 .none { padding: 20px 42px; }
 .unused { padding: 6px 42px 4px; }
 .un { display: flex; align-items: baseline; gap: 14px; padding: 5px 0; border-bottom: 1px solid var(--thin); font-size: 12.5px; }
@@ -447,6 +468,7 @@ details.summary summary { cursor: pointer; }
   .run-cols, .results-cols { flex-direction: column; overflow: auto; }
   .run-cols > *, .results-cols > * { flex: none; width: auto; min-height: 0; overflow: visible; border-width: 0; }
   .run-cols > .rail, .run-cols > .side, .results-cols > .rail { width: auto; }
+  .compare .folds.shown > :not(.fold) { margin: 0 14px; }
   .run-cols > .rail { order: 1; }
   .run-cols > .main { overflow-x: auto; }
 }

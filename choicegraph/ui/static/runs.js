@@ -304,7 +304,7 @@ export function ResultsScreen({ signature, open, picked, part, setPicked, compar
     <main class="main">
       ${error ? html`<div class="notice" role="alert"><span>${error}</span><button class="btn" onClick=${() => setError(null)}>Close</button></div>` : null}
       ${list && !run ? html`<section class="card"><h2>${list.length ? "No finished runs yet" : "No runs yet"}</h2>
-        <p class="mut">Once a run has finished, its summaries and its time per step are here.${list.some((r) => r.opens) ? " Click a run on the left to see how far it got." : ""}</p>
+        <p class="mut">Once a run has finished, its summaries and its time per step are here.${list.some((r) => r.opens) ? " Click a run to see how far it got." : ""}</p>
         <div class="run-tools"><button class="btn strong" onClick=${() => { location.hash = "run"; }}>Go to Run</button>
           ${study.places.length ? html`<button class="btn" onClick=${() => compare(writeHash(study))}>Compare ${study.places.join(", ")} with the project as it is</button>` : null}</div></section>` : null}
       ${busy && !(view && view.name === run) ? html`<p class="mut">Reading the run…</p>` : !view ? null : html`<${OneRun} v=${view} open=${open} pair=${beside(whole, run)} compare=${compare} calibrate=${calibrate} part=${part} show=${(p) => setPicked(run, p)} />`}

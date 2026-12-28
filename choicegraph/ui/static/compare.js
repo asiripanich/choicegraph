@@ -2,7 +2,7 @@
 // are on the left; the filters (compare-filters.js), the headline figures and a panel for each decision
 // (compare-panels.js) on the right. What is asked stands in the address, so a reload and the back button show the same.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { api, first, plural, soft, stageName } from "./common.js";
+import { api, first, Fold, plural, soft, stageName } from "./common.js";
 import { Could, couldDecide, useCould, Which } from "./compare-could.js";
 import { Who } from "./compare-filters.js";
 import { drawnWords, largest, Mark, rankOf, whole } from "./compare-numbers.js";
@@ -23,6 +23,7 @@ export function CompareScreen({ hash, visit, signature }) {
   const [error, setError] = useState(null);  // {key, text}
   const [again, setAgain] = useState(0);  // a question asked again, after a segment was saved
   const [saving, setSaving] = useState(false);
+  const [listed, setListed] = useState(false);  // on a phone the runs and the decisions are folded away until they are asked for
   const charts = useRef(null);  // where the charts start, above the bar that stays in view
   const was = useRef(null);  // the decision that was open before; null until the first answer is drawn
   const go = (what) => visit(writeHash({ ...state, ...what }));
@@ -104,14 +105,15 @@ export function CompareScreen({ hash, visit, signature }) {
     go({ base: name, places: state.places.includes(name) && known.has(state.base) ? put(places, state.base, taken) : places, open: state.open });
   };
   // another decision is of other people, who may have no such groups
-  const open = (name) => go({ open: name, row: "", ...(state.could ? { by: "" } : {}) });
+  const open = (name) => { setListed(false); go({ open: name, row: "", ...(state.could ? { by: "" } : {}) }); };
   const decisions = !view ? [] : state.could ? couldDecide(view.panels, could.view) : view.panels;
   const some = Object.keys(state.filters).length > 0;
   const wrong = fresh ? Object.entries(view.wrong) : [];
   const clear = () => { focusOn(document.querySelector(".cwho-head select")); go({ filters: {} }); };
   const wait = !fresh && !failed && ready;
   return html`<div class="cols compare">
-    <aside class="rail" aria-label="Runs and decisions">
+    <aside class=${`rail folds${listed ? " shown" : ""}`} aria-label="Runs and decisions">
+      <${Fold} name="Runs and decisions" at=${[state.base, ...state.places].filter(Boolean).join(", ")} shown=${listed} show=${setListed} />
       <${Runs} runs=${runs} state=${state} view=${fresh ? view : null} columns=${columns} gone=${gone} toggle=${toggle} rebase=${rebase}
         anyway=${(name) => go({ anyway: [...state.anyway, name] })} drop=${(name) => go({ places: take(state.places, name) })} />
       ${view && view.panels.length && !wrong.length ? html`<${Decisions} panels=${decisions} columns=${state.could ? [] : columns} rank=${rank} order=${state.order} current=${state.could ? decision || (could.view ? could.view.panel : "") : state.open} open=${open} faded=${!fresh} />` : null}
@@ -294,7 +296,7 @@ function Alone({ base, runs, refused }) {
   const [scenarios, setScenarios] = useState([]);
   useEffect(() => { if (!others) api("runs").then((d) => setScenarios(d.scenarios), () => {}); }, [others]);
   if (others) return html`<h2>${refused ? "No other run is shown" : "Pick a run to compare"}</h2>
-    <p class="mut">${refused ? "The list on the left says why." : "Tick one or more runs on the left. Each keeps its colour on every chart."} Below are ${base}'s own numbers.</p>`;
+    <p class="mut">${refused ? "The list of runs says why." : "Tick one or more in the list of runs. Each keeps its colour on every chart."} Below are ${base}'s own numbers.</p>`;
   return html`<h2>Only ${base} is here</h2>
     <p class="mut">To compare, make another run: ${scenarios.length ? html`the project has ${plural(scenarios.length, "scenario")} to run.` : html`put what changes in <span class="mono">scenarios/dearer.yaml</span> and run it.`}</p>
     <pre class="ccode">choicegraph run . --scenario ${scenarios[0] || "dearer"}</pre>
