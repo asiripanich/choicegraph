@@ -38,7 +38,7 @@ import polars as pl
 from choicegraph.extend import ChoiceResult, Kind, SpecError, extension_model, positions
 from choicegraph.extensions.activitysim.location import merge_results
 
-from . import settings
+from . import household_cars, settings
 
 LOT_MODEL = "activitysim.park_and_ride_lot_choice"
 _PNR = {
@@ -53,7 +53,9 @@ _PNR = {
 
 
 def options(model, given, decl) -> dict:
-    settings.takes(given, ("pnr",), "pnr: (park and ride lot capacity) only")
+    settings.takes(given, ("pnr", "cars"), "pnr: (park and ride lot capacity) and cars: (the household's cars, shared)")
+    if "cars" in given:
+        return {"cars": household_cars.options(given["cars"], model)}
     if "pnr" not in given:
         return {}
     lots = given["pnr"] or {}
@@ -85,6 +87,8 @@ def mode(step, model, compiled):
     where = f"{model.name} (kind activitysim.mode)"
     opts = step.options
     prepared = step.prepare(model)
+    if "cars" in opts:
+        return household_cars.share(step, model, compiled, prepared, opts["cars"])
     if "pnr" not in opts:
         return prepared.run(compiled)
     return _Capacity(step, model, compiled, prepared, opts["pnr"], where).run()
@@ -92,10 +96,20 @@ def mode(step, model, compiled):
 
 def writes(model, options) -> list[str]:
     """The tours' lot, when full lots send tours to another, for lint and the graph."""
+    if "cars" in options:
+        return [f"{model.choosers}.{c}" for c in (household_cars.AVAILABLE, household_cars.CAR)]
     return [f"{model.choosers}.{extension_model(LOT_MODEL)['link']}"] if "pnr" in options else []
 
 
 def reads(model, options) -> list[str]:
+    if "cars" in options:
+        return [
+            f"{model.choosers}.start",
+            f"{model.choosers}.end",
+            f"{model.choosers}.person",
+            "persons.household",
+            f"households.{options['cars']['owned']}",
+        ]
     if "pnr" not in options:
         return []
     lots = options["pnr"]
