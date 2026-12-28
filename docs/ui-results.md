@@ -150,13 +150,13 @@ A line under the title says when an edit has made a run out of date, whichever p
 :file: _generated/showcase/video-app-calibration.html
 ```
 
-![the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, the command that keeps the new numbers, and every row before and after beside its target](ui-calibration.png)
+![the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, a button that accepts the new numbers, and every row before and after beside its target](ui-calibration.png)
 
 A run made by a [calibration](calibration.md) opens on its report. The targets shown are made up.
 
 - **The answer first**: how many target rows are met, which are still off, by how much, and why the calibration ended.
-- **What to do next**: where the new numbers are, a link that compares them with the base, and the command that makes them your project's own. Until
-  you run it, your project does not change.
+- **What to do next**: where the new numbers are, a link that compares them with the base, and a button that makes them your project's own. Until
+  you press it, your project does not change.
 - **Before and after**: a line for each row, from where it was (hollow) to where it is (filled). The green band is the tolerance.
 - **Sample**: how many observations the row itself has, such as the 7 tours by taxi of the 2,124 in a survey. Yellow marks a target that
   [few observations](calibration-targets.md#how-sure-is-a-target) make unsure, and a frame one that rests on far too few.
@@ -173,6 +173,15 @@ that rests on few observations, is named under the table:
 ![the shifts of the calibration as bars, one opened to its two coefficients, before and after](ui-calibration-changed.png)
 
 Below are the targets that were only reported, the watched summaries and the passes. **Calibrate again** goes back to [the Run tab](ui-run.md#a-calibration).
+
+### Accept its numbers
+
+**Accept these numbers** writes them in your project, as [`--accept`](calibration.md#5-keep-it) does. Each one is then in the changes list of the **Models** tab, with **Undo**,
+and you can still change it there like any other number:
+
+![the Models tab after a calibration was accepted: the changes list has each number that moved, before and after, with Undo, and Revert all takes them all back](ui-calibrate-accepted.png)
+
+When a number is no longer what the calibration started from, the page says which, and writes nothing.
 
 ## Households
 

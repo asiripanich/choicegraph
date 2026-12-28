@@ -49,7 +49,7 @@
 .cs-rows { margin-top: 10px; }
 .cs-rows > label, .cs-rows > div:not(.run-tools):not(.fit) { display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; padding: 6px 0; border-top: 1px solid var(--thin); font-size: 13px; }
 .cs-rows small { display: block; color: var(--mut); font-size: 12px; }
-.cs-rows > * > :first-child { flex: 0 1 380px; }
+.cs-rows > :not(.run-tools) > :first-child { flex: 0 1 380px; }
 .cs-pair { white-space: nowrap; color: var(--mut); }
 .cs-more { margin-top: 12px; }
 .cs-more summary, .cs-in .fit summary { cursor: pointer; font-size: 13px; }
@@ -87,6 +87,7 @@
 .cs-how b, .cs-how span { display: block; }
 .cs-how span { color: var(--mut); font-size: 12.5px; margin-top: 3px; }
 .cs-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; }
+.cs-foot label { display: flex; align-items: center; gap: 8px; }
 .cs-foot .cbox, .cs-foot input { width: 190px; border: 1px solid var(--edge); border-radius: 7px; padding: 6px 9px; }
 
 @media (max-width: 800px) {
@@ -95,7 +96,7 @@
   .cs-in input:not([type=checkbox]), .cs-in select { font-size: 16px; }
   .cbox { width: 80px; }
   .cs-rows > label, .cs-rows > div:not(.run-tools):not(.fit) { flex-wrap: wrap; }
-  .cs-rows > * > :first-child { flex: 1 1 200px; }
+  .cs-rows > :not(.run-tools) > :first-child { flex: 1 1 200px; }
   .cs-list button { grid-template-columns: 1fr auto; }
   .cs-list button span { grid-column: 1 / -1; grid-row: 2; }
   .cs-table .cs-bar { min-width: 54px; width: 22%; }
