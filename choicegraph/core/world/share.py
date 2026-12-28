@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from ...errors import DataError
+from ...errors import BlocksError
 from ...narrow import stacked, weighted, widen
 from ..packages.decl import HOUSEHOLDS, Declarations, LinkDecl
 from ..tables.stack import is_empty, mixes
@@ -45,7 +45,7 @@ def share_keys(
     households (that of a process of the shared phase, or of a block). A block that reads several asks for each. The first block of each takes its rows of no
     household too, and the households that a step made there, whatever share their keys fall in. What a step made alike
     in several saves (the trips of trucks, by a step that also reads persons) is in one: the one whose share a household
-    falls in, or the first. DataError when rows of another belong to it that are not in this one."""
+    falls in, or the first. BlocksError when rows of another belong to it that are not in this one."""
     if HOUSEHOLDS not in decl.entities:
         return {}
     size, at = max(len(saves), 1), list(saves).index(folder) if saves else 0
@@ -95,13 +95,13 @@ def share_keys(
     return {entity: np.sort(keys.to_numpy()) for entity, keys in keep.items()}
 
 
-def _of_two(file: Path, entity: str, key: str, links: list[LinkDecl], lost: pl.Series) -> DataError:
+def _of_two(file: Path, entity: str, key: str, links: list[LinkDecl], lost: pl.Series) -> BlocksError:
     """What to say of rows that belong to a row left to another save, which does not have them."""
     rows = pl.scan_parquet(file).filter(pl.col(key).is_in(lost.implode())).collect()
     link = next(link for link in links if rows[link.name][0] is not None)
     of = rows[link.name][0]
     some = ", ".join(map(str, rows.filter(pl.col(link.name) == of)[key].head(5)))
-    return DataError(
+    return BlocksError(
         f"{link.target} {of}: two processes of the run made this row, and each linked {entity} of its own to it, e.g. "
         f"{key} {some}. A row is in one block, with all that belongs to it: run the project in one piece, with --blocks 1"
     )

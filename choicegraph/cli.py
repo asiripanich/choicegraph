@@ -75,7 +75,7 @@ from .core.saved.warm import base_name
 from .core.settings import calibration, extends, scenarios
 from .core.settings.options import check as check_options
 from .core.settings.project_decl import ProjectDecl
-from .core.side_by_side import run_each
+from .core.side_by_side import listed, run_each
 from .core.tables import targets
 from .core.world.catalog import INPUTS_OPTION, SKIMS_OPTION
 from .engine import compile_model
@@ -1184,9 +1184,10 @@ def add_run(commands: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--workers",
         metavar="N",
-        help="run N blocks of households at the same time, for speed (a number, or auto: what the memory budget "
-        "picks). The shared phase (steps where households meet) runs on N processes too when shadow prices are the "
-        "only place they meet, else on one. The choices are the same as in one piece. Default: the memory budget decides",
+        help="run N blocks of households at the same time (a number; 1: one after another; auto: as many as the cores, "
+        "in blocks however small the run). The shared phase (steps where households meet) runs on N processes too when shadow prices are the "
+        "only place they meet, else on one. The choices are the same as in one piece. Default: as many as the cores and the memory allow, and one piece "
+        "for a run so small that blocks would save little time",
     )
     p.add_argument(
         "--blocks",
@@ -1199,7 +1200,7 @@ def add_run(commands: argparse._SubParsersAction) -> None:
         "--memory",
         metavar="GB|PERCENT",
         help="the memory the run may use, in GB (16 or 16GB) or as a percent of the machine's memory (80%%), of its own (the skims, which every process shares, are not "
-        "counted); the one option most runs need. choicegraph picks how many blocks of households to run, and how many at once, to stay "
+        "counted). choicegraph picks how many blocks of households to run, and how many at once, to stay "
         "under it. Default: local.yaml's memory:, else the memory available at start less 10%% of the machine's. --workers and --blocks override",
     )
     p.add_argument(
@@ -1244,8 +1245,7 @@ def cmd_run(args) -> int:
         raise NotRun("--seeds cannot go with --from: a checkpoint carries on with the seed its run had")
     if args.project:
         _say_skills(args.project)
-    several = args.scenario and "," in args.scenario and not Path(args.scenario).is_file()  # a path may hold a comma
-    if args.seeds is not None or several:
+    if args.seeds is not None or (args.scenario and len(listed(args.scenario)) > 1):
         return run_each(args)
     if args.at_once is not None:
         raise NotRun("--at-once goes with --seeds or several scenarios (--workers N runs one run on N processes)")

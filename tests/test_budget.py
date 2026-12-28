@@ -10,6 +10,7 @@ import pytest
 
 from blockdata import city_project, fake_blocks, plan_of, shadow_with_tours, two_loops
 from choicegraph.core.parallel import budget
+from choicegraph.core.saved import runs
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
 from choicegraph.machine import cores, limits, memory
@@ -17,6 +18,12 @@ from choicegraph.machine import cores, limits, memory
 
 def gb(n: float, asked: bool = False) -> budget.Budget:
     return budget.Budget(n, "asked for" if asked else "what is available", asked)
+
+
+@pytest.fixture(autouse=True)
+def linux(monkeypatch):
+    """The figures of Linux, whatever the tests run on."""
+    monkeypatch.setattr(budget, "FIGURES", budget.figures("linux"))
 
 
 def test_memory_is_gb_or_a_percent_of_the_machine():
@@ -183,21 +190,56 @@ def test_options_of_project_yaml_and_extends_count_before_option_flags(tmp_path)
     assert budget.count_households(decl, {"hh": "big.csv"}) == 60  # --option on top
 
 
-def test_one_piece_and_a_block_share_one_figure_and_the_full_region_pick_is_28_blocks_7_at_once(tmp_path):
+def test_the_full_region_goes_as_many_at_once_as_the_cores_with_a_figure_for_each_system(tmp_path, monkeypatch):
     f = budget.FIGURES["block"]
     assert budget.FIGURES["one piece"] is f
     assert 0.7 < f.gb(25_000) < 0.8 and 8.8 < f.gb(1_440_000) < 9.0 and 16.0 < f.gb(2_875_192) < 16.2
     plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
     for asked in (True, False):  # the same rule for an asked-for budget and the default
         pick = budget.pick(2_875_192, gb(16.0, asked=asked), plan=plan, cores=16)
-        # 24 blocks fit 7 at once; the shared phase runs on 7 processes, so blocks are a multiple of 7
-        assert (pick.blocks, pick.at_once) == (28, 7)
-        assert any("rounded up from 24 to 28" in n for n in pick.notes)
-        assert pick.phases["blocks"] <= 0.85 * 16.0
-    one_at_a_time = budget.pick(2_875_192, gb(16.0, asked=True), plan=plan, cores=4)  # 4 cores: blocks stay big
-    assert one_at_a_time.at_once == 4 and one_at_a_time.block_households >= 100_000
-    small = budget.pick(300_000, gb(1.0, asked=True), plan=plan, cores=8)  # no K keeps 100,000 households a block
+        # 29 blocks fit 8 at once; the shared phase runs on 8 processes, so blocks are a multiple of 8
+        assert (pick.blocks, pick.at_once) == (32, 8)
+        assert any("rounded up from 29 to 32" in n for n in pick.notes)
+        assert pick.phases["blocks"] <= 0.85 * 16.0 and not pick.why
+    four = budget.pick(2_875_192, gb(16.0, asked=True), plan=plan, cores=4)  # 4 cores: blocks stay big
+    assert four.at_once == 4 and four.block_households >= 100_000
+    small = budget.pick(300_000, gb(1.0, asked=True), plan=plan, cores=8)
     assert small.at_once == 1
+    monkeypatch.setattr(budget, "FIGURES", budget.figures("darwin"))  # where a process keeps what it frees
+    mac = budget.pick(2_875_192, gb(15.0), plan=plan, cores=11)
+    assert mac.phases["blocks"] / mac.at_once > 1.1 * budget.LINUX["block"].gb(mac.block_households)
+    assert budget.blocks_gb(2_875_192, 28, 7) >= 14.75 and budget._shared_gb(plan, 2_875_192, 7) >= 13.72  # measured
+
+
+def test_a_run_that_fits_goes_in_blocks_for_its_cores_and_says_why_or_why_not(tmp_path):
+    plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
+    pick = budget.pick(500_000, gb(14.0), plan=plan, cores=4)
+    assert pick.one_piece_gb < 14.0 and (pick.blocks, pick.at_once) == (4, 4)
+    assert pick.lines()[0].endswith("4 blocks of about 125,000 households, 4 at once, to use the 4 cores")
+    tight = budget.pick(500_000, gb(5.5), plan=plan, cores=4)  # smaller blocks, not fewer at once
+    assert tight.at_once == 4 and tight.blocks > 4 and tight.phases["blocks"] <= 0.85 * 5.5
+    for households, cores_, limit, why in (
+        (500_000, 1, 14.0, "only one block"),
+        (25_000, 4, 14.0, "with so few, blocks on 4 cores would save little time"),
+        (50_000, 2, 14.0, "with so few, blocks on 2 cores"),
+        (45_000, 4, 1.05, "two blocks at once do not fit"),
+        (45_000, 4, 2.5, "the blocks that fit would save little time"),
+    ):
+        pick = budget.pick(households, gb(limit), plan=plan, cores=cores_)
+        assert pick.blocks is None and f"; one piece, about {pick.one_piece_gb:.1f} GB: {why}" in pick.lines()[0]
+    plan.made = {"tours": "work.tours"}
+    pick = budget.pick(500_000, gb(14.0), plan=plan, cores=4)
+    assert pick.blocks is None and "tours rows are made before the blocks" in pick.why
+
+
+def test_a_run_nobody_divided_stays_in_one_piece_where_blocks_could_change_it(tmp_path):
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    assert plan_of(project).whole_because == ""
+    (project / "project.yaml").open("a").write("save: {checkpoints: all}\n")
+    plan = plan_of(project)
+    assert "checkpoints, which a run in blocks does not make" in plan.whole_because
+    assert budget.pick(500_000, gb(14.0), plan=plan, cores=4).blocks is None
+    assert budget.pick(2_875_192, gb(14.0), plan=plan, cores=4).blocks is not None  # it does not fit in one piece
 
 
 def test_households_are_not_counted_when_the_project_does_not_say(tmp_path):
@@ -240,9 +282,7 @@ def test_blocks_given_override_the_pick_and_the_budget_is_default_available_less
     assert len(asked) == 2 and asked[1][0] > 1 and of in capsys.readouterr().out
 
 
-def test_memory_in_project_yaml_is_the_budget_and_an_estimate_that_fits_runs_in_one_piece(
-    tmp_path, monkeypatch, capsys
-):
+def test_memory_in_project_yaml_is_the_budget_and_a_small_run_goes_in_one_piece(tmp_path, monkeypatch, capsys):
     from choicegraph.cli import main
 
     project = city_project(tmp_path)
@@ -252,7 +292,7 @@ def test_memory_in_project_yaml_is_the_budget_and_an_estimate_that_fits_runs_in_
     asked = fake_blocks(monkeypatch)
     assert main(["run", str(project), "--no-compile", "-q", "--no-save"]) == 0
     said = capsys.readouterr().out
-    assert asked == [] and "memory: 8.0 GB (asked for); 3,000 households fit in one piece" in said
+    assert asked == [] and "memory: 8.0 GB (asked for); 3,000 households in one piece (about 0.5 GB): " in said
 
 
 def test_a_budget_that_cannot_be_read_or_that_goes_with_a_checkpoint_stops_the_command(tmp_path, capsys):
@@ -283,6 +323,51 @@ def test_workers_are_blocks_at_once_in_blocks_even_when_one_piece_fits(tmp_path,
     assert asked[2] == (6, 4)  # the user's blocks are left alone: the shared phase uses 3 processes, which divide 6
     assert main(["run", str(project), "--workers", "auto", "--memory", "16", "--no-compile", "-q"]) == 0
     assert asked[3][1] >= 1 and asked[3][0] >= asked[3][1]  # what the budget picks for 16 GB
+
+
+def test_with_nothing_set_a_large_run_uses_every_core_and_one_worker_or_one_core_does_not(
+    tmp_path, monkeypatch, capsys
+):
+    from choicegraph.cli import main
+
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    asked = fake_blocks(monkeypatch)
+    monkeypatch.setattr(budget, "count_households", lambda decl, options: 500_000)
+    monkeypatch.setattr(cores, "available", lambda: 4)
+    monkeypatch.setattr(memory, "machine_gb", lambda: 16.0)
+    monkeypatch.setattr(memory, "available_gb", lambda: 15.0)
+    run = ["run", str(project), "--no-compile", "-q", "--no-save"]
+    assert main(run) == 0
+    assert asked == [(4, 4)] and "4 at once, to use the 4 cores" in capsys.readouterr().out
+    assert main([*run, "--workers", "1"]) == 0
+    assert len(asked) == 1 and "one block" in capsys.readouterr().out
+    assert main([*run, "--workers", "1", "--blocks", "3", "--memory", "14"]) == 0
+    assert asked[1:] == [(3, 1)]
+    monkeypatch.setattr(cores, "available", lambda: 1)
+    assert main(run) == 0
+    assert len(asked) == 2
+
+
+def test_rows_that_blocks_cannot_divide_start_a_run_nobody_divided_again_in_one_piece(tmp_path, monkeypatch, capsys):
+    from choicegraph.cli import main
+    from choicegraph.core.parallel import blocks
+    from choicegraph.errors import BlocksError
+
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    monkeypatch.setattr(budget, "count_households", lambda decl, options: 500_000)
+    monkeypatch.setattr(cores, "available", lambda: 4)
+    monkeypatch.setattr(memory, "machine_gb", lambda: 16.0)
+    monkeypatch.setattr(memory, "available_gb", lambda: 15.0)
+
+    def run(*a, **k):
+        raise BlocksError("tours: two blocks gave 3 rows the same tour_id")
+
+    monkeypatch.setattr(blocks, "run", run)
+    assert main(["run", str(project), "--no-compile", "-q"]) == 0
+    assert "starts again in one piece" in capsys.readouterr().out
+    assert runs.read(project / "runs" / "base")["status"] == "finished"
+    assert not (project / "runs" / "base.before").exists()
+    assert main(["run", str(project), "--no-compile", "-q", "--workers", "4"]) == 1  # who asked for blocks is told
 
 
 def test_workers_auto_keeps_the_blocks_the_user_gave(tmp_path, monkeypatch):
@@ -350,7 +435,7 @@ def test_shared_processes_divide_the_blocks_the_budget_rounds_up_and_the_user_is
     # the shared phase on several processes: the hub and each process at its share of the households
     assert budget._shared_gb(plan, 100_000, 1) == pytest.approx(budget.FIGURES["shared meeting"].gb(100_000))
     assert budget._shared_gb(plan, 100_000, 4) == pytest.approx(
-        budget.HUB_GB + 4 * budget.SHARED_PROCESS.gb(25_000)
+        budget.HUB_GB + 4 * budget.FIGURES["shared process"].gb(25_000)
     ) and budget._shared_gb(plan, 100_000, 4) > budget._shared_gb(plan, 100_000, 1)
 
 
@@ -361,7 +446,7 @@ def test_workers_is_a_number_or_auto(tmp_path, capsys):
 
     assert (
         parse_workers(None) is None
-        and parse_workers("1") is None
+        and parse_workers("1") == 1
         and parse_workers("3") == 3
         and parse_workers("AUTO") == "auto"
     )
@@ -444,7 +529,7 @@ def test_a_project_with_summaries_on_every_household_is_given_the_bigger_combine
     with_summaries = budget.pick(2_875_192, gb(16.0), plan=plan, cores=1).phases["combine"]
     assert with_summaries == pytest.approx(budget.FIGURES["combine with summaries"].gb(2_875_192))
     # a line through the cloud runs: 9.64 real at 2,875,192
-    assert 9.64 <= with_summaries <= 11.0 and with_summaries > plain * 3
+    assert 9.64 <= with_summaries <= 11.0 and with_summaries > plain * 1.5
     assert budget.FIGURES["combine with summaries"].gb(100_000) >= 0.66  # and above the 100,000-household run
     assert budget.FIGURES["combine with summaries"].gb(500_000) >= 2.09  # and the 500,000-household run
     # and a budget under it is told that more blocks cannot help

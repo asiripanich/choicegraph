@@ -257,6 +257,12 @@ names:
 
 # Values that mean something only under their key, or in their model.
 codes:
+  period:
+    EA: Early morning
+    AM: Morning peak
+    MD: Midday
+    PM: Evening peak
+    EV: Evening
   ptype:
     1: Full-time worker
     2: Part-time worker

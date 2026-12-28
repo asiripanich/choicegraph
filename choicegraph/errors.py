@@ -13,6 +13,10 @@ class DataError(ChoicegraphError):
     """Tables, skims or a saved run that do not hold what is asked of them."""
 
 
+class BlocksError(DataError):
+    """Rows that a run in blocks cannot divide, or that two of its processes made alike; one piece can run them."""
+
+
 class TeamError(ChoicegraphError):
     """A phase or block of a run in blocks stopped for a reason other than an error the run would give in one piece."""
 
