@@ -49,6 +49,8 @@ b, strong { font-weight: 600; }
 .btn.strong { background: var(--ink); border-color: var(--ink); color: #fff; }
 .link { border: 0; background: transparent; padding: 2px 0; color: var(--acc); font-size: 13px; }
 .slink { border: 0; background: transparent; padding: 0; font: 12px var(--mono); color: var(--acc); text-align: left; overflow-wrap: anywhere; }
+.nobr { white-space: nowrap; }  /* a comma stays with the word before it */
+.nobr .slink { white-space: normal; }
 .link:hover, .slink:hover { text-decoration: underline; }
 .link.sm { font-size: 12.5px; }
 .seg { border: 0; background: transparent; border-radius: 6px; padding: 5px 10px; font-size: 13px; color: var(--mut); }
@@ -453,11 +455,13 @@ p.nbar { padding-top: 12px; }
 
 /* the changes */
 .savebar { flex: none; display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 6px 20px; border-top: 1px solid var(--line); font-size: 13px; background: #fff; }
+.page > .savebar { margin-top: auto; }  /* at the bottom while the step is read too, so that a click does not miss it */
 .savebar.dirty { background: var(--acc-bg); }
 .chlist { flex: none; max-height: 34vh; overflow: auto; border-top: 1px solid var(--line); padding: 6px 20px 10px; font: 12.5px/1.7 var(--mono); }
 .chg { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: baseline; font-family: var(--sans); font-size: 13px; padding-top: 6px; }
 .chg .link { flex: none; white-space: nowrap; }
 .chg .files { min-width: 0; overflow-wrap: anywhere; font-size: 11.5px; }
+.chg .files a { color: inherit; }
 .chl { display: grid; grid-template-columns: minmax(300px, 560px) 90px 90px 50px; gap: 12px; align-items: baseline; }
 .chl > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chl.t { grid-template-columns: minmax(170px, 260px) minmax(0, 1fr) minmax(0, 1fr) 50px; }
@@ -940,13 +944,14 @@ details.summary summary { cursor: pointer; }
 .cnet-card { position: relative; display: flex; flex-direction: column; gap: 6px; }
 .cnet-card .cnet-say { padding-right: 46px; }
 .cnet-card .cnet-close { position: absolute; right: 0; top: 2px; }
+.cnet-homes { align-self: flex-start; }
 .cnet-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .cnet-table th { font-weight: 400; text-align: left; color: var(--mut); padding: 4px 5px; vertical-align: top; }
 .cnet-table thead th { font-size: 11.5px; vertical-align: bottom; overflow-wrap: anywhere; }
 .cnet-table td { text-align: right; padding: 4px 5px; vertical-align: top; }
 .cnet-table thead th + th { text-align: right; }
 .cnet-table .cnet-by { overflow-wrap: normal; }
-.cnet-table small { display: block; font-size: 11px; color: var(--mut); }
+.cnet-table small { display: block; font-size: 11px; color: var(--mut); white-space: nowrap; }
 .cnet-table tbody tr { border-top: 1px solid var(--thin); }
 .cnet-table tr[aria-current] { background: var(--hover); }
 .cnet-table tr[aria-current] th { color: var(--ink); font-weight: 600; }
@@ -968,6 +973,15 @@ details.summary summary { cursor: pointer; }
 .cnet-along .base { stroke: var(--edge); stroke-width: 1; }
 .cnet-along figcaption { display: flex; justify-content: space-between; margin-top: 3px; }
 .cnet-along { margin: 0; }
+.cnet-who { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.cnet-who caption { text-align: left; color: var(--mut); font-size: 12px; padding: 2px 0; }
+.cnet-who th { font-weight: 400; text-align: left; width: 38%; padding: 3px 6px 3px 0; overflow-wrap: anywhere; }
+.cnet-who td { text-align: right; padding: 3px 0 3px 6px; width: 38px; }
+.cnet-who .cnet-share { width: auto; }
+.cnet-share > span { position: relative; display: flex; flex-direction: column; gap: 1px; }
+.cnet-share i { height: 6px; min-width: 1px; border-radius: 0 3px 3px 0; }
+.cnet-share b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); }
+.cnet-mark { width: 2px; height: 12px; background: var(--ink); }
 
 /* what they could choose, beside what they chose */
 .compare .cviews { flex-wrap: wrap; align-self: flex-start; }

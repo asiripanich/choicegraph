@@ -387,7 +387,7 @@ entities:
       tour_leg_dest: where(outbound, tour.destination, tour_origin)
       # the density is read at the trip's own origin, even in trip destination's logsum from a stop to the half tour's end
       origin_density_measure: (origin.TOTPOP + origin.TOTEMP) / (origin.TOTACRE / 640)
-      # for the Households screen of `choicegraph ui`, which no model reads: how long the trip takes in the middle of the day,
+      # for the Explain screen of `choicegraph ui`, which no model reads: how long the trip takes in the middle of the day,
       # and whether it takes one of the household's cars for certain (a shared one may be a friend's)
       transit_minutes: >-
         (skim('WLK_TRN_WLK_IVT', 'MD', origin, destination) + skim('WLK_TRN_WLK_IWAIT', 'MD', origin, destination)

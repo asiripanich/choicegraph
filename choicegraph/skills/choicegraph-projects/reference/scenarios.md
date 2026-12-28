@@ -20,6 +20,8 @@ Both runs have the same seed and the same households, so they differ [only by wh
 Here it is one file with only the changes.
 
 
+[The browser app](https://cg.amarin.dev/stable/ui-scenarios.html) shows every scenario side by side, and writes these files as you type.
+
 ## Write one
 
 `examples/mtc_small/scenarios/dearer_driving.yaml` makes driving dearer:
@@ -105,6 +107,8 @@ $ choicegraph config . --scenario dearer_driving
 $ choicegraph run . --scenario dearer_driving
 $ choicegraph status dearer_driving
 ```
+
+In [the browser app](ui-run.md#start-a-run), tick the project as it is and your scenarios on the Run tab: they go one after the other, and one click compares them.
 
 `lint` checks the changes, the coefficients too. Without `--scenario` it does not read the scenarios, and says so with their names. `config` shows every setting with the file it came from. `status`
 says which steps an edit to the scenario made stale.

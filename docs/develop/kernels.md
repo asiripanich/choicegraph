@@ -11,8 +11,9 @@ the same result.
 
 | Kernel | Computes | Used by |
 | --- | --- | --- |
-| logsum kernel | sub-model logsums over sampled pairs, or pairs of periods | destination and location models, trip destination's return legs, scheduling |
+| logsum kernel | sub-model logsums over sampled pairs, or pairs of periods | destination and location models, trip destination's return legs, scheduling, and models with named alternatives, such as mode choice and stop frequency |
 | utility kernel | utilities over an alternatives table | destinations, tour frequency, vehicle type, scheduling |
+| sample kernel | the utilities of a sample model over every zone, and its draws | models with `sample:` |
 
 <details>
 <summary>When a model falls back to NumPy</summary>
@@ -114,8 +115,8 @@ this too, unless `--no-compile`: `compile_kernels.start` plans the kernels, buil
 <details>
 <summary>Adding a value or a model to a kernel</summary>
 
-1. Teach the plan the new value: in `plan.py` for both kernels, in `utility_plan.py` or `logsum_plan.py` for one.
-2. Write its source in `source.py`, so both kernels share it. A source compiles and runs on every core
+1. Teach the plan the new value: in `plan.py` for all kernels, in `utility_plan.py` or `logsum_plan.py` for one.
+2. Write its source in `source.py`, so the kernels share it. A source compiles and runs on every core
    through `runtime.CompiledKernel`.
 3. Report which engine ran through `report.computed` or `refused`.
 4. Show that no choice changed: run the MTC project with the kernel off and on, and

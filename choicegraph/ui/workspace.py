@@ -17,6 +17,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -26,7 +27,7 @@ from .._yaml import NOT_YAML, load_yaml, with_names
 from ..errors import SpecError
 from ..spec_files import named_file
 from ..yaml_lines import key_lines, shown
-from .edits import Change, EditError, Session, change
+from .edits import Change, EditError, NotRead, Session, change
 from .files import plain, read
 from .words import Words, plain_name, words_for
 
@@ -45,6 +46,16 @@ if TYPE_CHECKING:
     from .parts import Meaning, Part
 
 SKIP = frozenset({"runs", "inputs", ".git", "__pycache__", ".choicegraph", ".venv", "node_modules"})
+# the edits of what is no step's -> the module of this folder that has a function of that name: (workspace, step, file,
+# args) -> what the page gets back
+OPS = {
+    "set_key": "settings",
+    "set_text": "settings",
+    **dict.fromkeys(("set_table", "set_skims"), "data_page"),
+    **dict.fromkeys(
+        ("set_cell", "new_scenario", "describe_scenario", "rename_scenario", "delete_scenario"), "scenario_sheet"
+    ),
+}
 WATCHED = frozenset({".yaml", ".yml", ".csv", ".py"})
 
 
@@ -60,6 +71,16 @@ class _Loaded:
     _writers: dict[str, list[str]] | None = None
     _listed: dict[str, set[str]] = field(default_factory=dict)  # a package -> Workspace.lists' answer for it
     given: "Given | None" = None  # what coefficients: says (given.py), once it is asked for
+    _below: dict | None = None
+    _things: list[dict] | None = None
+
+    def things(self) -> list[dict]:
+        """What the Run form can tick: the project as it is, its scenarios and its studies (commands.things)."""
+        if self._things is None:
+            from .commands import things
+
+            self._things = things(self.decl)
+        return self._things
 
     def files(self, ws: "Workspace") -> dict[Path, list[str]]:
         """The files of each step's model and settings -> the steps that read them."""
@@ -69,6 +90,15 @@ class _Loaded:
             self._files = files_of(ws, self)
             ws.session.steps_of.update(self._files)
         return self._files
+
+    def below(self) -> dict:
+        """What project.yaml of the project that this one extends says, over those it extends itself; {} for none."""
+        if self._below is None:
+            from ..core.settings.extends import resolve
+
+            chain = self.decl.chain
+            self._below = resolve(chain[1].folder).raw if len(chain) > 1 else {}
+        return self._below
 
     def writers(self) -> dict[str, list[str]]:
         """`table.column` -> every step of the run that writes it."""
@@ -232,11 +262,11 @@ class Workspace:
     def _at_once(self) -> Iterator[None]:
         """Inside the block, holding the lock, what an edit answers with may be from before lint's next check."""
         with self._lock:
-            self._answering = True
+            before, self._answering = self._answering, True  # one such block may stand in another
             try:
                 yield
             finally:
-                self._answering = False
+                self._answering = before
 
     @contextmanager
     def writing(self) -> Iterator[None]:
@@ -651,6 +681,8 @@ class Workspace:
         from . import arrange, formulas, numbers
         from .step_edits import LIST_OPS, SETTING_OPS
 
+        if op in OPS:
+            return getattr(import_module(f".{OPS[op]}", __package__), op)(self, step_id, file or "", args)
         if op in SETTING_OPS or op in LIST_OPS:
             return self.step_edit(step_id, op, args)
         if op == "set_value":
@@ -684,9 +716,17 @@ class Workspace:
             self.session.write(gone)
             self._reread()
 
-    def _write_if_it_loads(self, changes: list[Change], write: Callable[[list[Change]], None]) -> None:
-        """Write the changes (write: a way of the session's) and read the files again. When the project loaded before them and does not now, they are
-        taken back at once and refused with the loader's reason."""
+    def _write_if_it_loads(
+        self,
+        changes: list[Change],
+        write: Callable[[list[Change]], None],
+        also: Callable[[], None] | None = None,
+        whole: bool = False,
+    ) -> None:
+        """Write the changes (write: a way of the session's) and read the files again. When the project loaded before them
+        and does not now, they are taken back at once and refused with the loader's reason. also: raises NotRead when a
+        file that the project loads without does not read with them. whole: the files were written as text, and the reason
+        says at which line of them."""
         loaded = self._current().loaded is not None
         try:
             with self.session.all_or_nothing(changes):
@@ -694,9 +734,15 @@ class Workspace:
                 self._reread()
                 if loaded and self._current().loaded is None:
                     raise EditError(self._current().error or "the project does not load with it")
+                if also is not None:
+                    also()
+        except NotRead:
+            self._state = None
+            raise
         except EditError as exc:
             self._state = None
-            why = re.sub(r"^\S+?:\d+: ", "", str(exc))  # the line of a starter that the value is merged into
+            # the line is that of a starter which the value is merged into, or of the text that was not written
+            why = str(exc) if whole else re.sub(r"^\S+?:\d+: ", "", str(exc))
             what = "taken back" if write == self.session.revert else "written"
             raise EditError(f"the project would not load, so nothing was {what}: {why}") from None
         except BaseException:
@@ -1300,11 +1346,10 @@ class Workspace:
         return plan(ws, state.loaded, name)
 
     def runs(self) -> dict:
-        """The project's saved runs (as `choicegraph list` lists them), the scenarios it can run, and the run the
-        app started."""
+        """The project's saved runs (as `choicegraph list` lists them), its scenarios, what the Run form can tick (things) and what a run
+        has where that is empty (holds), whether runs may go side by side, and what the app was asked to run."""
         from ..core.saved import runs as saved, seeds
-        from . import calibration
-        from .runner import free_name
+        from . import calibration, commands
 
         loaded = self.state().loaded
         folders = [layer.folder for layer in loaded.decl.chain] if loaded else [self.root]
@@ -1318,9 +1363,10 @@ class Workspace:
                 rows += [_run_row(f"{r['name']}/{seeds.PREFIX}{k}", meta, None) for k, meta in metas.items()]
         return {
             "runs": rows,
-            "free_name": free_name(self.root),
             "scenarios": scenarios,
-            "flows": list(loaded.decl.flows) if loaded else [],
+            "things": [t for t in loaded.things() if self.runner.several or t["draws"] is None] if loaded else [],
+            "holds": commands.holds(loaded.decl) if loaded else {},
+            "several": self.runner.several,
             "active": self.runner.status(),
         }
 

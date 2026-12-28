@@ -40,8 +40,9 @@ import polars as pl
 
 from ...errors import DataError, SpecError
 from ..packages.decl import Declarations
-from ..panels import kept
+from ..panels import by_zone, kept
 from ..panels.arrays import FolderGone
+from ..panels.by_zone import Areas
 from ..panels.index import Index, Table
 from ..panels.levels import Level, above, levels
 from ..panels.panels import Panel, Panels, panels
@@ -52,6 +53,7 @@ from ..saved.study_ranges import FEW as FEW_DRAWS
 from ..settings import extends, segments
 from ..settings.local import runs_folder
 from ..settings.project_decl import ProjectDecl
+from ..tables.summaries import Summary
 from ..world.layout import Layout
 from . import could, network, spread, studies, where
 from .about import About, ratio
@@ -361,6 +363,16 @@ class Board:
             still()
             return {"run": run, **found}
 
+    def everyone(self, run: str) -> list[tuple[Panel, Table]]:
+        """Each panel of the run (of several seeds, the first) with its table under no filter: `Index.tables`."""
+        with self._lock:
+            return self._ask(self._run(run).first, lambda i: [(i.shown.shown[n], t) for n, t in i.tables({}).items()])
+
+    def worked_out(self, run: str, summary: Summary) -> pl.DataFrame:
+        """The table of any summary, one of the project or not, of the run's every row: `Index.worked_out`."""
+        with self._lock:
+            return self._ask(self._run(run).first, lambda index: index.worked_out(summary))
+
     def where(
         self,
         base: str,
@@ -420,6 +432,16 @@ class Board:
             if one.kind == STUDY:
                 raise SpecError(f"{one.name} is a study, whose runs keep no roads or lines; {ONE_RUN}")
         return {base: [a for a, _ in b.pairs], run: [r for _, r in b.pairs]}
+
+    def zones(self, run: str) -> tuple[list, list[tuple[Areas, Mapping[object, str]]]]:
+        """The zones of a run (of several seeds, the first), and the columns that put them together, each with what its values stand for."""
+
+        def ask(index: Index) -> tuple[list, list[tuple[Areas, Mapping[object, str]]]]:
+            found = by_zone.areas(index.decl, index.zones, lambda name: index.stored(index.zones, name))
+            return index.keys(index.zones).to_list(), [(a, index.meaning(index.zones, a.column)) for a in found]
+
+        with self._lock:
+            return self._ask(self._run(run).first, ask)
 
     def _of_table(self, run: str, table: str, question: Callable[[Index], T]) -> T:
         """What the run (of several seeds, the first) answers about a table that filters reach."""

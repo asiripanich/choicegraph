@@ -25,7 +25,7 @@ Read a reference page when you need its rules, not all of them first:
 - `reference/estimation.md`: fit coefficients to a survey's choices with `choicegraph estimate` (experimental);
   `reference/estimation-models.md`: destinations, tour schedules, day patterns, joint tours, stops and vehicles.
 - `reference/explain.md`: ask why choosers chose what they chose, what would change it, and what cannot be explained.
-- `reference/ui.md`: the browser app, `choicegraph ui` (experimental), and what it writes; `reference/ui-model.md`, `reference/ui-run.md`, `reference/ui-results.md`, `reference/ui-map.md`: its tabs, and a change on a map.
+- `reference/ui.md`: the browser app, `choicegraph ui` (experimental), and what it writes; `reference/ui-project.md`, `reference/ui-model.md`, `reference/ui-run.md`, `reference/ui-results.md`, `reference/ui-map.md`: its tabs, and a change on a map.
 
 ## Steps
 
@@ -51,8 +51,8 @@ Read a reference page when you need its rules, not all of them first:
    blocks and the steps over 10 seconds, unless you give `--verbose`); a terminal shows one screen. `run.log` in the
    run's folder has every row either way. `choicegraph list PROJECT` shows every saved run with its
    time, peak memory, households and disk, so quote those from it.
-5. **Run it all.** Leave `--sample` out. A big run needs one option:
-   `--memory GB`. See "A big run" below.
+5. **Run it all.** Leave `--sample` out. A big run needs no option: it picks its blocks by the cores and the free memory.
+   `--memory GB` holds it to less. See "A big run" below.
 6. **Read the results.** A run is saved to `runs/NAME/` (`--name NAME`, default `base`; a rerun under the same
    name replaces it). `choicegraph list PROJECT` shows the saved runs. The files to open are in
    `runs/NAME/outputs/PACKAGE/` (Parquet and CSV; the starter README names them). `choicegraph explain RUN MODEL
@@ -214,8 +214,8 @@ that tells the shift from the others, group its cells with others, or leave it o
 (the default range, 5 either way, is made for constants; a nest's scale `mu[NEST]` keeps its valid range by itself), and leave time and cost as they
 were estimated. Lint names a target value no model can choose; fix it, as the row is left out. Day pattern (`cdap`) is calibrated from each member's
 own probabilities, the scheduling models round by round, and tours per person or by purpose from their frequency model. A target of two models'
-choices on the same rows (hours by mode) is worked out from the last, the earlier ones counted as drawn and weighted by their chance; trips per tour
-cannot be calibrated yet. `--accept` takes the scenario's values as they are. A calibrated summary must be of the model's own chooser table, and a
+choices on the same rows (hours by mode) is worked out from the last, the earlier ones counted as drawn and weighted by their chance. Trips per tour are
+calibrated from stop frequency. `--accept` takes the scenario's values as they are. A calibrated summary must be of the model's own chooser table, and a
 model inside a loop needs `run: {flow: NAME}` naming a flow without the loop (`reference/calibration-targets.md`).
 
 In a project with a demand and supply loop, a pass holds the road and transit times fixed. Run the loop first and lay its newest skims over the
@@ -243,8 +243,8 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
 ## The browser app
 
 `choicegraph ui PROJECT` opens the project in a local browser app (experimental; `reference/ui.md`). Offer it when the user wants
-to see or change things: a model as a table, settings, the run order and a loop's limits, starting and watching a run or a
-calibration, and saved runs side by side. Its Households tab shows one household's day on a map with the reasons for each choice:
+to see or change things: a model as a table, constants and the project's settings, the run order and a loop's limits, starting and watching a run or a
+calibration, and saved runs side by side. Its Explain tab shows one household's day on a map with the reasons for each choice:
 offer it when the user asks whether a run's days make sense. Its Results tab shows how many could take each option beside how many
 did: offer it when a share looks wrong. It works on the project's own files, so their edits and yours meet. You don't need it for
 your own work, as `lint`, `spec show`, `compare` and `explain` say the same. An estimation is started from the command line.
@@ -262,7 +262,7 @@ another machine, pick a port with `--port N` and forward that port over SSH.
 | the run to use fewer cores (shared machine, a fair timing) | `--cores 2` |
 | a step to use less working memory | `chunk_mb:` in `local.yaml` (default 256) |
 
-With nothing set, a large run goes in blocks, as many at once as the cores (up to 8) and the free memory allow. A small one (under about 34,000 households on 4 cores), or one that blocks
+With nothing set, a large run goes in blocks, as many at once as the cores (up to 8) and the free memory allow. A small one (under about 33,000 households on 4 cores), or one that blocks
 could change (a mean over every row in the project's own Python), is in one piece. Its first lines say why. `choicegraph lint PROJECT --blocks` prints the plan: the phase of each step, the memory it should take, and each step that blocks cannot run, with the reason. Read it before you promise a memory bound:
 
 - Steps where households meet before there are tours (shadow prices), and all before them, run once on everyone, in the shared phase. The rest go in

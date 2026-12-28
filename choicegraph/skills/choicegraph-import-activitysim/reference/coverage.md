@@ -4,7 +4,7 @@
 
 Every step ActivitySim 1.6.0 registers, and where it is here. "40 seeds" means that the step is in the comparison
 of 40 runs a side of the starter MTC project with ActivitySim, on every model: 342 of 377 summaries are within two
-standard errors, and [Performance](https://cg.amarin.dev/stable/parity.html) lists those that are not (the raw
+standard errors, and [Match with ActivitySim](https://cg.amarin.dev/stable/parity.html) lists those that are not (the raw
 results are in `benchmarks/activitysim/results/mtc_full_parity.json`).
 
 Your own project can be checked choice by choice: `choicegraph compare activitysim` runs its models with a finished
@@ -64,8 +64,8 @@ one logsum was 0.007 off.
   nearest zone by a skim only.
 - ActivitySim's CREATE_TABLES settings are replaced by templates, which the import takes from
   ActivitySim's own proto tables.
-- SANDAG's joint tour frequency with composition spec and the CDAP joint term read a
-  shopping accessibility that is 0 here.
+- In the MTC project, SANDAG's joint tour frequency with composition spec and the CDAP joint term read a
+  shopping accessibility that is 0. The SANDAG project works it out.
 - ARC's trip timing ignores escort trips.
 - School escorting differs on purpose: tour duration is recomputed, an escortee
   dropped off only on the way back starts at school, a trip's num_escortees is a
@@ -88,10 +88,9 @@ one logsum was 0.007 off.
 - The starter MTC project uses prototype_mtc's specs, so mode choice costs a mile
   (costPerMile) rather than the allocated vehicle's operating cost, and it leaves out
   prototype_mtc_extended's re-estimated non-mandatory scheduling and size terms.
-- Full parity over 40 seeds leaves seven cells over 3 standard errors (about 1
-  expected), all small: shared ride 3+, TNC and walk trip shares, non-mandatory tours
-  by shared ride 3+ and with no stops, eating out stops on school tours and one school
-  zone share. The part-time worker gap seen over 10 seeds was chance: CDAP
+- Full parity over 40 seeds leaves five cells over 3 standard errors (about 1
+  expected). Three are trips by walking, by shared ride 3+ and by TNC alone, as ActivitySim copies the modes of
+  escort trips the wrong way. Two are the shares of grade school students in zones 2 and 7, which are chance. The part-time worker gap seen over 10 seeds was chance: CDAP
   probabilities match ActivitySim's to 5e-8.
 - A destination model's `cap_at_available: true` draws as ActivitySim does, which is
   no more often than the zones with size. With few such zones, such as two high

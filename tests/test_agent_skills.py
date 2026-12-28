@@ -56,6 +56,16 @@ def test_install_refuses_a_link_to_the_package_and_leaves_it_alone(tmp_path, cap
     assert SOURCE.joinpath("SKILL.md").is_file()
 
 
+def test_a_project_left_out_is_the_one_this_folder_is_in(tmp_path, monkeypatch):
+    (tmp_path / "project.yaml").write_text("run: [travel]\n", encoding="utf-8")
+    inside = tmp_path / "packages" / "travel"
+    inside.mkdir(parents=True)
+    monkeypatch.chdir(inside)
+    assert cli(["skills", "install"]) == 0
+    assert skills.installed(tmp_path / ".claude" / "skills") == dict.fromkeys(skills.bundled(), choicegraph.__version__)
+    assert not (inside / ".claude").exists()
+
+
 def test_list_says_which_skills_are_installed_at_this_version(tmp_path, capsys):
     folder = tmp_path / "skills"
     assert cli(["skills", "list", "--dir", str(folder)]) == 0

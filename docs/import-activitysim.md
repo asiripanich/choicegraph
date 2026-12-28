@@ -141,7 +141,7 @@ The import also reads the two [telework models](extensions/activitysim/telework.
 | `parking_location_choice.yaml` and its spec | a choice among the parking zones, with the coefficients of each segment ([below](#where-a-trip-parks)) |
 | `CONSTANTS:` in a model's YAML | `constants.yaml`, read as `c.name` ([below](#constants)) |
 | `output_tables:` in `settings.yaml` | `models/write_tables.yaml`: the [final tables](extensions/activitysim/final-tables.md). The report names what ActivitySim adds. A logsum is one line: `destination_logsum: logsum(trip_destination)` |
-| `skim_time_periods:` | `clock` of trips, for [the app](ui-results.md#households) |
+| `skim_time_periods:` | `clock` of trips, for [the app](ui-results.md#explain) |
 | `write_trip_matrices.yaml` and its preprocessor | `models/trip_matrices.yaml`: the same OMX files with the same matrix names |
 | (none) | `models/summaries.yaml`: the MTC starter's summaries whose columns the project has, for `choicegraph compare` |
 | `summarize.csv` | not converted: write the summaries you need in `models/summaries.yaml` |
@@ -152,7 +152,7 @@ add, such as `sample: 10%`, are comments at the end of that file.
 ## Shadow prices
 
 Configs with `use_shadow_pricing: True` give a project that uses shadow prices from its first run, by any of ActivitySim's three
-methods. The block has the settings that its method reads, by their names in lower case:
+methods. The block has the settings that are not the defaults (`DAMPING_FACTOR` is `damping`):
 
 ```{raw} html
 :file: _generated/showcase/asim-shadow.html

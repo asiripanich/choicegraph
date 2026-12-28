@@ -206,11 +206,12 @@ def _rewritten(text: str, path: tuple, held: dict, want: dict, add: Any = None) 
                 edits.append((first - 1, last, written(first, last, start, want[key])))
         new = [k for k in want if k not in held]
         if new:
-            indent, end = " " * node.value[0][0].start_mark.column, max(last for _, last in kids.values())
+            indent, below = " " * node.value[0][0].start_mark.column, max(kids.values())
+            end = with_comments(text, below[0] - 1, below[1])[1]  # after the comments inside the last one
             if not lines[end - 1].endswith("\n"):
                 lines[end - 1] += "\n"
             for k in new:
-                said = add(indent, k, want[k]) if add else [f"{indent}{k}: {flow(want[k])}\n"]
+                said = add(indent, k, want[k]) if add else [f"{indent}{flow(k)}: {flow(want[k])}\n"]
                 edits.append((end, end, said))
 
     node: Any = compose(text)
@@ -883,7 +884,7 @@ def set_value(text: str, path: tuple[str, ...], value: object) -> str:
 
 def _added(indent: str, key: object, value: object) -> list[str]:
     """The lines of a new entry of a spec: a mapping as a block."""
-    said = _block({key: value}) if isinstance(value, dict) else [f"{key}: {flow(value)}"]
+    said = _block({key: value}) if isinstance(value, dict) else [f"{flow(key)}: {flow(value)}"]
     return [f"{indent}{s}\n" for s in said]
 
 
@@ -905,9 +906,9 @@ def _block(value: dict) -> list[str]:
     out: list[str] = []
     for k, v in value.items():
         if isinstance(v, dict) and v:
-            out += [f"{k}:", *(f"  {s}" for s in _block(v))]
+            out += [f"{flow(k)}:", *(f"  {s}" for s in _block(v))]
         else:
-            out.append(f"{k}: {flow(v)}")
+            out.append(f"{flow(k)}: {flow(v)}")
     return out
 
 

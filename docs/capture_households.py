@@ -1,4 +1,4 @@
-"""Take the pictures of the Households tab that docs/ui-results.md shows (docs/ui-household*.png).
+"""Take the pictures of the Explain tab that docs/ui-results.md shows (docs/ui-household*.png).
 
     uv run --group browser --with pillow python docs/capture_households.py PROJECT RUN HOUSEHOLD OUT_DIR [CHROMIUM]
 
@@ -96,7 +96,7 @@ def main(project: Path, run: str, key: str, out: Path, chromium: str | None = No
         browser = p.chromium.launch(executable_path=chromium)
         page = browser.new_context(device_scale_factor=2, reduced_motion="reduce", color_scheme="light").new_page()
         page.set_default_timeout(60_000)
-        page.goto(f"http://127.0.0.1:{app.port}/?token={app.token}#households/{run}/{key}")
+        page.goto(f"http://127.0.0.1:{app.port}/?token={app.token}#explain/{run}/{key}")
         camera = Camera(page, out)
         household(camera)
         finder(camera)

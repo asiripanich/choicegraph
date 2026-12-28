@@ -11,7 +11,7 @@ system pages in only where they are touched and shares between processes.
 
 Layout
 ------
-    <store>/manifest.json   format, shape, dtype, zone mapping name, the data file, matrices, source
+    <store>/manifest.json   shape, dtype, zone mapping name, the data file, when it was made, source, matrices
     <store>/zones.npy       zone ids, in matrix row order (from the OMX mapping)
     <store>/skims.bin       every matrix, back to back, each starting at a multiple of 16,384 bytes;
                             then every coded matrix's table of values (float32, 64-byte aligned)

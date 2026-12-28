@@ -5,16 +5,22 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **A model's `prepare:` can count and add up related rows**, such as `n_adults: count(members, age >= 18)` for a household. `choicegraph lint` passed such a formula, and the run
+  then stopped with `unable to find column "count(members, age >= 18)"`. It gives what the same formula gives in `entities.yaml`, and lint checks the rows and columns it names
+  ([Preparing data for a model](docs/models/prepare.md#the-prepare-block)).
+- **`choicegraph lint` refuses a count of other rows in a summary's `where:` or `value:`**, which stopped a run at its end. It says to make it a derived column of the table.
 - **The formulas, options and nests of a model can be changed in the browser app**, not only its terms and numbers. Availability rules, attributes, prepared columns and who
   makes the choice open in the editor that terms have. An option can be added like another one, with its coefficients, rules and nest, or taken out. Options and nests are dragged
   from nest to nest, and a new nest starts at a scale that changes no choice ([Build a model in the app](docs/ui-model.md)).
 - **The order of the run is arranged in the browser app.** Its stages are one list, moved by arrows or dragged, and a loop is a box around those it repeats: a stage goes in
   or out over its edge. Loops and flows are added and taken out there too. All of it is written to `run:` in project.yaml, each comment staying with its line
   ([The order of the run](docs/ui-model.md#the-order-of-the-run)).
+- **An example for fractional runs**, `examples/mtc_segments`: the 5,000 households of prototype_mtc as 1,477 weighted segments, each with the probability
+  of every number of cars, and the expected households by zone ([Micro and fractional runs](docs/concepts/micro-fractional.md#try-it-car-ownership-by-segment)).
 - **A run uses every core with nothing set.** It counts the households, the cores and the free memory, and picks one number of blocks for the whole run: as many at once as
   the cores (up to 8) and the memory allow. 500,000 households of the MTC starter take 139 s on 4 cores, where one piece takes 294 s, and 4.3 GB of memory, where one piece takes 2.9 GB. The choices
   are the same. The first lines of the run say what it picked and why ([What a run picks](docs/workers-memory-chunks.md#what-a-run-picks)).
-  - It is in one piece when blocks would save little time (under about 34,000 households on 4 cores), and when they could change a result: a mean or a rank that the project's own Python works out
+  - It is in one piece when blocks would save little time (under about 33,000 households on 4 cores), and when they could change a result: a mean or a rank that the project's own Python works out
     from every row, rows of an input that link two households, or `save: {checkpoints: ...}`.
   - `--workers`, `--blocks`, `--memory` and `--cores` still overrule it. `--workers 1` runs one block at a time.
 - **The memory that a run in blocks is expected to take is higher on macOS**, where a process keeps large blocks of memory that it has freed. The whole MTC region took 23% more
@@ -27,12 +33,33 @@ can change between releases, and no compatibility shims are kept.
   how many blocks there are.
 - **One Results tab in the browser app for one run and for several.** Tick one saved run to see its results, or more to put them side by side; the name of a run shows that run
   only. How long each step took, its memory and its engine stand side by side too, a run of several seeds shows the average of its seeds, and a study stands beside its own run of
-  the project ([Results and households](docs/ui-results.md)). The Compare tab is gone, and its addresses `#compare` with it: use `#results?base=NAME&runs=NAME,NAME`.
+  the project ([Results and Explain](docs/ui-results.md)). The Compare tab is gone, and its addresses `#compare` with it: use `#results?base=NAME&runs=NAME,NAME`.
+- **The Households tab of the browser app is called Explain**, as `choicegraph explain` is: it shows how each person of a household travelled, and why the model chose that. Its
+  addresses begin with `#explain` ([Explain](docs/ui-results.md#explain)).
 - **See where a scenario changes something, on a map.** The Results tab of the browser app has a new part, **On a map**: each zone, or each larger area that a column of the
   zones makes (a suburb, a county), in the colour of its change in one option of a decision or in a summary that adds up. The zone is that of the home, the workplace, or the
   start or end of a tour or trip. A change that could be chance is pale: the seeds say so, or with one run beside one the households that changed. It follows
-  the filters and segments, needs shapes or coordinates of the zones, has the **Streets** button of the Households map, and shows a run's own numbers when nothing stands beside it
+  the filters and segments, needs shapes or coordinates of the zones, has the **Streets** button of the map on the Explain tab, and shows a run's own numbers when nothing stands beside it
   ([Where it changes, on a map](docs/ui-map.md)).
+- **The browser app has a Project tab, for the settings that hold for every run.** Its pages are the constants, with the models that read each one; how it runs (the method, the
+  seed, the households, what happens to someone with no possible choice, and the options of the project's own code); what a run keeps; this machine (its memory, its cores and its
+  folders, in `local.yaml`); and the files themselves, each with the lines that the app changed or that a starter's file has otherwise. **Edit as text** changes one as a whole: a text that
+  does not load is refused with its line, and so is one whose file changed since it was opened. A row says whether the value is the starter's, the project's own or the standard one. A change is listed with those of the models, and goes back
+  with Undo ([Project settings in the app](docs/ui-project.md)).
+- **Bring your own data files in the browser app.** The Project tab opens on a new page, **Data**: the file of each table, and beside each column that the models need the column
+  of the file that fills it, with some of its values. Those that look right are taken with one button, and `project.yaml` gets the file with its `rename:` and `links:`. The page also names what is not
+  there yet with the command that brings it, and sets the skims (files, stores over one another, `times:`), the files of the maps, a `data:` function and the commands of `fetch:`
+  ([Data](docs/ui-project.md#data)).
+- **A file over another project's inputs may name the column of a link under `links:` alone.** `lint` and the run asked to take the `rename:` of the project below for that link out first.
+- **The Run tab of the browser app starts several things in one go.** Tick the project as it is, its scenarios and its studies. They go one after the other, the project as it is first,
+  and scenarios several at once where they fit. The panel lists them, each with its time and a Stop of its own, and **Compare them** opens Results on them when all are over
+  ([Start a run](docs/ui-run.md#start-a-run)).
+  - The form has the households, the seed, runs with other seeds, the runs and blocks at once, the cores and the places to carry on from. An empty box shows what the project says.
+  - Before anything starts it says how many runs that makes, which saved ones they replace, and the commands that do the same. A study says how many of its runs are there already,
+    and what changed when they are of an older project.
+- **`--checkpoint all` works with several scenarios or seeds at once.** Each run was also given a share of the memory, which it refuses beside `--checkpoint`, so all of them stopped.
+- In the browser app, a project with no saved run had no button to start one on a phone, and a **Start the run** that waits for something could not be read.
+- When a download of the app in a browser tab fails, the bar at its top says so. It said `app is undefined`.
 - **Every number of a model can be changed in the browser app, also after a calibration.** A model with numbers that `coefficients:` in project.yaml changes, as
   `choicegraph calibrate --accept` leaves it, could only be read there. A number now changes where it stands: as a value in project.yaml, in the CSV of changed rows that it
   names, or in the project's own CSV.
@@ -42,19 +69,20 @@ can change between releases, and no compatibility shims are kept.
 - In a model's table, a click on the number that Enter had opened put the caret in it, so typing 5 over 3.5401 gave 35.5401. The first click takes the whole number now.
 - **`choicegraph lint` checks a model with the numbers that `coefficients:` gives**, of project.yaml or of a scenario, as a run reads them. A nest's scale above that of the nest around it
   passed there, and stopped the run.
-- **Every trip in a person's day shows its mode.** On the Households tab, **How** has a line for each mode that the person uses, with its icon at the left and its name on the
+- **The browser app has a Scenarios tab**: every scenario side by side in one sheet, a row for each constant, coefficient, skim, table or option that one of them changes. A cell is
+  typed in, and emptied to have the project's value again. Scenarios are made, copied, renamed and deleted there, and comments in their files stay. A scenario that a run
+  would not read says why ([Scenarios side by side](docs/ui-scenarios.md)).
+- **Every trip in a person's day shows its mode.** On the Explain tab, **How** has a line for each mode that the person uses, with its icon at the left and its name on the
   line, so that a trip of a few minutes is as clear as a long one. The hours of one person's day are wider, by a tenth on a laptop and by a quarter on a phone, as they
   no longer share their width with names ([One person](docs/ui-results.md#one-person)).
 - **A taxi has an icon of its own** in the browser app: it had the one of a car.
-- **Every number of a model can be changed in the browser app, also after a calibration.** A model with numbers that `coefficients:` in project.yaml changes, as
-  `choicegraph calibrate --accept` leaves it, could only be read there. A number now changes where it stands: as a value in project.yaml, in the CSV of changed rows that it
-  names, or in the project's own CSV.
-- **The browser app writes a changed number of a starter as a row of `coefficients/<model>.csv`**, as `--accept` does, and no longer copies the model's whole CSV into the
-  project. So the starter's later changes to its other numbers still arrive. A blank cell that gets a number, or a number made blank, still copies the CSV
-  ([Which file an edit goes to](docs/ui.md#which-file-an-edit-goes-to)).
-- In a model's table, a click on the number that Enter had opened put the caret in it, so typing 5 over 3.5401 gave 35.5401. The first click takes the whole number now.
-- **`choicegraph lint` checks a model with the numbers that `coefficients:` gives**, of project.yaml or of a scenario, as a run reads them. A nest's scale above that of the nest around it
-  passed there, and stopped the run.
+- In the browser app, the bar with **Revert all** jumped down as a model opened, so a quick click could miss it, and an answer from before a revert could put the reverted
+  changes back on the page until the next edit.
+- **A calibration is set up in the browser app.** **+ New calibration** on the Run tab shows what the model gives now, with a box for the target of each row beside it, suggests
+  which numbers may move, and writes the files of `calibrations/NAME/`. The same page changes a calibration that the project has, and comments in its files stay. A target from
+  a survey can be set there too ([Set one up](docs/ui-run.md#set-one-up)).
+- **A calibration is accepted in the browser app.** **Accept these numbers** on its report writes what `choicegraph calibrate NAME --accept` writes, and each number is then in the
+  changes list, with Undo ([Accept its numbers](docs/ui-results.md#accept-its-numbers)).
 - **The browser app shows any ActivitySim region as it shows the Bay Area**, as the next five lines say. No model chooses otherwise.
 - **A project says how each mode is drawn**: `looks:` in its `words.yaml` has `walk`, `bike`, `car`, `taxi` or `transit` for a mode
   ([What a project can tell the page](docs/ui-results.md#what-a-project-can-tell-the-page)). A mode without words goes by the nest that it is in, and the transit modes of
@@ -66,13 +94,28 @@ can change between releases, and no compatibility shims are kept.
   the labels of how long a stop lasts.
 - **The SANDAG starter has the summaries of the MTC starter**, among them the distance driven per person, and its trips have their length. Its final tables
   hold every column of the project, so they have new ones: 13 of trips, and one each of tours and persons.
+- **The Brisbane example makes its own traffic.** The cars of a run of `examples/brisbane/calibrated` go on the roads, with vans, trucks and cars from the towns around
+  the region, and everybody chooses again with the new travel times, until under 1% of the car trips change. The whole region, 3.78 million
+  people, takes 33 minutes and 4.0 GB on 4 cores, and a car trip then takes as long as in the travel survey, to about a minute at every distance.
+  Its models are calibrated again on those times. `--flow models` runs them once without the roads
+  ([Its own traffic](docs/brisbane-roads.md)).
+- **`compare` no longer says that the skims changed** beside a scenario that only takes them times a number, in a project with several files of skims.
 - **See what every road and every transit line carries, on a map.** The Results tab of the browser app has a new part, **Roads and transit**, for runs that assign their
   trips: a road is as wide as its vehicles and as dark as it is full, a transit line as wide as its riders, at each time of day or over the whole day, in one run or as the change from
   the base. Beside the map are the longest full stretches, the busiest lines or the largest changes, and a click on a road or a line gives its numbers in both runs
   ([The roads and the transit lines, on a map](docs/ui-roads.md)).
+- **See who uses each road and each transit line.** With `by: {income: person.household.income_segment}` an `od_matrices` step also keeps its trips split by who makes them,
+  the new step `aequilibrae.road_users` puts each group on the paths of the last road assignment, and `aequilibrae.transit_assign` puts each on the lines. **Who uses it**, in the
+  app's Roads and transit, draws where one group is more or less than its usual share, and the card of a road or a line has a bar for each group. `examples/mtc_small` splits
+  its trips by income and purpose ([Who uses each road and line](docs/extensions/aequilibrae.md#who-uses-each-road-and-line)).
+- **See where those live who use a road or a transit line.** **Show where they live**, on the card of a road or a line in Roads and transit, shades the homes of the people on it,
+  by zone or by larger areas, for everybody or one group. AequilibraE's select link follows the run's trips over the road, and its strategies those on the line, when it is asked:
+  no run gets slower for it. An extension's own assignment can do the same (`follow` of its `ExtensionStep`)
+  ([Where they live](docs/ui-roads.md#where-they-live)).
 - **`map:` in `project.yaml` takes `nodes:`**, a CSV or Parquet file with the place of each node of the network, in degrees or in the coordinates of the zones' file. The map of the
   roads needs it, and no run reads it. A column `name` in the files of the links and the transit lines says what the app calls them. The scripts of the Bay Area's
   network write both.
+- **`skills install` and `skills list` find the project** from a folder inside it, as the other commands do. They took the folder they were given in.
 - **`run --scenario` takes a list of any length.** Names of more than 255 letters in all stopped with `File name too long`.
 
 ### A range on every forecast
@@ -543,7 +586,7 @@ No starter and no example but Brisbane chooses otherwise than with 0.3.1. These 
 
 - **The Households tab follows one household of a saved run through its day**, on a map and a timeline, with the chance of every choice. Open
   a choice to see what else was available, why it was not taken, and what would have changed it. The list of households begins with the least
-  likely choices of the run ([Households](docs/ui-results.md#households)). The demo in the docs has the tab too, with nine households.
+  likely choices of the run ([Households](docs/ui-results.md#explain)). The demo in the docs has the tab too, with nine households.
 - **`map:` in `project.yaml` names a GeoJSON file with the shapes of the zones**, and the map of the tab draws them. Without it each zone is a dot.
   No run reads the file, and the runs that you have show the shapes too ([The shapes of the zones](docs/models/inputs.md#the-shapes-of-the-zones)).
 - **What a run needs for the tab:** its tables, so not `save: {state: false}`, and whole choices, so not `--mode fractional`. With

@@ -72,7 +72,7 @@ function breaks(sizes, parts) {
 }
 
 // the colours of the entries: {of(entry), swatches: [[colour, the number that it ends with]], from smallest to largest}
-function colours(entries, alone) {
+export function colours(entries, alone) {
   const strong = entries.filter((e) => e.clear && e.x !== 0), ends = breaks(strong.filter((e) => e.x !== null).map((e) => Math.abs(e.x)), alone ? [0.35, 0.65, 0.88] : [0.45, 0.82]);
   const ramp = (scale) => ends.length ? scale.filter((_, k) => k >= scale.length - 1 - ends.length) : scale.slice(1, 2);  // fewer steps: the stronger ones
   const step = (scale, x) => { const c = ramp(scale), k = x === null ? c.length - 1 : ends.filter((b) => Math.abs(x) >= b).length; return c[k]; };
@@ -173,7 +173,7 @@ function Card({ view, ground, panel, base, asks, some, go, clear }) {
 const larger = (view) => view.areas.find((a) => a.n < (view.by ? view.ids.length : view.zones));
 
 // the area of each zone in the order that the map has them
-function inOrder({ zones, area }, ids) {
+export function inOrder({ zones, area }, ids) {
   const of = new Map(zones.map((zone, k) => [zone, area[k]]));
   return ids.map((id) => of.get(id) ?? -1);
 }
@@ -186,7 +186,7 @@ function tip(e, { base, run, unit, alone }) {
 }
 
 // what the colours say, over the map
-function Key({ paint, words: { unit, alone } }) {
+export function Key({ paint, words: { unit, alone } }) {
   const { ends, less, more, own, chance } = paint, said = (b, sign) => `${sign}${b >= 1 ? whole(b) : b}${unit === "percent" ? "%" : ""}`;
   const strip = (scale, sign) => html`<span class="cramp">${scale.map((c, k) => html`<span key=${c}><i style=${{ background: c }}></i>${k < scale.length - 1 && ends[k] !== undefined ? html`<b>${said(ends[k], sign)}</b>` : null}</span>`)}</span>`;
   const back = (scale) => html`<span class="cramp">${[...scale].map((c, k) => ({ c, k })).reverse().map(({ c, k }) => html`<span key=${c}><i style=${{ background: c }}></i>${k > 0 && ends[k - 1] !== undefined ? html`<b>${said(ends[k - 1], "\u2212")}</b>` : null}</span>`)}</span>`;

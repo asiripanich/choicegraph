@@ -9,6 +9,7 @@ run:
       until: {demand_change: 0.01}   # share of car trips moved since the last pass
       steps: [activitysim, aequilibrae.assign]   # activitysim: every stage the run does not name
   - aequilibrae.transit            # riders on the transit lines, from the last pass's trips
+  - aequilibrae.users              # who uses each road
   - activitysim.outputs
 steps:                           # no shadow pricing: it needs more choosers per zone than a sample has
   school_location: {shadow_pricing: null}

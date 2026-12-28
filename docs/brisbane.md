@@ -18,14 +18,15 @@ did at each step, so that you can do the same for your city.
 | **4. Estimate** | `choicegraph estimate` fits every model to what the survey's people chose. | [The estimates](brisbane-estimates.md) |
 | **5. Run** | Households of the survey are repeated until they add up to the census of each zone: 3.78 million people. The models choose a day for each. A first run finds the faults that no fit shows. | [The first run](brisbane-run.md) |
 | **6. Calibrate** | `choicegraph calibrate` moves constants until a run does what the newest survey found. Then we test it on what it has not seen. | [Calibrate and test](brisbane-calibration.md) |
+| **7. Traffic** | The run's own cars, with trucks and cars from outside, fill the roads. Where they are full a trip takes longer, and everybody chooses again. | [Its own traffic](brisbane-roads.md) |
 
-**This model cannot forecast yet.** Its roads are as busy as we guess, not as its own trips make them, and the number of jobs in each suburb is
-known only for the City of Brisbane.
+**This model cannot forecast yet.** The number of jobs in each suburb is known only for the City of Brisbane, trucks and cars from outside the region
+are stand-ins, and no traffic count has tested it.
 
 ## Try it
 
 You need a clone of the repository, 3 GB of disk and 16 GB of memory. The first command downloads 430 MB and makes all the tables in
-about 7 minutes. The second fits the mode choice models to 62,000 tours and 144,000 trips.
+about 10 minutes. The second fits the mode choice models to 62,000 tours and 144,000 trips.
 
 ```console
 $ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --with fastexcel==0.22.0 \
@@ -70,5 +71,6 @@ Network <brisbane-network>
 Estimates <brisbane-estimates>
 Run <brisbane-run>
 Calibration <brisbane-calibration>
+Traffic <brisbane-roads>
 Reproduce <brisbane-reproduce>
 ```

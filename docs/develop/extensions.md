@@ -106,6 +106,8 @@ road assignment. It runs as a Python step:
 | `skims(options)` | what it lists under `skims:`, the skims it reads through `step.skims` |
 | `meets(options)` | the reason households meet inside the step (`"a mean of all vehicles"`), or `None`, as a kind's `meets` does. Give it when the step works out a mean, a share or a total over households, persons, tours or trips: a run in blocks runs a step without it once in every block, on that block's households alone, and nothing says that the answer is another one (unless the project gives the step `blocks: 1`) |
 | `libraries` | the Python packages the step needs that choicegraph does not install, each a `Library(module, name, requirement)`, such as `Library("aequilibrae", "AequilibraE", "choicegraph[aequilibrae]")`: the module to import, its name in a message, and what `pip install` takes. When one is not installed, lint, a run and the browser app say so [before the first step](../cli.md#what-a-run-needs), with the command that installs it |
+| `follows` | for a step that assigns trips to a network: the table whose rows it loads (`links`, `transit_segments`), and the output it needs to follow trips again after the run. The app's [Where they live](../ui-roads.md#where-they-live) needs it |
+| `follow(step, measure, ids, period, demand)` | how often a trip between two zones uses the rows `ids` of that table. It returns, for each class of the matrices `demand` that is on them, a zones by zones array of how many times a trip uses them, and the number that turns trips into the run's `measure` (`volume`, `load` or `boardings`) |
 | `summed` | as a kind's: `True` when `run` adds up its mean, share or total with `step.team.sum`, so that several processes can run it together |
 | `runs_models` | `True` when `run` calls the models of other steps in a `step.sandbox()`: they read columns that `reads` does not name, so [`choicegraph status`](../cli.md#status) counts the step as reading every table, and the files of the models of the steps that its `with:` names (of every model when it names none) |
 | `micro` | as a kind's, a text: why the step needs one choice for each chooser |
@@ -117,8 +119,8 @@ road assignment. It runs as a Python step:
 ```
 
 A project lists it by name, `assign` in a package called `aequilibrae`, with its settings under `with:` in
-`models/assign.yaml`; in a package of another name the file says `use: aequilibrae.assign` too. The step takes `with:` and
-`description:` and nothing else: what it reads and writes comes from `reads(options)`, `writes(options)` and
+`models/assign.yaml`; in a package of another name the file says `use: aequilibrae.assign` too. The step takes `with:`,
+`description:` and `blocks:` and nothing else: what it reads and writes comes from `reads(options)`, `writes(options)` and
 `skims(options)`.
 
 ## A spec type: `SPEC_TYPES`

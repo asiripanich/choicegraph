@@ -3,6 +3,9 @@ network, by period.
 
 The numbers are those that the assignments wrote into the runs' folders (core.saved.results: links, pieces). Of a run of several
 seeds they are the mean of its seeds. A link that only one of the two runs has carries nothing in the other.
+
+Where the matrices of a run have by:, its folder says who uses them too (Results.road_users, transit_users), by the name of
+each split and its value. All of it counts trips of the run's own people: those that a file brings have no group.
 """
 
 from __future__ import annotations
@@ -150,6 +153,128 @@ def lines_at(runs: Runs, start: int, end: int, kind: str) -> dict[str, dict[str,
         for line, period, load in () if table is None else table.iter_rows():
             by = out.setdefault(line, {}).setdefault(name, {})
             by[period] = by.get(period, 0.0) + load
+    return out
+
+
+# --------------------------------------------------------------------------- who uses them
+ROADS, TRANSIT = "roads", "transit"
+Who = dict[str, dict[str, dict[str, float]]]  # split -> value -> period, or "all"
+
+
+def averages(runs: Runs) -> dict[str, dict[str, Who]]:
+    """Each group's share of all the distance driven, and of all boardings: what -> run -> split -> value -> period. Only
+    what runs say who uses it."""
+    out: dict[str, dict[str, Who]] = {}
+    for what in (ROADS, TRANSIT):
+        for name, each in runs.items():
+            tables = [_used_most(run, what) for run in each]
+            there = [t for t in tables if t is not None]
+            if there:
+                out.setdefault(what, {})[name] = _shares(pl.concat(there, how="vertical_relaxed"))
+    return out
+
+
+def _used_most(run: Results, what: str) -> pl.DataFrame | None:
+    """period, by, value, much: what each group drives in all, or how often it boards."""
+    users = _users(run, what)
+    if users is None:
+        return None
+    links = run.links() if what == ROADS else None
+    if links is not None and "distance" in links.columns:
+        users = users.join(links.select("link_id", "period", "distance"), on=["link_id", "period"])
+        much = pl.col("vehicles") * pl.col("distance")
+    else:
+        much = pl.col("vehicles" if what == ROADS else "boardings")
+    return users.group_by("period", "by", "value").agg(much.cast(pl.Float64).sum().alias("much"))
+
+
+def _shares(used: pl.DataFrame) -> Who:
+    both = pl.concat([used, used.with_columns(pl.lit("all").alias("period"))], how="vertical_relaxed")
+    both = both.group_by("period", "by", "value").agg(pl.col("much").sum())
+    both = both.with_columns(share=pl.col("much") / pl.col("much").sum().over("period", "by"))
+    out: Who = {}
+    for by, value, period, share in both.sort("by", "value").select("by", "value", "period", "share").iter_rows():
+        out.setdefault(by, {}).setdefault(value, {})[period] = share
+    return out
+
+
+def _users(run: Results, what: str) -> pl.DataFrame | None:
+    """The rows of who uses the links, or the pieces of the lines, with the line of each piece and its ends."""
+    if what == ROADS:
+        return run.road_users()
+    users, pieces = run.transit_users(), run.pieces()
+    if users is None or pieces is None:
+        return None
+    return users.join(pieces.select("segment_id", *PIECE, "line").unique("segment_id"), on="segment_id")
+
+
+@dataclass(frozen=True)
+class Users:
+    """One group on the links, pieces or lines that anybody of the split uses in a period."""
+
+    ids: pl.DataFrame
+    part: np.ndarray  # the vehicles, riders or boardings of the group
+    all: np.ndarray  # those of every group
+    sampled: np.ndarray  # about how many trips of the run `all` stands for
+
+
+def group(runs: Runs, what: str, by: str, value: str) -> dict[str, dict[str, dict[str, Users]]]:
+    """Where one group is: links, pieces or lines -> run -> period."""
+    measures = (
+        {"links": (ROAD, "vehicles")} if what == ROADS else {"pieces": (PIECE, "load"), "lines": (LINE, "boardings")}
+    )
+    out: dict[str, dict[str, dict[str, Users]]] = {k: {} for k in measures}
+    for name, each in runs.items():
+        there = [t.filter(pl.col("by") == by) for run in each if (t := _users(run, what)) is not None]
+        for kind, (keys, amount) in measures.items() if there else ():
+            table = _counted(pl.concat(there, how="vertical_relaxed"), [*keys, "period"], amount, len(each), value)
+            out[kind][name] = {
+                str(period): Users(
+                    of.select(keys), of["part"].to_numpy(), of["all"].to_numpy(), of["sampled"].to_numpy()
+                )
+                for (period,), of in table.partition_by("period", as_dict=True, maintain_order=True).items()
+            }
+    return out
+
+
+def _counted(users: pl.DataFrame, keys: list[str], amount: str, seeds: int, value: str) -> pl.DataFrame:
+    """part, all and sampled for each of `keys`; seeds: how many each amount is the mean of."""
+    many = pl.col(amount).cast(pl.Float64)
+    rows = pl.col("sampled").cast(pl.Float64)
+    if amount == "boardings":  # `sampled` goes with those on board
+        rows = pl.when(pl.col("load") > 0).then(rows * many / pl.col("load")).otherwise(0.0)
+    return (
+        users.group_by(keys, maintain_order=True)
+        .agg(
+            part=many.filter(pl.col("value") == value).sum() / seeds,
+            all=many.sum() / seeds,
+            sampled=rows.sum(),
+        )
+        .filter(pl.col("all") > 0)
+    )
+
+
+def who(runs: Runs, what: str, here: pl.Expr, amount: str) -> dict[str, dict[str, Who]]:
+    """Who uses the links or pieces that `here` picks: `amount` and `sampled` -> run -> split -> value -> period."""
+    out: dict[str, dict[str, Who]] = {"amount": {}, "sampled": {}}
+    for name, each in runs.items():
+        there = [t.filter(here) for run in each if (t := _users(run, what)) is not None]
+        if not there:
+            continue
+        out["amount"][name], out["sampled"][name] = {}, {}
+        for (by, value), of in (
+            pl.concat(there, how="vertical_relaxed")
+            .sort("by", "value")
+            .partition_by("by", "value", as_dict=True)
+            .items()
+        ):
+            for period, _, many, sampled in (
+                _counted(of, ["period", "by"], amount, len(each), value)
+                .select("period", "by", "all", "sampled")
+                .iter_rows()
+            ):
+                out["amount"][name].setdefault(by, {}).setdefault(value, {})[period] = many
+                out["sampled"][name].setdefault(by, {}).setdefault(value, {})[period] = sampled
     return out
 
 

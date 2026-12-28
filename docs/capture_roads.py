@@ -1,4 +1,4 @@
-"""Take the two pictures of the roads and the transit lines that docs/ui-roads.md shows (docs/ui-roads.png and docs/ui-roads-link.png).
+"""Take the pictures of the roads and the transit lines that docs/ui-roads.md shows (docs/ui-roads*.png).
 
     uv run --group browser --with pillow python docs/capture_roads.py PROJECT OUT_DIR [CHROMIUM]
 
@@ -19,6 +19,8 @@ from choicegraph.ui.workspace import Workspace
 ASKS = "results?base=base&runs=dearer_driving&show=roads"
 BAY = (0.52, 0.6)  # where the bay is on the map of the whole region, as shares of its width and height
 BRIDGE = "I-80 east, San Francisco"
+OVER = "20019"  # its link
+STREET = "8112"  # a link of a main road in Oakland
 
 
 def picture(page: Page, path: Path) -> None:
@@ -34,6 +36,11 @@ def picture(page: Page, path: Path) -> None:
         "height": card["y"] + card["height"] - top["y"] + 14,
     }
     page.screenshot(path=path, clip=clip)
+    smaller(path)
+
+
+def smaller(path: Path) -> None:
+    """The same picture in 128 colours."""
     Image.open(path).convert("RGB").quantize(128, dither=Image.Dither.NONE).save(path, optimize=True)
     print(f"{path.name}: {path.stat().st_size / 1000:.0f} kB")
 
@@ -58,6 +65,27 @@ def main(project: Path, out: Path, chromium: str | None = None) -> None:
         side.get_by_role("button", name=BRIDGE).click()
         page.locator(".cnet-table").wait_for()
         picture(page, out / "ui-roads-link.png")
+        # a page of its own, as one that is open keeps its map where it is
+        page = browser.new_page(viewport={"width": 1400, "height": 1060}, device_scale_factor=1.5)
+        who = f"http://127.0.0.1:{server.port}/?token=pictures#{ASKS}&see=who&who=income:1&time=AM"
+        page.goto(who)
+        side = page.locator(".cnet-side")
+        side.get_by_role("listitem").first.wait_for(timeout=120_000)
+        page.mouse.move(ground["x"] + BAY[0] * ground["width"], ground["y"] + BAY[1] * ground["height"])
+        for _ in range(2):
+            page.mouse.wheel(0, -300)
+        picture(page, out / "ui-roads-who.png")
+        page = browser.new_page(viewport={"width": 1400, "height": 1500}, device_scale_factor=1.5)
+        page.goto(f"{who}&pick=link:{STREET}")
+        page.locator(".cnet-who").first.wait_for(timeout=120_000)
+        page.locator(".cnet-card").screenshot(path=out / "ui-roads-who-link.png")
+        smaller(out / "ui-roads-who-link.png")
+        page = browser.new_page(viewport={"width": 1400, "height": 1060}, device_scale_factor=1.5)
+        page.goto(
+            f"http://127.0.0.1:{server.port}/?token=pictures#results?base=base&show=roads&time=AM&live=1&pick=link:{OVER}"
+        )
+        page.locator(".cnet-side ol li").first.wait_for(timeout=120_000)
+        picture(page, out / "ui-roads-homes.png")
         browser.close()
     server.shutdown()
     server.server_close()

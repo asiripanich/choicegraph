@@ -213,7 +213,11 @@ def _parse(name: str, s, where: str) -> Summary:
         raise SpecError(f"{where}: needs from:, the table it summarizes")
     for key in ("where", "value"):
         if s.get(key) is not None:
-            cexpr.parse(str(s[key]), f"{where}.{key}")
+            if counts := cexpr.aggregates(cexpr.parse(str(s[key]), f"{where}.{key}")):
+                raise SpecError(
+                    f"{where}: {key}: cannot count or sum other rows: {ast.unparse(counts[0])!r}; make it a derived column of "
+                    f"{s['from']} in entities.yaml and name that here"
+                )
     base = {
         "table": s["from"],
         "where": None if s.get("where") is None else str(s["where"]),
