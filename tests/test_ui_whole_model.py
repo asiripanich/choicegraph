@@ -56,6 +56,7 @@ def test_what_if_a_part_counted_for_more(answers, city):
     run = choicegraph.load(city / "runs" / "base")
     labels = run.log.models["tour_mode"].labels
     assert said["parts"] and said["stops"] == list(whole_model.STOPS)
+    assert said["of"] == ask(answers, "model")["of"]
     for part in said["parts"][:3]:
         for times in (0.5, 2.0):
             at = said["stops"].index(times)
