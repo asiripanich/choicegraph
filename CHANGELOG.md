@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **A run no longer writes `graph.html` into its folder.** `choicegraph graph PROJECT -o page.html` makes the same page, and the Run tab of
+  `choicegraph ui` has the drawing ([The interactive page](docs/cli.md#the-interactive-page)).
 - **A model's `prepare:` can count and add up related rows**, such as `n_adults: count(members, age >= 18)` for a household. `choicegraph lint` passed such a formula, and the run
   then stopped with `unable to find column "count(members, age >= 18)"`. It gives what the same formula gives in `entities.yaml`, and lint checks the rows and columns it names
   ([Preparing data for a model](docs/models/prepare.md#the-prepare-block)).
@@ -25,6 +27,12 @@ can change between releases, and no compatibility shims are kept.
 - **A project's `entities.yaml` goes over its starter's key by key**: `age: {max: 130}` changes that limit and nothing else, `null` takes out what the starter says, and `level: none`
   ends a check. Two files that said different things of a column stopped the run, so a project could not change one
   ([Changing a project](docs/concepts/changing-a-project.md#package-files)).
+- **The browser app runs only what changed.** Its Run form carries on from a saved run that kept checkpoints, as `choicegraph run --from` does: it says what an edit changed, marks the
+  steps that run again on the graph and takes the others from the run. A run that failed is carried on from where it got to. The run.json of such a run says which one it
+  carries on from, under `carried_on` ([Run only what changed](docs/ui-run.md#run-only-what-changed)).
+- **What the members of a household gain by doing the same can be added in the browser app**, for two or three people of some types or for the whole household, and the choice that all
+  of them make at once has its settings there ([What a household does together](docs/ui-model.md#what-a-household-does-together)). So does how many versions of the skims a loop
+  keeps, and what the loop is for ([The limits of a loop](docs/ui-run.md#the-limits-of-a-loop)).
 - **`choicegraph schema` says in plain words what each key of a step and a model does**, for the editor that reads it.
 - **A step can be added in the browser app**: one that the starter has ready, one of another starter, whose files are copied into the project, or a new one. A new one is a yes or
   no, one of a list, one of the zones, shares from a table, or a Python function, and starts with a file that runs. The app says what of a ready one would not fit before it is
@@ -108,8 +116,15 @@ can change between releases, and no compatibility shims are kept.
 - **A taxi has an icon of its own** in the browser app: it had the one of a car.
 - In the browser app, the bar with **Revert all** jumped down as a model opened, so a quick click could miss it, and an answer from before a revert could put the reverted
   changes back on the page until the next edit.
+- **A study is made, run and read in the browser app.** It is a column of the Scenarios tab whose cells are ranges, such as `-20% to +50%`, `15 to 25, likely 18` or `sd 10%`, with
+  the number of runs and the scenarios that it runs too. The Run tab starts it, says how many runs are done and about how long the others take, stops it, and carries on from the
+  runs that are there ([Studies in the app](docs/ui-studies.md)).
 - In the browser app on a slow machine, the question that **Revert all** asks and the editor of a filter on the Results tab could close by themselves, when they were opened just as
   the page changed.
+- **The Results tab keeps still while new numbers are worked out.** A new filter took the line with the command away and pushed the charts down, and the answer brought both back, so
+  a click made at that moment could be lost. The line and the old charts now stay in place, dimmed, until the new numbers are there, and the title says at once whom they are for.
+  A study that is ticked lists its scenarios at once, not seconds later with its numbers, which moved the runs below it. In the bar at the bottom, **Show changes** no longer
+  moves when an edit has been saved.
 - **A calibration is set up in the browser app.** **+ New calibration** on the Run tab shows what the model gives now, with a box for the target of each row beside it, suggests
   which numbers may move, and writes the files of `calibrations/NAME/`. The same page changes a calibration that the project has, and comments in its files stay. A target from
   a survey can be set there too ([Set one up](docs/ui-run.md#set-one-up)).
@@ -175,6 +190,9 @@ can change between releases, and no compatibility shims are kept.
   ([more](docs/studies.md#coefficients-that-you-estimated)). Its results have them as one input, *estimated coefficients*.
 - **Brisbane has a study ready to run**, `how_sure`: how sure is what faster transit changes, with the errors of every model that it fitted and travel times up to 10% off, which is our guess
   ([its forecast with its range](docs/how-sure.md#brisbane-a-forecast-with-its-range)).
+- **A large run on a Mac no longer stops at its end with "Concurrent access has been detected".** Every run of the whole Bay Area that we made there did, once its results were written: the figures
+  of its dashboard look skims up on several threads at once, in tables of over 200,000 rows, and Numba ended the process. The browser app could stop the same way. Such look-ups wait for each other now.
+  Releases 0.3.0 to 0.4.0 have the fault.
 
 ## 0.4.0 (2026-12-28)
 

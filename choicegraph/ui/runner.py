@@ -26,7 +26,7 @@ and deletes it when it finishes (core.saved.runs.prepare). A calibration that st
 
 When the app has no run of its own going, it follows one that is: a run an earlier app started, or a shell. The run's
 run.json holds its process, so the page can show it and stop it (core.saved.runs.going says whether it still goes). Of a run of
-several seeds it shows the seed that started last, of a study its first run, and Stop stops them all.
+several seeds it shows the seed that started last, of a study the run that did (studying.py), and Stop stops them all.
 """
 
 from __future__ import annotations
@@ -291,7 +291,7 @@ class Runner:
             aim, carried = self._aim(str(args.get("calibration") or ""), folder if args.get("resume") else None)
             self._make_way(asked, args.get("replace"))
             self.jobs = [Job(command) for command in asked]
-            self.flow = aim.flow or "" if aim else str(args.get("flow") or "").strip()
+            self.flow = aim.flow or "" if aim else asked[0].flow or str(args.get("flow") or "").strip()
             limit = aim and int(str(args.get("passes") or "").strip() or aim.passes)
             self.calibration = {"name": aim.name, "limit": limit, "passes": [], "from": carried} if aim else None
             self.followed = None
@@ -495,8 +495,8 @@ class Runner:
         goes, its output, and its steps so far. That one is the first that goes, else the last that ended; or a run that the app
         follows.
         going: whether any is still to end. shown: the run whose steps they are, name/seed_K in a run of several seeds. seconds: None
-        until it has begun. calibration: of a calibration, its passes so far (from: the one it carried on from). put_back: the run it
-        was to replace is there again."""
+        until it has begun. carried_on: {run, after}: the saved run whose steps it took, up to that one. calibration: of a
+        calibration, its passes so far (from: the one it carried on from). put_back: the run it was to replace is there again."""
         going = self.running()  # asked before the files are read: what an ended run left there is final
         if not going:
             followed = self._follow()
@@ -565,6 +565,8 @@ class Runner:
         elif begun and "seeds" in meta:
             done, whole = len(seeds.finished(folder)), len(meta["seeds"])
         seconds = _seconds(meta, state == "running") if begun else None
+        if begun and study_runs.is_study(folder):
+            seconds = _took(job)
         return {
             "name": name,
             "of": job.command.makes[name],
@@ -597,8 +599,11 @@ class Runner:
             it = _blank(name, going and ended is None and (alone or first), ended)
             printed = console if alone else _apart(console, job.command.makes[name].partition("/")[2])
             it["message"] = _reason(printed) if it["status"] == "failed" else None
+        if it["study"]:
+            it["seconds"] = _took(job)
+            it["message"] = it["message"] or (_reason(console) if it["status"] == "failed" else None)
             if alone and job.proc is not None and not going:
-                it["seconds"] = round((job.ended or time.time()) - job.started, 1)
+                it["seconds"] = _took(job)
         if self.calibration is not None and it["shown"]:
             self.calibration["passes"] = passes_of(folder) or self.calibration["passes"]
         return {
@@ -638,6 +643,7 @@ class Runner:
     def _saved(self, name: str, going: bool) -> dict:
         """What a run's folder says of it."""
         from ..core.saved import runs, seeds, study_runs
+        from . import studying
 
         whole, _, seed = name.partition("/")
         folder = runs.run_folder(self.root, whole)
@@ -647,10 +653,12 @@ class Runner:
         meta = _meta(folder)
         if seed:
             going = runs.going(meta)
-        shown, message = name, meta.get("message")
-        if study and not seed:  # its first run: the project as it is, which all the others start from
-            folder = study_runs.run_folder(folder, study_runs.FIRST)
-            shown = f"{name}/{study_runs.FIRST}"
+        shown, message, peak, how = name, meta.get("message"), meta.get("peak_gb"), None
+        if study and not seed:  # the run that started last, and its first one once it is over
+            how = studying.goes(folder, going)
+            message, peak = next((f["message"] for f in how["failed"]), message), how.pop("peak_gb")
+            shown = f"{name}/{how['shown']}"
+            folder = study_runs.run_folder(folder, how.pop("shown"))
         elif seeds.is_seeds(folder):  # the seed that started last; its run says what it does
             metas = seeds.run_metas(folder)
             message = next((m["message"] for m in metas.values() if m.get("message")), None)
@@ -664,16 +672,23 @@ class Runner:
         return {
             **_blank(name, going, status),
             "shown": shown,
-            "flow": _meta(folder).get("flow"),
+            "flow": _meta(folder).get("flow") or meta.get("flow"),
             "seconds": _seconds(meta, going),
-            "peak_gb": meta.get("peak_gb"),
+            "peak_gb": peak,
             "message": message,
+            "study": how,
+            "carried_on": _meta(folder).get("carried_on"),
             "console": self._tail(folder / "run.log"),
             "progress": _failed_steps(progress, status),
             "calibration": {"name": None, "limit": None, "passes": passes_of(folder), "from": None}
             if calibrates
             else None,
         }
+
+
+def _took(job: Job) -> float:
+    """The seconds of a command: study.json has when the first run of the study began, also when others were made another day."""
+    return round((job.ended or time.time()) - job.started, 1)
 
 
 def _blank(name: str, going: bool, status: str | None) -> dict:
@@ -694,6 +709,8 @@ def _blank(name: str, going: bool, status: str | None) -> dict:
         "console": [],
         "progress": summarise(Path("")),
         "calibration": None,
+        "study": None,
+        "carried_on": None,
         "put_back": False,
     }
 

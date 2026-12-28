@@ -167,7 +167,7 @@ choicegraph/extensions/aequilibrae/                  # road assignment with Aequ
 choicegraph/kernels/                                 # Compiled kernels: the plan of a spec, the Numba source written from it, and the cache folder of what was compiled.
 choicegraph/machine/                                 # The machine a run is on: its cores, memory and open files, new processes, locks on files and Ctrl-C.
 choicegraph/skills/                                  # agent skills that ship in the package (SKILL.md by hand, reference/ by scripts/update_skills.py)
-choicegraph/ui/                                      # `choicegraph ui`: a local browser app over a project's files (stdlib server, workspace, each model as one table with plain names, line edits, the list of changes with undo and revert, step settings and moves, a loop's limits, every scenario side by side in one sheet, setting a calibration or an estimation up and accepting it, making a summary, run start/watch/stop, results and compare, static/ page with vendored Preact + htm)
+choicegraph/ui/                                      # `choicegraph ui`: a local browser app over a project's files (stdlib server, workspace, each model as one table with plain names, line edits, the list of changes with undo and revert, step settings and moves, a loop's limits, every scenario side by side in one sheet with the studies as columns of ranges, a study run and followed, setting a calibration or an estimation up and accepting it, making a summary, run start/watch/stop, results and compare, static/ page with vendored Preact + htm)
 docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/
 examples/                                            # the example projects: mtc_region (the whole Bay Area, 50,000 households) is the one the docs' loop walkthrough runs; mtc_small is its 25-zone base, which it extends
 examples/activitysim/                                # ActivitySim's models of six regions: build.py NAME WORK downloads one with its data, imports it (sandag: copies the starter) and lays NAME/ over it; docs/activitysim-models.md shows them, from what docs/capture_activitysim_model.py keeps
@@ -281,7 +281,7 @@ These were decided by the project owner. Don't change them without being asked.
   Code that takes `model:` or `coefficients:` from a file itself reads it with `_yaml.model_file` or `read_spec_yaml`, or through
   `_yaml.with_names`, which fill in the two names that a file leaves out. A starter, an example or an import leaves out what is the default:
   those two names, the one alternative of an `alternatives_from:` table, and the spec of a sample that is the model's own without its logsums.
-- `kernels/plan.py` is what the plans of both kernels share and `kernels/runtime.py` compiles and runs them; `*_plan.py` and `*_numba.py` add
+- `kernels/plan.py` is what the plans of both kernels share and `kernels/runtime.py` compiles and runs them; a loop with `numba.prange` is made with `kernels/every_core.py`, never with `parallel=True`; `*_plan.py` and `*_numba.py` add
   only what is their own. `zonesample.draw` is the only way to draw the sample of a model with `sample:`, and
   `spec_files.load_sample_spec` the only way to get the model that draws it (`spec.own_sample` where `sample:` names no spec).
 - Everything also runs without Numba, in NumPy, as it does in a browser tab. `kernels.worth.pays(n, least)` says whether a kernel computes n things:
