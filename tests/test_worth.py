@@ -53,6 +53,12 @@ def test_a_block_that_says_something_else_is_a_problem_that_tells_what(city, old
     assert len([p for p in problems if says in p and "benefits" in p]) == 1, problems
 
 
+def test_a_coefficient_that_is_still_to_be_estimated_is_no_problem(city):
+    rows = city / MODEL.replace(".yaml", ".csv")
+    rows.write_text(rows.read_text(encoding="utf-8").replace("b_cost,,-0.35", "b_cost,,0"), encoding="utf-8")
+    assert with_block(city) == []
+
+
 def test_an_hour_from_a_study_says_where_it_is_from(city):
     minutes = "  money: -p.b_cost / income_scale\n", "  value_of_time: 15\n"
     check = "money: {train_fare: 1}, ", ""

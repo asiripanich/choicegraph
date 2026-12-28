@@ -147,6 +147,8 @@ def problems(compiled: CompiledModel) -> list[str]:
         where = f"{spec.name}.benefits.{unit}"
         one = np.broadcast_to(np.asarray(values.of(worth.tree), float), (ROWS,))
         known = np.isfinite(one)
+        if known.any() and not one[known].any():
+            continue  # its coefficient is 0 until an estimation finds it
         if not (one[known] > 0).all() or not known.any():
             out.append(
                 f"{where}: how much utility one of it is has to be above 0 for everybody; a coefficient of a cost or a time is "
