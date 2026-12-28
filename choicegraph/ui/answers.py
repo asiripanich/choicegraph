@@ -7,6 +7,7 @@
     GET step?id=&file=  one step and its model (file: another spec the step reads)
     GET calibrations    the calibrations the project can run, for the Run screen
     GET calibration?name=   what one would do: its targets, what it may move, the steps it runs again (calibrations.py)
+    GET calibration/...     start, target, numbers, picked, setup: what the page that sets one up asks (calibration_setup.py)
     GET signature       changes when a file of the project changes; the page asks every two seconds
     GET changes         what the project changes in its models and steps, one change at a time (history.py)
     GET runs            the saved runs, the scenarios, and the run the app started (runner.py)
@@ -22,6 +23,7 @@
     POST dashboard/segment   add a segment to segments.yaml ({name, filters, description, replace, seen}; dry: only say its lines)
     POST dashboard/save      write the tables of {base, runs, segment}, as `choicegraph compare` does
     POST edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again
+    POST calibration    one edit of a calibration's files: {op, name, ...} (calibration_edit.py)
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
                              open: {step, file}: answers that step again too
     POST run            start `choicegraph run` ({name, flow, scenario, memory, workers}; replace: the name of a
@@ -39,7 +41,7 @@ from collections.abc import Mapping
 from http import HTTPStatus
 
 from ..errors import ChoicegraphError
-from . import dashboard, households
+from . import calibration_edit, calibration_setup, dashboard, households
 from .workspace import Workspace
 
 
@@ -104,6 +106,8 @@ class Answers:
         first, _, rest = route.partition("/")
         if first == "dashboard":
             return dashboard.ask(self.dashboard, rest, query)
+        if first == "calibration":
+            return calibration_setup.ask(ws, self.dashboard.board, rest, query)
         return households.ask(self.households, route, query)
 
     def _done(self, route: str, body: dict) -> object:
@@ -112,6 +116,8 @@ class Answers:
             case "edit":
                 args = {k: v for k, v in body.items() if k not in ("step", "file", "op")}
                 return ws.edit(str(body.get("step", "")), body.get("file") or None, str(body.get("op")), args)
+            case "calibration":
+                return calibration_edit.edit(ws, body)
             case "undo":
                 return ws.undo(body)
             case "run":
