@@ -41,17 +41,21 @@ def compare_benefits(
     TABLE.COLUMN, what the groups are of. bases: run -> the run that it stands beside instead."""
     asked = segments.one(extends.chain_of(board.root)[0], segment) if segment is not None else None
     out: list[str] = []
+    cannot: list[str] = []
     for name in names:
         of, filters = _column(by) if by else None, asked.filters if asked else {}
         said = board.gains(base, names, filters, names if anyway else (), name, of, bases=bases)
         assert said is not None  # nobody gives it up here
         if said["why"]:
-            raise SpecError(f"{name}: {said['why']}")
+            cannot.append(f"{name}: {said['why']}")
+            continue
         folder = board.folder(name) / FOLDER / (segment or "")
         folder.mkdir(parents=True, exist_ok=True)
         _table(said).write_csv(folder / FILE)
         out += [*([""] if out else []), *lines(said, segment), f"wrote {mark('next', str(_short(folder / FILE)))}"]
-    return out
+    if not out:
+        raise SpecError("\n".join(cannot))
+    return [*out, *([""] if cannot else []), *(note(f"not shown: {why}") for why in cannot)]
 
 
 def _column(by: str) -> tuple[str, str]:

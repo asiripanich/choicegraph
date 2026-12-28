@@ -7,7 +7,7 @@
                           and `beside` which run its changes are from: the base, or one that it was given instead
     refused, cannot       run -> why it is not there: it is of other people (ask for it `anyway`), or it can't be shown at all
     warned                run -> what to know of one that is there all the same
-    other_households      which of the runs have other households than what they stand beside, and what that means; "" where none has
+    other_households      the runs that have other households than what they stand beside, and `says`, what to know of it in words
     filters, segment      the filters it is under, table -> expression, and the saved segment they are, if they are one
     segments              the saved ones
     studies               what each study among the runs takes as uncertain (core.dashboard.spread)
@@ -323,14 +323,18 @@ class Board:
         first = self._run(base)
         return first, self._pair(first, self._run(name), anyway)
 
-    def _other_households(self, beside: Iterable[Beside]) -> str:
-        """Which of the runs have other households than what they stand beside, in words; "" where none has."""
+    def households(self, base: str, run: str, anyway: bool = False) -> str:
+        """What to know of the households of a run beside another, where they are others; else ""."""
+        return self._other_households([self.pair(base, run, anyway)[1]])["says"]
+
+    def _other_households(self, beside: Iterable[Beside]) -> dict:
 
         def other(a: Results, b: Results) -> bool:
             return _keep(self._others, (_key(a), _key(b)), KEPT, partial(other_households, a, b))
 
         with self._lock:
-            return said_of_households([b.pairs[0] for b in beside if other(*b.pairs[0])])
+            those = [b for b in beside if other(*b.pairs[0])]
+            return {"runs": [b.run.name for b in those], "says": said_of_households([b.pairs[0] for b in those])}
 
     def spread(
         self,
@@ -476,6 +480,9 @@ class Board:
         filters = view.said["filters"]
         with self._lock:
             whys = self._ask(pairs[0][0], where.cannot)
+            if len({self._ask(one, where.zones) for one in pairs[0]}) > 1:
+                why = f"{run} has other zones than {base}, so there is nothing to compare zone by zone"
+                return {"run": run, "base": base, "panel": panel, "panels": dict.fromkeys(whys, why), "why": why}
             panel = panel or where.first(view.panels, whys, run)
             if whys.get(panel, "") or panel not in view.panels:
                 why = whys.get(panel) or "there is no such decision in these runs"
@@ -607,12 +614,13 @@ class Board:
         if run.kind == STUDY:
             study = study_runs.read(run.folder)
             luck, reached = _several(_draws(study), "draw"), False
-            meta = {**meta, "scenario": None, "ended": study.get("ended")}
+            meta = {**meta, "scenario": None, "scenario_extends": None, "ended": study.get("ended")}
             scenarios = [s for s, draws in study_runs.by_draw(study).items() if s != study_runs.BASE and 0 in draws]
         return {
             "name": run.name,
             "kind": run.kind,
             "scenario": meta.get("scenario"),
+            "extends": list(meta.get("scenario_extends") or ()),  # the scenarios that it starts from, the nearest first
             "scenarios": scenarios,  # of a study: those that have a column each, beside that of its project as it is
             "ended": meta.get("ended"),
             "about": f"{whole}, {luck}",

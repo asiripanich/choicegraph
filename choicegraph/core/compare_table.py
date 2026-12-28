@@ -454,7 +454,8 @@ def _head(found: Compared) -> list[str]:
     if said["refused"]:
         out.append("(--anyway shows runs of other people; much of the change is then the sample or the random draws)")
     out += [f"note: {name}: {note}" for name, notes in found.view.notes.items() for note in notes]
-    out += [f"note: {said['other_households']}"] if said["other_households"] else []
+    households = said["other_households"]["says"]
+    out += [f"note: {households}"] if households else []
     rest = [said_line(line) if line.startswith("note: ") else line for text in out for line in wrapped(text)]
     return [*(mark("strong", line) for line in wrapped(first)), *rest]
 

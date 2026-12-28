@@ -85,6 +85,14 @@ def other_households(a: Results, b: Results) -> bool:
     return one is not None and other is not None and one != other
 
 
+def same_households(run: Results) -> str | None:
+    """The nearest scenario that the run's own starts from and that is of the same households; None where it starts from none, or reads
+    households of its own."""
+    from_ = run.meta.get("scenario_extends") or ()
+    last = next(reversed(_layers(run).values()), None)
+    return None if not from_ or last is None or {HOUSEHOLDS, PERSONS} & last.inputs.keys() else from_[0]
+
+
 def homes(run: Results) -> int | None:
     """How many households the run had, with those that it skipped; None of one that keeps no tables."""
     file = Layout(run.folder).world / "entity" / f"{HOUSEHOLDS}.parquet"

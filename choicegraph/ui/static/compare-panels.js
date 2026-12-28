@@ -20,22 +20,24 @@ const inRow = (n, most) => n <= most ? n : Math.min(most, Math.ceil(n / 2));
 
 const few = (faded) => `Fewer than 500 rows${faded ? ", so the changes are faded" : ""}: a few of them can make a change.`;
 
-export function Heads({ heads, columns, base, levels, summary }) {
+// groups: the runs that others stand beside, with their columns (compare-state.js): the number of each, and under it the changes from it
+export function Heads({ heads, groups, levels, summary }) {
   if (!heads.length) return null;
-  const still = (h) => columns.length > 0 && columns.every((c) => { const d = delta(h, h.alternatives[0], c.name); return d && d.x === 0 && (!d.ranged || d.still); });
+  const columns = groups.flatMap((g) => g.columns);
+  const value = (h, of = "") => shown(h.alternatives[0].values[of], h);
+  const still = (h) => columns.length > 0 && groups.every((g) => value(h, g.name) === value(h)) && columns.every((c) => { const d = delta(h, h.alternatives[0], c.name); return d && d.x === 0 && (!d.ranged || d.still); });
   const same = heads.filter(still);
   const rest = heads.filter((h) => !same.includes(h));
-  const value = (h) => shown(h.alternatives[0].values[""], h);
   return html`<section aria-label="Headline figures">
     ${rest.length ? html`<div class="cheads" style=${{ "--wide": inRow(rest.length, 6), "--narrow": inRow(rest.length, 4) }}>${rest.map((h) => html`<div class=${`ccard chead${h.few ? " few" : ""}`} key=${h.name}>
       <h2 class="mut sm" title=${h.says ? `${h.name}: ${h.says}` : h.name}><button class="chead-of" aria-label=${`Change ${h.name}`} onClick=${() => summary(h.name)}>${h.said}</button></h2>
-      <p class="cbig"><strong>${value(h)}</strong> <span class="mono mut">${base}</span></p>
-      ${columns.map((c) => {
+      ${groups.map((g) => html`<p class="cbig"><strong>${value(h, g.name)}</strong> ${g.name ? html`<${Mark} slot=${g.slot} /> ` : null}<span class="mono mut">${soft(g.label)}</span></p>
+      ${g.columns.map((c) => {
         const d = delta(h, h.alternatives[0], c.name);
         const w = words(d, c);
-        return html`<p class=${`cheadrow${d && d.clear ? " clear" : ""}`} title=${`${c.label}: ${shown(h.alternatives[0].values[c.name], h)}, ${w.note}${d && d.by ? `, moved most by ${d.by}` : ""}`}>
+        return html`<p class=${`cheadrow${d && d.clear ? " clear" : ""}`} title=${`${c.label}: ${value(h, c.name)}, ${w.note}${d && d.by ? `, moved most by ${d.by}` : ""}`}>
           <${Mark} slot=${c.slot} hollow=${!(d && d.clear)} /><span class="sr-only">${c.label}</span><span class="cnum">${w.text}</span><span class="crange">${w.range}</span></p>`;
-      })}
+      })}`)}
       ${h.few && columns.length ? html`<p class="cwarn csmall">${few(true)}</p>` : null}
       ${divided(h, levels) || h.not_narrowed_by.length ? html`<p class="mut csmall">${divided(h, levels) || notNarrowed(h)}</p>` : null}
     </div>`)}</div>` : null}
@@ -74,20 +76,20 @@ export function Tip() {
     return () => { tell = () => {}; removeEventListener("scroll", hide, true); removeEventListener("hashchange", hide); };
   }, []);
   if (!tip) return null;
-  const { box, panel, row, columns, base } = tip;
+  const { box, panel, row, columns, groups } = tip;
   const width = 320;
-  const above = box.top > 60 + 46 * columns.length + 60;
+  const above = box.top > 60 + 46 * columns.length + 24 * groups.length + 36;
   const left = Math.max(8, Math.min(innerWidth - width - 8, box.left + box.width * 0.4));
   return html`<div class="ctip" role="tooltip" style=${{ left: `${left}px`, top: `${above ? box.top - 6 : box.bottom + 6}px`, width: `${width}px`, transform: above ? "translateY(-100%)" : "none" }}>
     <strong>${rowName(panel, row)}${panel.bins ? ` ${measure(panel)}` : ""}</strong>
-    <p class="mut">${shown(row.values[""], panel)} in ${base}</p>
-    ${columns.map((c) => {
+    ${groups.map((g) => html`<p class="mut">${shown(row.values[g.name], panel)} in ${g.label}</p>
+    ${g.columns.filter((c) => columns.includes(c)).map((c) => {
       const d = delta(panel, row, c.name);
       const w = words(d, c);
       return html`<div class="ctiprow"><${Mark} slot=${c.slot} hollow=${!(d && d.clear)} /><span class="mono">${soft(c.label)}</span><strong>${w.text}</strong>
         <span class="mut">${[...new Set([shown(row.values[c.name], panel), w.range, w.note])].filter(Boolean).join(", ")}</span>
         ${d && d.by ? html`<span class="mut">The input that moves it most: <span class="mono">${d.by}</span></span>` : null}</div>`;
-    })}
+    })}`)}
   </div>`;
 }
 
@@ -124,7 +126,7 @@ function useRows(panel, open) {
 
 // row, onRow: the row that shows every run behind it, by its name in the address, and what opens another; ask: the question that
 // the panel is an answer to
-export function Panel({ panel, columns: all, base, view, open, onOpen, ask, row, onRow, summary }) {
+export function Panel({ panel, groups, columns: all, base, view, open, onOpen, ask, row, onRow, summary }) {
   const { rows, gone, more } = useRows(panel, open);
   const columns = all.filter((c) => [...panel.alternatives, ...panel.groups].some((r) => c.name in r.changes || c.name in r.values));
   const without = [...new Set(all.filter((c) => !columns.includes(c)).map((c) => c.run))];
@@ -144,7 +146,7 @@ export function Panel({ panel, columns: all, base, view, open, onOpen, ask, row,
     ${panel.few && !none ? html`<p class="sm cwarn">${few(view === "change" && columns.length)}</p>` : null}
     ${panel.not_narrowed_by.length ? html`<p class="sm mut">${notNarrowed(panel)}</p>` : null}
     ${without.length && !none ? html`<p class="sm mut">Without <span class="mono">${without.join(", ")}</span>, which ${without.length === 1 ? "has" : "have"} no such table.</p>` : null}
-    ${none ? html`<p class="mut cnone">No rows of this kind pass the filters.</p>` : html`<${Body} panel=${panel} rows=${rows} columns=${columns} base=${base} open=${open} each=${each} />`}
+    ${none ? html`<p class="mut cnone">No rows of this kind pass the filters.</p>` : html`<${Body} panel=${panel} rows=${rows} groups=${groups} columns=${columns} base=${base} open=${open} each=${each} />`}
     ${!none && more ? html`<p class="sm cmore">${more}</p>` : null}
     ${!none && gone.length ? html`<p class="mut csmall">Not shown, as no run has any: ${gone.slice(0, NAMED).map((r) => rowName(panel, r)).join(", ")}${gone.length > NAMED ? ` and ${whole(gone.length - NAMED)} more` : ""}.</p>` : null}
   </article>`;
@@ -175,7 +177,7 @@ const onRow = (each, item) => each ? { onClick: () => { const id = rowId(item.ro
 const Runs = ({ each, item, ...what }) => each && each.row === rowId(item.row, item.group)
   ? html`<div class="crow cruns-under" role="row"><div role="cell"><${EveryRun} ask=${each.ask} row=${item.row} nest=${item.group} ...${what} /></div></div>` : null;
 
-function Changes({ panel, rows, columns, base, open, each }) {
+function Changes({ panel, rows, groups, columns, base, open, each }) {
   const body = useRef(null);
   const [width, setWidth] = useState(Infinity);
   useLayoutEffect(() => {
@@ -198,7 +200,7 @@ function Changes({ panel, rows, columns, base, open, each }) {
   const height = Math.max(26, columns.length * 12 + 10);
   const cols = `minmax(${open ? name : 0}px, ${nameWidth(panel, rows, open)}) minmax(${own}px, max-content) minmax(${open ? plot : 0}px, 1fr)${beside ? ` repeat(${columns.length}, ${run}px)` : ""}`;
   const tip = open ? () => ({}) : (row) => {
-    const on = (e) => tell({ box: e.currentTarget.getBoundingClientRect(), panel, row, columns, base });
+    const on = (e) => tell({ box: e.currentTarget.getBoundingClientRect(), panel, row, columns, groups });
     return { onMouseEnter: on, onFocus: on, onMouseLeave: () => tell(null), onBlur: () => tell(null) };
   };
   const [stop, setStop] = useState(0);  // the row that Tab goes to; the arrow keys move on from it
@@ -214,7 +216,7 @@ function Changes({ panel, rows, columns, base, open, each }) {
   const what = isShare(panel) ? "Change in share, percentage points" : "Change, percent";
   return html`<div class=${`cchart${panel.few ? " few" : ""}`} style=${{ gridTemplateColumns: cols }} role="table" aria-label=${`${panel.name}: ${what}`} ref=${body} onKeyDown=${move}>
     <div class="crow first" role="row"><span class="mut mono chead-by" role="columnheader">${head(panel)}</span><span class="mono mut cnum cellip" role="columnheader" title=${base}>${base}</span><span class="mut" role="columnheader">${what}</span>
-      ${beside ? columns.map((c) => html`<span class="cnum ccol" role="columnheader"><${Mark} slot=${c.slot} /> <span class="mono">${soft(c.label)}</span></span>`) : null}</div>
+      ${beside ? columns.map((c) => html`<span class="cnum ccol" role="columnheader"><${Mark} slot=${c.slot} /> <span class="mono">${soft(c.label)}</span>${groups.length > 1 ? html`<small>beside ${soft(c.beside)}</small>` : null}</span>`) : null}</div>
     ${rows.map((item, i) => html`<div class=${`crow data${each ? " copens" : ""}`} role="row" key=${item.row.key.join("|") + (item.nest ? "n" : "")} tabIndex=${open ? null : i === Math.min(stop, rows.length - 1) ? 0 : -1} ...${tip(item.row)} ...${onRow(each, item)}>
       <${Name} panel=${panel} item=${item} open=${open} each=${each} /><span class="cnum" role="cell">${shown(item.row.values[""], panel)}</span>
       <span class="cplot" role="cell" style=${{ height: `${height}px` }}>
@@ -265,11 +267,13 @@ function Values({ panel, rows, columns, base, each }) {
 }
 
 // ---------------------------------------------------------------------- a table of the base's values and the changes
-function Numbers({ panel, rows, columns, base }) {
+function Numbers({ panel, rows, groups, columns }) {
+  const those = groups.map((g) => ({ ...g, columns: g.columns.filter((c) => columns.includes(c)) })).filter((g, i) => !i || g.columns.length);
+  const next = (i) => i ? "cnext" : "";
   return html`<div class="ctable"><table>
-    <thead><tr><th scope="col" class="mono">${head(panel)}</th><th scope="col" class="mono">${soft(base)}</th>${columns.map((c) => html`<th scope="col" class="mono"><${Mark} slot=${c.slot} /> ${soft(c.label)}</th>`)}</tr></thead>
+    <thead><tr><th scope="col" class="mono">${head(panel)}</th>${those.map((g, i) => html`<th scope="col" class=${`mono ${next(i)}`}>${i ? html`<${Mark} slot=${g.slot} />\u00a0` : null}${soft(g.label)}</th>${g.columns.map((c) => html`<th scope="col" class="mono"><${Mark} slot=${c.slot} />\u00a0${soft(c.label)}</th>`)}`)}</tr></thead>
     <tbody>${rows.map((item) => html`<tr key=${item.row.key.join("|") + (item.nest ? "n" : "")}><th scope="row" class=${item.nest ? "cnest" : item.under ? "cunder" : ""}>${rowName(panel, item.row)}</th>
-      <td>${shown(item.row.values[""], panel)}</td>${columns.map((c) => html`<td><${Change} d=${delta(panel, item.row, c.name)} column=${c} /></td>`)}</tr>`)}</tbody></table></div>`;
+      ${those.map((g, i) => html`<td class=${next(i)}>${shown(item.row.values[g.name], panel)}</td>${g.columns.map((c) => html`<td><${Change} d=${delta(panel, item.row, c.name)} column=${c} /></td>`)}`)}</tr>`)}</tbody></table></div>`;
 }
 
 // ---------------------------------------------------------------------- all of them
@@ -280,7 +284,7 @@ const RING = html`<svg width="12" height="12" aria-hidden="true"><circle cx="6" 
 
 // what the marks mean, said once for all panels
 // own: whether the base has ranges of its own
-export function Legend({ columns, base, view, open, own }) {
+export function Legend({ groups, columns, base, view, open, own }) {
   const studies = columns.filter((c) => c.kind === "study" && c.range);
   const runs = columns.filter((c) => c.kind !== "study" && c.range);
   const alone = columns.some((c) => !c.range);
@@ -288,12 +292,12 @@ export function Legend({ columns, base, view, open, own }) {
   const chance = runs.length || own ? "other random numbers, and other households like these, would leave it there 95 times in 100" : "";
   const held = [...new Map(studies.map((c) => [c.run, `${c.range.replace(/^9 in 10 of its/, "9 in 10 of the")}${studies.some((x) => x.run !== c.run) ? ` of ${c.run}` : ""}`])).values()];
   return html`<div class="clegend">
-    <span><${Mark} slot=${-1} /><span class="mono">${base}</span></span>${columns.map((c) => html`<span key=${c.name}><${Mark} slot=${c.slot} /><span class="mono">${c.label}</span></span>`)}
+    <span><${Mark} slot=${-1} /><span class="mono">${base}</span></span>${columns.map((c) => html`<span key=${c.name}><${Mark} slot=${c.slot} /><span class="mono">${c.label}</span>${groups.length > 1 && view !== "values" ? html`<span class="mut">beside ${c.beside}</span>` : null}</span>`)}
     ${view === "change" && columns.length ? html`
       ${runs.length ? html`<span class="mut">${DOT}${both ? "runs: " : ""}a clear change, with its range of chance</span>` : null}
       ${studies.length ? html`<span class="mut">${DOT}${both ? "a study: " : ""}${drawnWords(studies[0]).same}</span><span class="mut">${RING}${drawnWords(studies[0]).both}</span>` : null}
       ${runs.length || alone ? html`<span class="mut">${RING}${both ? "runs: " : ""}${alone && !runs.length ? "a change without a range, which could be chance" : "could be chance"}</span>` : null}
-      <span class="mut cnote">${runs.length ? html`The line of a run is chance alone: ${chance}. About 1 change in 20 looks clear all the same. How sure the coefficients and the inputs are is not in it: <a href="#scenarios">a study</a> makes that range. ` : null}
+      <span class="mut cnote">${runs.length ? html`The line of a run is chance alone: ${chance}. About 1 change in 20 looks clear all the same. How sure the coefficients and the inputs are is not in it: <a class="link" href="#scenarios">a study</a> makes that range. ` : null}
         ${studies.length ? html`The line ${both ? "of a study " : ""}holds ${held.join(", and ")}. They all have the same households and the same random draws, so it shows how far the inputs move a number, and nothing of chance.${open ? " Under its numbers stands the input that moves a row most." : ""} ` : null}
         ${runs.length || studies.length ? "" : html`Run the base and the others with <span class="mono">--seeds 4</span> to see which changes are clear.`}</span>` : null}
     ${view === "values" && (runs.length || studies.length || own) ? html`<span class="mut cnote">The dark line at the end of a bar ${studies.length ? `holds ${held.join(", and ")}` : ""}${both ? "; of a run it " : ""}${runs.length || own && !studies.length ? `is chance alone: ${chance}` : ""}.</span>` : null}

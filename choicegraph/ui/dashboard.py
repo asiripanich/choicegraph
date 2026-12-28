@@ -73,9 +73,10 @@ class Dashboard:
         anyway: Collection[str] = (),
         page: str = "",
         asked: int = 0,
+        bases: Mapping[str, str] | None = None,
     ) -> dict:
-        """These runs beside the base, as Board.view says it, with plain words for what it names. page, asked: the page
-        that asks, and the number of its question.
+        """These runs beside the base, or beside the run that `bases` has for them, as Board.view says it, with plain words for what
+        it names. page, asked: the page that asks, and the number of its question.
 
         Where a filter has a mistake: `wrong`, table -> what is wrong with its filter, and the base alone under the others,
         so that the page can show the filters and have this one mended."""
@@ -84,7 +85,7 @@ class Dashboard:
             if asked < self._newest[page]:
                 return SUPERSEDED
             try:
-                return {**self.said(self.board.view(base, runs, filters, anyway=anyway)), "wrong": {}}
+                return {**self.said(self.board.view(base, runs, filters, anyway, bases)), "wrong": {}}
             except (SpecError, DataError):
                 each = {table: self.rows(base, table, {table: text}) for table, text in filters.items()}
                 wrong = {table: answer["error"] for table, answer in each.items() if "error" in answer}
@@ -102,9 +103,10 @@ class Dashboard:
         panel: str,
         key: Sequence[object],
         nest: bool,
+        bases: Mapping[str, str] | None = None,
     ) -> dict:
         """One row of a panel in every run behind it (Board.spread)."""
-        return self.board.spread(base, runs, filters, anyway, panel, key, nest)
+        return self.board.spread(base, runs, filters, anyway, panel, key, nest, bases)
 
     def could(
         self,
@@ -149,9 +151,10 @@ class Dashboard:
         asks: Mapping[str, str],
         page: str = "",
         asked: int = 0,
+        bases: Mapping[str, str] | None = None,
     ) -> dict:
-        """Where one of the runs differs from the base, as Board.where says it, with plain words for the places and the areas.
-        asks: run, panel, key, nest, at, by and zones, those that the page has; zones=1: by the zones as they are; page, asked: as for `view`."""
+        """Where one of the runs differs from what it stands beside, as Board.where says it, with plain words for the places and the
+        areas. asks: run, panel, key, nest, at, by and zones, those that the page has; zones=1: by the zones as they are; page, asked: as for `view`."""
         page = f"{page} map"
         self._newest[page] = max(asked, self._newest.get(page, 0))
         with self._asked:
@@ -159,7 +162,8 @@ class Dashboard:
                 return SUPERSEDED
             names = {name: asks.get(name, "") for name in ("run", "panel", "key", "at")}
             nest, by = asks.get("nest") == "1", "" if asks.get("zones") == "1" else asks.get("by")
-            out, words = self.board.where(base, runs, filters, anyway, **names, nest=nest, by=by), self._words()
+            out = self.board.where(base, runs, filters, anyway, **names, nest=nest, by=by, bases=bases)
+            words = self._words()
         for place in out.get("places", ()):
             place["said"] = _place(words, place["table"], place["column"])
         for area in out.get("areas", ()):
@@ -202,9 +206,10 @@ class Dashboard:
         asks: Mapping[str, str],
         page: str = "",
         asked: int = 0,
+        bases: Mapping[str, str] | None = None,
     ) -> dict:
-        """What one of the runs is worth to the people of the base, as Board.gains says it, with plain words for its groups and areas.
-        asks: run, by, map (1: by where they live), area and zones (1: the zones as they are), those that the page has; page, asked:
+        """What one of the runs is worth to the people of what it stands beside, as Board.gains says it, with plain words for its groups
+        and areas. asks: run, by, map (1: by where they live), area and zones (1: the zones as they are), those that the page has; page, asked:
         as for `view`."""
         page = f"{page} gains"
         self._newest[page] = max(asked, self._newest.get(page, 0))
@@ -224,6 +229,7 @@ class Dashboard:
             on_map=asks.get("map") == "1",
             area="" if asks.get("zones") == "1" else asks.get("area") or None,
             given_up=given_up,
+            bases=bases,
         )
         if out is None or given_up():
             return SUPERSEDED
@@ -366,11 +372,18 @@ class Dashboard:
                 path.unlink()
         return out
 
-    def save(self, base: str, runs: Sequence[str], segment: str | None, anyway: Collection[str] = ()) -> dict:
-        """Write the tables of these runs beside the base where `choicegraph compare` writes them."""
+    def save(
+        self,
+        base: str,
+        runs: Sequence[str],
+        segment: str | None,
+        anyway: Collection[str] = (),
+        bases: Mapping[str, str] | None = None,
+    ) -> dict:
+        """Write the tables of these runs, beside what each stands beside, where `choicegraph compare` writes them."""
         from ..core.compare_many import save
 
-        folders = save(self.board, base, runs, segment, anyway).values()
+        folders = save(self.board, base, runs, segment, anyway, bases).values()
         root = self.workspace.root.resolve()
         found = [folder.resolve() for folder in folders]  # runs_dir: of local.yaml may be anywhere
         return {"saved": [(f.relative_to(root) if f.is_relative_to(root) else f).as_posix() for f in found]}
@@ -553,6 +566,7 @@ def ask(dashboard: Dashboard, route: str, query: Mapping[str, str]) -> dict | No
             _names(query.get("anyway", "")),
             query.get("page", ""),
             _count(query.get("asked") or "0"),
+            _bases(query.get("bases", "")),
         )
     if route == "spread":
         return dashboard.spread(
@@ -563,6 +577,7 @@ def ask(dashboard: Dashboard, route: str, query: Mapping[str, str]) -> dict | No
             query.get("panel", ""),
             _key(query.get("key", "")),
             query.get("nest") == "1",
+            _bases(query.get("bases", "")),
         )
     run, table = query.get("run", ""), query.get("table", "")
     if route == "could":
@@ -585,6 +600,7 @@ def ask(dashboard: Dashboard, route: str, query: Mapping[str, str]) -> dict | No
             query,
             query.get("page", ""),
             _count(query.get("asked") or "0"),
+            _bases(query.get("bases", "")),
         )
     if route == "parts":
         return dashboard.parts(query.get("base", ""), run, _filters(query.get("filters", "")))
@@ -597,6 +613,7 @@ def ask(dashboard: Dashboard, route: str, query: Mapping[str, str]) -> dict | No
             query,
             query.get("page", ""),
             _count(query.get("asked") or "0"),
+            _bases(query.get("bases", "")),
         )
     if route == "runs":
         return {"runs": dashboard.runs()}
@@ -630,8 +647,10 @@ def do(dashboard: Dashboard, route: str, body: Mapping[str, object]) -> dict | N
         runs, anyway = body.get("runs") or [], body.get("anyway") or []
         if not isinstance(runs, list) or not isinstance(anyway, list):
             raise SpecError("runs and anyway are lists of names")
-        segment = str(body["segment"]) if body.get("segment") else None
-        return dashboard.save(str(body.get("base") or ""), [str(r) for r in runs], segment, [str(a) for a in anyway])
+        base, segment = str(body.get("base") or ""), str(body["segment"]) if body.get("segment") else None
+        return dashboard.save(
+            base, [str(r) for r in runs], segment, [str(a) for a in anyway], _bases(body.get("bases"))
+        )
     return None
 
 
@@ -658,10 +677,21 @@ def _count(text: str) -> int:
 
 def _filters(given: object) -> dict[str, str]:
     """table -> expression, from JSON; a table whose expression is empty has no filter."""
+    return {
+        table: text for table, text in _texts(given, "filters are an expression for each table").items() if text.strip()
+    }
+
+
+def _bases(given: object) -> dict[str, str]:
+    """run -> the run that it stands beside, from JSON, for those that stand beside another than the base."""
+    return _texts(given, "bases are the name of a run for each run")
+
+
+def _texts(given: object, what: str) -> dict[str, str]:
     try:
         read = json.loads(given) if isinstance(given, str) and given else given or {}
     except ValueError:
         read = None
     if not isinstance(read, dict) or not all(isinstance(v, str) for v in read.values()):
-        raise SpecError(f"filters are an expression for each table, not {given!r}")
-    return {str(table): text for table, text in read.items() if text.strip()}
+        raise SpecError(f"{what}, not {given!r}")
+    return {str(name): text for name, text in read.items()}

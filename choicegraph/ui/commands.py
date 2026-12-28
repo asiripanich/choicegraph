@@ -61,8 +61,11 @@ class Command:
     typed: str  # as a person types it in the project's folder
     count: int = 1  # the runs that it makes, with every seed and every draw
     way: tuple[str, ...] = ()  # the saved runs that make way for them
-    # of scenarios: the name of each one's run -> that of the run which it starts from and is read against
-    bases: dict[str, str] = field(default_factory=dict)
+    # of scenarios: the name of each one's run -> those of the runs that it can stand beside, the nearest first, which it starts from
+    bases: dict[str, list[str]] = field(default_factory=dict)
+    lone: dict[str, str] = field(
+        default_factory=dict
+    )  # and of those that start from a scenario without a run: that one
     kept: int = 0  # of a study: its runs that are there, and stay
     changed: str = ""  # why a study can't carry on from the runs that are there; empty when it can
     again: bool = False  # and that it makes them all again
@@ -195,10 +198,11 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
         }
         way = tuple(n for n in these if runs.run_folder(root, n).exists())
         typed = _typed(["run", ".", *_flags(flags)])
-        bases = {
-            n: _read_against(root, read[each], set(saves.values()) - {n}) for n, each in these.items() if each in read
-        }
-        return Command(("run", str(root), *_flags(flags)), these, typed, count=len(these) * seeds, way=way, bases=bases)
+        its = {n: read[each] for n, each in these.items() if each in read}
+        bases = {n: _read_against(root, one, set(saves.values()) - {n}) for n, one in its.items()}
+        lone = {n: _above(one)[0] for n, one in its.items() if _above(one) and bases[n][0] != warm.bases(one)[0]}
+        words = ("run", str(root), *_flags(flags))
+        return Command(words, these, typed, count=len(these) * seeds, way=way, bases=bases, lone=lone)
 
     # the project with each scenario; one that another starts from goes before it
     read = {f"scenario/{each}": ProjectDecl.load(root, flow=flow, scenario=each) for each in of["scenario"]}
@@ -221,11 +225,16 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
     return out + [_study(root, decl, each, flow, args, much, machine, at_once) for each in of["study"]]
 
 
-def _read_against(root: Path, decl: ProjectDecl, made: set[str]) -> str:
-    """The name of the run that a scenario's run starts from and is read against: the nearest of them that has finished or
-    that goes before it (made), else the project's own."""
+def _read_against(root: Path, decl: ProjectDecl, made: set[str]) -> list[str]:
+    """The names of the runs that a scenario's run can stand beside, the nearest first: those that have finished or that go before it
+    (made), else the project's own."""
     names = warm.bases(decl)
-    return next((n for n in names if n in made or _finished(runs.run_folder(root, n))), names[-1])
+    return [n for n in names if n in made or _finished(runs.run_folder(root, n))] or names[-1:]
+
+
+def _above(decl: ProjectDecl) -> list[str]:
+    """The scenarios that the project's scenario starts from, the nearest first."""
+    return [] if decl.scenario is None else decl.scenario.below
 
 
 def _study(
@@ -359,10 +368,11 @@ def _split(root: Path, args: dict, several: bool) -> Command:
 def plan(root: Path, args: dict, several: bool = True) -> dict:
     """What Start would do with the form as it stands: {commands, runs: how many, saves: {what: its name in runs/}, way: the saved
     runs that make way, free: a name that no run has, no_base: whether a scenario has no run to be read against, neither of the
-    project as it is nor of a scenario that it starts from, studies: {name: {runs, kept, changed}}}."""
+    project as it is nor of a scenario that it starts from, lone: {the run of a scenario: the one that it starts from, which has no
+    run}, studies: {name: {runs, kept, changed}}}."""
     commands = asked(root, args, several)
     saves = {thing: name for c in commands for name, thing in c.makes.items()}
-    lacks = {b for c in commands for b in c.bases.values()} - set(saves.values())
+    lacks = {names[0] for c in commands for names in c.bases.values()} - set(saves.values())
     return {
         "commands": [c.typed for c in commands],
         "runs": sum(c.count for c in commands),
@@ -370,6 +380,7 @@ def plan(root: Path, args: dict, several: bool = True) -> dict:
         "way": [name for c in commands for name in c.way],
         "free": free_name(root),
         "no_base": any(not _finished(runs.run_folder(root, base)) for base in lacks),
+        "lone": {name: scenario for c in commands for name, scenario in c.lone.items()},
         "studies": {
             thing.partition("/")[2]: {"runs": c.count + c.kept, "kept": c.kept, "changed": c.changed}
             for c in commands

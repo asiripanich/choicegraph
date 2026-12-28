@@ -162,9 +162,8 @@ class TabRunner(Runner):
     def _begin(self, job: Job, out: IO[bytes]) -> Going:  # type: ignore[override]
         self.number += 1
         (name,) = job.command.makes
-        self.post(
-            run=self.number, argv=list(job.command.argv), **self.mirror.for_a_run(name, *job.command.bases.values())
-        )
+        from_ = [names[0] for names in job.command.bases.values()]
+        self.post(run=self.number, argv=list(job.command.argv), **self.mirror.for_a_run(name, *from_))
         return Going()
 
     def _watch(self, job: Job) -> None:
