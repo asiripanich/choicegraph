@@ -5,10 +5,11 @@ import json
 import re
 import shutil
 
+import polars as pl
 import pytest
 
 from choicegraph.cli import main
-from dashboard_city import make, shares, tours, years
+from dashboard_city import drawn, make, shares, tours, years
 
 POLICY = "2050_walks"
 
@@ -89,3 +90,24 @@ def test_more_columns_than_fit_are_a_table_for_each_base(city, capsys):
     counted = [tours(city / "runs" / name).height for name in ("base", "2050")]
     assert re.findall(r"tour_mode \(share\): (\d+) tours \(few\) by mode", out) == [str(n) for n in counted]
     assert max(len(line) for line in out.splitlines() if str(city) not in line) <= 100
+
+
+def test_a_study_has_a_table_for_each_scenario_that_others_start_from(city, capsys):
+    """And stands beside the project as it is when nobody says which, whatever its scenarios start from."""
+    folder = drawn(city, draws=2, scenarios=["2050", POLICY], moved=["base", "2050"])
+    out = compare(city, capsys, "limits")
+    assert out.splitlines()[0] == "limits beside base"
+    assert "note: limits: 2050 has other households than limits, 120 instead of 80." in " ".join(out.split())
+    walk = {
+        s: [shares(tours(folder / "runs" / f"{s}_{k:03d}"), "mode").get("walk", 0) for k in range(3)]
+        for s in ("base", "2050", POLICY)
+    }
+    changes = [100 * (now - was) for now, was in zip(walk[POLICY], walk["2050"], strict=True)]
+    first, last = cells(out, "walk")
+    assert first[1] == f"{walk['base'][0]:.1%}" and last[1:3] == [f"{walk['2050'][0]:.1%}", f"{changes[0]:+.1f} pts"]
+    said = json.loads((folder / "compare" / "compare.json").read_text(encoding="utf-8"))
+    assert (said["base"], said["beside"]) == ("base", {"2050": "", POLICY: "2050"})
+    table = pl.read_csv(folder / "compare" / "models" / "tour_mode.csv", schema_overrides={"scenario": pl.String})
+    its = table.filter(scenario=POLICY, mode="walk").row(0, named=True)
+    assert 100 * its["share_low"] == pytest.approx(min(changes[1:]))
+    assert 100 * its["share_high"] == pytest.approx(max(changes[1:]))

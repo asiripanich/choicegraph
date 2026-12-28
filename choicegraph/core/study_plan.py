@@ -142,7 +142,7 @@ class Plan:
             "description": self.study.description,
             "wanted": [run.name for run in self.runs],
             "scenarios": list(self.study.scenarios),
-            "scenario_extends": self.extends,
+            "starts_from": self.extends,
             "vary": {i: f"{base.said(i)}, {how}" for i, how in self.varies.items()},
             "keep": self.study.keep,
             "seed": self.decl.seed,

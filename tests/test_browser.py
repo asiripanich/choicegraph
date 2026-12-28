@@ -114,9 +114,10 @@ def tolled(tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def future(tmp_path_factory):
-    """The test city with the runs of a future year and of a policy in it (dashboard_city.years), and with a network that carries
-    twice as much in 2050, and a fifth less of that under its policy."""
+    """The test city with the runs of a future year and of a policy in it (dashboard_city.years), with a study of both, and with a
+    network that carries twice as much in 2050, and a fifth less of that under its policy."""
     root = dashboard_city.years(dashboard_city.make(tmp_path_factory.mktemp("future") / "city"))
+    dashboard_city.drawn(root, draws=1, scenarios=["2050", "2050_walks"])
     for run, scale in {"base": 1, "2050": 2, "2050_walks": 1.6}.items():
         network_runs.assigned(root / "runs" / run, scale)
     network_runs.places(root)
@@ -1438,6 +1439,16 @@ def test_each_run_stands_beside_the_one_that_its_scenario_starts_from(future, pa
     titled("2050_walks and short_walks beside base")
     page.locator(".rsince", has_text="2050_walks starts from 2050.").get_by_role("button", name="Tick it too").click()
     titled(f"3 runs, {EACH_ITS_OWN}")
+
+
+def test_a_scenario_of_a_study_stands_beside_the_one_that_it_starts_from(future, page):
+    go(page, future, "results?base=base&runs=limits")
+    sees(page, "limits: 2050 has other households than limits, 120 instead of 80.")
+    assert page.locator(".chomes .mono").all_inner_texts() == ["limits: 2050", "limits"]
+    beside = [
+        " ".join(line.replace("\u200b", "").split()) for line in page.locator(".clegend > span").all_inner_texts()
+    ]
+    assert "limits: 2050 beside base" in beside and "limits: 2050_walks beside limits: 2050" in beside
 
 
 def test_a_map_and_the_roads_are_of_the_run_that_it_stands_beside(future, page):

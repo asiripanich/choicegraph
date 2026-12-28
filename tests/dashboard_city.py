@@ -3,6 +3,7 @@ are counted here with plain polars, from the tables that a run saved."""
 
 import json
 import shutil
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -144,28 +145,36 @@ def study_of(city: Path) -> Path:
 LIMITS = (9, 4, 6, 12, 7, 10, 5, 11, 8)  # the constant that each draw of `drawn` has, the project's own first
 
 
-def drawn(city: Path, name: str = "limits", draws: int = 8) -> Path:
-    """A study of so many draws of the project and of short_walks, whose runs keep their rows. In a draw with a limit k below
-    12, the first 12 - k tours on foot of the project go by bike; in short_walks nothing depends on it. The first look at a
-    study compares each of its runs, so a test of the app makes a small one."""
+def drawn(
+    city: Path,
+    name: str = "limits",
+    draws: int = 8,
+    scenarios: Sequence[str] = ("short_walks",),
+    moved: Sequence[str] = ("base",),
+) -> Path:
+    """A study of so many draws of the project and of scenarios that have a run, whose runs keep their rows. In a draw with a
+    limit k below 12, the first 12 - k tours on foot of those `moved` go by bike; in the others nothing depends on it. The
+    first look at a study compares each of its runs, so a test of the app makes a small one."""
     limits = LIMITS[: draws + 1]
-    folder, walks = city / "runs" / name, city / "runs" / "short_walks"
-    on_foot = tours(city / "runs" / "base").filter(pl.col("mode") == "walk")["tour_id"].sort().to_list()
-    assert len(on_foot) > 12
-    for k, limit in enumerate(limits):
-        for scenario, run in (("base", city / "runs" / "base"), ("short_walks", walks)):
-            copy = folder / "runs" / f"{scenario}_{k:03d}"
-            shutil.copytree(run, copy, ignore=shutil.ignore_patterns("compare"))
-            if k and scenario == "base":
+    folder, wanted, extends = city / "runs" / name, [], {}
+    for scenario in ("base", *scenarios):
+        run = city / "runs" / scenario
+        on_foot = tours(run).filter(pl.col("mode") == "walk")["tour_id"].sort().to_list()
+        assert len(on_foot) > 12 or scenario != "base"
+        if scenario != "base":
+            extends[scenario] = json.loads((run / "run.json").read_text()).get("scenario_extends") or []
+        for k, limit in enumerate(limits):
+            wanted.append(f"{scenario}_{k:03d}")
+            copy = shutil.copytree(run, folder / "runs" / wanted[-1], ignore=shutil.ignore_patterns("compare"))
+            if k and scenario in moved:
                 set_modes(copy, dict.fromkeys(on_foot[: 12 - limit], "bike"))
-    wanted = [f"{scenario}_{k:03d}" for scenario in ("base", "short_walks") for k in range(len(limits))]
     runs = {run: {"status": "finished"} for run in wanted}
     about = {
         "description": "how far do people walk?",
         "vary": {"walk_limit": "9, from 4 to 12", "luck": "0, from 0 to 1"},
     }
-    meta = {"status": "finished", "wanted": wanted, "scenarios": ["short_walks"], "runs": runs, **about}
-    (folder / "study.json").write_text(json.dumps(meta))
+    meta = {"project": str(city), "status": "finished", "scenarios": [*scenarios], "starts_from": extends}
+    (folder / "study.json").write_text(json.dumps({**meta, "wanted": wanted, "runs": runs, **about}))
     luck = [0, 0.4, 0.9, 0.3, 0.6, 0.1, 0.5, 0.8, 0.2][: len(limits)]
     inputs = pl.DataFrame({"draw": range(len(limits)), "walk_limit": limits, "luck": luck}, strict=False)
     inputs.write_csv(folder / "inputs.csv")

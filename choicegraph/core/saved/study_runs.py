@@ -98,7 +98,7 @@ def by_draw(meta: dict) -> dict[str, dict[int, str]]:
 
 def base_of(extends: Mapping[str, Sequence[str]], scenario: str, there: Container[str]) -> str:
     """What the changes of a scenario are from: the nearest scenario that it starts from and that the study runs too, else the
-    project as it is. extends: scenario -> those that it starts from, the nearest first (`scenario_extends` in study.json);
+    project as it is. extends: scenario -> those that it starts from, the nearest first (`starts_from` in study.json);
     there: the scenarios that have runs."""
     return next((name for name in extends.get(scenario, ()) if name in there), BASE)
 

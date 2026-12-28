@@ -9,7 +9,7 @@ from choicegraph.core.dashboard.board import Board
 from choicegraph.core.saved.beside import other_households, said_of_households, same_households
 from choicegraph.core.saved.results import Results
 from choicegraph.errors import SpecError
-from dashboard_city import edit_meta, make, seeds_of, study_of, years
+from dashboard_city import drawn, edit_meta, make, seeds_of, shares, study_of, tours, years
 
 POLICY, OWN = "2050_walks", {"2050_walks": "2050"}
 TOTALS = "Totals hold that difference; shares and numbers per household or person do not"
@@ -136,6 +136,29 @@ def test_a_run_of_seeds_stands_beside_the_seeds_that_it_starts_from(city):
     column = next(c for c in view["columns"] if c["name"] == "walks")
     assert (column["beside"], column["n"]) == ("future", 2)
     assert view["warned"]["walks"].startswith("only seeds 42, 43 are in both future and walks")
+
+
+def test_a_scenario_of_a_study_stands_beside_the_one_that_it_starts_from(city):
+    """Draw by draw: in 2050 more of them go by bike in some draws, and in the policy nothing depends on the draw."""
+    folder = drawn(city, draws=3, scenarios=["2050", POLICY], moved=["base", "2050"])
+    future, policy = "limits: 2050", f"limits: {POLICY}"
+    board = Board(city)
+    view = board.view("base", ["limits"])
+    assert {c["name"]: c["beside"] for c in view["columns"]} == {"limits": "base", future: "base", policy: future}
+    walk = {
+        s: [shares(tours(folder / "runs" / f"{s}_{k:03d}"), "mode").get("walk", 0) for k in range(4)]
+        for s in ("base", "2050", POLICY)
+    }
+    [modes] = [p for p in view["panels"] if p["name"] == "tour_mode"]
+    [row] = [r for r in modes["alternatives"] if r["key"] == ["walk"]]
+    points = board.spread("base", ["limits"], {}, (), "tour_mode", row["key"])["columns"]
+    for column, own, base in ((future, "2050", "base"), (policy, POLICY, "2050")):
+        first, *each = [now - was for now, was in zip(walk[own], walk[base], strict=True)]
+        said = row["changes"][column]
+        assert [said["change"], said["low"], said["high"]] == pytest.approx([first, min(each), max(each)])
+        assert [p["change"] for p in points[column]["points"]] == pytest.approx(each) and len(set(each)) > 1
+    says = f"{future} has other households than limits, 120 instead of 80. {TOTALS}"
+    assert view["other_households"] == {"runs": [future], "says": says}
 
 
 def test_what_can_not_be_a_base_is_said_of_the_run_beside_it(city):

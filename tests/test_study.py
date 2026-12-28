@@ -79,6 +79,7 @@ def city(ran, tmp_path, monkeypatch):
         started: list = []
         fails: set = set()
         before: dict = {}  # name of a run -> what happens just before it starts
+        homes: dict = {}  # scenario -> how many households its runs have, where these are not the project's
         edited = False
 
         def study(self, *args):
@@ -107,6 +108,7 @@ def city(ran, tmp_path, monkeypatch):
         elif file is not None:
             shutil.copytree(Path(file).parent, out / "config" / "scenarios")
         meta |= {"name": out.name, "peak_gb": 0.5} | ({"status": "failed", "message": "no luck"} if failed else {})
+        meta |= {"households": City.homes.get(out.name.rsplit("_", 1)[0], meta["households"])}
         if file is not None:
             walk = yaml.safe_load(Path(file).read_text()).get("constants", {}).get("walk_limit", 3)
             meta |= {"scenario": Path(file).stem, "scenario_file": file}
@@ -114,7 +116,7 @@ def city(ran, tmp_path, monkeypatch):
         (out / "run.json").write_text(json.dumps(meta))
         return Ended(int(failed))
 
-    City.started, City.fails, City.before = [], set(), {}
+    City.started, City.fails, City.before, City.homes = [], set(), {}, {}
     monkeypatch.setattr(side_by_side, "start", start)
     # not time's own: a thread of choicegraph's waits with it on Windows
     monkeypatch.setattr(side_by_side, "time", SimpleNamespace(perf_counter=time.perf_counter, sleep=lambda s: None))
@@ -156,6 +158,38 @@ def test_a_study_makes_its_runs_and_says_what_moves_them(city, capsys):
     )
     every = pl.read_parquet(city.folder / "values.parquet")
     assert every.select("scenario", "draw").unique().height == 20
+
+
+def test_a_scenario_is_beside_the_one_of_the_study_that_it_starts_from(city, capsys):
+    """Draw by draw; and one line says when the other has other households."""
+    for name, text in (
+        ("future", "constants: {walk_limit: 6}"),
+        ("policy", "extends: future\nconstants: {walk_limit: 2}"),
+    ):
+        (city.root / "scenarios" / f"{name}.yaml").write_text(f"{text}\n")
+    city.edit("studies/limits.yaml", "runs: 9\nscenarios:\n- short", "runs: 2\nscenarios:\n- policy")
+    assert city.study("--plan") == 0
+    said = " ".join(capsys.readouterr().out.split())
+    assert (
+        "note: policy starts from future, which the study does not run, so its change holds that of future too" in said
+    )
+    city.edit("studies/limits.yaml", "- policy", "- future\n- policy")
+    city.homes["future"] = city.homes["policy"] = 45
+    assert city.study() == 0
+    out = capsys.readouterr().out
+    assert "which the study does not run" not in out
+    assert re.findall(r"^(\w+ beside .+), same draws$", out, re.M) == ["future beside the base", "policy beside future"]
+    says = "future has other households than the base, 45 instead of 30. Totals hold that difference"
+    page = (city.folder / "report.html").read_text(encoding="utf-8")
+    assert (
+        out.count("other households than") == page.count("other households than") == 1 and says in out and says in page
+    )
+    assert json.loads((city.folder / "study.json").read_text())["starts_from"] == {"future": [], "policy": ["future"]}
+    change = pl.read_csv(city.folder / "ranges" / "totals.csv").filter(
+        row="tour_count", scenario="policy beside future"
+    )
+    limits = pl.read_csv(city.folder / "inputs.csv")["walk_limit"][1:] / 3  # each draw's, of the scenario's own
+    assert change.select("low", "high").row(0) == pytest.approx((-400 * limits.max(), -400 * limits.min()), abs=0.05)
 
 
 @pytest.mark.slow

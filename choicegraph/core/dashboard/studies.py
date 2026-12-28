@@ -78,7 +78,7 @@ def sides(folder: str | Path, filters: dict[str, str]) -> list[Side]:
     meta = study_runs.read(folder)
     of = [folder.name, saved_runs.version(), meta.get("started")]  # a study that was copied, or an older choicegraph
     runs_ = {n: meta["runs"][n] for n in study_runs.finished(meta)}
-    state = _digest([FORM, *of, runs_, meta.get("wanted"), meta.get("scenario_extends")])
+    state = _digest([FORM, *of, runs_, meta.get("wanted"), meta.get("starts_from")])
     file = folder / FOLDER / f"{_digest(sorted(filters.items()))}-{state}.parquet"
     with contextlib.suppress(OSError, pl.exceptions.PolarsError):  # not there, or not whole
         out, no_skims = _read(file)
@@ -157,7 +157,7 @@ def _worked_out(folder: Path, meta: dict, filters: dict[str, str]) -> tuple[list
         }
         for scenario, tables in first.items()
     }
-    base = {s: study_runs.base_of(meta.get("scenario_extends") or {}, s, first) for s in first}
+    base = {s: study_runs.base_of(meta.get("starts_from") or {}, s, first) for s in first}
     found, of_value = _ranges(first, base, pieces, order, by_name, inputs_of(folder))
     notes = []
     if len(draws[BASE]) < wanted:
