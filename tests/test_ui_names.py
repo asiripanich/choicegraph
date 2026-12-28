@@ -154,3 +154,28 @@ def test_a_name_without_words_shows_tidied():
     assert plain_name("coef_age_16_plus_asc") == "Age 16 plus constant"
     assert plain_name("origTNCWait") == "Orig TNC wait"
     assert plain_name("hh_size-class") == "Household size-class"
+
+
+def test_a_model_opens_whose_tables_are_not_all_declared(tmp_path):
+    """Lint says what is missing; the page and the list of names are there while it is put right."""
+    models = tmp_path / "packages" / "p" / "models"
+    models.mkdir(parents=True)
+    (tmp_path / "project.yaml").write_text("name: small\nrun: [p]\n")
+    (models.parent / "package.yaml").write_text("package: p\nsteps:\n  - model: models/m.yaml\n")
+    entities = "entities:\n  tours:\n    key: tour_id\n    attrs: {miles: float}\n"
+    (models / "m.csv").write_text("name,index,value\nlate,,1\n")
+    (models / "tdd.csv").write_text("start,end\n5,6\n6,7\n")
+    spec = "unit: tours\nalternatives_from: tdd\nalternatives: [tdd]\nfiles: {tdd: tdd.csv}\ncoefficients: m.csv\n"
+    terms = "utilities:\n  - p.late * alt.start * chooser.miles\n"
+    for text, held in (
+        (spec + terms, entities),
+        (spec + terms, "entities: {}\n"),
+        (spec.replace("alternatives_from: tdd\nalternatives: [tdd]", "alternatives: [a, b]") + terms, entities),
+    ):
+        (models / "m.yaml").write_text("model: m\n" + text)
+        (models.parent / "entities.yaml").write_text(held)
+        ws = Workspace(tmp_path)
+        shown = ws.step("p.m")["model"]
+        assert {n["whose"] for n in shown["brief"].values() if "whose" in n} <= {*shown["whose"]}
+        listed = names_of(ws, "p.m", None)
+        assert {o["whose"] for o in listed["own"]} | {p["table"] for p in listed["places"]} <= {*listed["whose"]}

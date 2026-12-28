@@ -196,6 +196,9 @@ class Vocabulary:
                 out[table] = {**look, "tint": str(n) if n <= TINTS else "here"}
             else:  # a table that only lists what can be chosen, or looked up
                 out[table] = {**look, "word": "option", "tint": "option"}
+        options = self.raw.get("alternatives_from")
+        if options and options not in out:  # entities.yaml does not declare it yet
+            out[str(options)] = {"word": "option", "short": "", "icon": "table", "tint": "option"}
         return out
 
     def owner(self, found: "Meaning", far: int = 0) -> str:
@@ -206,7 +209,7 @@ class Vocabulary:
         if found.kind == "constant":
             return CONSTANTS
         if found.kind == "alternative's column":
-            return str(self.raw.get("alternatives_from"))
+            return str(self.raw.get("alternatives_from") or HERE)
         if found.column is not None:
             other = self._other(found) if far < _FAR else None
             return self.owner(other, far + 1) if other is not None else found.column[0]

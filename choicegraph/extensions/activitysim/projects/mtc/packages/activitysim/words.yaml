@@ -49,6 +49,7 @@ pills:
   hh_per_mi: homes per square mile
   distance_to_work: miles to work
   distance_to_school: miles to school
+  distance_in_miles: miles to go
   TOTHH: households
   HHPOP: residents in households
   TOTPOP: residents

@@ -689,9 +689,9 @@ pills:
   num_school_max3: school children, ≤3
   num_preschool_max3: preschool children, ≤3
   hh_work_auto_savings_ratio: commute time a car saves
-  total_hh_dist_to_work: miles to work, all workers
-  total_hh_dist_to_work_cap: miles to work, all workers, capped
-  avg_hh_dist_to_work: miles to work, average
+  total_hh_dist_to_work: distance to work, all workers
+  total_hh_dist_to_work_cap: distance to work, all workers, capped
+  avg_hh_dist_to_work: distance to work, average
   n_dist_to_work: workers with a workplace
   more_cars_than_workers: more cars than workers
   num_hh_veh_owned: vehicles
@@ -865,7 +865,6 @@ pills:
   person_is_preschool: preschool child
   hh_veh_gt_drivers: more vehicles than drivers
   hh_veh_lt_drivers: fewer vehicles than drivers
-  distance_in_miles: miles to go
   i_tour_mode: mode of the tour
   tour_mode_is_SOV: tour drives alone
   tour_mode_is_SR2: tour with 2 in the car
@@ -914,18 +913,18 @@ pills:
   gender_chauf2: sex of driver 2
   num_children_going_to_school: children going to school
   num_potential_chauffeurs: adults who may drive
-  dist_home_to_school1: miles from home to school 1
-  dist_school_to_home1: miles from school 1 to home
-  dist_home_to_school2: miles from home to school 2
-  dist_school_to_home2: miles from school 2 to home
-  dist_home_to_school3: miles from home to school 3
-  dist_school_to_home3: miles from school 3 to home
-  dist_home_to_mand1: miles from home to work, driver 1
-  dist_mand1_to_home: miles from work to home, driver 1
+  dist_home_to_school1: distance from home to school 1
+  dist_school_to_home1: distance from school 1 to home
+  dist_home_to_school2: distance from home to school 2
+  dist_school_to_home2: distance from school 2 to home
+  dist_home_to_school3: distance from home to school 3
+  dist_school_to_home3: distance from school 3 to home
+  dist_home_to_mand1: distance from home to work, driver 1
+  dist_mand1_to_home: distance from work to home, driver 1
   time_home_to_mand1: minutes from home to work, driver 1
   time_mand_to_home1: minutes from work to home, driver 1
-  dist_home_to_mand2: miles from home to work, driver 2
-  dist_mand2_to_home: miles from work to home, driver 2
+  dist_home_to_mand2: distance from home to work, driver 2
+  dist_mand2_to_home: distance from work to home, driver 2
   time_home_to_mand2: minutes from home to work, driver 2
   time_mand_to_home2: minutes from work to home, driver 2
   abs_dev_dist_out_child1_chauf1: detour for child 1, driver 1
@@ -965,10 +964,10 @@ pills:
   auto_operating_cost: running cost
   NumMakes: makes on sale
   NumModels: models on sale
-  MPG: miles a gallon
+  MPG: fuel economy
   Range: range
   NewPrice: price when new
-  co2gpm: CO2 a mile
+  co2gpm: CO2 when driven
   # frequencies: how many tours of each purpose an option has
   tot_tours: tours in all
   num_joint_tours_led: joint tours led
