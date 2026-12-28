@@ -266,7 +266,7 @@
 <ul class="current">
 <li class="toctree-l1 current has-children current-page"><a class="current reference internal" href="#">The browser app</a><input aria-label="Toggle navigation of The browser app" checked="" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
-<li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results, compare and households</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results and households</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="run-output.html">What a run writes</a></li>
@@ -342,6 +342,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
@@ -468,12 +469,9 @@ coefficient's value and not its name.</p>
 <td><p><a class="reference internal" href="ui-run.html"><span class="std std-doc">start a run or a calibration</span></a> and follow it</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Results</strong></p></td>
-<td><p><a class="reference internal" href="ui-results.html#results"><span class="std std-ref">one saved run</span></a>, and the <a class="reference internal" href="ui-results.html#the-report-of-a-calibration"><span class="std std-ref">report of a calibration</span></a></p></td>
+<td><p><a class="reference internal" href="ui-results.html#results"><span class="std std-ref">one saved run, or several side by side</span></a>, <a class="reference internal" href="ui-results.html#what-people-could-choose"><span class="std std-ref">what people could choose</span></a>, and the <a class="reference internal" href="ui-results.html#the-report-of-a-calibration"><span class="std std-ref">report of a calibration</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Compare</strong></p></td>
-<td><p><a class="reference internal" href="ui-results.html#compare"><span class="std std-ref">runs side by side</span></a>, and <a class="reference internal" href="ui-results.html#what-people-could-choose"><span class="std std-ref">what people could choose</span></a></p></td>
-</tr>
-<tr class="row-odd"><td><p><strong>Households</strong></p></td>
+<tr class="row-even"><td><p><strong>Households</strong></p></td>
 <td><p><a class="reference internal" href="ui-results.html#households"><span class="std std-ref">the day of one household</span></a>, and why its people chose what they did</p></td>
 </tr>
 </tbody>
@@ -481,7 +479,7 @@ coefficient's value and not its name.</p>
 </div>
 <p>On other pages:</p>
 <p id="the-limits-of-a-loop"><span id="a-calibration"></span><span id="while-it-runs"></span><span id="before-a-run"></span><span id="running"></span><strong><a class="reference internal" href="ui-run.html"><span class="std std-doc">Run and calibrate in the app</span></a></strong>: start and follow a run, a scenario or a calibration, and set the limits of a loop.</p>
-<p id="what-a-run-must-have"><span id="what-a-project-can-tell-the-page"></span><span id="keys"></span><span id="find-a-household"></span><span id="one-choice"></span><span id="one-person"></span><span id="households"></span><span id="what-people-could-choose"></span><span id="how-sure-the-numbers-are"></span><span id="compare"></span><span id="the-report-of-a-calibration"></span><span id="results"></span><strong><a class="reference internal" href="ui-results.html"><span class="std std-doc">Results, compare and households</span></a></strong>: read a saved run, put runs side by side, and follow one household.</p>
+<p id="what-a-run-must-have"><span id="what-a-project-can-tell-the-page"></span><span id="keys"></span><span id="find-a-household"></span><span id="one-choice"></span><span id="one-person"></span><span id="households"></span><span id="what-people-could-choose"></span><span id="how-sure-the-numbers-are"></span><span id="the-report-of-a-calibration"></span><span id="results"></span><span id="compare"></span><strong><a class="reference internal" href="ui-results.html"><span class="std std-doc">Results and households</span></a></strong>: read a saved run, put runs side by side, and follow one household.</p>
 </section>
 <section id="reading-a-model">
 <h2>Reading a model<a class="headerlink" href="#reading-a-model" title="Link to this heading">¶</a></h2>
@@ -611,7 +609,7 @@ plus</em>. Nothing in a run reads these words.</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">words.yaml</span></code> of the extension.</p></li>
 </ol>
 <p>The words of the MTC and SANDAG starters say miles, and the extension's name no unit. Say yours in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/words.yaml</span></code>, and
-the Compare tab names it too:</p>
+the Results tab names it too:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">data</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">od.DIST</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Kilometres to the zone</span>
 </pre></div>
@@ -640,8 +638,8 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </section>
 <section id="on-a-phone">
 <h2>On a phone<a class="headerlink" href="#on-a-phone" title="Link to this heading">¶</a></h2>
-<p>The list at the left folds into a bar: <strong>Steps</strong> on Models, <strong>Runs and decisions</strong> on Compare. Tap it to open the list.</p>
-<p><img alt="Three phone screens: a model, its steps opened, and Compare" src="_images/ui-phone.png" /></p>
+<p>The list at the left folds into a bar: <strong>Steps</strong> on Models, <strong>Runs and decisions</strong> on Results. Tap it to open the list.</p>
+<p><img alt="Three phone screens: a model, its steps opened, and Results" src="_images/ui-phone.png" /></p>
 </section>
 <section id="editing-a-model">
 <h2>Editing a model<a class="headerlink" href="#editing-a-model" title="Link to this heading">¶</a></h2>

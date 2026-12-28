@@ -266,7 +266,7 @@
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
-<li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results, compare and households</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results and households</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="run-output.html">What a run writes</a></li>
@@ -342,6 +342,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
@@ -395,7 +396,7 @@
 <h1>Segments<a class="headerlink" href="#segments" title="Link to this heading">¶</a></h1>
 <p>Whom does a scenario help, and whom does it hurt? A segment is a part of the population with a name: poorer households, two
 counties, work trips by transit. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> puts runs beside each other for a segment, and so does the
-<a class="reference internal" href="ui-results.html#compare"><span class="std std-ref">Compare screen</span></a>. It counts the rows that the saved runs have, so no run is made again.</p>
+<a class="reference internal" href="ui-results.html#compare"><span class="std std-ref">Results screen</span></a>. It counts the rows that the saved runs have, so no run is made again.</p>
 <div class="cg-figure">
 <svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 258" role="img" aria-label="The change of each mode&#x27;s share of trips with free transit, in points. AUTO: −3.2 for everyone, −5.5 for the segment; NONMOTORIZED: −1.0 for everyone, −1.6 for the segment; TRANSIT: +4.4 for everyone, +7.3 for the segment; RIDEHAIL: −0.2 for everyone, −0.2 for the segment">
 <text class="cg-title" x="0.0" y="16.0" text-anchor="start">Free transit moves poorer households of the East Bay more than the average one</text>
@@ -548,7 +549,7 @@ lives in. Several filters of a segment hold together. A row without a value is k
 <p><code class="docutils literal notranslate"><span class="pre">commuters</span></code> keeps all households, so how many cars they own is then a table of everyone, and <code class="docutils literal notranslate"><span class="pre">compare</span></code> says so. A joint tour is
 kept when one of its participants is.</p>
 <p>A project that <a class="reference internal" href="concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">extends</span></a> another has its segments too. Of two with the same name the project's own
-counts, whole. The Compare screen writes a segment into this file for you.</p>
+counts, whole. The Results screen writes a segment into this file for you.</p>
 <p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks the filters:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> .
 <span class="go">region: </span><span class=" -Cg -Cg-Bad">2 problems</span>

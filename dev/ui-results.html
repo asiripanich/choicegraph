@@ -9,7 +9,7 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Results, compare and households - choicegraph 0.4.0</title>
+        <title>Results and households - choicegraph 0.4.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -266,7 +266,7 @@
 <ul class="current">
 <li class="toctree-l1 current has-children"><a class="reference internal" href="ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" checked="" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
-<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Results, compare and households</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Results and households</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="run-output.html">What a run writes</a></li>
@@ -342,6 +342,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
@@ -391,10 +392,10 @@
           </label>
         </div>
         <article role="main" id="furo-main-content">
-          <section class="tex2jax_ignore mathjax_ignore" id="results-compare-and-households">
-<h1>Results, compare and households<a class="headerlink" href="#results-compare-and-households" title="Link to this heading">¶</a></h1>
-<p><strong>Open a saved run on the Results tab, put it beside others on Compare, and see on Households why people chose what they did.</strong>
-This page shows how to read these three tabs of <a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a>.</p>
+          <section class="tex2jax_ignore mathjax_ignore" id="results-and-households">
+<h1>Results and households<a class="headerlink" href="#results-and-households" title="Link to this heading">¶</a></h1>
+<p><strong>The Results tab shows what a saved run gave, and puts several runs beside each other. The Households tab shows why its people chose what they did.</strong>
+This page shows how to read these two tabs of <a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a>.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -403,19 +404,22 @@ This page shows how to read these three tabs of <a class="reference internal" hr
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>what a run gave, and how long each step took</p></td>
+<tr class="row-even"><td><p>what a run gave</p></td>
 <td><p><a class="reference internal" href="#results">Results</a></p></td>
 </tr>
-<tr class="row-odd"><td><p>whether a calibration met its targets</p></td>
-<td><p><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a></p></td>
+<tr class="row-odd"><td><p>what a scenario changes, and for whom</p></td>
+<td><p><a class="reference internal" href="#compare">What they chose</a></p></td>
 </tr>
-<tr class="row-even"><td><p>what a scenario changes, and for whom</p></td>
-<td><p><a class="reference internal" href="#compare">Compare</a></p></td>
-</tr>
-<tr class="row-odd"><td><p>why few people take the bus</p></td>
+<tr class="row-even"><td><p>why few people take the bus</p></td>
 <td><p><a class="reference internal" href="#what-people-could-choose">What people could choose</a></p></td>
 </tr>
-<tr class="row-even"><td><p>why one person chose this</p></td>
+<tr class="row-odd"><td><p>how long each step took, and what an edit makes out of date</p></td>
+<td><p><a class="reference internal" href="#how-it-ran">How it ran</a></p></td>
+</tr>
+<tr class="row-even"><td><p>whether a calibration met its targets</p></td>
+<td><p><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a></p></td>
+</tr>
+<tr class="row-odd"><td><p>why one person chose this</p></td>
 <td><p><a class="reference internal" href="#households">Households</a></p></td>
 </tr>
 </tbody>
@@ -423,59 +427,50 @@ This page shows how to read these three tabs of <a class="reference internal" hr
 </div>
 <section id="results">
 <h2>Results<a class="headerlink" href="#results" title="Link to this heading">¶</a></h2>
-<p><img alt="a saved run: how long it took, what an edit since would recompute, and its summaries" src="_images/ui-results.png" /></p>
-<p>The <strong>Results</strong> tab opens <code class="docutils literal notranslate"><span class="pre">base</span></code> until you click another run in the list. It shows:</p>
-<ul class="simple">
-<li><p>the run's <strong>summaries</strong> as tables, and its <strong>time per step</strong>,</p></li>
-<li><p>under <strong>Since this run</strong>, the steps that an edit made since would recompute, as <a class="reference internal" href="cli.html#status"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code></span></a> says.</p></li>
-</ul>
-<p><strong>Compare with</strong> opens the run on the <a class="reference internal" href="#compare">Compare</a> tab: a scenario beside the project as it is, any other run as the base. A run that failed or was stopped opens too, with its message and the
-steps it got through. A run of several seeds is listed with a run for each seed.</p>
-<section id="the-report-of-a-calibration">
-<h3>The report of a calibration<a class="headerlink" href="#the-report-of-a-calibration" title="Link to this heading">¶</a></h3>
 <figure class="cg-video">
-<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-calibration.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/348226607b6499b7eed6957ffa1957970b05cc5b/videos/app-calibration.mp4" aria-label="Video: Read a calibration in the browser, 1:12"></video>
-<figcaption><strong>Video, 1:12.</strong> How many targets are met, which are still off and why, and what the calibration changed. Recorded with the development version, December 2026, with made-up targets; the voice is computer-generated,
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-results.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/67833310cfe0c5c887303030cdfd08eb3f9b094e/videos/app-results.mp4" aria-label="Video: Read your results in the browser, 1:17"></video>
+<figcaption><strong>Video, 1:17.</strong> Tick one run for its results, or two to put them side by side: who changed, what they could choose, and how long each step took. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p><img alt="the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, the command that keeps the new numbers, and every row before and after beside its target" src="_images/ui-calibration.png" /></p>
-<p>A run made by a <a class="reference internal" href="calibration.html"><span class="std std-doc">calibration</span></a> opens on its report. The targets shown are made up.</p>
+<p><img alt="One saved run: the list of runs with a box for each and one of them ticked, the parts of the page in a row, who is counted, and the run's own numbers" src="_images/ui-results.png" /></p>
+<p><strong>Tick the runs that you want to see</strong>, in the list at the left:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Ticked</p></th>
+<th class="head"><p>What you see</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>one run</p></td>
+<td><p>its own results</p></td>
+</tr>
+<tr class="row-odd"><td><p>two or more</p></td>
+<td><p>the runs beside a base, each in its own colour</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <ul class="simple">
-<li><p><strong>The answer first</strong>: how many target rows are met, which are still off, by how much, and why the calibration ended.</p></li>
-<li><p><strong>What to do next</strong>: where the new numbers are, a link that compares them with the base, and the command that makes them your project's own. Until
-you run it, your project does not change.</p></li>
-<li><p><strong>Before and after</strong>: a line for each row, from where it was (hollow) to where it is (filled). The green band is the tolerance.</p></li>
-<li><p><strong>Sample</strong>: how many observations the row itself has, such as the 7 tours by taxi of the 2,124 in a survey. Yellow marks a target that
-<a class="reference internal" href="calibration-targets.html#how-sure-is-a-target"><span class="std std-ref">few observations</span></a> make unsure, and a frame one that rests on far too few.</p></li>
+<li><p><strong>Click the name of a run</strong> to see that run and no other.</p></li>
+<li><p><strong>Compared with</strong> picks the base from the runs that are ticked. The project as it is comes first, if it is one of them.</p></li>
+<li><p><strong>A run that failed or was stopped has no box to tick.</strong> Click its name to see its message and the steps it got through.</p></li>
+<li><p><strong>A run of several seeds</strong> is one run in the list. Click its name to have its seeds under it.</p></li>
 </ul>
-<p><strong>Click a row</strong> to see what moved it, by about how much, and what its sample did to its tolerance. It also says when nothing that the calibration may
-change moves a row that is still off:</p>
-<p><img alt="one row opened: from 3.1% to 0.9% against a target of 1.2%, a target that rests on 2 of 190 observations, which makes the tolerance wider, and the shifts that moved it, each with a bar" src="_images/ui-calibration-row.png" /></p>
-<p><strong>What it changed</strong> lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after.
-<strong>could be off</strong> says <a class="reference internal" href="calibration-targets.html#does-anything-hold-this-shift"><span class="std std-ref">how far the shift could go</span></a> before the targets showed it. A shift that hardly any target holds, or
-that rests on few observations, is named under the table:</p>
-<p><img alt="the shifts of the calibration as bars, one opened to its two coefficients, before and after" src="_images/ui-calibration-changed.png" /></p>
-<p>Below are the targets that were only reported, the watched summaries and the passes. <strong>Summaries and steps</strong> has the rest of the run, and <strong>Calibrate again</strong>
-goes back to <a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref">the Run tab</span></a>.</p>
-</section>
+<p>The first time, the tab opens with <code class="docutils literal notranslate"><span class="pre">base</span></code> beside one other run. The address holds all you picked, so a reload shows the same.
+The row under the title says what to see of these runs, and the sections below go through it.</p>
 </section>
 <section id="compare">
-<h2>Compare<a class="headerlink" href="#compare" title="Link to this heading">¶</a></h2>
-<figure class="cg-video">
-<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-compare.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/app-compare.mp4" aria-label="Video: Compare runs in the browser, 1:06"></video>
-<figcaption><strong>Video, 1:06.</strong> Free transit beside the base, for everyone and for the poorer households. Recorded with the development version, December 2026; the voice is computer-generated,
-and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
-</figure>
+<span id="what-they-chose"></span><h2>What they chose<a class="headerlink" href="#compare" title="Link to this heading">¶</a></h2>
 <p><img alt="a scenario beside its base for poorer households of two counties: the runs and the decisions on the left, what is counted at each level, and the headline figures" src="_images/ui-compare.png" /></p>
 <ol class="arabic simple">
-<li><p>Pick the base under <strong>Compared with</strong>, and tick the runs to put beside it. Each keeps its colour on every chart.</p></li>
+<li><p>Tick the runs. With one, every number is that run's own.</p></li>
 <li><p>Under <strong>Who and what to count</strong>, add filters to look at a part of the population.</p></li>
 <li><p>Read the headline figures, then the panel of each decision, in run order or the biggest change first.</p></li>
 </ol>
-<p>The line under the title is the <a class="reference internal" href="cli.html#compare"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code></span></a> command that prints the same numbers, and <strong>Save these tables</strong> writes the tables that it writes.
-The address holds all you picked, so a reload shows the same.</p>
+<p>With two runs or more, the line under the title is the <a class="reference internal" href="cli.html#compare"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code></span></a> command that prints the same numbers, and <strong>Save these tables</strong> writes the
+tables that it writes.</p>
 <section id="filters-and-segments">
 <h3>Filters and segments<a class="headerlink" href="#filters-and-segments" title="Link to this heading">¶</a></h3>
 <p><strong>+ Filter</strong> has a box for each level: households, people, tours and trips. Tick values, give a from and a to, or write the expression yourself, as in
@@ -490,21 +485,21 @@ uses its own.</p>
 <h3>The panels<a class="headerlink" href="#the-panels" title="Link to this heading">¶</a></h3>
 <p><img alt="the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range over seeds or over the runs of a study" src="_images/ui-compare-panels.png" /></p>
 <ul class="simple">
-<li><p><strong>Change</strong> draws a dot for each run: how far a share moved, in percentage points, or a count, in percent.</p></li>
+<li><p><strong>Change</strong> draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. One run alone has no change to show.</p></li>
 <li><p><strong>A filled dot</strong> is a change whose range over the seeds leaves out zero. <strong>A hollow dot</strong> could be chance, as every change of a single run could.
 With a 95% range, about 1 change in 20 looks clear by chance.</p></li>
 <li><p><strong>Faded</strong> changes are of fewer than 500 rows.</p></li>
 <li><p><strong>Values</strong> draws the base and each run as bars, and <strong>Table</strong> gives the numbers.</p></li>
 <li><p><strong>Open</strong> shows one decision at full width, with all its options. Nests stand first.</p></li>
 </ul>
-<p>Roads, transit, the trips in the matrices, time and memory are at the foot of the page, for everyone: no filter reaches them. A run of other households or
-another seed than the base is shown only after you press <strong>Compare anyway</strong>, with a warning.</p>
+<p>At the foot of the page are the roads, transit and the trips in the matrices, and the summary tables with every column, as each run wrote them. They are for
+everyone: no filter reaches them. A run of other households or another seed than the base is shown only after you press <strong>Compare anyway</strong>, with a warning.</p>
 </section>
 <section id="how-sure-the-numbers-are">
 <h3>How sure the numbers are<a class="headerlink" href="#how-sure-the-numbers-are" title="Link to this heading">¶</a></h3>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/compare-studies.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/8da7f47e26dc631c1f09a803b7f7bf6153754966/videos/compare-studies.mp4" aria-label="Video: Compare uncertainty studies in the browser, 1:25"></video>
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/a9d6213a5c566d84b32ca0c6fd86287dcc722ace/videos/compare-studies.mp4" aria-label="Video: Compare uncertainty studies in the browser, 1:25"></video>
 <figcaption><strong>Video, 1:25.</strong> Two studies side by side: what each takes as uncertain, the range of a result, and every run behind it. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
@@ -528,7 +523,7 @@ study: how far the result goes when that input goes from low to high, and its sh
 <figcaption><strong>Video, 1:29.</strong> Few take the bus: could they not, or did they prefer something else? For each option, who had it beside who chose it. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p>Few people take the bus. Is there none for them, or do they prefer something else? Press <strong>What they could choose</strong>, at the top of the Compare tab. The light
+<p>Few people take the bus. Is there none for them, or do they prefer something else? Press <strong>What they could choose</strong>, under the title. The light
 bar is how many an option was <strong>available</strong> to, and the dark bar on it how many <strong>chose</strong> it.</p>
 <p><img alt="tour_mode_choice by the kind of person: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group" src="_images/ui-could.png" /></p>
 <ul class="simple">
@@ -540,7 +535,9 @@ bar is how many an option was <strong>available</strong> to, and the dark bar on
 gave a real chance:</p>
 <p><img alt="the same tours, with only the options counted that had a 5% chance or more: the light bars of cycling and transit are much shorter" src="_images/ui-could-likely.png" /></p>
 <p><strong>Group by</strong> splits the choosers by any column of their own, or of their person or household. The filters work here too, and buttons above the table pick the run.</p>
-<p>The app works the options out again from the run's tables, skims and coefficients, which takes a few seconds for each decision. Some limits:</p>
+<p>The app works the options out again from the run's tables, skims and coefficients, which takes a few seconds for each decision.</p>
+<details>
+<summary>Its limits</summary>
 <ul class="simple">
 <li><p>Of more than 100,000 households it reads 100,000, evenly picked, and says so.</p></li>
 <li><p>When a later step changed what a choice had read, a line counts the choices that do not fit any more.</p></li>
@@ -548,6 +545,45 @@ gave a real chance:</p>
 more than 64 options.</p></li>
 <li><p>A fractional run, and one saved without its tables, cannot be shown.</p></li>
 </ul>
+</details>
+</section>
+<section id="how-it-ran">
+<h2>How it ran<a class="headerlink" href="#how-it-ran" title="Link to this heading">¶</a></h2>
+<p><img alt="Three runs side by side: when each ran, how long it took, its memory and disk, how many of its steps are out of date, and the seconds of every step with the difference from the base" src="_images/ui-results-how.png" /></p>
+<ul class="simple">
+<li><p><strong>One run</strong>: under <strong>Since this run</strong>, the steps that an edit made since makes out of date, as <a class="reference internal" href="cli.html#status"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code></span></a> says, and then the time,
+rows and peak memory of every step.</p></li>
+<li><p><strong>Several runs</strong>: a column for each. The small number beside a step is the difference from the base.</p></li>
+<li><p><strong>A run of several seeds</strong> has the average of its seeds for each step, and the highest peak.</p></li>
+</ul>
+<p>A line under the title says when an edit has made a run out of date, whichever part you look at.</p>
+</section>
+<section id="the-report-of-a-calibration">
+<h2>The report of a calibration<a class="headerlink" href="#the-report-of-a-calibration" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-calibration.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/348226607b6499b7eed6957ffa1957970b05cc5b/videos/app-calibration.mp4" aria-label="Video: Read a calibration in the browser, 1:12"></video>
+<figcaption><strong>Video, 1:12.</strong> How many targets are met, which are still off and why, and what the calibration changed. Recorded with the development version, December 2026, with made-up targets; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, the command that keeps the new numbers, and every row before and after beside its target" src="_images/ui-calibration.png" /></p>
+<p>A run made by a <a class="reference internal" href="calibration.html"><span class="std std-doc">calibration</span></a> opens on its report. The targets shown are made up.</p>
+<ul class="simple">
+<li><p><strong>The answer first</strong>: how many target rows are met, which are still off, by how much, and why the calibration ended.</p></li>
+<li><p><strong>What to do next</strong>: where the new numbers are, a link that compares them with the base, and the command that makes them your project's own. Until
+you run it, your project does not change.</p></li>
+<li><p><strong>Before and after</strong>: a line for each row, from where it was (hollow) to where it is (filled). The green band is the tolerance.</p></li>
+<li><p><strong>Sample</strong>: how many observations the row itself has, such as the 7 tours by taxi of the 2,124 in a survey. Yellow marks a target that
+<a class="reference internal" href="calibration-targets.html#how-sure-is-a-target"><span class="std std-ref">few observations</span></a> make unsure, and a frame one that rests on far too few.</p></li>
+</ul>
+<p><strong>Click a row</strong> to see what moved it, by about how much, and what its sample did to its tolerance. It also says when nothing that the calibration may
+change moves a row that is still off:</p>
+<p><img alt="one row opened: from 3.1% to 0.9% against a target of 1.2%, a target that rests on 2 of 190 observations, which makes the tolerance wider, and the shifts that moved it, each with a bar" src="_images/ui-calibration-row.png" /></p>
+<p><strong>What it changed</strong> lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after.
+<strong>could be off</strong> says <a class="reference internal" href="calibration-targets.html#does-anything-hold-this-shift"><span class="std std-ref">how far the shift could go</span></a> before the targets showed it. A shift that hardly any target holds, or
+that rests on few observations, is named under the table:</p>
+<p><img alt="the shifts of the calibration as bars, one opened to its two coefficients, before and after" src="_images/ui-calibration-changed.png" /></p>
+<p>Below are the targets that were only reported, the watched summaries and the passes. <strong>Calibrate again</strong> goes back to <a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref">the Run tab</span></a>.</p>
 </section>
 <section id="households">
 <h2>Households<a class="headerlink" href="#households" title="Link to this heading">¶</a></h2>
@@ -567,9 +603,12 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <li><p><strong>Click a person</strong> for their day alone, and a place or a trip to see why it was chosen.</p></li>
 </ul>
 <p><a class="reference internal" href="in-your-browser.html"><span class="std std-doc">Try it in your browser</span></a>, with 5,000 households to click through. The family in these pictures is from an earlier run of <a class="reference internal" href="brisbane.html"><span class="std std-doc">Brisbane</span></a>.</p>
+<details>
+<summary>What is only drawn, and why more cars can be out than a household owns</summary>
 <p><strong>What is only drawn.</strong> A run knows the zones of a trip and the hour in which it begins. The minutes inside the hour and the straight lines are the page's.</p>
 <p><strong>2 cars out, owns 1</strong> is no mistake of the page: each person chooses how to travel without asking who else has the car. The row counts
 only trips that take a car of the household for certain, as when someone drives alone.</p>
+</details>
 <section id="find-a-household">
 <h3>Find a household<a class="headerlink" href="#find-a-household" title="Link to this heading">¶</a></h3>
 <p><img alt="The list of households, the least likely choices first: each row has the people, the place they live in, the choice it is listed for with its chance, the trips and the cars" src="_images/ui-household-find.png" /></p>
@@ -602,9 +641,12 @@ Bundamba. The draw stands for all that the model does not know about the boy: th
 </section>
 <section id="what-a-run-must-have">
 <h3>What a run must have<a class="headerlink" href="#what-a-run-must-have" title="Link to this heading">¶</a></h3>
+<details>
+<summary>Which runs the Households tab lists, and what it says of each</summary>
 <p>The tab lists the runs that kept their tables, as every run does without <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{state:</span> <span class="pre">false}</span></code>. Without the <a class="reference internal" href="models/inputs.html"><span class="std std-doc">skims</span></a> it shows the day, but not why. A
 run with <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">fractional</span></code> has no single day to show. With <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">monte_carlo</span></code>, as in the MTC and SANDAG starters, there is no bar for the random draw, and nothing
 on what would have changed the choice. The project that <a class="reference internal" href="in-your-browser.html"><span class="std std-doc">runs in your browser</span></a> has <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>, and shows both.</p>
+</details>
 </section>
 <section id="keys">
 <h3>Keys<a class="headerlink" href="#keys" title="Link to this heading">¶</a></h3>
@@ -761,18 +803,17 @@ project, so run it again after you change one.</p>
         <div class="toc-tree-container">
           <div class="toc-tree">
             <ul>
-<li><a class="reference internal" href="#">Results, compare and households</a><ul>
-<li><a class="reference internal" href="#results">Results</a><ul>
-<li><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#compare">Compare</a><ul>
+<li><a class="reference internal" href="#">Results and households</a><ul>
+<li><a class="reference internal" href="#results">Results</a></li>
+<li><a class="reference internal" href="#compare">What they chose</a><ul>
 <li><a class="reference internal" href="#filters-and-segments">Filters and segments</a></li>
 <li><a class="reference internal" href="#the-panels">The panels</a></li>
 <li><a class="reference internal" href="#how-sure-the-numbers-are">How sure the numbers are</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#what-people-could-choose">What people could choose</a></li>
+<li><a class="reference internal" href="#how-it-ran">How it ran</a></li>
+<li><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a></li>
 <li><a class="reference internal" href="#households">Households</a><ul>
 <li><a class="reference internal" href="#find-a-household">Find a household</a></li>
 <li><a class="reference internal" href="#one-person">One person</a></li>

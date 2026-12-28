@@ -1,0 +1,17 @@
+# What's new in 0.5
+
+**Read one run, or put many side by side, on one page of the browser app.** Version 0.5 is not released yet: what is on this page is on the main branch,
+and the [roadmap](../roadmap.md) says what else is on its way.
+
+## One place for your results
+
+The Results tab lists the saved runs with a box for each. Tick one to see what it gave. Tick more, and the same page puts them side by side: the headline
+figures, every decision, what people could choose, and how long each step took.
+
+```{clips} app-results
+```
+
+![Three runs side by side: when each ran, how long it took, its memory and disk, and the seconds of every step with the difference from the base](../ui-results-how.png)
+
+**Try it:** `choicegraph ui`, then **Results**, or [run a model in your browser](../in-your-browser.md) first. [Results and households](../ui-results.md)
+says how to read the page.

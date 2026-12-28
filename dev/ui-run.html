@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Results, compare and households" href="ui-results.html"><link rel="prev" title="The browser app" href="ui.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Results and households" href="ui-results.html"><link rel="prev" title="The browser app" href="ui.html">
         <link rel="canonical" href="https://cg.amarin.dev/dev/ui-run.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
@@ -266,7 +266,7 @@
 <ul class="current">
 <li class="toctree-l1 current has-children"><a class="reference internal" href="ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" checked="" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Run and calibrate in the app</a></li>
-<li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results, compare and households</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results and households</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="run-output.html">What a run writes</a></li>
@@ -342,6 +342,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
@@ -434,7 +435,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </div>
 <p>The form shows the <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span></code> command that it starts, the same as you would type. One run goes at a time.</p>
 <p><strong>To compare a scenario with the project as it is</strong>, run the project once with no scenario, then again with the scenario picked. Then open
-<a class="reference internal" href="ui-results.html#compare"><span class="std std-ref">Compare</span></a>.</p>
+<a class="reference internal" href="ui-results.html#compare"><span class="std std-ref">Results</span></a> and tick both.</p>
 <p><strong>To replace a saved run</strong>, type its name. The button then asks once more. The old run is kept beside the new one as <code class="docutils literal notranslate"><span class="pre">NAME.before</span></code> until the
 new one finishes, and stays when the new one fails.</p>
 </section>
@@ -465,7 +466,7 @@ seeds it shows the seed that started last, and <strong>Stop</strong> stops them 
 <h2>When it ends<a class="headerlink" href="#when-it-ends" title="Link to this heading">¶</a></h2>
 <p>A finished run has <strong>See the results</strong>. One that failed says why in a red box at its top, with a link to the step it failed in.</p>
 <p>On the right are the saved runs, as <a class="reference internal" href="cli.html#list"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">list</span></code></span></a> lists them. Click one to see its <a class="reference internal" href="ui-results.html#results"><span class="std std-ref">results</span></a>. A
-<a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a> is listed too: you start it on the command line, and look at it on the <a class="reference internal" href="ui-results.html#compare"><span class="std std-ref">Compare</span></a> tab.</p>
+<a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a> is listed too: you start it on the command line, and look at it on the <a class="reference internal" href="ui-results.html#how-sure-the-numbers-are"><span class="std std-ref">Results</span></a> tab.</p>
 </section>
 <section id="the-limits-of-a-loop">
 <h2>The limits of a loop<a class="headerlink" href="#the-limits-of-a-loop" title="Link to this heading">¶</a></h2>
@@ -561,7 +562,7 @@ result, with the command that the report shows. The result is also a run and a s
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Results, compare and households</div>
+                <div class="title">Results and households</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
