@@ -330,6 +330,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "app-tables",
+        "Tables and columns",
+        "0:45",
+        "ui-model",
+        "Say what a column holds: its limits, its codes and its unit, and add a check that every row has to pass.",
+        section="#tables-and-columns",
+        commit="0000000000000000000000000000000000000000",
+        group="videos-app",
+    ),
+    Video(
         "app-add-step",
         "Add a step",
         "0:49",

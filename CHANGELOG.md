@@ -14,6 +14,11 @@ can change between releases, and no compatibility shims are kept.
 - **Every setting of a step has a control in the browser app**, with a sentence on what it does and where its value comes from: how many zones are sampled, how shadow prices
   are found, time windows, blocks and memory of its own, and what each kind of step takes. They were boxes of YAML for `with:` and `shadow_pricing:` alone. The bar of changes
   lists `blocks:`, `chunk_mb:` and the other keys of `steps:` too ([Settings of a step](docs/ui-model.md#settings-of-a-step)).
+- **What each column of a table holds can be changed in the browser app**, under Tables and columns on the Project tab: its type, limits, codes, unit and meaning, the columns worked
+  out by a formula, the links and the checks. A project gets only what differs from its starter ([Tables and columns](docs/ui-model.md#tables-and-columns)).
+- **A project's `entities.yaml` goes over its starter's key by key**: `age: {max: 130}` changes that limit and nothing else, `null` takes out what the starter says, and `level: none`
+  ends a check. Two files that said different things of a column stopped the run, so a project could not change one
+  ([Changing a project](docs/concepts/changing-a-project.md#package-files)).
 - **`choicegraph schema` says in plain words what each key of a step and a model does**, for the editor that reads it.
 - **A step can be added in the browser app**: one that the starter has ready, one of another starter, whose files are copied into the project, or a new one. A new one is a yes or
   no, one of a list, one of the zones, shares from a table, or a Python function, and starts with a file that runs. The app says what of a ready one would not fit before it is
