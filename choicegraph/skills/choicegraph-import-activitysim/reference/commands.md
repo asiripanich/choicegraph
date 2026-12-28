@@ -483,20 +483,21 @@ options:
   --from FOLDER         carry on from a checkpoint (made with --until or --checkpoint: the folder
                         of the run or of one checkpoint), through the rest of the run; --name (or
                         --out) then gets the finished run and the checkpoint is left as it was
-  --workers N           run N blocks of households at the same time, for speed (a number, or auto:
-                        what the memory budget picks). The shared phase (steps where households
-                        meet) runs on N processes too when shadow prices are the only place they
-                        meet, else on one. The choices are the same as in one piece. Default: the
-                        memory budget decides
+  --workers N           run N blocks of households at the same time (a number; 1: one after
+                        another; auto: as many as the cores, in blocks however small the run). The
+                        shared phase (steps where households meet) runs on N processes too when
+                        shadow prices are the only place they meet, else on one. The choices are
+                        the same as in one piece. Default: as many as the cores and the memory
+                        allow, and one piece for a run so small that blocks would save little time
   --blocks B            the number of blocks of households, instead of the one --memory (or
                         --workers) picks; the peak memory is set by the size of a block. Rarely
                         needed
   --memory GB|PERCENT   the memory the run may use, in GB (16 or 16GB) or as a percent of the
                         machine's memory (80%), of its own (the skims, which every process shares,
-                        are not counted); the one option most runs need. choicegraph picks how
-                        many blocks of households to run, and how many at once, to stay under it.
-                        Default: local.yaml's memory:, else the memory available at start less 10%
-                        of the machine's. --workers and --blocks override
+                        are not counted). choicegraph picks how many blocks of households to run,
+                        and how many at once, to stay under it. Default: local.yaml's memory:,
+                        else the memory available at start less 10% of the machine's. --workers
+                        and --blocks override
   --at-once N           with --seeds or several scenarios: how many runs go at the same time.
                         Default: as many as the memory (--memory) and the cores allow, else one
                         after another
