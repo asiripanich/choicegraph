@@ -475,7 +475,7 @@ def test_a_run_is_started_followed_and_opened(app, page, city):
     page.get_by_label("Save it as").fill("from_the_app")
     sees(page, "choicegraph run . --name from_the_app")
     page.get_by_role("button", name="Start the run").click()
-    page.get_by_role("button", name="See the results").wait_for(timeout=90 * SECONDS)
+    page.get_by_role("heading", name="from_the_app finished").wait_for(timeout=90 * SECONDS)
     # each step has its time in the graph, and in the panel once it is picked
     row = page.get_by_role("button", name=re.compile("^tour mode,"))
     row.get_by_text(re.compile(r"^<?[\d.]+ s$")).wait_for()

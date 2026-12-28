@@ -25,8 +25,7 @@ open http://127.0.0.1:52817/?token=...
 | Tab | What it is for |
 |---|---|
 | **Models** | [read](#reading-a-model) and [change](#editing-a-model) a model, its [settings and the run order](#settings-and-run-order) |
-| **Graph** | [the whole model as a drawing](#the-graph) |
-| **Run** | [start a run or a calibration](ui-run.md) and follow it |
+| **Run** | the whole model as [a graph](ui-run.md#the-graph): [start a run or a calibration](ui-run.md), and see the time of each step on it |
 | **Results** | [one saved run](ui-results.md#results), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
 | **Compare** | [runs side by side](ui-results.md#compare), and [what people could choose](ui-results.md#what-people-could-choose) |
 | **Households** | [the day of one household](ui-results.md#households), and why its people chose what they did |
@@ -39,7 +38,7 @@ On other pages:
 (a-calibration)=
 (the-limits-of-a-loop)=
 
-**[Run and calibrate in the app](ui-run.md)**: start and follow a run, a scenario or a calibration, and set the limits of a loop.
+**[Run and calibrate in the app](ui-run.md)**: start and follow a run, a scenario or a calibration, see what feeds each step, and set the limits of a loop.
 
 (results)=
 (the-report-of-a-calibration)=
@@ -164,24 +163,6 @@ data:
 ```
 
 </details>
-
-## The graph
-
-```{raw} html
-:file: _generated/showcase/video-graph-tab.html
-```
-
-![the Graph tab with tour_mode_choice picked: 16 steps that feed it in blue, 7 that it feeds in orange, and a wire from each](ui-graph.png)
-
-The **Graph** tab shows every step by name, a card for each stage, in the order they run. The colour before a step is the table that it writes.
-
-- **Click a step**: what feeds it turns blue, what it feeds turns orange, and the panel names the columns that pass between them.
-  **Open the step** goes to its page. **Show in the graph**, in the step's **⋯** menu, comes back.
-- **All the way** adds the steps that are linked through others: everything that a change to this step can reach.
-- **Click a table** above the drawing: blue steps write it, orange ones only read it.
-- **!** marks a step that does not fit.
-
-[`choicegraph graph -o page.html`](cli.md#the-interactive-page) saves the same drawing as a page to send to someone.
 
 ## On a phone
 

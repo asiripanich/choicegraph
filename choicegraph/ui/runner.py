@@ -480,8 +480,8 @@ class Runner:
             metas = seeds.run_metas(folder)
             message = next((m["message"] for m in metas.values() if m.get("message")), None)
             if metas:
-                seed = max(metas, key=lambda k: (str(metas[k].get("started")), k))
-                folder = seeds.folder_of(folder, seed)
+                last = max(metas, key=lambda k: (str(metas[k].get("started")), k))
+                folder = seeds.folder_of(folder, last)
                 shown = f"{name}/{folder.name}"
         status = "running" if going else runs.status(meta)
         progress = summarise(folder / "progress.jsonl", going)

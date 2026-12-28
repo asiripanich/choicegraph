@@ -5,7 +5,8 @@ and of calibrations: docs/capture_compare.py takes three of them).
 
 DATA is the folder of ActivitySim's prototype_mtc data (land_use.csv, households.csv, persons.csv, skims.omx), and CHROMIUM a
 browser to use instead of Playwright's own. It makes a project `my_region` that extends the MTC starter, opens it in the app and
-clicks to each screen, so the pictures can be made again when the app changes. The runs take 200 households.
+clicks to each screen, so the pictures can be made again when the app changes. The runs of the Run tab are those of a copy of
+examples/mtc_small, whose inputs must be there (its README): three runs, about 5 minutes on 4 cores.
 """
 
 import json
@@ -25,11 +26,16 @@ from playwright.sync_api import Page, sync_playwright
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 
+LOOP = Path(__file__).parent.parent / "examples" / "mtc_small"
+MODELS = LOOP.parent.parent / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models"
+SPEC = MODELS / "atwork_subtour_destination.yaml"
 TO_THE_TOP = "e => { e.style.scrollMarginTop = '52px'; e.scrollIntoView({block: 'start'}); }"  # under the table's head
 
 
 def command(project: Path, *words: str) -> subprocess.Popen:
-    return subprocess.Popen([sys.executable, "-m", "choicegraph", *words], cwd=project, stdout=subprocess.DEVNULL)
+    return subprocess.Popen(
+        [sys.executable, "-m", "choicegraph", *words], cwd=project, stdout=subprocess.DEVNULL, start_new_session=True
+    )
 
 
 def new(folder: Path, name: str, data: Path) -> Path:
@@ -115,28 +121,52 @@ def edits(camera: Camera) -> None:
     camera.shoot("ui-steps")
 
 
-def started(project: Path, run: str, step: str, times: int) -> int:
-    """The process of a run, once it has started a step this many times."""
+def started(project: Path, run: str, step: str, times: int) -> None:
+    """Wait until a run has started a step this many times."""
     progress = project / "runs" / run / "progress.jsonl"
-    until = time.monotonic() + 120
+    until = time.monotonic() + 240
     while time.monotonic() < until:
         lines = progress.read_text(encoding="utf-8").splitlines() if progress.exists() else []
         events = [json.loads(line) for line in lines[: None if lines and lines[-1].endswith("}") else -1]]
-        here = [e for e in events if e["event"] == "start" and e["name"] == step]
-        if len(here) >= times:
-            return here[-1]["pid"]
+        if sum(e["event"] == "start" and e["name"] == step for e in events) >= times:
+            return
         time.sleep(0.005)
-    raise SystemExit(f"runs/{run} did not start {step} {times} times in 2 minutes")
+    raise SystemExit(f"runs/{run} did not start {step} {times} times in 4 minutes")
 
 
-def held(camera: Camera, pid: int, name: str) -> None:
-    """The Run screen while a run is at a step: the run stands still while the picture is taken."""
-    os.kill(pid, signal.SIGSTOP)
+def runs(camera: Camera, project: Path) -> None:
+    """The Run tab: before a run, during one in blocks, after it, a step that is picked, and a run that fails."""
+    page = camera.page
+    shutil.copytree(LOOP, project, ignore=shutil.ignore_patterns("runs", ".choicegraph"))
+    text = (project / "project.yaml").read_text(encoding="utf-8")
+    (project / "project.yaml").write_text(text.replace("{here}/../..", str(LOOP.parent.parent)), encoding="utf-8")
+    camera.serve(project)
     camera.go("run", height=850)
-    camera.page.locator("tr.run-running").wait_for()
-    camera.shoot(name)
-    os.kill(pid, signal.SIGCONT)
-    camera.page.get_by_role("button", name="Start the run").wait_for(timeout=120_000)
+    camera.shoot("ui-run-form")
+    command(project, "run", ".", "--name", "base").wait()
+    going = command(project, "run", ".", "--name", "blocks", "--blocks", "4", "--workers", "2")
+    started(project, "blocks", "non_mandatory_tour_frequency", 7)  # by the third block, in the second pass
+    os.killpg(going.pid, signal.SIGSTOP)  # it stands still while the picture is taken
+    camera.go("run", height=850)
+    page.locator("[data-run=now]").first.wait_for()
+    camera.shoot("ui-run")
+    os.killpg(going.pid, signal.SIGCONT)
+    going.wait()
+    camera.go("run?of=base", height=850)
+    page.get_by_role("heading", name="base finished").wait_for()
+    camera.shoot("ui-run-done")
+    camera.go("run/activitysim.tour_mode_choice?of=base", height=850)
+    page.get_by_role("region", name="Its times").wait_for()
+    camera.shoot("ui-graph")
+    spec = project / "packages/activitysim/models" / SPEC.name
+    spec.parent.mkdir(parents=True)
+    few = SPEC.read_text(encoding="utf-8").replace("dest.HEREMPN > 0", "dest.HEREMPN > 50000")  # no zone has as many
+    spec.write_text(few, encoding="utf-8")
+    shutil.copy(SPEC.with_suffix(".csv"), spec.parent)
+    command(project, "run", ".", "--name", "few_shops").wait()
+    camera.go("run?of=few_shops", height=850)
+    page.get_by_role("heading", name="few_shops failed").wait_for()
+    camera.shoot("ui-run-failed")
 
 
 def main(data: Path, out: Path, chromium: str | None = None) -> None:
@@ -155,12 +185,8 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         camera.shoot("ui-to-get")
         kept.rename(project / "inputs")
         models(camera)
-        for name in ("base", "dearer"):
-            command(project, "run", ".", "--name", name).wait()
-        camera.go("run")
-        page.get_by_role("button", name="Start the run").click()
-        held(camera, started(project, "run-2", "non_mandatory_tour_frequency", 1), "ui-run")
         edits(camera)
+        runs(camera, folder / "mtc_small")
         browser.close()
 
 
