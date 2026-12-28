@@ -1478,6 +1478,7 @@ of its own: the old run is left as it was. Without <code class="docutils literal
 first stale step. It does nothing when no step is stale, and stops when no checkpoint is early enough. It is refused when
 something changed that a step of the checkpoint ran with, and when only a new run can take in what <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> declares
 now (<a class="reference internal" href="models/call.html#carrying-on-from-a-checkpoint"><span class="std std-ref">a new column of the inputs, another <code class="docutils literal notranslate"><span class="pre">draw:</span></code></span></a>).</p>
+<p>The browser app does the same with <a class="reference internal" href="ui-run.html#run-only-what-changed"><span class="std std-ref"><strong>Only what changed</strong></span></a> on its Run tab.</p>
 <section id="the-project-s-own-options">
 <span id="the-projects-own-options"></span><h3>The project's own options<a class="headerlink" href="#the-project-s-own-options" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">name=value</span></code> sets a name under <code class="docutils literal notranslate"><span class="pre">options:</span></code> in project.yaml, one in braces in its <code class="docutils literal notranslate"><span class="pre">inputs:</span></code>, or an argument of its <code class="docutils literal notranslate"><span class="pre">data:</span></code>

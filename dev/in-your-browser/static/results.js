@@ -24,8 +24,8 @@ let asked = 0;  // the questions so far, which goes on when the screen is left a
 
 // summary(name): the page of a summary, "" for a new one.
 // visit(address, replace): opens an address of the page; replace: in place of the one that is open. openStep(id): a step on the Models
-// screen; calibrate(name): the Run screen with that calibration; accepted(changes): the numbers of one are the project's own; toRun(): the Run screen; seeTimes(run): the times of a run there
-export function ResultsScreen({ hash, visit, signature, summary, openStep, calibrate, accepted, toRun, seeTimes }) {
+// screen; calibrate(name): the Run screen with that calibration; accepted(changes): the numbers of one are the project's own; toRun(): the Run screen; seeTimes(run): the times of a run there; carryOn(run): the form there, to run only what changed since a run
+export function ResultsScreen({ hash, visit, signature, summary, openStep, calibrate, accepted, toRun, seeTimes, carryOn }) {
   const state = readHash(hash);
   const shown = useRef([]);  // the runs that are asked for
   const { runs, saved, error: unlisted, look: readAgain } = useSavedRuns(shown);
@@ -168,7 +168,7 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
       ${state.none ? html`<section class="ccard cstate"><h2>No run is ticked</h2><p class="mut">Tick a run in the list to see its results, or several to compare them.</p></section>`
         : gone.includes(state.base) ? html`<section class="ccard cstate"><h2>${state.base} is gone</h2><p class="mut">There is no saved run of this name any more. Pick another in the list.</p></section>`
         : ready || there ? null : runs.length ? html`<${NoBase} />` : noRuns}
-      ${look === "how" && there ? html`<${HowItRan} names=${ticked} studies=${ticked.filter(isStudy)} views=${views} size=${(n) => (folder(n) || {}).mb} slot=${(n) => n === state.base ? -1 : state.places.indexOf(n)} open=${openStep} toRun=${toRun} seeTimes=${seeTimes} />` : null}
+      ${look === "how" && there ? html`<${HowItRan} names=${ticked} studies=${ticked.filter(isStudy)} views=${views} size=${(n) => (folder(n) || {}).mb} slot=${(n) => n === state.base ? -1 : state.places.indexOf(n)} open=${openStep} toRun=${toRun} seeTimes=${seeTimes} carryOn=${(n) => (folder(n) || {}).places ? () => carryOn(n) : null} />` : null}
       ${look === "roads" ? html`<${OnRoads} base=${state.base} others=${networked} run=${onRoads} asks=${state} found=${roads} go=${go} slot=${(n) => state.places.indexOf(n)} anyway=${state.anyway.includes(onRoads)} />` : null}
       ${look === "calibration" ? html`<${Report} names=${calibrated} views=${views} open=${openStep} accepted=${accepted} compare=${single && beside(runs, single) ? report : null} />` : null}
       ${warned.length ? html`<div class=${fresh ? "cwarned" : "cwarned cdim"} inert=${!fresh} role="note">${warned.map(([name, why]) => html`<p key=${name}><span class="mono">${name}</span>${state.anyway.includes(name) ? " is shown all the same. " : ": "}${coded(sentence(why, names))}

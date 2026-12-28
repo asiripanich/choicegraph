@@ -527,9 +527,9 @@ finishes, and stays when the new one fails. To keep both, run it alone and give 
 </tbody>
 </table>
 </div>
-<p>The graph follows the step that runs. Scroll, and it stays where you put it; <strong>Follow</strong> takes it back. <strong>Rows</strong> shows how many choices each step made in place
+<p>The graph follows the step that runs. Scroll, and it stays there; <strong>Follow</strong> takes it back. <strong>Rows</strong> shows how many choices each step made in place
 of its time.</p>
-<p>Above the graph stand the time so far, the pass of the loop, the memory in use and how long your last run took. <strong>What it prints</strong>, at the bottom, opens
+<p><strong>What it prints</strong>, at the bottom, opens
 what a shell would show.</p>
 <section id="several-one-after-the-other">
 <h3>Several, one after the other<a class="headerlink" href="#several-one-after-the-other" title="Link to this heading">¶</a></h3>
@@ -555,6 +555,23 @@ The times stay on the graph, and the panel lists the steps that took the longest
 </ul>
 <p><strong>When a run fails</strong>, its step is red, and the panel says why, with a button that opens the step. The names of the steps that did not run are grey:</p>
 <p><img alt="a run that failed: atwork_subtour_destination is red, the panel says that 682 choosers have no available alternative, and the steps after it are grey" src="_images/ui-run-failed.png" /></p>
+</section>
+<section id="run-only-what-changed">
+<h2>Run only what changed<a class="headerlink" href="#run-only-what-changed" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/run-only-what-changed.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/053178c08274b9cd5facdbc06d3af1f5f909337a/videos/run-only-what-changed.mp4" aria-label="Video: Run only what changed, 0:50"></video>
+<figcaption><strong>Video, 0:50.</strong> Change a number of one model. Twelve of 45 steps run again, and the others are taken from the run you have. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="Only what changed is picked in the form: 12 steps run again, from stop frequency on, and 33 are taken from base. On the graph those 12 are marked again and the others are grey" src="_images/ui-run-only-changed.png" /></p>
+<p>After an edit, take the steps before it from a saved run, and run only the rest:</p>
+<ol class="arabic simple">
+<li><p><strong>Have a run keep places to carry on from</strong>, under <strong>Memory, cores, checkpoints</strong> or, for every run, on <a class="reference internal" href="ui-project.html#what-a-run-keeps"><span class="std std-ref">the Project tab</span></a>.</p></li>
+<li><p><strong>Change the model</strong>, choose <strong>Only what changed</strong> and run it. The result is a run of its own, with the choices that a whole run makes.</p></li>
+<li><p><strong>Compare with base</strong> puts the two side by side.</p></li>
+</ol>
+<p>A changed input file or skim is not seen: run everything then. A loop runs again whole. A run that failed or was stopped has <strong>Carry on from there</strong>.</p>
 </section>
 <section id="the-graph">
 <span id="what-feeds-a-step"></span><h2>What feeds a step<a class="headerlink" href="#the-graph" title="Link to this heading">¶</a></h2>
@@ -608,7 +625,7 @@ a box and press Enter:</p>
 </tbody>
 </table>
 </div>
-<p>Leave the second box empty to run every pass: the file then says <code class="docutils literal notranslate"><span class="pre">until:</span> <span class="pre">{}</span></code>. A change is listed <a class="reference internal" href="ui.html#undo-and-revert"><span class="std std-ref">with the others</span></a>, with <strong>Undo</strong> and
+<p>Leave the second box empty to run every pass. A change is listed <a class="reference internal" href="ui.html#undo-and-revert"><span class="std std-ref">with the others</span></a>, with <strong>Undo</strong> and
 <strong>Revert this loop</strong>. <strong>Arrange</strong> changes <a class="reference internal" href="ui-model.html#the-order-of-the-run"><span class="std std-ref">what the loop repeats</span></a>, or adds a loop.</p>
 <p>A project that <a class="reference internal" href="concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">extends</span></a> another may have no <code class="docutils literal notranslate"><span class="pre">run:</span></code> of its own. The first change then copies the
 parent's <code class="docutils literal notranslate"><span class="pre">run:</span></code> into your project.yaml, and later changes to the parent's run order do not reach it. Undo the change while the same app runs, and the copy goes.</p>
@@ -755,6 +772,7 @@ columns since, they are worked out as you pick the calibration.</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#when-it-ends">When it ends</a></li>
+<li><a class="reference internal" href="#run-only-what-changed">Run only what changed</a></li>
 <li><a class="reference internal" href="#the-graph">What feeds a step</a></li>
 <li><a class="reference internal" href="#the-limits-of-a-loop">The limits of a loop</a></li>
 <li><a class="reference internal" href="#a-calibration">A calibration</a><ul>
