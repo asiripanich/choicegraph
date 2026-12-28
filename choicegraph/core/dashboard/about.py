@@ -59,7 +59,7 @@ class About:
             more = {k.target for k in decl.one_links(todo.pop())} - {*homes, *lists, *zones}
             zones, todo = [*zones, *more], [*todo, *more]
         places = {decl.entities[e].key: "" for e in zones}
-        places |= {k.name: _place(k.name) for k in decl.links.values() if k.source in homes and k.target in zones}
+        places |= {k.name: place_name(k.name) for k in decl.links.values() if k.source in homes and k.target in zones}
         return cls(decl, clock, places)
 
     @cached_property
@@ -131,7 +131,7 @@ class About:
         return {"of": f"{table}.{value}" if isinstance(tree, ast.Name) else value, "unit": ""}
 
 
-def _place(link: str) -> str:
+def place_name(link: str) -> str:
     """workplace_zone_id is the workplace, and work_zone the work zone."""
     return link.removesuffix("_zone_id").removesuffix("_taz").replace("_", " ")
 
