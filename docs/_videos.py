@@ -590,6 +590,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "explain-a-whole-model",
+        "Explain a whole model",
+        "0:58",
+        "ui-whole-model",
+        "Few tours drive alone: what sets them apart, and how many more would if parking counted half. A slider makes the choices again.",
+        commit="86c4dd343e23ce3bb7dbdc266fd283a4131c69d1",
+        group="videos-app",
+    ),
+    Video(
         "households",
         "Follow a household through its day",
         "1:44",
