@@ -32,6 +32,29 @@ $ uv run choicegraph run WORK/NAME --sample 2000
 
 Leave `--sample 2000` out to run every household. `choicegraph ui WORK/NAME` opens the project in [the browser app](ui.md).
 
+## With 100,000 households
+
+ActivitySim also publishes larger data for all of these models. `--larger` gets it for six of them, and makes a project of its own,
+`WORK/NAME-larger`:
+
+```console
+$ uv run python examples/activitysim/build.py NAME WORK --larger
+$ uv run choicegraph run WORK/NAME-larger --sample 100000
+```
+
+```{raw} html
+:file: _generated/showcase/asim-models-larger.html
+```
+
+```{include} _generated/showcase/asim-models-larger.md
+```
+
+- **Every household is one of the data's own**, drawn from it. None is repeated to reach the number.
+- **The first run** also compiles the kernels and writes the skims in choicegraph's own form. That adds up to some minutes, and the times here are of the run after it.
+- **The memory** is what the run's processes hold themselves. The skims stay on the disk, and the processes share what they read of them.
+- **SANDAG's** larger data, the whole region, is a download of 30 GB, so it is not in this example.
+- **Each run** split its households into 4 blocks, one for each core, as `choicegraph run` does by itself.
+
 ## Which one to look at
 
 | You want to see | Look at |

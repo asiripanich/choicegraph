@@ -30,6 +30,7 @@ from .errors import SpecError
 from .shadow import BALANCES
 from .spec import LEG_KEYS, SAMPLE_METHODS, SEQUENCE_KEYS
 from .spec_tree import ALT_LEGS
+from .worth import CURRENCY, UNITS
 from .yaml_lines import hold, located
 
 NO_FORM = "is not one of the forms this key takes"
@@ -740,6 +741,41 @@ CHOICE_SPEC = obj(
             STR,
             "the spec that draws od.via (a park and ride lot) for each destination where another model reads this one's logsum",
             "Lots for its logsum",
+        ),
+        "benefits": described(
+            obj(
+                {
+                    "money": described(
+                        EXPR, "how much utility one dollar is to a chooser, above 0", "Worth of a dollar"
+                    ),
+                    "minutes": described(
+                        EXPR, "how much utility one minute is to a chooser, above 0", "Worth of a minute"
+                    ),
+                    "check": described(
+                        obj({k: {"type": "object", "additionalProperties": NUM} for k in UNITS}),
+                        "skims that lint raises a little to see that money and minutes are right, and how much one of each is: "
+                        "{money: {TOLL: 0.01}} for a toll in cents",
+                        "Skims to check them with",
+                    ),
+                    "value_of_time": described(
+                        {**NUM, "exclusiveMinimum": 0},
+                        "money an hour, the same for everybody, that turns minutes into money in a model without costs",
+                        "Published value of time",
+                    ),
+                    "source": described(
+                        STR, "where value_of_time is published; the results say so", "Where it is from"
+                    ),
+                    "income": described(
+                        STR,
+                        "the column with a household's income in a year, such as households.income",
+                        "Yearly income",
+                    ),
+                    "currency": described({**STR, "default": CURRENCY}, "the sign of the money", "Currency"),
+                    "prices": described(STR, "of when the money is, such as year-2000 dollars", "Prices of"),
+                }
+            ),
+            "what a dollar and a minute are worth to a chooser, which gives who gains from a scenario in money",
+            "Worth of money and time",
         ),
         "sequence": described(
             obj({k: described(*ROUNDS[k]) for k in SEQUENCE_KEYS}, ("rounds",)),

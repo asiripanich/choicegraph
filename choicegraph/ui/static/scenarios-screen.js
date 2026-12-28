@@ -1,45 +1,75 @@
 // The Scenarios screen: one sheet with a row for each thing that some scenario changes, a column for each scenario, and the
 // project's own value first. A cell is what the scenario says: typing writes it to the scenario's file, and emptying it takes it
-// out, so that it is as the scenario has it that this one starts from, which shows in grey, or as the project has it
-// (ui/scenario_sheet.py). The studies stand after the scenarios (scenarios-study.js).
-import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { api, Box, focusOn, kept, plural, sentence, soft, useAway, useKept } from "./common.js";
+// out, so that it is as the scenario has it that this one starts from, or as the project has it (ui/scenario_sheet.py). The
+// scenarios stand as a tree, and a value as a band over all that have it (scenarios-tree.js). The studies stand after them
+// (scenarios-study.js).
+import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { and, api, Box, focusOn, kept, sentence, soft, useAway, useKept } from "./common.js";
 import { SomethingElse } from "./scenarios-add.js";
 import { WhatIf } from "./what-if.js";
+import { DeleteIt, Menu, Name, NewScenario, Runs, StartFrom } from "./scenarios-forms.js";
 import { begun, isStudy, LIKE, pathIn, RANGE, Saved, StudyHead, StudySettings, Ways } from "./scenarios-study.js";
+import { bandOf, edited, Legend, Lines, ownerOf, Tip } from "./scenarios-tree.js";
 
 const MANY = 12;  // the rows of one part, or of one model, that show without being asked for
-const PARTS = { constants: "Constants", coefficients: "Coefficients", skims: "Skims, read times a number", "skim files": "Skim files", inputs: "Tables, read from another file", options: "Options" };
-const partOf = (row) => `${row.part}/${row.model}`;
+const REST = 600;  // milliseconds that the typing rests before the saved runs are asked for: each answer takes about a second
+const DATA = "People, land use and networks";
+const PARTS = { inputs: DATA, "skim files": DATA, skims: "Skims, read times a number", constants: "Constants", options: "Options", coefficients: "Coefficients" };
+const partOf = (row) => `${row.part === "skim files" ? "inputs" : row.part}/${row.model}`;
+// the changes of the project, so that what an edit did is said until something else changes
+const signOf = (changes) => JSON.stringify(changes.groups.flatMap((g) => g.items.map((c) => [c.id, c.now])));
 
 // what the bar lists about one cell: the change of its key, or of those under it
 const changesOf = (changes, file, path) => changes.groups.flatMap((g) => g.items).filter((c) =>
   c.key && c.file === file && path.every((k, i) => String(c.key[i]) === String(k)));
 
 // post: sends an edit; undo: takes changes back; run(column): the run form with the scenario, or the study; report(run): that run's results;
-// results(base, run): both beside each other; setUp: the page where a language model is named
-export function ScenariosScreen({ changes, post, undo, reads, open, run, report, results, setUp, notices, bar }) {
+// bar(says): the bar at the bottom, with what the last edit did; find(name): to the page that finds the value a scenario needs, or to one
+// that was; results(base, run): both beside each other; setUp: the page where a language model is named
+export function ScenariosScreen({ changes, post, undo, reads, open, run, find, report, results, setUp, notices, bar }) {
   const [sheet, setSheet] = useState(null);  // as it was last read
   const [why, setWhy] = useState({});  // a scenario that a run would not read -> the reason
   const [error, setError] = useState(null);
   const [more, setMore] = useKept("scenarios rows", []);  // rows that no scenario has a cell in: asked for, or just emptied
   const [answer, setAnswer] = useKept("scenarios answer", null);  // the scenario whose answer shows
   const [draft, setDraft] = useKept("study begun", null);  // the name of a study that has no range yet
-  const [form, setForm] = useState(null);  // {kind, like}: a scenario or a study being added; "row"; or {settings}: the study whose settings are open
-  const edits = useRef(0), going = useRef(new Map()), at = useRef(null);
+  // {kind, like}: a scenario or a study being added; {start}: a scenario that is to start from another; "row"; or {settings}: the study whose settings are open
+  const [form, setForm] = useState(null);
+  const [gone, setGone] = useState(null);  // the column that is to be deleted, which is asked first
+  const [said, setSaid] = useState(null);  // what the last edit did: {words, its: the scenarios whose numbers it changed, row, at, sign}
+  const [runs, setRuns] = useState({});  // a scenario -> {its: {a saved run: what changed since, "" for nothing}, at: the edits before it was asked}
+  const edits = useRef(0), going = useRef(new Map()), at = useRef(null), newest = useRef(null);
   const lately = useRef(null);  // the column that was made or typed in last: a new row is for it
-  const shown = (s) => { edits.current++; setSheet(s); };
+  const show = (s) => { newest.current = s; setSheet(s); setError(null); };
   useEffect(() => {
     let stop = false;
     const asked = edits.current;  // an edit meanwhile answers with a newer sheet
-    api("scenarios").then((s) => { if (!stop && edits.current === asked) { setSheet(s); setError(null); } }, (e) => { if (!stop && !e.stopped) setError(String(e.message || e)); });
+    api("scenarios").then((s) => { if (!stop && edits.current === asked) show(s); }, (e) => { if (!stop && !e.stopped) setError(String(e.message || e)); });
     api("scenarios/problems").then((w) => { if (!stop) setWhy(w); }, () => {});
     return () => { stop = true; };
   }, [reads]);
+  useEffect(() => {  // which saved runs are out of date, one scenario after another
+    const its = sheet && sheet.tells ? sheet.columns.filter((c) => !isStudy(c) && c.runs.length) : [], now = edits.current;
+    if (!its.length) return;
+    let stop = false;
+    const timer = setTimeout(async () => {
+      for (const { name } of its) {
+        const found = await api(`scenarios/stale?name=${encodeURIComponent(name)}`).catch(() => null);
+        if (stop) return;
+        if (found) setRuns((r) => ({ ...r, [name]: { its: found, at: now } }));
+      }
+    }, REST);
+    return () => { stop = true; clearTimeout(timer); };
+  }, [sheet]);
   const send = async (body) => {
     const out = await post(body);
-    if (out && out.sheet) shown(out.sheet);
+    if (out && out.sheet) { edits.current++; show(out.sheet); }
     return out;
+  };
+  const tell = (out, what) => {
+    setSaid({ row: "", its: [], ...what, at: edits.current, sign: signOf(out.changes) });
+    const [name] = what.its || [];  // the bar takes a line more, which must not hide the cell
+    if (what.row) requestAnimationFrame(() => { const box = cellOf(what.row, `scenario/${name}`); if (box) box.closest(".scn-cell").scrollIntoView({ block: "nearest", inline: "nearest" }); });
   };
   // the next edit of a cell waits for the one before, and says what that left in the file
   const put = async (column, row, value) => {
@@ -49,7 +79,9 @@ export function ScenariosScreen({ changes, post, undo, reads, open, run, report,
       const was = await before;
       if (!value && !Object.keys(row.cells).some((c) => c !== column.id)) keep(row);
       if (column.draft && !value) return was;
+      const sheet = newest.current;
       const out = await send({ op: "set_cell", column: column.id, row: row.id, value, was, ...(column.draft ? { new: true } : {}) });
+      if (out && out.sheet && !isStudy(column)) tell(out, edited(sheet, out.sheet, row, column, value));
       if (out && column.draft) setDraft(null);
       return out ? value : was;
     };
@@ -78,10 +110,25 @@ export function ScenariosScreen({ changes, post, undo, reads, open, run, report,
     setForm(rows.length ? null : "row");
     if (rows.length) requestAnimationFrame(() => focusOn(() => (at.current && at.current.querySelector(`input[data-column="${CSS.escape(`study/${name}`)}"]`)) || headOf(`study/${name}`)));
   };
-  const made = (id) => {
+  const made = (id) => {  // what it is stands at the top, under its name
     setForm(null);
     lately.current = id;
     focusOn(() => headOf(id));
+    requestAnimationFrame(() => { if (at.current) at.current.closest(".sheet").scrollTop = 0; });
+  };
+  const start = async (c, from) => {
+    const out = await send({ op: "start_scenario", column: c.id, extends: from });
+    if (!out) return;
+    tell(out, { words: html`<b>${soft(c.name)}</b> starts from ${soft(from || "the project")} now.`, its: [c.name, ...under(out.sheet, c.name)] });
+    made(c.id);
+  };
+  const remove = async (c, more) => {
+    const out = await send({ op: "delete_scenario", column: c.id, ...more });
+    if (!out) return;
+    const its = more.others === "too" ? [c.name, ...under(sheet, c.name)] : [c.name], stay = more.others === "keep" ? c.children : [];
+    tell(out, { words: html`${and(its.map((n) => html`<b>${soft(n)}</b>`))} ${its.length > 1 ? "are" : "is"} deleted.${stay.length ? html` ${and(stay.map(soft))} kept ${stay.length > 1 ? "their" : "its"} numbers.` : ""}` });
+    const at = sheet.columns.findIndex((x) => x.id === c.id), next = out.sheet.columns[Math.min(at, out.sheet.columns.length - 1)];
+    if (next) focusOn(() => headOf(next.id));
   };
   const rows = sheet ? [...sheet.rows, ...more.filter((r) => !sheet.rows.some((x) => x.id === r.id))] : [];
   const parts = new Map();
@@ -91,41 +138,55 @@ export function ScenariosScreen({ changes, post, undo, reads, open, run, report,
   const isFolded = (id, its) => its.length > MANY && !unfolded.includes(id);
   const fold = (id) => setUnfolded(unfolded.includes(id) ? unfolded.filter((p) => p !== id) : [...unfolded, id]);
   const columns = sheet ? [...sheet.columns, ...(draft && !sheet.columns.some((c) => c.id === `study/${draft}`) ? [begun(draft)] : [])] : [];
+  const depths = columns.filter((c) => !isStudy(c)).map((c) => c.depth);
   const bare = columns.length > 0 && !rows.length;  // a first scenario, which changes nothing yet
   const first = columns.find(isStudy);  // where the studies begin
   const setting = (c) => async (row, value) => Boolean(await send({ op: "set_study", column: c.id, path: row.path, value, was: row.written ? row.value : null }));
   const opened = form && form.settings && columns.find((c) => c.id === form.settings);
   const adding = form && form.kind;
+  const says = said && said.sign === signOf(changes) ? html`${said.words}${outOfDate(columns.filter((c) => said.its.includes(c.name) && c.runs.length), runs, said.at)}` : null;
   const grid = { gridTemplateColumns: `var(--what) var(--base) repeat(${columns.length}, minmax(var(--cell), var(--most)))` };
   return html`<div class="cols"><main class="page">
     ${notices}
     ${error ? html`<div class="notice" role="alert"><span>${error}</span></div>` : null}
-    <div class="head"><h1>Scenarios</h1><p class="mut say">What each one changes. An empty cell is as the project has it${sheet && sheet.columns.some((c) => c.extends) ? ", and a grey one as the scenario it starts from has it" : ""}.</p></div>
+    <div class="head scn-title"><h1>Scenarios</h1>${depths.length ? html`<${Legend} takes=${columns.some((c) => c.extends)} />` : html`<p class="mut say">What each one changes, beside the project.</p>`}</div>
     ${sheet ? html`<${WhatIf} columns=${sheet.columns.filter((c) => !isStudy(c))} answer=${answer} setAnswer=${setAnswer} run=${(name) => run({ kind: "scenario", name })} show=${(name) => made(`scenario/${name}`)} ...${{ send, results, setUp, reads }} />` : null}
     ${first ? html`<${Ways} />` : null}
-    ${sheet ? html`<div class="sheet scn">
-      ${columns.length ? html`<div class="scn-table" role="table" aria-label="Scenarios" ref=${at}>
-        <div class="scn-row scn-heads" role="row" style=${grid}><span class="scn-what" role="columnheader"><b>What changes</b></span><span class="scn-base" role="columnheader"><b>Project</b><small>as it is</small></span>
-          ${columns.map((c) => html`<${Head} key=${c.id} c=${c} first=${c === first} why=${why[c.id]} send=${send} run=${run} report=${report} copy=${() => setForm({ kind: c.kind, like: c })} from=${() => setForm({ kind: c.kind, extends: c.name })} forget=${() => setDraft(null)} tell=${() => setAnswer(c.name)}>
+    ${sheet ? html`<div class="sheet scn" onScroll=${(e) => e.currentTarget.classList.toggle("scrolled", e.currentTarget.scrollTop > 0)}>
+      ${columns.length ? html`<div class="scn-table" role="table" aria-label="Scenarios" style=${`--n:${columns.length}`} ref=${at}>
+        <div class="scn-row scn-heads" role="row" style=${grid}><span class="scn-what" role="columnheader"><b>What changes</b></span>
+          <div class="scn-head base" role="columnheader" style="--d:0"><div class="scn-name"><b class="project">Project</b>${depths.length ? html`<i class="scn-line"></i>` : null}</div><small>as it is</small></div>
+          ${columns.map((c, k) => html`<${Head} key=${c.id} c=${c} k=${k} depths=${depths} first=${c === first} send=${send} copy=${() => setForm({ kind: c.kind, like: c })} from=${() => setForm({ kind: c.kind, extends: c.name })} start=${() => setForm({ start: c })} remove=${() => setGone(c)} forget=${() => setDraft(null)} />`)}</div>
+        <div class="scn-row scn-abouts" role="row" style=${grid}><span class="scn-what" role="cell"></span><span class="scn-about" role="cell"></span>
+          ${columns.map((c) => html`<${About} key=${c.id} c=${c} first=${c === first} why=${why[c.id]} runs=${(runs[c.name] || {}).its} send=${send} run=${run} find=${find} report=${report} tell=${() => setAnswer(c.name)}>
             ${isStudy(c) ? html`<${StudyHead} c=${c} set=${setting(c)} opened=${opened === c} more=${() => setForm(opened === c ? null : { settings: c.id })} />` : null}<//>`)}</div>
         ${[...parts].map(([id, its]) => html`<${Part} key=${id} rows=${its} columns=${columns} grid=${grid} folded=${isFolded(id, its)} fold=${() => fold(id)} step=${its[0].step} open=${open}>
-          ${(r) => html`<div class="scn-row" role="row" key=${r.id} style=${grid}>
-            <div class="scn-what" role="rowheader"><span class="mono">${soft(r.name)}</span>${r.says ? html`<small>${r.says}</small>` : null}
-              ${r.there ? null : html`<small class="warn">The project has no such ${r.part === "constants" ? "constant" : r.part === "coefficients" ? "coefficient" : r.part === "inputs" ? "table" : "option"}.</small>`}
-              ${Object.keys(r.cells).length ? null : html`<button class="link sm" onClick=${() => drop(r)}>Take out the row</button>`}</div>
-            <div class="scn-base" role="cell"><span title=${r.base}>${r.unit === "times" ? "times " : ""}${r.base}</span>${r.unit && r.unit !== "times" ? html`<small>${r.unit}</small>` : null}</div>
-            ${columns.map((c) => html`<${Cell} key=${c.id} r=${r} c=${c} first=${c === first} changes=${changes} put=${put} undo=${undo} />`)}</div>`}<//>`)}
-        </div>` : html`<div class="scn-none"><p><b>There is no scenario yet.</b> A scenario is a small file of what differs from the project: a price, a skim that is read 20% faster, a table of another year. The project itself stays as it is.</p>
+          ${(r) => html`<${Row} key=${r.id} r=${r} columns=${columns} first=${first} grid=${grid} fresh=${says && said.row === r.id ? said.its : []} changes=${changes} put=${put} undo=${undo} drop=${() => drop(r)} />`}<//>`)}
+        ${rows.length && depths.length && sheet.offers.coefficients.length && !rows.some((r) => r.part === "coefficients") ? html`<${Same} grid=${grid} columns=${columns} change=${() => { kept.set("scenarios kind", "coefficients"); setForm(null); setTimeout(() => setForm("row")); }} />` : null}
+        </div>` : html`<div class="scn-none"><p><b>There is no scenario yet.</b> A scenario is a small file of what differs from the project: a price, a skim that is read 20% faster, the people and the roads of another year. Another scenario can start from it, and the project itself stays as it is.</p>
         <p>A study says which numbers nobody knows exactly, and by how much they may be off. It runs the project many times and tells how far the results can move.</p></div>`}
-      <div class="scn-more">${adding ? html`<${NewScenario} key=${`${form.kind} ${form.like ? form.like.id : ""} ${form.extends || ""}`} kind=${form.kind} columns=${columns} like=${form.like} below=${form.extends} send=${send} done=${made} begin=${begin} close=${() => setForm(null)} />` :
+      <div class="scn-more">${adding ? html`<${NewScenario} key=${`${form.kind} ${form.like ? form.like.id : ""} ${form.extends || ""}`} kind=${form.kind} columns=${columns} offers=${sheet.offers} like=${form.like} below=${form.extends} send=${send} done=${(name) => made(`${form.kind}/${name}`)} begin=${begin} close=${() => setForm(null)} />` :
+        form && form.start ? html`<${StartFrom} key=${form.start.id} c=${form.start} save=${(from) => start(form.start, from)} close=${() => setForm(null)} />` :
         html`<button class=${`btn${form || bare ? "" : " strong"}`} onClick=${() => setForm({ kind: "scenario" })}>New scenario</button>
           <button class="btn" disabled=${Boolean(draft)} title=${draft ? `Give ${draft} a range first` : ""} onClick=${() => setForm({ kind: "study" })}>New study</button>
-          ${columns.length ? html`<button class=${`btn${bare && !form ? " strong" : ""}`} aria-expanded=${form === "row" ? "true" : "false"} onClick=${() => setForm(form === "row" ? null : "row")}>Change something${bare ? "" : " else"}</button>` : null}`}</div>
+          ${columns.length ? html`<button class=${`btn${bare && !form ? " strong" : ""}`} aria-expanded=${form === "row" ? "true" : "false"} onClick=${() => setForm(form === "row" ? null : "row")}>Change something${bare ? "" : " else"}</button>` : null}
+          ${sheet.finds ? html`<button class="btn" title="The value of one number at which a result is what you want" onClick=${() => find()}>Find a value</button>` : null}`}</div>
       ${opened ? html`<${StudySettings} c=${opened} set=${setting(opened)} changes=${changes} undo=${undo} close=${() => setForm(null)} />` : null}
       ${form === "row" ? html`<${SomethingElse} ranges=${columns.every(isStudy)} offers=${sheet.offers} there=${rows.map((r) => r.id)} add=${add} close=${() => setForm(null)} />` : null}
     </div>` : error ? null : html`<p class="loading">Reading the scenarios…</p>`}
-    ${bar}
+    ${gone ? html`<${DeleteIt} c=${gone} go=${(more) => { setGone(null); remove(gone, more); }} close=${() => { setGone(null); focusOn(() => at.current && at.current.querySelector(`[data-dots="${CSS.escape(gone.id)}"]`)); }} />` : null}
+    ${bar(says)}
   </main></div>`;
+}
+
+// the scenarios that start from one, and those that start from them
+const under = (sheet, name) => sheet.columns.filter((c) => c.extends === name).flatMap((c) => [c.name, ...under(sheet, c.name)]);
+
+// how many saved runs of these scenarios are out of date: said once each was asked about after the edit of this number
+function outOfDate(columns, runs, at) {
+  if (columns.some(({ name }) => !runs[name] || runs[name].at < at)) return null;
+  const n = columns.flatMap(({ name }) => Object.values(runs[name].its)).filter(Boolean).length;
+  return !n ? null : n === 1 ? " One saved run is out of date." : ` ${n} saved runs are out of date.`;
 }
 
 // The rows of one part of the files, or of one model, under its name; a long one is folded, and says how many each has
@@ -139,9 +200,33 @@ function Part({ rows, columns, grid, folded, fold, step, open, children }) {
     ${folded ? null : rows.map(children[0] || children)}`;
 }
 
-function Cell({ r, c, first, changes, put, undo }) {
+// Where no scenario changes a coefficient, which is the rule: a year has other people and roads, and people choose as they do
+function Same({ grid, columns, change }) {
+  const [open, setOpen] = useKept("scenarios coefficients", false);
+  return html`<div class="scn-row scn-part open" role="row" style=${grid}><span class="scn-what" role="rowheader"><button class="scn-fold" aria-expanded=${open ? "true" : "false"} onClick=${() => setOpen(!open)}>Coefficients</button>: as the project has them, in every scenario</span>
+      <span role="cell"></span>${columns.map(() => html`<span role="cell"></span>`)}</div>
+    ${open ? html`<div class="scn-same" role="row"><p role="cell">No scenario changes one. Calibrate the project again, and every scenario takes the new values. <button class="link" onClick=${change}>Change one in a scenario</button></p></div>` : null}`;
+}
+
+// drop: takes out a row that no scenario has a cell in; fresh: the scenarios whose value the last edit changed
+function Row({ r, columns, first, grid, fresh, changes, put, undo, drop }) {
+  const [hot, setHot] = useState("");  // the scenario whose band the pointer or the keyboard is on
+  const [at, setAt] = useState(null);  // the column whose cell has the keyboard
+  const on = (e) => { const cell = e.target.closest(".scn-cell"); setHot(cell ? cell.dataset.from || "" : ""); return cell; };
+  const files = r.part === "inputs" || r.part === "skim files";
+  return html`<div class="scn-row" role="row" style=${grid} onPointerOver=${on} onPointerLeave=${() => setHot("")} onFocusCapture=${(e) => { const cell = on(e); setAt(cell && e.target.dataset.column || null); }} onBlurCapture=${() => { setAt(null); setHot(""); }}>
+    <div class="scn-what" role="rowheader"><span class="mono">${soft(r.name)}</span>${r.says ? html`<small>${r.says}</small>` : null}
+      ${r.there ? null : html`<small class="warn">The project has no such ${r.part === "constants" ? "constant" : r.part === "coefficients" ? "coefficient" : r.part === "inputs" ? "table" : "option"}.</small>`}
+      ${Object.keys(r.cells).length ? null : html`<button class="link sm" onClick=${drop}>Take out the row</button>`}</div>
+    <div class="scn-base" role="cell"><span class=${files ? "mono" : ""} title=${r.base}>${r.unit === "times" ? "times " : ""}${r.base}</span>${r.unit && r.unit !== "times" ? html`<small>${r.unit}</small>` : null}${r.holds ? html`<small>${r.holds}</small>` : null}</div>
+    ${columns.map((c, k) => html`<${Cell} key=${c.id} r=${r} c=${c} k=${k} columns=${columns} first=${c === first} hot=${hot} fresh=${fresh.includes(c.name)} at=${at === c.id} changes=${changes} put=${put} undo=${undo} />`)}</div>`;
+}
+
+function Cell({ r, c, k, columns, first, hot, fresh, at, changes, put, undo }) {
   const cell = r.cells[c.id], study = isStudy(c), not = (r.not || {})[c.kind];
-  const theirs = cell ? null : (r.below || {})[c.id];  // what the scenario that it starts from says
+  const theirs = cell || study ? null : (r.below || {})[c.id];  // what the scenario that it starts from says
+  const [turn, setTurn] = useState(0);  // the box is another one once what was typed in it is dropped
+  const own = useRef(null);
   const edge = first ? " first" : "";
   if (not && !cell) return html`<div class=${`scn-cell not${edge}`} role="cell" title=${sentence(not)}><span class="unseen">${sentence(not)}</span></div>`;
   const mine = changesOf(changes, cell ? cell.file : c.file, cell ? cell.path : pathIn(r, c));
@@ -149,72 +234,57 @@ function Cell({ r, c, first, changes, put, undo }) {
   const list = r.control.kind === "file" ? `files ${r.id}` : null;
   const label = `${r.name} in ${c.name}`;
   const was = !one ? "" : mine.length > 1 || one.now !== null && one.was === null ? cell ? "new" : "changed" : one.was === null ? "new" : `was ${one.was}`;
-  return html`<div class=${`scn-cell${edge}${cell ? " has" : theirs ? " theirs" : ""}${mine.length ? " ch" : ""}`} role="cell">
-    <${Box} value=${cell ? cell.text : ""} save=${(v) => put(c, r, v)} aria-label=${label} placeholder=${study ? LIKE[r.part] || RANGE : theirs ? theirs.text : r.unit === "times" ? "1" : r.base} class=${list ? "mono" : ""}
-      data-row=${r.id} data-column=${c.id} inputmode=${r.control.kind === "number" && !study ? "decimal" : null} title=${cell && cell.note ? cell.note : null} ...${list ? { list } : {}} />
+  const from = ownerOf(r, c.id), holds = (cell || theirs || {}).holds;
+  const heal = () => { put(c, r, ""); setTurn(turn + 1); focusOn(() => own.current && own.current.querySelector("input")); };
+  return html`<div class=${`scn-cell ${bandOf(r, columns, k)}${from && from === hot ? " lit" : ""}${fresh ? " fresh" : ""}${edge}`} role="cell" data-from=${from || null} ref=${own}><div class="scn-in">
+    <${Box} key=${turn} value=${cell ? cell.text : ""} save=${(v) => put(c, r, v)} aria-label=${label} placeholder=${study ? LIKE[r.part] || RANGE : theirs ? theirs.text : r.unit === "times" ? "1" : r.base} class=${list || r.part === "skim files" ? "mono" : ""}
+      data-row=${r.id} data-column=${c.id} inputmode=${r.control.kind === "number" && !study ? "decimal" : null} title=${cell ? cell.note || null : theirs ? `From ${theirs.from}` : null} ...${list ? { list } : {}} />
     ${list ? html`<datalist id=${list}>${(r.control.choices || []).map((f) => html`<option value=${f}></option>`)}</datalist>` : null}
-    ${cell && cell.called ? html`<small class="scn-called">${cell.note}</small>` : theirs ? html`<small class="scn-called">from ${soft(theirs.from)}</small>` : null}
-    ${mine.length ? html`<span class="scn-was"><span>${was.length > 30 ? "changed" : was}</span><button class="link" aria-label=${`Undo ${label}`} onClick=${() => undo({ items: mine.map((x) => x.id), made_here: mine.some((x) => x.here) })}>Undo</button></span>` : null}</div>`;
+    ${cell && cell.called ? html`<small>${cell.note}</small>` : holds ? html`<small class="scn-holds" title=${holds}>${holds}</small>` : null}
+    ${theirs ? html`<small class="scn-from-it">from ${soft(theirs.from)}</small>` : null}
+    ${mine.length ? html`<span class="scn-was"><span>${was.length > 30 ? "changed" : was}</span><button class="link" aria-label=${`Undo ${label}`} onClick=${() => undo({ items: mine.map((x) => x.id), made_here: mine.some((x) => x.here) })}>Undo</button></span>` : null}</div>
+    ${at && !study ? html`<${Tip} r=${r} c=${c} columns=${columns} heal=${heal} />` : null}</div>`;
 }
 
-// A scenario over its column: its name, what it is, a run of it, and what can be done with it
-function Head({ c, first, why, send, run, report, copy, from, forget, tell, children }) {
-  const [doing, setDoing] = useState("");  // "", menu, name or delete
-  const box = useRef(null);
+const ofAnother = (c) => !c.owned ? "It is of a project that this one extends." : "";
+
+// A scenario over its column, which stays there: its place in the tree, its name, and what can be done with it
+function Head({ c, k, depths, first, send, copy, from, start, remove, forget }) {
+  const [doing, setDoing] = useState("");  // "", menu or name
+  const box = useRef(null), study = isStudy(c);
   useAway(box, () => setDoing((d) => d === "menu" ? "" : d));
   const back = () => { setDoing(""); focusOn(() => box.current && box.current.querySelector(".scn-dots")); };
   const rename = async (name) => { if (await send({ op: "rename_scenario", column: c.id, name })) setDoing(""); };
-  const own = !c.owned ? "It is of a project that this one extends." : "", used = (c.children || []).length ? `${c.children.join(" and ")} start${c.children.length > 1 ? "" : "s"} from it.` : "";
-  const starts = isStudy(c) ? [] : [...c.starts, ...(c.extends && !c.starts.includes(c.extends) ? [c.extends] : [])];
-  return html`<div class=${`scn-head${first ? " first" : ""}`} role="columnheader" ref=${box} onKeyDown=${(e) => { if (e.key === "Escape" && doing) back(); }}>
-    ${doing === "name" ? html`<${Name} value=${c.name} word="Rename" of=${c.kind} save=${rename} close=${back} />` : html`<div class="scn-name"><b tabindex="-1" data-head=${c.id}>${isStudy(c) ? html`<em>Study</em> ` : null}${soft(c.name)}</b>
-      ${c.draft ? html`<button class="link sm" aria-label=${`Forget ${c.name}`} onClick=${forget}>Forget it</button>` : html`<span class="menus"><button class="scn-dots" aria-label=${`What to do with ${c.name}`} aria-haspopup="menu" aria-expanded=${doing === "menu" ? "true" : "false"} onClick=${() => setDoing(doing === "menu" ? "" : "menu")}>⋯</button>
-        ${doing === "menu" ? html`<div class="scn-menu" role="menu">
-          ${isStudy(c) ? null : html`<button role="menuitem" onClick=${() => { setDoing(""); from(); }}>New scenario from it</button>`}
-          <button role="menuitem" onClick=${() => { setDoing(""); copy(); }}>Copy it</button>
-          <button role="menuitem" disabled=${Boolean(own || c.from)} title=${own || (c.from ? "It is called as what made it" : "")} onClick=${() => setDoing("name")}>Rename it</button>
-          <button role="menuitem" disabled=${Boolean(own || used)} title=${own || used} onClick=${() => setDoing("delete")}>Delete it</button></div>` : null}</span>`}</div>`}
-    ${doing === "delete" ? html`<div class="scn-ask" role="alertdialog" aria-label=${`Delete ${c.name}`}><p>Delete <span class="mono">${c.files.map(soft).join(" and ")}</span>?${isStudy(c) ? c.saved ? " Its saved runs stay." : "" : c.runs.length ? ` ${c.runs.length === 1 ? "Its saved run stays" : `Its ${c.runs.length} saved runs stay`}.` : ""}</p>
-        <button class="btn" onClick=${() => send({ op: "delete_scenario", column: c.id })}>Delete it</button> <button class="link" onClick=${back}>Keep it</button></div>` : c.draft ? children : html`
+  const own = ofAnother(c), held = c.from ? "It holds what was found in the project: copy it" : "";
+  const then = (act) => () => { setDoing(""); act(); };
+  const items = [...(study ? [] : [["New scenario from it", then(from)]]), [study ? "Copy it" : "Copy it, also under another", then(copy)],
+    ...(study ? [] : [["Let it start from another", then(start), held || (c.starts.length ? "" : "There is no other")]]), null,
+    ["Rename it", () => setDoing("name"), own || (c.from ? "It is called as what made it" : "")], ["Delete it…", then(remove), own]];
+  return html`<div class=${`scn-head${first ? " first" : ""}`} role="columnheader" style=${`--d:${study ? 1 : c.depth}`} ref=${box} onKeyDown=${(e) => { if (e.key === "Escape" && doing) back(); }}>
+    ${study ? html`<em class="scn-kind">Study</em>` : html`<${Lines} depths=${depths} k=${k} />`}
+    ${doing === "name" ? html`<${Name} value=${c.name} word="Rename" of=${c.kind} save=${rename} close=${back} />` : html`<div class="scn-name"><b tabindex="-1" data-head=${c.id}>${soft(c.name)}</b>
+      ${c.draft ? html`<button class="link sm" aria-label=${`Forget ${c.name}`} onClick=${forget}>Forget it</button>` : html`<button class="scn-dots" data-dots=${c.id} aria-label=${`What to do with ${c.name}`} aria-haspopup="menu" aria-expanded=${doing === "menu" ? "true" : "false"} onClick=${() => setDoing(doing === "menu" ? "" : "menu")}>⋯</button>
+        ${doing === "menu" ? html`<${Menu} of=${box} items=${items} close=${() => setDoing("")} />` : null}`}
+      ${!study && depths[k + 1] > c.depth ? html`<i class="scn-line"></i>` : null}</div>`}</div>`;
+}
+
+// Under the name: what it is, whether a run would start, and its runs
+function About({ c, first, why, runs, send, run, find, report, tell, children }) {
+  const study = isStudy(c);
+  return html`<div class=${`scn-about${first ? " first" : ""}`} role="cell">
+    ${c.extends ? html`<span class="scn-up">starts from <span class="mono">${soft(c.extends)}</span></span>` : null}
+    ${c.draft ? children : html`
       <${Box} tag="textarea" rows="2" data-words class="scn-says" aria-label=${`What ${c.name} is`} placeholder="What is it?" value=${c.says} save=${(value) => send({ op: "describe_scenario", column: c.id, value })} />
-      ${starts.length ? html`<label class="scn-starts">Starts from <select class=${c.extends ? "mono" : ""} aria-label=${`What ${c.name} starts from`} value=${c.extends} onChange=${(e) => send({ op: "start_scenario", column: c.id, extends: e.target.value })}>
-        <option value="">the project</option>${starts.map((n) => html`<option value=${n}>${n}</option>`)}</select></label>` : null}
       ${children}
-      ${c.from ? html`<p class="scn-from">From the ${c.from.kind} ${soft(c.from.name)}${c.from.run ? html`. <button class="link" onClick=${() => report(c.from.run)}>${c.from.kind === "calibration" ? "See it, and accept" : "See it"}</button>` : ""}</p>` : null}
+      ${c.from ? html`<p class="scn-from">From the ${c.from.kind} ${soft(c.from.name)}${c.from.run ? html`. <button class="link" onClick=${() => report(c.from.run)}>${c.from.kind === "calibration" ? "See it, and accept" : "See it"}</button>` : c.from.kind === "search" ? html`. <button class="link" onClick=${() => find(c.from.name)}>See it</button>` : ""}</p>` : null}
       ${why ? html`<${Why} text=${why.replace(/^project\.yaml: /, "").replace(`${c.file}: `, "")} />` : null}
-      <button class="link sm" aria-label=${`Run ${c.name}`} onClick=${() => run(c)}>${isStudy(c) && c.saved && c.saved.done < c.saved.of ? "Carry on" : "Run it"}</button>
-      ${isStudy(c) ? html`<${Saved} c=${c} report=${report} />` : c.runs.length ? html`<button class="link sm" aria-label=${`What came out of ${c.name}`} onClick=${tell}>What came out</button>` : null}
-      ${own ? html`<span class="mut sm" title="It is copied into this project once you change it">of the starter</span>` : null}`}</div>`;
+      <div class="scn-state"><button class="link sm" aria-label=${`Run ${c.name}`} onClick=${() => run(c)}>${study && c.saved && c.saved.done < c.saved.of ? "Carry on" : "Run it"}</button>
+        ${study ? html`<${Saved} c=${c} report=${report} />` : html`${c.runs.length ? html`<button class="link sm" aria-label=${`What came out of ${c.name}`} onClick=${tell}>What came out</button>` : null}<${Runs} c=${c} runs=${runs} />`}
+        ${ofAnother(c) ? html`<span class="mut sm" title="It is copied into this project once you change it">of the starter</span>` : null}</div>`}</div>`;
 }
 
 // why a run would not read a scenario: a long reason is cut until it is pressed, so that the head stays low
 function Why({ text }) {
   const [all, setAll] = useState(false);
   return html`<button class=${`warn scn-why${all ? " all" : ""}`} aria-expanded=${all ? "true" : "false"} onClick=${() => setAll(!all)}><b>A run would not start.</b> ${sentence(text)}</button>`;
-}
-
-function Name({ value, word, of = "scenario", save, close, children }) {
-  const [text, setText] = useState(value);
-  const own = useRef(null);
-  useLayoutEffect(() => { own.current.focus(); own.current.select(); }, []);
-  const go = () => { if (text.trim()) text.trim() === value && word === "Rename" ? close() : save(text.trim()); };
-  return html`<div class="scn-naming"><input ref=${own} class="sbox left mono" aria-label=${`Name of the ${of}`} value=${text} onInput=${(e) => setText(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") go(); if (e.key === "Escape") { e.stopPropagation(); close(); } }} />
-    ${children}<button class="btn strong" disabled=${!text.trim()} onClick=${go}>${word}</button><button class="link" onClick=${close}>Cancel</button></div>`;
-}
-
-// kind: scenario or study. like: the one that it is a copy of; below: the name of the scenario that it starts from.
-// begin(name): a study that has no range yet; done(id): the column that was made
-function NewScenario({ kind, columns, like, below, send, done, begin, close }) {
-  const names = columns.map((c) => c.name), alike = columns.filter((c) => c.kind === kind && !c.draft);  // both have their runs in runs/NAME
-  const free = (stem) => { let n = 1; while (names.includes(`${stem}_${n}`)) n++; return `${stem}_${n}`; };
-  const [from, setFrom] = useState(like ? like.id : below || "");
-  const save = async (name) => {
-    if (kind === "study" && !from && /^\w[\w.-]*$/.test(name) && !names.includes(name)) { begin(name); return; }
-    const out = await send({ op: "new_scenario", name, ...(from ? like || kind === "study" ? { like: from } : { extends: from } : {}) });
-    if (out) done(`${kind}/${out.name}`);
-  };
-  const pick = (first, options) => html`<select value=${from} onChange=${(e) => setFrom(e.target.value)}><option value="">${first}</option>${options}</select>`;
-  return html`<${Name} value=${like ? `${like.name}_copy` : free(below || kind)} word="Make it" of=${kind} save=${save} close=${close}>
-    ${!alike.length ? null : kind === "study" ? html`<label class="scn-like">It starts ${pick("with a first range", alike.map((c) => html`<option value=${c.id}>as ${c.name}</option>`))}</label>` :
-      like ? html`<span class="scn-like">as <span class="mono">${soft(like.name)}</span> is</span>` : html`<label class="scn-like">It starts from ${pick("the project", alike.map((c) => html`<option value=${c.name}>${c.name}</option>`))}</label>`}<//>`;
 }

@@ -70,6 +70,7 @@ OPS = {
         "scenario_sheet",
     ),
     "draft_scenario": "what_if",
+    "keep_found": "find",
 }
 WATCHED = frozenset({".yaml", ".yml", ".csv", ".py"})
 

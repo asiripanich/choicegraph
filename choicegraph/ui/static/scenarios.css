@@ -1,69 +1,107 @@
 /* The Scenarios screen (scenarios-screen.js): a row for each thing that changes, a column for each scenario. */
-.scn { container: scn / inline-size; --what: 238px; --base: 120px; --cell: 178px; --most: 320px; padding-bottom: 26px; }
-.scn-table { min-width: max-content; }
-.scn-row { display: grid; border-bottom: 1px solid var(--thin); }
-.scn-row > * { border-right: 1px solid var(--thin); min-width: 0; }
+:root { --band: #faf7ff; --band-edge: #d9c5fb; --tree: #a9abb9; }
+.scn { container: scn / inline-size; --what: 238px; --base: 120px; --cell: 178px; --most: 320px; padding-bottom: 26px; scroll-padding: 100px 8px 8px calc(var(--what) + 4px); }
+.scn-table { min-width: calc(var(--what) + var(--base) + var(--n) * var(--cell)); }
+.scn-row { display: grid; }
+.scn-row > * { border: 0 solid var(--thin); border-width: 0 1px 1px 0; min-width: 0; }
 .scn-row small { display: block; font-size: var(--t-small); line-height: 1.4; color: var(--mut); }
 .scn-what { position: sticky; left: 0; z-index: 1; background: #fff; padding: 8px 12px 8px 20px; font-size: var(--t-body); overflow-wrap: anywhere; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
 .scn-what > .mono { font-size: var(--t-small); }
 .scn-what .link { padding: 0; }
+.scn-base > .mono { font-size: var(--t-code); }
 .scn-base { padding: 8px 12px; display: flex; flex-direction: column; justify-content: center; font-size: var(--t-body); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.scn-heads { position: sticky; top: 0; z-index: 3; background: #fff; border-bottom-color: var(--edge); }
-.scn-heads > * { padding-top: 11px; background: #fff; }
-.scn-heads > .scn-what { z-index: 2; }
-.scn-heads .scn-base, .scn-heads .scn-what { justify-content: flex-start; }
-.scn-part { background: var(--soft); }
+.scn-heads { position: sticky; top: 0; z-index: 3; background: #fff; }
+.scn-heads > * { padding-top: 11px; background: #fff; border-bottom: 0; }
+.scn-heads > .scn-what { z-index: 2; justify-content: flex-start; }
+.scn.scrolled .scn-heads { box-shadow: 0 1px 0 var(--edge); }  /* what each is has gone under the names */
+.scn-abouts > * { border-bottom-color: var(--edge); }
+.scn-part { background: var(--soft); border-bottom: 1px solid var(--thin); }
 .scn-part > .scn-what { display: block; }
 .scn-part.open > .scn-what { width: max-content; max-width: calc(100cqw - 20px); }
-.scn-part > * { border-right-color: transparent; background: var(--soft); font-size: var(--t-small); color: var(--mut); padding-top: 6px; padding-bottom: 6px; }
+.scn-part > * { border-color: transparent; border-bottom: 0; background: var(--soft); font-size: var(--t-small); color: var(--mut); padding-top: 6px; padding-bottom: 6px; }
 .scn-part .link { font-size: var(--t-small); }
 .scn-fold { border: 0; background: transparent; padding: 0; color: var(--ink); text-align: left; font-size: var(--t-small); }
 .scn-fold::before { content: "▸ "; color: var(--mut); }
 .scn-fold[aria-expanded="true"]::before { content: "▾ "; }
 .scn-n { padding: 6px 17px; font-variant-numeric: tabular-nums; }
-.scn-head { padding: 10px 12px 9px; font-size: var(--t-small); }
-.scn-head > .link + span, .scn-head > .link + .link { margin-left: 10px; }
-.scn-name { display: flex; align-items: flex-start; gap: 6px; }
-.scn-name b { flex: 1; min-width: 0; font: 600 var(--t-body)/1.45 var(--mono); overflow-wrap: anywhere; }
+.scn-head { --step: 27px; position: relative; padding: calc(12px + var(--d) * var(--step)) 12px 4px; font-size: var(--t-small); }
+.scn-about { padding: 0 12px 9px; font-size: var(--t-small); }
+.scn-name { display: flex; align-items: flex-start; gap: 2px; min-height: 20px; }
+.scn-name b { flex: 0 1 auto; min-width: 0; font: 600 var(--t-body)/20px var(--mono); overflow-wrap: anywhere; }
+.scn-name b.project { font-family: var(--sans); }
 .scn-name b:focus { outline: 0; }
-.scn-dots { border: 0; border-radius: 6px; background: transparent; padding: 0 7px 3px; line-height: 1.2; font-weight: 600; color: var(--mut); }
+/* the tree: each head a step lower than the one that it starts from, on a line that goes on to the last that starts there */
+.scn-line { position: absolute; left: 0; right: -1px; top: calc(21px + var(--l) * var(--step)); border-top: 2px solid var(--tree); }
+.scn-line.last { right: auto; width: 25px; border-top-right-radius: 7px; }
+.scn-drop { position: absolute; left: 23px; top: calc(21px + (var(--d) - 1) * var(--step)); height: calc(var(--step) - 11px); border-left: 2px solid var(--tree); }
+.scn-name .scn-line { position: static; flex: 1; min-width: 6px; margin: 9px -13px 0 6px; }
+.scn-kind { position: absolute; top: 12px; left: 12px; font: 600 var(--t-small)/20px var(--sans); color: var(--mut); }
+.scn-up { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }  /* the lines say it */
+.scn-dots { flex: none; border: 0; border-radius: 6px; background: transparent; padding: 0 7px 4px; line-height: 16px; font-weight: 600; color: var(--mut); }
 .scn-dots:hover, .scn-dots[aria-expanded="true"] { background: var(--hover); }
-.scn-menu { position: absolute; right: 0; top: 100%; z-index: 5; display: grid; min-width: 128px; padding: 4px; border: 1px solid var(--edge); border-radius: 8px; background: #fff; box-shadow: 0 6px 20px rgba(23, 23, 28, .13); }
-.scn-menu button { border: 0; border-radius: 5px; background: transparent; padding: 6px 10px; text-align: left; font-size: var(--t-body); }
+.scn-menu { position: fixed; inset: auto; left: var(--x); top: var(--y); z-index: 9; min-width: 214px; margin: 0; padding: 4px; border: 1px solid var(--edge); border-radius: 9px; background: #fff; color: var(--ink); box-shadow: 0 8px 26px rgba(23, 23, 28, .16); }
+.scn-menu button { display: block; width: 100%; border: 0; border-radius: 6px; background: transparent; padding: 7px 10px; text-align: left; font-size: var(--t-body); }
 .scn-menu button:hover:not(:disabled), .scn-menu button:focus { background: var(--hover); }
 .scn-menu button:disabled { color: var(--mut); }
+.scn-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.scn-state { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin-top: 3px; }
+.scn-state .link { padding: 0; }
+.scn-old { color: var(--bad); }
 .scn-says { display: block; width: calc(100% + 14px); margin: 2px -7px 1px; border: 1px solid transparent; border-radius: 5px; background: transparent; padding: 3px 6px; font: var(--t-small)/1.4 var(--sans); color: var(--mut); resize: none; field-sizing: content; min-height: 42px; max-height: 96px; }
 .scn-says:hover, .scn-cell input:hover { border-color: var(--edge); }
-.scn-says:focus, .scn-cell input:focus { border-color: var(--acc); outline: 2px solid #d9c5fb; background: #fff; }
+.scn-says:focus, .scn-cell input:focus { border-color: var(--acc); outline: 2px solid var(--band-edge); background: #fff; }
+@supports (field-sizing: content) { .scn-says { min-height: 25px; } }
 .scn-says::placeholder { color: #74757f; opacity: 1; }
 .scn-from { font-size: var(--t-small); margin: 0 0 3px; }
 .scn-from .link { font-size: var(--t-small); padding: 0; }
 .scn-row small.warn { color: var(--bad); }
 .scn-why { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; border: 0; background: transparent; padding: 0; margin: 2px 0 4px; text-align: left; font-size: var(--t-small); line-height: 1.4; color: var(--bad); overflow-wrap: anywhere; }
 .scn-why.all { display: block; }
-.scn-ask p { margin: 6px 0; overflow-wrap: anywhere; }
-.scn-ask .link { margin-left: 8px; }
-.scn-cell { padding: 5px 8px; display: flex; flex-direction: column; justify-content: center; }
-.scn-cell.has { background: var(--acc-bg); }
-.scn-cell.ch { box-shadow: inset 3px 0 0 var(--acc); }
-.scn-cell input { width: 100%; border: 1px solid transparent; border-radius: 6px; background: transparent; padding: 6px 8px; font-size: var(--t-body); font-variant-numeric: tabular-nums; }
-.scn-cell input.mono { font: var(--t-code) var(--mono); }
+/* a cell, and the band that a value is: from the scenario that says it (.own) over those after it that take it (.theirs) */
+.scn-cell { position: relative; padding: 4px 0; display: flex; }
+.scn-in { flex: 1; min-width: 0; min-height: 36px; display: flex; flex-direction: column; justify-content: center; padding: 2px 6px 3px 8px; border: 1px solid transparent; }
+.scn-cell input { width: 100%; border: 1px solid transparent; border-radius: 6px; background: transparent; padding: 3px 6px; font-size: var(--t-body); font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
+.scn-cell input.mono { font: var(--t-code)/1.5 var(--mono); }
 .scn-cell input::placeholder { color: transparent; }
-.scn-cell input:hover::placeholder, .scn-cell input:focus::placeholder, .scn-cell.theirs input::placeholder { color: #74757f; opacity: 1; }
-.scn-cell.theirs { background: #faf7ff; }
-.scn-starts { display: flex; align-items: center; gap: 5px; margin: 1px 0 3px; color: var(--mut); white-space: nowrap; }
-.scn-starts select { flex: 0 1 auto; min-width: 0; max-width: 100%; border: 1px solid transparent; border-radius: 5px; background: transparent; padding: 2px 4px; font-size: var(--t-small); color: var(--ink); }
-.scn-starts select:hover, .scn-starts select:focus { border-color: var(--edge); background: #fff; }
-.scn-was { display: flex; gap: 8px; padding: 0 9px 2px; font-size: var(--t-small); color: var(--bad); }
+.scn-cell input:hover::placeholder, .scn-cell input:focus::placeholder, .scn-cell.theirs input::placeholder { color: #6b6d79; opacity: 1; }
+.scn-cell small { padding: 0 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scn-cell .scn-from-it { display: none; }
+.scn-cell.own > .scn-in { border-color: var(--band-edge); border-right-color: transparent; border-radius: 6px 0 0 6px; background: var(--acc-bg); box-shadow: inset 3px 0 0 var(--acc); }
+.scn-cell.own input { font-weight: 500; }
+.scn-cell.theirs > .scn-in { border-top-color: var(--band-edge); border-bottom-color: var(--band-edge); background: var(--band); }
+.scn-cell.after > .scn-in { border-left: 1px dashed #b592ff; }
+.scn-cell.after .scn-from-it { display: block; }  /* its left neighbour is not of its band */
+.scn-cell.end > .scn-in { border-right-color: var(--band-edge); border-radius: 0 6px 6px 0; margin-right: 7px; }
+.scn-cell.own.end > .scn-in { border-radius: 6px; }
+.scn-row > .scn-cell.join { border-right-color: transparent; }
+.scn-cell.join > .scn-in { margin-right: -1px; }
+.scn-cell.lit > .scn-in { border-color: var(--acc); background: #ede2fd; }
+.scn-cell.fresh > .scn-in { animation: scn-fresh 1.6s ease-out; }
+@keyframes scn-fresh { from { background: #d3b8fb; } }
+@media (prefers-reduced-motion: reduce) { .scn-cell.fresh > .scn-in { animation: none; } }
+/* it lets a press through to the cells that it lies over */
+.scn-tip { position: absolute; left: 6px; top: calc(100% - 3px); z-index: 2; width: 236px; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 8px; background: #fff; box-shadow: 0 8px 26px rgba(23, 23, 28, .16); font-size: var(--t-small); line-height: 1.45; overflow-wrap: anywhere; pointer-events: none; }
+.scn-tip .link { padding: 0; font-size: var(--t-small); text-align: left; pointer-events: auto; }
+.scn-tip span { display: block; margin-top: 3px; }
+.scn-row > .scn-cell:last-child > .scn-tip { left: auto; right: 8px; }
+.scn-tip.over { top: auto; bottom: calc(100% - 3px); }
+.scn-same { padding: 10px 20px 12px; border-bottom: 1px solid var(--thin); }
+.scn-same > p { position: sticky; left: 20px; max-width: min(80ch, calc(100cqw - 40px)); color: var(--mut); }
+.scn-same .link { padding: 0; }
+.scn-legend { display: flex; flex-wrap: wrap; gap: 3px 18px; }
+.scn-legend span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.scn-legend i { width: 26px; height: 14px; border: 1px solid var(--line); border-radius: 3px; }
+.scn-legend i.own { border-color: var(--band-edge); background: var(--acc-bg); box-shadow: inset 3px 0 0 var(--acc); }
+.scn-legend i.theirs { border-color: var(--band-edge); background: var(--band); }
+.scn-was { display: flex; align-items: baseline; gap: 8px; padding: 0 7px 1px; font-size: var(--t-small); color: var(--bad); }
 .scn-was .link { padding: 0; font-size: var(--t-small); }
 /* the studies, whose cells are ranges */
 .scn-row > .first { border-left: 2px solid var(--edge-strong); }
-.scn-name em { display: block; font: 600 var(--t-small)/1.5 var(--sans); color: var(--mut); }
 .scn-draws { font-size: var(--t-small); line-height: 1.7; margin: 1px 0 3px; overflow-wrap: anywhere; }
 .scn-draws .sbox { width: 52px; padding: 2px 6px; font-size: var(--t-small); }
 .scn-draws .link { padding: 0; }
 .scn-cell.not { background: repeating-linear-gradient(135deg, var(--soft) 0 5px, #fff 5px 10px); }
-.scn-row .scn-called { padding: 0 9px 2px; }
+.scn-title { flex-wrap: wrap; row-gap: 3px; }
 .scn-ways { margin: 0; padding: 10px 20px; border-bottom: 1px solid var(--edge); }
 .scn-ways .mono { font-size: var(--t-small); white-space: nowrap; }
 .scn-study .srow { padding-left: 10px; padding-right: 10px; }
@@ -72,9 +110,16 @@
 .scn-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 14px 20px 10px; }
 .scn-none { padding: 18px 20px 0; }
 .scn-none p { max-width: 66ch; }
+.scn-none p + p { margin-top: 8px; }
 .scn-naming { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .scn-naming .sbox.left { width: 27ch; }  /* 2050_dearer_driving, and room for more */
+.scn-naming > p { flex: 1 0 100%; }
+.scn-head .scn-naming { margin-bottom: 4px; }
 .scn-like { display: flex; align-items: center; gap: 7px; font-size: var(--t-body); }
+.scn-found { flex: 1 0 100%; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.scn-found li { border: 1px solid var(--band-edge); border-radius: 8px; background: var(--acc-bg); padding: 5px 10px; font-size: var(--t-small); }
+.scn-found li > .mono:first-child { color: var(--mut); margin-right: 5px; }
+.scn-found li.no { border-color: var(--line); background: #fff; color: var(--mut); }
 .scn-else { padding: 4px 20px 0; }
 .scn-kinds, .scn-find { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 10px; }
 .scn-find label { display: flex; align-items: center; gap: 7px; font-size: var(--t-body); }
@@ -88,18 +133,43 @@
 .scn-offer.group[aria-expanded="true"] { background: var(--hover); }
 .scn-offer.in { background: var(--acc-bg); border-color: #d9c5fb; }
 @container scn (max-width: 600px) {  /* a phone: the names stay, the columns are swiped */
-  .scn-row { --what: 134px; --base: 88px; --cell: 152px; --most: 190px; }
+  .scn-table { --what: 134px; --base: 100px; --cell: 152px; --most: 190px; }
+  .scn-head { --step: 20px; }
+  .scn-head.base { padding-left: 8px; }
   .scn-what { padding-left: 14px; padding-right: 8px; }
   .scn-base { padding-left: 8px; padding-right: 8px; }
   .scn-cell input { min-height: 40px; }
-  .scn-was .link, .scn-head > .link { min-height: 30px; }
-  .scn-dots { padding: 6px 12px 10px; margin: -6px -8px 0 0; }
-  .scn-menu button { padding: 10px 12px; }
+  .scn-was .link, .scn-state .link { min-height: 30px; }
+  .scn-dots { padding: 6px 12px 10px; margin: -7px -8px 0 0; }
+  .scn-up { position: static; display: block; width: auto; height: auto; clip-path: none; white-space: normal; color: var(--mut); }  /* it may be off the screen */
+  .scn-cell .scn-from-it { display: block; }
+  .scn-cell.theirs .scn-holds { display: none; }
+  .scn-tip { width: 200px; }
   .scn-says { font-size: var(--t-body); }
   .scn-more, .scn-else, .scn-none { padding-left: 14px; padding-right: 14px; }
   .scn-kinds .segs { flex-wrap: wrap; }
   .scn-kinds .seg, .scn-offer { min-height: 40px; }
 }
+@media (max-width: 600px) {  /* the sheet's own box, and what is over the page */
+  .scn { scroll-padding-left: 138px; }
+  .scn-menu { left: 12px; right: 12px; top: auto; bottom: 12px; }
+  .scn-menu button { padding: 11px 12px; }
+}
+/* a question over the page (scenarios-forms.js) */
+.ask { width: min(620px, calc(100% - 24px)); max-height: calc(100% - 24px); border: 0; border-radius: 14px; padding: 0; color: var(--ink); box-shadow: 0 24px 70px rgba(23, 23, 28, .32); overflow: auto; }
+.ask::backdrop { background: rgba(23, 23, 28, .38); }
+.ask > div { padding: 22px 26px 20px; }
+.ask h2 { font-size: var(--t-head); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.ask h2 .mono, .ask p .mono { font-size: inherit; }
+.ask p { margin-top: 8px; overflow-wrap: anywhere; }
+.ask-ways { display: grid; gap: 6px; margin-top: 14px; }
+.ask-ways h3 { font-size: var(--t-small); font-weight: 500; color: var(--mut); }
+.ask-ways label { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 2px 9px; border: 1px solid var(--line); border-radius: 9px; padding: 9px 12px; cursor: pointer; }
+.ask-ways label:has(:checked) { border-color: var(--acc); background: var(--band); }
+.ask-ways input { margin: 2px 0 0; accent-color: var(--acc); }
+.ask-ways small { grid-column: 2; font-size: var(--t-small); color: var(--mut); }
+.ask-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+@media (max-width: 600px) { .ask > div { padding: 18px 16px 16px; } .ask-go .btn { min-height: 40px; } }
 
 /* What if (what-if.js), over the sheet. */
 .wi { border-bottom: 1px solid var(--edge); padding: 2px 20px 16px; container: wi / inline-size; }

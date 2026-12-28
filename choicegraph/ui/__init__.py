@@ -31,11 +31,15 @@ is a face on it, and nothing can be done only in the app.
     what_if.py    what if: a change of constants and skims, drafted, checked, and made a scenario
     answer.py     what came out of a scenario, in sentences that choicegraph fills with the numbers of its run
     ask.py        a question in plain words turned into such a draft by a language model that the person set
+    scenario_files.py  what the files that they read hold, and the folders of a year that a scenario can be made from
+    scenario_merge.py  what a deleted one changes, written into those that started from it, so that their numbers stay
+    scenario_runs.py   which of their saved runs an edit has put out of date
     left_out.py   the steps an owned package.yaml no longer lists, which Put back puts in again
     files.py      files as they are written: line ends, marks, and lines that others changed since
     changes.py    what differs between two versions of a file, one number or entry at a time, and taking it back
     settings_changed.py  what differs in the settings files, one key at a time, and taking it back
     history.py    what the project changes in each step and setting: undo one, revert a model, a page or all, bring it back
+    find.py       a search for the value at which a result is what a person wants: its form, its runs, keeping the answer
     commands.py   the commands that the Run form stands for, and what they would make: the project, scenarios, studies
     runner.py     starting, watching and stopping them, one after the other (progress.jsonl, run.json)
     results.py    one saved run: its steps, its summaries, what is stale

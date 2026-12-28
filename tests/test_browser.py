@@ -27,8 +27,11 @@ import dashboard_city
 import day_project
 import filecity
 import network_runs
+import toll_city
+from activitysim_configs import make_configs
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
+from choicegraph.core.dashboard.board import Board
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import to_html
 from choicegraph.core.project import Project
@@ -98,6 +101,15 @@ def app(city):
     yield from served(city)
 
 
+@pytest.fixture(scope="module")
+def tolled(tmp_path_factory):
+    """The test city as it is, and with a toll on what is driven."""
+    root = toll_city.make(tmp_path_factory.mktemp("tolled") / "city")
+    toll_city.run(root, "base")
+    toll_city.run(root, "toll", "toll")
+    yield from served(root)
+
+
 @pytest.fixture
 def calibrated(tmp_path):
     """The test city with two calibrations run: modes meets its targets, tight does not."""
@@ -144,6 +156,15 @@ def words(page, selector: str) -> str:
 def sees(page, text: str, within: str = "body") -> None:
     """Wait until the text is on the screen."""
     page.locator(within).get_by_text(text).first.wait_for()
+
+
+def once(page, value, holds=bool):
+    """What `value()` gives as soon as it holds: for what is drawn on a canvas, which no locator can wait for."""
+    for _ in range(100):
+        if holds(got := value()):
+            return got
+        page.wait_for_timeout(100)
+    raise AssertionError(f"still {got}")
 
 
 def test_every_screen_opens_and_the_address_keeps_the_place(app, page):
@@ -1349,6 +1370,58 @@ def test_a_whole_model_says_who_took_an_option_and_what_a_part_that_counts_for_m
     sees(page, f"{tours.filter(pl.col('cars') == 0).height} tours kept")
 
 
+def test_the_first_page_imports_a_project_and_opens_another(tmp_path, page, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    copy_city(tmp_path / "city")
+    make_configs(tmp_path / "asim" / "configs")
+    server = App(tmp_path, 0, token="t0ken")
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    page.goto(server.url)
+    page.get_by_text("Projects that you open are listed here").wait_for()
+    asim = page.get_by_role("form", name="From ActivitySim")
+    asim.get_by_role("button", name="Browse: Configs folder").click()
+    use = asim.get_by_role("button", name="Use this folder")
+    asim.get_by_role("button", name="asim", exact=True).click()
+    asim.get_by_text("This folder has no settings.yaml").wait_for()
+    assert use.is_disabled()
+    asim.get_by_role("button", name="configs ActivitySim configs").click()
+    use.and_(page.locator(":enabled")).click()
+    picked = asim.get_by_label("Configs folder", exact=True).input_value()
+    assert Path(picked).expanduser() == tmp_path / "asim" / "configs"
+    assert asim.get_by_role("alert").count() == 0  # a click on a folder sends nothing
+    asim.get_by_label("Name").fill("ours")
+    asim.get_by_role("button", name="Import it").click()
+    made = page.get_by_role("region", name="ours is made")
+    made.get_by_text("1 row left to write by hand").wait_for()
+    made.get_by_text("@df.age.rank()").wait_for()
+    made.get_by_role("link", name="Open the project").click()
+    page.get_by_text("Before a run").wait_for()
+    assert page.title() == "ours · choicegraph"
+
+    page.get_by_role("link", name="Projects").click()
+    page.get_by_role("button", name="ours today").wait_for()
+    page.get_by_role("button", name="Another folder…").click()
+    page.get_by_role("button", name="city project").click()
+    page.get_by_role("button", name="Open this project").click()
+    page.get_by_text("✓ Every step fits").wait_for()
+    page.go_back()
+    page.get_by_role("button", name="Take ours off this list").click()
+    page.get_by_role("button", name="ours today").wait_for(state="hidden")
+
+    mine = page.get_by_role("form", name="From a starter")
+    mine.get_by_role("button", name="A project of mine").click()
+    mine.get_by_label("Project", exact=True).fill("city")
+    mine.get_by_label("Name").fill("city")
+    mine.get_by_role("button", name="Make it").click()
+    mine.get_by_role("alert").get_by_text("already exists").wait_for()
+    mine.get_by_label("Name").fill("tram_city")
+    mine.get_by_role("button", name="Make it").click()
+    page.get_by_text("extends ../city").wait_for()
+    assert "extends: ../city" in (tmp_path / "tram_city/project.yaml").read_text()
+    server.shutdown()
+    server.server_close()
+
+
 def test_what_people_could_choose_beside_what_they_chose(app, page, city):
     """The shares are those of the server, which tests/test_choice_sets.py counts; here: that they are in the right cells."""
     go(page, app, "results?base=base&runs=short_walks")
@@ -1468,6 +1541,59 @@ def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
     page.get_by_role("checkbox", name="short_walks").uncheck()
     page.get_by_role("heading", name="base for low_income", exact=True).wait_for()  # a run alone has its own numbers
     card.get_by_role("heading", name="The most").wait_for()
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_who_gains_is_told_by_group_and_by_where_they_live(tolled, page, width):
+    """The numbers are those of tests/test_benefits.py; here: that the screen has them, in the right places."""
+    said = Board(tolled.answers.workspace.root).gains("base", ["toll"], run="toll", by=("households", "cars"))
+    page.set_viewport_size({"width": width, "height": 900})
+    go(page, tolled, "results?base=base&runs=toll")
+    page.get_by_role("button", name="Who gains").click()
+    card = page.get_by_role("article", name="Who gains")
+    card.get_by_role(
+        "heading", name=f"Households lose ${-said['total']['money']['value']:.2f} a day on average"
+    ).wait_for()
+    card.get_by_role("columnheader", name="Income", exact=True).wait_for()
+    page.get_by_label("Group by").select_option("households.cars")
+    card.get_by_role("columnheader", name="Cars").wait_for()
+    assert "compare toll --base base --benefits --by households.cars" in words(page, ".ccommand")
+    rows = card.locator("tbody tr")
+    for row, group in zip(rows.all(), said["groups"], strict=True):
+        money, minutes = group["money"]["value"], group["minutes"]["value"]
+        assert row.get_by_role("rowheader").inner_text().split() == [
+            group["label"],
+            f"{group['rows']:.0f}",
+            "households",
+        ]
+        cells = [c.inner_text() for c in row.get_by_role("cell").all()]
+        assert cells[-3:-1] == [amount(money, 2, "$"), amount(minutes, 0 if abs(minutes) >= 10 else 1)]
+    assert page.evaluate("document.documentElement.scrollWidth") == width
+
+    page.get_by_role("button", name="On a map", exact=True).last.click()
+    card.get_by_role("listitem").filter(has_text="Zone").first.wait_for()
+    page.get_by_label("Show").select_option("district")
+    page.wait_for_url(re.compile("area=district"))
+    page.reload()  # the address has it all
+    card.get_by_role("listitem").filter(has_text="District").first.wait_for()
+    assert page.evaluate("document.documentElement.scrollWidth") == width
+
+
+def test_who_gains_needs_a_scenario_beside_the_base(tolled, page):
+    go(page, tolled, "results?base=base&show=gains")
+    page.get_by_role("heading", name="Nothing to compare").wait_for()
+
+
+def test_who_gains_is_no_button_where_no_model_says_what_a_dollar_is(app, page):
+    go(page, app, "results?base=base&runs=short_walks&show=gains")  # an address from elsewhere shows what they chose
+    page.get_by_role("heading", name="short_walks beside base").wait_for()
+    assert page.get_by_role("button", name="What they could choose").count()
+    assert not page.get_by_role("button", name="Who gains").count()
+
+
+def amount(x: float, digits: int, sign: str = "") -> str:
+    said = f"{abs(x):.{digits}f}"
+    return f"{'' if float(said) == 0 else chr(0x2212) if x < 0 else '+'}{sign}{said}"
 
 
 def test_zones_put_together_have_one_outline_and_the_point_of_the_zone_in_their_middle(app, page):
@@ -1864,7 +1990,7 @@ def test_scenarios_are_changed_side_by_side_and_a_new_one_is_made_and_run(app, p
     here = "(at) => document.activeElement === document.querySelector(`[aria-label='${at}']`)"
     page.wait_for_function(here, arg="b_walk_dist in long_walks")  # of the scenario that was changed last
     types(page, cell(page, "b_walk_dist", "long_walks"), "-0.8")
-    page.wait_for_function("() => document.querySelectorAll('.scn-cell.has').length === 3")
+    page.wait_for_function("() => document.querySelectorAll('.scn-cell.own').length === 3")
     assert yaml.safe_load(more.read_text(encoding="utf-8")) == {
         "description": "people walk further", "constants": {"walk_limit": 12}, "coefficients": {"tour_mode": {"b_walk_dist": -0.8}},
     }  # fmt: skip
@@ -1900,23 +2026,109 @@ def test_a_scenario_is_copied_renamed_and_deleted_from_its_menu(app, page, city)
     assert [p.name for p in folder.iterdir()] == ["short_walks.yaml"]
 
 
-def test_a_scenario_that_starts_from_another_has_its_numbers_in_grey(app, page, city):
+def test_a_value_is_found_and_kept_as_a_scenario(app, page, city):
+    """How far may people walk at most, so that 40% fewer do? The runs are the model's own."""
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="Find a value").click()
+    page.get_by_label("Change", exact=True).fill("walk_limit")
+    page.get_by_label("The lowest value").fill("1")
+    page.get_by_label("The highest value").fill("9")
+    page.get_by_label("Until", exact=True).select_option("tour_mode")
+    page.locator(".fnd-chip", has_text=re.compile("^Walk$")).click()
+    page.get_by_label("Is", exact=True).fill("less")
+    sees(page, "less", ".fit.bad")
+    assert page.get_by_role("button", name="Start the search").is_disabled()
+    page.get_by_label("Is", exact=True).fill("-40%")
+    page.get_by_role("button", name="How near, and how many runs").click()
+    page.get_by_label("Near enough").fill("15%")
+    sees(
+        page,
+        "choicegraph find constants/walk_limit --between 1 9 --until 'tour_mode[walk]' --is -40% --within 15%",
+        ".r-cmd",
+    )
+    page.get_by_role("button", name="Start the search").click()
+    page.get_by_role("button", name="Keep it as a scenario").click(timeout=120_000)
+    page.get_by_label("Name of the scenario").fill("fewer_walks")
+    page.get_by_role("button", name="Keep it", exact=True).click()
+    sees(page, "Kept as fewer_walks")
+    found = float(page.locator(".fnd-answer strong").inner_text())
+    assert yaml.safe_load((city / "scenarios/fewer_walks.yaml").read_text(encoding="utf-8"))["constants"] == {
+        "walk_limit": found
+    }
+    assert page.locator(".fnd-curve .pt").count() == page.locator(".fnd-runs tbody tr").count() >= 4
+    page.get_by_role("button", name="See it in the sheet").click()
+    sees(page, "From the search find-walk_limit")
+    page.locator(".scn-from").get_by_role("button", name="See it").click()
+    page.locator(".fnd-answer").wait_for()
+
+
+def asks(page, scenario: str, item: str) -> None:
+    page.get_by_role("button", name=f"What to do with {scenario}", exact=True).click()
+    page.get_by_role("menuitem", name=item).click()
+
+
+def test_a_scenario_follows_the_one_that_it_starts_from_until_it_has_its_own_value(app, page, city):
     file = city / "scenarios/shorter.yaml"
     go(page, app, "scenarios")
-    page.get_by_role("button", name="What to do with short_walks").click()
-    page.get_by_role("menuitem", name="New scenario from it").click()
+    asks(page, "short_walks", "New scenario from it")
     page.get_by_label("Name of the scenario").fill("shorter")
     page.get_by_role("button", name="Make it").click()
-    sees(page, "from short_walks", ".scn-cell.theirs")
-    box = cell(page, "walk_limit", "shorter")
+    page.locator(".scn-cell.theirs").wait_for()
+    parent, box = cell(page, "walk_limit", "short_walks"), cell(page, "walk_limit", "shorter")
     assert file.read_text(encoding="utf-8") == "extends: short_walks\n"
     assert box.get_attribute("placeholder") == "0.5" and box.input_value() == ""
-    page.get_by_role("button", name="What to do with short_walks").click()
-    assert page.get_by_role("menuitem", name="Delete it").is_disabled()  # another starts from it
-    page.keyboard.press("Escape")
+    types(page, parent, "0.4")
+    sees(page, "short_walks was 0.5, and is 0.4. shorter follows. One saved run is out of date.", ".savebar")
+    sees(page, "its run is out of date", ".scn-about")
+    assert box.get_attribute("placeholder") == "0.4"
+
+    types(page, box, "0.3")
+    sees(page, "shorter has its own value now, 0.3. It was 0.4, as in short_walks.", ".savebar")
+    assert yaml.safe_load(file.read_text(encoding="utf-8"))["constants"] == {"walk_limit": 0.3}
+    box.focus()
+    page.get_by_role("button", name="Take 0.4 from short_walks again").click()
+    sees(page, "shorter is as in short_walks again: 0.4.", ".savebar")
+    asks(page, "shorter", "Let it start from another")
     page.get_by_label("What shorter starts from").select_option("")
+    page.get_by_role("button", name="Do it").click()
     page.locator(".scn-cell.theirs").wait_for(state="detached")
+    sees(page, "shorter starts from the project now.", ".savebar")
     assert file.read_text(encoding="utf-8") == "constants: {}\n"
+
+
+def test_what_starts_from_a_deleted_scenario_keeps_its_numbers_or_goes_too(app, page, city):
+    folder = city / "scenarios"
+    (folder / "shorter.yaml").write_text("extends: short_walks\n", encoding="utf-8")
+    go(page, app, "scenarios")
+    asks(page, "short_walks", "Delete it")
+    question = page.get_by_role("dialog", name="Delete short_walks")
+    question.get_by_role("radio", name="Delete it too").check()
+    question.get_by_role("button", name="Delete all of them").click()
+    sees(page, "There is no scenario yet.")
+    assert not folder.exists()
+    page.get_by_role("button", name="Revert all").click()
+    asks(page, "short_walks", "Delete it")
+    question.get_by_role("button", name="Delete it").click()  # what is picked before one picks
+    sees(page, "short_walks is deleted. shorter kept its numbers.", ".savebar")
+    assert [p.name for p in folder.iterdir()] == ["shorter.yaml"]
+    assert yaml.safe_load((folder / "shorter.yaml").read_text(encoding="utf-8")) == {"constants": {"walk_limit": 0.5}}
+
+
+def test_a_scenario_is_made_from_the_folder_of_a_year(app, page, city):
+    project = city / "project.yaml"
+    said = project.read_text(encoding="utf-8")
+    project.write_text(said.replace("data: data.py:build", "inputs: {homes: homes.csv}"), encoding="utf-8")
+    for name, rows in (("homes.csv", 4), ("2050/homes.csv", 6)):
+        (city / "inputs" / name).parent.mkdir(parents=True, exist_ok=True)
+        (city / "inputs" / name).write_text("zone\n" + "1\n" * rows, encoding="utf-8")
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="New scenario").click()
+    page.get_by_label("its data").select_option("2050")
+    page.get_by_role("list", name="What inputs/2050 has").get_by_text("2050/homes.csv").wait_for()
+    page.get_by_role("button", name="Make it").click()  # called as the folder is
+    sees(page, "6 rows, 50% more", ".scn-cell.own")
+    text = (city / "scenarios/2050.yaml").read_text(encoding="utf-8")
+    assert yaml.safe_load(text) == {"inputs": {"homes": "2050/homes.csv"}}
 
 
 def test_a_study_is_made_in_the_sheet_run_and_read_with_no_file_opened(app, page, city):
@@ -1985,6 +2197,11 @@ def test_scenarios_on_a_phone_keep_the_names_in_sight(app, page, city):
     name = page.locator(".scn-row .scn-what", has_text="walk_limit").bounding_box()
     assert name["x"] == 0 and box.bounding_box()["x"] >= name["width"] - 1
     assert box.bounding_box()["height"] >= 40
+    asks(page, "short_walks", "Delete it")
+    question = page.get_by_role("dialog", name="Delete short_walks")
+    question.wait_for()
+    assert question.bounding_box()["x"] >= 0 and question.bounding_box()["width"] <= 390
+    question.get_by_role("button", name="Keep it").click()
     assert page.evaluate("() => document.documentElement.scrollWidth") == 390
 
 
@@ -3072,8 +3289,8 @@ def test_the_streets_lie_where_the_zones_are_once_they_are_turned_on(shaped, bro
     assert not asked and credit.count() == 0  # nobody is asked for anything before that
     button.click()
     credit.wait_for()
-    page.wait_for_timeout(500)
-    assert page.evaluate(REDDER, [before, look()]) == pytest.approx([zone["x"], zone["y"]], abs=20)  # a step of spot
+    red = once(page, lambda: page.evaluate(REDDER, [before, look()]))  # the pictures come one by one
+    assert red == pytest.approx([zone["x"], zone["y"]], abs=20)  # a step of spot
     assert set(asked) == {
         f"http://127.0.0.1:{shaped.port}/"
     }  # no more than that, as the rules of OpenStreetMap want it
@@ -3122,13 +3339,12 @@ def test_streets_are_dark_on_a_light_zone_and_light_on_a_dark_one(shaped, browse
     before = look()
     page.get_by_role("button", name="Streets").click()
     page.get_by_role("link", name="OpenStreetMap contributors").wait_for()
-    page.wait_for_timeout(500)
-    after = look()
-    changed = {
-        name: page.evaluate(LIGHTER, [[before, after], rgb])
-        for name, rgb in {"dark": [91, 33, 201], "light": [196, 174, 248]}.items()
-    }
-    assert changed["dark"] > 40 and changed["light"] < -40, changed
+
+    def changed() -> list:
+        after = look()
+        return [page.evaluate(LIGHTER, [[before, after], rgb]) for rgb in ([91, 33, 201], [196, 174, 248])]
+
+    once(page, changed, lambda dark_and_light: dark_and_light[0] > 40 and dark_and_light[1] < -40)
     window.close()
 
 
@@ -3334,6 +3550,7 @@ def test_a_phone_shows_all_of_it_one_thing_under_the_other(shaped, page):
 
     go(page, shaped, address("base", WORKERS))
     sees(page, CREDIT, ".zm-credit")
+    assert page.locator("header").bounding_box()["height"] < 80  # the name of the project, and the tabs under it
     in_sight(page.get_by_role("button", name="Zoom in"))
     in_sight(page.get_by_role("slider", name="Time of day"))
     fits()
@@ -3565,7 +3782,7 @@ def test_a_change_that_is_too_small_to_name_is_not_said_to_be_none(app, page):
 
 
 @pytest.fixture
-def asks(city, monkeypatch):
+def asking(city, monkeypatch):
     """The app with a language model set up, and the answers it gives in place of a server: a queue of objects."""
     (city / "constants.yaml").write_text("walk_limit: 9    # kilometres that a person may walk\n")
     (city / "local.yaml").write_text("ask: {model: mine, address: 'http://127.0.0.1:1', key: k}\n")
@@ -3597,13 +3814,13 @@ def test_a_what_if_is_picked_changed_and_kept_as_a_scenario(app, page, city):
     assert "walk_limit: 7.2" in (city / "scenarios" / "walk_less.yaml").read_text()
 
 
-def test_a_question_becomes_a_draft_and_its_run_an_answer(asks, page, city):
-    asks.said += [
+def test_a_question_becomes_a_draft_and_its_run_an_answer(asking, page, city):
+    asking.said += [
         {"name": "far", "changes": [{"of": "constants/walk_limit", "by": "0.5"}], "assumed": ["Half a kilometre."]},
         {"name": "night", "changes": [], "cannot": ["Not for the night alone."]},
         {"sentences": ["Walking {f1}."], "missing": "Nothing on noise."},
     ]
-    go(page, asks, "scenarios")
+    go(page, asking, "scenarios")
     question = page.get_by_role("textbox", name="Your question")
     question.fill("What if nobody walks far?")
     page.get_by_role("button", name="See all of it").click()
@@ -3620,4 +3837,4 @@ def test_a_question_becomes_a_draft_and_its_run_an_answer(asks, page, city):
     sees(page, "went from", ".wi-answer li")
     page.get_by_role("button", name="Have mine answer").click()
     sees(page, "Nothing on noise.")
-    assert re.match(r"Walking (went from|stayed at) \d", words(page, ".wi-answer li")) and asks.said == []
+    assert re.match(r"Walking (went from|stayed at) \d", words(page, ".wi-answer li")) and asking.said == []

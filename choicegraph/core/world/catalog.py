@@ -112,9 +112,16 @@ class Scaling:
 
     def in_one(self, names: Collection[str] | None) -> dict[str, float]:
         """times: of one file that says what these layers do together: their patterns, or the skims by name where the
-        patterns of two layers fit one skim. names: the skims there are, None when nobody can say yet."""
-        one = Scaling(self.patterns, self.where)
-        return one.factors if names is None or not one._twice(names) else by_name(self.given(names))
+        patterns of two layers fit one skim. names: the skims there are, None when nobody can say yet: a pattern is then
+        left out where a nearer layer has one that stands for all of it."""
+        if names is not None:
+            one = Scaling(self.patterns, self.where)
+            return one.factors if not one._twice(names) else by_name(self.given(names))
+        out: dict[str, float] = {}
+        for layer in self.layers:
+            left = {_left(pattern, layer.factors): factor for pattern, factor in out.items()}
+            out = {pattern: factor for pattern, factor in left.items() if pattern} | layer.factors
+        return out
 
     def problems(self, names: Collection[str]) -> list[str]:
         """What is wrong with the patterns, for a store that holds these skims."""
@@ -169,6 +176,17 @@ def _fits(pattern: str, names: Iterable[str]) -> list[str]:
     """The names that a pattern fits, sorted: * is any text, a|b either."""
     either = "|".join(".*".join(map(re.escape, part.split("*"))) for part in pattern.split("|"))
     return sorted(n for n in names if re.fullmatch(either, n))
+
+
+def stands_for(patterns: Iterable[str], one: str) -> bool:
+    """Whether these patterns fit every skim that another one fits, as far as their texts say: BUS_* all of BUS_*_WAIT."""
+    return not _left(one, patterns)
+
+
+def _left(pattern: str, others: Iterable[str]) -> str:
+    """The sides of a pattern that these others don't stand for, as a pattern; "" for none."""
+    each = "|".join(others)
+    return "|".join(side for side in pattern.split("|") if not _fits(each, [side]))
 
 
 def held_periods(folders: Iterable[Path]) -> dict[str, set[str]]:

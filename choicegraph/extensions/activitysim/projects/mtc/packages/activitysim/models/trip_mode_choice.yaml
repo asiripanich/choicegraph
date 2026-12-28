@@ -186,6 +186,16 @@ utilities:
 - p.drive_transit_ASC_ferry[primary_purpose, alt] * ((is_indiv and tour_mode_is_drive_transit) and drive_ferry_available)
 - p.joint_drive_transit_ASC_lightrail[primary_purpose, alt] * ((is_joint and tour_mode_is_drive_transit) and (not drive_ferry_available))
 - p.joint_drive_transit_ASC_ferry[primary_purpose, alt] * ((is_joint and tour_mode_is_drive_transit) and drive_ferry_available)
+# what a dollar and a minute are worth to the person who travels (choicegraph compare --benefits). Costs are in cents, and
+# ivt_cost_multiplier (0.6) over dollars an hour makes minutes of them
+benefits:
+  money: -p.coef_ivt[primary_purpose] * 100 * c.ivt_cost_multiplier / chooser.value_of_time
+  minutes: -p.coef_ivt[primary_purpose]
+  check:
+    money: {SOV_BTOLL: 0.01, WLK_LOC_WLK_FAR: 0.01}
+    minutes: {SOV_TIME: 1}
+  income: households.income
+  prices: year-2000 dollars
 # what choicegraph explain calls the terms: the first label that names something a part of a term reads
 labels:
   parking: [total_parking_cost]

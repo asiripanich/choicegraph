@@ -1,10 +1,10 @@
 # Scenarios side by side
 
-**The Scenarios tab of [the browser app](ui.md) is one sheet: a row for each thing that some scenario changes, and a column for each scenario.**
-So you see at a glance how your scenarios differ, and you type in a cell to change one. This page shows how to read the sheet, change it, and make a scenario.
+**The Scenarios tab of [the browser app](ui.md) is one sheet: a row for each thing that some scenario changes, and a column for each scenario. The tree over the
+columns shows which scenario starts from which.** So you see at a glance how your scenarios differ, and you type in a cell to change one.
 The [What if list](ui-what-if.md) over the sheet makes one from a change that you pick or ask for.
 
-![Three scenarios side by side: dearer_driving has 25 for costPerMile, faster_transit reads the transit times 0.8 times, and work_on_the_train has another coef_ivt for work, which was just changed](ui-scenarios.png)
+![Four scenarios under a tree. faster_and_dearer and work_on_the_train start from faster_transit: the number that it reads the transit times by is a violet band over all three. It was just changed, and the bar at the bottom says that the other two follow](ui-scenarios.png)
 
 **Coming from ActivitySim:** this is what you would find by comparing copies of a configs folder, without the copies.
 
@@ -16,22 +16,31 @@ The [What if list](ui-what-if.md) over the sheet makes one from a change that yo
 
 | You see | It means |
 |---|---|
-| **a number in a cell** | the scenario has this in place of the project's value, which is in the column **Project** |
-| **an empty cell** | the scenario leaves it as the project has it |
-| **a grey value** with *from 2050* | the scenario [starts from another one](future-years.md), and takes this value from there |
+| **a dark value** with a thick left edge | the scenario says this itself |
+| **a grey value** on the same band | it is taken from the scenario where the band begins, which this one [starts from](future-years.md) |
+| **an empty cell** | it is as the project has it, in the column **Project** |
+| `2050/households`, *30% more* | the file that the scenario reads for this table, and how many rows it has beside the project's. For skim files it counts the matrices |
 | **times 1**, and 0.8 in a cell | a [skim that is read times a number](scenarios.md#scale-skims): here every time is 20% shorter |
 | `coef_ivt[*]` | all numbers of that coefficient, `coef_ivt[work]` only the one for work |
 | ▸ with **20 changed** | a model with many changed numbers: click to see its rows |
+| **its run is out of date** | something that the saved run read has changed since. Point at the words to see what |
 | **From the calibration modes** | [`choicegraph calibrate`](calibration.md) keeps what it found as a scenario. **See it, and accept** opens its report |
+| **From the search find-costPerMile** | the scenario holds the answer of [a search for a value](find-a-value.md). **See it** opens the search |
 | **A run would not start** | what is wrong with the scenario's file |
+
+```{raw} html
+:file: _generated/showcase/video-a-tree-of-scenarios.html
+```
 
 ## Change a scenario
 
-- **Type in a cell** and press Enter. The number is saved at once, with *was 25* and **Undo** under it.
-- **Empty a cell** to have the project's value again, or that of the scenario that this one starts from.
-- **Click the words under a name** to say what the scenario is.
-- **Starts from**, under the words, is the project or another scenario. Every value that the scenario does not set itself then comes from there.
-- **Run it** opens the [Run tab](ui-run.md) with the scenario ticked. After the run, **What came out** [tells it in sentences](ui-what-if.md#read-what-came-out).
+- **Type in a cell** and press Enter. The number is saved at once, with *was 25* and **Undo** under it. The bar at the bottom says which scenarios follow, and how many saved
+  runs are out of date.
+- **Type over a grey value**, and the scenario has its own. It no longer follows.
+- **Empty a cell** to take the value again from the scenario that this one starts from, or from the project.
+- **Click the words under the name** to say what the scenario is.
+- **Run it** opens the [Run tab](ui-run.md) with the scenario ticked. After the run, **What came out** [tells it in
+  sentences](ui-what-if.md#read-what-came-out).
 
 A value that a run would not read is refused with the reason, and nothing is written.
 
@@ -44,16 +53,27 @@ skim files or an option. Pick one, and type its new value in the new row.
 
 For skims you can type a pattern, as `*_FAR` for every fare.
 
+## Find a value for a goal
+
+**Find a value** asks for a number, a result and what that is to be, such as 5% fewer car trips. The model then runs until it is there, and the answer can be kept as a
+scenario here. The button shows once the project has a finished run to start from. [Find a value](find-a-value.md) shows the page.
+
 ## Make, copy, rename and delete
 
-**New scenario** asks for a name and what it starts from: the project, or another scenario whose values it then follows. The others are in the **⋯** menu of a column:
+**New scenario** asks for a name, and for two things that you can leave as they are:
+
+- **It starts from** the project, or another scenario whose values it then follows.
+- **Its data** is that of the one it starts from, or [the files of a folder](future-years.md#in-the-browser-app), such as those of another year.
+
+The others are in the **⋯** menu of a column:
 
 | | What it does |
 |---|---|
 | **New scenario from it** | a new scenario that starts from this one: a policy of [2050](future-years.md), say |
-| **Copy it** | a new scenario with the same changes. The copy of a calibration's scenario is your own to edit |
+| **Copy it, also under another** | a new scenario with the same changes, which may start from another one: today's toll, in 2050 too. The copy of a calibration's scenario is your own to edit |
+| **Let it start from another** | what it says itself stays, and the rest comes from the other one |
 | **Rename it** | the file gets the new name, also in the scenarios that start from it and in the [studies](studies.md) that run it |
-| **Delete it** | asks once more, and says which files go. Saved runs stay. It is off while another scenario starts from this one |
+| **Delete it** | says which files go, and asks what becomes of the scenarios that start from this one: they keep their numbers, which are then written into their own files, or they go too. Saved runs stay |
 
 **Revert all**, or **Undo** in the list of changes, brings back what you changed or deleted.
 
@@ -65,6 +85,7 @@ Each scenario is [a small file](scenarios.md#write-one), `scenarios/NAME.yaml`, 
 |---|---|
 | a cell | the line of `scenarios/NAME.yaml` |
 | a coefficient that is in a CSV of the scenario | that row of `scenarios/NAME.csv` |
+| what a scenario starts from | the line `extends:` of `scenarios/NAME.yaml` |
 | a scenario of a project that yours `extends:` | a copy in your own `scenarios/`, made at the first change |
 
 You can edit the files by hand while the app is open: the sheet follows.

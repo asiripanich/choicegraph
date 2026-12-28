@@ -372,7 +372,7 @@ def _text(things: Things, out: Mapping, rows: Mapping[str, float]) -> str:
     """The scenario's file."""
     text = settings.with_key("", ("description",), out["description"])
     for row, number in rows.items():
-        text = scenario_sheet._with_cell(text, things.project, row, None, text_of(_short(number)))
+        text = scenario_sheet._with_cell(text, row, None, text_of(_short(number)))
     return (f"{MARK}{out['question']}\n" if out["question"] else "") + text
 
 

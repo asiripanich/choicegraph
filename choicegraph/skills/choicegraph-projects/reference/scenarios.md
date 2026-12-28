@@ -9,13 +9,14 @@ run it beside the base run, and `choicegraph compare` shows what moved. This pag
 Both runs have the same seed and the same households, so they differ [only by what the scenario changes](#why-a-change-is-the-scenario-s).
 A [future year](future-years.md) is a scenario too, with its own people, land use and roads, and the policies of that year start from it.
 
-[Segments](segments.md) and [studies](studies.md) answer other questions about the future:
+[Segments](segments.md), [studies](studies.md) and [a search for a value](find-a-value.md) answer other questions about the future:
 
 | | The question | You write | New runs |
 | --- | --- | --- | --- |
 | **Scenario** | What happens if fuel costs more? | `scenarios/NAME.yaml`: what changes | one for each scenario |
 | **Segment** | Who gains and who loses? | `segments.yaml`: a part of the population | none, it counts runs you have |
 | **Study** | How sure is that result? | `studies/NAME.yaml`: how uncertain the numbers are | many, each with other numbers |
+| **Find a value** | What must fuel cost, for 5% fewer car trips? | one line: [`choicegraph find`](find-a-value.md) | 4 to 10, one after another |
 
 **Coming from ActivitySim:** there, a scenario is usually a copy of the configs folder with a few files changed.
 Here it is one file with only the changes.
@@ -243,7 +244,7 @@ command then ends with 1.
 For one scenario, `--parts` says [which of its changes did what](https://cg.amarin.dev/stable/what-did-what.html).
 
 `--segment low_income` compares the runs for a [part of the population](segments.md). The
-[Results screen](ui-results.md#compare) of the browser app draws the same numbers.
+[Results screen](ui-results.md#compare) draws the same numbers. `--benefits` says [who gains](who-gains.md), in dollars and minutes.
 
 ## Is the change real, or chance?
 
@@ -288,8 +289,8 @@ turn. Each run divides its households [for its share of the cores](workers-memor
 4 cores, and 53 seconds in turn.
 
 Runs that go one after another each draw their [screen](https://cg.amarin.dev/stable/cli.html#run); of runs at the same time you see a line when each starts and
-ends, and the rest is in each run's `run.log`. A run that fails is reported and the others still run. A misspelt scenario stops
-them all before any runs.
+ends, and the rest is in each run's `run.log`. A run that fails is reported and the others still run. A misspelt name stops
+all of them.
 
 
 ### Starting from another run
@@ -327,11 +328,6 @@ That run must fit as `runs/base` would: one with other options, or of a scenario
 scenario beside it unless you give another. `run.json` names what the run started from (`base_run`, `warm_start`, `warm_prices`). A run
 [carried on from a checkpoint](https://cg.amarin.dev/stable/models/call.html#carrying-on-from-a-checkpoint) starts as the checkpoint's run did, and warns
 when it cannot, because the base was run again since or is gone.
-
-## Many runs of uncertain numbers
-
-To see how far results move when costs, fares or coefficients are uncertain, write a [study](studies.md): one file with the
-ranges and one command that makes all the runs.
 
 
 ## Scenario or a project of its own
