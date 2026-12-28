@@ -1,0 +1,76 @@
+{
+ "zones": 874,
+ "large_zones": 385,
+ "households": 55269,
+ "steps": 62,
+ "seconds": 34.6,
+ "peak_gb": 0.94,
+ "trips": 12008,
+ "modes": [
+  {
+   "mode": "WALK",
+   "kind": "foot",
+   "trips": 6851
+  },
+  {
+   "mode": "DRIVEALONE",
+   "kind": "car",
+   "trips": 3626
+  },
+  {
+   "mode": "SHARED2",
+   "kind": "car",
+   "trips": 643
+  },
+  {
+   "mode": "SHARED3",
+   "kind": "car",
+   "trips": 355
+  },
+  {
+   "mode": "BIKE",
+   "kind": "foot",
+   "trips": 299
+  },
+  {
+   "mode": "TNC_SINGLE",
+   "kind": "other",
+   "trips": 72
+  },
+  {
+   "mode": "WALK_PRM",
+   "kind": "transit",
+   "trips": 51
+  },
+  {
+   "mode": "SCH_BUS",
+   "kind": "other",
+   "trips": 40
+  },
+  {
+   "mode": "WALK_LOC",
+   "kind": "transit",
+   "trips": 30
+  },
+  {
+   "mode": "TAXI",
+   "kind": "other",
+   "trips": 27
+  },
+  {
+   "mode": "KNR_PRM",
+   "kind": "transit",
+   "trips": 8
+  },
+  {
+   "mode": "WALK_MIX",
+   "kind": "transit",
+   "trips": 4
+  },
+  {
+   "mode": "KNR_LOC",
+   "kind": "transit",
+   "trips": 2
+  }
+ ]
+}
