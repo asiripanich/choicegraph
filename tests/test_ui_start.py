@@ -134,23 +134,27 @@ def test_the_folders_say_which_hold_a_project_or_configs(first, work):
     assert "there is no folder" in first.refused("start/folder?path=nowhere")
 
 
-def test_a_new_project_from_a_starter_and_from_ones_own(first, work):
+def test_a_new_project_from_a_starter(first, work):
     made = {"name": "mine", "folder": str(work), "source": "activitysim/mtc", "extend": True}
-    mine = first.at(first("start/new", made)["address"])
-    assert mine("project")["extends"] == ["activitysim/mtc"]
+    first.at(first("start/new", made)["address"])
+    assert "extends: activitysim/mtc" in (work / "mine/project.yaml").read_text(encoding="utf-8")
     assert not (work / "mine/packages").exists()
     assert "already exists" in first.refused("start/new", made)
 
-    other = first.at(first("start/new", {**made, "name": "other", "source": "mine"})["address"])
-    assert len(other("project")["extends"]) == 2
-    first("start/new", {**made, "name": "whole", "extend": False})
+
+def test_a_new_project_from_ones_own_and_one_with_every_file(first, work):
+    copy_city(work / "city")
+    made = {"name": "mine", "folder": str(work), "source": "city", "extend": True}
+    mine = first.at(first("start/new", made)["address"])
+    assert mine("project")["extends"] == ["../city"]
+    first("start/new", {**made, "name": "whole", "source": "activitysim/mtc", "extend": False})
     assert (work / "whole/packages").is_dir()
 
     assert "give the project a name" in first.refused("start/new", {**made, "name": " "})
     assert "is a path" in first.refused("start/new", {**made, "name": "a/b"})
     assert "pick what" in first.refused("start/new", {**made, "name": "n", "source": ""})
     assert "no project folder" in first.refused("start/new", {**made, "name": "n", "source": "nowhere"})
-    assert sorted(p.name for p in work.iterdir()) == ["mine", "other", "whole"]
+    assert sorted(p.name for p in work.iterdir()) == ["city", "mine", "whole"]
 
 
 def test_an_import_says_what_came_over_and_what_is_left(first, work):
