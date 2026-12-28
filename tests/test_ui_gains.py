@@ -6,6 +6,8 @@ import pytest
 from choicegraph.ui.edits import EditError
 from choicegraph.ui.workspace import Workspace
 
+pytestmark = pytest.mark.slow  # each reads the whole starter, which takes about 3 s of CPU time on GitHub
+
 STEP, SPEC = "activitysim.cdap", "cdap.yaml"
 MODELS = "packages/activitysim/models"
 
@@ -29,7 +31,6 @@ def number(step: dict, who: list[str] | int, alt: str) -> str:
     return rows[cell // len(columns)]["values"][columns[cell % len(columns)]]
 
 
-@pytest.mark.slow
 def test_a_number_for_two_people_is_added_and_goes_with_undo(ws):
     step = add(ws, alt="M", types=["4", "1"])["step"]
     assert number(step, ["1", "4"], "M") == "0.5"
@@ -43,7 +44,6 @@ def test_a_number_for_two_people_is_added_and_goes_with_undo(ws):
     assert not spec.exists() and not csv.exists()
 
 
-@pytest.mark.slow
 def test_a_whole_household_and_three_people_have_theirs(ws):
     assert number(add(ws, alt="H", all="2", value="-1.5")["step"], 2, "H") == "-1.5"
     assert number(add(ws, alt="M", types=["6", "7", "8"])["step"], ["6", "7", "8"], "M") == "0.5"
