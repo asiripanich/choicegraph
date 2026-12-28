@@ -140,7 +140,7 @@ The app works the options out again from the run's tables, skims and coefficient
 
 ![Three runs side by side: when each ran, how long it took, its memory and disk, how many of its steps are out of date, and the seconds of every step with the difference from the base](ui-results-how.png)
 
-- **One run**: under **Since this run**, the steps that an edit made since makes out of date, as [`choicegraph status`](cli.md#status) says, and then the time,
+- **One run**: under **Since this run**, the steps that an edit made since makes out of date, and [**Run only what changed**](ui-run.md#run-only-what-changed). Then the time,
   rows and peak memory of every step.
 - **Several runs**: a column for each. The small number beside a step is the difference from the base.
 - **A run of several seeds** has the average of its seeds for each step, and the highest peak.

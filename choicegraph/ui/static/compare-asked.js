@@ -26,10 +26,10 @@ export function useAsked(route, key, query) {
   return { view: answer && answer.view, fresh: !!key && !!answer && answer.key === key, error: error && error.key === key ? error.text : null };
 }
 
-// said only of what takes a while
+// said only of what takes a while; over old numbers, which are dimmed meanwhile, it takes no room (app.css)
 export function Working({ children }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => { const later = setTimeout(() => setSlow(true), 400); return () => clearTimeout(later); }, []);
-  return slow ? html`<section class="cwait quick" role="status"><p>${children}</p>
-    <div class="ctrack" aria-hidden="true"><i class="going"></i></div></section>` : null;
+  return slow ? html`<section class="cwait quick" role="status"><div><p>${children}</p>
+    <div class="ctrack" aria-hidden="true"><i class="going"></i></div></div></section>` : null;
 }
