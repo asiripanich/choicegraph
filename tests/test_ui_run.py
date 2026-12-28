@@ -126,10 +126,12 @@ def saved(folder, **meta):
 
 
 def test_two_runs_that_go_are_each_read_and_stopped_by_name(tmp_path):
-    code = "import time\nfrom choicegraph.machine import interrupt\nwith interrupt.noted():\n    while True: time.sleep(0.01)\n"
-    going = {n: subprocess.Popen([sys.executable, "-c", code], stderr=subprocess.DEVNULL) for n in ("one", "two")}
+    code = "import time\nfrom choicegraph.machine import interrupt\nwith interrupt.noted():\n    print(flush=True)\n    while True: time.sleep(0.01)\n"
+    pipes = {"stdout": subprocess.PIPE, "stderr": subprocess.DEVNULL}
+    going = {n: subprocess.Popen([sys.executable, "-c", code], **pipes) for n in ("one", "two")}
     try:
         for name, proc in going.items():
+            proc.stdout.readline()  # it listens now
             saved(tmp_path / "runs" / name, pid=proc.pid)
         saved(tmp_path / "runs" / "old", status="finished", seconds=3.0, peak_gb=0.2)
         runner = Runner(tmp_path)
@@ -146,7 +148,7 @@ def test_two_runs_that_go_are_each_read_and_stopped_by_name(tmp_path):
     finally:
         for proc in going.values():
             proc.kill()
-            proc.wait()
+            proc.communicate()
 
 
 def test_a_process_with_a_dead_runs_number_is_not_taken_for_the_run(tmp_path):

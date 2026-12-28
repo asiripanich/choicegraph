@@ -94,7 +94,7 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
   const [parts] = useState(() => Object.fromEntries(["bar", "under", "home", "says", "foot"].map((k) => [k, Object.assign(document.createElement("div"), { className: `r-${k}` })])));
   const node = (id) => graph && Object.keys(graph.ids).find((k) => graph.ids[k] === id) || id || null;
   const pick = (id) => see(id, of, calibrates ? aim : null);
-  now.current = { pick: (at) => pick(at ? graph.ids[at] || at : ""), open: (at) => open(graph.ids[at]), opens: (at) => here.has(graph.ids[at]), look: () => setFollow(false) };
+  now.current = { picked: node(picked), pick: (at) => pick(at ? graph.ids[at] || at : ""), open: (at) => open(graph.ids[at]), opens: (at) => here.has(graph.ids[at]), look: () => setFollow(false) };
   useEffect(() => {
     if (!graph) return;
     if (drawn.current) { drawn.current.update(graph.graph, graph.marks); return; }
@@ -102,7 +102,11 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
     for (const e of ["wheel", "touchmove"]) box.current.querySelector(".g-draw").addEventListener(e, () => now.current.look(), { passive: true });
   }, [graph]);
   useEffect(() => { if (drawn.current) drawn.current.pick(node(picked)); }, [picked, graph]);
-  useEffect(() => () => { if (drawn.current) drawn.current.stop(); }, []);
+  useEffect(() => {  // the drawing picks by itself, so a way back that comes before the page has heard of that pick changes nothing here: tell it again
+    const back = () => setTimeout(() => { if (drawn.current) drawn.current.pick(now.current.picked); });
+    addEventListener("hashchange", back);
+    return () => { removeEventListener("hashchange", back); if (drawn.current) drawn.current.stop(); drawn.current = null; };
+  }, []);
 
   const it = run && plan && plan.order ? read(run, plan.order) : null;
   const shown = view || (it && (it.goes || it.broke) ? "now" : "all");

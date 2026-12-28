@@ -161,6 +161,10 @@ def test_the_graph_shows_what_a_step_feeds_and_opens_it(app, page, city):
     panel.get_by_role("heading", name="make_tours", exact=True).wait_for()
     page.go_back()
     panel.get_by_role("heading", name="tour_mode", exact=True).wait_for()
+    # a way back at once, before the page has heard of the click
+    link = panel.get_by_role("button", name="make tours")
+    link.evaluate("link => { const was = location.hash; link.click(); location.hash = was; }")
+    panel.get_by_role("heading", name="tour_mode", exact=True).wait_for()
     page.reload()
     panel.get_by_role("heading", name="tour_mode", exact=True).wait_for()
     find = page.get_by_label("Find a step or table")
