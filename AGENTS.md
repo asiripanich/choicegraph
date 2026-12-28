@@ -9,7 +9,7 @@ are stale) and edit the rest by hand.
 
 <!-- BEGIN GENERATED: commands -->
 ```
-uv sync                                                            # setup: environment from uv.lock, Python >=3.11; add --extra (aequilibrae) or --group (browser, docs)
+uv sync                                                            # setup: environment from uv.lock, Python >=3.11; add --extra (aequilibrae, mcp) or --group (browser, docs)
 uv run pytest                                                      # quick suite on every core; run this while developing (tiers in tests/conftest.py)
 uv run pytest -n 0                                                 # the same in one process, for pdb or a single test
 uv run pytest --runslow                                            # also run tests marked slow (Numba compilation, large examples)
@@ -23,6 +23,7 @@ uv run mypy                                                        # mypy on cho
 uv run pytest -q --runslow --cov                                   # tests with coverage; a manual CI job fails below the floor in pyproject.toml
 uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
 uv run choicegraph ui PROJECT                                      # open the project in a local browser app: the run order, each model's utilities and coefficients
+uv run choicegraph mcp PROJECT                                     # let an AI program on this computer, such as the Claude desktop app, read a project's totals, write scenarios and run them (Model Context Protocol; needs choicegraph[mcp])
 uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
 uv run choicegraph estimate NAME PROJECT                           # experimental: fit a model's coefficients to what a survey's people chose
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
@@ -141,6 +142,7 @@ Slow tests of one file that share a module fixture which runs a whole model are 
 ```
 benchmarks/                                          # activitysim and aequilibrae comparisons, and kernels (step timing, parity), with results
 choicegraph/                                         # package root: spec compiler, engines (NumPy reference, generated Numba logsum kernels), skim store, CLI
+choicegraph/chat/                                    # `choicegraph mcp`: a project for an AI chat over the Model Context Protocol. server.py has the tools and is the only file that imports the SDK (an extra); chart.html is the chart that a chat app shows
 choicegraph/core/                                    # A project and its run: what its files declare, the tables, the steps, and what a run leaves.
 choicegraph/core/calibration/                        # A calibration: passes of a run from a checkpoint, the solve that moves the shifts, and its report.
 choicegraph/core/choices/                            # Running a choice model on rows of choosers: in chunks, in rounds, among entities, with shadow prices.
