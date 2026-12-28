@@ -12,9 +12,9 @@
   <text class="cg-label" x="103.0" y="218" text-anchor="middle">the same as in one piece</text>
   <rect class="cg-box" x="224" y="10" width="194" height="124" rx="10"/>
   <text class="cg-title" x="321.0" y="42" text-anchor="middle">0.4</text>
-  <text class="cg-name" x="321.0" y="68" text-anchor="middle">Results you can trust</text>
+  <text class="cg-name" x="321.0" y="68" text-anchor="middle">Released</text>
   <text class="cg-sub" x="321.0" y="94" text-anchor="middle">Repairs and checks,</text>
-  <text class="cg-sub" x="321.0" y="112" text-anchor="middle">no new kinds of model</text>
+  <text class="cg-sub" x="321.0" y="112" text-anchor="middle">a model in a browser tab</text>
   <path class="cg-arrow" d="M420,72 L439,72" marker-end="url(#cg-rmhead)"/>
   <path class="cg-arrow" d="M321.0,136 L321.0,158"/>
   <path d="M321.0,158 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-focus, #6d28e8)"/>
