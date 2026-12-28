@@ -16,7 +16,7 @@ from choicegraph.core.world.store import parse_sample
 from choicegraph.errors import SpecError
 from choicegraph.ui import pages, settings
 from choicegraph.ui.answers import Answers
-from choicegraph.ui.edits import EditError
+from choicegraph.ui.edits import Change, EditError
 from choicegraph.ui.settings import GONE
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
@@ -527,3 +527,23 @@ def test_the_page_asks_for_its_settings_and_writes_them_over_the_server(child):
     assert status == 409 and "no page of settings 'nowhere'" in out["error"]
     with pytest.raises(SpecError):
         pages.page(answers.workspace, "")
+
+
+def test_the_csv_of_a_scenario_goes_and_comes_back_with_it_and_is_a_change_of_its_own_when_it_stays(tmp_path):
+    city = copy_city(tmp_path / "city")
+    (city / "scenarios").mkdir()
+    file, csv = city / "scenarios/cheap.yaml", city / "scenarios/cheap_mode.csv"
+    file.write_text("coefficients: {tour_mode: cheap_mode.csv}\n")
+    csv.write_text("name,index,value\nb_cost,,-0.7\n")
+    ws = Workspace(city)
+    settings.write(ws, [settings.change_of(ws, "scenarios/cheap_mode.csv", lambda t: t.replace("-0.7", "-0.5"))])
+    [group] = ws.changes()["groups"]
+    [item] = group["items"]
+    assert (group["name"], item["kind"], item["was"], item["now"]) == ("Scenario cheap", "file", "as it was", "changed")
+    ws.undo({"items": [item["id"]]})
+    assert "-0.7" in csv.read_text() and ws.changes()["total"] == 0
+
+    settings.write(ws, [Change(p, p.read_text(), None) for p in (file, csv)])
+    assert ws.changes()["total"] == 1 and not csv.exists()  # the CSV is part of the scenario
+    ws.undo({"all": True})
+    assert "-0.7" in csv.read_text() and file.exists()
