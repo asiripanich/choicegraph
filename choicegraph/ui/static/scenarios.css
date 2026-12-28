@@ -105,7 +105,7 @@
 .wi-box textarea { flex: 1; width: auto; max-width: 720px; min-height: 36px; padding: 7px 11px; resize: none; overflow: hidden; font: var(--t-body)/1.45 var(--sans); }
 .wi-box .btn { min-height: 36px; }
 .wi-sent pre { max-height: 300px; overflow: auto; margin: 8px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--soft); font-size: var(--t-code); white-space: pre-wrap; overflow-wrap: anywhere; }
-.wi .wi-sent p, .wi .wi-off, .wi .wi-wait { margin-top: 6px; }
+.wi .wi-sent p, .wi .wi-wait { margin-top: 6px; }
 .wi .wi-wait { min-height: 3.25em; } /* as tall as what comes in its place */
 .wi-asked { list-style: none; margin: 12px 0 0; padding: 0; }
 .wi-asked li { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 4px 0; }

@@ -170,9 +170,9 @@ def status(ws: "Workspace", quick: bool = False) -> dict:
     """{on, model, where, here: it runs on this computer, lacks: what is missing, in words}. quick: not where and lacks, which
     the library knows: its first import takes a second or two."""
     if sys.platform == "emscripten":  # a browser tab, which has no library to ask with
-        return {"on": False, "model": "", "where": "", "here": False, "lacks": "", "can": False}
+        return {"on": False, "model": "", "where": "", "here": False, "lacks": ""}
     model = model_of(ws)
-    out = {"on": bool(model.name), "model": model.name, "where": "", "here": False, "lacks": "", "can": True}
+    out = {"on": bool(model.name), "model": model.name, "where": "", "here": False, "lacks": ""}
     if not model.name or quick:
         return out
     try:

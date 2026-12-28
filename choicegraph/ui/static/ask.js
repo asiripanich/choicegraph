@@ -1,6 +1,6 @@
 // Ask in plain words, on the Scenarios screen: the box for a question, and the answer once the scenario has run. The language
-// model is the person's own, and what goes to it can be read before it goes (ui/ask.py). Without one the box is a line that says
-// how to have it, and an answer is told by choicegraph alone (ui/answer.py).
+// model is the person's own, and what goes to it can be read before it goes (ui/ask.py). Without one there is
+// no box, and an answer is told by choicegraph alone (ui/answer.py).
 import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, plural, sentence, useKept, useTall } from "./common.js";
 
@@ -19,15 +19,13 @@ function Sent({ status, what, ask }) {
     ${open ? html`<pre class="mono" tabindex="0" aria-label="What is sent">${text === null ? "Reading…" : text}</pre>` : null}</div>`;
 }
 
-// The box. status: what the server says of the model (null while it is read); drafted(out): the draft that came back; setUp: the
-// page where a model is named
+// The box, once a model is named. status: what the server says of it; drafted(out): the draft that came back; setUp: the page
+// where it is named
 export function AskBox({ status, drafted, setUp }) {
   const [text, setText] = useKept("ask question", "");
   const [busy, setBusy] = useState(false), [wrong, setWrong] = useState(null);
   const box = useRef(null), turn = useRef(0);
-  const on = Boolean(status && status.on), ready = on && status.where && !status.lacks;
-  if (!status || !status.can) return null;
-  if (!on) return html`<p class="mut sm wi-off">Or ask in your own words, with a language model of your own: <button class="link sm" onClick=${setUp}>set one up</button></p>`;
+  const ready = status.where && !status.lacks;
   const go = async () => {
     if (!text.trim() || busy || !ready) return;
     const mine = ++turn.current;

@@ -298,7 +298,7 @@ def test_the_key_of_local_yaml_is_in_no_run_no_command_and_no_answer_of_the_app(
 def test_ask_is_off_until_a_model_is_named(city, tmp_path):
     root = copy_city(tmp_path / "city")
     ws = Workspace(root)
-    assert ask.status(ws) == {"on": False, "model": "", "where": "", "here": False, "lacks": "", "can": True}
+    assert ask.status(ws) == {"on": False, "model": "", "where": "", "here": False, "lacks": ""}
     with pytest.raises(ChoicegraphError, match="Ask is off"):
         ask.do(ws, None, {"question": "What if?"})
 

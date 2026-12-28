@@ -40,7 +40,6 @@ export function WhatIf({ columns, send, run, show, results, setUp, answer, setAn
     <div class="wi-top"><div class="wi-ready" role="group" aria-label="Changes that are ready">
       ${offers.ready.map((r) => html`<button class=${`wi-pick${on(r) ? " on" : ""}`} key=${r.name} aria-pressed=${on(r) ? "true" : "false"} onClick=${() => on(r) ? setDraft(null) : start({ name: r.name, description: r.says, changes: r.changes })}>${r.says}</button>`)}
       <button class="wi-pick more" aria-expanded=${picking ? "true" : "false"} onClick=${() => setPicking(!picking)}>${offers.ready.length ? "Something else…" : "Pick what changes…"}</button></div></div>
-    ${status && !status.on ? html`<${AskBox} status=${status} setUp=${setUp} />` : null}
     ${offers.no_skims ? html`<p class="mut sm">The times, fares and distances of this project come with its first run. Then they can change here too.</p>` : null}
     ${picking && !draft ? html`<${Pick} offers=${offers} pick=${(of) => start({ changes: [{ of, by: "" }] })} close=${() => setPicking(false)} />` : null}
     ${draft ? html`<${Draft} ...${{ draft, setDraft, offers, send, run, show, picking, setPicking, add, reads }} drop=${() => { setPicking(false); setDraft(null); }} />` : null}

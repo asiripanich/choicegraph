@@ -3335,6 +3335,7 @@ def test_a_what_if_is_picked_changed_and_kept_as_a_scenario(app, page, city):
     go(page, app, "scenarios")
     what_if = page.get_by_role("region", name="What if")
     what_if.get_by_role("button", name="Pick what changes").click()
+    assert not page.get_by_label("Your question").count()  # no language model is named, so nothing asks for a question
     what_if.get_by_role("button", name="Walk limit").click()
     amount = what_if.get_by_role("textbox", name="Another change: Walk limit")
     amount.fill("4.5")

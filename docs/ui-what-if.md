@@ -32,7 +32,8 @@ Every number is of the two runs. A change that chance alone could have made is l
 
 ## Ask in your own words
 
-With a language model set up, a box stands over the list. Type a question and press Enter.
+Once you [name a language model](#set-a-model-up), a box stands over the list. Type a question and press Enter. It can draft what the project has
+constants and skims for, so some projects answer more questions than others.
 
 ![A question with two parts: the fares of buses are drafted at a third off, and the draft says that parking in the city centre can't be changed, because the project has no price of parking](ui-ask.png)
 
