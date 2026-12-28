@@ -316,7 +316,7 @@ VIDEOS = (
         "0:58",
         "ui-project",
         "A constant and the models that read it, how a run goes, what it keeps, and what this computer gives it.",
-        commit="A_COMMIT",
+        commit="15be613d6b03f4c8748fb01a30f608834a4ec18f",
         group="videos-app",
     ),
     Video(
