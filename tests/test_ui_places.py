@@ -24,7 +24,7 @@ STATIC = Path(pages.__file__).parent / "static"
 IN_THE_APP = [
     ("project", r"(data|inputs|fetch|map|skims)(\..*)?", "#project/data"),
     ("scenario", r"parts.*", "Results, What did what"),
-    ("scenario", r".*", "#scenarios"),
+    ("scenario", r"(?!parts).*", "#scenarios"),
     ("project", r"method|seed|sample|skip_failed_households|options", "#project/run"),
     ("project", r"save.*", "#project/keep"),
     ("local", r".*", "#project/machine"),
@@ -72,6 +72,7 @@ IN_THE_APP = [
     ),
     ("estimation", r".*", "#estimation/NAME"),
     ("study", r".*", "#scenarios"),
+    ("reactions", r".*", "Results, Does it react like real life"),
     ("summaries", r"summaries(\.(?!python|reads|summaries).*)?", "#summary/NAME"),
     ("segments", r".*", "Results, a saved segment"),
 ]

@@ -8,6 +8,10 @@ can change between releases, and no compatibility shims are kept.
 - **How much each change of a scenario did.** When a scenario changes several things at once, `choicegraph compare NAME --parts` and **What did what** on the Results tab of the browser app
   make the few runs that tell the changes apart, and give each its share of the result with the range that chance leaves it. `parts:` in the scenario's file names the changes and
   puts some together ([What did what?](docs/what-did-what.md)).
+- **Does it react like real life?** `choicegraph react`, and a part of the Results tab with that name, make a few small test runs beside a finished one, such as driving 10% dearer or
+  fares 10% higher, and say how strongly each result reacts (its elasticity), how far chance could move that, and what range was seen in real life. The MTC and SANDAG starters
+  have three and two tests with the ranges of the UK Department for Transport; `reactions.yaml` holds your own tests and ranges
+  ([Does it react like real life?](docs/reactions.md)).
 - **A model's `prepare:` can count and add up related rows**, such as `n_adults: count(members, age >= 18)` for a household. `choicegraph lint` passed such a formula, and the run
   then stopped with `unable to find column "count(members, age >= 18)"`. It gives what the same formula gives in `entities.yaml`, and lint checks the rows and columns it names
   ([Preparing data for a model](docs/models/prepare.md#the-prepare-block)).
