@@ -91,7 +91,7 @@ Runs that you start from a shell show here too, each with a button at the top. O
 
 ![two finished runs with a Compare them button. The times of base are on the graph: transit assign and assign have the longest bars, and the panel lists where the time went](ui-run-done.png)
 
-**Compare them** opens [Results](ui-results.md#compare) with the runs side by side, the project as it is as the base. **See the results** opens those of one run.
+**Compare them** opens [Results](ui-results.md#compare) with the runs side by side, each beside the one it starts from. **See the results** opens those of one run.
 The times stay on the graph, and the panel lists the steps that took the longest.
 
 - **Each pass of a [loop](models/loops.md)** has a button with its time and how much of the demand it moved. The tick marks the pass that settled it.

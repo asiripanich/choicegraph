@@ -326,9 +326,9 @@ $ choicegraph compare dearer_driving --benefits
 | give | to compare |
 | --- | --- |
 | `dearer_driving` | with `runs/base`, or the run of the scenario that it [starts from](future-years.md#run-and-compare), or the one that `run --base` gave it |
-| `a,b,c` | [several runs](scenarios.md#several-scenarios-at-once) in one table, a column each |
+| `a,b,c` | [several runs](scenarios.md#several-scenarios-at-once) in one table, a column each, with the change from its own base |
 | `STUDY` | a [study](studies.md): its own runs of the project and of its scenarios, each result with its range |
-| `--base b2` | with `runs/b2`. `--base STUDY/base_000` is a study's own run of the project as it is |
+| `--base b2` | with `runs/b2`, all of them when you give several. `--base STUDY/base_000` is a study's own run of the project as it is |
 | `--segment low_income` | a [segment](segments.md) of the project's `segments.yaml` |
 | `--models` | what every model chose too, of one run; several runs, a segment and a study have it anyway |
 | `--benefits` | [who gains](who-gains.md), in dollars and minutes a day, by income. `--by persons.age` takes other groups. It takes about a minute for 50,000 households |
