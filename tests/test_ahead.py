@@ -26,7 +26,7 @@ def store(tmp_path):
 @pytest.mark.parametrize("whole_rows", [False, True])
 def test_the_runs_of_pages_hold_every_cell_and_little_else(start, whole_rows):
     cells = Cells(lambda: (ROW, None if whole_rows else COLUMN))
-    runs = cells.runs(start, (ZONES, ZONES), 4)
+    runs = ahead.runs(cells.pages(start, (ZONES, ZONES), 4))
     page = lambda row, column: (start + (row * ZONES + column) * 4) // PAGE
     pairs = [(r, c) for r, c in zip(ROW.tolist(), COLUMN.tolist()) if r >= 0 and (whole_rows or c >= 0)]
     needed = {page(r, c) for r, own in pairs for c in ((0, ZONES - 1) if whole_rows else (own,))}
@@ -36,7 +36,7 @@ def test_the_runs_of_pages_hold_every_cell_and_little_else(start, whole_rows):
 
 
 def test_no_cell_is_no_page():
-    assert len(Cells(lambda: (np.array([-1]), np.array([2]))).runs(0, (ZONES, ZONES), 4)) == 0
+    assert len(ahead.runs(Cells(lambda: (np.array([-1]), np.array([2]))).pages(0, (ZONES, ZONES), 4))) == 0
 
 
 def test_a_store_that_fits_in_memory_is_left_to_the_system(store, monkeypatch):
@@ -49,22 +49,34 @@ def test_a_store_that_does_not_fit_is_read_by_the_cells(store, tmp_path, monkeyp
     monkeypatch.setattr(ahead, "ALWAYS_FIT", 0)
     monkeypatch.setattr(ahead.memory, "available_gb", lambda: 1e-6)
     assert store.warm({"TIME", "TOLL"}, ["AM"]) == 0 and not store._warm  # not whole
-    parts = []
+    parts, alone = [], []
     monkeypatch.setattr(skimstore, "read_ahead", parts.extend)
+    monkeypatch.setattr(skimstore, "apart", lambda held, on=True: alone.append((held, on)))
     turned, cells = store.transposed("TOLL", "AM"), Cells(lambda: (ROW, COLUMN))
     reads = [("TIME", "AM", False, cells), ("TOLL", "AM", True, cells)]
     SkimStack(None, store).expect(reads)
     for (held, start, shape, itemsize, _), matrix in zip(parts, (store.matrix("TIME", "AM"), turned), strict=True):
         there = np.frombuffer(held, matrix.dtype, count=ZONES * ZONES, offset=start).reshape(shape)
         assert itemsize == matrix.dtype.itemsize and np.array_equal(there, matrix)
+    maps = {(held, True) for held, *_ in parts}
+    store.expect(reads)
+    assert set(alone) == maps and len(alone) == 2  # what isn't named is read without its neighbours: said once
+    monkeypatch.setattr(ahead.memory, "available_gb", lambda: 100.0)
+    store.expect(reads)
+    assert set(alone[2:]) == {(held, False) for held, _ in maps}  # with them again, once the matrices fit
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows takes no such request")
 def test_what_the_memory_cannot_hold_is_left_out(store, monkeypatch):
     held, width = store._data(), ZONES * 4
-    part = lambda rows: (held, 0, (ZONES, ZONES), 4, Cells(lambda: (np.arange(rows), None)))
+    toll = store._entries["TOLL", skimstore.ALL]["offset"]
+    part = lambda rows, start=0: (held, start, (ZONES, ZONES), 4, Cells(lambda: (np.arange(rows), None)))
     few, many = 10 * width // PAGE + 1, 300 * width // PAGE + 1
     monkeypatch.setattr(ahead.memory, "available_gb", lambda: 1.0)
-    assert ahead.read_ahead([part(300), part(10)]) == (few + many) * PAGE
+    monkeypatch.setattr(ahead.cores, "threads", ahead.cores.available)
+    assert ahead.read_ahead([part(300), part(10, toll)]) == (few + many) * PAGE
+    assert ahead.read_ahead([part(300), part(10)]) == many * PAGE  # a page that two legs read counts once
     monkeypatch.setattr(ahead.memory, "available_gb", lambda: (many + 1) * PAGE / ahead.SHARE / 1e9)
-    assert ahead.read_ahead([part(300), part(10)]) == few * PAGE  # the matrix with the fewest pages comes first
+    assert ahead.read_ahead([part(300), part(10, toll)]) == few * PAGE  # the matrix with the fewest pages comes first
+    monkeypatch.setattr(ahead.cores, "threads", lambda: ahead.cores.available() / 100)  # beside 99 others
+    assert ahead.read_ahead([part(10)]) == 0

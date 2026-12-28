@@ -58,7 +58,7 @@ from typing import Any
 
 import numpy as np
 
-from .ahead import fits, read_ahead
+from .ahead import apart, fits, read_ahead
 from .data import CodedMatrix, Skims
 from .errors import DataError
 from .machine.files import delete, insist, note_mapped
@@ -122,6 +122,7 @@ class SkimStore(Skims):
         self._open: dict[tuple[str, str], Any] = {}
         self._transposed: dict[tuple[str, str], Any] = {}
         self._files: dict[tuple[str, str], tuple[mmap.mmap, int]] = {}  # their maps, and where the cells begin
+        self._apart: set[mmap.mmap] = set()  # the maps of which a cell is read without its neighbours
         super().__init__(np.load(self.folder / "zones.npy"), self._open)
         self.dtype = np.dtype(self.manifest["dtype"])
         self.shape = tuple(self.manifest["shape"])
@@ -289,6 +290,9 @@ class SkimStore(Skims):
             return
         asked = [(key, turned, cells) for n, p, turned, cells in reads if (key := self.serves(n, p)) is not None]
         if fits(self._bytes({key for key, _, _ in asked})):
+            for held in self._apart:
+                apart(held, False)
+            self._apart.clear()
             return
         parts = []
         for key, turned, cells in asked:
@@ -297,6 +301,9 @@ class SkimStore(Skims):
                 parts.append((self._data(), e["offset"], self.shape, itemsize, cells))
             elif (file := self._files.get(key)) is not None:
                 parts.append((*file, self.shape[::-1], itemsize, cells))
+        for held in {part[0] for part in parts} - self._apart:
+            apart(held)
+            self._apart.add(held)
         read_ahead(parts)
 
     def _read(self, keys) -> float:
@@ -339,6 +346,7 @@ class SkimStore(Skims):
         self._open.clear()
         self._transposed.clear()
         self._files.clear()
+        self._apart.clear()
         data, self._map = self._map, None
         if data is not None:
             try:

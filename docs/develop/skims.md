@@ -47,9 +47,11 @@ households of a chunk live near each other, so it reads few rows of each matrix:
 
 - `plan.by_periods` has the zones of every leg, and tells the skims which cells come next (`Skims.expect`). A store works out their pages only
   when its matrices do not fit. The legs between the same zones share that work.
-- Runs of pages less than 4 apart are asked for as one.
-- A process asks for no more than 35% of the free memory at a time, the matrices with the fewest pages first. The rest is read as it is
-  touched.
+- A page that several legs read is asked for once, and runs of pages up to 4 apart as one.
+- The processes of a run together ask for no more than 70% of the free memory at a time, each for the share that it has of the cores, and the
+  matrices with the fewest pages first.
+- What is left out is read when it is touched, and then a page alone, without the 128 KB around it (`MADV_RANDOM`): these would push out what
+  the other processes need.
 - Windows takes no such request, so there the pages are read as they are touched. A model computed with NumPy reads them so too.
 
 ## Two zone levels
