@@ -402,8 +402,8 @@ def written(app, monkeypatch):
 
 
 def settles(page, written, values: list[str]) -> None:
-    """Wait until these are written, and no more."""
-    for _ in range(100):
+    """Wait until these are written, and no more. Two edits take over 5 s on a busy machine."""
+    for _ in range(400):
         if len(written.values) >= len(values) and page.get_by_text("Saving").count() == 0:
             break
         page.wait_for_timeout(50)
