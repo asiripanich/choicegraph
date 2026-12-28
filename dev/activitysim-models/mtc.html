@@ -691,10 +691,18 @@ within 2.7 miles of each other. A <code class="docutils literal notranslate"><sp
 <p>24 of 25 models choose what ActivitySim chose, for 2,000 households; <code class="docutils literal notranslate"><span class="pre">stop_frequency</span></code> differs, by a fault of ActivitySim's
 (<a class="reference internal" href="../import-check.html#what-is-left-in-activitysim-s-examples"><span class="std std-ref">Check that it chooses the same</span></a>).</p>
 </section>
+<section id="with-100-000-households">
+<span id="with-100000-households"></span><h2>With 100,000 households<a class="headerlink" href="#with-100-000-households" title="Link to this heading">¶</a></h2>
+<p>ActivitySim's <code class="docutils literal notranslate"><span class="pre">prototype_mtc_sf</span></code> covers San Francisco: 412,758 households and 190 zones, 77 MB to download. A run of 100,000 households took 27 seconds and 2.4 GB of memory, on <a class="reference internal" href="../activitysim-models.html#with-100-000-households"><span class="std std-ref">this machine</span></a>.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/activitysim/build.py mtc WORK <span class="na">--larger</span>
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/mtc-larger <span class="na">--sample</span> <span class="m">100000</span>
+</pre></div>
+</div>
+</section>
 <section id="what-it-is-not">
 <h2>What it is not<a class="headerlink" href="#what-it-is-not" title="Link to this heading">¶</a></h2>
 <p>A 5,000-household sample on 25 zones, so its numbers say nothing about San Francisco. The skims are given: no road or transit
-is assigned. The full region has 1,454 zones (<a class="reference internal" href="../bay-area.html"><span class="std std-doc">Bay Area</span></a>).</p>
+is assigned. The whole region has 1,454 zones (<a class="reference internal" href="../bay-area.html"><span class="std std-doc">Bay Area</span></a>).</p>
 </section>
 </section>
 
@@ -763,6 +771,7 @@ is assigned. The full region has 1,454 zones (<a class="reference internal" href
 </li>
 <li><a class="reference internal" href="#try-a-change-dearer-driving">Try a change: dearer driving</a></li>
 <li><a class="reference internal" href="#how-far-it-matches-activitysim">How far it matches ActivitySim</a></li>
+<li><a class="reference internal" href="#with-100-000-households">With 100,000 households</a></li>
 <li><a class="reference internal" href="#what-it-is-not">What it is not</a></li>
 </ul>
 </li>

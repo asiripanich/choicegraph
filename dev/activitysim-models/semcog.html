@@ -700,15 +700,25 @@ tour_mode_choice (share): 4,488 tours by tour_mode
 because of a fault of ActivitySim's. The destination models and the four university models were not compared.
 <a class="reference internal" href="../import-check.html"><span class="std std-doc">How it is compared</span></a>.</p>
 </section>
+<section id="with-100-000-households">
+<span id="with-100000-households"></span><h2>With 100,000 households<a class="headerlink" href="#with-100-000-households" title="Link to this heading">¶</a></h2>
+<p>ActivitySim's <code class="docutils literal notranslate"><span class="pre">production_semcog_full</span></code> covers the whole region: 1,938,208 households and 28,637 small zones in 2,811 large, 3.6 GB to download. A run of 100,000 households took 39 minutes and 4.3 GB of memory, on <a class="reference internal" href="../activitysim-models.html#with-100-000-households"><span class="std std-ref">this machine</span></a>.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/activitysim/build.py semcog WORK <span class="na">--larger</span>
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/semcog-larger <span class="na">--sample</span> <span class="m">100000</span>
+</pre></div>
+</div>
+<p>Two steps take 32 of the 39 minutes. <code class="docutils literal notranslate"><span class="pre">accessibility</span></code> adds up the jobs that each of the 28,637 small zones can reach in all the others.
+<code class="docutils literal notranslate"><span class="pre">trip_destination</span></code> computes utilities for all of them too, not for the large zones first, since its sample reads the bike distance between
+small zones.</p>
+</section>
 <section id="what-it-is-not">
 <h2>What it is not<a class="headerlink" href="#what-it-is-not" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p>It is a small cut of the region: 184 small zones and 19,548 households. Its numbers say nothing about Ann Arbor or Southeast
+<li><p>This page's run is a small cut of the region: 184 small zones and 19,548 households. Its numbers say nothing about Ann Arbor or Southeast
 Michigan.</p></li>
 <li><p>It has no university models, so where students go to class and park is simpler than in the agency's model.</p></li>
-<li><p>The full model has 2,899 zones. ActivitySim's
-<a class="reference external" href="https://github.com/ActivitySim/activitysim/blob/v1.6.0/activitysim/examples/example_manifest.yaml">list of examples</a> says where
-its data is, under <code class="docutils literal notranslate"><span class="pre">production_semcog_full</span></code>. It was not tried here.</p></li>
+<li><p>The larger data lacks two matrices that the model reads, so <code class="docutils literal notranslate"><span class="pre">build.py</span></code> makes them: <code class="docutils literal notranslate"><span class="pre">COUNTY</span></code> from the land use, and <code class="docutils literal notranslate"><span class="pre">DIST</span></code> from
+the distance by car at night, which is close to it but not the same.</p></li>
 </ul>
 </section>
 </section>
@@ -779,6 +789,7 @@ its data is, under <code class="docutils literal notranslate"><span class="pre">
 </li>
 <li><a class="reference internal" href="#try-a-change-no-free-parking-at-work">Try a change: no free parking at work</a></li>
 <li><a class="reference internal" href="#how-far-it-matches-activitysim">How far it matches ActivitySim</a></li>
+<li><a class="reference internal" href="#with-100-000-households">With 100,000 households</a></li>
 <li><a class="reference internal" href="#what-it-is-not">What it is not</a></li>
 </ul>
 </li>

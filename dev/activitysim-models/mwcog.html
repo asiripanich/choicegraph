@@ -1062,11 +1062,18 @@ every table is in WORK/mwcog/runs/more_home_working/compare
 <p>27 of 29 models choose what ActivitySim chose; <code class="docutils literal notranslate"><span class="pre">stop_frequency</span></code> and 2 choices of <code class="docutils literal notranslate"><span class="pre">non_mandatory_tour_scheduling</span></code> differ by
 faults of ActivitySim's. <a class="reference internal" href="../import-check.html#what-is-left-in-activitysim-s-examples"><span class="std std-ref">What is left in ActivitySim's examples</span></a> says how.</p>
 </section>
+<section id="with-100-000-households">
+<span id="with-100000-households"></span><h2>With 100,000 households<a class="headerlink" href="#with-100-000-households" title="Link to this heading">¶</a></h2>
+<p>ActivitySim's <code class="docutils literal notranslate"><span class="pre">prototype_mwcog_full</span></code> covers the whole region: 2,790,357 households and 3,722 zones, 9.1 GB to download. A run of 100,000 households took 3 minutes and 2.8 GB of memory, on <a class="reference internal" href="../activitysim-models.html#with-100-000-households"><span class="std std-ref">this machine</span></a>. 199 of them were left out, since someone in them had nothing to choose.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/activitysim/build.py mwcog WORK <span class="na">--larger</span>
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/mwcog-larger <span class="na">--sample</span> <span class="m">100000</span>
+</pre></div>
+</div>
+</section>
 <section id="what-it-is-not">
 <h2>What it is not<a class="headerlink" href="#what-it-is-not" title="Link to this heading">¶</a></h2>
 <p>A small cut of the region: 53 zones and 29,972 households, of which this page runs 2,000. Its numbers say nothing
-about Washington. Traffic times stay fixed, as nothing assigns the trips to roads. ActivitySim's full-size inputs are not part
-of its package.</p>
+about Washington. Traffic times stay fixed, as nothing assigns the trips to roads.</p>
 </section>
 </section>
 
@@ -1136,6 +1143,7 @@ of its package.</p>
 </li>
 <li><a class="reference internal" href="#try-a-change">Try a change</a></li>
 <li><a class="reference internal" href="#how-far-it-matches-activitysim">How far it matches ActivitySim</a></li>
+<li><a class="reference internal" href="#with-100-000-households">With 100,000 households</a></li>
 <li><a class="reference internal" href="#what-it-is-not">What it is not</a></li>
 </ul>
 </li>

@@ -1140,6 +1140,14 @@ trips_by_mode_count (sum)
 <p>18 of the 19 models compared choose the same, and <code class="docutils literal notranslate"><span class="pre">stop_frequency</span></code> differs by a fault of ActivitySim's. The six
 destination models were not compared (<a class="reference internal" href="../import-check.html#what-is-left-in-activitysim-s-examples"><span class="std std-ref">details</span></a>).</p>
 </section>
+<section id="with-100-000-households">
+<span id="with-100000-households"></span><h2>With 100,000 households<a class="headerlink" href="#with-100-000-households" title="Link to this heading">¶</a></h2>
+<p>ActivitySim's <code class="docutils literal notranslate"><span class="pre">placeholder_psrc_seattle</span></code> covers Seattle: 336,725 households and 8,400 small zones in 781 large, 355 MB to download. A run of 100,000 households took 5 minutes and 3.7 GB of memory, on <a class="reference internal" href="../activitysim-models.html#with-100-000-households"><span class="std std-ref">this machine</span></a>.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/activitysim/build.py psrc WORK <span class="na">--larger</span>
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/psrc-larger <span class="na">--sample</span> <span class="m">100000</span>
+</pre></div>
+</div>
+</section>
 <section id="what-it-is-not">
 <h2>What it is not<a class="headerlink" href="#what-it-is-not" title="Link to this heading">¶</a></h2>
 <ul class="simple">
@@ -1215,6 +1223,7 @@ destination models were not compared (<a class="reference internal" href="../imp
 </li>
 <li><a class="reference internal" href="#try-a-change">Try a change</a></li>
 <li><a class="reference internal" href="#how-far-it-matches-activitysim">How far it matches ActivitySim</a></li>
+<li><a class="reference internal" href="#with-100-000-households">With 100,000 households</a></li>
 <li><a class="reference internal" href="#what-it-is-not">What it is not</a></li>
 </ul>
 </li>
