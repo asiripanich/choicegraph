@@ -644,6 +644,15 @@ road assignment. It runs as a Python step:</p>
         <span class="s2">"skims of the empty roads, so that every model reads skims of one network"</span><span class="p">,</span>
         <span class="n">libraries</span><span class="o">=</span><span class="n">AEQUILIBRAE</span><span class="p">,</span>
     <span class="p">),</span>
+    <span class="s2">"road_users"</span><span class="p">:</span> <span class="n">ExtensionStep</span><span class="p">(</span>
+        <span class="n">users</span><span class="o">.</span><span class="n">road_users</span><span class="p">,</span>
+        <span class="n">_users_settings</span><span class="p">,</span>
+        <span class="k">lambda</span> <span class="n">opts</span><span class="p">:</span> <span class="p">[</span><span class="s2">"links"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"od_matrices.</span><span class="si">{</span><span class="n">opts</span><span class="p">[</span><span class="s1">'matrices'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span>
+        <span class="k">lambda</span> <span class="n">opts</span><span class="p">:</span> <span class="p">[],</span>
+        <span class="s2">"split the volume of each road by who makes the trips, from the paths of the last road assignment"</span><span class="p">,</span>
+        <span class="n">skims</span><span class="o">=</span><span class="n">_given_trips</span><span class="p">,</span>
+        <span class="n">libraries</span><span class="o">=</span><span class="n">AEQUILIBRAE</span><span class="p">,</span>
+    <span class="p">),</span>
     <span class="s2">"transit_assign"</span><span class="p">:</span> <span class="n">ExtensionStep</span><span class="p">(</span>
         <span class="n">transit</span><span class="o">.</span><span class="n">assign_transit</span><span class="p">,</span>
         <span class="n">_transit_settings</span><span class="p">,</span>

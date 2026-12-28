@@ -703,6 +703,8 @@ true.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">period:</span> <span class="pre">{outbound:</span> <span class="pre">start_period,</span> <span class="pre">return:</span> <span class="pre">end_period}</span></code> adds each row twice:
 origin to destination in the outbound period, and destination to origin in the
 return period. Without <code class="docutils literal notranslate"><span class="pre">period:</span></code>, a class has one period named <code class="docutils literal notranslate"><span class="pre">all</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">by:</span> <span class="pre">{income:</span> <span class="pre">person.household.income_segment,</span> <span class="pre">purpose:</span> <span class="pre">primary_purpose}</span></code> also keeps the same trips split by who makes them: a name for each
+split, and the column of its groups. The assignment then says <a class="reference internal" href="../extensions/aequilibrae.html#who-uses-each-road-and-line"><span class="std std-ref">who uses each road and line</span></a>.</p></li>
 <li><p>Origins and destinations are zone ids, as columns of the table (a derived
 column such as <code class="docutils literal notranslate"><span class="pre">person.household.home_zone</span></code> counts). A zone that isn't in the
 skims, or a missing one, stops the run with the count of rows affected.</p></li>

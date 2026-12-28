@@ -66,6 +66,19 @@ transit line as wide as its riders, at any time of day. Click one for its number
 **Try it:** open a run that assigns its trips, and press **Roads and transit** at the top of the Results tab. [The roads and the transit lines, on a map](../ui-roads.md) says what it
 needs: a file that says where the nodes of your network are.
 
+### Who uses each road
+
+Which roads do people with a low income drive on? Press **Who uses it** and pick a group: the map draws where they are more, or less, than their usual share, on every road and every
+transit line. The card of a road has a bar for each income group and each purpose.
+
+```{clips} app-who
+```
+
+![The roads of the Bay Area by the share of low income people on them in the morning peak](../ui-roads-who.png)
+
+**Try it:** `examples/mtc_small` splits its trips by income and purpose. [Who uses each road and line](../extensions/aequilibrae.md#who-uses-each-road-and-line) says how your own
+project does it.
+
 ## The model and its times on one page
 
 The Run tab shows every step of your model by name, and each one has its time as the run goes. The step that runs is yellow, and the longer the bar behind a

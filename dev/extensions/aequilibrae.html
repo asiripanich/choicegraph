@@ -864,6 +864,42 @@ nowhere: the step counts those trips in a warning. Only the zones a class's trip
 so a sample's trips cost less than a full matrix. <code class="docutils literal notranslate"><span class="pre">benchmarks/aequilibrae/transit.py</span></code> makes the two tables from MTC's
 2015 transit network (Travel Model One's line files), with the rules of MTC's own scripts.</p>
 </section>
+<section id="who-uses-each-road-and-line">
+<h2>Who uses each road and line<a class="headerlink" href="#who-uses-each-road-and-line" title="Link to this heading">¶</a></h2>
+<p>Say what to split the trips by, and the assignment puts each group on the network:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/aequilibrae/package.yaml</span>
+<span class="nt">steps</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">assign</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">road_trips</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">assign</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">transit</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">transit_trips</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">transit_assign</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">users</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">drivers</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">road_users</span><span class="p p-Indicator">]</span><span class="w">         </span><span class="c1"># after the loop, on its last trips</span>
+</pre></div>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/aequilibrae/models/drivers.yaml: the trips of road_trips again, and who makes them</span>
+<span class="nt">od_matrices</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">trips</span>
+<span class="w">  </span><span class="nt">mode_column</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">trip_mode</span>
+<span class="w">  </span><span class="nt">origin</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">origin</span>
+<span class="w">  </span><span class="nt">destination</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">destination</span>
+<span class="w">  </span><span class="nt">period</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">depart_period</span>
+<span class="w">  </span><span class="nt">classes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">classes.yaml#classes</span>
+<span class="w">  </span><span class="nt">by</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">income</span><span class="p">:</span><span class="w"> </span><span class="nv">person.household.income_segment</span><span class="p p-Indicator">,</span><span class="nt"> purpose</span><span class="p">:</span><span class="w"> </span><span class="nv">primary_purpose</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># a name for each split, and its column</span>
+</pre></div>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/aequilibrae/models/road_users.yaml: the roads, classes and periods of the assignment</span>
+<span class="nt">like</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">assign</span>
+<span class="nt">with</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">matrices</span><span class="p">:</span><span class="w"> </span><span class="nv">drivers</span><span class="p p-Indicator">}</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>Roads.</strong> <code class="docutils literal notranslate"><span class="pre">aequilibrae.road_users</span></code> does not assign the traffic again. It puts each group on the paths that the last assignment found, and shares each road's volume out by them.
+On the whole Bay Area, four income groups and ten purposes take 1.6 minutes for the five periods on 4 cores.</p></li>
+<li><p><strong>Transit</strong> needs no step of its own: <code class="docutils literal notranslate"><span class="pre">by:</span></code> in the file of <code class="docutils literal notranslate"><span class="pre">transit_trips</span></code> is enough, and <code class="docutils literal notranslate"><span class="pre">transit_assign</span></code> puts each group on the lines as it goes.
+There it takes 8 minutes in place of 4.</p></li>
+<li><p><strong>Traffic from a file</strong> (<code class="docutils literal notranslate"><span class="pre">trips:</span></code>) has no group and is left out.</p></li>
+<li><p><strong>Few trips say little.</strong> <code class="docutils literal notranslate"><span class="pre">sampled</span></code> in the files says about how many trips of the run a number stands for.</p></li>
+</ul>
+<p><a class="reference internal" href="../ui-roads.html#who-uses-it"><span class="std std-ref">The browser app</span></a> shows them on the map.</p>
+</section>
 <section id="what-a-run-keeps">
 <h2>What a run keeps<a class="headerlink" href="#what-a-run-keeps" title="Link to this heading">¶</a></h2>
 <ul class="simple">
@@ -877,6 +913,9 @@ distance and vehicle hours from it.</p></li>
 in, its minutes (and <code class="docutils literal notranslate"><span class="pre">distance</span></code> when <code class="docutils literal notranslate"><span class="pre">transit_segments</span></code> has one), the riders who board at its first node
 (<code class="docutils literal notranslate"><span class="pre">boardings</span></code>), get off at its last (<code class="docutils literal notranslate"><span class="pre">alightings</span></code>) and ride it (<code class="docutils literal notranslate"><span class="pre">load</span></code>), in all and by class (<code class="docutils literal notranslate"><span class="pre">load_&lt;class&gt;</span></code>).
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> sums boardings, passenger hours and passenger distance from it.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">by:</span></code>, <code class="docutils literal notranslate"><span class="pre">road_users.parquet</span></code> and <code class="docutils literal notranslate"><span class="pre">transit_users.parquet</span></code> hold who uses them: for each link or piece of a line, period, split (<code class="docutils literal notranslate"><span class="pre">by</span></code>) and group (<code class="docutils literal notranslate"><span class="pre">value</span></code>), the
+<code class="docutils literal notranslate"><span class="pre">vehicles</span></code>, or the <code class="docutils literal notranslate"><span class="pre">boardings</span></code> and <code class="docutils literal notranslate"><span class="pre">load</span></code>, and <code class="docutils literal notranslate"><span class="pre">sampled</span></code>, about how many trips of the run these are.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">paths.npz</span></code> holds the times that the paths of the last assignment were found at, which <code class="docutils literal notranslate"><span class="pre">road_users</span></code> reads.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">benchmarks/aequilibrae</span></code> runs ActivitySim's MTC example this way on MTC's 2015 roads, and
 <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> adds MTC's 2015 transit lines.</p>
@@ -947,6 +986,7 @@ in, its minutes (and <code class="docutils literal notranslate"><span class="pre
 <li><a class="reference internal" href="#traffic-the-models-don-t-make">Traffic the models don't make</a></li>
 <li><a class="reference internal" href="#transit-skims">Transit skims</a></li>
 <li><a class="reference internal" href="#transit-assignment">Transit assignment</a></li>
+<li><a class="reference internal" href="#who-uses-each-road-and-line">Who uses each road and line</a></li>
 <li><a class="reference internal" href="#what-a-run-keeps">What a run keeps</a></li>
 </ul>
 </li>

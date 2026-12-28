@@ -124,7 +124,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
 <div class="first">
 <header>
 <h1>mtc_small</h1>
-<div class="muted">21 tables, 33 models, 17 python steps. <span class="order">Run order aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → aequilibrae.transit → activitysim.outputs. </span><a href="#lint">No lint problems</a></div>
+<div class="muted">21 tables, 33 models, 19 python steps. <span class="order">Run order aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → aequilibrae.transit → aequilibrae.users → activitysim.outputs. </span><a href="#lint">No lint problems</a></div>
 </header>
 <main id="graph"></main>
 </div>
@@ -132,7 +132,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
 <h2 id="lint">Lint</h2>
 <ul><li>none</li></ul>
 <details><summary>Mermaid text</summary><pre>flowchart LR
-  %% mtc_small: aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → aequilibrae.transit → activitysim.outputs
+  %% mtc_small: aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → aequilibrae.transit → aequilibrae.users → activitysim.outputs
   subgraph entities [&quot;Entities&quot;]
     e_links[(&quot;&lt;b&gt;links&lt;/b&gt;&lt;br/&gt;key link_id&lt;br/&gt;attrs: distance, free_flow_time, capacity, alpha, cost_DA_EA, closed_DA_PAY_EA, closed_DA_FREE_EA, cost_S2_EA, closed_S2_PAY_EA, closed_S2_FREE_EA, cost_S3_EA, closed_S3_PAY_EA, closed_S3_FREE_EA, cost_SML_EA, closed_SML_EA, cost_LRG_EA, closed_LRG_EA, cost_DA_AM, closed_DA_PAY_AM, closed_DA_FREE_AM, cost_S2_AM, closed_S2_PAY_AM, closed_S2_FREE_AM, cost_S3_AM, closed_S3_PAY_AM, closed_S3_FREE_AM, cost_SML_AM, closed_SML_AM, cost_LRG_AM, closed_LRG_AM, cost_DA_MD, closed_DA_PAY_MD, closed_DA_FREE_MD, cost_S2_MD, closed_S2_PAY_MD, closed_S2_FREE_MD, cost_S3_MD, closed_S3_PAY_MD, closed_S3_FREE_MD, cost_SML_MD, closed_SML_MD, cost_LRG_MD, closed_LRG_MD, cost_DA_PM, closed_DA_PAY_PM, closed_DA_FREE_PM, cost_S2_PM, closed_S2_PAY_PM, closed_S2_FREE_PM, cost_S3_PM, closed_S3_PAY_PM, closed_S3_FREE_PM, cost_SML_PM, closed_SML_PM, cost_LRG_PM, closed_LRG_PM, cost_DA_EV, closed_DA_PAY_EV, closed_DA_FREE_EV, cost_S2_EV, closed_S2_PAY_EV, closed_S2_FREE_EV, cost_S3_EV, closed_S3_PAY_EV, closed_S3_FREE_EV, cost_SML_EV, closed_SML_EV, cost_LRG_EV, closed_LRG_EV, from_node, to_node&quot;)]
     e_transit_segments[(&quot;&lt;b&gt;transit_segments&lt;/b&gt;&lt;br/&gt;key segment_id&lt;br/&gt;attrs: mode, distance, road_link, delay, headway_EA, headway_AM, headway_MD, headway_PM, headway_EV, line, type, seq, from_node, to_node, board, alight, minutes&quot;)]
@@ -163,6 +163,8 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     s_aequilibrae_2[&quot;&lt;b&gt;3. assign&lt;/b&gt;&lt;br/&gt;assign the road trips the loop summed to the roads and write the congested times as skims (and, with transit:, the transit skims on those roads)&lt;br/&gt;reads links, od_matrices.road_trips, transit_segments, walk_links&quot;]
     s_aequilibrae_3[&quot;&lt;b&gt;4. od_matrices.transit_trips&lt;/b&gt;&lt;br/&gt;sums trips into origin-destination matrices by class and period&lt;br/&gt;classes WALK_LOC, WALK_LRF, WALK_EXP, WALK_HVY, WALK_COM&quot;]
     s_aequilibrae_4[&quot;&lt;b&gt;5. transit_assign&lt;/b&gt;&lt;br/&gt;assign the transit trips to the lines and write each line&#x27;s boardings and riders&lt;br/&gt;reads od_matrices.transit_trips, transit_segments, walk_links&quot;]
+    s_aequilibrae_5[&quot;&lt;b&gt;6. od_matrices.drivers&lt;/b&gt;&lt;br/&gt;sums trips into origin-destination matrices by class and period&lt;br/&gt;classes DRIVEALONEFREE, DRIVEALONEPAY, SHARED2FREE, SHARED2PAY, SHARED3FREE, SHARED3PAY&quot;]
+    s_aequilibrae_6[&quot;&lt;b&gt;7. road_users&lt;/b&gt;&lt;br/&gt;split the volume of each road by who makes the trips, from the paths of the last road assignment&lt;br/&gt;reads links, od_matrices.drivers&quot;]
   end
   subgraph pkg_activitysim [&quot;2. activitysim&quot;]
     direction LR
@@ -259,6 +261,9 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   s_aequilibrae_3 --&gt;|matrices| s_aequilibrae_4
   e_transit_segments --&gt;|reads| s_aequilibrae_4
   e_walk_links --&gt;|reads| s_aequilibrae_4
+  e_trips --&gt;|reads| s_aequilibrae_5
+  e_links --&gt;|reads| s_aequilibrae_6
+  s_aequilibrae_5 --&gt;|matrices| s_aequilibrae_6
   e_zones --&gt;|chooses| s_activitysim_0
   skims --&gt; s_activitysim_0
   s_activitysim_0 -.-&gt;|auPkRetail, auPkTotal, trPkRetail, trPkTotal| e_zones
@@ -437,6 +442,8 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   s_aequilibrae_1 --&gt; s_aequilibrae_2
   s_aequilibrae_2 --&gt; s_aequilibrae_3
   s_aequilibrae_3 --&gt; s_aequilibrae_4
+  s_aequilibrae_4 --&gt; s_aequilibrae_5
+  s_aequilibrae_5 --&gt; s_aequilibrae_6
   s_activitysim_41 --&gt; s_activitysim_42
   s_activitysim_42 --&gt; s_activitysim_43
   s_activitysim_43 --&gt; s_activitysim_44
@@ -446,17 +453,17 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   classDef measure fill:#f1e9fb,stroke:#6b46c1
   class e_links,e_transit_segments,e_walk_links,e_zones,e_households,e_persons,e_vehicles,e_vehicle_types,e_tours,e_trips,e_jtfc_alts,e_tdd_alts,e_nmtf_alts,e_escort_alts,e_schedule_alts,e_mtf_alts,e_jtf_alts,e_subtour_alts,e_stop_alts,e_joint_tour_participants,e_escort_bundles entity
   class s_activitysim_0,s_activitysim_1,s_activitysim_2,s_activitysim_3,s_activitysim_4,s_activitysim_5,s_activitysim_7,s_activitysim_8,s_activitysim_9,s_activitysim_10,s_activitysim_11,s_activitysim_13,s_activitysim_14,s_activitysim_15,s_activitysim_17,s_activitysim_18,s_activitysim_19,s_activitysim_20,s_activitysim_21,s_activitysim_22,s_activitysim_24,s_activitysim_25,s_activitysim_26,s_activitysim_27,s_activitysim_29,s_activitysim_30,s_activitysim_31,s_activitysim_32,s_activitysim_33,s_activitysim_35,s_activitysim_36,s_activitysim_38,s_activitysim_39 model
-  class s_aequilibrae_0,s_aequilibrae_1,s_aequilibrae_2,s_aequilibrae_3,s_aequilibrae_4,s_activitysim_6,s_activitysim_12,s_activitysim_16,s_activitysim_23,s_activitysim_28,s_activitysim_34,s_activitysim_37,s_activitysim_40,s_activitysim_41,s_activitysim_42,s_activitysim_43,s_activitysim_44 python
+  class s_aequilibrae_0,s_aequilibrae_1,s_aequilibrae_2,s_aequilibrae_3,s_aequilibrae_4,s_aequilibrae_5,s_aequilibrae_6,s_activitysim_6,s_activitysim_12,s_activitysim_16,s_activitysim_23,s_activitysim_28,s_activitysim_34,s_activitysim_37,s_activitysim_40,s_activitysim_41,s_activitysim_42,s_activitysim_43,s_activitysim_44 python
 </pre></details>
 </footer>
 <script type="application/json" id="data">{
  "name": "mtc_small",
- "run_order": "aequilibrae.free_flow \u2192 loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] \u2192 aequilibrae.transit \u2192 activitysim.outputs",
+ "run_order": "aequilibrae.free_flow \u2192 loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] \u2192 aequilibrae.transit \u2192 aequilibrae.users \u2192 activitysim.outputs",
  "packages": [
   "aequilibrae",
   "activitysim"
  ],
- "planned": 50,
+ "planned": 52,
  "loops": [
   {
    "name": "demand_supply",
@@ -948,7 +955,8 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
    "detail": [
     "sums trips into origin-destination matrices by class and period",
     "classes WALK_LOC, WALK_LRF, WALK_EXP, WALK_HVY, WALK_COM",
-    "modes from trips.trip_mode"
+    "modes from trips.trip_mode",
+    "split by income, purpose"
    ],
    "stage": "transit",
    "writes": [
@@ -969,6 +977,38 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
    "stage": "transit",
    "writes": [],
    "position": 45
+  },
+  {
+   "id": "s:aequilibrae:5",
+   "kind": "python",
+   "label": "od_matrices.drivers",
+   "package": "aequilibrae",
+   "order": 6,
+   "detail": [
+    "sums trips into origin-destination matrices by class and period",
+    "classes DRIVEALONEFREE, DRIVEALONEPAY, SHARED2FREE, SHARED2PAY, SHARED3FREE, SHARED3PAY",
+    "modes from trips.trip_mode",
+    "split by income, purpose"
+   ],
+   "stage": "users",
+   "writes": [
+    "od_matrices.drivers"
+   ],
+   "position": 46
+  },
+  {
+   "id": "s:aequilibrae:6",
+   "kind": "python",
+   "label": "road_users",
+   "package": "aequilibrae",
+   "order": 7,
+   "detail": [
+    "split the volume of each road by who makes the trips, from the paths of the last road assignment",
+    "reads links, od_matrices.drivers"
+   ],
+   "stage": "users",
+   "writes": [],
+   "position": 47
   },
   {
    "id": "s:activitysim:0",
@@ -1863,7 +1903,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
    "writes": [
     "od_matrices.trip_matrices"
    ],
-   "position": 46
+   "position": 48
   },
   {
    "id": "s:activitysim:42",
@@ -1877,7 +1917,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
    ],
    "stage": "outputs",
    "writes": [],
-   "position": 47
+   "position": 49
   },
   {
    "id": "s:activitysim:43",
@@ -1895,7 +1935,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "trips.auto_distance",
     "trips.nonmotorized_distance"
    ],
-   "position": 48
+   "position": 50
   },
   {
    "id": "s:activitysim:44",
@@ -1909,7 +1949,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
    ],
    "stage": "outputs",
    "writes": [],
-   "position": 49
+   "position": 51
   }
  ],
  "edges": [
@@ -2233,6 +2273,27 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
    "dst": "s:aequilibrae:4",
    "kind": "uses",
    "label": "reads",
+   "dashed": false
+  },
+  {
+   "src": "e:trips",
+   "dst": "s:aequilibrae:5",
+   "kind": "uses",
+   "label": "reads",
+   "dashed": false
+  },
+  {
+   "src": "e:links",
+   "dst": "s:aequilibrae:6",
+   "kind": "uses",
+   "label": "reads",
+   "dashed": false
+  },
+  {
+   "src": "s:aequilibrae:5",
+   "dst": "s:aequilibrae:6",
+   "kind": "uses",
+   "label": "matrices",
    "dashed": false
   },
   {
@@ -3477,6 +3538,20 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   {
    "src": "s:aequilibrae:3",
    "dst": "s:aequilibrae:4",
+   "kind": "next",
+   "label": "",
+   "dashed": false
+  },
+  {
+   "src": "s:aequilibrae:4",
+   "dst": "s:aequilibrae:5",
+   "kind": "next",
+   "label": "",
+   "dashed": false
+  },
+  {
+   "src": "s:aequilibrae:5",
+   "dst": "s:aequilibrae:6",
    "kind": "next",
    "label": "",
    "dashed": false
@@ -5272,6 +5347,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:9",
+   "dst": "s:aequilibrae:5",
+   "columns": [
+    "tours rows"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:9",
    "dst": "s:activitysim:41",
    "columns": [
     "tours rows"
@@ -6001,6 +6085,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:16",
+   "dst": "s:aequilibrae:5",
+   "columns": [
+    "tours rows"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:16",
    "dst": "s:activitysim:41",
    "columns": [
     "tours rows"
@@ -6236,6 +6329,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:17",
+   "dst": "s:aequilibrae:5",
+   "columns": [
+    "tours rows"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:17",
    "dst": "s:activitysim:41",
    "columns": [
     "tours rows"
@@ -6459,7 +6561,18 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
    "src": "s:activitysim:19",
    "dst": "s:aequilibrae:3",
    "columns": [
-    "tours.number_of_participants"
+    "tours.number_of_participants",
+    "tours.person"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:19",
+   "dst": "s:aequilibrae:5",
+   "columns": [
+    "tours.number_of_participants",
+    "tours.person"
    ],
    "implied": true,
    "feedback": ""
@@ -6872,6 +6985,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   {
    "src": "s:activitysim:22",
    "dst": "s:aequilibrae:3",
+   "columns": [
+    "tours rows"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:22",
+   "dst": "s:aequilibrae:5",
    "columns": [
     "tours rows"
    ],
@@ -7401,6 +7523,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:29",
+   "dst": "s:aequilibrae:5",
+   "columns": [
+    "tours rows"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:29",
    "dst": "s:activitysim:41",
    "columns": [
     "tours rows"
@@ -7682,6 +7813,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:33",
+   "dst": "s:aequilibrae:5",
+   "columns": [
+    "trips rows"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:33",
    "dst": "s:activitysim:41",
    "columns": [
     "trips rows"
@@ -7775,6 +7915,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   {
    "src": "s:activitysim:34",
    "dst": "s:aequilibrae:3",
+   "columns": [
+    "trips rows"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:34",
+   "dst": "s:aequilibrae:5",
    "columns": [
     "trips rows"
    ],
@@ -7881,6 +8030,16 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:36",
+   "dst": "s:aequilibrae:5",
+   "columns": [
+    "trips.destination",
+    "trips.origin"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:36",
    "dst": "s:activitysim:41",
    "columns": [
     "trips.destination",
@@ -7947,6 +8106,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:37",
+   "dst": "s:aequilibrae:5",
+   "columns": [
+    "trips rows"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:37",
    "dst": "s:activitysim:41",
    "columns": [
     "trips rows"
@@ -7994,6 +8162,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   {
    "src": "s:activitysim:38",
    "dst": "s:aequilibrae:3",
+   "columns": [
+    "trips.depart"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:38",
+   "dst": "s:aequilibrae:5",
    "columns": [
     "trips.depart"
    ],
@@ -8056,6 +8233,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:39",
+   "dst": "s:aequilibrae:5",
+   "columns": [
+    "trips.trip_mode"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:39",
    "dst": "s:activitysim:41",
    "columns": [
     "trips.trip_mode"
@@ -8093,6 +8279,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   {
    "src": "s:activitysim:40",
    "dst": "s:aequilibrae:3",
+   "columns": [
+    "trips.trip_mode"
+   ],
+   "implied": false,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:40",
+   "dst": "s:aequilibrae:5",
    "columns": [
     "trips.trip_mode"
    ],
@@ -8863,6 +9058,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
    "dst": "s:aequilibrae:4",
    "columns": [
     "od_matrices.transit_trips"
+   ],
+   "implied": false,
+   "feedback": ""
+  },
+  {
+   "src": "s:aequilibrae:5",
+   "dst": "s:aequilibrae:6",
+   "columns": [
+    "od_matrices.drivers"
    ],
    "implied": false,
    "feedback": ""
