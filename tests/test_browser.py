@@ -1705,14 +1705,20 @@ def test_a_value_is_found_and_kept_as_a_scenario(app, page, city):
     page.get_by_label("Is", exact=True).fill("-40%")
     page.get_by_role("button", name="How near, and how many runs").click()
     page.get_by_label("Near enough").fill("15%")
-    sees(page, "choicegraph find constants/walk_limit --between 1 9 --until 'tour_mode[walk]' --is -40% --within 15%", ".r-cmd")
+    sees(
+        page,
+        "choicegraph find constants/walk_limit --between 1 9 --until 'tour_mode[walk]' --is -40% --within 15%",
+        ".r-cmd",
+    )
     page.get_by_role("button", name="Start the search").click()
     page.get_by_role("button", name="Keep it as a scenario").click(timeout=120_000)
     page.get_by_label("Name of the scenario").fill("fewer_walks")
     page.get_by_role("button", name="Keep it", exact=True).click()
     sees(page, "Kept as fewer_walks")
     found = float(page.locator(".fnd-answer strong").inner_text())
-    assert yaml.safe_load((city / "scenarios/fewer_walks.yaml").read_text(encoding="utf-8"))["constants"] == {"walk_limit": found}
+    assert yaml.safe_load((city / "scenarios/fewer_walks.yaml").read_text(encoding="utf-8"))["constants"] == {
+        "walk_limit": found
+    }
     assert page.locator(".fnd-curve .pt").count() == page.locator(".fnd-runs tbody tr").count() >= 4
     page.get_by_role("button", name="See it in the sheet").click()
     sees(page, "From the search find-walk_limit")

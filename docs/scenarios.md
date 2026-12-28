@@ -287,11 +287,6 @@ it unless you give another. `run.json` names what the run started from (`base_ru
 [carried on from a checkpoint](models/call.md#carrying-on-from-a-checkpoint) starts as the checkpoint's run did, and warns
 when it cannot, because the base was run again since or is gone.
 
-## Many runs of uncertain numbers
-
-To see how far results move when costs, fares or coefficients are uncertain, write a [study](studies.md): one file with the
-ranges and one command that makes all the runs.
-
 ## Scenario or `extends:`
 
 | Use | When |
