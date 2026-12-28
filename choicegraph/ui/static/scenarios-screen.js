@@ -167,7 +167,7 @@ function Head({ c, first, why, send, run, report, copy, forget, children }) {
           <button role="menuitem" disabled=${Boolean(own)} title=${own} onClick=${() => setDoing("delete")}>Delete it</button></div>` : null}</span>`}</div>`}
     ${doing === "delete" ? html`<div class="scn-ask" role="alertdialog" aria-label=${`Delete ${c.name}`}><p>Delete <span class="mono">${c.files.map(soft).join(" and ")}</span>?${isStudy(c) ? c.saved ? " Its saved runs stay." : "" : c.runs.length ? ` ${c.runs.length === 1 ? "Its saved run stays" : `Its ${c.runs.length} saved runs stay`}.` : ""}</p>
         <button class="btn" onClick=${() => send({ op: "delete_scenario", column: c.id })}>Delete it</button> <button class="link" onClick=${back}>Keep it</button></div>` : c.draft ? children : html`
-      <${Box} tag="textarea" rows="2" class="scn-says" aria-label=${`What ${c.name} is`} placeholder="What is it?" value=${c.says} save=${(value) => send({ op: "describe_scenario", column: c.id, value })} />
+      <${Box} tag="textarea" rows="2" data-words class="scn-says" aria-label=${`What ${c.name} is`} placeholder="What is it?" value=${c.says} save=${(value) => send({ op: "describe_scenario", column: c.id, value })} />
       ${children}
       ${c.from ? html`<p class="scn-from">From the ${c.from.kind} ${soft(c.from.name)}${c.from.run ? html`. <button class="link" onClick=${() => report(c.from.run)}>${c.from.kind === "calibration" ? "See it, and accept" : "See it"}</button>` : ""}</p>` : null}
       ${why ? html`<${Why} text=${why.replace(/^project\.yaml: /, "").replace(`${c.file}: `, "")} />` : null}
@@ -187,7 +187,7 @@ function Name({ value, word, of = "scenario", save, close, children }) {
   const own = useRef(null);
   useLayoutEffect(() => { own.current.focus(); own.current.select(); }, []);
   const go = () => { if (text.trim()) text.trim() === value && word === "Rename" ? close() : save(text.trim()); };
-  return html`<div class="scn-naming"><input ref=${own} class="sbox left mono" aria-label=${`Name of the ${of}`} spellcheck="false" value=${text} onInput=${(e) => setText(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") go(); if (e.key === "Escape") { e.stopPropagation(); close(); } }} />
+  return html`<div class="scn-naming"><input ref=${own} class="sbox left mono" aria-label=${`Name of the ${of}`} value=${text} onInput=${(e) => setText(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") go(); if (e.key === "Escape") { e.stopPropagation(); close(); } }} />
     ${children}<button class="btn strong" disabled=${!text.trim()} onClick=${go}>${word}</button><button class="link" onClick=${close}>Cancel</button></div>`;
 }
 

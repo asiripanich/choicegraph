@@ -63,7 +63,7 @@ export function StepPage({ step, open, edit, stepEdit, undo, changes, showing, s
   const table = at === "table" && sheet;
   const list = step.list;
   const finder = html`<input class="find" type="search" aria-label="Find" placeholder=${PARTS[at] ? "Find a name" : sheet && ["shares", "together"].includes(sheet.shape) ? "Find a row" : "Find a term"}
-    spellcheck="false" value=${find} onInput=${(e) => setFind(e.target.value)} />`;
+    value=${find} onInput=${(e) => setFind(e.target.value)} />`;
   const move = async (to) => {  // the menu stays open, to move the step further
     await stepEdit(step.id, "move_step", { index: list.index, to });
     focusOn(() => document.activeElement === document.body && menus.current && menus.current.querySelector(".pop .btn:not(:disabled)"));

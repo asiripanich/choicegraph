@@ -218,7 +218,7 @@ function Editor({ run, made, table, at, filters, wrong, set, close }) {
         <button class="link sm" onClick=${() => { setWriting(!writing); requestAnimationFrame(() => typed.current && typed.current.focus()); }}>${writing ? "Pick a column" : "Write it yourself"}</button></div>
       ${!writing && about && (about.group === "models" || about.steps.length) ? html`<p class="cown sm">A model makes this${about.steps.length ? html` (<span class="mono">${among(about.steps)}</span>)` : null}, so each run uses its own. The rows kept can differ between runs.</p>` : null}
       ${writing ? html`<label class="cwrite"><span class="mut sm">Written like the <span class="mono">where:</span> of a summary. A column on the left adds its name.</span>
-          <textarea ref=${typed} class="txt" rows="3" spellcheck="false" value=${text} placeholder="income < 50000 or hhsize > 4" onInput=${(e) => setText(e.target.value)}></textarea></label>`
+          <textarea ref=${typed} class="txt" rows="3" value=${text} placeholder="income < 50000 or hhsize > 4" onInput=${(e) => setText(e.target.value)}></textarea></label>`
         : column ? html`<${Choices} key=${column} run=${run} made=${made} table=${table} column=${column} unit=${about ? about.unit : ""} others=${others} was=${was && was.column === column ? was : null} write=${setText} />`
         : html`<p class="mut">Pick a column on the left to see what it holds.</p>`}
       ${text.trim() && count && count.error ? html`<p class="error sm" role="alert">${count.error}</p>` : null}
@@ -331,7 +331,7 @@ function SaveSegment({ filters, from, named, close, onSaved }) {
   return html`<div class="csave" role="group" aria-label=${named ? "Change the segment" : "Save as segment"} onKeyDown=${(e) => { if (e.key === "Escape") close(); }}>
     <div class="csave-form">
       <label>Segment name <input ref=${input} class="txt" value=${name} placeholder="low_income" onInput=${(e) => { const v = e.target.value.replace(/[^A-Za-z0-9_-]+/g, "_"); e.target.value = v; setName(v); }} /></label>
-      <label class="wide">What it is <input class="txt cplain" value=${about} placeholder="a few words, if you like" onInput=${(e) => setAbout(e.target.value)} /></label>
+      <label class="wide">What it is <input class="txt cplain" data-words value=${about} placeholder="a few words, if you like" onInput=${(e) => setAbout(e.target.value)} /></label>
       ${named ? html`<button class="btn" disabled=${busy} onClick=${drop}>Delete the segment</button>` : null}
       <button class="btn" onClick=${close}>Cancel</button>
       <button class="btn strong" disabled=${!ready} onClick=${save}>${named ? "Save the change" : plan && plan.taken ? "Replace the segment" : "Save segment"}</button>
