@@ -20,4 +20,5 @@ summaries:
   # their trips
   stops: {from: tours, where: not isnull(stop_frequency), share_of: stop_frequency}
   trip_modes: {from: trips, where: not isnull(trip_mode) and not isnull(tour_mode), share_of: trip_mode, within: [tour_mode]}
+  trips_by_mode: {from: trips, where: not isnull(trip_mode), share_of: trip_mode}
   trip_hours: {from: trips, share_of: depart}

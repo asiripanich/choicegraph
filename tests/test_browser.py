@@ -826,6 +826,11 @@ def test_a_run_made_again_under_its_name_is_compared_again(app, page, city):
     walk = page.locator("#panel-tour_mode").get_by_role("row", name=re.compile("^Walk"))
     was = change()
     walk.get_by_text(was).first.wait_for()
+    page.get_by_text("The line of a run is chance alone").wait_for()
+    go(page, app, "results?base=base")  # a run alone says what the ranges of its own numbers are
+    page.get_by_text("The dark line at the end of a bar is chance alone").wait_for()
+    go(page, app, "results?base=base&runs=short_walks")
+    walk.get_by_text(was).first.wait_for()
     page.get_by_text("Roads, transit and the trips in the matrices").click()
     page.get_by_text("These runs have none of these.").wait_for()
     (city / "scenarios/short_walks.yaml").write_text("constants: {walk_limit: 4}\n")
@@ -1829,6 +1834,7 @@ def test_a_change_that_is_too_small_to_name_is_not_said_to_be_none(app, page):
             for row in [*panel["alternatives"], *panel["groups"], *panel["biggest"].values()]:
                 for change in row["changes"].values() if "changes" in row else [row]:
                     change["change"] = size * (change["change"] or 0)
+                    change["clear"] = change["change"] != 0  # as it is of so many rows
         asked.fulfill(response=got, json=its)
 
     page.route(re.compile(r"/api/dashboard\?"), tiny)

@@ -112,8 +112,9 @@ def told_differently(a: Results, b: Results) -> list[str]:
 
 def _other_skims(a: Results, b: Results) -> bool:
     """Whether the runs read other files of skims, though no scenario names its own. A scenario may read them times a number,
-    which the digest ends with."""
-    was, now = (str((s.meta.get("state") or {}).get("skims") or "").partition(" times ")[0] for s in (a, b))
+    which the digest of each file ends with."""
+    kept = (str((s.meta.get("state") or {}).get("skims") or "") for s in (a, b))
+    was, now = (re.sub(r" times \{[^}]*\}", "", digests) for digests in kept)
     if not was or not now or was == now:
         return False
     return all(s is None or s.skims is None for s in (scenario_ran(a), scenario_ran(b)))

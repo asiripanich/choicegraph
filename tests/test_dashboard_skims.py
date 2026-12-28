@@ -128,6 +128,15 @@ def test_what_was_worked_out_while_they_were_the_same_stays(city, cells):
     assert note in Board(city).view("base", ["after"])["warned"]["after"]
 
 
+def test_a_scenario_that_reads_several_files_of_skims_times_a_number_reads_the_same_files(city):
+    base, scenario = (Results.of(city / "runs" / "base", "a test") for _ in range(2))
+    base.meta["state"]["skims"] = "aaa+bbb"
+    said = "the skims changed between the two runs, so part of the change is theirs"
+    for second, changed in (("bbb", False), ("ccc", True)):
+        scenario.meta["state"]["skims"] = f'aaa times {{"ride": 0.8}}+{second} times {{"ride": 0.8}}'
+        assert (said in told_differently(base, scenario)) == changed
+
+
 @pytest.mark.parametrize("omx_file", [False, True], ids=["a store", "an OMX file"])
 def test_a_run_is_opened_where_its_skims_are_not(city, monkeypatch, omx_file):
     """Nothing is converted, and no store is opened unless something reads it."""

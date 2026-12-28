@@ -1,4 +1,4 @@
-"""The pictures of docs/studies.md, drawn from what the study printed (docs/study_output/results.txt), so that a picture and the
+"""The pictures of docs/studies.md and docs/how-sure.md, drawn from what the studies printed (docs/study_output/), so that a picture and the
 table beside it have the same numbers. docs/_showcase.py calls `draw`."""
 
 from __future__ import annotations
@@ -33,6 +33,39 @@ def draw(printed: Path, out: Path) -> None:
     own, change = plain((printed / "results.txt").read_text(encoding="utf-8")).split("free_transit beside the base")
     figure(out, "study-ranges", _ranges(_rows(own)))
     figure(out, "study-pairs", _pairs(_rows(own)["total_vmt"], _rows(change)["total_vmt"]))
+    own, change = plain((printed / "brisbane.txt").read_text(encoding="utf-8")).split("faster_transit beside the base")
+    figure(out, "study-brisbane", _level_and_change(*(_points(part, "WALK_TRANSIT") for part in (own, change))))
+
+
+def _points(printed: str, name: str) -> list[float]:
+    """A share, or its change, and the ends of its range, in points."""
+    found = re.search(rf"^ *{name} +({NUMBER}) +({NUMBER}) and ({NUMBER})", printed, re.M)
+    return [100 * float(x) for x in found.groups()]
+
+
+def _level_and_change(level: list[float], change: list[float]) -> str:
+    """A share of the trips as it is and what the scenario adds to it, on one scale: how much surer the second is."""
+    left, right, top, row = 190, WIDE - 150, 66, 44
+    x = lambda v: left + (right - left) * v / 5
+    bottom = top + 2 * row
+    title = "Trips by bus, train or ferry in Brisbane: the change is surer than the share"
+    body = [text(0, 16, title, "cg-title")]
+    for v in range(6):
+        body += [rule(x(v), top - 22, x(v), bottom - 14), text(x(v), bottom + 4, str(v), "cg-tick", "middle")]
+    said = []
+    for i, (name, (own, low, high), sign, unit) in enumerate(
+        (("their share now", level, "", "%"), ("faster transit adds", change, "+", " points"))
+    ):
+        y, words = top + i * row, f"{sign}{low:.1f} to {sign}{high:.1f}{unit}"
+        body += [
+            text(0, y + 4, name),
+            f'<path class="cg-line cg-s1" style="stroke-width:5" d="M{x(low):.1f},{y} L{x(high):.1f},{y}"/>',
+            f'<circle class="cg-s1" cx="{x(own):.1f}" cy="{y}" r="7"/>',
+            text(right + 20, y + 4, words, "cg-value"),
+        ]
+        said.append(f"{name}: {sign}{own:.1f}{unit}, from {words}")
+    body.append(text((left + right) / 2, bottom + 24, "points of the share of all trips", "cg-tick", "middle"))
+    return svg(bottom + 30, f"{title}. {'; '.join(said)}", body)
 
 
 def _rows(printed: str) -> dict[str, tuple[float, float, float, str, int]]:

@@ -71,11 +71,17 @@ def test_compare_puts_every_summary_beside_the_base(city, capsys):
         "scenario": "short_walks",
         "left_out_households": {"base": 0, "short_walks": 0},
         "told_differently": [],
+        "ranges": {
+            "of": "chance alone: other random numbers, and other households like these",
+            "worked_out_from": "its households",
+            "without": [],
+            "for_coefficients_and_inputs": "choicegraph study",
+        },
     }
     periods = pl.read_csv(folder / "summaries" / "tour_periods.csv")
     assert periods.columns == [
         "purpose", "period", "count_base", "count_scenario", "count_change",
-        "share_base", "share_scenario", "share_change",
+        "share_base", "share_scenario", "share_change", "share_low", "share_high",
     ]  # fmt: skip
     base = pl.read_csv(city / "runs" / "base" / "outputs" / "travel" / "summaries" / "tour_periods.csv")
     assert periods["count_base"].sum() == base["count"].sum()
@@ -518,7 +524,7 @@ def test_a_seed_that_did_not_finish_is_left_out_and_one_run_pairs_with_its_own_s
     result = compare(city, "other", "many")
     assert list(result.by_seed) == [42, 43]
     assert result.told == ["only seeds 42, 43 are in both many and other, so the change is of them alone"]
-    assert any("means over 2 seeds; 3 or more tell" in line for line in lines(shown(city, "other", "many")))
+    assert any("means over 2 seeds" in line for line in lines(shown(city, "other", "many")))
 
 
 def test_a_table_by_zone_is_counted_and_not_printed(city):

@@ -13,7 +13,8 @@
 
 Runs with several seeds (run --seeds N, core.saved.seeds) are compared seed by seed, and the tables above then hold the
 means over the seeds, with the 95% range of each change in <value>_low and <value>_high (low and high in trips.csv and
-the others; empty with fewer than 3 seeds). seeds.csv has the totals of each seed.
+the others). seeds.csv has the totals of each seed. With fewer than 3 seeds the range of a summary's or a model's change is
+worked out from its households (core.panels.lots), and compare.json says which tables have none.
 
 A summary's rows are matched on its group columns: by:, within: and share_of:, and a histogram's lo and hi.
 A Python summary is matched on its text columns (and the whole numbers it takes to tell its rows apart) or, with
@@ -67,6 +68,7 @@ class Comparison:
     only_one: list[str] = field(default_factory=list)  # summaries that only one run wrote
     told: list[str] = field(default_factory=list)  # what the two runs were told differently, one line each
     models: dict[str, pl.DataFrame] = field(default_factory=dict)  # model -> its shares (core.compare_many)
+    range: str | None = None  # what its ranges are worked out from, as the Results screen says it; None: it has none
     segment: dict | None = None  # the part of the population it is of, for compare.json (core.compare_many)
 
     def write(self, folder: Path) -> Path:
@@ -94,10 +96,27 @@ class Comparison:
             "left_out_households": self.left_out,
             "told_differently": self.told,
             **({"seeds": list(self.by_seed)} if self.by_seed else {}),
+            "ranges": self._ranges(),
             **({"segment": self.segment} if self.segment is not None else {}),
         }
         (folder / "compare.json").write_text(json.dumps(about, indent=1), encoding="utf-8")
         return folder
+
+    def _ranges(self) -> dict:
+        """What the ranges of the changes hold, which tables have none, and the command that gives those one."""
+        parts = {"trips": self.trips, "roads": self.roads, "transit": self.transit, **self.summaries, **self.models}
+        none = [name for name, df in parts.items() if df is not None and df.height and not _ranged(df)]
+        return {
+            "of": "chance alone: other random numbers, and other households like these" if self.range else None,
+            "worked_out_from": self.range,
+            "without": none,
+            **({"for_those": "run both with --seeds 4"} if none else {}),
+            "for_coefficients_and_inputs": "choicegraph study",
+        }
+
+
+def _ranged(df: pl.DataFrame) -> bool:
+    return any((c == "low" or c.endswith("_low")) and df[c].null_count() < df.height for c in df.columns)
 
 
 def clear(folder: Path) -> None:
