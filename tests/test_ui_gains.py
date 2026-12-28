@@ -43,6 +43,7 @@ def test_a_number_for_two_people_is_added_and_goes_with_undo(ws):
     assert not spec.exists() and not csv.exists()
 
 
+@pytest.mark.slow
 def test_a_whole_household_and_three_people_have_theirs(ws):
     assert number(add(ws, alt="H", all="2", value="-1.5")["step"], 2, "H") == "-1.5"
     assert number(add(ws, alt="M", types=["6", "7", "8"])["step"], ["6", "7", "8"], "M") == "0.5"
