@@ -238,7 +238,7 @@ VIDEOS = (
     Video(
         "brisbane-tasha",
         "Brisbane, the TASHA way",
-        "6:42",
+        "6:44",
         "brisbane-tasha",
         "A home plans its day together: what they do, who has the car, and who drives whom. How it works, step by step, and how close it comes.",
         "Made on a cloud machine with 4 cores and 16 GB, December 2026",

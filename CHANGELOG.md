@@ -5,10 +5,19 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **In the Brisbane example a home shares its cars, and every car comes home.** A passenger has a tour mode of their own, `RIDE`, from what the survey says of who drove. A tour by park and ride leaves
+  its car at one station and comes home by it (`STATION` in the travel times). The roads get one car for each trip that somebody drives, to a station too, in place of the people divided by 2 or 3.33.
+  Adults without a licence go out less than others. Of 1,000 people, those with a job make 2.7 tours to class a day, and 1.0 to 1.5 in the survey. They made many more, as class was available only to people
+  whose school the survey knows, and it knows only those who went.
+  The example is estimated and calibrated again, and `check.py` compares who takes the car where a home has too few ([Whose car is it?](docs/brisbane-cars.md)).
 - **A household shares its cars, so that none is in two places at once.** `with: {cars: {modes: [...]}}` on the tour mode choice of the ActivitySim extension says which modes take a car. Every
   tour first chooses as if one were there. Where a home has too few, the cars go to the tours that together gain the most by them, error terms included, and the others choose again without one.
   `tours.car_available` and `tours.car` say who had which. It needs `method: eet`. `choicegraph estimate` works out whether a car was left for a tour, so the survey need not say it
   ([Cars of a household](docs/extensions/activitysim/household-cars.md)).
+- **A calibration of tour modes goes by the cars that the tours got.** Where a home shares its cars, or a park-and-ride lot fills up, the tours that find none choose again. `choicegraph calibrate` counted
+  what they would choose with a car for everyone, so the run it saved ended off its targets: 64% of Brisbane's tours to work by people driving alone, where the target is 67%. Now it calibrates the values that the
+  run ends with, as it does with shadow prices found by simulation. The kind of a step says who chooses again, with `Kind.chooses_again`
+  ([All limitations](docs/calibration-file.md#all-limitations)).
 - **`choicegraph lint` names each model that reads the logsum of a later one, where that one reads a column that only its own step fills.** The run stopped at them one by one, as the column is blank until
   then.
 - **The day of a household in the browser app draws a car once when one person hands it to another within the hour.** The minutes of a trip are the page's own, and they could put the car in two places.

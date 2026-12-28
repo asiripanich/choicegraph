@@ -28,41 +28,18 @@ IN_CAR = ["DRIVEALONE", "SHARED2", "SHARED3"]
 SIDES = ["survey", "calibrated", "tasha"]
 
 
-def cars_out(t: dict[str, pl.DataFrame]) -> pl.DataFrame:
-    """The share of the homes that have more cars out in some hour than they own, by the cars that must have been taken: those of people
-    who drive alone or to a station, and of members who go somewhere together by car."""
-    modes = pl.col("tour_mode").cast(pl.String)
-    joint = (pl.col("tour_category").cast(pl.String) == "joint") & modes.is_in(["SHARED2", "SHARED3"])
-    tours = t["tours"].filter(
-        pl.col("tour_category").cast(pl.String) != "atwork", modes.is_in(["DRIVEALONE", "PARK_RIDE"]) | joint
-    )
-    homes = t["persons"].select("person_id", "household_id").join(t["households"], on="household_id")
-    out = (
-        tours.select("person_id", hour=pl.int_ranges("start", "end"))
-        .explode("hour")
-        .drop_nulls()
-        .join(homes, on="person_id")
-    )
-    out = out.group_by("household_id", "hour").agg(
-        cars=pl.len(), own=pl.col("auto_ownership").first(), w=pl.col("w").first()
-    )
-    over = out.filter(pl.col("cars") > pl.col("own")).unique("household_id")["w"].sum()
-    return pl.DataFrame({"group": ["homes with more cars out than they own"], "n": [over / t["households"]["w"].sum()]})
-
-
 def rides(t: dict[str, pl.DataFrame]) -> pl.DataFrame:
-    """Of the trips by car between home and school that children make as passengers, the share in whose hour someone of the home with a
-    licence is on the road by car."""
-    people = t["persons"].select("person_id", "household_id", "age", "licence").join(t["households"], on="household_id")
-    tours = t["tours"].select("tour_id", "person_id", school=pl.col("tour_type").cast(pl.String) == "school")
-    trips = t["trips"].drop("person_id", strict=False).join(tours, on="tour_id").join(people, on="person_id")
-    trips = trips.with_columns(pl.col("trip_mode", "purpose").cast(pl.String))
-    child = trips.filter((pl.col("age") < 16) & pl.col("school") & pl.col("purpose").is_in(["school", "home"]))
-    child = child.filter(pl.col("trip_mode").is_in(IN_CAR[1:]))
-    drives = trips.filter(pl.col("trip_mode").is_in(IN_CAR) & pl.col("licence") & (pl.col("age") >= 17))
-    child = child.join(
-        drives.select("household_id", "depart", driver=True).unique(), on=["household_id", "depart"], how="left"
+    """Of the trips by car between home and school that children make as passengers, the share in whose hour someone of the home drives."""
+    words = lambda of: pl.col(of).cast(pl.String)
+    tours = t["tours"].select(
+        "tour_id", "person_id", school=words("tour_type") == "school", drives=words("tour_mode").is_in(check.OWN_CAR)
     )
+    people = t["persons"].select("person_id", "household_id", "age").join(t["households"], on="household_id")
+    trips = t["trips"].drop("person_id", strict=False).join(tours, on="tour_id").join(people, on="person_id")
+    trips = trips.with_columns(words("trip_mode"), words("purpose")).filter(pl.col("trip_mode").is_in(IN_CAR))
+    child = trips.filter((pl.col("age") < 16) & pl.col("school") & pl.col("purpose").is_in(["school", "home"]))
+    drives = trips.filter("drives").select("household_id", "depart", driver=True).unique()
+    child = child.filter(~pl.col("drives")).join(drives, on=["household_id", "depart"], how="left")
     share = child.filter("driver")["w"].sum() / child["w"].sum()
     return pl.DataFrame(
         {"group": ["children's rides to and from school with a driver of the home on the road"], "n": [share]}
@@ -96,11 +73,7 @@ def tables(folder: Path, run: bool) -> dict[str, pl.DataFrame]:
 def lived(runs: dict[str, Path]) -> pl.DataFrame:
     """Whether the days could be lived, on each side."""
     rows = []
-    for measure, count in {
-        "the home's cars": cars_out,
-        "who drives the children": rides,
-        "stops on a tour": stops,
-    }.items():
+    for measure, count in {"who drives the children": rides, "stops on a tour": stops}.items():
         both = None
         for side in SIDES:
             table = tables(runs[side] if side != "survey" else HERE.parent / "survey/test", side != "survey")
@@ -119,6 +92,7 @@ def main() -> None:
     runs = {"calibrated": HERE.parent / "calibrated/runs" / args.beside, "tasha": HERE / "runs" / args.run}
     sides = {side: check.compare(run, args.work) for side, run in runs.items()}
     keep = [
+        "homes with more cars out than they own",
         "tours a person a day",
         "trips a person a day",
         "tour mode",

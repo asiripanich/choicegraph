@@ -5,6 +5,7 @@ steps:
   telecommute_frequency: Each worker with a workplace chooses how many days a week to work at home.
 
 names:
+  RIDE: Passenger in a car
   WALK_TRANSIT: Bus, train or ferry
   PARK_RIDE: Park and ride
   KISS_RIDE: Dropped off at a station
@@ -18,6 +19,8 @@ names:
   3_days_week: 3 days a week
   4_days_week: 4 days a week
   licence: Driving licence
+  can_drive: May drive
+  station: Station where the car is left
   after_covid: After June 2020
   cheap_fares: Fares of 50 cents
   weekday: Day of the week
@@ -31,6 +34,9 @@ terms:
   second: A second tour
   no_drivers: Each car, where nobody has a licence
   no_cars_work: No car at home, to work
+  no_licence: Adults without a licence
+  no_licence_escort: Adults without a licence, to escort someone
+  no_licence_other: Adults without a licence, for the rest
   children_at_school_discr: Children at school that day, for leisure
   children_at_school_other: Children at school that day, for the rest
   children_without_school_discr: Children without school that day, for leisure
@@ -41,6 +47,8 @@ terms:
   mandatory_day: Goes to work or school that day
   others: Others who are out that day
   free: Free time
+  mandatory_tour_frequency.student: Students with a job
+  mandatory_tour_frequency.pupil: High school pupils with a job
   second_escort: A second escort tour
   stop_frequency.first_out: First stop on the way out
   stop_frequency.second_out: Second stop on the way out
@@ -57,9 +65,24 @@ terms:
   stop_frequency.parent_out: Parents, on the way out
   stop_frequency.parent_back: Parents, on the way back
   stop_frequency.other_tours: Other tours that day
+  stop_frequency.park_ride: By park and ride
   stop_frequency.out_7_to_8: Leaves at 7 or 8 in the morning
 
 codes:
+  tour_mode: &of_a_tour   # whoever goes by car drives or is a passenger, on the whole tour. A trip only says how many are in the car
+    DRIVEALONE: Drive alone
+    SHARED2: Drive, 2 in the car
+    SHARED3: Drive, 3+ in the car
+    RIDE: Passenger in a car
+    WALK: Walk
+    BIKE: Bike
+    WALK_TRANSIT: Bus, train or ferry
+    PARK_RIDE: Park and ride
+    KISS_RIDE: Dropped off at a station
+    SCHOOL_BUS: School bus
+    RIDEHAIL: Taxi or ride-hail
+  tour_mode_choice: *of_a_tour
+  atwork_subtour_mode_choice: *of_a_tour
   composition:
     adults: Adults only
     children: Children only
@@ -77,6 +100,7 @@ data:
 # Names as a formula shows them: what this example counts and measures, and its travel times.
 pills:
   num_drivers: people with a licence
+  no_licence: an adult without a licence
   num_young_children: children 0–4
   num_school_children: children 5–17
   num_young_adults: people 18–24
