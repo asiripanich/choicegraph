@@ -93,8 +93,8 @@ and with those of the scenario. The difference, divided by what a dollar is wort
 - **New trips and trips to other places count** through the same half.
 - **One model, never a sum of several.** What a better trip does for the choice of a destination or a tour is in the trip already.
 
-The two lines under the table are a check that you can follow by hand. *What the trips they still make got worse by* is the kilometres of each trip times the extra cost of a
-kilometre, or its fare, added up. The benefit lies between that and the same of the base's trips.
+The line under the table is a check that you can follow by hand. *What the trips they still make got worse by* is the length of each trip times the extra cost of a mile, or
+its extra fare, added up. The benefit lies between that and the same of the base's trips.
 
 <details>
 <summary>The formula, and where to read more</summary>
