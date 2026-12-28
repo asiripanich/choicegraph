@@ -17,6 +17,8 @@ they live.
 | pale blue or orange | the change could be chance |
 | white | no change, or nobody there |
 
+**Streets** lays the map of OpenStreetMap under the colours, as in the picture. It is off until you turn it on ([Streets under the map](inputs.md#streets-under-the-map)).
+
 ## Pick what it shows
 
 1. Tick a run beside the base, as on [Compare](ui-results.md#compare). With several, buttons above the map pick one.

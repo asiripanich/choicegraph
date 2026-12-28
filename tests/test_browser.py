@@ -1340,6 +1340,49 @@ def test_the_streets_lie_where_the_zones_are_once_they_are_turned_on(shaped, bro
     assert not wrong
 
 
+# how much lighter the pixels of a colour became between two pictures of the page, in the middle of them; null: it is not in the first
+LIGHTER = """async ([pngs, colour]) => {
+    const [was, now] = await Promise.all(pngs.map(async (png) => {
+        const image = new Image(), canvas = document.createElement("canvas"), c = canvas.getContext("2d");
+        image.src = `data:image/png;base64,${png}`;
+        await image.decode();
+        [canvas.width, canvas.height] = [image.width, image.height];
+        c.drawImage(image, 0, 0);
+        return c.getImageData(0, 0, image.width, image.height).data;
+    }));
+    const by = [];
+    for (let i = 0; i < was.length; i += 4) if (colour.every((x, j) => Math.abs(was[i + j] - x) < 3)) by.push(now[i + 1] - was[i + 1]);
+    return by.length ? by.sort((a, b) => a - b)[by.length >> 1] : null;
+}"""
+
+
+def test_streets_are_dark_on_a_light_zone_and_light_on_a_dark_one(shaped, browser):
+    """Pictures all in the grey of a street, on the map of the Results tab."""
+    window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+    window.route(
+        "https://tile.openstreetmap.org/**",
+        lambda route: route.fulfill(body=picture((90, 90, 90)), content_type="image/png"),
+    )
+    page = window.new_page()
+    page.set_default_timeout(10 * SECONDS)
+    go(page, shaped, "results?base=base&show=map&area=zones")
+    page.get_by_role("article", name="Map").wait_for()
+    land = page.locator(".zm-items")
+    look = lambda: base64.b64encode(land.screenshot()).decode()
+    page.wait_for_timeout(300)
+    before = look()
+    page.get_by_role("button", name="Streets").click()
+    page.get_by_role("link", name="OpenStreetMap contributors").wait_for()
+    page.wait_for_timeout(500)
+    after = look()
+    changed = {
+        name: page.evaluate(LIGHTER, [[before, after], rgb])
+        for name, rgb in {"dark": [91, 33, 201], "light": [196, 174, 248]}.items()
+    }
+    assert changed["dark"] > 40 and changed["light"] < -40, changed
+    window.close()
+
+
 def test_a_click_on_a_zone_compares_it_and_the_map_shows_a_choice_in_three_ways(shaped, page):
     page.emulate_media(reduced_motion="reduce")
     choice = workplace(shaped)

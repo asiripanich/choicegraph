@@ -1,9 +1,9 @@
-"""Take the picture of where a scenario changes something that docs/ui-results.md shows (docs/ui-map.png).
+"""Take the picture of where a scenario changes something that docs/ui-map.md shows (docs/ui-map.png).
 
     uv run --group browser --with pillow python docs/capture_map.py PROJECT RUN OUT_DIR [CHROMIUM]
 
 RUN is a finished run of a scenario of PROJECT, beside its run `base`, and CHROMIUM a browser to use instead of Playwright's own. The page
-shows the tours by bike in examples/brisbane/calibrated, run with `--option sample=100000`, and with this file as scenarios/electric_bikes.yaml:
+shows the tours by bike over the streets of OpenStreetMap, in examples/brisbane/calibrated, run with `--option sample=100000`, and with this file as scenarios/electric_bikes.yaml:
 
     constants: {bike_kmh: 25}
 
@@ -32,14 +32,14 @@ def main(project: Path, run: str, out: Path, chromium: str | None = None) -> Non
         page = browser.new_page(viewport={"width": 1360, "height": 960}, device_scale_factor=1.5)
         page.goto(f"http://127.0.0.1:{server.port}/?token=pictures#results?base=base&runs={run}&{ASKS}")
         page.get_by_role("article", name="Map").wait_for(timeout=120_000)
-        page.wait_for_timeout(500)
+        page.get_by_role("button", name="Streets").click()
         ground = page.locator(".zm-items").bounding_box()
         assert ground is not None
         page.mouse.move(ground["x"] + CITY[0] * ground["width"], ground["y"] + CITY[1] * ground["height"])
         for _ in range(2):
             page.mouse.wheel(0, -400)
         page.mouse.move(0, 0)
-        page.wait_for_timeout(500)
+        page.wait_for_timeout(5000)  # the pictures of the streets
         path = out / "ui-map.png"
         page.locator("main").screenshot(path=path)
         Image.open(path).convert("RGB").quantize(128, dither=Image.Dither.NONE).save(path, optimize=True)

@@ -8,7 +8,7 @@ can change between releases, and no compatibility shims are kept.
 - **See where a scenario changes something, on a map.** The Results tab of the browser app has a new part, **On a map**: each zone, or each larger area that a column of the
   zones makes (a suburb, a county), in the colour of its change in one option of a decision or in a summary that adds up. The zone is that of the home, the workplace, or the
   start or end of a tour or trip. A change that could be chance is pale: the seeds say so, or with one run beside one the households that changed. It follows
-  the filters and segments, needs shapes or coordinates of the zones, and shows a run's own numbers when nothing stands beside it
+  the filters and segments, needs shapes or coordinates of the zones, has the same **Streets** button, and shows a run's own numbers when nothing stands beside it
   ([Where it changes, on a map](docs/ui-map.md)).
 - **Streets under the map of the Households tab.** A button lays the zones over OpenStreetMap, in pale colours. It is off until you turn it on, and only then does the browser
   ask openstreetmap.org for pictures of the place you look at. It works for zones in degrees and in the coordinates of web maps; other flat maps, such as UTM and State Plane, need
