@@ -411,10 +411,10 @@ own, see <a class="reference internal" href="import-check.html#check-that-it-cho
 <td><p>20 of 24 steps give exactly ActivitySim's choices. The other 4 differ in a few choices (7 to 55), all because of ActivitySim. The check also found two small choicegraph bugs, now fixed</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Whole region</strong>, 2.9 million households, 10 choicegraph runs against 1 ActivitySim run</p></td>
-<td><p>About 3,780 figures compared. Four causes explain every gap; with them removed, the gaps are no bigger than chance</p></td>
+<td><p>About 3,780 figures compared. Four causes explain every gap; with them removed, the gaps are no bigger than chance. Two more runs on 28 December show nothing new</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>40 seeds a side</strong>, 5,000 households</p></td>
-<td><p>336 of 377 summaries within two standard errors; the gaps beyond that are small</p></td>
+<td><p>342 of 377 summaries within two standard errors, 5 over three: 3 from a fault of ActivitySim's, 2 by chance</p></td>
 </tr>
 </tbody>
 </table>
@@ -428,7 +428,7 @@ chooser, and compared each choice. If the specs and the code agree, every choice
 They are the same in 20 of the 24 steps, including all the location,
 scheduling, tour mode and trip mode choices (logsums within 1e-6).
 <a class="reference internal" href="import-check.html#check-that-it-chooses-the-same"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">activitysim</span></code></span></a> makes the same check on your own
-project. With it the MTC starter and six imported examples were checked again on 25 December, and everything that differs but one
+project. With it the MTC starter and six imported examples were checked again on 28 December, and everything that differs but one
 logsum is again a fault of ActivitySim's (<a class="reference internal" href="import-check.html#what-is-left-in-activitysim-s-examples"><span class="std std-ref">the results</span></a>).</p>
 <p>The check found two real bugs in choicegraph's MTC starter, fixed in
 <a class="reference external" href="https://github.com/asiripanich/choicegraph/pull/437">PR 437</a>: school location computed its
@@ -469,14 +469,12 @@ ActivitySim:</p>
 <p>All 2,875,192 households, shadow pricing off, 10 choicegraph runs (different seeds) against
 one ActivitySim run, on about 3,780 figures: shares, means and counts per model. With one
 ActivitySim run, a very small real gap could still hide in the noise.</p>
-<p>Four causes explain every gap that is bigger than chance. Three are ActivitySim's, one is
-shared:</p>
+<p>Four causes explain every gap that is bigger than chance:</p>
 <ol class="arabic simple">
-<li><p><strong>A school pick-up of two or more children goes to the wrong school first, in both tools.</strong>
-28,253 tours in the full run. ActivitySim never visits the first school; choicegraph's trip chain jumped from one
-school to the other. choicegraph's side is fixed in <a class="reference external" href="https://github.com/asiripanich/choicegraph/pull/438">PR 438</a>:
-on the full region, broken trip chains went from 28,253 to 0, in 393 s instead of 388 s and with the same 15.5 GB
-of own memory. The comparison above was made before the fix and has not been repeated.</p></li>
+<li><p><strong>ActivitySim takes a school pick-up of two or more children to the wrong school.</strong>
+28,253 tours in the full run. ActivitySim never visits the first school, so its escort tours are shorter:
+3.39 miles on average against 3.44 in choicegraph, which visits every school and leaves no trip chain broken. The ten runs were made
+before <a class="reference external" href="https://github.com/asiripanich/choicegraph/pull/438">PR 438</a> and still jumped from one school to the other.</p></li>
 <li><p><strong>ActivitySim copies escort trip modes the wrong way.</strong> The driver takes the mode of the last child
 whose trip comes after the driver's in the trips table, and the children keep their own. Walk is 11.79% of trips in ActivitySim and 11.05% in
 choicegraph. Leave out escorted trips and no mode share differs by more than 0.024 points.</p></li>
@@ -527,6 +525,10 @@ purposes together and no stop purpose differs.</p></li>
 </div>
 <p>Where chance alone would give 56 figures over 3 standard errors, the run has 99 and, with the four
 causes removed, 57. Over 5 it is 36 against 3 expected, then 3. Over 8 it is 21, then none.</p>
+<p><strong>Checked again on 28 December 2026.</strong> Two more runs of the whole region, at commit <code class="docutils literal notranslate"><span class="pre">fd82262</span></code>, give the same picture: 98 figures over 3
+standard errors, 55 over 4, 37 over 5 and 22 over 8. What moved since the ten runs comes from the two fixes made after them,
+<a class="reference external" href="https://github.com/asiripanich/choicegraph/pull/437">PR 437</a> and <a class="reference external" href="https://github.com/asiripanich/choicegraph/pull/438">PR 438</a>. A third
+run with both taken out differs from the ten by chance alone: 50 figures over 3, 8 over 4, 2 over 5 and none over 8.</p>
 <details>
 <summary>One figure per model, ActivitySim against choicegraph</summary>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -628,7 +630,7 @@ seeds in each engine, on the same 5,000 households, against ActivitySim 1.6.0. T
 gives 377 summaries (zone shares, shares by alternative, means and counts per
 household), each compared as the difference of the two means in standard errors.</p>
 <div class="cg-figure">
-<svg role="img" aria-label="Summaries in each model by how many standard errors apart the two engines are. Of 377, 336 are within 2, 34 between 2 and 3, and 7 over 3." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 490" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<svg role="img" aria-label="Summaries in each model by how many standard errors apart the two engines are. Of 377, 342 are within 2, 30 between 2 and 3, and 5 over 3." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 490" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
 <rect width="720" height="490" rx="6" fill="var(--cg-paper, #ffffff)"/>
 <text class="cg-title" x="16" y="24">ActivitySim parity: summaries compared in each model, 40 seeds a side</text>
 <rect x="16" y="40" width="12" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
@@ -638,10 +640,10 @@ household), each compared as the difference of the two means in standard errors.
 <rect x="456" y="40" width="12" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
 <text x="474.0" y="51.0" text-anchor="start">over 3</text>
 <text x="382.0" y="83.0" text-anchor="end">school and workplace location</text>
-<rect x="390.0" y="72" width="165.7" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<rect x="556.7" y="72" width="14.3" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
-<rect x="572.0" y="72" width="2.9" height="14" fill="var(--cg-focus, #6d28e8)"/>
-<text x="581.9" y="83.0" text-anchor="start">64 (6 over 2)</text>
+<rect x="390.0" y="72" width="168.6" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="559.6" y="72" width="8.6" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<rect x="569.1" y="72" width="5.7" height="14" fill="var(--cg-focus, #6d28e8)"/>
+<text x="581.9" y="83.0" text-anchor="start">64 (5 over 2)</text>
 <text x="382.0" y="107.0" text-anchor="end">auto ownership</text>
 <rect x="390.0" y="96" width="14.3" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="411.3" y="107.0" text-anchor="start">5</text>
@@ -652,112 +654,108 @@ household), each compared as the difference of the two means in standard errors.
 <rect x="390.0" y="144" width="5.7" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="402.7" y="155.0" text-anchor="start">2</text>
 <text x="382.0" y="179.0" text-anchor="end">cdap</text>
-<rect x="390.0" y="168" width="51.4" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<rect x="442.4" y="168" width="11.4" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
-<text x="460.9" y="179.0" text-anchor="start">22 (4 over 2)</text>
+<rect x="390.0" y="168" width="60.0" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="451.0" y="168" width="2.9" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="460.9" y="179.0" text-anchor="start">22 (1 over 2)</text>
 <text x="382.0" y="203.0" text-anchor="end">mandatory tour frequency</text>
-<rect x="390.0" y="192" width="31.4" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<rect x="422.4" y="192" width="11.4" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
-<text x="440.9" y="203.0" text-anchor="start">15 (4 over 2)</text>
+<rect x="390.0" y="192" width="25.7" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="416.7" y="192" width="17.1" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="440.9" y="203.0" text-anchor="start">15 (6 over 2)</text>
 <text x="382.0" y="227.0" text-anchor="end">mandatory tour scheduling</text>
-<rect x="390.0" y="216" width="14.3" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<rect x="405.3" y="216" width="2.9" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
-<text x="415.1" y="227.0" text-anchor="start">6 (1 over 2)</text>
+<rect x="390.0" y="216" width="17.1" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="414.1" y="227.0" text-anchor="start">6</text>
 <text x="382.0" y="251.0" text-anchor="end">school escorting</text>
-<rect x="390.0" y="240" width="11.4" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="408.4" y="251.0" text-anchor="start">4</text>
+<rect x="390.0" y="240" width="8.6" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="399.6" y="240" width="2.9" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="409.4" y="251.0" text-anchor="start">4 (1 over 2)</text>
 <text x="382.0" y="275.0" text-anchor="end">joint tour frequency, composition, participation</text>
-<rect x="390.0" y="264" width="28.6" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="425.6" y="275.0" text-anchor="start">10</text>
+<rect x="390.0" y="264" width="25.7" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="416.7" y="264" width="2.9" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="426.6" y="275.0" text-anchor="start">10 (1 over 2)</text>
 <text x="382.0" y="299.0" text-anchor="end">joint tour destination and scheduling</text>
-<rect x="390.0" y="288" width="2.9" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<rect x="393.9" y="288" width="5.7" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
-<text x="406.6" y="299.0" text-anchor="start">3 (2 over 2)</text>
+<rect x="390.0" y="288" width="8.6" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="405.6" y="299.0" text-anchor="start">3</text>
 <text x="382.0" y="323.0" text-anchor="end">non-mandatory tour frequency</text>
 <rect x="390.0" y="312" width="11.4" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <rect x="402.4" y="312" width="5.7" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
 <text x="415.1" y="323.0" text-anchor="start">6 (2 over 2)</text>
 <text x="382.0" y="347.0" text-anchor="end">non-mandatory tour scheduling</text>
-<rect x="390.0" y="336" width="40.0" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<rect x="431.0" y="336" width="11.4" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
-<text x="449.4" y="347.0" text-anchor="start">18 (4 over 2)</text>
+<rect x="390.0" y="336" width="48.6" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="439.6" y="336" width="2.9" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="449.4" y="347.0" text-anchor="start">18 (1 over 2)</text>
 <text x="382.0" y="371.0" text-anchor="end">tour mode choice</text>
 <rect x="390.0" y="360" width="97.1" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<rect x="488.1" y="360" width="2.9" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
-<rect x="492.0" y="360" width="2.9" height="14" fill="var(--cg-focus, #6d28e8)"/>
-<text x="501.9" y="371.0" text-anchor="start">36 (2 over 2)</text>
+<rect x="488.1" y="360" width="5.7" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="500.9" y="371.0" text-anchor="start">36 (2 over 2)</text>
 <text x="382.0" y="395.0" text-anchor="end">at-work subtours</text>
 <rect x="390.0" y="384" width="54.3" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <rect x="445.3" y="384" width="2.9" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
 <text x="455.1" y="395.0" text-anchor="start">20 (1 over 2)</text>
 <text x="382.0" y="419.0" text-anchor="end">stop frequency</text>
-<rect x="390.0" y="408" width="162.9" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<rect x="553.9" y="408" width="17.1" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
-<rect x="572.0" y="408" width="2.9" height="14" fill="var(--cg-focus, #6d28e8)"/>
-<text x="581.9" y="419.0" text-anchor="start">64 (7 over 2)</text>
+<rect x="390.0" y="408" width="177.1" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="568.1" y="408" width="5.7" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="580.9" y="419.0" text-anchor="start">64 (2 over 2)</text>
 <text x="382.0" y="443.0" text-anchor="end">trip purpose, destination, scheduling</text>
-<rect x="390.0" y="432" width="211.4" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<rect x="602.4" y="432" width="5.7" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
-<rect x="609.1" y="432" width="2.9" height="14" fill="var(--cg-focus, #6d28e8)"/>
-<text x="619.0" y="443.0" text-anchor="start">77 (3 over 2)</text>
+<rect x="390.0" y="432" width="200.0" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="591.0" y="432" width="20.0" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="618.0" y="443.0" text-anchor="start">77 (7 over 2)</text>
 <text x="382.0" y="467.0" text-anchor="end">trip mode choice</text>
-<rect x="390.0" y="456" width="22.9" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<rect x="413.9" y="456" width="5.7" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<rect x="390.0" y="456" width="20.0" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="411.0" y="456" width="8.6" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
 <rect x="420.6" y="456" width="8.6" height="14" fill="var(--cg-focus, #6d28e8)"/>
-<text x="436.1" y="467.0" text-anchor="start">13 (5 over 2)</text>
+<text x="436.1" y="467.0" text-anchor="start">13 (6 over 2)</text>
 </svg>
 </div>
-<p>41 summaries are over 2 standard errors apart and 7 over 3, where chance alone would
-give about 18 and 1. So there is more difference than noise explains, though every
-remaining gap over 3 is small in absolute terms:</p>
+<p>35 summaries are over 2 standard errors apart and 5 over 3, where chance alone would
+give about 18 and 1. The five over 3, and where each comes from:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>over 3 standard errors</p></th>
 <th class="head"><p>ActivitySim</p></th>
 <th class="head"><p>choicegraph</p></th>
+<th class="head"><p>Why</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>grade school students at school in zone 9</p></td>
-<td><p>0.174</p></td>
-<td><p>0.178</p></td>
-</tr>
-<tr class="row-odd"><td><p>non-mandatory tours by shared ride 3+, no toll</p></td>
-<td><p>0.048</p></td>
-<td><p>0.051</p></td>
-</tr>
-<tr class="row-even"><td><p>non-mandatory tours with no stops</p></td>
-<td><p>0.787</p></td>
-<td><p>0.793</p></td>
-</tr>
-<tr class="row-odd"><td><p>eating out stops on school tours</p></td>
-<td><p>0.081</p></td>
-<td><p>0.096</p></td>
-</tr>
-<tr class="row-even"><td><p>trips by shared ride 3+</p></td>
-<td><p>0.0045</p></td>
-<td><p>0.0048</p></td>
-</tr>
-<tr class="row-odd"><td><p>trips by TNC alone</p></td>
-<td><p>0.0128</p></td>
-<td><p>0.0135</p></td>
-</tr>
 <tr class="row-even"><td><p>trips by walking</p></td>
 <td><p>0.660</p></td>
-<td><p>0.658</p></td>
+<td><p>0.657</p></td>
+<td><p>ActivitySim copies escort trip modes the wrong way (the second cause above)</p></td>
+</tr>
+<tr class="row-odd"><td><p>trips by shared ride 3+</p></td>
+<td><p>0.0045</p></td>
+<td><p>0.0049</p></td>
+<td><p>the same</p></td>
+</tr>
+<tr class="row-even"><td><p>trips by TNC alone</p></td>
+<td><p>0.0129</p></td>
+<td><p>0.0136</p></td>
+<td><p>the same</p></td>
+</tr>
+<tr class="row-odd"><td><p>grade school students at school in zone 2</p></td>
+<td><p>0.0055</p></td>
+<td><p>0.0040</p></td>
+<td><p>chance</p></td>
+</tr>
+<tr class="row-even"><td><p>grade school students at school in zone 7</p></td>
+<td><p>0.071</p></td>
+<td><p>0.073</p></td>
+<td><p>chance</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The one large gap found earlier, mean distance to school for high school students
-(0.962 miles against ActivitySim's 0.934), came from how many zones each student's
-sample drew. With that matched, the 40-seed runs gave 0.942 against 0.934, and 240
-seeds of school location gave 0.9385 against 0.9386, so what was left was chance.</p>
+<ul class="simple">
+<li><p><strong>Trip modes.</strong> Leave out the half tours that take children to or from school, and no trip mode is more than
+2 standard errors apart: walking is 0.655 on both sides.</p></li>
+<li><p><strong>School zones.</strong> 200 more seeds of school location on each side close both gaps: of 820 pupils, 3.77 in ActivitySim and
+3.75 here go to zone 2, and 59.2 and 59.6 to zone 7. The mean distance to high school is 0.939 miles on both sides.</p></li>
+</ul>
 <p>Two output steps were checked a different way, by applying ActivitySim's own
 expressions to the trips of one choicegraph run: the 24 <code class="docutils literal notranslate"><span class="pre">summarize</span></code> outputs agree to
 within 6e-7, and all 115 trip matrices agree exactly.</p>
-<p>The 40-seed comparison was last run at commit <code class="docutils literal notranslate"><span class="pre">ff0beb2</span></code>. The numbers are in
+<p>The 40 seeds were last run at commit <code class="docutils literal notranslate"><span class="pre">fd82262</span></code>, on 28 December 2026. The numbers are in
 <a class="reference external" href="https://github.com/asiripanich/choicegraph/blob/main/benchmarks/activitysim/results/mtc_full_parity.json"><code class="docutils literal notranslate"><span class="pre">mtc_full_parity.json</span></code></a>,
 and the
 <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/choicegraph/extensions/activitysim/projects/mtc">starter project's README</a>

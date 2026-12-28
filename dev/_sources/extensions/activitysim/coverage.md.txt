@@ -1,7 +1,7 @@
 # Coverage of ActivitySim 1.6.0
 
 Every step ActivitySim 1.6.0 registers, and where it is here. "40 seeds" means that the step is in the comparison
-of 40 runs a side of the starter MTC project with ActivitySim, on every model: 336 of 377 summaries are within two
+of 40 runs a side of the starter MTC project with ActivitySim, on every model: 342 of 377 summaries are within two
 standard errors, and [Performance](../../parity.md) lists those that are not (the raw
 results are in `benchmarks/activitysim/results/mtc_full_parity.json`).
 
