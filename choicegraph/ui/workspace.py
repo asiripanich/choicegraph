@@ -1331,15 +1331,16 @@ class Workspace:
         """The project's saved runs (as `choicegraph list` lists them), its scenarios, what the Run form can tick (things) and what a run
         has where that is empty (holds), whether runs may go side by side, and what the app was asked to run."""
         from ..core.saved import runs as saved, seeds
-        from . import calibration, commands
+        from . import calibration, carry, commands
 
         loaded = self.state().loaded
         folders = [layer.folder for layer in loaded.decl.chain] if loaded else [self.root]
         scenarios = sorted({p.stem for f in folders for p in Path(f).glob("scenarios/*.yaml")})
         rows = []
         for r in saved.list_runs(self.root):
-            row = _run_row(r["name"], r["meta"], r["bytes"])
-            rows.append({**row, "calibration": calibration.met(saved.run_folder(self.root, r["name"]))})
+            row, folder = _run_row(r["name"], r["meta"], r["bytes"]), saved.run_folder(self.root, r["name"])
+            keeps = row["times"] and carry.places(folder, r["meta"])
+            rows.append({**row, "calibration": calibration.met(folder), "places": keeps})
             if "seeds" in r["meta"]:  # run --seeds: the row of the whole, then one for each seed's own run
                 metas = seeds.run_metas(saved.run_folder(self.root, r["name"]))
                 rows += [_run_row(f"{r['name']}/{seeds.PREFIX}{k}", meta, None) for k, meta in metas.items()]

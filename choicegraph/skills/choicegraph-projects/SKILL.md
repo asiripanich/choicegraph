@@ -246,7 +246,7 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
 to see or change things: a model as a table, constants and the project's settings, the run order and a loop's limits, starting and watching a run or a
 calibration, and saved runs side by side. Its Explain tab shows one household's day on a map with the reasons for each choice:
 offer it when the user asks whether a run's days make sense. Its Results tab shows how many could take each option beside how many
-did: offer it when a share looks wrong. It works on the project's own files, so their edits and yours meet. You don't need it for
+did: offer it when a share looks wrong. After an edit, its Run tab runs only what changed, from a run that kept checkpoints. It works on the project's own files, so their edits and yours meet. You don't need it for
 your own work, as `lint`, `spec show`, `compare` and `explain` say the same. An estimation is started from the command line.
 
 The command serves until it is stopped, so run it in the background, with `--no-open` if the user's browser is not on

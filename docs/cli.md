@@ -589,6 +589,8 @@ first stale step. It does nothing when no step is stale, and stops when no check
 something changed that a step of the checkpoint ran with, and when only a new run can take in what `entities.yaml` declares
 now ([a new column of the inputs, another `draw:`](models/call.md#carrying-on-from-a-checkpoint)).
 
+The browser app does the same with [**Only what changed**](ui-run.md#run-only-what-changed) on its Run tab.
+
 ### The project's own options
 
 `--option name=value` sets a name under `options:` in project.yaml, one in braces in its `inputs:`, or an argument of its `data:`

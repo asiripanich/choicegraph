@@ -22,9 +22,11 @@ export function read(run, order) {
   const ran = new Map(order.steps.map((s) => [s.id, []]));
   for (const s of mine) if (ran.has(idOf(s))) ran.get(idOf(s)).push(s);
   const ended = new Map((run.progress.passes || []).filter((p) => p.part === part).map((p) => [`${p.loop}|${p.iteration}`, p]));
+  const from = run.carried_on, at = from ? order.steps.findIndex((s) => s.id === from.after) : -1;  // the steps that it took from another run
+  const kept = new Set(order.steps.slice(0, at + 1).map((s) => s.id).filter((id) => !ran.get(id).length));
   const loops = order.loops.map((l) => ({ ...l, passes: Math.max(0, ...mine.filter((s) => s.loop === l.name).map((s) => s.iteration || 0)) })).filter((l) => l.passes);
   const status = run.running ? "running" : run.status || "stopped";
-  return { run, part, ran, ended, loops, status, goes: run.running, broke: !run.running && status !== "finished" && status !== "checkpoint", began: mine.length > 0 };
+  return { run, part, ran, kept, ended, loops, status, goes: run.running, broke: !run.running && status !== "finished" && status !== "checkpoint", began: mine.length > 0 };
 }
 
 export const sum = (cells) => cells.reduce((t, s) => t + s.seconds, 0);
@@ -46,6 +48,10 @@ export function rowsOf(it, steps, view, rows, most) {
       }
       if (view === "all" || loop && loop !== last.loop) seconds = sum(cells);
       else if (s) seconds = s.seconds;
+    }
+    if (it.kept.has(id)) {
+      out.set(id, { is: "never", title: `Taken from ${it.run.carried_on.run}` });
+      continue;
     }
     if (!s) {
       out.set(id, { is: it.goes ? "wait" : it.broke ? "never" : "", title: it.goes ? "It has not run yet" : it.part ? "The last pass had no need to run it" : "It did not run" });
@@ -86,7 +92,7 @@ export function StepTimes({ it, step, view }) {
   const held = (s) => s.held_gb == null ? "" : `${s.held_gb.toFixed(1)} GB`;
   const shown = cells.find((s) => view === `${s.loop}|${s.iteration}`) || cells[cells.length - 1];
   return html`<section class="r-times" aria-label="Its times"><h4>In ${it.run.shown || it.run.name}</h4>
-    ${!cells.length ? html`<p>It ${it.goes ? "has not run yet" : "did not run"}.</p>` : html`<table><thead><tr><th></th><th>time</th><th></th><th>rows</th><th title="The most memory that a process held as the step ended">memory</th></tr></thead><tbody>
+    ${!cells.length ? html`<p>It ${it.kept.has(step) ? `was taken from ${it.run.carried_on.run}` : it.goes ? "has not run yet" : "did not run"}.</p>` : html`<table><thead><tr><th></th><th>time</th><th></th><th>rows</th><th title="The most memory that a process held as the step ended">memory</th></tr></thead><tbody>
       ${cells.map((s) => html`<tr class=${`r-${s.status}`}><td>${s.iteration ? `Pass ${s.iteration}` : "Once"}</td><td class="r">${s.status === "failed" || s.status === "stopped" ? s.status : secs(s.seconds)}</td>
         <td class="r-bar"><i style=${{ width: `${100 * s.seconds / top}%` }}></i></td><td class="r">${s.rows ? s.rows.toLocaleString("en") : ""}</td><td class="r">${held(s)}</td></tr>`)}
       ${cells.length > 1 ? html`<tr class="r-sum"><td>All</td><td class="r">${secs(sum(cells))}</td><td></td><td></td><td></td></tr>` : null}</tbody></table>`}
@@ -114,4 +120,4 @@ export const Why = ({ message }) => html`<div class="fit bad" role="alert"><b>${
 
 export const nowIn = (it) => [...it.ran].filter(([, cells]) => cells.some((s) => s.status === "running")).map(([id]) => id);
 export const failedIn = (it) => ([...it.ran].find(([, cells]) => cells.some((s) => s.status === "failed")) || [null])[0];
-export const never = (it) => plural([...it.ran.values()].filter((cells) => !cells.length).length, "step");
+export const never = (it) => plural([...it.ran].filter(([id, cells]) => !cells.length && !it.kept.has(id)).length, "step");

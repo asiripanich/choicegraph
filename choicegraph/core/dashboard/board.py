@@ -531,16 +531,19 @@ class Board:
         rates = {t: r for t, r in (meta.get("sample_rates") or {}).items() if r != 1}
         whole = ", ".join(f"{100 * r:.3g}% of {t}" for t, r in rates.items()) or "all households"
         luck, reached = f"seed {meta.get('seed')}", all(r.meta.get("saved_run", True) for r in run.each.values())
+        scenarios: list[str] = []
         if run.kind == SEEDS:
             luck = f"{len(run.each)} seeds"
         if run.kind == STUDY:
             study = study_runs.read(run.folder)
             luck, reached = _several(_draws(study), "draw"), False
             meta = {**meta, "scenario": None, "ended": study.get("ended")}
+            scenarios = [s for s, draws in study_runs.by_draw(study).items() if s != study_runs.BASE and 0 in draws]
         return {
             "name": run.name,
             "kind": run.kind,
             "scenario": meta.get("scenario"),
+            "scenarios": scenarios,  # of a study: those that have a column each, beside that of its project as it is
             "ended": meta.get("ended"),
             "about": f"{whole}, {luck}",
             "network": run.kind != STUDY and network.has(run.first),  # whether it put its trips on roads or lines
