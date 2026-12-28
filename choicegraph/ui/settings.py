@@ -650,10 +650,19 @@ def _sample(_ws: "Workspace", path: Path) -> None:
 
 
 def _calibration(ws: "Workspace", path: Path) -> None:
-    """Read a calibration with its targets, as the page that sets it up does."""
-    from .calibration_edit import _reads
+    from .calibration_edit import KIND
 
-    if (why := _reads(ws, ws._loaded(), path.parent.name)) is not None:
+    _reads(KIND.reads(ws, ws._loaded(), path.parent.name))
+
+
+def _estimation(ws: "Workspace", path: Path) -> None:
+    from .estimation_edit import KIND
+
+    _reads(KIND.reads(ws, ws._loaded(), path.parent.name))
+
+
+def _reads(why: str | None) -> None:
+    if why is not None:
         raise SpecError(why)
 
 
@@ -663,6 +672,7 @@ READERS: dict[str, Callable[["Workspace", Path], None]] = {
     "project": _sample,
     "local": _sample,
     "calibration": _calibration,
+    "estimation": _estimation,
 }
 
 

@@ -432,6 +432,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "fit-a-model-to-a-survey",
+        "Fit a model to a survey in the browser",
+        "1:15",
+        "ui-estimate",
+        "Pick a survey and a model, fit its numbers, see how sure each one is, and accept them.",
+        "Recorded with the development version, December 2026, with a made-up city and survey",
+        commit="COMMIT_A",
+        group="videos-app",
+    ),
+    Video(
         "app-calibrate",
         "Calibrate in the browser",
         "1:08",

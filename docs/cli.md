@@ -335,7 +335,7 @@ exit code covers, how to find the cause of a difference, and what it does not co
 ## estimate
 
 Experimental. Fits the coefficients that `estimations/NAME/estimation.yaml` names to what a survey's people chose.
-[Estimation](estimation.md) is the guide.
+[Estimation](estimation.md) is the guide, and [the browser app](ui-estimate.md) does the same with buttons.
 
 ```console
 $ choicegraph lint my_project --estimation modes      # check it, with no data loaded

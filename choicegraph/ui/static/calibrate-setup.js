@@ -19,11 +19,11 @@ const OPTIONS = {
   spsa: [["iterations", "Steps in a pass", 100], ["warm_up", "Tries that set the first step", 5], ["first_step", "How far the first steps move a number", 0.1], ["per_parameter", "Move a number that does little further (true)", "false"],
     ["c", "Size of the nudge", 0.1], ["a", "Step gain", "worked out"], ["A", "Stability", "a tenth of the steps"], ["alpha", "How fast the steps shrink", 0.602], ["gamma", "How fast the nudge shrinks", 0.101], ["seed", "Random seed", 0]],
 };
-const numeric = (text) => text.trim() === "" ? null : text.trim() === "true" ? true : text.trim() === "false" ? false : Number.isNaN(Number(text)) ? text.trim() : Number(text);
+export const numeric = (text) => text.trim() === "" ? null : text.trim() === "true" ? true : text.trim() === "false" ? false : Number.isNaN(Number(text)) ? text.trim() : Number(text);
 const ask = (route, query) => api(`calibration/${route}?${new URLSearchParams(Object.entries(query).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]))}`);
 
 // The last answer to a question, and why it was refused. It is asked again when `key` changes; null: not asked
-function useAsked(key, question) {
+export function useAsked(key, question) {
   const [got, setGot] = useState({ said: null, error: null, key: null });
   useEffect(() => {
     if (key === null) return;

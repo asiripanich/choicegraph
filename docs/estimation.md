@@ -19,7 +19,8 @@ The model you fit is the one you run: its own spec, skims and engine compute wha
 `choicegraph import activitysim` already says which coefficients to fit. Both tools fitted ActivitySim's own example survey:
 [how close they are](#beside-activitysims-own-tool).
 
-You make a small project of the survey and one file, `estimations/NAME/estimation.yaml`. Then four commands:
+You make a small project of the survey. Then set the estimation up [in the browser app](ui-estimate.md), or write one file,
+`estimations/NAME/estimation.yaml`, and use four commands:
 
 ```console
 $ choicegraph lint my_project --estimation modes          # check it
@@ -95,7 +96,7 @@ work out its [targets](calibration-targets.md#targets-from-a-survey) from the sa
 
 ### 2. Name the models
 
-In your project:
+[The app writes this file for you](ui-estimate.md). By hand, in your project:
 
 ```yaml
 # my_project/estimations/modes/estimation.yaml
@@ -366,6 +367,7 @@ entities:
 | `report.md` | | the fit, to read |
 | `estimates.csv` | number | the value before and after, its standard error, or why it is held. For one number of several cells, `before` is their mean; `before_lowest` and `before_highest` say how far they differ |
 | `cells.csv` | cell of a coefficients file | the value before and after |
+| `shares.csv` | alternative of a model | how many chose it, and its share as observed, by the present values and by the fitted ones |
 | `covariance.csv` | number with a standard error | how it goes with the others of its fit, for a [study](studies.md#coefficients-that-you-estimated) |
 | `fit.json` | | log-likelihoods, steps, whether each fit settled, and what the models were, for `--accept` |
 | `<model>/` | | the bundle it was fitted to |
