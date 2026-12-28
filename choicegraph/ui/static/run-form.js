@@ -5,7 +5,8 @@ import { html, useEffect, useState } from "./vendor/preact-htm.js";
 import { api, first, plural } from "./common.js";
 import { CalibrateForm } from "./calibrate.js";
 import { EstimateForm } from "./estimate.js";
-import { Problems, ToGet } from "./problems.js";
+import { Got, ToGet, useGetting } from "./getting.js";
+import { Problems } from "./problems.js";
 import { OnlyChanged, StartAt, withPlaces } from "./run-from.js";
 import { StudyDraws } from "./study-run.js";
 
@@ -53,11 +54,13 @@ export function useStart(ask, sure, off, start) {
 // that is shown, when there is one
 export function RunForm({ data, form, what, setForm, plan, flows, chosen, reads, open, here, send, calibrates, calibrate, setUp, estimates, estimate, toStudy, close }) {
   const problems = plan && !plan.error ? plan.problems : [], lacks = plan && !plan.error ? plan.to_get : [];
+  const getting = useGetting(reads), stopped = blocked(plan) || getting.goes;
   const before = html`
     ${plan && plan.error ? html`<div class="fit bad">The project does not read, so a run would not start: ${plan.error}</div>` : null}
     ${problems.length ? html`<div class="fit bad">Lint found ${plural(problems.length, "problem")}${flows.length > 1 ? ` in flow ${chosen}` : ""}, so a run would stop before it starts.
       <${Problems} problems=${problems} open=${open} here=${here} /></div>` : null}
-    ${lacks.length ? html`<${ToGet} items=${lacks} />` : null}`;
+    <${Got} getting=${getting} />
+    ${lacks.length ? html`<${ToGet} items=${lacks} getting=${getting} />` : null}`;
   const places = withPlaces(data.runs), from = places.some((r) => r.name === form.from) ? form.from : "";
   const saved = `${reads} ${data.runs.map((r) => `${r.name} ${r.status} ${r.started}`)}`;
   const tab = (on, go, label) => html`<button class="sht" aria-current=${on ? "true" : "false"} onClick=${() => { if (!on) go(); }}>${label}</button>`;
@@ -66,10 +69,10 @@ export function RunForm({ data, form, what, setForm, plan, flows, chosen, reads,
     ${estimates ? html`<${EstimateForm} signature=${reads} show=${estimate} />` : before}
     ${estimates ? null : !calibrates ? html`
       ${data.several && data.runs.some((r) => r.times) ? html`<${StartAt} runs=${places} from=${from} pick=${(name) => setForm({ ...form, from: name, name: "" })} keep=${() => setForm({ ...form, checkpoint: "all", more: true })} kept=${form.checkpoint === "all" || data.holds.checkpoint} />` : null}
-      ${from ? html`<${OnlyChanged} ...${{ runs: places, what, form, setForm, holds: data.holds, reads: saved, send, stopped: blocked(plan) }} />` :
-        html`<${Runs} ...${{ data, form, setForm, flows, chosen, reads: saved, send, toStudy, stopped: blocked(plan) }} />`}` :
+      ${from ? html`<${OnlyChanged} ...${{ runs: places, what, form, setForm, holds: data.holds, reads: saved, send, stopped }} />` :
+        html`<${Runs} ...${{ data, form, setForm, flows, chosen, reads: saved, send, toStudy, stopped }} />`}` :
       calibrates.list ? html`<${CalibrateForm} list=${calibrates.list} name=${calibrates.name} pick=${calibrate} what=${calibrates.what} form=${form} setForm=${setForm} runs=${data.runs}
-        send=${send} lint=${blocked(plan)} open=${open} here=${here} setUp=${setUp} />` : html`<p>Reading…</p>`}`;
+        send=${send} lint=${stopped} open=${open} here=${here} setUp=${setUp} />` : html`<p>Reading…</p>`}`;
 }
 
 const BOXES = ["sample", "seed", "seeds", "memory", "workers", "at_once", "cores", "checkpoint"];

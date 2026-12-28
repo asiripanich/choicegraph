@@ -1,6 +1,7 @@
 """A command that the app starts in a child process, as from a shell, and that is no run: its page shows what it prints until
-it has ended. One at a time of each, and none beside a run that the app started. `choicegraph estimate` (estimating.py) and
-`choicegraph compare activitysim` (against.py) go this way; runs go through runner.py.
+it has ended. One at a time of each, and none beside a run that the app started. `choicegraph estimate` (estimating.py),
+`choicegraph compare activitysim` (against.py) and the project's own commands that bring files (getting.py) go this way; runs
+go through runner.py.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ class Child:
         self.started = 0.0
         self.ended: float | None = None
         self.told_to_stop = False
+        self.shell = False  # whether a shell runs it
         self._lock = threading.Lock()
 
     def running(self) -> bool:
@@ -42,8 +44,9 @@ class Child:
         """Whether one that ended with this exit code did its work."""
         return code == 0
 
-    def begin(self, name: str, args: Sequence[str], command: str) -> dict:
-        """Start `choicegraph *args`, once nothing else goes."""
+    def begin(self, name: str, args: Sequence[str] | str, command: str) -> dict:
+        """Start `choicegraph *args`, or a text as a shell takes it, once nothing else goes."""
+        shell = isinstance(args, str)
         with self._lock:
             refuse_beside(self.beside)
             if self.runner.running():
@@ -52,7 +55,8 @@ class Child:
             self.output = Path(out.name)
             with out:  # a file, not a pipe: it goes on writing when the app stops
                 self.proc = subprocess.Popen(
-                    [sys.executable, "-P", "-m", "choicegraph", *args],
+                    args if shell else [sys.executable, "-P", "-m", "choicegraph", *args],
+                    shell=shell,
                     cwd=self.root,
                     stdout=out,
                     stderr=subprocess.STDOUT,
@@ -61,7 +65,7 @@ class Child:
                     **interrupt.apart(),
                 )
             self.name, self.command = name, command
-            self.started, self.ended, self.told_to_stop = time.time(), None, False
+            self.started, self.ended, self.told_to_stop, self.shell = time.time(), None, False, shell
         return self.status()
 
     def stop(self) -> dict:
@@ -71,7 +75,7 @@ class Child:
             raise SpecError(f"no {self.what.removeprefix('the ')} is going")
         self.told_to_stop = True
         try:
-            interrupt.stop(proc.pid)
+            interrupt.stop(proc.pid, at_once=self.shell and sys.platform == "win32")  # a shell there does not listen
         except OSError:  # it is over, or so new that it does not listen yet
             proc.terminate()
 

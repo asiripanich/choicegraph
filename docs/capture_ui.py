@@ -548,7 +548,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         kept = (project / "inputs").rename(folder / "kept")
         camera.serve(project)
         camera.go("run", height=700)
-        page.get_by_text("Before a run").wait_for()
+        page.get_by_role("button", name="Get it").wait_for()
         camera.shoot("ui-to-get")
         kept.rename(project / "inputs")
         models(camera)

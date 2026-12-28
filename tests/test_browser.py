@@ -1516,6 +1516,37 @@ def test_a_file_that_is_not_there_is_said_before_a_run_until_it_comes(lacking, p
     start.click(trial=True)  # which waits until it can be pressed: what would run is asked again first
 
 
+def test_get_it_runs_the_command_after_one_more_question(lacking, page, tmp_path):
+    (tmp_path / "get.py").write_text(
+        "import pathlib, sys\nto = pathlib.Path(sys.argv[1])\nto.mkdir(exist_ok=True)\n"
+        "whole = pathlib.Path(__file__).with_name('ready').exists()\n"
+        "(to / 'zones.csv').write_bytes(b'zone_id,area\\n1,2.5\\n' if whole else b'zone')\n"
+        "sys.exit(None if whole else 'the site is down')\n",
+        encoding="utf-8",
+    )
+    project = tmp_path / "project.yaml"
+    said = project.read_text(encoding="utf-8")
+    project.write_text(said.replace("get-zones --all", "'{python} {here}/get.py {inputs}'"), encoding="utf-8")
+    go(page, lacking, "project/data")
+    get = page.get_by_role("button", name="Get it")
+    get.click()
+    page.get_by_role("group", name="Run this command?").get_by_text("from project.yaml").wait_for()
+    page.get_by_role("button", name="Cancel").click()
+    get.click()
+    page.get_by_role("button", name="Run it").click()
+    wrong = page.get_by_role("alert").filter(has_text="The command could not get the zones.")
+    wrong.get_by_text("the site is down").wait_for()
+    wrong.get_by_text("It left inputs/zones.csv, which may not be whole.").wait_for()
+    wrong.get_by_role("button", name="Remove it").click()
+    (tmp_path / "ready").touch()
+    go(page, lacking, "run")
+    get.click()
+    page.get_by_role("button", name="Run it").click()
+    page.get_by_role("status").filter(has_text="Got the zones: 19 bytes in").wait_for()
+    page.get_by_role("status").filter(has_text="Before a run").wait_for(state="detached")
+    page.get_by_role("button", name="Start the run").click(trial=True)
+
+
 def test_two_runs_are_compared_for_everyone_and_for_a_part(app, page, city):
     go(page, app, "results?base=base&runs=short_walks")
     page.get_by_role("heading", name="short_walks beside base").wait_for()

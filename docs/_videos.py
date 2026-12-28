@@ -545,6 +545,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "get-the-data",
+        "Get the data",
+        "0:44",
+        "ui-run",
+        "Get it downloads the files that a new project needs, after one more question, and says when they are there.",
+        commit="010bbf6372eff8f725490fecbc34ca7dd98b2eb8",
+        section="#when-the-button-is-grey",
+        group="videos-app",
+    ),
+    Video(
         "start-without-a-terminal",
         "Start without a terminal",
         "0:51",
