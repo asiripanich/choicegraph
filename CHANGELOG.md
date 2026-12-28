@@ -13,6 +13,7 @@ can change between releases, and no compatibility shims are kept.
   then.
 - **The day of a household in the browser app draws a car once when one person hands it to another within the hour.** The minutes of a trip are the page's own, and they could put the car in two places.
 - **The browser app offers every setting inside `pnr:`** of a tour mode choice step, each with what holds without it. It showed only those that the step already gave.
+- **A package can take `atwork_subtour_mode_choice` without `tour_mode_choice`**, whose spec it shares, when that file has `with:` too. It did not load, as nothing read those settings.
 - **`Kind.fills` of an extension's kind** names the columns that its `on_survey` works out from what everybody took, and `on_survey` is given the columns that hold it, as a third argument
   ([A kind](docs/develop/extensions.md#a-kind-kinds)).
 - **How much each change of a scenario did.** When a scenario changes several things at once, `choicegraph compare NAME --parts` and **What did what** on the Results tab of the browser app
