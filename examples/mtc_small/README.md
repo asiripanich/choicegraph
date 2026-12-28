@@ -52,6 +52,8 @@ one changes ([the walkthrough](../../docs/mtc-loop.md#6-see-the-loop-settle) sho
 The shapefile in `inputs/` is Travel Model One's, with all 1,454 zones of the Bay Area, of which these 25 are the first, and `map:` in the starter's
 `project.yaml` names it. No run reads the file, so runs that you already have show the map too.
 
+The script that builds the roads also writes `nodes.parquet`, the places of their nodes, for [the map of the roads and the transit lines](../../docs/ui-roads.md).
+
 ## The traffic is scaled by 120
 
 The 5,000 households are a sample of the 25 zones' households; their roads also carry the

@@ -108,7 +108,7 @@ def make_project(
             "transit_segments": {"file": str(links.parent / "transit_segments.parquet")},
             "walk_links": {"file": str(links.parent / "walk_links.parquet")},
         },
-        "map": {"zones": str(data / f"{ZONES}.shp")},
+        "map": {"zones": str(data / f"{ZONES}.shp"), "nodes": str(links.with_name("nodes.parquet"))},
         # what brings the 25-zone example's files, which this project does not read: this script makes its own
         "fetch": dict.fromkeys(yaml.safe_load((loop / "project.yaml").read_text(encoding="utf-8"))["fetch"])
         | {"the example's data": None, "the shapes of the zones": None},
@@ -252,11 +252,8 @@ def main() -> None:
 
     files = region.fetch(cache, region.SOURCE, region.SHA256)
     links = work / "links.parquet"
-    trucks = {"cost_LRG_AM", "closed_LRG_AM"}  # columns that a file built by an earlier version lacks
-    if not links.exists() or not trucks <= set(pl.read_parquet_schema(links)):
-        raw = network.fetch(cache, network.SOURCE, network.SHA256)
-        work.mkdir(parents=True, exist_ok=True)
-        network.links_table(network.read_dbf(raw["freeflow_links.dbf"])).write_parquet(links)
+    if not links.exists() or not links.with_name("nodes.parquet").exists():  # an earlier version made no nodes
+        network.write(network.fetch(cache, network.SOURCE, network.SHA256), links)
     if not (work / "transit_segments.parquet").exists() or not (work / "walk_links.parquet").exists():
         transit.build(cache, work)
     everyone = region.count_households(files)

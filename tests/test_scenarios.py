@@ -414,6 +414,9 @@ def test_several_scenarios_run_each_in_a_process(loop, capsys, monkeypatch):
     ran.clear()
     assert main(["run", str(loop), "--scenario=dear,nope"]) == 2  # a misspelt name stops them all
     assert "has no scenarios/nope.yaml" in capsys.readouterr().err and ran == []
+    many = ",".join(f"policy_{i}" for i in range(60))  # longer than the name of a file may be
+    assert main(["run", str(loop), "--scenario", many]) == 2
+    assert "has no scenarios/policy_0.yaml" in capsys.readouterr().err and ran == []
     assert main(["run", str(loop), "--scenario", "dear,cheap", "--name", "x"]) == 2
     assert "--name cannot go with several scenarios" in capsys.readouterr().err
     assert main(["run", str(loop), "--scenario", "dear,dear"]) == 2 and ran == []
