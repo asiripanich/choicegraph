@@ -312,6 +312,7 @@
 <li class="toctree-l1"><a class="reference internal" href="what-did-what.html">What did what?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="how-sure.html">How sure is a forecast?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: uncertain numbers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="who-gains.html">Who gains, in dollars and minutes</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul>
@@ -801,7 +802,7 @@ any of the runs skipped are left out of all of them. A run that can't stand besi
 command then ends with 1.</p>
 <p>For one scenario, <code class="docutils literal notranslate"><span class="pre">--parts</span></code> says <a class="reference internal" href="what-did-what.html"><span class="std std-doc">which of its changes did what</span></a>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">--segment</span> <span class="pre">low_income</span></code> compares the runs for a <a class="reference internal" href="segments.html"><span class="std std-doc">part of the population</span></a>. The
-<a class="reference internal" href="ui-results.html#compare"><span class="std std-ref">Results screen</span></a> of the browser app draws the same numbers.</p>
+<a class="reference internal" href="ui-results.html#compare"><span class="std std-ref">Results screen</span></a> draws the same numbers. <code class="docutils literal notranslate"><span class="pre">--benefits</span></code> says <a class="reference internal" href="who-gains.html"><span class="std std-doc">who gains</span></a>, in dollars and minutes.</p>
 </section>
 </section>
 <section id="is-the-change-real-or-chance">
@@ -868,8 +869,8 @@ budget stays spare. Runs at once share the skims in memory. <code class="docutil
 turn. Each run divides its households <a class="reference internal" href="workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">for its share of the cores</span></a>. A run given <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> or <code class="docutils literal notranslate"><span class="pre">--workers</span></code> has the machine to itself. Four seeds of a 200-household city took 19 seconds at once on
 4 cores, and 53 seconds in turn.</p>
 <p>Runs that go one after another each draw their <a class="reference internal" href="cli.html#run"><span class="std std-ref">screen</span></a>; of runs at the same time you see a line when each starts and
-ends, and the rest is in each run's <code class="docutils literal notranslate"><span class="pre">run.log</span></code>. A run that fails is reported and the others still run. A misspelt scenario stops
-them all before any runs.</p>
+ends, and the rest is in each run's <code class="docutils literal notranslate"><span class="pre">run.log</span></code>. A run that fails is reported and the others still run. A misspelt name stops
+all of them.</p>
 <section id="starting-from-the-base-run">
 <span id="starting-from-another-run"></span><h3>Starting from another run<a class="headerlink" href="#starting-from-the-base-run" title="Link to this heading">¶</a></h3>
 <p>A scenario's run starts from what an earlier run found: that of the scenario it <a class="reference internal" href="future-years.html"><span class="std std-doc">starts from</span></a>, else <code class="docutils literal notranslate"><span class="pre">runs/base</span></code>. The earlier run must have

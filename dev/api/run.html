@@ -312,6 +312,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../what-did-what.html">What did what?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../how-sure.html">How sure is a forecast?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies: uncertain numbers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../who-gains.html">Who gains, in dollars and minutes</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul class="current">
@@ -627,7 +628,7 @@ packages.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.core.project.Project.model">
-<span class="sig-name descname"><span class="pre">model</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sample</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shadow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'run'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/project.html#Project.model"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.project.Project.model" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">model</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sample</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shadow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'run'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">under</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/project.html#Project.model"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.project.Project.model" title="Link to this definition">¶</a></dt>
 <dd><p>Compute the utilities of one model on the tables as they stand, with nothing drawn, logged or changed
 (core.steps.call): <cite>cg.model(&quot;tour_mode&quot;).probabilities()</cite>. Stop a run before the model with
 run_until, so it sees what the model saw.</p>
@@ -637,12 +638,15 @@ sample is for a destination model: &quot;all&quot; (the default) every zone, com
 <p>shadow is for a step whose kind has shadow prices (activitysim.location): &quot;run&quot; (the
 default) computes utilities with the prices the run settled on, None without prices, or pass
 choicegraph.shadow.ShadowPrices of your own.</p>
+<p>under is another run of the project: this run's people, as they stand, with the skims, constants and coefficients
+that the other run had (core.steps.under).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>name</strong> (<em>str</em>)</p></li>
 <li><p><strong>sample</strong> (<em>int</em><em> | </em><em>str</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>shadow</strong> (<em>Any</em>)</p></li>
+<li><p><strong>under</strong> (<a class="reference internal" href="#choicegraph.core.project.Project" title="choicegraph.core.project.Project"><em>Project</em></a><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>

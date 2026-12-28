@@ -312,6 +312,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../what-did-what.html">What did what?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../how-sure.html">How sure is a forecast?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies: uncertain numbers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../who-gains.html">Who gains, in dollars and minutes</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul>
@@ -735,6 +736,17 @@ the sample model; the rest is a key as above. Both the logsum and the destinatio
 move, and the result is what a project on the edited CSVs gives.</p>
 </section>
 </section>
+<section id="the-same-people-under-another-run">
+<h2>The same people under another run<a class="headerlink" href="#the-same-people-under-another-run" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">under=</span></code> asks a saved run's people the question of another run: who they are and what they did is of the first run, and the skims, constants and
+coefficients are of the second.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">base</span><span class="p">,</span> <span class="n">tolls</span> <span class="o">=</span> <span class="n">choicegraph</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">"runs/base"</span><span class="p">),</span> <span class="n">choicegraph</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">"runs/tolls"</span><span class="p">)</span>
+<span class="n">before</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">model</span><span class="p">(</span><span class="s2">"trip_mode_choice"</span><span class="p">)</span><span class="o">.</span><span class="n">logsums</span><span class="p">()</span>
+<span class="n">after</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">model</span><span class="p">(</span><span class="s2">"trip_mode_choice"</span><span class="p">,</span> <span class="n">under</span><span class="o">=</span><span class="n">tolls</span><span class="p">)</span><span class="o">.</span><span class="n">logsums</span><span class="p">()</span>  <span class="c1"># the same trips, with the tolls</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">tolls</span> <span class="pre">--benefits</span></code> works out from such calls <a class="reference internal" href="../who-gains.html#how-it-is-worked-out"><span class="std std-ref">who gains</span></a>.</p>
+</section>
 <section id="which-specs-a-loaded-run-uses">
 <h2>Which specs a loaded run uses<a class="headerlink" href="#which-specs-a-loaded-run-uses" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">choicegraph.load(&quot;runs/base&quot;)</span></code> reads the models' specs and coefficients from the run's own <code class="docutils literal notranslate"><span class="pre">config/</span></code>, not from
@@ -1053,6 +1065,7 @@ the run's folder to put them in (not <code class="docutils literal notranslate">
 <li><a class="reference internal" href="#coefficients-of-the-models-it-reads">Coefficients of the models it reads</a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#the-same-people-under-another-run">The same people under another run</a></li>
 <li><a class="reference internal" href="#which-specs-a-loaded-run-uses">Which specs a loaded run uses</a></li>
 <li><a class="reference internal" href="#checking-a-run">Checking a run</a></li>
 <li><a class="reference internal" href="#saved-runs-and-checkpoints">Saved runs and checkpoints</a></li>

@@ -311,6 +311,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../what-did-what.html">What did what?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../how-sure.html">How sure is a forecast?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../studies.html">Studies: uncertain numbers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../who-gains.html">Who gains, in dollars and minutes</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul>
@@ -901,7 +902,9 @@
 
 <div class="viewcode-block" id="Project.model">
 <a class="viewcode-back" href="../../../api/run.html#choicegraph.Project.model">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">model</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sample</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">shadow</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="s2">"run"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"ModelCall"</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">model</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sample</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">shadow</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="s2">"run"</span><span class="p">,</span> <span class="n">under</span><span class="p">:</span> <span class="s2">"Project | None"</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"ModelCall"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Compute the utilities of one model on the tables as they stand, with nothing drawn, logged or changed</span>
 <span class="sd">        (core.steps.call): `cg.model("tour_mode").probabilities()`. Stop a run before the model with</span>
 <span class="sd">        run_until, so it sees what the model saw.</span>
@@ -912,10 +915,18 @@
 
 <span class="sd">        shadow is for a step whose kind has shadow prices (activitysim.location): "run" (the</span>
 <span class="sd">        default) computes utilities with the prices the run settled on, None without prices, or pass</span>
-<span class="sd">        choicegraph.shadow.ShadowPrices of your own."""</span>
+<span class="sd">        choicegraph.shadow.ShadowPrices of your own.</span>
+
+<span class="sd">        under is another run of the project: this run's people, as they stand, with the skims, constants and coefficients</span>
+<span class="sd">        that the other run had (core.steps.under)."""</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">.steps.call</span><span class="w"> </span><span class="kn">import</span> <span class="n">open_call</span>  <span class="c1"># here to avoid an import cycle</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_still_there</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">under</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">.steps.under</span><span class="w"> </span><span class="kn">import</span> <span class="n">call_under</span>
+
+            <span class="n">under</span><span class="o">.</span><span class="n">_still_there</span><span class="p">()</span>
+            <span class="k">return</span> <span class="n">call_under</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">under</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">sample</span><span class="p">,</span> <span class="n">shadow</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">open_call</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">sample</span><span class="p">,</span> <span class="n">shadow</span><span class="p">)</span></div>
 
 

@@ -312,6 +312,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../what-did-what.html">What did what?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../how-sure.html">How sure is a forecast?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies: uncertain numbers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../who-gains.html">Who gains, in dollars and minutes</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul>
@@ -692,7 +693,9 @@ that share a supply, add up their <code class="docutils literal notranslate"><sp
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">.</span> <span class="pre">--option</span> <span class="pre">shadow_prices=runs/base</span></code>, else, in a
 <a class="reference internal" href="../scenarios.html#starting-from-another-run"><span class="std std-ref">scenario's run</span></a>, from its base run's prices, for each zone whose target
 the scenario leaves the same (<code class="docutils literal notranslate"><span class="pre">--cold</span></code> starts afresh). The simulation method always
-starts afresh. A choice among entities in a loop starts from the prices of the iteration
+starts afresh, and leaves no prices to keep. With <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">keep_shadow_prices=true</span></code> a scenario takes the base run's prices as they
+are, for every zone, so that only its own changes move people
+(<a class="reference internal" href="../who-gains.html#keep-the-shadow-prices"><span class="std std-ref">Who gains</span></a>). A choice among entities in a loop starts from the prices of the iteration
 before.</p>
 </section>
 <section id="choices-among-other-entities">

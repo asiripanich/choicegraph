@@ -963,6 +963,29 @@ details.summary summary { cursor: pointer; }
   .cmap-box { height: min(56vh, 460px); }
 }
 
+/* who gains */
+.cgain { display: flex; flex-direction: column; gap: 12px; }
+.cgain h2 { font-size: var(--t-title); line-height: 1.25; }
+.cgain-one { white-space: nowrap; }
+.cgain-wide { overflow-x: auto; }
+.cgain-table { width: 100%; border-collapse: collapse; font-size: var(--t-body); font-variant-numeric: tabular-nums; }
+.cgain-table th, .cgain-table td { padding: 8px 8px 8px 0; text-align: right; vertical-align: middle; border-bottom: 1px solid var(--thin); }
+.cgain-table thead th { border-color: var(--edge); vertical-align: bottom; color: var(--mut); font-size: var(--t-small); font-weight: 400; }
+.cgain-table tr > :first-child { text-align: left; }
+.cgain-table tbody th { font-weight: 500; overflow-wrap: anywhere; }
+.cgain-table tbody th small { display: block; color: var(--mut); font-size: var(--t-small); font-weight: 400; }
+.cgain-table .cgain-bar { width: 44%; text-align: left; padding-right: 20px; }
+.cgain-bar > span { position: relative; display: block; height: 18px; }
+.cgain-bar i { position: absolute; top: 0; bottom: 0; }
+.cgain-bar .lose { background: #e2812f; border-radius: 3px 0 0 3px; }
+.cgain-bar .gain { background: #5a90dc; border-radius: 0 3px 3px 0; }
+.cgain-bar s { position: absolute; top: -5px; bottom: -5px; width: 1px; background: var(--edge-strong); }
+.cgain-bar b { position: absolute; top: 8px; height: 2px; background: var(--ink); }
+.cgain-pale i { opacity: .35; }
+.cgain-pale td { color: var(--mut); }
+.cgain-note { display: flex; flex-direction: column; gap: 5px; font-size: var(--t-body); max-width: 780px; }
+@media (max-width: 760px) { .cgain-table .cgain-bar { display: none; } }
+
 /* what the roads and the transit lines carry */
 .cnet-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 @media (min-width: 1001px) { .cnet-side { min-height: 640px; } }  /* as long as its list, so that the page stays where it is when a card takes its place */
@@ -1014,7 +1037,7 @@ details.summary summary { cursor: pointer; }
 /* what they could choose, beside what they chose */
 .compare .cviews { flex-wrap: wrap; align-self: flex-start; }
 .cask { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
-.cask-one { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; font-size: var(--t-body); }
+.cask-one { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 6px 9px; font-size: var(--t-body); }
 .cask-one select { max-width: min(420px, 100%); }
 .compare .step:disabled { opacity: .45; cursor: default; background: transparent; }
 .ccould { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }

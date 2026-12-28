@@ -312,6 +312,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../what-did-what.html">What did what?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../how-sure.html">How sure is a forecast?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies: uncertain numbers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../who-gains.html">Who gains, in dollars and minutes</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul>
@@ -1140,6 +1141,18 @@ its parent's. A scale has one value; it cannot vary by segment.</p>
 Parameters inside a data transform, such as <code class="docutils literal notranslate"><span class="pre">boxcox(od.dist,</span> <span class="pre">p.lambda_walk)</span></code>, are
 fixed when the model is bound to data.</p>
 </section>
+<section id="what-a-dollar-is-worth">
+<h2>What a dollar is worth<a class="headerlink" href="#what-a-dollar-is-worth" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">benefits:</span></code> says how much utility one dollar and one minute are to a chooser, and names skims that lint checks it with. One
+model of a project may have it, the mode choice of trips, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME</span> <span class="pre">--benefits</span></code> then says who gains from a
+scenario (<a class="reference internal" href="../who-gains.html#id1"><span class="std std-ref">how to write it</span></a>).</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">benefits</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">money</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">-p.cost</span>
+<span class="w">  </span><span class="nt">minutes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">-p.time</span>
+<span class="w">  </span><span class="nt">check</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">money</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">TOLL</span><span class="p">:</span><span class="w"> </span><span class="nv">0.01</span><span class="p p-Indicator">},</span><span class="nt"> minutes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">CAR_TIME</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">}}</span>
+</pre></div>
+</div>
+</section>
 <section id="sampling-alternatives">
 <h2>Sampling alternatives<a class="headerlink" href="#sampling-alternatives" title="Link to this heading">¶</a></h2>
 <p>With many zones, computing a mode logsum for every zone and every chooser is the slow
@@ -1506,6 +1519,7 @@ names it with <code class="docutils literal notranslate"><span class="pre">alter
 <li><a class="reference internal" href="#keys">Keys</a></li>
 <li><a class="reference internal" href="#nests">Nests</a></li>
 <li><a class="reference internal" href="#willingness-to-pay-space">Willingness-to-pay space</a></li>
+<li><a class="reference internal" href="#what-a-dollar-is-worth">What a dollar is worth</a></li>
 <li><a class="reference internal" href="#sampling-alternatives">Sampling alternatives</a><ul>
 <li><a class="reference internal" href="#two-ways-to-draw">Two ways to draw</a></li>
 </ul>

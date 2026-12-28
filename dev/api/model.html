@@ -312,6 +312,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../what-did-what.html">What did what?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../how-sure.html">How sure is a forecast?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies: uncertain numbers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../who-gains.html">Who gains, in dollars and minutes</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul class="current">
@@ -571,7 +572,8 @@ it to those choosers, as for utilities().</p>
 <dt class="sig sig-object py" id="choicegraph.core.steps.call.ModelCall.logsums">
 <span class="sig-name descname"><span class="pre">logsums</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shadow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keys</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/call.html#ModelCall.logsums"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.call.ModelCall.logsums" title="Link to this definition">¶</a></dt>
 <dd><p>key, logsum. shadow=False strips shadow prices, as appraisal needs. A destination
-model's logsum runs through its choosers in chunks.</p>
+model's logsum runs through its choosers in chunks. Under another run's settings (<cite>under=</cite>), the logsum of a chooser
+who has nothing left to choose from is -inf.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>shadow</strong> (<em>bool</em>)</p>

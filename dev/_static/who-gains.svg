@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 206" width="720" height="206" role="img" aria-label="The trips of a day as made in the base, and as made in the scenario, each give what they became worth: with the scenario’s costs and times, less with the base’s. Divided by what a dollar is worth to this person, and halfway between the two, that is dollars a day for each person." font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <rect width="720" height="206" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <text class="cg-title" x="14" y="26" font-weight="600" font-size="15" fill="var(--cg-ink, #17141f)">Both runs’ trips are asked, and the answer is halfway</text>
+  <rect x="14" y="44" width="158" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text class="cg-name" x="93.0" y="71" text-anchor="middle" font-weight="600" fill="var(--cg-ink, #17141f)">The trips of a day</text>
+  <text x="93.0" y="88" text-anchor="middle">as made in the base</text>
+  <rect x="200" y="44" width="180" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text class="cg-name" x="290.0" y="62.5" text-anchor="middle" font-weight="600" fill="var(--cg-ink, #17141f)">What each became worth</text>
+  <text x="290.0" y="79.5" text-anchor="middle">scenario’s costs and times,</text>
+  <text x="290.0" y="96.5" text-anchor="middle">less the base’s</text>
+  <path d="M174 75L197 75M192 71l5 4l-5 4" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+  <rect x="14" y="128" width="158" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text class="cg-name" x="93.0" y="155" text-anchor="middle" font-weight="600" fill="var(--cg-ink, #17141f)">The trips of a day</text>
+  <text x="93.0" y="172" text-anchor="middle">as made in the scenario</text>
+  <rect x="200" y="128" width="180" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text class="cg-name" x="290.0" y="146.5" text-anchor="middle" font-weight="600" fill="var(--cg-ink, #17141f)">What each became worth</text>
+  <text x="290.0" y="163.5" text-anchor="middle">scenario’s costs and times,</text>
+  <text x="290.0" y="180.5" text-anchor="middle">less the base’s</text>
+  <path d="M174 159L197 159M192 155l5 4l-5 4" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+  <rect x="412" y="80" width="120" height="74" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text class="cg-name" x="472.0" y="104.5" text-anchor="middle" font-weight="600" fill="var(--cg-ink, #17141f)">÷ a dollar</text>
+  <text x="472.0" y="121.5" text-anchor="middle">what one is worth</text>
+  <text x="472.0" y="138.5" text-anchor="middle">to this person</text>
+  <rect x="564" y="80" width="142" height="74" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-name" x="635.0" y="104.5" text-anchor="middle" font-weight="600" fill="var(--cg-ink, #17141f)">Halfway</text>
+  <text x="635.0" y="121.5" text-anchor="middle">dollars a day,</text>
+  <text x="635.0" y="138.5" text-anchor="middle">for each person</text>
+  <path d="M382 75H396V105H409M404 101l5 4l-5 4" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+  <path d="M382 159H396V129H409M404 125l5 4l-5 4" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+  <path d="M534 117L561 117M556 113l5 4l-5 4" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+</svg>
