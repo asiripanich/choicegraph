@@ -83,6 +83,8 @@ With 25,000 small and 5,000 large zones, float32:
 | between large zones | 0.1 GB | 176 GB on disk |
 | copied out to small zones | 2.5 GB | 4,400 GB |
 
+[SEMCOG's model](activitysim-models/semcog.md#with-100000-households), with 28,637 small zones in 2,811 large ones, runs 100,000 households in 3.1 GB.
+
 The large store is memory mapped: a run holds only the pages it touches, the operating
 system drops them under pressure, and scenarios that read the same store share one copy.
 A step reading 60 matrices touches at most 6 GB. Copied out it would be 150 GB.
@@ -113,6 +115,3 @@ in a warning. That is as many times the work as a large zone has small ones, so 
 - The park and ride origin-destination kind (`activitysim.od`) draws its own sample and
   computes utilities for every small zone.
 - Blending pair values with large-zone values by distance.
-- No region-sized model has been run. A trial of the sampling step alone, with 25,000 small
-  zones in 5,000 large ones and one skim, drew 30 zones for 2,000 choosers in under 2
-  seconds and stayed below 0.4 GB.
