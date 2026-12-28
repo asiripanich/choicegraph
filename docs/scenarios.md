@@ -9,13 +9,14 @@ run it beside the base run, and `choicegraph compare` shows what moved. This pag
 
 Both runs have the same seed and the same households, so they differ [only by what the scenario changes](#why-a-change-is-the-scenario-s).
 
-[Segments](segments.md) and [studies](studies.md) answer other questions about the future:
+[Segments](segments.md), [studies](studies.md) and [a search for a value](find-a-value.md) answer other questions about the future:
 
 | | The question | You write | New runs |
 | --- | --- | --- | --- |
 | **Scenario** | What happens if fuel costs more? | `scenarios/NAME.yaml`: what changes | one for each scenario |
 | **Segment** | Who gains and who loses? | `segments.yaml`: a part of the population | none, it counts runs you have |
 | **Study** | How sure is that result? | `studies/NAME.yaml`: how uncertain the numbers are | many, each with other numbers |
+| **Find a value** | What must fuel cost, for 5% fewer car trips? | one line: [`choicegraph find`](find-a-value.md) | 4 to 10, one after another |
 
 **Coming from ActivitySim:** there, a scenario is usually a copy of the configs folder with a few files changed.
 Here it is one file with only the changes.

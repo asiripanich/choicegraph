@@ -187,6 +187,19 @@ Ask the user for the ranges, or say that they are your own guess: they decide th
 
 To see it, the Results tab of `choicegraph ui` puts several studies side by side: what each varies, the ranges, and each run behind a number.
 
+## The value that meets a goal: a search
+
+When the question is what a toll, a fare or a cost must be to reach a goal, don't try scenarios by hand: `choicegraph find`
+(`reference/find-a-value.md`) runs the model until the result is there.
+
+```bash
+choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[AUTO]' --is -5% --keep fewer_car_trips
+```
+
+It needs a finished run of the project as it is. It makes 4 to 10 runs, so run it in the background and don't edit the project meanwhile. Report the value
+**with its range**. On exit code 1 no value gives the goal: say the nearest and what it gives, or that several do, and let the user choose. It answers a policy
+question; to make the model match what was observed, use a calibration.
+
 ## A calibration
 
 A calibration is one folder, `calibrations/NAME/`, with `calibration.yaml` and its target CSVs. `targets:` holds each target: a `summary:` written

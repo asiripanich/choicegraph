@@ -21,6 +21,7 @@ So you see at a glance how your scenarios differ, and you type in a cell to chan
 | `coef_ivt[*]` | all numbers of that coefficient, `coef_ivt[work]` only the one for work |
 | ▸ with **20 changed** | a model with many changed numbers: click to see its rows |
 | **From the calibration modes** | [`choicegraph calibrate`](calibration.md) keeps what it found as a scenario. **See it, and accept** opens its report |
+| **From the search find-costPerMile** | the scenario holds the answer of [a search for a value](find-a-value.md). **See it** opens the search |
 | **A run would not start** | what is wrong with the scenario's file |
 
 ## Change a scenario
@@ -40,6 +41,11 @@ skim files or an option. Pick one, and type its new value in the new row.
 ![The list under the sheet: the coefficients of tour_mode_choice with ivt in their name, one for each purpose, each with its number](ui-scenarios-add.png)
 
 For skims you can type a pattern, as `*_FAR` for every fare.
+
+## Find a value for a goal
+
+**Find a value** asks for a number, a result and what that is to be, such as 5% fewer car trips. The model then runs until it is there, and the answer can be kept as a
+scenario here. [Find a value](find-a-value.md) shows the page.
 
 ## Make, copy, rename and delete
 
