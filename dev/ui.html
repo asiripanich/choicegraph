@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Run and calibrate in the app" href="ui-run.html"><link rel="prev" title="Fit destinations, schedules and vehicles" href="estimation-models.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Build a model in the app" href="ui-model.html"><link rel="prev" title="Fit destinations, schedules and vehicles" href="estimation-models.html">
         <link rel="canonical" href="https://cg.amarin.dev/dev/ui.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
@@ -265,6 +265,7 @@
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul class="current">
 <li class="toctree-l1 current has-children current-page"><a class="current reference internal" href="#">The browser app</a><input aria-label="Toggle navigation of The browser app" checked="" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="ui-model.html">Build a model in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results and households</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-map.html">Where it changes, on a map</a></li>
@@ -551,14 +552,14 @@ which steps write it, or to take its value from another column. That writes one 
 </section>
 <section id="nests">
 <h3>Nests<a class="headerlink" href="#nests" title="Link to this heading">¶</a></h3>
-<p><strong>Nests</strong> draws the tree, with each scale in its box to change. A scale of 0 or less, or above its parent's, says so.
-A nest makes no difference when its scale equals its parent's, or 1 for a nest that is in no other.</p>
+<p><strong>Nests</strong> draws the tree, with the scale of each nest in its box. A scale of 0 or less, or above its parent's, says so.
+A nest makes no difference when its scale equals its parent's, or 1 for a nest that is in no other. You can <a class="reference internal" href="ui-model.html#options-and-nests"><span class="std std-ref">move options between nests</span></a> here too.</p>
 <p><img alt="The nests of tour_mode_choice as a tree, a scale in each nest" src="_images/ui-nests.png" /></p>
 </section>
 <section id="the-rest-of-the-spec">
 <h3>The rest of the spec<a class="headerlink" href="#the-rest-of-the-spec" title="Link to this heading">¶</a></h3>
-<p><strong>Availability</strong>, <strong>Prepared columns</strong> and <strong>Attributes</strong> show those parts of the spec as written. You can only read them here: change them in
-the file, and the page follows. A step that takes its logsums from another step's spec links to it at the right of the tabs.</p>
+<p><strong>Availability</strong> says when each option can be chosen, <strong>Prepared columns</strong> and <strong>Attributes</strong> list the values made for the terms, and <strong>Alternatives</strong> has
+the options and the groups of them. <a class="reference internal" href="ui-model.html"><span class="std std-doc">All of them can be changed</span></a> where they stand. A step that takes its logsums from another step's spec links to it at the right of the tabs.</p>
 </section>
 <section id="what-a-name-is">
 <h3>What a name is<a class="headerlink" href="#what-a-name-is" title="Link to this heading">¶</a></h3>
@@ -636,6 +637,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <li><p><strong>Change a number</strong>: click it, type, and press Enter to go to the one below. Empty makes a blank cell, and Esc leaves it as it was.</p></li>
 <li><p><strong>Add a term</strong>, or <strong>Edit</strong>, <strong>Copy</strong> or <strong>Delete</strong> an open one. The coefficients and columns that fit show as you type. A comment after
 the term, such as <code class="docutils literal notranslate"><span class="pre">#</span> <span class="pre">Big</span> <span class="pre">household</span></code>, becomes its name.</p></li>
+<li><p><strong>Rules, attributes, options and nests</strong> have <a class="reference internal" href="ui-model.html"><span class="std std-doc">a page of their own</span></a>.</p></li>
 <li><p><strong>Add it</strong> gives a coefficient that has no number yet its rows, at 0 for each option. <strong>Save</strong> writes them with the term, and <strong>Cancel</strong> writes nothing.</p></li>
 <li><p>A number that several terms or models use says so, because an edit changes them all.</p></li>
 </ul>
@@ -764,23 +766,27 @@ settings back. A step that <code class="docutils literal notranslate"><span clas
 <td><p>its row of the CSV</p></td>
 <td><p>a copy of the CSV in your package folder</p></td>
 </tr>
-<tr class="row-even"><td><p>a term, or <strong>Match by</strong></p></td>
+<tr class="row-even"><td><p>a term, a formula, or <strong>Match by</strong></p></td>
 <td><p>the lines of the spec</p></td>
 <td><p>a copy of the spec in your package folder</p></td>
 </tr>
-<tr class="row-odd"><td><p>a setting</p></td>
+<tr class="row-odd"><td><p>an option or a nest</p></td>
+<td><p>the lines of the spec, and its column or its <code class="docutils literal notranslate"><span class="pre">mu</span></code> row in the CSV</p></td>
+<td><p>copies of both in your package folder</p></td>
+</tr>
+<tr class="row-even"><td><p>a setting</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">with:</span></code> in <code class="docutils literal notranslate"><span class="pre">models/&lt;step&gt;.yaml</span></code>, or in the step's entry in <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code></p></td>
 <td><p>the smallest change under <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml</p></td>
 </tr>
-<tr class="row-even"><td><p>how shadow prices are found</p></td>
+<tr class="row-odd"><td><p>how shadow prices are found</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml</p></td>
 </tr>
-<tr class="row-odd"><td><p>the place of a step</p></td>
+<tr class="row-even"><td><p>the place of a step</p></td>
 <td><p>the list in <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code>, inside its stage</p></td>
 <td><p>one line of <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml: <code class="docutils literal notranslate"><span class="pre">after:</span></code>, <code class="docutils literal notranslate"><span class="pre">first_in:</span></code>, or <code class="docutils literal notranslate"><span class="pre">null</span></code> to take it out</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ui-run.html#the-limits-of-a-loop"><span class="std std-ref">the limits of a loop</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ui-run.html#the-limits-of-a-loop"><span class="std std-ref">the limits of a loop</span></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">run:</span></code> in project.yaml</p></td>
 <td><p>a copy of <code class="docutils literal notranslate"><span class="pre">run:</span></code> in your project.yaml</p></td>
 </tr>
@@ -848,12 +854,12 @@ your network cannot reach it. To use it on another machine, run it there and for
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="ui-run.html">
+          <a class="next-page" href="ui-model.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Run and calibrate in the app</div>
+                <div class="title">Build a model in the app</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
