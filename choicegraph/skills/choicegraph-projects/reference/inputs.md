@@ -229,9 +229,25 @@ For any other kind, `choicegraph lint` and the app say which ones they read. Geo
 
 A zone's dot, and one that has no shape in the file, stands where the zones table says: in its columns `x` and `y`, or `lon` and `lat`.
 
+<details>
+<summary>Where the path starts, and when <code>id:</code> can be left out</summary>
+
 The path starts at the project folder. `id:` can be left out when the property has the name of the zones table's key, or when the number is the
 shape's own `id` in a GeoJSON file (not where these only count the shapes from 0, as `to_json` of GeoPandas writes them). A project that extends another writes only the keys that change, and shows the shapes of the other while it
 has no file of its own at that path. The [MTC starter](quickstart.md) has a `map:` for MTC's zones.
+
+</details>
+
+### Streets under the map
+
+![Where an eleven-year-old goes to school, with the streets on: the map of San Francisco in pale colours, and over it the zones in violet, darker where the chance is higher, with his way from home to school](https://cg.amarin.dev/stable/_images/ui-household-streets.png)
+
+**Streets** draws the map of OpenStreetMap in pale colours under the zones. It is off until you turn it on, and your browser remembers it.
+
+- **It needs the internet.** While it is on, your browser asks openstreetmap.org for pictures of the place that you look at, and sends nothing of your model.
+  Without a connection the map is as before, and its corner says so.
+- **It needs to know where the zones are**: a file in degrees, or in the coordinates of web maps, says that by itself. For other flat maps, such as UTM or
+  State Plane, install pyproj beside choicegraph: `pip install pyproj`. If the zones can't be placed, the corner of the map says why.
 
 ## Input checks
 

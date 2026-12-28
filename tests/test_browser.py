@@ -2,15 +2,20 @@
 and the numbers on the screen are checked. The routes behind it have tests of their own (test_ui*.py). These run in
 the browser of `--browser NAME` only (tests/conftest.py)."""
 
+import base64
 import json
+import math
 import re
 import shutil
+import struct
 import threading
+import zlib
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
+import numpy as np
 import polars as pl
 import pytest
 
@@ -1198,6 +1203,87 @@ def test_zones_are_drawn_in_their_shapes_or_else_as_circles(days, shaped, page):
     moved = spot(page, *south)
     assert abs(moved["x"] - x - 100) <= 40 and abs(moved["y"] - y + 80) <= 40
     assert page.get_by_role("heading", name="Why this and not South").count() == 0
+
+
+def picture(colour: tuple[int, int, int], mark: tuple[int, int] | None = None) -> bytes:
+    """A PNG of 256 by 256 pixels in one colour, with a red square of 40 pixels around the mark."""
+    rows = np.full((256, 256, 3), colour, np.uint8)
+    if mark is not None:
+        x, y = mark
+        rows[max(0, y - 20) : max(0, y + 20), max(0, x - 20) : max(0, x + 20)] = (255, 0, 0)
+    chunk = lambda name, body: struct.pack(">I", len(body)) + name + body + struct.pack(">I", zlib.crc32(name + body))
+    lines = zlib.compress(b"".join(b"\0" + row.tobytes() for row in rows))
+    head = struct.pack(">IIBBBBB", 256, 256, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", lines) + chunk(b"IEND", b"")
+
+
+# the middle of what became red between two pictures of the page, or null
+REDDER = """async (pngs) => {
+    const [was, now] = await Promise.all(pngs.map(async (png) => {
+        const image = new Image(), canvas = document.createElement("canvas"), c = canvas.getContext("2d");
+        image.src = `data:image/png;base64,${png}`;
+        await image.decode();
+        [canvas.width, canvas.height] = [image.width, image.height];
+        c.drawImage(image, 0, 0);
+        return c.getImageData(0, 0, image.width, image.height);
+    }));
+    const xs = [], ys = [];
+    for (let i = 0; i < now.data.length; i += 4) {
+        const [red, green] = [0, 1].map((j) => was.data[i + j] - now.data[i + j]);
+        if (green - red < 15) continue;
+        xs.push(i / 4 % now.width);
+        ys.push(Math.floor(i / 4 / now.width));
+    }
+    return xs.length ? [xs, ys].map((v) => v.sort((a, b) => a - b)[v.length >> 1]) : null;
+}"""
+
+
+def test_the_streets_lie_where_the_zones_are_once_they_are_turned_on(shaped, browser):
+    """With pictures of our own in place of OpenStreetMap's: white, with a red square where the middle of zone 13 is."""
+    west, south, east, north = (side / 111 for side in AREAS[13])
+    asked, lost, wrong = [], [], []
+
+    def answer(route) -> None:
+        z, x, y = map(int, re.findall(r"\d+", route.request.url.partition("org/")[2]))
+        asked.append(route.request.headers.get("referer"))
+        if lost:
+            return route.abort()
+        lon, lat = (west + east) / 2, math.radians((south + north) / 2)
+        at = (lon + 180) / 360 * 2**z - x, (1 - math.asinh(math.tan(lat)) / math.pi) / 2 * 2**z - y
+        mark = tuple(round(256 * share) for share in at)
+        return route.fulfill(body=picture((255, 255, 255), mark), content_type="image/png")
+
+    window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+    window.route("https://tile.openstreetmap.org/**", answer)
+    page = window.new_page()
+    page.set_default_timeout(10 * SECONDS)
+    page.on("pageerror", lambda e: wrong.append(e))
+    go(page, shaped, address("base", WORKERS, 1, workplace(shaped)["id"]))
+    button, credit = (
+        page.get_by_role("button", name="Streets"),
+        page.get_by_role("link", name="OpenStreetMap contributors"),
+    )
+    zone, look = spot(page, "South, zone 13"), lambda: base64.b64encode(page.screenshot()).decode()
+    before = look()
+    assert not asked and credit.count() == 0  # nobody is asked for anything before that
+    button.click()
+    credit.wait_for()
+    page.wait_for_timeout(500)
+    assert page.evaluate(REDDER, [before, look()]) == pytest.approx([zone["x"], zone["y"]], abs=20)  # a step of spot
+    assert set(asked) == {
+        f"http://127.0.0.1:{shaped.port}/"
+    }  # no more than that, as the rules of OpenStreetMap want it
+
+    page.reload()  # the browser remembers it
+    credit.wait_for()
+    assert button.get_attribute("aria-pressed") == "true"
+    lost.append(True)
+    page.get_by_role("button", name="Zoom in").click()
+    sees(page, "No streets: OpenStreetMap does not answer", ".zm-credit")
+    button.click()
+    credit.wait_for(state="detached")
+    window.close()
+    assert not wrong
 
 
 def test_a_click_on_a_zone_compares_it_and_the_map_shows_a_choice_in_three_ways(shaped, page):

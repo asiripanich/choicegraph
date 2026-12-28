@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 
 from choicegraph.cli import main
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -55,4 +56,15 @@ def test_the_data_folders_and_the_sample_are_keys_of_their_own(city, tmp_path, c
     assert inputs_folder(city, {}) == skims_folder(city, {}) == city / "inputs"
     (city / "local.yaml").write_text("options: {sample: 5}\n")
     with pytest.raises(SpecError, match="sample: is a setting of its own; write sample: at the top"):
+        ProjectDecl.load(city)
+
+
+@pytest.mark.parametrize("name", ["save.state", "save.reasons", "save.margin", "kernels", "skip_failed_households"])
+def test_what_only_the_command_of_a_run_says_is_refused_under_options(city, name):
+    """A run takes these from its own --option alone: under options: they did nothing, and nothing said so."""
+    config = city / "project.yaml"
+    raw = yaml.safe_load(config.read_text())
+    raw.setdefault("options", {})[name] = 1
+    config.write_text(yaml.safe_dump(raw))
+    with pytest.raises(SpecError, match=f"options: {name}: is a setting of the run"):
         ProjectDecl.load(city)

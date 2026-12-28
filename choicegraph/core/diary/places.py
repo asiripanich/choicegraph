@@ -30,6 +30,16 @@ A_DEGREE = 111_320.0  # metres
 
 
 @dataclass(frozen=True)
+class Globe:
+    """Where on the earth a flat map is, for the streets under it."""
+
+    lon: float  # of its point 0, 0
+    lat: float
+    east: float  # how much of the map's unit is a degree to the east, and to the north
+    north: float
+
+
+@dataclass(frozen=True)
 class Places:
     ids: list[int] = field(default_factory=list)
     names: list[str] = field(default_factory=list)  # "" for a zone that has none
@@ -41,6 +51,7 @@ class Places:
     )
     credit: str = ""  # whose shapes they are
     why: str = ""  # why there are no points or no shapes, though the project should have them
+    globe: Globe | str = "nothing says in which coordinates the zones are"  # or why it is not known
 
     def name(self, zone: int | None) -> str:
         return "" if zone is None else self._names.get(zone) or f"zone {zone}"
@@ -78,9 +89,11 @@ def of(run: OpenRun) -> Places:
         return Places(keys, names, why=why)
     pair, xs, ys = found
     east = north = 1.0
+    globe: Globe | str = Places.globe
     if pair in ROUND:
         east, north, unit = A_DEGREE * math.cos(math.radians(_mean(ys))), A_DEGREE, METRES
-    return Places(keys, names, _around(xs, east), _around(ys, north), unit)
+        globe = Globe(_mean(xs), _mean(ys), east, north)
+    return Places(keys, names, _around(xs, east), _around(ys, north), unit, globe=globe)
 
 
 Points = tuple[tuple[str, str], list[float | None], list[float | None]]
