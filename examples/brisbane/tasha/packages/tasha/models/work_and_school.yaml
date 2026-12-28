@@ -1,0 +1,17 @@
+python: steps.work_and_school
+description: when each tour to work or school leaves, how long it stays, and when it is back
+with: {shares: ../../../inputs, tries: 10, on_the_way: 0.3}    # the share of homes where a child goes with a parent who is on the way to or from work
+reads:
+- households.auto_ownership
+- persons.home_zone_id
+- persons.age
+- persons.licence
+- persons.pemploy
+- persons.industry
+- persons.school_segment
+- persons.mother
+- tours.tour_type
+- tours.tour_category
+- tours.tour_num
+writes: [tours.leaves, tours.returns, tours.start, tours.end, tours.duration, activities]
+skims: [CAR_TIME, WALK_DIST, TRANSIT_RIDE, TRANSIT_WAIT, TRANSIT_WALK, TRANSIT_BOARDS]

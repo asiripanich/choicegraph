@@ -1,0 +1,3 @@
+python: steps.sum_of_ways
+reads: [trips]
+writes: [tours.ways, tours.ways_lift]

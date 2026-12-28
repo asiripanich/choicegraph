@@ -1,0 +1,52 @@
+# What the day planner and the household add to the tables of ../activitysim.
+entities:
+  persons:
+    key: person_id
+    derived:
+      mother: female and age >= 18 and household.num_school_children > 0    # of a schoolchild at home
+    attrs:
+      own_activities:   {type: int, missing: ok, description: "what the person does alone besides work and school (a row of own_alts)"}
+      outings_together: {type: int, min: 0, missing: ok, description: "tours made with others of the home"}
+      away:             {type: float, min: 0, unit: minutes, missing: ok, description: "between seven and nine at night, for work, school and what several do together"}
+  tours:
+    key: tour_id
+    attrs:
+      leaves:          {type: float, unit: minutes, missing: ok, description: from midnight}
+      returns:         {type: float, unit: minutes, missing: ok, description: "from midnight, more than 1440 for the night after"}
+      takes:           {description: "what it takes from home: CAR, PARK_RIDE (a car to a station), BIKE or NOTHING"}
+      stops:           {type: int, min: 0, missing: ok, description: "activities on the tour, without the stops to drop or pick up someone of the home"}
+      may_drive:       {type: bool, description: someone on the tour has a licence and the home has a car}
+      car_free:        {type: bool, description: "by what the others of the home do, a car is there for the whole tour"}
+      car_minutes:     {type: float, unit: minutes, description: "by car, all trips together"}
+      car_km:          {type: float, unit: km, description: all trips together}
+      foot_km:         {type: float, unit: km, description: "on foot, all trips together"}
+      longest_foot_km: {type: float, unit: km, description: "on foot, the longest trip"}
+      ways:            {type: float, missing: ok, description: "how good the ways without a car are, by trip_way, all trips together"}
+      ways_lift:       {type: float, missing: ok, description: "the same with the lifts that others of the home could give"}
+  trips:
+    key: trip_id
+    derived:
+      kind: where(tour.primary_purpose == 'univ', 'university', tour.kind)
+    attrs:
+      leaves:  {type: float, unit: minutes, missing: ok, description: from midnight}
+      arrives: {type: float, unit: minutes, missing: ok, description: from midnight}
+      way:     {description: "CAR (someone on the tour drives), LIFT (from a member of the home), RIDE (with someone else), PARK_RIDE, KISS_RIDE, WALK_TRANSIT, SCHOOL_BUS, RIDEHAIL, BIKE or WALK"}
+      extra:  {type: float, unit: minutes, missing: ok, description: "what a lift would cost the member of the home whom it costs least; empty when nobody could"}
+    links:
+      driver_trip: {to: trips, missing: ok}    # of a lift: the trip of the member who drives
+  activities:                      # what people do away from home, besides the stops to drop or pick up someone of the home
+    key: activity_id
+    attrs:
+      activity_type: {description: "work, school, business, escort, othmaint, social, othdiscr, eatout or shopping"}
+      together:      {type: bool, description: several of the home do it together}
+      begins:        {type: float, unit: minutes, description: from midnight}
+      lasts:         {type: float, unit: minutes, missing: ok}
+    links:
+      person:   {to: persons, back: activities}   # of several who do it together, the first
+      tour:     {to: tours, back: activities, missing: ok}
+      zone:     {to: zones, missing: ok}
+      previous: {to: zones, missing: ok}          # where the person comes from, and goes to next, by what is planned before it
+      next:     {to: zones, missing: ok}
+  own_alts:                        # what one person may do alone in a day, by kind
+    key: alt
+    attrs: [business, escort, othmaint, social, othdiscr, eatout, shopping, total]

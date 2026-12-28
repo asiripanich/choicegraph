@@ -1,0 +1,11 @@
+python: steps.travel
+description: shares out the cars of the home, and finds out who takes whom along and how everyone else gets around
+with: {shares: ../../../inputs}
+reads:
+- households.auto_ownership
+- persons.licence
+- joint_tour_participants
+- tours
+- activities
+writes: [tours, trips, activities.begins, activities.lasts]
+skims: [CAR_TIME, CAR_DIST, WALK_DIST]
