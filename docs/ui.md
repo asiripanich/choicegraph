@@ -23,7 +23,7 @@ open http://127.0.0.1:52817/?token=...
 
 | Tab | What it is for |
 |---|---|
-| **Project** | [the settings that hold for every run](ui-project.md): your data files, the constants, how it runs, what a run keeps, and this computer |
+| **Project** | [the settings that hold for every run](ui-project.md): your data files, the constants, how it runs, what a run keeps, this computer, and the files themselves |
 | **Models** | [read](#reading-a-model) and [change](#editing-a-model) a model, its [settings and the run order](#settings-and-run-order) |
 | **Scenarios** | [every scenario side by side](ui-scenarios.md): what each one changes, in a sheet that you type in |
 | **Run** | the whole model as [a graph](ui-run.md#the-graph): [start runs or a calibration](ui-run.md), and see the time of each step on it |
@@ -229,6 +229,7 @@ hand. In a project that owns its files, it is any difference from what the file 
   not take, shows under **Does not fit**.
 - **Move a step**: drag it to another place in its package, or use **Move up** and **Move down** in its **⋯** menu. The steps it cannot go beside
   fade. A step that then reads a column before it is written does not fit.
+- **Move whole stages, or change a loop**: press **Arrange** ([The order of the run](ui-model.md#the-order-of-the-run)).
 - **Take out**, in the same menu, takes a step out of the run. It is then listed under the run order, with **Put back**, which also brings its
   settings back. A step that `steps:` in project.yaml adds comes back with **Undo**.
 
@@ -251,7 +252,7 @@ A starter's files are never written. Each edit changes only its own lines, and e
 | a setting | `with:` in `models/<step>.yaml`, or in the step's entry in `package.yaml` | the smallest change under `steps:` in project.yaml |
 | how shadow prices are found | `steps:` in project.yaml | `steps:` in project.yaml |
 | the place of a step | the list in `package.yaml`, inside its stage | one line of `steps:` in project.yaml: `after:`, `first_in:`, or `null` to take it out |
-| [the limits of a loop](ui-run.md#the-limits-of-a-loop) | `run:` in project.yaml | a copy of `run:` in your project.yaml |
+| [the order of the run](ui-model.md#the-order-of-the-run), its loops and their [limits](ui-run.md#the-limits-of-a-loop), a flow | `run:` in project.yaml | a copy of `run:` in your project.yaml |
 | [a constant](ui-project.md#constants) | its line in constants.yaml | a line in your constants.yaml |
 | [how it runs, or what a run keeps](ui-project.md) | its key in project.yaml | its key in your project.yaml |
 | [this machine](ui-project.md#this-machine) | local.yaml, which Git leaves out | the same |
@@ -272,7 +273,7 @@ A run that is made again under its name shows what its households do now a few s
 
 ## The files stay the truth
 
-Every edit is a change to a file that you could make by hand, and one made by hand or by an agent shows in the app within a few seconds. A file that does not read is named with its line, and the page goes on once it reads again.
+Every edit is a change to a file that you could make by hand, and one made by hand or by an agent shows in the app within a few seconds. A file that does not read is named with its line, and can be mended on [Files](ui-project.md#files).
 
 When the app stops, the page says so and its numbers can only be read. Start it again and open the new address. All it shows is also on the
 [command line](cli.md), but for the maps, the day of a household and what people could choose.

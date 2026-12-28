@@ -5,12 +5,15 @@
     GET graph?flow=     the model system as the Run screen draws it (core.lint.render.as_dict); flow: another one of run:
     GET flow?name=      the run order and lint's problems of another flow of run:, for the Run screen
     GET step?id=&file=  one step and its model (file: another spec the step reads)
+    GET arrange?flow=   the stages, loops and steps of a flow of run:, for the page that puts them in order (arrange.py)
     GET calibrations    the calibrations the project can run, for the Run screen
     GET calibration?name=   what one would do: its targets, what it may move, the steps it runs again (calibrations.py)
     GET calibration/...     start, target, numbers, picked, setup: what the page that sets one up asks (calibration_setup.py)
     GET settings?page=  one page of the project's own settings: constants (pages.py)
     GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
                              scenarios/numbers?model=   the coefficients that a row can be of (scenario_sheet.py)
+    GET files           every file of the project, and in how many lines each differs (files_page.py)
+    GET file?name=      one of them, line by line
     GET signature       changes when a file of the project changes; the page asks every two seconds
     GET changes         what the project changes in its models and steps, one change at a time (history.py)
     GET runs            the saved runs, what the Run form can tick, and what the app was asked to run (runner.py)
@@ -51,7 +54,7 @@ from collections.abc import Mapping
 from http import HTTPStatus
 
 from ..errors import ChoicegraphError
-from . import calibration_edit, calibration_setup, dashboard, households, network, pages, scenario_sheet
+from . import calibration_edit, calibration_setup, dashboard, files_page, households, network, pages, scenario_sheet
 from .workspace import Workspace
 
 
@@ -98,6 +101,8 @@ class Answers:
                 return ws.graph(query.get("flow"))
             case "flow":
                 return ws.of_flow(name)
+            case "arrange":
+                return ws.arranged(query.get("flow"))
             case "calibrations":
                 return ws.calibrations()
             case "calibration":
@@ -112,6 +117,10 @@ class Answers:
                 return scenario_sheet.problems(ws)
             case "scenarios/numbers":
                 return scenario_sheet.numbers(ws, query.get("model", ""))
+            case "files":
+                return files_page.listing(ws)
+            case "file":
+                return files_page.text_of(ws, name)
             case "signature":
                 return {"signature": ws.signature()}
             case "changes":

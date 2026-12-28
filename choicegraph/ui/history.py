@@ -25,7 +25,7 @@ from .._yaml import load_yaml, parsed, with_names
 from ..core.packages.step_changes import KINDS, PLACES, merge
 from ..errors import SpecError
 from ..spec_files import named_file
-from . import loops, numbers, settings_changed
+from . import arrange, loops, numbers, settings_changed
 from .changes import (
     Difference,
     as_it_stood,
@@ -51,6 +51,7 @@ PROJECT = "project.yaml"
 PACKAGE = "package.yaml"  # a package's list of its steps
 ORDER = ""  # where a change of that list is listed: under no step, as "Run order"
 PLACE = "place"  # the key of a step's place in the run, whichever word steps: says it with
+OF_RUN = ("loop", "run")  # the kinds of change of run:, beside those of steps:
 NOTHING = object()  # where an entry says nothing; null takes a setting of the starter's out
 OUT = ("place", "in the run", "runs", "taken out")  # what is said of a step taken out (_entry_parts)
 
@@ -63,7 +64,7 @@ GROUPS = {
     "page:data": ("Data", "page"),
     "page:constants": ("Constants", "page"),
     "page:segments": ("Segments", "page"),
-    "page:project": ("Project files", "page"),
+    "page:files": ("Files", "page"),
     "page:scenarios/": ("Scenario {}", "scenario"),
     "page:studies/": ("Study {}", "study"),
     "page:calibrations/": ("Calibration {}", "calibration"),
@@ -77,9 +78,7 @@ class Item:
 
     id: str
     steps: list[str]  # the steps it changes, the one it is listed under first; or a page of the app (GROUPS)
-    kind: (
-        str  # number, text, row, term, entry, setting, place or loop; of a settings file key, note or file, a whole one
-    )
+    kind: str  # number, text, row, term, entry, setting, place, loop or run; of a settings file key, note or file, a whole one
     name: str
     at: str  # which alternative, purpose or type a number is for
     was: str | None
@@ -230,6 +229,7 @@ def changes(ws: "Workspace") -> list[Item]:
     out += _number_items(ws, loaded)
     out += _step_items(ws, loaded)
     out += _loop_items(ws, loaded)
+    out += _run_items(ws, loaded)
     out += _setting_items(ws, loaded)
     order: dict[str, float] = {sid: k for k, sid in enumerate(loaded.ids)}
     order.update({f"{loops.GROUP}{lp.name}": lp.first - 0.5 for lp in loaded.graph.plan.loops})  # above its steps
@@ -278,6 +278,19 @@ def _loop_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
             )
         )  # fmt: skip
     return out
+
+
+def _run_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
+    """The flows of run: that run in another order, or in other loops (arrange.py)."""
+    several = len(loaded.decl.flows) > 1
+    return [
+        Item(
+            _id(PROJECT, "run", c.flow, str(c.now)), [arrange.GROUP], "run", "order of the run",
+            f"in {c.flow}" if several or c.now is None else "", c.was, c.now, PROJECT, c.here, c.older,
+            c.held if c.here and c.older else None, path=ws.root / PROJECT, of=c.flow,
+        )
+        for c in arrange.changed(ws, loaded)
+    ]  # fmt: skip
 
 
 def _setting_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
@@ -377,7 +390,9 @@ def _page_of(group: str) -> str:
 
 def _group(sid: str) -> tuple[str, str]:
     """What the list of changes calls a group, and what kind of thing it is: a step by its label, a loop, a page of the
-    app, or the order of a package.yaml."""
+    app, the order of the run, or that of a package.yaml."""
+    if sid == arrange.GROUP:
+        return "Order of the run", "order"
     page = _page_of(sid)
     if page in GROUPS:
         name, kind = GROUPS[page]
@@ -640,9 +655,10 @@ def take_back(
         if original is not None and as_it_was:
             left = original
         elif path == ws.root / PROJECT:
-            of_steps = [i for i in mine if i.kind != "loop" and i.key is None]
+            of_steps = [i for i in mine if i.kind not in OF_RUN and i.key is None]
             body = _project_without(ws, loaded, plain(text), of_steps, made_here, every)
             limits = [i for i in mine if i.kind == "loop"]
+            body = arrange.take_back(ws, loaded, body, [i.of for i in mine if i.kind == "run"], made_here)
             left = as_was(text, loops.take_back(ws, loaded, body, limits, made_here) if limits else body)
             left = settings_changed.take_back(ws, loaded, path, left, _keys(mine), made_here)
         elif path in settings:
@@ -715,7 +731,7 @@ def _held_only(ws: "Workspace", loaded: "_Loaded", path: Path, bases: dict, stay
         return True
     parts = {sid: p for sid, p in _parts(ws, loaded, then).items() if not _adds(ws, loaded, sid, p)}
     had = {(sid, key, said[3]) for sid, p in parts.items() for key, said in p.items()}
-    return had == {(i.steps[0], i.of, i.now) for i in stay if i.kind != "loop" and i.key is None}
+    return had == {(i.steps[0], i.of, i.now) for i in stay if i.kind not in OF_RUN and i.key is None}
 
 
 def _project_without(

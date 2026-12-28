@@ -40,7 +40,8 @@ FOLDERS = {"calibrations": "calibration.yaml", "estimations": "estimation.yaml"}
 
 # a key of project.yaml -> the page of the Project tab that has it
 PAGES = {
-    **dict.fromkeys(("name", "extends", "method", "seed", "sample", "skip_failed_households", "options"), "run"),
+    **dict.fromkeys(("name", "extends"), "files"),
+    **dict.fromkeys(("method", "seed", "sample", "skip_failed_households", "options"), "run"),
     "save": "keep",
     **dict.fromkeys(("inputs", "fetch", "skims", "map", "data"), "data"),
 }
@@ -72,7 +73,7 @@ def group_of(rel: str, at: tuple) -> str:
     kind, parts = kind_of(rel), rel.split("/")
     if kind in WHOLE:
         return f"page:{parts[0]}/{parts[1].removesuffix('.yaml')}"
-    return f"page:{PAGES.get(str(at[0]), 'project') if kind == 'project' and at else KINDS.get(kind, 'project')}"
+    return f"page:{PAGES.get(str(at[0]), 'files') if kind == 'project' and at else KINDS.get(kind, 'files')}"
 
 
 def files(ws: "Workspace", loaded: "_Loaded") -> list[Path]:

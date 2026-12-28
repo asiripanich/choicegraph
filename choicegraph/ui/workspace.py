@@ -678,7 +678,7 @@ class Workspace:
     def edit(self, step_id: str, file: str | None, op: str, args: dict) -> dict:
         """Make one edit (edits.py, numbers.py, formulas.py), write it, and answer with the step as it now reads and every change so
         far."""
-        from . import formulas, numbers
+        from . import arrange, formulas, numbers
         from .step_edits import LIST_OPS, SETTING_OPS
 
         if op in OPS:
@@ -689,6 +689,10 @@ class Workspace:
             return self._set_value(step_id, file, args)
         if op == "set_loop":
             return self._set_loop(args)
+        if op in arrange.OPS:
+            with self._at_once():
+                self._write_if_it_loads([arrange.edited(self, self._loaded(), op, args)], self.session.write)
+                return {"changes": self.changes()}
         with self._at_once():  # held from reading the files to writing them, so two edits at once are both kept
             found = self._spec_of(step_id, file)
             plan = formulas.plan if op in formulas.OPS else numbers.plan
@@ -717,10 +721,12 @@ class Workspace:
         changes: list[Change],
         write: Callable[[list[Change]], None],
         also: Callable[[], None] | None = None,
+        whole: bool = False,
     ) -> None:
         """Write the changes (write: a way of the session's) and read the files again. When the project loaded before them
         and does not now, they are taken back at once and refused with the loader's reason. also: raises NotRead when a
-        file that the project loads without does not read with them."""
+        file that the project loads without does not read with them. whole: the files were written as text, and the reason
+        says at which line of them."""
         loaded = self._current().loaded is not None
         try:
             with self.session.all_or_nothing(changes):
@@ -735,7 +741,8 @@ class Workspace:
             raise
         except EditError as exc:
             self._state = None
-            why = re.sub(r"^\S+?:\d+: ", "", str(exc))  # the line of a starter that the value is merged into
+            # the line is that of a starter which the value is merged into, or of the text that was not written
+            why = str(exc) if whole else re.sub(r"^\S+?:\d+: ", "", str(exc))
             what = "taken back" if write == self.session.revert else "written"
             raise EditError(f"the project would not load, so nothing was {what}: {why}") from None
         except BaseException:
@@ -776,6 +783,7 @@ class Workspace:
                 str(args.get("key")),
                 str(args.get("value", "")),
                 None if was is None else str(was),
+                str(args.get("flow") or "") or None,
             )
             self._write_if_it_loads([made], self.session.write)
             return {"changes": self.changes()}
@@ -1307,6 +1315,13 @@ class Workspace:
             "to_get": project.get("to_get", []),
             "order": ws.steps(),
         }
+
+    def arranged(self, flow: str | None) -> dict:
+        """What a flow of run: runs, as the page arranges it (arrange.py), with its steps."""
+        from . import arrange
+
+        ws = self._on_flow(flow)
+        return {**arrange.view(ws), "order": ws.steps()}
 
     def calibrations(self) -> dict:
         """The calibrations the project can run, for the Run screen."""

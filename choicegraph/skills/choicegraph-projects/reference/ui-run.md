@@ -125,7 +125,7 @@ a box and press Enter:
 | **Once demand moves under … %** | `until: {demand_change: 0.01}` | it ends sooner, when a pass moves less demand than this; `1` is `0.01` |
 
 Leave the second box empty to run every pass: the file then says `until: {}`. A change is listed [with the others](ui.md#undo-and-revert), with **Undo** and
-**Revert this loop**. The steps of a loop, and new loops, are written in project.yaml.
+**Revert this loop**. **Arrange** changes [what the loop repeats](ui-model.md#the-order-of-the-run), or adds a loop.
 
 A project that [extends](changing-a-project.md#extending-another-project) another may have no `run:` of its own. The first change then copies the
 parent's `run:` into your project.yaml, and later changes to the parent's run order do not reach it. Undo the change while the same app runs, and the copy goes.

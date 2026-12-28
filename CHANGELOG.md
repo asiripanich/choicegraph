@@ -12,6 +12,9 @@ can change between releases, and no compatibility shims are kept.
 - **The formulas, options and nests of a model can be changed in the browser app**, not only its terms and numbers. Availability rules, attributes, prepared columns and who
   makes the choice open in the editor that terms have. An option can be added like another one, with its coefficients, rules and nest, or taken out. Options and nests are dragged
   from nest to nest, and a new nest starts at a scale that changes no choice ([Build a model in the app](docs/ui-model.md)).
+- **The order of the run is arranged in the browser app.** Its stages are one list, moved by arrows or dragged, and a loop is a box around those it repeats: a stage goes in
+  or out over its edge. Loops and flows are added and taken out there too. All of it is written to `run:` in project.yaml, each comment staying with its line
+  ([The order of the run](docs/ui-model.md#the-order-of-the-run)).
 - **An example for fractional runs**, `examples/mtc_segments`: the 5,000 households of prototype_mtc as 1,477 weighted segments, each with the probability
   of every number of cars, and the expected households by zone ([Micro and fractional runs](docs/concepts/micro-fractional.md#try-it-car-ownership-by-segment)).
 - **A run uses every core with nothing set.** It counts the households, the cores and the free memory, and picks one number of blocks for the whole run: as many at once as
@@ -38,9 +41,10 @@ can change between releases, and no compatibility shims are kept.
   start or end of a tour or trip. A change that could be chance is pale: the seeds say so, or with one run beside one the households that changed. It follows
   the filters and segments, needs shapes or coordinates of the zones, has the **Streets** button of the map on the Explain tab, and shows a run's own numbers when nothing stands beside it
   ([Where it changes, on a map](docs/ui-map.md)).
-- **The browser app has a Project tab, for the settings that hold for every run.** Its four pages are the constants, with the models that read each one; how it runs (the method, the
-  seed, the households, what happens to someone with no possible choice, and the options of the project's own code); what a run keeps; and this machine (its memory, its cores and its
-  folders, in `local.yaml`). A row says whether the value is the starter's, the project's own or the standard one. A change is listed with those of the models, and goes back
+- **The browser app has a Project tab, for the settings that hold for every run.** Its pages are the constants, with the models that read each one; how it runs (the method, the
+  seed, the households, what happens to someone with no possible choice, and the options of the project's own code); what a run keeps; this machine (its memory, its cores and its
+  folders, in `local.yaml`); and the files themselves, each with the lines that the app changed or that a starter's file has otherwise. **Edit as text** changes one as a whole: a text that
+  does not load is refused with its line, and so is one whose file changed since it was opened. A row says whether the value is the starter's, the project's own or the standard one. A change is listed with those of the models, and goes back
   with Undo ([Project settings in the app](docs/ui-project.md)).
 - **Bring your own data files in the browser app.** The Project tab opens on a new page, **Data**: the file of each table, and beside each column that the models need the column
   of the file that fills it, with some of its values. Those that look right are taken with one button, and `project.yaml` gets the file with its `rename:` and `links:`. The page also names what is not

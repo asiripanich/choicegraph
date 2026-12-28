@@ -6,7 +6,7 @@ import { Box, labelOf, plural } from "./common.js";
 export const isLoop = (id) => !!id && id.startsWith("loop:");
 
 // one of the limits. The next number waits until the one before is saved
-function Limit({ loop, field, label, save }) {
+export function Limit({ loop, field, label, save }) {
   const last = useRef(null);  // the save before
   const had = useRef(null);  // what the next save replaces: the server refuses it when the file has something else by then
   const put = (text) => last.current = Promise.resolve(last.current).then(async () => {

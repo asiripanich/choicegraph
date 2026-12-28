@@ -15,6 +15,7 @@ function LoopHead({ loop, current, changed, open }) {
 }
 
 export function RunOrder({ order, current, open, stepEdit, counts }) {
+  const arranged = counts["run:"];
   const [drag, setDrag] = useState(null);  // the step being dragged
   const [over, setOver] = useState(null);
   const [shown, setShown] = useState(false);  // on a phone the steps are folded away until they are asked for (app.css)
@@ -69,6 +70,7 @@ export function RunOrder({ order, current, open, stepEdit, counts }) {
     <h2>Run order</h2>
     <p class="hint" role="status">${!drag ? "Click to open, drag to move." : drag.scope === "stage" ? `${drag.label} can move only inside ${stageName(drag.stage)}.` :
       several ? `${drag.label} can move only among the steps of ${drag.package}.` : "The line shows where it lands."}</p>
+    <div class="rbtns"><button class="btn" aria-current=${current === "run:" ? "true" : "false"} title="Move stages, loops and packages" onClick=${() => pick("run:")}>Arrange${arranged ? html` <span class="nc" title="The order was changed here">${arranged}</span>` : null}</button></div>
     <div class="list" ref=${list}>${order.error ? html`<p class="error">${order.error}</p>` : items}</div>
     ${out.length ? html`<div class="taken-out" aria-label="Taken out of the run">
       <div class="stage">Taken out of the run</div>

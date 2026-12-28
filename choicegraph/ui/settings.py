@@ -32,9 +32,10 @@ from .. import schema
 from .._yaml import compose, load_yaml
 from ..core.packages.decl import DEFAULT_CHUNK_MB
 from ..core.reporting.progress import HEARTBEAT
-from ..errors import ChoicegraphError
-from .edits import Change, EditError, NotRead, change, still_shown
-from .files import as_was, plain, read
+from ..errors import ChoicegraphError, SpecError
+from ..yaml_lines import key_lines, locate
+from .edits import Change, EditError, NotRead, _reads as is_yaml, change, still_shown
+from .files import as_was, header_at, plain, read, write as write_file
 from .step_edits import (
     _added,
     _children,
@@ -515,7 +516,23 @@ def set_text(ws: "Workspace", _step: str, file: str, args: dict) -> dict:
         if text is None and before is None:
             raise EditError(f"the project has no {file}")
         after = None if text is None else as_was(before or "", _ended(plain(str(text))))
-        return write(ws, [Change(path, before, after)], args.get("page"))
+        made = Change(path, before, after)
+        try:
+            if before is None or after is None or is_yaml(path, before):
+                return write(ws, [made], args.get("page"), whole=True)
+            # a file that reads no more is mended as by hand: nothing in it is there to compare with, or to go back to
+            _fits_its_kind(ws, made)
+            write_file(path, after)
+            return {"changes": ws.changes()}
+        except EditError as exc:
+            raise EditError(_with_line(str(exc), after)) from None
+
+
+def _with_line(why: str, text: str | None) -> str:
+    """What is wrong with a file's text, and at which of its lines, when that is not said and a key of it is named."""
+    said = why.partition("nothing was written: ")
+    at = None if text is None or re.search(r"\bline \d|:\d+: ", why) else locate(said[2] or why, key_lines(plain(text)))
+    return f"{said[0]}{said[1]}line {at[1]}: {said[2]}" if at and said[2] else f"line {at[1]}: {why}" if at else why
 
 
 def _ended(text: str) -> str:
@@ -545,10 +562,11 @@ def change_of(ws: "Workspace", rel: str, edit: Callable[[str], str]) -> Change:
     return made
 
 
-def write(ws: "Workspace", changes: Sequence[Change], page: object = None) -> dict:
+def write(ws: "Workspace", changes: Sequence[Change], page: object = None, whole: bool = False) -> dict:
     """Write these changes of settings files, all of them or none, and answer with every change so far. Refused: a file
     that breaks the schema of its kind where it did not before, and one that the project, or its own reader, does not
-    load with. page: a page of settings to answer with too, as it now reads."""
+    load with. page: a page of settings to answer with too, as it now reads. whole: the files were written as text, so
+    a refusal keeps the line that the load says."""
     from .pages import page as page_of
 
     changes = [c for c in changes if c.before != c.after]
@@ -556,7 +574,7 @@ def write(ws: "Workspace", changes: Sequence[Change], page: object = None) -> di
         for c in changes:
             _fits_its_kind(ws, c)
         if changes:
-            ws._write_if_it_loads(list(changes), ws.session.write, _reads_too(ws, changes))
+            ws._write_if_it_loads(list(changes), ws.session.write, _reads_too(ws, changes), whole)
         out: dict = {"changes": ws.changes()}
         if page:
             out["page"] = page_of(ws, str(page))
@@ -565,9 +583,12 @@ def write(ws: "Workspace", changes: Sequence[Change], page: object = None) -> di
 
 def _fits_its_kind(ws: "Workspace", c: Change) -> None:
     """Refuse a change that breaks the schema of the file's kind in a way that the file did not before."""
-    kind = kind_of(c.path.relative_to(ws.root).as_posix())
-    if c.after is None or c.path.suffix != ".yaml":
+    if c.after is None:
         return
+    if c.path.suffix != ".yaml":
+        _fits_its_header(ws, c)
+        return
+    kind = kind_of(c.path.relative_to(ws.root).as_posix()) or _model(ws, c.path)
     try:
         now = load_yaml(plain(c.after))
     except yaml.YAMLError as exc:
@@ -581,6 +602,34 @@ def _fits_its_kind(ws: "Workspace", c: Change) -> None:
     new = [p for p in schema.problems(now, kind) if p not in old]
     if new:
         raise EditError(new[0])
+
+
+def _model(ws: "Workspace", path: Path) -> str:
+    """The kind of a file that a model of the run reads; "" for another file."""
+    loaded = ws._current().loaded
+    if loaded is None:
+        return ""
+    of = (loaded.ids[step] for step in loaded.files(ws).get(path, []) if step in loaded.ids)
+    steps = (loaded.declarations.packages[package].steps[index] for package, index in of)
+    return "model" if any(loaded.kind(step) == "model" for step in steps) else ""
+
+
+def _fits_its_header(ws: "Workspace", c: Change) -> None:
+    """Refuse a CSV with a row of more cells than its header has, which nothing reads, where it had none before."""
+    if _too_long(plain(c.before or "")) is None and (found := _too_long(plain(c.after or ""))) is not None:
+        line, cells, header = found
+        raise EditError(f"line {line} of {ws._shown(c.path)} has {cells} cells, and its header has {header}")
+
+
+def _too_long(text: str) -> tuple[int, int, int] | None:
+    """(line, its cells, those of the header) of the first row of a CSV with more cells than the header."""
+    lines = text.split("\n")
+    top = header_at(lines)
+    if '"' in text or top == len(lines):  # a cell between quotes may hold a comma, or run over lines
+        return None
+    header = lines[top].count(",") + 1
+    rows = ((n, s.count(",") + 1) for n, s in enumerate(lines, 1) if not s.lstrip().startswith("#"))
+    return next(((n, cells, header) for n, cells in rows if cells > header), None)
 
 
 # ---------------------------------------------------------------------- what the project's load does not read
@@ -600,8 +649,21 @@ def _sample(_ws: "Workspace", path: Path) -> None:
         parse_sample(which, "sample")
 
 
+def _calibration(ws: "Workspace", path: Path) -> None:
+    """Read a calibration with its targets, as the page that sets it up does."""
+    from .calibration_edit import _reads
+
+    if (why := _reads(ws, ws._loaded(), path.parent.name)) is not None:
+        raise SpecError(why)
+
+
 # a kind -> what raises where a file of it does not read
-READERS: dict[str, Callable[["Workspace", Path], None]] = {"scenario": _scenario, "project": _sample, "local": _sample}
+READERS: dict[str, Callable[["Workspace", Path], None]] = {
+    "scenario": _scenario,
+    "project": _sample,
+    "local": _sample,
+    "calibration": _calibration,
+}
 
 
 def _reads_too(ws: "Workspace", changes: Sequence[Change]) -> Callable[[], None]:
