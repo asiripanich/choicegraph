@@ -469,6 +469,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "rarely-needed",
+        "What few runs need",
+        "0:42",
+        "ui-run",
+        "The fold Rarely needed: a scenario that starts from another run, shares in place of single choices, and a calibration that is carried on.",
+        commit="027663bf68cd671c91ac3a7f06e7aaaca2215f29",
+        section="#rarely-needed",
+        group="videos-app",
+    ),
+    Video(
         "get-the-data",
         "Get the data",
         "0:44",
