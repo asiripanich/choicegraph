@@ -8,16 +8,31 @@ can change between releases, and no compatibility shims are kept.
 - **How much each change of a scenario did.** When a scenario changes several things at once, `choicegraph compare NAME --parts` and **What did what** on the Results tab of the browser app
   make the few runs that tell the changes apart, and give each its share of the result with the range that chance leaves it. `parts:` in the scenario's file names the changes and
   puts some together ([What did what?](docs/what-did-what.md)).
+- **Who gains from a scenario, in dollars and minutes a day.** `choicegraph compare NAME --benefits` says what a scenario is worth to the households, for everyone and by income,
+  or by any other column of the households and people with `--by`. The Results tab of the browser app has it as **Who gains**, by group and on a map, where a model has `benefits:`. It is the change of the
+  logsum of the trip mode choice by the rule of a half, needs `method: eet`, and says what it leaves out ([Who gains, and how much](docs/who-gains.md)).
+- **`benefits:` in a spec says how much utility a dollar and a minute are**, and `choicegraph lint` checks it by raising the skims that `check:` names. The trip mode choices of
+  the MTC and SANDAG starters have it, and that of `examples/brisbane` in minutes ([Say what a dollar is worth](docs/who-gains.md#say-what-a-dollar-is-worth)).
+- **`--option keep_shadow_prices=true` gives a scenario the shadow prices of its base run**, as they are, so that nobody changes where they work for the prices alone
+  ([Keep the shadow prices](docs/who-gains.md#keep-the-shadow-prices)).
+- **`cg.model(name, under=other_run)`** computes a model's utilities for one saved run's people with the skims, constants and coefficients of another
+  ([The same people under another run](docs/models/call.md#the-same-people-under-another-run)).
 - **A scenario can start from another one**, with `extends: 2050` in its file, and holds only what it changes. So a future year with its own people, land use and roads is one scenario, and each policy of
   that year is another. `choicegraph config` names the file of every value. A run starts from the road times and shadow prices of the run of the scenario that its own starts from, `choicegraph compare` puts it beside
-  that run, and several at once go in that order. The Scenarios tab of the browser app has **Starts from** and **New scenario from it**, and shows in grey what comes from the other scenario
-  ([Future years](docs/future-years.md)).
+  that run, and several at once go in that order ([Future years](docs/future-years.md)).
+- **The Scenarios tab of the browser app draws the tree of scenarios over its columns**, and each value as a band, from the scenario that sets it over all that take it. After an edit it says which scenarios follow, and how many saved runs
+  are out of date. A new scenario can take its data from a folder, such as `inputs/2050/`: each table gets the file of its name there. The rows of the input files say how many rows each has, and those of skim files how many matrices. A
+  scenario can start from another one later on, be copied under another, and be deleted while others start from it: they keep their numbers, or go too ([Scenarios side by side](docs/ui-scenarios.md)).
 - **A scenario's `skims: {times: ...}` goes over the project's own one skim at a time.** It took the place of all of it, so a scenario with faster transit lost what the project scales. A scenario that names its own skims still leaves the project's
   `times:` out.
 - **`choicegraph status` no longer calls a run stale when a setting says the same in other words**: the patterns of `times:` or the keys of `rename:` in another order, or a skim times 1. A run
   saved before this is called stale once.
 - **`choicegraph lint` reads the file of every scenario**, also without `--scenario`, and reports one that can't be read or that starts from a scenario that is not there.
 - **A study runs a scenario whose name is a number**, such as `scenarios: [2050]`. It refused the number.
+- **`choicegraph find` finds the value of one number at which a result is what you want**: `choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[AUTO]' --is -5%`.
+  Three values run at the same time, then one after another, each nearer. The answer has the range that chance leaves it, and `--keep` writes it as a scenario. Every run is
+  kept, so a search that was stopped goes on, and another goal uses them again. **Find a value**, on the Scenarios tab of the browser app, does the same with a form and a curve that
+  grows with each run ([Find a value](docs/find-a-value.md)).
 - **A run no longer writes `graph.html` into its folder.** `choicegraph graph PROJECT -o page.html` makes the same page, and the Run tab of
   `choicegraph ui` has the drawing ([The interactive page](docs/cli.md#the-interactive-page)).
 - **A model's `prepare:` can count and add up related rows**, such as `n_adults: count(members, age >= 18)` for a household. `choicegraph lint` passed such a formula, and the run
@@ -27,11 +42,18 @@ can change between releases, and no compatibility shims are kept.
 - **The formulas, options and nests of a model can be changed in the browser app**, not only its terms and numbers. Availability rules, attributes, prepared columns and who
   makes the choice open in the editor that terms have. An option can be added like another one, with its coefficients, rules and nest, or taken out. Options and nests are dragged
   from nest to nest, and a new nest starts at a scale that changes no choice ([Build a model in the app](docs/ui-model.md)).
+- **A formula is written in the browser app where it stands, with a list of what fits.** Each name in it is a pill in plain words, with a colour for whose data it is. `p.` lists the
+  numbers of the model with their values, `hh.` what is known of the household, and a word every name that has it. A new term gets a number of its own at 0, and a misspelt name is
+  underlined, with what it may be. Rules, attributes and prepared columns are written the same way. A project gives its own short words in `words.yaml`, under `pills:` and `whose:`
+  ([Write a formula](docs/ui-model.md#write-a-formula)).
+- **A new name for a term whose formula takes several lines was not saved** in the browser app.
 - **The order of the run is arranged in the browser app.** Its stages are one list, moved by arrows or dragged, and a loop is a box around those it repeats: a stage goes in
   or out over its edge. Loops and flows are added and taken out there too. All of it is written to `run:` in project.yaml, each comment staying with its line
   ([The order of the run](docs/ui-model.md#the-order-of-the-run)).
 - **ActivitySim's models of six regions as an example**, `examples/activitysim`: MTC, MTC extended, ARC, MWCOG, PSRC, SEMCOG and SANDAG. One command downloads a model and its
   data from the source and makes a project that runs with no edit ([ActivitySim's models](docs/activitysim-models.md), with a page and a scenario to try for each).
+  With `--larger`, `build.py` takes the data that ActivitySim publishes for more of the region, for all but SANDAG, and the docs give the time and memory of
+  [a run of 100,000 households](docs/activitysim-models.md#with-100000-households) of each.
 - **Every setting of a step has a control in the browser app**, with a sentence on what it does and where its value comes from: how many zones are sampled, how shadow prices
   are found, time windows, blocks and memory of its own, and what each kind of step takes. They were boxes of YAML for `with:` and `shadow_pricing:` alone. The bar of changes
   lists `blocks:`, `chunk_mb:` and the other keys of `steps:` too ([Settings of a step](docs/ui-model.md#settings-of-a-step)).

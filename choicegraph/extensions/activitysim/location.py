@@ -46,6 +46,8 @@ on the prices and the utilities alone. They start from saved prices where there 
 - else, in a scenario's run (run --scenario, not --cold), the prices of its base run, for each
   zone whose target is the same in the scenario.
 
+With the option keep_shadow_prices a scenario takes the base run's prices as they are, for every zone, and runs once.
+
 A segment or zone with no saved price starts as in a cold start. From saved prices at most
 max_iterations_saved iterations run (max_iterations unless given).
 
@@ -257,6 +259,11 @@ class _ShadowPricing:
         self.history: list[dict] = []
         self.iterations = int(sp["max_iterations"])
         if self.method == "simulation":
+            if self.targets.kept:
+                raise SpecError(
+                    f"{name}: keep_shadow_prices: the simulation method finds no prices that another run could keep; give "
+                    "shadow_pricing: method: expected, ctramp or daysim"
+                )
             if folder := step.project.options.get("shadow_prices"):
                 warnings.warn(f"{name}: the simulation method starts afresh and does not read {folder}", stacklevel=2)
             return
@@ -265,6 +272,8 @@ class _ShadowPricing:
             self.values = np.where(np.isnan(saved), self.values, saved)
             if sp["max_iterations_saved"] is not None:
                 self.iterations = int(sp["max_iterations_saved"])
+        if self.targets.kept:
+            self.iterations = 1
 
     # ---- the loop --------------------------------------------------------
     def run(self) -> ChoiceResult:

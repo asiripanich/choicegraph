@@ -2,22 +2,29 @@
 
     python examples/activitysim/build.py NAME WORK
     choicegraph run WORK/NAME --sample 2000
+    python examples/activitysim/build.py NAME WORK --larger
+    choicegraph run WORK/NAME-larger --sample 100000
 
 NAME is mtc, mtc-extended, arc, mwcog, psrc, semcog or sandag. The model of each region and its data (a small part of the
 region) come from ActivitySim's own files, downloaded once into WORK/cache: 55 MB for the first six together, 330 MB for
 sandag. SANDAG's model ships with choicegraph as a starter, so only its data is downloaded; the others go through
-`choicegraph import activitysim`. A folder of this example named after the model, such as arc/, goes over the project: the
+`choicegraph import activitysim`. --larger takes the data of more of the region, from hundreds of thousands of households, which
+ActivitySim keeps apart (larger.yaml says where); SANDAG's is too large to be here. A folder of this example named after the model, such as arc/, goes over the project: the
 scenarios that the docs try.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import sys
 import tarfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
+
+import yaml
 
 from choicegraph.cli import main as choicegraph
 
@@ -57,6 +64,8 @@ SOURCE = "https://files.pythonhosted.org/packages/1f/fd/10fd984b47954174cd054376
 ARCHIVE = "activitysim-1.6.0.tar.gz"
 ARCHIVE_SHA256 = {ARCHIVE: "2603316524940e1ef32f6f9aec641b4a8df885ac070b263e2d242d4a846f782f"}
 EXAMPLES = "activitysim-1.6.0/activitysim/examples"
+LARGER = yaml.safe_load((HERE / "larger.yaml").read_text(encoding="utf-8"))
+LARGER["mtc-extended"] = LARGER["mtc"]
 
 SANDAG = "https://raw.githubusercontent.com/ActivitySim/sandag-abm3-example/68b23d4/data"
 SANDAG_SHA256 = {
@@ -80,8 +89,9 @@ SANDAG_SHA256 = {
 }
 
 
-def make_project(name: str, project: Path, examples: Path) -> None:
-    """The project of model `name`: a copy of the starter, or the import of its folder in ActivitySim's `examples`, with its data."""
+def make_project(name: str, project: Path, examples: Path, larger: dict[str, Path] | None = None) -> None:
+    """The project of model `name`: a copy of the starter, or the import of its folder in ActivitySim's `examples`, with its data,
+    or with the files of `larger` in its place."""
     model = MODELS[name]
     if project.exists():
         raise SystemExit(f"{project} is there already: delete it, or name another WORK")
@@ -93,7 +103,9 @@ def make_project(name: str, project: Path, examples: Path) -> None:
         argv += [a for folder in more for a in ("--configs-dir", folder)]
     if choicegraph(argv):
         raise SystemExit(f"choicegraph {argv[0]} stopped")
-    if model.configs:
+    if larger is not None:
+        _use_larger(project, LARGER[name], larger)
+    elif model.configs:
         shutil.copytree(
             examples / model.data, project / "inputs", dirs_exist_ok=True, ignore=shutil.ignore_patterns(".*")
         )
@@ -101,15 +113,79 @@ def make_project(name: str, project: Path, examples: Path) -> None:
         shutil.copytree(HERE / name, project, dirs_exist_ok=True)
 
 
+def _use_larger(project: Path, wants: dict[str, Any], files: dict[str, Path]) -> None:
+    """`files` as the project's inputs, and in project.yaml the edits that larger.yaml lists for them."""
+    (project / "inputs").mkdir(exist_ok=True)
+    for name, file in files.items():
+        _link(file, project / "inputs" / name)
+    settings = project / "project.yaml"
+    said = settings.read_text(encoding="utf-8")
+    for old, new in wants.get("edits", {}).items():
+        if said.count(old) != 1:
+            raise SystemExit(f"{settings} should have {old.strip()!r} once: larger.yaml is out of date with the import")
+        said = said.replace(old, new)
+    settings.write_text(said, encoding="utf-8")
+
+
+def _link(file: Path, to: Path) -> None:
+    """The same file under a second name, since these take gigabytes; a copy where the disk can't do that."""
+    try:
+        os.link(file, to)
+    except OSError:
+        shutil.copyfile(file, to)
+
+
+def _mwcog_skims(cache: Path, files: dict[str, Path]) -> Path:
+    """One skims.omx for the seven files of MWCOG's larger data, which it links to. Each file but the first repeats a matrix of the
+    one before it, and choicegraph refuses files that hold the same matrix."""
+    import h5py
+
+    out = cache / "skims.omx"
+    with h5py.File(out, "w") as one:
+        for name in (name for name in files if name.endswith(".omx")):
+            with h5py.File(files[name]) as part:
+                for matrix in part["data"]:
+                    if f"data/{matrix}" not in one:
+                        one[f"data/{matrix}"] = h5py.ExternalLink(name, f"/data/{matrix}")
+    return out
+
+
+def _semcog_skims(cache: Path, files: dict[str, Path]) -> Path:
+    """The two matrices that SEMCOG's model reads and its larger data lacks. COUNTY is the county of the destination, as in the
+    small data. DIST, a distance of its own there, is taken from the distance by car at night, which is close to it."""
+    import h5py
+    import numpy as np
+    import polars as pl
+
+    out = cache / "skims_added.omx"
+    with h5py.File(files["skims_offpeak.omx"]) as skims:
+        distance = skims["data/SOV_DIST__EA"][:]
+    zones = pl.read_csv(files["land_use.csv"], columns=["TAZ", "COUNTY"]).unique("TAZ")
+    county = np.zeros(len(distance), distance.dtype)
+    county[zones["TAZ"].to_numpy() - 1] = zones["COUNTY"].to_numpy()
+    with h5py.File(out, "w") as added:
+        added.attrs["OMX_VERSION"], added.attrs["SHAPE"] = np.bytes_(b"0.2"), np.array(distance.shape, "int32")
+        for name, matrix in {"DIST": distance, "COUNTY": np.broadcast_to(county, distance.shape)}.items():
+            added.create_dataset(f"data/{name}", data=matrix, compression="gzip", compression_opts=1)
+    return out
+
+
 def main() -> None:
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("name", choices=MODELS, help="which model")
     cli.add_argument("work", type=Path, help="the folder to build in: the project goes to WORK/NAME")
     cli.add_argument("--cache", type=Path, help="where the downloads go and stay (default WORK/cache)")
+    cli.add_argument(
+        "--larger",
+        action="store_true",
+        help="with the data of more of the region: the project goes to WORK/NAME-larger",
+    )
     args = cli.parse_args()
+    if args.larger and args.name not in LARGER:
+        cli.error(f"--larger is not for {args.name}")
     work = args.work.resolve()
     cache = (args.cache or work / "cache").resolve()
-    model, project = MODELS[args.name], work / args.name
+    model, project = MODELS[args.name], work / (f"{args.name}-larger" if args.larger else args.name)
     sys.path.insert(0, str(BENCH))
     from network import fetch
 
@@ -118,13 +194,21 @@ def main() -> None:
         wanted = tuple(f"{EXAMPLES}/{folder}/" for folder in (*model.configs, model.data))
         with tarfile.open(archive) as tar:
             tar.extractall(cache, [m for m in tar if m.name.startswith(wanted)], filter="data")
-        make_project(args.name, project, cache / EXAMPLES)
+        larger = None
+        if args.larger:
+            wants = LARGER[args.name]
+            larger = fetch(cache / wants["called"], wants["source"], wants["sha256"])
+            if args.name == "mwcog":
+                larger["skims.omx"] = _mwcog_skims(cache / wants["called"], larger)
+            if args.name == "semcog":
+                larger["skims_added.omx"] = _semcog_skims(cache / wants["called"], larger)
+        make_project(args.name, project, cache / EXAMPLES, larger)
     else:
         files = fetch(cache / args.name, SANDAG, SANDAG_SHA256)
         make_project(args.name, project, cache)
         for name, file in files.items():
             shutil.copyfile(file, project / "inputs" / name)
-    print(f"run it:  choicegraph run {project} --sample 2000")
+    print(f"run it:  choicegraph run {project} --sample {100_000 if args.larger else 2000}")
 
 
 if __name__ == "__main__":

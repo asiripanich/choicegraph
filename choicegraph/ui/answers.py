@@ -6,6 +6,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET graph?flow=     the model system as the Run screen draws it (core.lint.render.as_dict); flow: another one of run:
     GET flow?name=      the run order and lint's problems of another flow of run:, for the Run screen
     GET step?id=&file=  one step and its model (file: another spec the step reads)
+    GET names?id=&file=   every name that a formula of that spec can read, for the list beside one that is written (vocabulary.py)
     GET add             the steps that can be added, and what a new one can be about (add_step.py)
     GET add?name=&from=&after=   what would not fit of one, which adds nothing
     GET arrange?flow=   the stages, loops and steps of a flow of run:, for the page that puts them in order (arrange.py)
@@ -17,7 +18,10 @@ first page, which opens and makes projects, has answers of its own (start.py).
                              found (estimation_setup.py), and going: the one that the app started (estimating.py)
     GET settings?page=  one page of the project's own settings: constants (pages.py)
     GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
-                             scenarios/numbers?model=   the coefficients that a row can be of (scenario_sheet.py)
+                             scenarios/numbers?model=   the coefficients that a row can be of; scenarios/folder?name=&from=
+                             what one made from a folder of the inputs says (scenario_sheet.py); scenarios/stale?name=   which
+                             of its saved runs an edit put out of date (scenario_runs.py)
+    GET find/start      what a search for a value can change and watch; find/search?name=: one, and its runs so far (find.py)
     GET files           every file of the project, and in how many lines each differs (files_page.py)
     GET file?name=      one of them, line by line
     GET signature       changes when a file of the project changes; the page asks every two seconds
@@ -59,7 +63,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
                              open: {step, file}: answers that step again too
     POST run            start what the Run form asks for (commands.py): `choicegraph run` and `choicegraph study`, one after the
-                             other, or `choicegraph calibrate`; replace: the saved runs that they may replace. dry: only say the
+                             other, `choicegraph calibrate`, or `choicegraph find` ({find: {...}}); replace: the saved runs that they may replace. dry: only say the
                              commands, how many runs they make and which saved runs make way
     POST stop           stop all that the app was asked to run; {name}: that run alone, and the others go on
 
@@ -85,12 +89,15 @@ from . import (
     estimation_edit,
     estimation_setup,
     files_page,
+    find,
     households,
     network,
     pages,
+    scenario_runs,
     scenario_sheet,
     studying,
     summary_edit,
+    vocabulary,
 )
 from .child import refuse_beside
 from .workspace import Workspace
@@ -150,6 +157,8 @@ class Answers:
                 return ws.calibration(name)
             case "step":
                 return ws.step(query.get("id", ""), query.get("file") or None)
+            case "names":
+                return vocabulary.names_of(ws, query.get("id", ""), query.get("file") or None)
             case "settings":
                 return pages.page(ws, query.get("page", ""))
             case "scenarios":
@@ -158,6 +167,10 @@ class Answers:
                 return scenario_sheet.problems(ws)
             case "scenarios/numbers":
                 return scenario_sheet.numbers(ws, query.get("model", ""))
+            case "scenarios/folder":
+                return scenario_sheet.folder(ws, name, query.get("from", ""))
+            case "scenarios/stale":
+                return scenario_runs.stale(ws, name)
             case "files":
                 return files_page.listing(ws)
             case "file":
@@ -189,6 +202,8 @@ class Answers:
             return calibration_setup.ask(ws, self.dashboard.board, rest, query)
         if first == "estimation":
             return estimation_setup.ask(ws, rest, query)
+        if first == "find":
+            return find.ask(ws, self.dashboard.board, rest, query)
         if first == "summary":
             return summary_edit.ask(ws, self.dashboard.board, rest, query)
         if first == "network":

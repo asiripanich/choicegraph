@@ -237,6 +237,15 @@ class ProjectDecl:
         rows = self.coefficient_rows
         return coefficient_rows.apply(rows, self.with_named(pkg)) if rows else {}
 
+    def scenario_rows(self, packages: list[PackageDecl]) -> list[tuple[str, coefficient_rows.Given]]:
+        """The coefficient rows that the scenario changes, and those that it starts from, in the order they apply, each with
+        its package."""
+        if self.scenario is None:
+            return []
+        by = {layer.label for layer in self.scenario.layers}
+        each = ((pkg.name, coefficient_rows.each_row(self.coefficient_rows, self.with_named(pkg))) for pkg in packages)
+        return [(package, given) for package, rows in each for given in rows if given.named.by in by]
+
     def with_named(self, pkg: PackageDecl) -> PackageDecl:
         """The package with the models `coefficients:` names and its package.yaml does not list, as a project it extends
         has them, or as their files say when the project took their steps out: a model that is listed may read their

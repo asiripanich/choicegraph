@@ -282,7 +282,7 @@ def test_every_command_a_skill_names_exists(path):
             if token in subs:
                 parser = subs[token]
                 parser_flags = _flags(parser)
-            elif token.startswith("-") and not token.startswith("---"):
+            elif token.startswith("-") and not re.match(r"---|-\d", token):  # -5% is a value
                 flag = token.split("=")[0]
                 assert flag in parser_flags, f"{written!r}: {parser.prog} has no {flag}"
         first = tokens[0] if tokens else ""

@@ -1,0 +1,20 @@
+{
+ "called": "prototype_mtc_sf",
+ "sample": 100000,
+ "zones": 190,
+ "large_zones": null,
+ "households": 412758,
+ "steps": 44,
+ "seconds": 36.0,
+ "peak_gb": 2.81,
+ "trips": 832561,
+ "skipped": 0,
+ "settings": "14.2 GB (15.9 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 100,000 households; one piece would take about 1.6 GB; the run is in 4 blocks of about 25,000 households, 4 at once, to use the 4 cores",
+ "machine": {
+  "processor": "Intel Xeon Processor @ 2.30GHz",
+  "cores": 4,
+  "memory_gb": 16.9,
+  "system": "Ubuntu 24.04.5 LTS, x86_64",
+  "python": "3.13.18"
+ }
+}
