@@ -19,7 +19,7 @@ they live.
 
 ## Pick what it shows
 
-1. Tick a run beside the base, as on [Compare](ui-results.md#compare). With several, buttons above the map pick one.
+1. Tick a run beside the base, as under [What they chose](ui-results.md#compare). With several, buttons above the map pick one.
 2. Pick a decision in the list at the left. Until you do, the map has the one that changed most.
 3. Set the rest above the map:
 
@@ -58,7 +58,7 @@ Two runs with the same households and seed draw the same random numbers, so most
 
 - **One run beside one:** the range comes from the households that changed, and from how much each of them changed. Six households that all
   change the same way are not enough for a clear change, and seven are.
-- **Three [seeds](scenarios.md#is-the-change-real-or-chance) or more on each side:** the range comes from the seeds, as in the panels of Compare.
+- **Three [seeds](scenarios.md#is-the-change-real-or-chance) or more on each side:** the range comes from the seeds, as in [the panels](ui-results.md#the-panels).
 
 A range holds the change 95 times in 100. So of 100 areas where nothing really changes, about 5 look clear.
 

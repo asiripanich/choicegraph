@@ -25,7 +25,7 @@ On the **Run** tab, under **Run the model**, fill in what you need. The name is 
 The form shows the `choicegraph run` command that it starts, the same as you would type. One run goes at a time.
 
 **To compare a scenario with the project as it is**, run the project once with no scenario, then again with the scenario picked. Then open
-[Compare](ui-results.md#compare).
+[Results](ui-results.md#compare) and tick both.
 
 **To replace a saved run**, type its name. The button then asks once more. The old run is kept beside the new one as `NAME.before` until the
 new one finishes, and stays when the new one fails.
@@ -58,7 +58,7 @@ seeds it shows the seed that started last, and **Stop** stops them all.
 A finished run has **See the results**. One that failed says why in a red box at its top, with a link to the step it failed in.
 
 On the right are the saved runs, as [`choicegraph list`](cli.md#list) lists them. Click one to see its [results](ui-results.md#results). A
-[study](studies.md) is listed too: you start it on the command line, and look at it on the [Compare](ui-results.md#compare) tab.
+[study](studies.md) is listed too: you start it on the command line, and look at it on the [Results](ui-results.md#how-sure-the-numbers-are) tab.
 
 ## The limits of a loop
 

@@ -5,6 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **One Results tab in the browser app for one run and for several.** Tick one saved run to see its results, or more to put them side by side; the name of a run shows that run
+  only. How long each step took, its memory and its engine stand side by side too, a run of several seeds shows the average of its seeds, and a study stands beside its own run of
+  the project ([Results and households](docs/ui-results.md)). The Compare tab is gone, and its addresses `#compare` with it: use `#results?base=NAME&runs=NAME,NAME`.
 - **See where a scenario changes something, on a map.** The Results tab of the browser app has a new part, **On a map**: each zone, or each larger area that a column of the
   zones makes (a suburb, a county), in the colour of its change in one option of a decision or in a summary that adds up. The zone is that of the home, the workplace, or the
   start or end of a tour or trip. A change that could be chance is pale: the seeds say so, or with one run beside one the households that changed. It follows

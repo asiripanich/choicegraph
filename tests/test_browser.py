@@ -569,6 +569,19 @@ def test_a_run_is_ticked_alone_or_beside_others(app, page, city):
     assert page.get_by_role("button", name="What they chose").is_disabled()
 
 
+def test_the_seeds_of_a_run_are_listed_when_it_is_the_one_shown(app, page, city):
+    dashboard_city.seeds_of(city, "often", {0: city / "runs/base", 1: city / "runs/short_walks"})
+    runs = page.get_by_role("region", name="Saved runs")
+    seed = runs.get_by_role("button", name=re.compile("^seed_1"))
+    go(page, app, "results?base=often&runs=short_walks")
+    runs.get_by_role("button", name=re.compile("^often.*2 seeds", re.DOTALL)).wait_for()
+    assert not seed.count()
+    runs.get_by_label("Tick short_walks").uncheck()
+    seed.click()  # that seed only, with its brothers still beside it
+    page.locator(".ctitle h1").get_by_text("often/seed_1", exact=True).wait_for()
+    assert seed.count() and not runs.get_by_role("checkbox", checked=True).count()
+
+
 def test_how_two_runs_went_stands_side_by_side(app, page, city):
     steps = pl.read_csv(city / "runs/base/steps.csv")
     go(page, app, "results?base=base&runs=short_walks&show=how")

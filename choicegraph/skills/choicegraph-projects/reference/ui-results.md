@@ -1,32 +1,141 @@
 <!-- Copied from docs/ui-results.md by scripts/update_skills.py. Edit that page, not this copy. -->
 
-# Results, compare and households
+# Results and households
 
-**Open a saved run on the Results tab, put it beside others on Compare, and see on Households why people chose what they did.**
-Three tabs of [the browser app](ui.md).
+**The Results tab shows what a saved run gave, and puts several runs beside each other. The Households tab shows why its people chose what they did.**
+This page shows how to read these two tabs of [the browser app](ui.md).
 
 | You want to know | Go to |
 |---|---|
-| what a run gave, and how long each step took | [Results](#results) |
-| whether a calibration met its targets | [The report of a calibration](#the-report-of-a-calibration) |
-| what a scenario changes, and for whom | [Compare](#compare) |
+| what a run gave | [Results](#results) |
+| what a scenario changes, and for whom | [What they chose](#compare) |
 | where it changes something | [On a map](ui-map.md) |
 | why few people take the bus | [What people could choose](#what-people-could-choose) |
+| how long each step took, and what an edit makes out of date | [How it ran](#how-it-ran) |
+| whether a calibration met its targets | [The report of a calibration](#the-report-of-a-calibration) |
 | why one person chose this | [Households](#households) |
 
 ## Results
 
-![a saved run: how long it took, what an edit since would recompute, and its summaries](https://cg.amarin.dev/stable/_images/ui-results.png)
 
-The **Results** tab opens `base` until you click another run in the list. It shows:
+![One saved run: the list of runs with a box for each and one of them ticked, the parts of the page in a row, who is counted, and the run's own numbers](https://cg.amarin.dev/stable/_images/ui-results.png)
 
-- the run's **summaries** as tables, and its **time per step**,
-- under **Since this run**, the steps that an edit made since would recompute, as [`choicegraph status`](https://cg.amarin.dev/stable/cli.html#status) says.
+**Tick the runs that you want to see**, in the list at the left:
 
-**Compare with** opens the run on the [Compare](#compare) tab: a scenario beside the project as it is, any other run as the base. A run that failed or was stopped opens too, with its message and the
-steps it got through. A run of several seeds is listed with a run for each seed.
+| Ticked | What you see |
+|---|---|
+| one run | its own results |
+| two or more | the runs beside a base, each in its own colour |
 
-### The report of a calibration
+- **Click the name of a run** to see that run and no other.
+- **Compared with** picks the base from the runs that are ticked. The project as it is comes first, if it is one of them.
+- **A run that failed or was stopped has no box to tick.** Click its name to see its message and the steps it got through.
+- **A run of several seeds** is one run in the list. Click its name to have its seeds under it.
+
+The first time, the tab opens with `base` beside one other run. The address holds all you picked, so a reload shows the same.
+The row under the title says what to see of these runs.
+
+## What they chose
+
+![a scenario beside its base for poorer households of two counties: the runs and the decisions on the left, what is counted at each level, and the headline figures](https://cg.amarin.dev/stable/_images/ui-compare.png)
+
+1. Tick the runs. With one, every number is that run's own.
+2. Under **Who and what to count**, add filters to look at a part of the population.
+3. Read the headline figures, then the panel of each decision, in run order or the biggest change first.
+
+With two runs or more, the line under the title is the [`choicegraph compare`](https://cg.amarin.dev/stable/cli.html#compare) command that prints the same numbers, and **Save these tables** writes the
+tables that it writes.
+
+### Filters and segments
+
+**+ Filter** has a box for each level: households, people, tours and trips. Tick values, give a from and a to, or write the expression yourself, as in
+the `where:` of a summary. The columns come from the inputs, from the zones (such as the county a household lives in), and from the models, where each run
+uses its own.
+
+![the filter on the counties that households live in: a tick for each county, with how many households live there](https://cg.amarin.dev/stable/_images/ui-compare-filter.png)
+
+A filter keeps the rows on its own level and what belongs to them on the levels after it. A filter on trips leaves the households whole.
+
+**Save as segment** gives the filters a [name](segments.md), which also works on the command line. It shows the lines that it adds to `segments.yaml`, and
+**Save segment** writes them. A study can show everyone, and the segments that were saved before its runs.
+
+### The panels
+
+![the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range over seeds or over the runs of a study](https://cg.amarin.dev/stable/_images/ui-compare-panels.png)
+
+- **Change** draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. One run alone has no change to show.
+- **A filled dot** is a change whose range over the seeds leaves out zero. **A hollow dot** could be chance, as every change of a single run could.
+  With a 95% range, about 1 change in 20 looks clear by chance.
+- **Faded** changes are of fewer than 500 rows.
+- **Values** draws the base and each run as bars, and **Table** gives the numbers.
+- **Open** shows one decision at full width, with all its options.
+
+At the foot of the page are the roads, transit and the trips in the matrices, and the summary tables with every column, as each run wrote them. They are for
+everyone: no filter reaches them. A run of other households or another seed than the base is shown only after you press **Compare anyway**, with a warning.
+
+### How sure the numbers are
+
+
+Tick a [study](studies.md), or several. Read **What is uncertain** before the ranges: it says what each study takes as unsure, and how far its runs went from the
+project's own value. A study that varies less has narrower ranges, and is no surer for it.
+
+![two studies side by side: one varies the cost of driving, the fares and the weight of travel time, the other only the cost of driving](https://cg.amarin.dev/stable/_images/ui-compare-uncertain.png)
+
+In the panels, the line of a study is how far the uncertain inputs move a number, with the input that moves it most under it. It says nothing about
+chance, as all runs of a study have the same households and random draws. A filled dot goes the same way in every draw (in nearly every
+one, where there are 20 or more), and a hollow one up in some and down in others.
+
+![tour_mode_choice, open, with two studies: the range of the project as it is and of free transit in each, and the input that moves each mode most](https://cg.amarin.dev/stable/_images/ui-compare-study.png)
+
+Click a row of an open decision to see **every run** behind it, a dot for each draw or seed. **What moves it** has a bar for each input of a
+study: how far the result goes when that input goes from low to high, and its share of the ups and downs.
+
+![the transit row, open: a dot for each draw of two studies, with and without free transit, and bars for the inputs that move it](https://cg.amarin.dev/stable/_images/ui-compare-runs.png)
+
+## What people could choose
+
+
+Few people take the bus. Is there none for them, or do they prefer something else? Press **What they could choose**, under the title. The light
+bar is how many an option was **available** to, and the dark bar on it how many **chose** it.
+
+![tour_mode_choice by the kind of person: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group](https://cg.amarin.dev/stable/_images/ui-could.png)
+
+- **A short light bar**: the option was not there for most of them. Look at its `availability:` in the model, or at the times and distances it reads.
+- **A long light bar with a short dark one**: they could, and chose something else. Look at the coefficients.
+- **Chosen when available** is the share of those with the option who took it.
+
+An option can be available and still far too slow or dear. Under **Count an option when it**, **had a 5% chance or more** counts only the options that the model
+gave a real chance:
+
+![the same tours, with only the options counted that had a 5% chance or more: the light bars of cycling and transit are much shorter](https://cg.amarin.dev/stable/_images/ui-could-likely.png)
+
+**Group by** splits the choosers by any column of their own, or of their person or household. The filters work here too, and buttons above the table pick the run.
+
+The app works the options out again from the run's tables, skims and coefficients, which takes a few seconds for each decision.
+
+<details>
+<summary>Its limits</summary>
+
+- Of more than 100,000 households it reads 100,000, evenly picked, and says so.
+- When a later step changed what a choice had read, a line counts the choices that do not fit any more.
+- Two kinds of decision are grey in the list: a choice of a zone, as every zone has its own answer (follow it on [Households](#households)), and one with
+  more than 64 options.
+- A fractional run, and one saved without its tables, cannot be shown.
+
+</details>
+
+## How it ran
+
+![Three runs side by side: when each ran, how long it took, its memory and disk, how many of its steps are out of date, and the seconds of every step with the difference from the base](https://cg.amarin.dev/stable/_images/ui-results-how.png)
+
+- **One run**: under **Since this run**, the steps that an edit made since makes out of date, as [`choicegraph status`](https://cg.amarin.dev/stable/cli.html#status) says, and then the time,
+  rows and peak memory of every step.
+- **Several runs**: a column for each. The small number beside a step is the difference from the base.
+- **A run of several seeds** has the average of its seeds for each step, and the highest peak.
+
+A line under the title says when an edit has made a run out of date, whichever part you look at.
+
+## The report of a calibration
 
 
 ![the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, the command that keeps the new numbers, and every row before and after beside its target](https://cg.amarin.dev/stable/_images/ui-calibration.png)
@@ -51,93 +160,7 @@ that rests on few observations, is named under the table:
 
 ![the shifts of the calibration as bars, one opened to its two coefficients, before and after](https://cg.amarin.dev/stable/_images/ui-calibration-changed.png)
 
-Below are the targets that were only reported, the watched summaries and the passes. **Summaries and steps** has the rest of the run, and **Calibrate again**
-goes back to [the Run tab](ui-run.md#a-calibration).
-
-## Compare
-
-
-![a scenario beside its base for poorer households of two counties: the runs and the decisions on the left, what is counted at each level, and the headline figures](https://cg.amarin.dev/stable/_images/ui-compare.png)
-
-1. Pick the base under **Compared with**, and tick the runs to put beside it. Each keeps its colour on every chart.
-2. Under **Who and what to count**, add filters to look at a part of the population.
-3. Read the headline figures, then the panel of each decision, in run order or the biggest change first.
-
-The line under the title is the [`choicegraph compare`](https://cg.amarin.dev/stable/cli.html#compare) command that prints the same numbers, and **Save these tables** writes the tables that it writes.
-The address holds all you picked, so a reload shows the same.
-
-### Filters and segments
-
-**+ Filter** has a box for each level: households, people, tours and trips. Tick values, give a from and a to, or write the expression yourself, as in
-the `where:` of a summary. The columns come from the inputs, from the zones (such as the county a household lives in), and from the models, where each run
-uses its own.
-
-![the filter on the counties that households live in: a tick for each county, with how many households live there](https://cg.amarin.dev/stable/_images/ui-compare-filter.png)
-
-A filter keeps the rows on its own level and what belongs to them on the levels after it. A filter on trips leaves the households whole.
-
-**Save as segment** gives the filters a [name](segments.md), which also works on the command line. It shows the lines that it adds to `segments.yaml`, and
-**Save segment** writes them. A study can show everyone, and the segments that were saved before its runs.
-
-### The panels
-
-![the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range over seeds or over the runs of a study](https://cg.amarin.dev/stable/_images/ui-compare-panels.png)
-
-- **Change** draws a dot for each run: how far a share moved, in percentage points, or a count, in percent.
-- **A filled dot** is a change whose range over the seeds leaves out zero. **A hollow dot** could be chance, as every change of a single run could.
-  With a 95% range, about 1 change in 20 looks clear by chance.
-- **Faded** changes are of fewer than 500 rows.
-- **Values** draws the base and each run as bars, and **Table** gives the numbers.
-- **Open** shows one decision at full width, with all its options.
-
-Roads, transit, the trips in the matrices, time and memory are at the foot of the page, for everyone: no filter reaches them. A run of other households or
-another seed than the base is shown only after you press **Compare anyway**, with a warning.
-
-### How sure the numbers are
-
-
-Tick a [study](studies.md), or several. Read **What is uncertain** before the ranges: it says what each study takes as unsure, and how far its runs went from the
-project's own value. A study that varies less has narrower ranges, and is no surer for it.
-
-![two studies side by side: one varies the cost of driving, the fares and the weight of travel time, the other only the cost of driving](https://cg.amarin.dev/stable/_images/ui-compare-uncertain.png)
-
-In the panels, the line of a study is how far the uncertain inputs move a number, with the input that moves it most under it. It says nothing about
-chance, as all runs of a study have the same households and random draws. A filled dot goes the same way in every draw (in nearly every
-one, where there are 20 or more), and a hollow one up in some and down in others.
-
-![tour_mode_choice, open, with two studies: the range of the project as it is and of free transit in each, and the input that moves each mode most](https://cg.amarin.dev/stable/_images/ui-compare-study.png)
-
-Click a row of an open decision to see **every run** behind it, a dot for each draw or seed. **What moves it** has a bar for each input of a
-study: how far the result goes when that input goes from low to high, and its share of the ups and downs.
-
-![the transit row, open: a dot for each draw of two studies, with and without free transit, and bars for the inputs that move it](https://cg.amarin.dev/stable/_images/ui-compare-runs.png)
-
-## What people could choose
-
-
-Few people take the bus. Is there none for them, or do they prefer something else? Press **What they could choose**, at the top of the Compare tab. The light
-bar is how many an option was **available** to, and the dark bar on it how many **chose** it.
-
-![tour_mode_choice by the kind of person: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group](https://cg.amarin.dev/stable/_images/ui-could.png)
-
-- **A short light bar**: the option was not there for most of them. Look at its `availability:` in the model, or at the times and distances it reads.
-- **A long light bar with a short dark one**: they could, and chose something else. Look at the coefficients.
-- **Chosen when available** is the share of those with the option who took it.
-
-An option can be available and still far too slow or dear. Under **Count an option when it**, **had a 5% chance or more** counts only the options that the model
-gave a real chance:
-
-![the same tours, with only the options counted that had a 5% chance or more: the light bars of cycling and transit are much shorter](https://cg.amarin.dev/stable/_images/ui-could-likely.png)
-
-**Group by** splits the choosers by any column of their own, or of their person or household. The filters work here too, and buttons above the table pick the run.
-
-The app works the options out again from the run's tables, skims and coefficients, which takes a few seconds for each decision. Some limits:
-
-- Of more than 100,000 households it reads 100,000, evenly picked, and says so.
-- When a later step changed what a choice had read, a line counts the choices that do not fit any more.
-- Two kinds of decision are grey in the list: a choice of a zone, as every zone has its own answer (follow it on [Households](#households)), and one with
-  more than 64 options.
-- A fractional run, and one saved without its tables, cannot be shown.
+Below are the targets that were only reported, the watched summaries and the passes. **Calibrate again** goes back to [the Run tab](ui-run.md#a-calibration).
 
 ## Households
 
@@ -154,10 +177,15 @@ a model, or to explain a result.
 
 [Try it in your browser](https://cg.amarin.dev/stable/in-your-browser.html), with 5,000 households to click through. The family in these pictures is from an earlier run of [Brisbane](https://cg.amarin.dev/stable/brisbane.html).
 
+<details>
+<summary>What is only drawn, and why more cars can be out than a household owns</summary>
+
 **What is only drawn.** A run knows the zones of a trip and the hour in which it begins. The minutes inside the hour and the straight lines are the page's.
 
 **2 cars out, owns 1** is no mistake of the page: each person chooses how to travel without asking who else has the car. The row counts
 only trips that take a car of the household for certain, as when someone drives alone.
+
+</details>
 
 ### Find a household
 
@@ -194,9 +222,14 @@ A choice of **when** has a table of hours, and one of **how** a bar for each opt
 
 ### What a run must have
 
+<details>
+<summary>Which runs the Households tab lists, and what it says of each</summary>
+
 The tab lists the runs that kept their tables, as every run does without `save: {state: false}`. Without the [skims](inputs.md) it shows the day, but not why. A
 run with `--mode fractional` has no single day to show. With `method: monte_carlo`, as in the MTC and SANDAG starters, there is no bar for the random draw, and nothing
 on what would have changed the choice. The project that [runs in your browser](https://cg.amarin.dev/stable/in-your-browser.html) has `method: eet`, and shows both.
+
+</details>
 
 ### Keys
 
