@@ -22,9 +22,7 @@ PAGE = mmap.PAGESIZE
 LONGEST = max(128 * 1024 // PAGE, 1)  # pages asked for at once: Linux cuts a longer request short
 GAP = 4  # pages between two runs of pages that are read too rather than asked for apart
 ROOM = 0.7  # of the memory that is free, what the matrices of a model may take to be left to the operating system
-SHARE = (
-    0.35  # of the memory that is free, the most that the processes of a run ask for ahead: it stays until it is read
-)
+SHARE = 0.7  # of the free memory, the most that the processes of a run ask for ahead: it stays until it is read
 ALWAYS_FIT = 1 << 30  # bytes of matrices for which the free memory is not looked up
 
 
