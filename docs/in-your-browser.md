@@ -43,7 +43,7 @@ worker, which does the run and sends its progress and results back. Stopping the
 - **A reload forgets.** Your changes and runs last as long as the page is open.
 - **It needs memory:** while a run goes, about 1.4 GB in Chrome and 2.2 GB in Safari. Use a recent Chrome, Edge, Firefox or Safari.
 - **On a phone or a tablet** the app takes less, about 1 GB in Chrome and 1.7 GB in Safari, and waits while a run goes: the black bar names the step it is at, and a run can't be stopped.
-  An iPhone ends a page that takes too much. The Models and Compare screens are easier to read on a computer.
+  We tried it on an iPhone. A phone ends a page that takes too much memory, so an older one may not finish a run. The Models and Compare screens are easier to read on a computer.
 
   <img src="_static/in-your-browser-phone.png" width="520" alt="The Run screen on a phone: while a run goes, the black bar names the step it is at; after it, the finished run is under the form">
 
