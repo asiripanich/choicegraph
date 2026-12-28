@@ -63,6 +63,7 @@ PAGES: dict[str, dict[str, str]] = {
         "changing-a-project.md": "concepts/changing-a-project.md",
         "inputs.md": "models/inputs.md",
         "scenarios.md": "scenarios.md",
+        "future-years.md": "future-years.md",
         "segments.md": "segments.md",
         "how-sure.md": "how-sure.md",
         "studies.md": "studies.md",

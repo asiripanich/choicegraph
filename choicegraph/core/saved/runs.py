@@ -21,8 +21,9 @@ choicegraph's version. local.yaml is not copied either; the options it set are i
 
 Paths inside a run folder are relative to it (a skim version, the project), so a run folder can be
 moved or zipped. The project is recorded relative to the run folder when the run is under it
-(`../..`), else as an absolute path. A scenario is recorded by its name, and a scenario file that is not one of scenarios/
-by its path too (`scenario_file`, from the project's folder when it is inside it).
+(`../..`), else as an absolute path. A scenario is recorded by its name, with the names of those that it starts from
+(`scenario_extends`), and a scenario file that is not one of scenarios/ by its path too (`scenario_file`, from the project's
+folder when it is inside it).
 """
 
 from __future__ import annotations
@@ -84,12 +85,16 @@ def check_name(name: str) -> str:
 
 
 def default_name(decl) -> str:
-    """A run's name when --name is not given: the name of its flow of run:, unless it is the project's default
-    (the first flow written, or the only one), which is base. A scenario's run is named after the scenario
-    (and its flow, when that is not the default: `dearer_driving.loop`)."""
+    """A run's name when --name is not given."""
+    return usual_name(decl, decl.scenario.name if getattr(decl, "scenario", None) else None)
+
+
+def usual_name(decl, scenario: str | None) -> str:
+    """The name that the run of a scenario, or of the project as it is, has unless --name gives another: the name of its flow of
+    run:, unless it is the project's default (the first flow written, or the only one), which is base. A scenario's run is
+    named after the scenario (and its flow, when that is not the default: `dearer_driving.loop`)."""
     first = next(iter(decl.flows), DEFAULT_FLOW)
     flow = None if decl.flow == first else decl.flow
-    scenario = decl.scenario.name if getattr(decl, "scenario", None) else None
     if scenario:
         return f"{scenario}.{flow}" if flow else scenario
     return flow or DEFAULT_NAME
@@ -278,12 +283,15 @@ def in_project(path: str | Path, root: str | Path) -> str:
 
 
 def scenario_record(decl) -> dict:
-    """What run.json says of the scenario a run runs (`scenario_of` reads it)."""
+    """What run.json says of the scenario a run runs (`scenario_of` reads it). scenario_extends: the names of those that it
+    starts from, the nearest first."""
     scenario = decl.scenario
-    by_path = scenario is not None and scenarios.is_path(scenario.given)
+    if scenario is None:
+        return {"scenario": None}
     return {
-        "scenario": None if scenario is None else scenario.name,
-        **({"scenario_file": in_project(scenario.file, decl.root)} if by_path else {}),
+        "scenario": scenario.name,
+        **({"scenario_file": in_project(scenario.file, decl.root)} if scenarios.is_path(scenario.given) else {}),
+        **({"scenario_extends": scenario.below} if scenario.below else {}),
     }
 
 
@@ -567,14 +575,10 @@ def write_config(decl, folder: str | Path) -> Path:
         if (dest / "packages" / name).is_dir():  # an installed extension's own specs name nothing outside it
             _bring_outside(decl.load_package(name), dest)
     scenario = getattr(decl, "scenario", None)
-    if scenario is not None:  # the scenario's file and its coefficient CSVs, read back with the run
-        folder_of = dest / scenarios.FOLDER
-        folder_of.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(scenario.file, folder_of / scenario.file.name)
-        for csv in (named.file for named in scenario.rows if named.value is None):
-            rel = csv.relative_to(scenario.file.parent.resolve())  # scenarios.read keeps them there
-            (folder_of / rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(csv, folder_of / rel)
+    for layer in scenario.layers if scenario is not None else ():  # its file and those it starts from, with their CSVs
+        for file, rel in layer.files():
+            (dest / scenarios.FOLDER / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(file, dest / scenarios.FOLDER / rel)
     return dest
 
 
