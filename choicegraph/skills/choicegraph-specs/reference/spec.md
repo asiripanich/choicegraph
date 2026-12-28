@@ -116,6 +116,7 @@ A model with `alternatives_from:` has one utility for every alternative, so its
 values per chooser and alternative.
 
 > **Planned for the grammar:** `bands()` and `cut()`, and aggregates over related rows such as `count(members, worker)`.
+> A [derived column](https://cg.amarin.dev/stable/concepts/entities.html#links-to-many-rows) counts related rows today.
 
 ## Utilities
 

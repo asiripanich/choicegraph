@@ -40,7 +40,7 @@ A project may hold more, each for one command:
 
 ## Where Python is allowed
 
-Python runs in four places only, each named in a YAML file:
+Python runs only where a YAML file names it:
 
 | place | what it may do |
 |---|---|
@@ -48,6 +48,8 @@ Python runs in four places only, each named in a YAML file:
 | a model's [`prepare:` function](prepare.md) | add columns for that one model |
 | [input adapters](inputs.md) | turn an awkward source into a table that is checked against its schema |
 | [summary functions](summaries.md) | a summary that YAML can't say |
+| a model step's [`then:`](../concepts/packages.md#packages), with `reads:` and `writes:` | work with the choices that the model just made |
+| the project's [`data:` function](../concepts/packages.md#projects) | load more data after `inputs:` |
 
 There are no spec builders, preprocessors or run scripts. YAML is the only way to
 write a model.

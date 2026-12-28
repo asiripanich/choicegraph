@@ -140,8 +140,10 @@ Every run of a project with targets prints a line for each and writes
 `outputs/<package>/targets/<name>.csv`:
 
 ```text
-targets: work_tour_modes: 13 of 20 target rows inside; furthest: DRIVEALONEFREE is 0.4717 against 0.3784 (tolerance 0.01)
+targets: work_tour_modes: 13 of 20 target rows inside (1 more not used); furthest: DRIVEALONEFREE is 0.472 against 0.378 (tolerance 0.0129)
 ```
+
+The tolerance is 0.0129 and not 0.01, because 5,610 observations can't say it closer.
 
 | column | what it holds |
 |---|---|

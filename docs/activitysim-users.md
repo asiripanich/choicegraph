@@ -34,7 +34,7 @@ The left column is what you write today. The right column is where the same thin
 | In ActivitySim | In choicegraph | More |
 | --- | --- | --- |
 | sharrow | Numba kernels written from the specs of the larger models, compiled once and cached; NumPy computes the rest | [Why choicegraph is faster](why-faster.md) |
-| `chunk_size` and chunk training | nothing to train: `--memory 16` keeps a run inside 16 GB | [Workers, memory and chunks](workers-memory-chunks.md) |
+| `chunk_size` and chunk training | nothing: a run stays within the free memory. `--memory 16` holds it to 16 GB | [Workers, memory and chunks](workers-memory-chunks.md) |
 | `multiprocess` and `num_processes` | nothing: a run [uses every core](workers-memory-chunks.md#what-a-run-picks). `--workers N` sets another number | [Workers](workers-memory-chunks.md#workers-workers) |
 | skims loaded into each process | one memory-mapped skim store, shared by every run on the machine | [The skim store](skims.md) |
 | `households_sample_size` | `--sample N` (a random sample, not the first N households) | [Run on a sample](models/inputs.md#run-on-a-sample) |
@@ -48,6 +48,8 @@ The left column is what you write today. The right column is where the same thin
 | `trace_hh_id` | `choicegraph explain RUN MODEL --where household=ID --detail`, after any run | [Explain a choice](explain.md) |
 | `output_tables` (the `final_*` tables) | the `write_tables` step, with the same table names | [Final tables](extensions/activitysim/final-tables.md) |
 | `summarize.csv` | `models/summaries.yaml` | [Summaries](models/summaries.md) |
+| two output folders set side by side by hand | `choicegraph compare NAME`, each change with its range | [Scenarios](scenarios.md#compare-it-with-the-base) |
+| no screen | `choicegraph ui`: the models, the runs and a household's day in the browser | [The browser app](ui.md) |
 | `write_trip_matrices` | the same step, with the same OMX matrix names | [Coverage](extensions/activitysim/coverage.md) |
 | the `output/` folder and the pipeline file | `runs/NAME/outputs/` to open in other tools, `runs/NAME/state/` for choicegraph | [What a run keeps](run-output.md#what-a-run-keeps) |
 
@@ -77,8 +79,8 @@ Each point is one choice made to fix something ActivitySim users run into.
    the run before the first model instead of an hour in.
 2. **It is faster and uses less memory.** 3 to 7 times faster than ActivitySim 1.6 with sharrow, with a
    half to a fifth of its peak memory ([why](why-faster.md)). The whole MTC region runs in one go on a laptop.
-3. **Memory is one setting.** `--memory 16` and choicegraph works out how to split the households. There is no
-   chunk training, and the choices are the same however the run is split.
+3. **Memory needs no setting.** A run looks at the free memory and the cores, and works out how to split the households.
+   `--memory 16` holds it to less. There is no chunk training, and the choices are the same however the run is split.
 4. **A choice does not move unless its options changed.** By default each chooser keeps its own random error
    for each alternative (`method: eet`). A scenario that makes one mode better moves people only to that mode,
    so the difference between two runs is the policy, not noise. `method: monte_carlo` draws as ActivitySim

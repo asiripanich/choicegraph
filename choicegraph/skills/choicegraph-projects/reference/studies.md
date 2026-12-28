@@ -124,7 +124,7 @@ base_000: finished in 22 s, 0.5 GB
   the others.
 - **Want a narrower answer?** `--runs 200` adds 100 runs to the 100 that are there.
 - **Changed the project, or a range?** Runs of two different projects can't be put together, so the command names what
-  changed and stops. `--again` makes them all again. An edit while the study runs stops it too: undo the edit to carry
+  changed and stops, also when it is the version of choicegraph. `--again` makes them all again. An edit while the study runs stops it too: undo the edit to carry
   on. (A change to the input data itself is not noticed.)
 - **`choicegraph study`** alone lists the project's studies.
 
@@ -233,8 +233,6 @@ then shows the study as one entry: the project's own value in every table, its r
   let the study say `keep: runs`: it then answers any filter, for the disk that whole runs take, and takes longer the
   first time.
 - **A mistake in `segments.yaml`** stops the study before its first run, or after it when only the data can show it.
-- **A study from before segments** has the project's summaries for everyone, but no table of a model. `--again` gives it
-  all of them.
 
 ### The columns of the files
 

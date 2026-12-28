@@ -162,7 +162,7 @@ choicegraph/extensions/activitysim/                  # the activitysim extension
 choicegraph/extensions/activitysim/compare/          # `choicegraph compare activitysim`: a project's steps held against an ActivitySim run; check.py is what is special about each step, known.py ActivitySim's own faults
 choicegraph/extensions/activitysim/importer/         # `choicegraph import activitysim`: spec.py converts one spec, model.py one model, project.py a whole configs folder, wiring.yaml
 choicegraph/extensions/activitysim/projects/mtc/     # starter project on prototype_mtc data: a demo and parity check
-choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small sample: two zone systems, external travel (being ported)
+choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small sample: two zone systems, external travel
 choicegraph/extensions/aequilibrae/                  # road assignment with AequilibraE, inside a demand and supply loop
 choicegraph/kernels/                                 # Compiled kernels: the plan of a spec, the Numba source written from it, and the cache folder of what was compiled.
 choicegraph/machine/                                 # The machine a run is on: its cores, memory and open files, new processes, locks on files and Ctrl-C.
@@ -359,7 +359,7 @@ work. What the phases already over leave to the next is `Carried` (`core/steps/t
 
 Every process adds its steps to `run.log` (`core/reporting/runlog.py`) and sends the hub its error marked with the step and the line
 (`core/reporting/failure.py`). `Board` knows how far the run is, and says it in lines or, on a terminal, as the screen of
-`core/reporting/screen.py`, the only module that imports Rich. `machine/interrupt.py` keeps Ctrl-C, as Polars can lose it.
+`core/reporting/screen.py`, the only module that draws with Rich. `machine/interrupt.py` keeps Ctrl-C, as Polars can lose it.
 
 `make_plan` works from the declarations and refuses, before anything runs, what a block cannot do (a step that reads the matrices the combine phase
 adds up, a step that writes skims, a block step after a once-a-pass step in a loop, two loops after the shared

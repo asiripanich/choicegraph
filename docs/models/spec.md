@@ -121,6 +121,7 @@ values per chooser and alternative.
 
 :::{note}
 **Planned for the grammar:** `bands()` and `cut()`, and aggregates over related rows such as `count(members, worker)`.
+A [derived column](../concepts/entities.md#links-to-many-rows) counts related rows today.
 :::
 
 ## Utilities

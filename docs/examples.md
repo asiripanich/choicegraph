@@ -22,7 +22,8 @@ ActivitySim's prototype_mtc, with AequilibraE assigning the car trips to MTC's r
 `extends: activitysim/mtc` and holds only what the loop changes.
 
 **What to look at.** `project.yaml`, whose `run:` has a `loop:`, and `packages/aequilibrae/models/`, the settings of the assignment. It
-also has a [scenario](scenarios.md), `scenarios/dearer_driving.yaml`, and a [study](studies.md), `studies/fares_and_fuel.yaml`.
+also has a [scenario](scenarios.md), `scenarios/dearer_driving.yaml`, a [study](studies.md), `studies/fares_and_fuel.yaml`, and two
+[segments](segments.md) in `segments.yaml`.
 
 **How to run it.** [A few lines](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_small#readme) download the data (22 MB) and make the roads and the lines, then:
 
@@ -95,7 +96,8 @@ trip_mode_choice: 67 of 264 coefficients fitted to 14,194 choosers
 street map and a transit timetable of South East Queensland. Its roads don't yet carry its own traffic, so nothing here is a forecast.
 
 **What to look at.** `project/` has the models' specs, eight `estimations/` and the fitted `coefficients/`; `calibrated/` the five
-`calibrations/` and the constants that they moved.
+`calibrations/` and the constants that they moved, with a scenario of faster transit and
+[a study of how sure it is](how-sure.md#brisbane-a-forecast-with-its-range).
 
 **How to run it.**
 

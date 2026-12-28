@@ -577,7 +577,8 @@ def add_skills(commands: argparse._SubParsersAction) -> None:
 
 
 def cmd_skills(args) -> int:
-    folder = agent_skills.target(args.project, args.user, args.dir)
+    here = None if args.user or args.dir else runs.find_project()  # a project left out is the one this folder is in
+    folder = agent_skills.target(args.project or here, args.user, args.dir)
     if args.action == "install":
         for name in agent_skills.install(folder):
             show(f"{mark('good', 'installed')} {name} into {folder} (choicegraph {__version__})")

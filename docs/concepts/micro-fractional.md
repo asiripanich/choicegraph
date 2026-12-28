@@ -34,17 +34,18 @@ kind of table as a micro run.
 |---|---|---|
 | chooser rows | individuals | weighted segments |
 | outcome per row | one option | a probability per option |
-| models that change what later choices see (scheduling, group choices) | yes | no |
+| models that change what later choices see (scheduling, group choices, a step with `as:` or `link:`) | yes | no |
 | random noise between scenarios | removed by keyed draws | none |
 
-Scheduling and group choices such as daily activity patterns change what the next
-choice sees, so they run as micro simulation. `--mode fractional` is refused before the run starts when it would reach such
+Scheduling and group choices, such as daily activity patterns, change what the next choice sees. So does a step with
+`as:` or `link:`, which gives each row the one option it chose. They all run as micro simulation. `--mode fractional` is refused before the run starts when it would reach such
 a step, with the step's name and the reason:
 
 ```console
 $ choicegraph run my_project --mode fractional
 choicegraph run: --mode fractional does not fit these steps, so nothing was run:
   - activitysim.trip_destination runs in micro mode only: each stop starts where the one before ended
+  - activitysim.trip_mode_choice runs in micro mode only: as: trip_mode is a column, with one choice for each row
 ```
 
 ## How a micro choice is drawn

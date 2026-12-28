@@ -28,4 +28,4 @@
 [2m  and 4 more[0m
 [2m4 of 495 results do not change in any run, and are left out[0m
 
-the results as a page: [36m/root/scratch/bne/calibrated/runs/how_sure/report.html[0m
+the results as a page: [36mexamples/brisbane/calibrated/runs/how_sure/report.html[0m

@@ -103,6 +103,7 @@ from yours as it could well be:
 
 ```yaml
 # studies/how_sure.yaml
+runs: 60
 scenarios: [faster_transit]
 vary:
   estimations: [modes, destinations]                       # by the errors that `choicegraph estimate` found
@@ -185,7 +186,7 @@ trips_by_mode (share)
   and 4 more
 4 of 495 results do not change in any run, and are left out
 
-the results as a page: /root/scratch/bne/calibrated/runs/how_sure/report.html
+the results as a page: examples/brisbane/calibrated/runs/how_sure/report.html
 ```
 
 </details>
