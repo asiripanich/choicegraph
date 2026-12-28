@@ -153,6 +153,13 @@ def test_project_yaml_changes_how_a_steps_prices_are_found(tmp_path):
         prices(None)
 
 
+def test_a_step_leaves_alone_the_settings_of_the_one_whose_spec_it_shares(tmp_path):
+    """The tours from work choose with the spec of tour_mode_choice, and a package may take them without the tours from home."""
+    spec = "with: {cars: {modes: [DRIVEALONE]}}\nmodel: x\n"
+    (step,) = load_package(_package(tmp_path, "  a: [atwork_subtour_mode_choice]\n", {"tour_mode_choice": spec})).steps
+    assert step.label == "atwork_subtour_mode_choice" and "cars" not in str(step.options)
+
+
 def test_project_yaml_adds_a_step_the_package_holds_and_does_not_list(tmp_path):
     root = _package(
         tmp_path,

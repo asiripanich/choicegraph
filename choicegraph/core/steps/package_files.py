@@ -561,6 +561,8 @@ def _check_read(pkg: PackageDecl, steps: list[StepDecl]) -> None:
     """A step written out in package.yaml has its settings there: settings in its models/ file would be read by nothing."""
     own = {Path(st.file).resolve() for st in steps if st.folder and st.file}  # listed by name: read from their files
     for st in steps:
+        if st.folder:  # the spec it shares may hold the settings of another step, which this package need not run
+            continue
         for path in (Path(st.target) if isinstance(st, ModelStep) else None, pkg.find(f"{MODELS}{st.label}.yaml")):
             if path is None or path.resolve() in own:
                 continue

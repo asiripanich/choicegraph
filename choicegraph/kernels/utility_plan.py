@@ -44,7 +44,7 @@ varies with both choosers and alternatives, or, where only the data shows it (a 
 column compared with an alternatives column, both text), the comparison of the two values
 the data named (`text=` of `plan_utilities`; `TextValue` says which). What a plan still
 refuses, with the text of the sub-expression, is a model-level feature (nests, probabilities,
-a missing `od:` key, two zone skims), a parameter inside a given, a function with no
+a missing `od:` key), a parameter inside a given, a function with no
 `scalar` form in `expressions.py`.
 """
 
@@ -324,14 +324,11 @@ def utility_data(plan: UtilityPlan, bound: Evaluator) -> UtilityData:
     """The arrays a kernel reads for the choosers of `bound`, an evaluator of the plan's model: everything
     but the coefficients. One that holds only the rows each chooser drew (`bound.drawn`) says so in the result.
 
-    Raises NotPlanned when a value turns out to be text, or the skims are not whole matrices
-    (two zone levels)."""
-    from ..twozone import TwoZoneSkims
-
+    Raises NotPlanned when a value turns out to be text."""
     compiled, ctx, n = bound.compiled, bound.ctx, bound.n
     skims = ctx.skims
-    if plan.legs and (skims is None or isinstance(skims, TwoZoneSkims)):  # a model with no leg reads no skim
-        raise NotPlanned("the skims are not whole matrices")
+    if plan.legs and skims is None:  # a model with no leg reads no skim
+        raise NotPlanned("the data has no skims")
 
     row_values = as_columns(plan.rows, lambda tree: bound.eval(tree, False), n)
 

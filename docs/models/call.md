@@ -75,7 +75,7 @@ ActivitySim's are:
 | kind | what the call computes |
 |---|---|
 | `activitysim.start_end` | the `<start>_<end>` choice; writing the tours' hours is left out |
-| `activitysim.mode` | the tour mode choice on the tours as they stand; with `pnr:` a note says the lots are those the tables hold, not the rounds that moved tours off full lots |
+| `activitysim.mode` | the tour mode choice on the tours as they stand; with `pnr:` a note says the lots are those the tables hold, not the rounds that moved tours off full lots. With `cars:` a tour that found no car can't drive, as in its last choice; before the run, each tour of a home with a car has one |
 | `activitysim.location` | the destination choice, with the shadow prices the run settled on |
 | `activitysim.generation` | the frequency choice (mandatory, non-mandatory, joint tour frequency): its probabilities and shares; the tour rows the step makes are left out and the world is not touched |
 

@@ -123,9 +123,10 @@ because of a fault of ActivitySim's. The destination models and the four univers
 ```{include} ../_generated/showcase/asim-model-semcog-larger.md
 ```
 
-Two steps take 32 of the 39 minutes. `accessibility` adds up the jobs that each of the 28,637 small zones can reach in all the others.
-`trip_destination` computes utilities for all of them too, not for the large zones first, since its sample reads the bike distance between
-small zones.
+Its longest step, `accessibility`, takes 1 of those minutes. It adds up the jobs that each of the 28,637 small zones can reach in all the
+others, and works out the travel times between the 2,811 large zones for that. `trip_destination` computes utilities for all
+the small zones, not for the large ones first, since its sample reads the bike distance between small zones. That takes three quarters
+of a minute.
 
 ## What it is not
 

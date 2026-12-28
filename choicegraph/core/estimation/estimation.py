@@ -70,7 +70,7 @@ from ..steps.steps import ModelStep, StepDecl
 from ..world.inputs import SAMPLE_OPTION, need_problems
 from ..world.model_files import model_files, read_model_files
 from . import bundle, estimate, together
-from .turns import Turns, ends_of, fill_kept, fill_links, in_turn, kept, matched, telling
+from .turns import Turns, ends_of, fill_kept, fill_links, in_turn, kept, matched, telling, worked_out
 
 if TYPE_CHECKING:
     from ..settings.extends import Layer
@@ -392,8 +392,8 @@ def _lacking(found: Survey) -> list[Problem]:
                     )
                 )
                 continue
-        if maker is not None and found.own and _follows(mine, maker, need, found.decl):
-            found.graph.needs = [n for n in found.graph.needs if n != need]  # turns.fill_kept fills it
+        if maker is not None and found.own and _follows(mine, maker, need, found, ours):
+            found.graph.needs = [n for n in found.graph.needs if n != need]  # turns.py fills it
             continue
         label = ours.nodes[maker.step].label if maker is not None and maker.step in ours.nodes else None
         if maker is None or label is None or not found.own or (maker.package, label) in listed:
@@ -422,16 +422,28 @@ def _lacking(found: Survey) -> list[Problem]:
     return [*out, *others]
 
 
-def _follows(ours: Project, maker: Any, need: Need, survey: ProjectDecl) -> bool:
+def _follows(ours: Project, maker: Any, need: Need, found: Survey, run: SystemGraph) -> bool:
     """Whether a column that the survey lacks follows from those that say which alternative a row is
-    (turns.fill_kept)."""
+    (turns.fill_kept), or is one that the kind of the step that makes it works out (Kind.fills), for its own model and
+    those after it. run: the graph of our project."""
     steps = ours.declarations.packages[maker.package].steps
     step = next(s for i, s in enumerate(steps) if node_id(maker.package, i) == maker.step)
     model = ours._compiled(step)[0] if isinstance(step, ModelStep) else None
-    if not in_turn(model) or model.choosers != need.entity or need.entity not in survey.inputs:
+    if isinstance(step, ModelStep) and need.name in worked_out(ours, step):
+        return _only_later(need, maker, found.graph, run)
+    if not in_turn(model) or model.choosers != need.entity or need.entity not in found.decl.inputs:
         return False
-    told, have = telling(ours, model), surveys.columns(survey, need.entity)
+    told, have = telling(ours, model), surveys.columns(found.decl, need.entity)
     return need.column in kept(ours, model) and need.column not in told and (have is None or set(told) <= have)
+
+
+def _only_later(need: Need, maker: Any, survey: SystemGraph, run: SystemGraph) -> bool:
+    """Whether none but models of the estimation read the column, each the one that makes it in our run or a later one."""
+    name = lambda graph, step: (graph.nodes[step].package, graph.nodes[step].label)
+    turns = [name(run, t.step) for t in run.touched]
+    later = turns[turns.index(name(run, maker.step)) :]
+    models = {t.step for t in survey.touched if not t.in_plan}
+    return all(step in models and name(survey, step) in later for step in need.readers)
 
 
 def _some(names: list[str], most: int = 5) -> str:
@@ -824,7 +836,7 @@ def run(found: Survey, root: str | Path, say: Callable[[str], None] = show, fit:
         _alternatives_files(ours, project)
         fill_links(ours, project)
         fill_kept(ours, project)
-        turns = Turns(ours, project)
+        turns = Turns(ours, project, {(m.package, m.model): m.observed for m in found.models})
         began = estimate.fingerprints(ours, {m.model: m.package for m in found.models} if fit else {})
         read = {(m.package, m.index) for m in found.models}
         for k, at in enumerate(project.plan.steps):

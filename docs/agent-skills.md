@@ -9,6 +9,8 @@ $ choicegraph skills install myregion
 
 Then open the agent in that folder and ask in your own words. You don't have to name a skill.
 
+To ask questions of a project from a chat, with no files to edit, see [Ask from an AI chat](ai-chat.md).
+
 ![Four questions, the skill that the agent reads for each, and what came back: a scenario with 1.7% fewer vehicle miles, a new term that takes the bike tours of people over 65 from 63 to 7, a new column in the households table, and an imported project where 24 of 25 models choose what ActivitySim chose](_static/agent-skills.svg)
 
 ## What each one does
