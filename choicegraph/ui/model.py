@@ -36,7 +36,7 @@ _TOKEN = re.compile(
     (?P<space>\s+)
   | (?P<text>'[^']*'|"[^"]*")
   | (?P<number>(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)
-  | (?P<ref>[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+)
+  | (?P<ref>[A-Za-z_]\w*(?:\[\s*alt\s*\])?(?:\.[A-Za-z_]\w*)+)
   | (?P<name>[A-Za-z_]\w*)
   | (?P<op>.)
     """,

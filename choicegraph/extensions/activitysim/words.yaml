@@ -600,11 +600,7 @@ data:
   dest.OTHEMPN: Other jobs
   dest.AGREMPN: Agriculture and natural resources jobs
   dest.MWTEMPN: Manufacturing, wholesale and transport jobs
-  chooser.num_drivers: People aged 16 or over
   chooser.num_children_16_to_17: People aged 16 to 17
-  chooser.num_college_age: People aged 18 to 24
-  chooser.num_young_adults: People aged 25 to 34
-  chooser.num_young_children: Children aged 5 or under
   chooser.num_children_5_to_15: Children aged 5 to 15
   chooser.num_workers: Workers in the household
   chooser.income_in_thousands: Income in thousands of dollars
@@ -631,6 +627,373 @@ data:
   walk_ferry_available: A ferry can be reached on foot
   drive_ferry_available: A ferry can be reached by car
   income_segment: 'Income group: 1 low to 4 very high'
+
+# Whose data a name in a formula is: one row of the table, its picture, and a short form that may be typed for it, so that
+# hh.income is household.income. The first of them take the first colours.
+whose:
+  households: {word: household, short: hh, icon: house}
+  persons: {word: person, icon: person}
+  tours: {word: tour, icon: route}
+  trips: {word: trip, icon: arrow}
+  vehicles: {word: vehicle, icon: car}
+  joint_tour_participants: {word: participant, icon: person}
+
+# A name as a formula shows it, in a word or two: a column by its own name, by table.column where two tables differ, or the
+# name as a formula reads it. One without words here is tidied: num_visits as num visits.
+pills:
+  # households
+  income: income
+  hhsize: people
+  HHT: household type
+  auto_ownership_input: cars in the input
+  num_workers: workers
+  auto_ownership: cars
+  joint_tour_frequency: joint tours of the day
+  workplace_location_accessibility: ease of reaching work
+  school_location_accessibility: ease of reaching schools
+  shopping_accessibility: ease of reaching shops
+  othdiscr_accessibility: ease of reaching leisure
+  income_in_thousands: income in $1,000
+  income_segment: income group
+  num_non_workers: people without work
+  hh_value_of_time: value of time
+  num_adults: adults
+  num_children: children
+  num_children_5_to_15: children 5–15
+  num_children_6_to_12: children 6–12
+  num_children_6_to_15: children 6–15
+  num_children_16_to_17: people 16–17
+  num_age_0_4: children 0–4
+  num_age_5_15: children 5–15
+  num_student: students
+  family: a family
+  non_family: not a family
+  home_is_urban: urban home
+  home_is_suburban: suburban home
+  home_is_rural: rural home
+  n_full_time: full-time workers
+  n_part_time: part-time workers
+  n_university: university students
+  n_nonworker: non-workers
+  n_retiree: retired people
+  n_driving_kid: driving-age students
+  n_school_kid: school children
+  n_preschool: preschool children
+  num_full: full-time workers
+  num_part: part-time workers
+  num_full_max3: full-time workers, ≤3
+  num_part_max3: part-time workers, ≤3
+  num_univ_max3: university students, ≤3
+  num_nonwork_max3: non-workers, ≤3
+  num_driving_max3: driving-age students, ≤3
+  num_school_max3: school children, ≤3
+  num_preschool_max3: preschool children, ≤3
+  hh_work_auto_savings_ratio: commute time a car saves
+  total_hh_dist_to_work: distance to work, all workers
+  total_hh_dist_to_work_cap: distance to work, all workers, capped
+  avg_hh_dist_to_work: distance to work, average
+  n_dist_to_work: workers with a workplace
+  more_cars_than_workers: more cars than workers
+  num_hh_veh_owned: vehicles
+  num_hh_Van: vans
+  num_hh_SUV: SUVs
+  num_hh_Pickup: pickups
+  num_hh_Motorcycle: motorcycles
+  num_hh_Hybrid: hybrids
+  num_hh_BEV: battery electric cars
+  num_hh_PEV: plug-in hybrids
+  num_hh_EV: electric cars
+  n_school_kid_at_home: school children at home
+  n_preschool_at_home: preschool children at home
+  num_under16_not_at_school: under 16, not at school
+  num_travel_active: people who go out
+  num_travel_active_adults: adults who go out
+  num_travel_active_children: children who go out
+  num_travel_active_preschoolers: preschool children who go out
+  num_travel_active_non_preschoolers: people past preschool who go out
+  num_travel_active_full_time_workers: full-time workers who go out
+  num_travel_active_part_time_workers: part-time workers who go out
+  num_travel_active_university_students: university students who go out
+  num_travel_active_non_workers: non-workers who go out
+  num_travel_active_retirees: retired people who go out
+  num_travel_active_driving_age_students: driving-age students who go out
+  num_travel_active_pre_driving_age_school_kids: school children who go out
+  num_travel_active_pre_school_kids: preschool children who go out
+  cdap_home_full_max3: full-time workers at home, ≤3
+  cdap_home_part_max3: part-time workers at home, ≤3
+  cdap_home_nonwork_max3: non-workers at home, ≤3
+  cdap_home_retired_max3: retired people at home, ≤3
+  cdap_home_univ_driving_max3: older students at home, ≤3
+  cdap_home_nondriving_child_max3: children at home, ≤3
+  cdap_nonmand_full_max3: full-time workers out, not at work, ≤3
+  cdap_nonmand_part_max3: part-time workers out, not at work, ≤3
+  cdap_nonmand_nonwork_max3: non-workers out, ≤3
+  cdap_nonmand_retired_max3: retired people out, ≤3
+  cdap_nonmand_univ_driving_max3: older students out, not at school, ≤3
+  cdap_nonmand_nondriving_child_max3: children out, not at school, ≤3
+  cdap_mand_full_max3: full-time workers at work, ≤3
+  cdap_mand_univ_driving_max3: older students at school, ≤3
+  cdap_mand_nondriving_child_max3: children at school, ≤3
+  num_hh_joint_tours: joint tours
+  num_hh_joint_shop_tours: joint shopping tours
+  num_hh_joint_maint_tours: joint errand tours
+  num_hh_joint_eatout_tours: joint tours to eat out
+  num_hh_joint_social_tours: joint social tours
+  num_hh_joint_othdiscr_tours: joint leisure tours
+  num_hh_shop_tours: shopping tours, all members
+  num_hh_maint_tours: errand tours, all members
+  # persons
+  age: age
+  sex: sex
+  male: male
+  female: female
+  ptype: person type
+  pemploy: employment
+  pstudent: student status
+  pstudent_input: student status in the input
+  free_parking_at_work: parks free at work
+  cdap_activity: kind of day
+  mandatory_tour_frequency: work and school of the day
+  non_mandatory_tour_frequency: other tours of the day
+  household_income: household income
+  age_16_to_19: aged 16–19
+  age_16_p: aged 16+
+  adult: adult
+  has_full_time: lives with a full-time worker
+  has_part_time: lives with a part-time worker
+  has_university: lives with a university student
+  has_non_worker: lives with a non-worker
+  has_retiree: lives with a retired person
+  has_driving_kid: lives with a driving-age student
+  has_school_kid: lives with a school child
+  has_preschool_kid: lives with a preschool child
+  has_school_kid_at_home: a school child stays home
+  has_preschool_kid_at_home: a preschool child stays home
+  is_worker: worker
+  is_student: student
+  is_gradeschool: at grade school
+  is_highschool: at high school
+  is_university: at university
+  student_is_employed: student with a job
+  nonstudent_to_school: also goes to school
+  school_segment: kind of school
+  value_of_time: value of time
+  distance_to_work: distance to work
+  distance_to_school: distance to school
+  roundtrip_auto_time_to_work: minutes by car to work and back
+  roundtrip_auto_time_to_school: minutes by car to school and back
+  workplace_in_cbd: works downtown
+  work_zone_area_type: area type at work
+  travel_active: goes out
+  under16_not_at_school: under 16, not at school
+  num_mand: work and school tours
+  num_non_mand: other tours
+  num_work_tours: work tours
+  num_school_tours: school tours
+  num_univ_tours: university tours
+  num_escort_tours: escort tours
+  num_shop_tours: shopping tours
+  num_maint_tours: errand tours
+  num_eatout_tours: tours to eat out
+  num_social_tours: social tours
+  num_discr_tours: leisure tours
+  num_joint_tours: joint tours
+  num_person_joint_tours: joint tours
+  num_joint_discr: joint leisure tours
+  num_joint_maint_shop_eat: joint errand, shopping and eating tours
+  num_non_escort_tours: other tours but escorting
+  num_maint_shop_escort: errand, shopping and escort tours
+  num_indiv_shop_tours: shopping tours alone
+  num_indiv_maint_tours: errand tours alone
+  num_indiv_eatout_tours: tours to eat out alone
+  num_indiv_social_tours: social tours alone
+  num_atwork_subtours: tours from work
+  # tours and trips
+  tour_type: purpose
+  tour_purpose: purpose
+  primary_purpose: purpose
+  tour_category: kind of tour
+  tour_num: which tour of the day
+  tour_type_num: which tour of its purpose
+  tour_count: tours of the day
+  tour_type_count: tours of its purpose
+  tour_mode: mode of the tour
+  trip_mode: mode of the trip
+  number_of_participants: people on the tour
+  composition: who travels together
+  is_joint: travels together
+  is_indiv: travels alone
+  outbound: on the way out
+  inbound: on the way back
+  trip_num: which trip of the way
+  trip_count: trips of the way
+  depart: hour it leaves
+  depart_period: period it leaves in
+  num_escortees: children along
+  escortees_in_car: children in the car
+  first_depart: hour it first leaves
+  num_outbound_stops: stops on the way out
+  num_inbound_stops: stops on the way back
+  end_previous: end of the tour before
+  start_previous: start of the tour before
+  tour_composition_is_adults: adults only
+  tour_composition_is_children: children only
+  tour_composition_is_mixed: adults and children
+  is_adults_tour: adults only
+  is_mixed: adults and children
+  is_social: social tour
+  tour_type_is_eat: goes to eat
+  tour_type_is_disc: goes for leisure
+  n_shopping: joint shopping tours
+  n_maint: joint errand tours
+  n_eatout: joint tours to eat out
+  n_visiting: joint social tours
+  n_disc: joint leisure tours
+  # what the models work out
+  ivt: travel time and cost
+  destination_in_cbd: goes downtown
+  walk_ferry_available: ferry on foot
+  drive_ferry_available: ferry by car
+  age010_trn_multiplier: child on transit
+  age010_trn: child on transit
+  person_is_full: full-time worker
+  person_is_part: part-time worker
+  person_is_univ: university student
+  person_is_nonwork: non-worker
+  person_is_driving: driving-age student
+  person_is_school: school child
+  person_is_preschool: preschool child
+  hh_veh_gt_drivers: more vehicles than drivers
+  hh_veh_lt_drivers: fewer vehicles than drivers
+  i_tour_mode: mode of the tour
+  tour_mode_is_SOV: tour drives alone
+  tour_mode_is_SR2: tour with 2 in the car
+  tour_mode_is_SR3P: tour with 3+ in the car
+  tour_mode_is_auto: tour by car
+  tour_mode_is_walk_transit: tour by transit on foot
+  tour_mode_is_drive_transit: tour by transit with a car
+  tour_mode_is_ride_hail: tour by ride-hail
+  tour_mode_is_transit: tour by transit
+  tour_mode_is_non_motorized: tour on foot or by bike
+  no_cars: no cars
+  car_sufficiency: cars less workers
+  max_window: longest free stretch
+  log_max_window: log of the longest free stretch
+  log_time_window_overlap_adult: log of the free time adults share
+  log_time_window_overlap_child: log of the free time children share
+  log_time_window_overlap_adult_child: log of the free time an adult and a child share
+  detour_distance: distance with the stop
+  hh_veh: the household's vehicle
+  # the time still free in the day, tt.
+  fits: fits the day
+  adjacent_before: free time before
+  adjacent_after: free time after
+  ends_at_start: starts as another ends
+  begins_at_end: ends as another starts
+  longest_free: longest free stretch
+  remaining: free time left
+  # logsums
+  logsum.tour_mode_choice: ease of travel
+  logsum.trip_mode_out: ease of travel out
+  logsum.trip_mode_back: ease of travel back
+  logsum.trip_mode_on: ease of travel on
+  # who takes which child to school
+  alt.chauf1: who takes child 1
+  alt.chauf2: who takes child 2
+  alt.chauf3: who takes child 3
+  alt.bundle1: car of child 1
+  alt.bundle2: car of child 2
+  alt.bundle3: car of child 3
+  age_child1: age of child 1
+  age_child2: age of child 2
+  age_child3: age of child 3
+  ptype_chauf1: person type of driver 1
+  ptype_chauf2: person type of driver 2
+  gender_chauf1: sex of driver 1
+  gender_chauf2: sex of driver 2
+  num_children_going_to_school: children going to school
+  num_potential_chauffeurs: adults who may drive
+  dist_home_to_school1: distance from home to school 1
+  dist_school_to_home1: distance from school 1 to home
+  dist_home_to_school2: distance from home to school 2
+  dist_school_to_home2: distance from school 2 to home
+  dist_home_to_school3: distance from home to school 3
+  dist_school_to_home3: distance from school 3 to home
+  dist_home_to_mand1: distance from home to work, driver 1
+  dist_mand1_to_home: distance from work to home, driver 1
+  time_home_to_mand1: minutes from home to work, driver 1
+  time_mand_to_home1: minutes from work to home, driver 1
+  dist_home_to_mand2: distance from home to work, driver 2
+  dist_mand2_to_home: distance from work to home, driver 2
+  time_home_to_mand2: minutes from home to work, driver 2
+  time_mand_to_home2: minutes from work to home, driver 2
+  abs_dev_dist_out_child1_chauf1: detour for child 1, driver 1
+  abs_dev_dist_out_child1_chauf2: detour for child 1, driver 2
+  abs_dev_dist_out_child2_chauf1: detour for child 2, driver 1
+  abs_dev_dist_out_child2_chauf2: detour for child 2, driver 2
+  abs_dev_dist_out_child3_chauf1: detour for child 3, driver 1
+  abs_dev_dist_out_child3_chauf2: detour for child 3, driver 2
+  abs_dev_dist_out_child12_chauf1: detour for children 1 and 2, driver 1
+  abs_dev_dist_out_child12_chauf2: detour for children 1 and 2, driver 2
+  abs_dev_dist_out_child13_chauf1: detour for children 1 and 3, driver 1
+  abs_dev_dist_out_child13_chauf2: detour for children 1 and 3, driver 2
+  abs_dev_dist_out_child23_chauf1: detour for children 2 and 3, driver 1
+  abs_dev_dist_out_child23_chauf2: detour for children 2 and 3, driver 2
+  abs_dev_dist_out_child123_chauf1: detour for all three children, driver 1
+  abs_dev_dist_out_child123_chauf2: detour for all three children, driver 2
+  abs_dev_dist_in_child1_chauf1: detour back for child 1, driver 1
+  abs_dev_dist_in_child1_chauf2: detour back for child 1, driver 2
+  abs_dev_dist_in_child2_chauf1: detour back for child 2, driver 1
+  abs_dev_dist_in_child2_chauf2: detour back for child 2, driver 2
+  abs_dev_dist_in_child3_chauf1: detour back for child 3, driver 1
+  abs_dev_dist_in_child3_chauf2: detour back for child 3, driver 2
+  abs_dev_dist_in_child12_chauf1: detour back for children 1 and 2, driver 1
+  abs_dev_dist_in_child12_chauf2: detour back for children 1 and 2, driver 2
+  abs_dev_dist_in_child13_chauf1: detour back for children 1 and 3, driver 1
+  abs_dev_dist_in_child13_chauf2: detour back for children 1 and 3, driver 2
+  abs_dev_dist_in_child23_chauf1: detour back for children 2 and 3, driver 1
+  abs_dev_dist_in_child23_chauf2: detour back for children 2 and 3, driver 2
+  abs_dev_dist_in_child123_chauf1: detour back for all three children, driver 1
+  abs_dev_dist_in_child123_chauf2: detour back for all three children, driver 2
+  # vehicles
+  body_type: body
+  fuel_type: fuel
+  vehicle_age: age of the vehicle
+  vehicle_types.age: age of the vehicle
+  vehicles.age: age of the vehicle
+  auto_operating_cost: running cost
+  NumMakes: makes on sale
+  NumModels: models on sale
+  MPG: fuel economy
+  Range: range
+  NewPrice: price when new
+  co2gpm: CO2 when driven
+  # frequencies: how many tours of each purpose an option has
+  tot_tours: tours in all
+  num_joint_tours_led: joint tours led
+  alt.escort: escort tours
+  alt.shopping: shopping tours
+  alt.othmaint: errand tours
+  alt.eatout: tours to eat out
+  alt.social: social tours
+  alt.othdiscr: leisure tours
+  # zones, as the accessibility steps write them
+  auPkRetail: shops by car, peak
+  auOpRetail: shops by car, off-peak
+  trPkRetail: shops by transit, peak
+  trOpRetail: shops by transit, off-peak
+  nmRetail: shops on foot
+  auPkTotal: jobs by car, peak
+  auOpTotal: jobs by car, off-peak
+  trPkTotal: jobs by transit, peak
+  trOpTotal: jobs by transit, off-peak
+  nmTotal: jobs on foot
+  trPkHH: households by transit, peak
+  is_cbd: downtown
+  density_index: density
+  household_density: homes per acre
+  employment_density: jobs per acre
+  population_density: people per acre
 
 # Columns, where entities.yaml does not describe them.
 columns:

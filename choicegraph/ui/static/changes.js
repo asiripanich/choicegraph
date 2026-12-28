@@ -47,7 +47,8 @@ const backTo = (words) => words === "not there" ? "Take it out again" : words.st
 const back = ([c, ...more]) => more.length ? ["Revert only what changed since", `Revert all ${more.length + 1}`] :
   c.held_changed ? ["Put it back with them", "Put it back without them"] : [backTo(shown(c, c.held)), c.here ? backTo(shown(c, c.was)) : "Revert it"];
 
-export function ChangeBar({ changes, step, saving, idle, undo }) {
+// says: what the last edit did, on a line of its own over the rest, which stays where it is when more is said
+export function ChangeBar({ changes, step, says, saving, idle, undo }) {
   const [show, setShow] = useState(false);
   const [asking, setAsking] = useState(null);  // a revert that would also take back changes the app did not make since it started
   const { groups, counts, total } = changes;
@@ -87,7 +88,7 @@ export function ChangeBar({ changes, step, saving, idle, undo }) {
     <span class="right row-gap">${asking.made ? html`<button class="btn" onClick=${() => go({ made_here: true })}>${back(asking.items)[0]}</button>` : null}
       <button class="btn strong" onClick=${() => go({})}>${back(asking.items)[1]}</button>
       <button class="btn" onClick=${keep}>${asking.items.length > 1 ? "Keep them" : "Keep it"}</button></span></div>` :
-  html`<div class="savebar dirty"><b>${plural(total, wordFor(all))} changed</b><span class="mut">${placesOf(groups)}</span>
+  html`<div class="savebar dirty">${says ? html`<p class="says" role="status">${says}</p>` : null}<b>${plural(total, wordFor(all))} changed</b><span class="mut">${placesOf(groups)}</span>
     <button class="link" aria-expanded=${show ? "true" : "false"} onClick=${() => setShow(!show)}>${show ? "Hide changes" : "Show changes"}</button>
     ${changes.can_bring_back ? html`<button class="link" onClick=${() => undo({ bring_back: true })}>Undo the last revert</button>` : null}
     ${saving ? html`<span class="mut">saving…</span>` : null}

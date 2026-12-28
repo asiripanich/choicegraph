@@ -208,6 +208,8 @@ In a terminal, use [`choicegraph explain`](explain.md).
 **2 cars out, owns 1** is no mistake of the page: each person chooses how to travel without asking who else has the car. The row counts
 only trips that take a car of the household for certain, as when someone drives alone.
 
+**A run made again under its name** shows what its households do now a few seconds after it has finished.
+
 </details>
 
 ### Find a household
