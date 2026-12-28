@@ -159,6 +159,15 @@ def sees(page, text: str, within: str = "body") -> None:
     page.locator(within).get_by_text(text).first.wait_for()
 
 
+def once(page, value, holds=bool):
+    """What `value()` gives as soon as it holds: for what is drawn on a canvas, which no locator can wait for."""
+    for _ in range(100):
+        if holds(got := value()):
+            return got
+        page.wait_for_timeout(100)
+    raise AssertionError(f"still {got}")
+
+
 def test_every_screen_opens_and_the_address_keeps_the_place(app, page):
     go(page, app)
     sees(page, "Every step fits", "header")
@@ -3226,8 +3235,8 @@ def test_the_streets_lie_where_the_zones_are_once_they_are_turned_on(shaped, bro
     assert not asked and credit.count() == 0  # nobody is asked for anything before that
     button.click()
     credit.wait_for()
-    page.wait_for_timeout(500)
-    assert page.evaluate(REDDER, [before, look()]) == pytest.approx([zone["x"], zone["y"]], abs=20)  # a step of spot
+    red = once(page, lambda: page.evaluate(REDDER, [before, look()]))  # the pictures come one by one
+    assert red == pytest.approx([zone["x"], zone["y"]], abs=20)  # a step of spot
     assert set(asked) == {
         f"http://127.0.0.1:{shaped.port}/"
     }  # no more than that, as the rules of OpenStreetMap want it
@@ -3276,13 +3285,12 @@ def test_streets_are_dark_on_a_light_zone_and_light_on_a_dark_one(shaped, browse
     before = look()
     page.get_by_role("button", name="Streets").click()
     page.get_by_role("link", name="OpenStreetMap contributors").wait_for()
-    page.wait_for_timeout(500)
-    after = look()
-    changed = {
-        name: page.evaluate(LIGHTER, [[before, after], rgb])
-        for name, rgb in {"dark": [91, 33, 201], "light": [196, 174, 248]}.items()
-    }
-    assert changed["dark"] > 40 and changed["light"] < -40, changed
+
+    def changed() -> list:
+        after = look()
+        return [page.evaluate(LIGHTER, [[before, after], rgb]) for rgb in ([91, 33, 201], [196, 174, 248])]
+
+    once(page, changed, lambda dark_and_light: dark_and_light[0] > 40 and dark_and_light[1] < -40)
     window.close()
 
 

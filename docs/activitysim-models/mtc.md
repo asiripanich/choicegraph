@@ -110,7 +110,12 @@ within 2.7 miles of each other. A `?` marks a change that may be chance.
 24 of 25 models choose what ActivitySim chose, for 2,000 households; `stop_frequency` differs, by a fault of ActivitySim's
 ([Check that it chooses the same](../import-check.md#what-is-left-in-activitysim-s-examples)).
 
+## With 100,000 households
+
+```{include} ../_generated/showcase/asim-model-mtc-larger.md
+```
+
 ## What it is not
 
 A 5,000-household sample on 25 zones, so its numbers say nothing about San Francisco. The skims are given: no road or transit
-is assigned. The full region has 1,454 zones ([Bay Area](../bay-area.md)).
+is assigned. The whole region has 1,454 zones ([Bay Area](../bay-area.md)).
