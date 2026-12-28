@@ -378,15 +378,23 @@ a planner expected.
 
 ## Brisbane makes its own traffic
 
-The model of [Brisbane](../brisbane.md) now fills its own roads. Everybody chooses, their cars go on the roads, and everybody chooses again with the new travel
-times, until they agree.
+Everybody in [Brisbane](../brisbane.md) chooses, their cars go on the roads, and they choose again with the new travel times, until they agree.
 
 ```{clips} own-traffic
 ```
 
-![A loop: everybody chooses, the roads get slower where they fill, and everybody chooses again, until under 1% of the car trips change](../_static/brisbane/own-roads.svg)
+![A loop: everybody chooses, the roads fill and get slower, and everybody chooses again](../_static/brisbane/own-roads.svg)
 
-**On the whole region, 3.78 million people, it takes 33 minutes and 4.0 GB of memory** on 4 cores. At every distance a car trip then takes about as long as people
-said in the travel survey, to about a minute.
+**On the whole region, 3.78 million people, it takes 33 minutes and 4.0 GB of memory** on 4 cores. At every distance a car trip takes about as long as people
+said in the survey.
 
-**Try it:** [Its own traffic](../brisbane-roads.md) has the command, and says where each number comes from.
+**Try it:** [Its own traffic](../brisbane-roads.md).
+
+## Brisbane, the TASHA way
+
+A home plans its day together: what they do, who has the car, and who drives whom.
+
+```{clips} brisbane-tasha
+```
+
+**Try it:** [Brisbane, the TASHA way](../brisbane-tasha.md).

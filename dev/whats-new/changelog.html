@@ -240,6 +240,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-calibration.html">Calibration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-roads.html">Traffic</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-reproduce.html">Reproduce</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-tasha.html">The TASHA way</a></li>
 </ul>
 </li>
 </ul>
@@ -426,6 +427,11 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>An example of a home that plans its day together</strong>, <code class="docutils literal notranslate"><span class="pre">examples/brisbane/tasha</span></code>: the people of the Brisbane example, modelled the way of TASHA, the model of Toronto. They choose what to do, the
+activities are put into the day one after another, the cars go to the tours for which the utility of the whole home is largest, and who has none may get a lift from someone who really
+drives (<a class="reference internal" href="../brisbane-tasha.html"><span class="std std-doc">Brisbane, the TASHA way</span></a>).</p></li>
+<li><p><strong>A calibration moves the coefficients of a model that only the code of another step runs</strong> (<code class="docutils literal notranslate"><span class="pre">step.other_step</span></code>). It said that the run has no such model
+(<a class="reference internal" href="../calibration-file.html#all-limitations"><span class="std std-ref">All limitations</span></a>).</p></li>
 <li><p><strong>How much each change of a scenario did.</strong> When a scenario changes several things at once, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME</span> <span class="pre">--parts</span></code> and <strong>What did what</strong> on the Results tab of the browser app
 make the few runs that tell the changes apart, and give each its share of the result with the range that chance leaves it. <code class="docutils literal notranslate"><span class="pre">parts:</span></code> in the scenario's file names the changes and
 puts some together (<a class="reference internal" href="../what-did-what.html"><span class="std std-doc">What did what?</span></a>).</p></li>

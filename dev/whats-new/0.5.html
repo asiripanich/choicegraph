@@ -240,6 +240,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-calibration.html">Calibration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-roads.html">Traffic</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-reproduce.html">Reproduce</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-tasha.html">The TASHA way</a></li>
 </ul>
 </li>
 </ul>
@@ -1021,8 +1022,7 @@ a planner expected.</p>
 </section>
 <section id="brisbane-makes-its-own-traffic">
 <h2>Brisbane makes its own traffic<a class="headerlink" href="#brisbane-makes-its-own-traffic" title="Link to this heading">¶</a></h2>
-<p>The model of <a class="reference internal" href="../brisbane.html"><span class="std std-doc">Brisbane</span></a> now fills its own roads. Everybody chooses, their cars go on the roads, and everybody chooses again with the new travel
-times, until they agree.</p>
+<p>Everybody in <a class="reference internal" href="../brisbane.html"><span class="std std-doc">Brisbane</span></a> chooses, their cars go on the roads, and they choose again with the new travel times, until they agree.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../brisbane-roads.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/57e32c20cb17498fc9b869b0ae952dfbd9ef7369/videos/own-traffic.mp4" aria-label="Play the video: A city that makes its own traffic, 1:17">
@@ -1030,7 +1030,7 @@ times, until they agree.</p>
 <figcaption><strong>A city that makes its own traffic</strong> <span>1:17</span></figcaption></figure>
 </div>
 <div class="cg-figure">
-<svg role="img" aria-label="A loop: everybody chooses, the roads get slower where they fill, and everybody chooses again, until under 1% of the car trips change" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 246" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+<svg role="img" aria-label="A loop: everybody chooses, the roads fill and get slower, and everybody chooses again" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 246" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
   <defs><marker id="own-roads-own" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cg-focus, #6d28e8)"/></marker><marker id="own-roads-own-in" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cg-mid, #5e596b)"/></marker></defs>
   <rect width="720" height="246" rx="6" fill="var(--cg-paper, #ffffff)"/>
   <g fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"><rect x="158" y="14" width="194" height="52" rx="6"/><rect x="368" y="14" width="194" height="52" rx="6"/></g>
@@ -1043,9 +1043,20 @@ times, until they agree.</p>
   <text x="360" y="234" text-anchor="middle" fill="var(--cg-ink, #17141f)">again, until under 1% of the car trips change</text>
 </svg>
 </div>
-<p><strong>On the whole region, 3.78 million people, it takes 33 minutes and 4.0 GB of memory</strong> on 4 cores. At every distance a car trip then takes about as long as people
-said in the travel survey, to about a minute.</p>
-<p><strong>Try it:</strong> <a class="reference internal" href="../brisbane-roads.html"><span class="std std-doc">Its own traffic</span></a> has the command, and says where each number comes from.</p>
+<p><strong>On the whole region, 3.78 million people, it takes 33 minutes and 4.0 GB of memory</strong> on 4 cores. At every distance a car trip takes about as long as people
+said in the survey.</p>
+<p><strong>Try it:</strong> <a class="reference internal" href="../brisbane-roads.html"><span class="std std-doc">Its own traffic</span></a>.</p>
+</section>
+<section id="brisbane-the-tasha-way">
+<h2>Brisbane, the TASHA way<a class="headerlink" href="#brisbane-the-tasha-way" title="Link to this heading">¶</a></h2>
+<p>A home plans its day together: what they do, who has the car, and who drives whom.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../brisbane-tasha.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/fdaf21c6d8e5e2d53c3d2da03c64c48e5cbbb13d/videos/brisbane-tasha.mp4" aria-label="Play the video: Brisbane, the TASHA way, 6:42">
+<img src="../_static/video/brisbane-tasha.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Brisbane, the TASHA way</strong> <span>6:42</span></figcaption></figure>
+</div>
+<p><strong>Try it:</strong> <a class="reference internal" href="../brisbane-tasha.html"><span class="std std-doc">Brisbane, the TASHA way</span></a>.</p>
 </section>
 </section>
 
@@ -1139,6 +1150,7 @@ said in the travel survey, to about a minute.</p>
 <li><a class="reference internal" href="#every-core-with-nothing-to-set">Every core, with nothing to set</a></li>
 <li><a class="reference internal" href="#six-policies-on-the-whole-bay-area">Six policies on the whole Bay Area</a></li>
 <li><a class="reference internal" href="#brisbane-makes-its-own-traffic">Brisbane makes its own traffic</a></li>
+<li><a class="reference internal" href="#brisbane-the-tasha-way">Brisbane, the TASHA way</a></li>
 </ul>
 </li>
 </ul>
