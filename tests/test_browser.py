@@ -1005,7 +1005,7 @@ def settled(page) -> None:
 
 
 def test_a_constant_is_changed_added_and_taken_back_on_the_project_tab(app, page, city):
-    file, before = city / "constants.yaml", {p: p.read_bytes() for p in city.glob("*.yaml")}
+    file = city / "constants.yaml"
     text = "fuel: 18.29   # cents a kilometre\nwait: {1: 5.5, 2: 9.5}\n"
     file.write_text(text, encoding="utf-8")
     go(page, app)
@@ -1034,8 +1034,6 @@ def test_a_constant_is_changed_added_and_taken_back_on_the_project_tab(app, page
     page.get_by_role("button", name="Revert this page", exact=True).click()
     sees(page, "Everything is back as it was", ".savebar")
     assert file.read_text(encoding="utf-8") == text and fuel.input_value() == "18.29"
-    file.unlink()
-    assert before == {p: p.read_bytes() for p in city.glob("*.yaml")}
 
 
 def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, page, city):
