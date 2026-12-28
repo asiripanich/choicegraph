@@ -51,7 +51,7 @@ finishes, and stays when the new one fails. To keep both, run it alone and give 
 
 | Box | What it does | In a terminal |
 |---|---|---|
-| **Scenarios start from** | another run than `base`: its final [road times and shadow prices](scenarios.md#starting-from-the-base-run) are where a scenario begins, and it is what the scenario is compared with. It has to be a run of the same households, seed and options. **Nothing: afresh** starts as the base did, which takes longer | `--base`, `--cold` |
+| **Scenarios start from** | another run than `base`, or than that of the scenario [it starts from](future-years.md): its final [road times and shadow prices](scenarios.md#starting-from-the-base-run) are where a scenario begins, and it is what the scenario is compared with. It has to be a run of the same households, seed and options. **Nothing: afresh** starts as the base did, which takes longer | `--base`, `--cold` |
 | **Choices** | **shares** gives each row the share of every option in place of one choice, for a model of [weighted segments](https://cg.amarin.dev/stable/concepts/micro-fractional.html). When a step needs one choice for each person, as most of the starters' do, the box is grey and names the step | `--mode fractional` |
 | **The project's options** | another value of [an option of your own code](packages.md) for these runs | `--option` |
 

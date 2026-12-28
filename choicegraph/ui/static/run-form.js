@@ -54,11 +54,11 @@ function Runs({ data, form, setForm, flows, chosen, choose, reads, send, toStudy
   const things = data.things.filter((t) => form.things.includes(t.id) && !t.wrong);
   const studies = things.filter((t) => t.draws !== null), models = things.filter((t) => t.draws === null);
   const alone = things.length === 1 && models.length === 1, many = models.length > 1 || studies.length > 0 || Number(form.seeds) > 1;
-  const piece = form.checkpoint === "all", scenarios = models.some((t) => t.name);
+  const piece = form.checkpoint === "all", scenarios = models.filter((t) => t.name);
   // what does not show does not count: runs at once of one run, and the memory of one that goes in one piece
   const counts = { at_once: many, memory: !piece, workers: !piece && models.length, checkpoint: models.length, seed: models.length, seeds: models.length };
   const ask = things.length ? { things: things.map((t) => t.id), name: alone ? form.name.trim() : "", flow: chosen && chosen !== flows[0] ? chosen : "", again: form.again, options: given(form.options),
-    start: scenarios ? form.start : "", mode: models.length && !choose.length ? form.mode : "",
+    start: scenarios.length ? form.start : "", mode: models.length && !choose.length ? form.mode : "",
     ...Object.fromEntries(BOXES.map((k) => [k, counts[k] === undefined || counts[k] ? form[k].trim() : ""])) } : null;
   const { would, wrong, sure } = useWould(ask, reads);
   const put = (more) => { setAsking(null); setForm({ ...form, ...more }); };
