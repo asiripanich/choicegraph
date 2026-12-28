@@ -56,6 +56,7 @@ def test_a_change_goes_to_the_models_file_and_back(ws):
     assert "sample: {size: 50, cap_at_available: true}" in text(ws, MODEL)
     size = said["spec", "sample", "size"]
     assert (size["value"], size["below"], size["written"], size["file"]) == (50, 30, True, MODEL)
+    assert ("step", "spec") not in said  # the copy is of its own model, not of another
     assert [i["key"] for i in items(ws)] == [["sample"]]  # by which the page knows the row it is of
     said = put(ws, WORK, "spec.sample.size", None)  # everyone looks at every zone: nothing is left of the draw
     assert "sample:" not in text(ws, MODEL) and ("spec", "sample", "method") not in said
@@ -74,7 +75,8 @@ def test_a_way_to_find_shadow_prices_keeps_only_what_it_takes(ws):
     said = put(ws, WORK, "shadow_pricing.method", "ctramp")
     assert "shadow_pricing: {method: ctramp" in text(ws)
     assert ("shadow_pricing", "target_threshold") not in said and said["shadow_pricing", "damping"]["value"] == 1
-    assert said["shadow_pricing", "max_iterations"]["text"] == "10"  # which both take
+    rounds = said["shadow_pricing", "max_iterations"]
+    assert (rounds["text"], rounds["from"]) == ("10", "activitysim/mtc")  # which both take
     said = put(ws, WORK, "shadow_pricing", False)
     assert text(ws) == TOP + "steps:\n  workplace_location:\n    shadow_pricing: null\n"
     assert ("shadow_pricing", "method") not in said and said["shadow_pricing",]["value"] is False

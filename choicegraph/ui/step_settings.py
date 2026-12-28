@@ -343,6 +343,8 @@ def _shadow(s: _Step) -> _Group:
                 "control": {"kind": "text", "wide": True, "empty": "a formula"},
                 "text": " ".join(row.json["text"].split()),
             }
+        elif key == "segment":
+            row.json["control"] = {"kind": "text", "wide": True}
         elif key == "balance":
             row.json["control"] = _choices(row.takes, BALANCE_WORDS)
     title = "Shadow prices"
@@ -374,7 +376,8 @@ def _shadow(s: _Step) -> _Group:
     ]  # fmt: skip
     standard = ways.get(method, {}).get("standard") or {}
     for key in dict.fromkeys([*standard, *(k for k in now if k != "method")]):
-        below = (given or {}).get(key, GONE) if (given or {}).get("method") == method else GONE
+        kept = key in standard or (given or {}).get("method") == method  # another method keeps those that it takes
+        below = (given or {}).get(key, GONE) if kept else GONE
         how.append(
             _row(
                 s, (PRICES, key), schema._SOLVE.get(key, {}), PROJECT, (STEPS, s.id, PRICES, key), now.get(key, GONE), below, source,
@@ -663,9 +666,10 @@ def _step(s: _Step) -> _Group:
             keys = [("reads", False), ("writes", False), ("skims", False)]
         elif plain_model and "then" in step.options:
             keys += [("reads", True), ("writes", True)]
-        keys += [
-            (key, True) for key in ("spec", "like") if _its(s, key) is not GONE
-        ]  # a step that takes them from another
+        # a step that takes them from another; the project's own file of a model is not one that it takes
+        its_own = _step_place(s, "spec") == (Path(s.step.target), ("spec",))
+        others = [key for key in ("spec", "like") if _its(s, key) is not GONE]
+        keys += [(key, True) for key in others if key != "spec" or not its_own]
         for key, rare in keys:
             takes = schema.STEP_SETTINGS[key]
             row = _of_step(s, key, takes, rare=rare and key not in step.options)
