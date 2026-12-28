@@ -1520,7 +1520,7 @@ def test_get_it_runs_the_command_after_one_more_question(lacking, page, tmp_path
     (tmp_path / "get.py").write_text(
         "import pathlib, sys\nto = pathlib.Path(sys.argv[1])\nto.mkdir(exist_ok=True)\n"
         "whole = pathlib.Path(__file__).with_name('ready').exists()\n"
-        "(to / 'zones.csv').write_text('zone_id,area\\n1,2.5\\n' if whole else 'zone', encoding='utf-8')\n"
+        "(to / 'zones.csv').write_bytes(b'zone_id,area\\n1,2.5\\n' if whole else b'zone')\n"
         "sys.exit(None if whole else 'the site is down')\n",
         encoding="utf-8",
     )
