@@ -29,6 +29,7 @@ The peak follows the size of a block, not of the region. A small run is in one p
 
 ## What a run picks
 
+
 One number of blocks for the whole run, before it starts. The first lines say what it picked and why, and
 `choicegraph lint PROJECT --blocks` says it without running:
 
