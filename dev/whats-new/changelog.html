@@ -270,7 +270,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../ui-model.html">Build a model in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-scenarios.html">Scenarios side by side</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-run.html">Run and calibrate in the app</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and households</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and Explain</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-map.html">Where it changes, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-roads.html">The roads and the transit lines, on a map</a></li>
 </ul>
@@ -434,11 +434,13 @@ demand it moved. Several runs at once have a button each, and any saved run can 
 how many blocks there are.</p></li>
 <li><p><strong>One Results tab in the browser app for one run and for several.</strong> Tick one saved run to see its results, or more to put them side by side; the name of a run shows that run
 only. How long each step took, its memory and its engine stand side by side too, a run of several seeds shows the average of its seeds, and a study stands beside its own run of
-the project (<a class="reference internal" href="../ui-results.html"><span class="std std-doc">Results and households</span></a>). The Compare tab is gone, and its addresses <code class="docutils literal notranslate"><span class="pre">#compare</span></code> with it: use <code class="docutils literal notranslate"><span class="pre">#results?base=NAME&amp;runs=NAME,NAME</span></code>.</p></li>
+the project (<a class="reference internal" href="../ui-results.html"><span class="std std-doc">Results and Explain</span></a>). The Compare tab is gone, and its addresses <code class="docutils literal notranslate"><span class="pre">#compare</span></code> with it: use <code class="docutils literal notranslate"><span class="pre">#results?base=NAME&amp;runs=NAME,NAME</span></code>.</p></li>
+<li><p><strong>The Households tab of the browser app is called Explain</strong>, as <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> is: it shows how each person of a household travelled, and why the model chose that. Its
+addresses begin with <code class="docutils literal notranslate"><span class="pre">#explain</span></code> (<a class="reference internal" href="../ui-results.html#explain"><span class="std std-ref">Explain</span></a>).</p></li>
 <li><p><strong>See where a scenario changes something, on a map.</strong> The Results tab of the browser app has a new part, <strong>On a map</strong>: each zone, or each larger area that a column of the
 zones makes (a suburb, a county), in the colour of its change in one option of a decision or in a summary that adds up. The zone is that of the home, the workplace, or the
 start or end of a tour or trip. A change that could be chance is pale: the seeds say so, or with one run beside one the households that changed. It follows
-the filters and segments, needs shapes or coordinates of the zones, has the <strong>Streets</strong> button of the Households map, and shows a run's own numbers when nothing stands beside it
+the filters and segments, needs shapes or coordinates of the zones, has the <strong>Streets</strong> button of the map on the Explain tab, and shows a run's own numbers when nothing stands beside it
 (<a class="reference internal" href="../ui-map.html"><span class="std std-doc">Where it changes, on a map</span></a>).</p></li>
 <li><p><strong>The browser app has a Project tab, for the settings that hold for every run.</strong> Its four pages are the constants, with the models that read each one; how it runs (the method, the
 seed, the households, what happens to someone with no possible choice, and the options of the project's own code); what a run keeps; and this machine (its memory, its cores and its
@@ -456,7 +458,7 @@ passed there, and stopped the run.</p></li>
 <li><p><strong>The browser app has a Scenarios tab</strong>: every scenario side by side in one sheet, a row for each constant, coefficient, skim, table or option that one of them changes. A cell is
 typed in, and emptied to have the project's value again. Scenarios are made, copied, renamed and deleted there, and comments in their files stay. A scenario that a run
 would not read says why (<a class="reference internal" href="../ui-scenarios.html"><span class="std std-doc">Scenarios side by side</span></a>).</p></li>
-<li><p><strong>Every trip in a person's day shows its mode.</strong> On the Households tab, <strong>How</strong> has a line for each mode that the person uses, with its icon at the left and its name on the
+<li><p><strong>Every trip in a person's day shows its mode.</strong> On the Explain tab, <strong>How</strong> has a line for each mode that the person uses, with its icon at the left and its name on the
 line, so that a trip of a few minutes is as clear as a long one. The hours of one person's day are wider, by a tenth on a laptop and by a quarter on a phone, as they
 no longer share their width with names (<a class="reference internal" href="../ui-results.html#one-person"><span class="std std-ref">One person</span></a>).</p></li>
 <li><p><strong>A taxi has an icon of its own</strong> in the browser app: it had the one of a car.</p></li>
@@ -1006,7 +1008,7 @@ stops a run when the file has the table's own name for it, and <code class="docu
 <ul class="simple">
 <li><p><strong>The Households tab follows one household of a saved run through its day</strong>, on a map and a timeline, with the chance of every choice. Open
 a choice to see what else was available, why it was not taken, and what would have changed it. The list of households begins with the least
-likely choices of the run (<a class="reference internal" href="../ui-results.html#households"><span class="std std-ref">Households</span></a>). The demo in the docs has the tab too, with nine households.</p></li>
+likely choices of the run (<a class="reference internal" href="../ui-results.html#explain"><span class="std std-ref">Households</span></a>). The demo in the docs has the tab too, with nine households.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">map:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> names a GeoJSON file with the shapes of the zones</strong>, and the map of the tab draws them. Without it each zone is a dot.
 No run reads the file, and the runs that you have show the shapes too (<a class="reference internal" href="../models/inputs.html#the-shapes-of-the-zones"><span class="std std-ref">The shapes of the zones</span></a>).</p></li>
 <li><p><strong>What a run needs for the tab:</strong> its tables, so not <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{state:</span> <span class="pre">false}</span></code>, and whole choices, so not <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">fractional</span></code>. With

@@ -39,7 +39,7 @@ the totals.
 ```
 
 **Try it:** click through the households of [the model in your browser](../in-your-browser.md), with nothing to install. For a run of your own, open the project with `choicegraph ui`
-and choose the tab **Households** ([how to read it](../ui-results.md#households)).
+and choose the tab **Explain** ([how to read it](../ui-results.md#explain)).
 
 ## See what people could choose
 

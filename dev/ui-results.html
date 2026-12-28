@@ -9,7 +9,7 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Results and households - choicegraph 0.4.0</title>
+        <title>Results and Explain - choicegraph 0.4.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -270,7 +270,7 @@
 <li class="toctree-l2"><a class="reference internal" href="ui-model.html">Build a model in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-scenarios.html">Scenarios side by side</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
-<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Results and households</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Results and Explain</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-map.html">Where it changes, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-roads.html">The roads and the transit lines, on a map</a></li>
 </ul>
@@ -399,9 +399,9 @@
           </label>
         </div>
         <article role="main" id="furo-main-content">
-          <section class="tex2jax_ignore mathjax_ignore" id="results-and-households">
-<h1>Results and households<a class="headerlink" href="#results-and-households" title="Link to this heading">¶</a></h1>
-<p><strong>The Results tab shows what a saved run gave, and puts several runs beside each other. The Households tab shows why its people chose what they did.</strong>
+          <section class="tex2jax_ignore mathjax_ignore" id="results-and-explain">
+<h1>Results and Explain<a class="headerlink" href="#results-and-explain" title="Link to this heading">¶</a></h1>
+<p><strong>The Results tab shows what a saved run gave, and puts several runs beside each other. The Explain tab shows why its people chose what they did.</strong>
 This page shows how to read these two tabs of <a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a>.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -433,7 +433,7 @@ This page shows how to read these two tabs of <a class="reference internal" href
 <td><p><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a></p></td>
 </tr>
 <tr class="row-odd"><td><p>why one person chose this</p></td>
-<td><p><a class="reference internal" href="#households">Households</a></p></td>
+<td><p><a class="reference internal" href="#explain">Explain</a></p></td>
 </tr>
 </tbody>
 </table>
@@ -556,7 +556,7 @@ gave a real chance:</p>
 <ul class="simple">
 <li><p>Of more than 100,000 households it reads 100,000, evenly picked, and says so.</p></li>
 <li><p>When a later step changed what a choice had read, a line counts the choices that do not fit any more.</p></li>
-<li><p>Two kinds of decision are grey in the list: a choice of a zone, as every zone has its own answer (follow it on <a class="reference internal" href="#households">Households</a>), and one with
+<li><p>Two kinds of decision are grey in the list: a choice of a zone, as every zone has its own answer (follow it on <a class="reference internal" href="#explain">Explain</a>), and one with
 more than 64 options.</p></li>
 <li><p>A fractional run, and one saved without its tables, cannot be shown.</p></li>
 </ul>
@@ -611,11 +611,11 @@ and you can still change it there like any other number:</p>
 <p>When a number is no longer what the calibration started from, the page says which, and writes nothing.</p>
 </section>
 </section>
-<section id="households">
-<h2>Households<a class="headerlink" href="#households" title="Link to this heading">¶</a></h2>
+<section id="explain">
+<h2>Explain<a class="headerlink" href="#explain" title="Link to this heading">¶</a></h2>
 <p><img alt="The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely" src="_images/ui-household.png" /></p>
-<p>The <strong>Households</strong> tab follows one simulated household through its day. Look at a few before you trust a run, to find a fault in
-a model, or to explain a result.</p>
+<p><span id="households"></span>The <strong>Explain</strong> tab follows one simulated household through its day. Look at a few before you trust a run, to find a fault in
+a model, or to explain a result. In a terminal, <a class="reference internal" href="explain.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code></span></a> says why a choice was made.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/households.jpg"
  src="https://raw.githubusercontent.com/asiripanich/choicegraph/ebdedee83a9df23195578d6fd577073ba7cd82d5/videos/households.mp4" aria-label="Video: Follow a household through its day, 1:44"></video>
@@ -679,7 +679,7 @@ zone 19. The draw stands for all that the model does not know about the woman: t
 <section id="what-a-run-must-have">
 <h3>What a run must have<a class="headerlink" href="#what-a-run-must-have" title="Link to this heading">¶</a></h3>
 <details>
-<summary>Which runs the Households tab lists, and what it says of each</summary>
+<summary>Which runs the Explain tab lists, and what it says of each</summary>
 <p>The tab lists the runs that kept their tables, as every run does without <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{state:</span> <span class="pre">false}</span></code>. Without the <a class="reference internal" href="models/inputs.html"><span class="std std-doc">skims</span></a> it shows the day, but not why. A
 run with <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">fractional</span></code> has no single day to show. With <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">monte_carlo</span></code>, as in the MTC and SANDAG starters, there is no bar for the random draw, and nothing
 on what would have changed the choice. The project that <a class="reference internal" href="in-your-browser.html"><span class="std std-doc">runs in your browser</span></a> has <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>, and shows both.</p>
@@ -688,7 +688,7 @@ on what would have changed the choice. The project that <a class="reference inte
 <section id="keys">
 <h3>Keys<a class="headerlink" href="#keys" title="Link to this heading">¶</a></h3>
 <details>
-<summary>Every key of the Households tab</summary>
+<summary>Every key of the Explain tab</summary>
 <p>Tab goes to everything that you can click, with a way past the timeline to the panel, and to these:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -849,7 +849,7 @@ project, so run it again after you change one.</p>
         <div class="toc-tree-container">
           <div class="toc-tree">
             <ul>
-<li><a class="reference internal" href="#">Results and households</a><ul>
+<li><a class="reference internal" href="#">Results and Explain</a><ul>
 <li><a class="reference internal" href="#results">Results</a></li>
 <li><a class="reference internal" href="#compare">What they chose</a><ul>
 <li><a class="reference internal" href="#filters-and-segments">Filters and segments</a></li>
@@ -863,7 +863,7 @@ project, so run it again after you change one.</p>
 <li><a class="reference internal" href="#accept-its-numbers">Accept its numbers</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#households">Households</a><ul>
+<li><a class="reference internal" href="#explain">Explain</a><ul>
 <li><a class="reference internal" href="#find-a-household">Find a household</a></li>
 <li><a class="reference internal" href="#one-person">One person</a></li>
 <li><a class="reference internal" href="#one-choice">One choice</a></li>

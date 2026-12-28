@@ -270,7 +270,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../ui-model.html">Build a model in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-scenarios.html">Scenarios side by side</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-run.html">Run and calibrate in the app</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and households</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and Explain</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-map.html">Where it changes, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-roads.html">The roads and the transit lines, on a map</a></li>
 </ul>
@@ -554,7 +554,7 @@ such as a CSV that two models share.</p>
 <td><p>draw from a table of probabilities in place of <code class="docutils literal notranslate"><span class="pre">utilities:</span></code> (see below)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">labels</span></code></p></td>
-<td><p>what <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> and the Households tab of the browser app call the parts of the utility (<a class="reference internal" href="#labels">below</a>)</p></td>
+<td><p>what <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> and the Explain tab of the browser app call the parts of the utility (<a class="reference internal" href="#labels">below</a>)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">reasons</span></code></p></td>
 <td><p>whose reasons this model's choice log keeps, over <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">reasons:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>: <code class="docutils literal notranslate"><span class="pre">all</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code>, a percent such as <code class="docutils literal notranslate"><span class="pre">1%</span></code>, or <code class="docutils literal notranslate"><span class="pre">{households:</span> <span class="pre">[1001]}</span></code> (see <a class="reference internal" href="../concepts/choice-log.html#whose-reasons-are-kept"><span class="std std-ref">the choice log</span></a>)</p></td>
@@ -816,7 +816,7 @@ by each alternative's coefficient. Explain output names a term at each alternati
 </section>
 <section id="labels">
 <h3>Labels<a class="headerlink" href="#labels" title="Link to this heading">¶</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> and the <a class="reference internal" href="../ui-results.html#households"><span class="std std-ref">Households tab</span></a> name a part of the utility by its coefficient, such as <code class="docutils literal notranslate"><span class="pre">coef_ivt</span></code>. <code class="docutils literal notranslate"><span class="pre">labels:</span></code>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> and the <a class="reference internal" href="../ui-results.html#explain"><span class="std std-ref">Explain tab</span></a> name a part of the utility by its coefficient, such as <code class="docutils literal notranslate"><span class="pre">coef_ivt</span></code>. <code class="docutils literal notranslate"><span class="pre">labels:</span></code>
 gives it plain words:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">labels</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">parking</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">daily_parking_cost</span><span class="p p-Indicator">]</span><span class="w">                    </span><span class="c1"># a column</span>
