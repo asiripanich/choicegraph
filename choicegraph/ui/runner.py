@@ -624,7 +624,8 @@ class Runner:
                 text = f.read().decode("utf-8", errors="replace")
         except OSError:
             return []
-        return text.replace("\r", "\n").splitlines()[-TAIL:]
+        # Windows ends a line with \r\n; an \r alone is a line that was written over, such as a count that goes up
+        return text.replace("\r\n", "\n").replace("\r", "\n").splitlines()[-TAIL:]
 
     def _follow(self) -> dict | None:
         """The run the app follows without having started it, or None."""
