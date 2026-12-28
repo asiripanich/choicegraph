@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="What a run writes" href="run-output.html"><link rel="prev" title="Run and calibrate in the app" href="ui-run.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Where it changes, on a map" href="ui-map.html"><link rel="prev" title="Run and calibrate in the app" href="ui-run.html">
         <link rel="canonical" href="https://cg.amarin.dev/dev/ui-results.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
@@ -267,6 +267,7 @@
 <li class="toctree-l1 current has-children"><a class="reference internal" href="ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" checked="" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Results and households</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-map.html">Where it changes, on a map</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="run-output.html">What a run writes</a></li>
@@ -411,16 +412,19 @@ This page shows how to read these two tabs of <a class="reference internal" href
 <tr class="row-odd"><td><p>what a scenario changes, and for whom</p></td>
 <td><p><a class="reference internal" href="#compare">What they chose</a></p></td>
 </tr>
-<tr class="row-even"><td><p>why few people take the bus</p></td>
+<tr class="row-even"><td><p>where it changes something</p></td>
+<td><p><a class="reference internal" href="ui-map.html"><span class="std std-doc">On a map</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>why few people take the bus</p></td>
 <td><p><a class="reference internal" href="#what-people-could-choose">What people could choose</a></p></td>
 </tr>
-<tr class="row-odd"><td><p>how long each step took, and what an edit makes out of date</p></td>
+<tr class="row-even"><td><p>how long each step took, and what an edit makes out of date</p></td>
 <td><p><a class="reference internal" href="#how-it-ran">How it ran</a></p></td>
 </tr>
-<tr class="row-even"><td><p>whether a calibration met its targets</p></td>
+<tr class="row-odd"><td><p>whether a calibration met its targets</p></td>
 <td><p><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a></p></td>
 </tr>
-<tr class="row-odd"><td><p>why one person chose this</p></td>
+<tr class="row-even"><td><p>why one person chose this</p></td>
 <td><p><a class="reference internal" href="#households">Households</a></p></td>
 </tr>
 </tbody>
@@ -460,7 +464,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <li><p><strong>A run of several seeds</strong> is one run in the list. Click its name to have its seeds under it.</p></li>
 </ul>
 <p>The first time, the tab opens with <code class="docutils literal notranslate"><span class="pre">base</span></code> beside one other run. The address holds all you picked, so a reload shows the same.
-The row under the title says what to see of these runs, and the sections below go through it.</p>
+The row under the title says what to see of these runs.</p>
 </section>
 <section id="compare">
 <span id="what-they-chose"></span><h2>What they chose<a class="headerlink" href="#compare" title="Link to this heading">¶</a></h2>
@@ -492,7 +496,7 @@ uses its own.</p>
 About 1 change in 20 looks clear by chance.</p></li>
 <li><p><strong>Faded</strong> changes are of fewer than 500 rows.</p></li>
 <li><p><strong>Values</strong> draws the base and each run as bars, and <strong>Table</strong> gives the numbers.</p></li>
-<li><p><strong>Open</strong> shows one decision at full width, with all its options. Nests stand first.</p></li>
+<li><p><strong>Open</strong> shows one decision at full width, with all its options.</p></li>
 </ul>
 <p>At the foot of the page are the roads, transit and the trips in the matrices, and the summary tables with every column. They are for
 everyone: no filter reaches them. Only <a class="reference internal" href="how-sure.html#when-to-run-several-seeds"><span class="std std-ref">several seeds</span></a> give the first three a range. A run of other households or another seed than the
@@ -776,12 +780,12 @@ project, so run it again after you change one.</p>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="run-output.html">
+          <a class="next-page" href="ui-map.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">What a run writes</div>
+                <div class="title">Where it changes, on a map</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>

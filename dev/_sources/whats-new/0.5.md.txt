@@ -1,6 +1,6 @@
 # What's new in 0.5
 
-**A forecast says how sure it is. The browser app shows where the time of a run goes, one run or many side by side, and how every trip of a person's day was made, for any ActivitySim region.** Version 0.5 is not released yet: what is on this page is on the main branch,
+**A forecast says how sure it is. The browser app shows where the time of a run goes, one run or many side by side, where on the map a scenario changes something, and how every trip of a person's day was made, for any ActivitySim region.** Version 0.5 is not released yet: what is on this page is on the main branch,
 and the [roadmap](../roadmap.md) says what else is on its way.
 
 ## A range on every forecast
@@ -35,6 +35,21 @@ figures, every decision, what people could choose, and how long each step took.
 
 **Try it:** `choicegraph ui`, then **Results**, or [run a model in your browser](../in-your-browser.md) first. [Results and households](../ui-results.md)
 says how to read the page.
+
+## A change on a map
+
+A scenario adds 2,935 tours by bike. Where do these people live, and where do they go? The Results tab of the browser app draws the change on your zones,
+or on suburbs, counties or any other areas that a column of the zones makes: blue for more, orange for less, and pale where it could be chance.
+
+```{clips} app-map
+```
+
+![The map of the Results tab: tours by bike when bikes are faster, by the suburb of the home](../ui-map.png)
+
+It follows the filters and segments, by the zone of the home, the workplace, or the start or end of a trip, in numbers or in percent.
+
+**Try it:** press **On a map** at the top of the Results tab. [Where it changes, on a map](../ui-map.md) says how to read it, and the page that
+[runs the app in your browser](../in-your-browser.md) has it too.
 
 ## The model and its times on one page
 

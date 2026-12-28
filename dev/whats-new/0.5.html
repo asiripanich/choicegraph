@@ -267,6 +267,7 @@
 <li class="toctree-l1 has-children"><a class="reference internal" href="../ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../ui-run.html">Run and calibrate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and households</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-map.html">Where it changes, on a map</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../run-output.html">What a run writes</a></li>
@@ -395,7 +396,7 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-5">
 <span id="whats-new-in-05"></span><h1>What's new in 0.5<a class="headerlink" href="#what-s-new-in-0-5" title="Link to this heading">¶</a></h1>
-<p><strong>A forecast says how sure it is. The browser app shows where the time of a run goes, one run or many side by side, and how every trip of a person's day was made, for any ActivitySim region.</strong> Version 0.5 is not released yet: what is on this page is on the main branch,
+<p><strong>A forecast says how sure it is. The browser app shows where the time of a run goes, one run or many side by side, where on the map a scenario changes something, and how every trip of a person's day was made, for any ActivitySim region.</strong> Version 0.5 is not released yet: what is on this page is on the main branch,
 and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else is on its way.</p>
 <section id="a-range-on-every-forecast">
 <h2>A range on every forecast<a class="headerlink" href="#a-range-on-every-forecast" title="Link to this heading">¶</a></h2>
@@ -460,6 +461,21 @@ figures, every decision, what people could choose, and how long each step took.<
 <p><img alt="Three runs side by side: when each ran, how long it took, its memory and disk, and the seconds of every step with the difference from the base" src="../_images/ui-results-how.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Results</strong>, or <a class="reference internal" href="../in-your-browser.html"><span class="std std-doc">run a model in your browser</span></a> first. <a class="reference internal" href="../ui-results.html"><span class="std std-doc">Results and households</span></a>
 says how to read the page.</p>
+</section>
+<section id="a-change-on-a-map">
+<h2>A change on a map<a class="headerlink" href="#a-change-on-a-map" title="Link to this heading">¶</a></h2>
+<p>A scenario adds 2,935 tours by bike. Where do these people live, and where do they go? The Results tab of the browser app draws the change on your zones,
+or on suburbs, counties or any other areas that a column of the zones makes: blue for more, orange for less, and pale where it could be chance.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-map.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/cb4a94f15dc1fd2246b1b3cbaeb82a9ef7284e4f/videos/app-map.mp4" aria-label="Play the video: See where a scenario changes something, 1:07">
+<img src="../_static/video/app-map.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>See where a scenario changes something</strong> <span>1:07</span></figcaption></figure>
+</div>
+<p><img alt="The map of the Results tab: tours by bike when bikes are faster, by the suburb of the home" src="../_images/ui-map.png" /></p>
+<p>It follows the filters and segments, by the zone of the home, the workplace, or the start or end of a trip, in numbers or in percent.</p>
+<p><strong>Try it:</strong> press <strong>On a map</strong> at the top of the Results tab. <a class="reference internal" href="../ui-map.html"><span class="std std-doc">Where it changes, on a map</span></a> says how to read it, and the page that
+<a class="reference internal" href="../in-your-browser.html"><span class="std std-doc">runs the app in your browser</span></a> has it too.</p>
 </section>
 <section id="the-model-and-its-times-on-one-page">
 <h2>The model and its times on one page<a class="headerlink" href="#the-model-and-its-times-on-one-page" title="Link to this heading">¶</a></h2>
@@ -562,6 +578,7 @@ as long as it takes and an icon for each mode. <strong>Results</strong> has time
 <li><a class="reference internal" href="#">What's new in 0.5</a><ul>
 <li><a class="reference internal" href="#a-range-on-every-forecast">A range on every forecast</a></li>
 <li><a class="reference internal" href="#one-place-for-your-results">One place for your results</a></li>
+<li><a class="reference internal" href="#a-change-on-a-map">A change on a map</a></li>
 <li><a class="reference internal" href="#the-model-and-its-times-on-one-page">The model and its times on one page</a></li>
 <li><a class="reference internal" href="#every-trip-s-mode">Every trip's mode</a></li>
 <li><a class="reference internal" href="#your-region-in-the-app">Your region in the app</a></li>
