@@ -40,6 +40,7 @@ from .settings.options import STATE_OPTION, given as given_options
 from .settings.project_decl import ProjectDecl
 from .settings.save import Checkpoint, parse_checkpoints
 from .status import checkpoint_before_stale, format_text, status
+from .steps.steps import ModelStep
 from .tables.targets import lines_of
 from .world.layout import WORKING, Layout
 
@@ -76,6 +77,14 @@ def option_pairs(items: list[str] | None, flag: str) -> dict:
 def has_loop(decl) -> bool:
     """Whether the flow the project runs has a loop of demand and supply."""
     return any(isinstance(entry, LoopEntry) for entry in decl.run or ())
+
+
+def starts_warm(decl: ProjectDecl) -> bool:
+    """Whether a run can start from what another one ended on (core.saved.warm): the road times of a loop, or shadow prices."""
+    steps = (step for name in decl.packages for step in decl.load_package(name).steps)
+    return has_loop(decl) or any(
+        isinstance(step, ModelStep) and getattr(step.load(), "shadow_pricing", None) is not None for step in steps
+    )
 
 
 class NotRun(SpecError):
@@ -258,10 +267,13 @@ def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
     for line in graph.said_by_run:
         runlog.say(note(line))
     decl = request.decl() if request.scenario and not request.resume_from else None
-    if decl is not None and decl.scenario is not None and fitted.written_by(decl.scenario.file, calibration.MARK):
+    for layer in decl.scenario.layers if decl is not None and decl.scenario is not None else ():
+        if not fitted.written_by(layer.file, calibration.MARK):
+            continue
         # a calibration's scenario that a killed pass left as its trial
-        name = decl.scenario.name
-        said = killed_trial(decl.root, name, runs.run_folder(decl.root, calibration.run_of(decl.scenario.file) or name))
+        assert decl is not None
+        name = layer.name
+        said = killed_trial(decl.root, name, runs.run_folder(decl.root, calibration.run_of(layer.file) or name))
         if said:
             raise NotRun(f"--scenario {request.scenario}: {said}")
     for package, names in graph.dropped.items():

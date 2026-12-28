@@ -574,7 +574,7 @@ class Runner:
             "seconds": seconds,
             "stops": state == "running"
             and (alone or begun and job.proc is not None and meta.get("pid") != job.proc.pid),
-            "base": job.command.base or None,
+            "base": job.command.bases.get(name),
             "done": done,
             "whole": whole,
         }

@@ -263,7 +263,7 @@ def test_a_step_that_is_gone_is_an_edit(city, capsys):
 
 def test_a_run_starts_where_the_first_one_ended(city, capsys, monkeypatch):
     """With a loop or shadow prices the results of the project as it is are those of a run that starts like the others."""
-    monkeypatch.setattr(study_plan, "_starts_warm", lambda decl: True)
+    monkeypatch.setattr(study_plan, "starts_warm", lambda decl: True)
     assert city.study("--runs", "2") == 0
     assert city.names()[:3] == ["base_000", "base_again", "short_000"] and "7 runs" in capsys.readouterr().out
     assert yaml.safe_load((city.folder / "changes" / "base_again.yaml").read_text()).keys() == {"description"}

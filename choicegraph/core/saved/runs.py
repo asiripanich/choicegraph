@@ -21,8 +21,9 @@ choicegraph's version. local.yaml is not copied either; the options it set are i
 
 Paths inside a run folder are relative to it (a skim version, the project), so a run folder can be
 moved or zipped. The project is recorded relative to the run folder when the run is under it
-(`../..`), else as an absolute path. A scenario is recorded by its name, and a scenario file that is not one of scenarios/
-by its path too (`scenario_file`, from the project's folder when it is inside it).
+(`../..`), else as an absolute path. A scenario is recorded by its name, with the names of those that it starts from
+(`scenario_extends`), and a scenario file that is not one of scenarios/ by its path too (`scenario_file`, from the project's
+folder when it is inside it).
 """
 
 from __future__ import annotations
@@ -80,12 +81,16 @@ def check_name(name: str) -> str:
 
 
 def default_name(decl) -> str:
-    """A run's name when --name is not given: the name of its flow of run:, unless it is the project's default
-    (the first flow written, or the only one), which is base. A scenario's run is named after the scenario
-    (and its flow, when that is not the default: `dearer_driving.loop`)."""
+    """A run's name when --name is not given."""
+    return usual_name(decl, decl.scenario.name if getattr(decl, "scenario", None) else None)
+
+
+def usual_name(decl, scenario: str | None) -> str:
+    """The name that the run of a scenario, or of the project as it is, has unless --name gives another: the name of its flow of
+    run:, unless it is the project's default (the first flow written, or the only one), which is base. A scenario's run is
+    named after the scenario (and its flow, when that is not the default: `dearer_driving.loop`)."""
     first = next(iter(decl.flows), DEFAULT_FLOW)
     flow = None if decl.flow == first else decl.flow
-    scenario = decl.scenario.name if getattr(decl, "scenario", None) else None
     if scenario:
         return f"{scenario}.{flow}" if flow else scenario
     return flow or DEFAULT_NAME
@@ -272,12 +277,15 @@ def in_project(path: str | Path, root: str | Path) -> str:
 
 
 def scenario_record(decl) -> dict:
-    """What run.json says of the scenario a run runs (`scenario_of` reads it)."""
+    """What run.json says of the scenario a run runs (`scenario_of` reads it). scenario_extends: the names of those that it
+    starts from, the nearest first."""
     scenario = decl.scenario
-    by_path = scenario is not None and scenarios.is_path(scenario.given)
+    if scenario is None:
+        return {"scenario": None}
     return {
-        "scenario": None if scenario is None else scenario.name,
-        **({"scenario_file": in_project(scenario.file, decl.root)} if by_path else {}),
+        "scenario": scenario.name,
+        **({"scenario_file": in_project(scenario.file, decl.root)} if scenarios.is_path(scenario.given) else {}),
+        **({"scenario_extends": scenario.below} if scenario.below else {}),
     }
 
 

@@ -1161,6 +1161,7 @@ def accepting(decl: ProjectDecl, name: str, folder: Path) -> Accepting:
     _check_the_rest(project, about, said)
     edits = Edits(decl, lines=lines)
     edits.cells(project, cells, {model: project._step(f"{at}.{model}") for model, at in packages.items()})  # type: ignore[misc]
+    edits.let_go(held)
     to, errors = Path(decl.root) / covariance.FOLDER / name / covariance.FILE, folder / covariance.FILE
     data = errors.read_bytes() if errors.is_file() else None  # an estimation of numbers without an error has none
     if data is not None:

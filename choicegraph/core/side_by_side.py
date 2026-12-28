@@ -10,6 +10,9 @@ When two do not fit, the runs go one after another, each with the whole budget a
 
 Runs at once share the cores evenly. What each prints goes to its own run.log; this process says when a run
 starts and ends, and prints the last lines of one that failed.
+
+A scenario that starts from another one of them goes after it. When its loop or its shadow prices start from what that run
+ended on (core.saved.warm), it waits until that has.
 """
 
 from __future__ import annotations
@@ -27,7 +30,16 @@ from ..errors import SpecError
 from ..machine import cores as _cores, interrupt
 from ..machine.memory import parse_memory
 from ..machine.spawn import python
-from .launch import NotRun, base_folder, has_loop, option_pairs, package_list, parse_workers, refuse_unready
+from .launch import (
+    NotRun,
+    base_folder,
+    has_loop,
+    option_pairs,
+    package_list,
+    parse_workers,
+    refuse_unready,
+    starts_warm,
+)
 from .lint.graph import describe
 from .parallel import budget
 from .reporting.colour import mark, show
@@ -49,6 +61,7 @@ class Run:
     folder: Path | None
     scenario: str | None = None  # of the project, None: as it is
     seed: int | None = None  # with --seeds: one of them
+    after: Run | None = None  # one that comes before it, which must have ended
     code: int | None = None
     said: str = ""  # the last line of the console of one that failed
     seconds: float = 0.0
@@ -128,14 +141,16 @@ def run_all(
     planned = 0
     try:
         while waiting or going:
-            many = machine.how_many(len(waiting) + len(going), measured)
-            while waiting and len(going) < many:
+            ready = [run for run in waiting if run.after is None or run.after.code is not None]
+            many = machine.how_many(len(ready) + len(going), measured)
+            while ready and len(going) < many:
                 if going and any(console is None for *_, console in going.values()):
                     break  # the run going has this process's console, and every core: wait for it
                 if many > 1 and many != planned:
                     say(_plan(machine, many, len(waiting) + len(going), measured))
                 planned = many
-                run = waiting.pop(0)
+                run = ready.pop(0)
+                waiting.remove(run)
                 if not brief:
                     say(mark("strong", f"== run {todo.index(run) + 1} of {len(todo)}: {run.what}"))
                 began(run)
@@ -206,8 +221,11 @@ def run_each(args) -> int:
     _refuse(args, names)
     base = None if args.base is None else base_folder(args.base, args.project)
     several = [_scenario(args, n) for n in names]  # a misspelt name stops the lot before anything runs
+    several.sort(key=lambda s: len(s.starts_from))  # one that others start from goes before them
     todo = [run for s in several for run in _runs(args, s)]
     of = {s.name: s for s in several}
+    if base is None and not args.cold:
+        _in_turn(several, todo)
     alone = args.blocks is not None or args.workers is not None  # its own blocks or workers: one run at a time
     options = option_pairs(args.option, "--option")
     machine = machine_for([s.decl for s in several], options, args.memory, args.at_once, alone)
@@ -255,6 +273,11 @@ class _Scenario:
     seeds: list[int]  # with --seeds
     replaced: runs.Replaced | None = None  # the runs that those of its seeds replace
     record: SeedsRecord | None = None  # its seeds.json, once the first of them starts
+
+    @property
+    def starts_from(self) -> list[str]:
+        """The names of the scenarios that it starts from, the nearest first."""
+        return [] if self.decl.scenario is None else self.decl.scenario.below
 
 
 def _refuse(args, names: list[str | None]) -> None:
@@ -306,6 +329,17 @@ def _runs(args, s: _Scenario) -> list[Run]:
     return out
 
 
+def _in_turn(several: list[_Scenario], todo: list[Run]) -> None:
+    """Let the run of a scenario wait for the one with its seed of the nearest scenario that it starts from, when it can
+    start from what that run ended on."""
+    names, made = {s.name for s in several}, {(run.scenario, run.seed): run for run in todo}
+    for s in several:
+        before = next((name for name in s.starts_from if name in names), None)
+        if before is not None and starts_warm(s.decl):
+            for run in (run for run in todo if run.scenario == s.name):
+                run.after = made[before, run.seed]
+
+
 def _set_aside(args, several: list[_Scenario]) -> None:
     """Make room for the runs of the seeds, once lint has found no problem in any scenario."""
     for s in several:
@@ -336,14 +370,15 @@ def _settle_seeds(several: list[_Scenario]) -> None:
 
 
 def _say_base_seeds(several: list[_Scenario], base: Path | None) -> None:
-    """Whether the base run has every seed of the scenarios, as `choicegraph compare` needs. base: the one --base gives."""
-    decl = several[0].decl
-    how = "run the same --seeds without --scenario" if base is None else "run it with the same --seeds"
-    base = base or runs.run_folder(decl.root, warm.base_name(decl))
-    have = set(seeds.finished(base)) if seeds.is_seeds(base) else set()
-    if not {k for s in several for k in s.seeds} <= have:
-        lacks = mark("care", f"{base} was not run with these seeds")
-        show(f"{lacks}; choicegraph compare needs it: {how}")
+    """Whether the run that each scenario is compared with has every seed of it, as `choicegraph compare` needs. base: the one
+    --base gives."""
+    for folder in dict.fromkeys(base or warm.base_run(s.decl) for s in several):
+        have = set(seeds.finished(folder)) if seeds.is_seeds(folder) else set()
+        if not {k for s in several for k in s.seeds} <= have:
+            own = base is None and folder.name == warm.bases(several[0].decl)[-1]
+            how = "run the same --seeds without --scenario" if own else "run it with the same --seeds"
+            lacks = mark("care", f"{folder} was not run with these seeds")
+            show(f"{lacks}; choicegraph compare needs it: {how}")
 
 
 def machine_for(

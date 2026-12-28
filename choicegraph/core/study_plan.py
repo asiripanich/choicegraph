@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from ..errors import SpecError
-from .launch import NotRun, has_loop, refuse_unready
+from .launch import NotRun, refuse_unready, starts_warm
 from .lint.graph import describe
 from .panels.kept import checked
 from .reporting.colour import mark
@@ -37,7 +37,6 @@ from .settings.project_decl import ProjectDecl
 from .settings.ranges import uniforms
 from .settings.segments import Segment
 from .settings.studies import BASE, ESTIMATED, Study
-from .steps.steps import ModelStep
 from .tables import constants
 from .world.catalog import SKIMS_OPTION, SkimCatalog, build_catalog, held_skims, store_folders
 
@@ -112,7 +111,7 @@ class Plan:
     def runs(self) -> list[Planned]:
         """Every run, in the order they are made: a run that has its pair beside it says more than one that has not."""
         out = [Planned(FIRST, BASE, 0, {}, "")]
-        if _starts_warm(self.decl):
+        if starts_warm(self.decl):
             said = f"the project as it is, from where {FIRST} ended"
             out.append(Planned(AGAIN, BASE, 0, *self.changes[BASE].files(None, AGAIN, said)))
         for draw in range(self.study.runs + 1):
@@ -210,14 +209,6 @@ class Plan:
 def folder_of(decl: ProjectDecl, study: str) -> Path:
     """runs/NAME; runs/NAME.FLOW for a flow that is not the project's default."""
     return runs.run_folder(decl.root, study if runs.default_name(decl) == runs.DEFAULT_NAME else f"{study}.{decl.flow}")
-
-
-def _starts_warm(decl: ProjectDecl) -> bool:
-    """Whether a run starts from what the first one ended on: the road times of a loop, or shadow prices."""
-    steps = (step for name in decl.packages for step in decl.load_package(name).steps)
-    return has_loop(decl) or any(
-        isinstance(step, ModelStep) and getattr(step.load(), "shadow_pricing", None) is not None for step in steps
-    )
 
 
 def _skims(decl: ProjectDecl, given: dict, make: bool) -> tuple[set[str] | None, str | None]:

@@ -40,6 +40,7 @@ So 2050 is one file with that year's people, land use and skims, and a policy in
 
 from __future__ import annotations
 
+import contextlib
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
@@ -47,7 +48,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..._near import closest, near
-from ..._yaml import read_yaml
+from ..._yaml import load_yaml, read_yaml, to_yaml
 from ...errors import SpecError
 from ...yaml_lines import key_lines
 from ..world.catalog import Scaling, take_scaling
@@ -105,11 +106,36 @@ class Scenario:
         """What reads this scenario again from any folder: its name, or the whole path of a file given by its path."""
         return str(self.file) if is_path(self.given) else self.name
 
+    @property
+    def below(self) -> list[str]:
+        """The names of the scenarios that it starts from, the nearest first."""
+        return [layer.name for layer in reversed(self.layers[:-1])]
+
     def files(self) -> Iterator[tuple[Path, str]]:
         """Its own file and the CSVs of coefficients that this names, each with its name from the file's folder."""
         yield self.file, self.file.name
         for csv in dict.fromkeys(named.file for named in self.rows if named.value is None and named.by == self.label):
             yield csv, csv.relative_to(self.file.parent.resolve()).as_posix()  # read keeps them there
+
+
+def children(folder: Path, name: str) -> list[Path]:
+    """The files of a scenarios/ folder that start from the scenario of this name, of those that can be read."""
+    out = []
+    for path in sorted(folder.glob(f"*{SUFFIX}")):
+        with contextlib.suppress(SpecError, OSError):
+            raw = read_yaml(path, kind="scenario")
+            if path.stem != name and isinstance(raw, dict) and str(raw.get(EXTENDS)) == name:
+                out.append(path)
+    return out
+
+
+def from_the_project(text: str) -> str:
+    """The text of a scenario's file without its extends:, so that it starts from the project."""
+    body = {k: v for k, v in load_yaml(text).items() if k != EXTENDS} or {"constants": {}}  # an empty file is none
+    lines = text.splitlines(keepends=True)
+    del lines[key_lines(text)[EXTENDS,] - 1]
+    out = "".join(lines)
+    return out if load_yaml(out) == body else to_yaml(body)  # it was on the line of another key, or was all there is
 
 
 def is_path(scenario: str) -> bool:
@@ -125,6 +151,18 @@ def shown(scenario: str) -> str:
 def names(chain: list[Layer]) -> list[str]:
     """The scenarios a project has, its own and the projects' it extends."""
     return sorted({p.stem for layer in chain for p in (layer.folder / FOLDER).glob("*.yaml")})
+
+
+def problems(chain: list[Layer]) -> list[str]:
+    """What is wrong with the files of a project's scenarios, by themselves: one that can't be read, or that starts from none
+    there is. One of a file that others start from is said once."""
+    out: list[str] = []
+    for name in names(chain):
+        try:
+            read(chain, name)
+        except (SpecError, OSError) as exc:
+            out.append(str(exc))
+    return list(dict.fromkeys(out))
 
 
 def _named(chain: list[Layer], name: str) -> Path:
@@ -190,7 +228,9 @@ def _read(path: Path, given: str) -> Scenario:
         raise SpecError(f"{where}: description: is text")
     below = raw.get(EXTENDS)
     if EXTENDS in raw and (isinstance(below, bool) or not isinstance(below, (str, int))):
-        raise SpecError(f"{where}: {EXTENDS}: names one scenario, not {below!r}; leave it out to start from the project")
+        raise SpecError(
+            f"{where}: {EXTENDS}: names one scenario, not {below!r}; leave it out to start from the project"
+        )
 
     def csv(model: str, file: str) -> Path:
         found = (path.parent / file).resolve()
