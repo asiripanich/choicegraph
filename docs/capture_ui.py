@@ -368,6 +368,16 @@ def few_need(camera: Camera, project: Path, data: Path) -> None:
     camera.shoot("ui-run-rare")
 
 
+def saved_tables(camera: Camera, project: Path) -> None:
+    """The page that Save as a page makes of the tables, with a word in its search box."""
+    page, file = camera.page, project.parent / "tables.html"
+    command(project, "tables", ".", "-o", str(file)).wait()
+    page.set_viewport_size({"width": 1360, "height": 850})
+    page.goto(file.as_uri())
+    page.get_by_role("searchbox").fill("income")
+    camera.shoot("ui-saved-tables")
+
+
 def on_a_phone(camera: Camera, project: Path) -> None:
     """A model, its steps and a run; a term from the first letters of a name to its row in the table; and the keys of its numbers."""
     page = camera.page
@@ -583,6 +593,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         many_numbers(camera)
         edits(camera)
         settings(camera, project)
+        saved_tables(camera, project)
         only_what_changed(camera, project)
         few_need(camera, folder / "segments", data)
         phone = browser.new_context(device_scale_factor=2, has_touch=True, is_mobile=True).new_page()

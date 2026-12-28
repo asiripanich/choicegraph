@@ -478,7 +478,7 @@ $ choicegraph graph examples/mtc_small --packages activitysim -o activitysim.svg
 
 `-o page.html` writes one file that opens in any browser, with no network.
 <a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>. The [Run tab](ui-run.md#the-graph) of
-`choicegraph ui` has the same drawing, always up to date.
+`choicegraph ui` has the same drawing, always up to date, and **Save as a page** there writes this file.
 
 ![the graph of the MTC example with the households table picked: the steps that write it in blue, the steps that only read it in orange](ui-graph-table.png)
 
@@ -808,15 +808,16 @@ mode attributes (a blank reads as 0):
 
 ## tables
 
-Describes every table of the project as Markdown, from what [`entities.yaml` says each column holds](concepts/entities.md#what-a-column-holds).
+Describes every table of the project, as a page or as Markdown, from what [`entities.yaml` says each column holds](concepts/entities.md#what-a-column-holds).
 
 ```console
-$ choicegraph tables examples/mtc_small --out tables.md
+$ choicegraph tables examples/mtc_small -o tables.html
+$ choicegraph tables examples/mtc_small -o tables.md
 ```
 
 | option | meaning |
 |---|---|
-| `--out FILE` | the file to write; without it the text is printed |
+| `--out FILE`, `-o` | the file to write: `.html` for [a page to send to someone](ui-model.md#save-as-a-page), any other name for Markdown. Without it, the Markdown is printed |
 | `--packages a,b` | only the tables of these packages |
 
 Each table has its columns (type, unit, range or codes, whether one may be missing, what it means), links, derived columns and checks.
