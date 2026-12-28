@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import io
 import re
+import sys
+import warnings
+from collections.abc import Iterator
+from contextlib import contextmanager
 
-from .colour import bare, mark
+from .colour import bare, mark, show, wanted
 
 _TICKED = re.compile(r"`[^`\n]+`|(?<=did you mean )(?!for )[^?\n]+(?=\?)")
 _PLACE = re.compile(r"\S+\.(?:ya?ml|csv|py)(?::\d+)?(?=: )")
@@ -58,6 +63,33 @@ def ticked(text: str) -> str:
 
 def note(text: str, head: str = "note") -> str:
     return f"{mark('care', f'{head}:')} {ticked(text)}"
+
+
+class _Coloured(io.StringIO):
+    """Takes a text as a terminal would, with its colours."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+@contextmanager
+def warnings_as_notes() -> Iterator[None]:
+    """A warning for the user of a command is printed as its other notes are, without the line of code that gave it. Any
+    other kind, such as numpy's RuntimeWarning, still names its line, which is where to look for the cause."""
+    before = warnings.formatwarning
+
+    def as_note(message, category, filename, lineno, line=None) -> str:
+        if category is not UserWarning:
+            return before(message, category, filename, lineno, line)
+        out = _Coloured() if wanted(sys.stderr) else io.StringIO()
+        show(note(str(message)), out)
+        return out.getvalue()
+
+    warnings.formatwarning = as_note
+    try:
+        yield
+    finally:
+        warnings.formatwarning = before
 
 
 def said(line: str) -> str:

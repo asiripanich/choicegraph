@@ -28,6 +28,7 @@ from ...spec_files import save_kept, take_kept
 from ..reporting import failure, runlog
 from ..reporting.board import Board, Lines
 from ..reporting.colour import mark
+from ..reporting.words import warnings_as_notes
 from ..saved.warm import COLD, Warm
 from ..steps.team import ALONE, BlockTeam, Carried, Team, _Member, add
 from ..world.layout import block_saves
@@ -142,6 +143,7 @@ def reporting(conn: Connection, job: Job, place: str, who: str | None, blocks: i
             sent if job.live else nullcontext(),
             runlog.logged(job.log),
             runlog.phase(place, job.log, tell, lines, blocks),
+            warnings_as_notes(),
         ):
             yield
     except BaseException as exc:  # reported to the hub, which raises it

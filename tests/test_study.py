@@ -283,7 +283,7 @@ def test_one_command_at_a_time(city, capsys):
     meta["runs"]["base_001"]["status"] = "running"
     runs.put(city.folder / "study.json", meta)
     assert city.study("--runs", "2") == 2
-    assert "runs of a study that was killed are still going" in capsys.readouterr().err
+    assert "that was killed are still going" in capsys.readouterr().err
 
 
 @pytest.mark.slow
