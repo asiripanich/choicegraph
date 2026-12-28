@@ -159,7 +159,7 @@ function WhatIf({ its, got, many, part, times, set, toMethod }) {
       <label class="wm-slide"><span>counts</span><input type="range" min="0" max=${stops.length - 1} step="1" value=${at} aria-valuetext=${says(near)} aria-label=${`How much ${now.says} counts`}
         onInput=${(e) => setOver(stops[e.target.value])} onChange=${save} /></label>
       <output><b>${says(near)}</b></output></div>
-    <p aria-live="polite">${moved ? html`${first(about(view))}<b>${whole(moved)}</b> of the ${whole(its.of)} ${many} would take another option.` : k < 0 ? "This is the run as it is. Move the slider." : "Nobody would take another option."}</p>
+    <p aria-live="polite">${moved ? html`${first(about(view))}<b>${whole(moved)}</b> of the ${whole(view.of)} ${many} would take another option.` : k < 0 ? "This is the run as it is. Move the slider." : "Nobody would take another option."}</p>
     <ul class="wm-change">${now.change.map((c) => {
       const by = k < 0 ? 0 : c.by[k];
       return html`<li key=${c.option} class=${by < 0 ? "less" : ""}><span>${c.says}</span>
