@@ -159,7 +159,7 @@ def made(shown: Shown) -> dict | str:
         if base
         else _Numbers(BASE_SIDE, np.full(len(rows), np.nan))
     )
-    each = [_numbers(c, grid, keys) for c in columns]
+    own, *each = (_possible(n, value) for n in (own, *(_numbers(c, grid, keys) for c in columns)))
     first = _first(own.value, each)
     if s.kind == "bins":
         first.sort()  # a gap in them is easier to read than bins out of order
@@ -319,6 +319,14 @@ def _range(lines: np.ndarray, lots: Lots) -> tuple[np.ndarray, np.ndarray] | Non
     if not there or len(there) < len(lines):
         return None
     return seeds.from_lots(_mean(lines), np.mean(there, axis=0))
+
+
+def _possible(found: _Numbers, value: str) -> _Numbers:
+    """The numbers with the ranges of their values cut at what a count or a share can be."""
+    if found.span is None or value not in ("count", "share"):
+        return found
+    low, high = (np.clip(end, 0.0, 1.0 if value == "share" else None) for end in found.span)
+    return replace(found, span=(low, high))
 
 
 def _spanned(found: _Numbers, ranges: Mapping[int | None, Range]) -> _Numbers:
@@ -485,6 +493,7 @@ def _groups(
             found = _within(found, _mean(added(was)), placed(c.ranges, c.nests), c.of_change)
         of_nests = placed(c.of_value if c.of_change else c.ranges, c.nests_of_value if c.of_change else c.nests)
         each.append(_spanned(found, of_nests))
+    own, *each = (_possible(n, grid.value) for n in (own, *each))
     return [_row(k, g, alone.get(g) or [_text(x) for x in g], own, each) for k, g in enumerate(groups)]
 
 

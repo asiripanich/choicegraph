@@ -248,7 +248,8 @@ function Values({ panel, rows, columns, base, each }) {
   const sides = [{ name: "", slot: -1 }, ...columns];
   const number = (row, name) => typeof row.values[name] === "number" ? row.values[name] : 0;
   const top = Math.max(...rows.flatMap(({ row }) => sides.flatMap((s) => [number(row, s.name), ...(ends(row, s.name) || [])])), 1e-9);
-  const at = (x) => Math.max(0, 76 * x / top);
+  const wide = rows.some(({ row }) => sides.some((s) => ends(row, s.name))) ? 50 : 76;  // what a range's words leave of the row
+  const at = (x) => Math.max(0, wide * x / top);
   const said = (item, s) => { const span = ends(item.row, s.name); return span ? `${shown(span[0], panel).replace("%", "")} to ${shown(span[1], panel)}` : ""; };
   // the number stands after the bar, and after the end of its range
   const past = (item, s) => { const span = ends(item.row, s.name); return span ? `${Math.max(0, at(span[1]) - at(number(item.row, s.name)))}%` : null; };

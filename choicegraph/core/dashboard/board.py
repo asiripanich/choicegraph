@@ -855,8 +855,8 @@ def _lots_for(frame: pl.DataFrame, counted: Table | None) -> np.ndarray | None:
         return None
     for column, at in counted.frame.schema.items():
         if at.is_float():
-            theirs = frame[column].cast(pl.Float64, strict=False) if column in frame.columns else pl.Series([None])
-            ours, theirs = (x.fill_null(np.nan).to_numpy() for x in (counted.frame[column], theirs))
+            wrote = frame[column].cast(pl.Float64, strict=False) if column in frame.columns else pl.Series([None])
+            ours, theirs = (x.cast(pl.Float64).fill_null(np.nan).to_numpy() for x in (counted.frame[column], wrote))
             if not np.allclose(ours, theirs, rtol=1e-6, equal_nan=True):
                 return None
     return counted.lots

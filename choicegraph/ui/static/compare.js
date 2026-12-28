@@ -359,6 +359,7 @@ function Beside({ base, made, columns, anyway, filtered }) {
       ${v.edited ? html`<div class="fit plain">Edited between the two runs: ${v.edited}</div>` : null}
       ${v.told.length ? html`<div class="fit bad">${run} and ${base} were told different things, so not every change is the scenario's:<ul>${v.told.map((t) => html`<li>${t}</li>`)}</ul></div>` : null}
       ${out.length ? html`<div class="fit bad">Households that a run skipped are left out of both: ${out.map(([k, n]) => `${n} by ${k}`).join(", ")}.</div>` : null}
+      ${columns.some((c) => c.run === run && c.n < 3) ? html`<p class="mut sm">These changes have no range, as the households alone can't tell it. Run both with <span class="mono">--seeds 4</span> for one.</p>` : null}
       ${Object.entries(v.tables).map(([k, t]) => html`<h3>${TABLES[k] || k}</h3>${t.total ? html`<${Table} t=${{ columns: Object.keys(t.total), rows: [Object.values(t.total)], height: 1 }} changes=${true} />
         <details class="ceach"><summary>Each of the ${whole(t.height)} matrices, by mode and period</summary><${Table} t=${t} changes=${true} /></details>` : html`<${Table} t=${t} changes=${true} />`}`)}`}
   </details>`;
