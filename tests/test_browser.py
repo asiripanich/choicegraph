@@ -664,6 +664,24 @@ def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
     card.get_by_role("heading", name="The most").wait_for()
 
 
+def test_zones_put_together_have_one_outline_and_the_point_of_the_zone_in_their_middle(app, page):
+    """Three squares in a row, of which the first two are one area; the third is in none."""
+    go(page, app, "compare")
+    made = page.evaluate(
+        """async () => {
+          const { joined } = await import("/static/zone-areas.js"), square = (x) => [[x, 0, x + 10, 0, x + 10, 10, x, 10]];
+          const zones = { points: { x: [5, 15, 25], y: [5, 6, 5] }, shapes: [square(0), square(10), square(20)], credit: "me" };
+          return [joined(zones, [0, 0, -1], ["West"]), joined({ ...zones, shapes: null }, [0, 0, 0], ["All"])];
+        }"""
+    )
+    both, dots = made
+    assert both["names"] == ["West", ""] and both["points"] == {"x": [5, 25], "y": [5, 5]} and both["credit"] == "me"
+    [outline] = both["shapes"][0]
+    corners = {tuple(outline[i : i + 2]) for i in range(0, len(outline), 2)}
+    assert corners == {(0, 0), (10, 0), (20, 0), (20, 10), (10, 10), (0, 10)} and len(outline) == 12
+    assert dots["shapes"] is None and dots["points"] == {"x": [15], "y": [6]}
+
+
 def test_a_run_made_again_under_its_name_is_compared_again(app, page, city):
     """What is shown of it stays while it is made, though it is no finished run then."""
     answers: list[str] = []
