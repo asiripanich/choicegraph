@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Any
 from .. import schema
 from .._yaml import SOLVE_KEYS, load_yaml
 from ..errors import SpecError
+from ..worth import UNITS
 from .edits import EditError, change, own_change
 from .files import plain, read
 from .settings import GONE, row_of, text_of, typed, value_at
@@ -33,14 +34,14 @@ if TYPE_CHECKING:
     from ..core.packages.decl import PackageDecl, StepDecl
     from .workspace import Workspace, _Loaded
 
-PROJECT, STEPS, PRICES = "project.yaml", "steps", "shadow_pricing"
+PROJECT, STEPS, PRICES, WORTH = "project.yaml", "steps", "shadow_pricing", "benefits"
 EXPECTED = "expected"  # the core's way to find shadow prices, and what holds there without a key
 FOUND = {EXPECTED: {"name": "Expected demand", "says": "", "standard": {"max_iterations": 200, "damping": 1, "tolerance": 0.005}}}  # fmt: skip
 FEW = 7  # a mapping of this many plain values or fewer is a row for each, a longer one a table
 # keys of a spec that have a place of their own in the app: the other tabs of the step, and the groups below
 ELSEWHERE = frozenset(
     "utilities utility interactions alternatives member_alternatives sets nests availability available attributes keys "
-    "filter chooser od probabilities group_option not_imported sample shadow_pricing sequence prepare".split()
+    "filter chooser od probabilities group_option not_imported sample shadow_pricing sequence prepare benefits".split()
 )
 RARE = frozenset(  # what one hardly ever changes: behind "Show the others" until it is set
     "model unit alternatives_from files skim_sets coefficients labels logsum_inputs logsum_via logsums description "
@@ -131,7 +132,7 @@ def _groups(s: _Step) -> list[_Group]:
         raw = _held(Path(s.step.target))
         sample, prices = _sample(s), _shadow(s)
         out += [*([sample] if "sample" in raw else []), *([prices] if PRICES in raw else []), _rounds(s), *_with(s)]
-        out += [*([] if "sample" in raw else [sample]), *([] if PRICES in raw else [prices]), _model(s)]
+        out += [*([] if "sample" in raw else [sample]), *([] if PRICES in raw else [prices]), _worth(s), _model(s)]
     else:
         out += _with(s)
     return [g for g in (*out, _step(s)) if g.rows]
@@ -445,6 +446,30 @@ def _model(s: _Step) -> _Group:
                 _as_names(row, value_at(spec.raw, ("prepare", key)))
             rows.append(row)
     return _Group("The model", "", rows)
+
+
+def _worth(s: _Step) -> _Group:
+    """What a dollar and a minute are worth to the choosers, of which Results makes who gains."""
+    spec = _spec(s)
+    if WORTH not in spec.takes:
+        return _Group("", "", [])
+    if value_at(spec.raw, (WORTH,)) is GONE:  # it is added whole, as half of it says nothing
+        says = "What a dollar and a minute are to a chooser, such as {minutes: -p.b_time, check: {minutes: {TIME: 1}}}. Results then says who gains from a scenario."
+        return _Group("Who gains", "", [_of_spec(s, spec, (WORTH,), says=says, rare=True, control={"kind": "text", "wide": True, "empty": "not said"})])  # fmt: skip
+    rows = []
+    for key in spec.takes[WORTH]["properties"]:
+        for path in [(key, unit) for unit in UNITS] if key == "check" else [(key,)]:
+            row = _of_spec(s, spec, (WORTH, *path), rare=value_at(spec.raw, (WORTH, *path)) is GONE)
+            if key in UNITS or key == "check":
+                row.json["control"] = {"kind": "text", "wide": True}
+            if key == "check":
+                row.json |= {
+                    "name": f"Skims to check the {'dollar' if path[1] == 'money' else 'minute'} with",
+                    "says": f"How {'many dollars' if path[1] == 'money' else 'many minutes'} one of the skim is, such as "
+                    f"{'{TOLL: 0.01} for cents' if path[1] == 'money' else '{TIME: 1}'}.",
+                }
+            rows.append(row)
+    return _Group("Who gains", "What a dollar and a minute are worth to a chooser. Results makes of it who gains from a scenario.", rows)  # fmt: skip
 
 
 def _reasons(value: Any) -> dict:

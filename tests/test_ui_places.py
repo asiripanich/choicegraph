@@ -33,7 +33,7 @@ IN_THE_APP = [
     ("project", r"run\.loop\.(max_iterations|until.*)", "Models, a loop"),
     ("project", r"run|run\.loop|run\.loop\.(name|steps)", "Models, Arrange"),
     ("project|package", r"steps|steps\.(with|stage)", "Models, Settings, and the run order"),
-    ("model", r"with|(sample|sequence|shadow_pricing|logsum.*|files|skim_sets)(\..*)?", "Models, Settings"),
+    ("model", r"with|(benefits|sample|sequence|shadow_pricing|logsum.*|files|skim_sets)(\..*)?", "Models, Settings"),
     ("model", r"model|type|unit|alternatives_from.*|reasons|allow_zero_probs|labels", "Models, Settings"),
     (
         "model",

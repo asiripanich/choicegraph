@@ -214,6 +214,17 @@ def add_compare(commands: argparse._SubParsersAction) -> None:
         action="store_true",
         help="compare runs of different households or seeds too; much of the change is then the sample or the random draws",
     )
+    p.add_argument(
+        "--benefits",
+        action="store_true",
+        help="who gains and who loses, in money and minutes a day: for everyone and for each group of --by. The runs need "
+        "method: eet, and the project a model that says what a dollar is worth (benefits: in its spec)",
+    )
+    p.add_argument(
+        "--by",
+        metavar="TABLE.COLUMN",
+        help="with --benefits, what the groups are of, such as persons.age (default: the income of the households)",
+    )
     p.set_defaults(fn=cmd_compare)
 
 
@@ -226,6 +237,8 @@ def cmd_compare(args) -> int:
                 f"to compare two runs, use choicegraph compare {args.run} --base {args.project}; for two beside their "
                 f"base, choicegraph compare {args.run},{args.project}"
             )
+    if args.by and not args.benefits:
+        raise SpecError("--by says what the groups of --benefits are of: give both")
     from .core.compare_many import compare_many, write
     from .core.compare_table import lines
     from .core.dashboard.board import Board
@@ -252,6 +265,12 @@ def cmd_compare(args) -> int:
     root = args.project or runs.project_of(first, runs.read(first))
     models = args.models or args.segment is not None or len(folders) > 1 or any(map(study_runs.is_study, folders))
     board = Board(root, {name: folder for folder, name in names.items()}, models)
+    if args.benefits:
+        from .core.compare_benefits import compare_benefits
+
+        asked = [names[f] for f in folders]
+        show("\n".join(compare_benefits(board, names[base], asked, args.segment, args.by, args.anyway)))
+        return 0
     found = compare_many(board, names[base], [names[f] for f in folders], args.segment, args.anyway)
     write(found)
     show("\n".join(lines(found)))

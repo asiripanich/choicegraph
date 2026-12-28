@@ -162,6 +162,59 @@ class Dashboard:
             out["names"] = [area_said(words, *area, out["by"]) for area in zip(out["ids"], out["names"], strict=True)]
         return out
 
+    def gains(
+        self,
+        base: str,
+        runs: Sequence[str],
+        filters: Mapping[str, str],
+        anyway: Collection[str],
+        asks: Mapping[str, str],
+        page: str = "",
+        asked: int = 0,
+    ) -> dict:
+        """What one of the runs is worth to the people of the base, as Board.gains says it, with plain words for its groups and areas.
+        asks: run, by, map (1: by where they live), area and zones (1: the zones as they are), those that the page has; page, asked:
+        as for `view`."""
+        page = f"{page} gains"
+        self._newest[page] = max(asked, self._newest.get(page, 0))
+
+        def given_up() -> bool:
+            return asked < self._newest[page]
+
+        of, _, column = asks.get("by", "").partition(".")
+        # not one at a time as the others: the first answer for a run may take a minute, in a process of its own
+        out = self.board.gains(
+            base,
+            runs,
+            filters,
+            anyway,
+            asks.get("run", ""),
+            by=(of, column) if column else None,
+            on_map=asks.get("map") == "1",
+            area="" if asks.get("zones") == "1" else asks.get("area") or None,
+            given_up=given_up,
+        )
+        if out is None or given_up():
+            return SUPERSEDED
+        if out["why"]:
+            return out
+        words = self._words()
+        for column in out["can_by"]:
+            says = column["says"] or words.columns.get(f"{column['table']}.{column['column']}", "")
+            column["says"] = says if len(says) <= SHORT else ""
+        if by := out["by"]:
+            by["said"] = words.columns.get(f"{by['table']}.{by['column']}") or plain_name(by["column"])
+            sign = out["currency"] if "dollars" in by["unit"].split() else ""  # year-2000 dollars
+            for group in out["groups"]:
+                group["said"] = _group(words, group, by["column"], sign)
+        if where := out["map"]:
+            for area in where["areas"]:
+                area["said"] = areas_said(words, area["column"])
+            if where["names"]:
+                named = zip(where["ids"], where["names"], strict=True)
+                where["names"] = [area_said(words, *area, where["by"]) for area in named]
+        return out
+
     def reading(self) -> dict:
         """The run that is being read, as runs/ has it, for a page that waits (None when none is), and the how-manieth it is
         of the runs that are asked for."""
@@ -365,8 +418,9 @@ def _named(words: Words, panel: Mapping, key: Sequence[object], parts: Sequence[
     return out
 
 
-def _group(words: Words, group: Mapping, column: str) -> str:
-    """The people of a group in words: those with one value of the column, or with one from a number up to another."""
+def _group(words: Words, group: Mapping, column: str, sign: str = "") -> str:
+    """The people of a group in words: those with one value of the column, or with one from a number up to another. sign: of the
+    money that the numbers are."""
     if group.get("empty"):
         return "None"
     if n := group.get("others"):
@@ -376,11 +430,11 @@ def _group(words: Words, group: Mapping, column: str) -> str:
         return said[:1].upper() + said[1:]
     low, high = group["low"], group["high"]
     if low is None:
-        return f"Under {_number(high)}"
+        return f"Under {sign}{_number(high)}"
     if high is None:
-        return f"{_number(low)} and over"
-    last = high - 1 if group["whole"] else high
-    return f"{_number(low)} to {_number(last)}" if last > low else _number(low)
+        return f"{sign}{_number(low)} and over"
+    last = high - 1 if group["whole"] and not sign else high  # nobody says $20,000 to $39,999
+    return f"{sign}{_number(low)} to {sign}{_number(last)}" if last > low else f"{sign}{_number(low)}"
 
 
 def _place(words: Words, table: str, column: str) -> str:
@@ -493,6 +547,16 @@ def ask(dashboard: Dashboard, route: str, query: Mapping[str, str]) -> dict | No
         )
     if route == "map":
         return dashboard.where(
+            query.get("base", ""),
+            _names(query.get("runs", "")),
+            _filters(query.get("filters", "")),
+            _names(query.get("anyway", "")),
+            query,
+            query.get("page", ""),
+            _count(query.get("asked") or "0"),
+        )
+    if route == "gains":
+        return dashboard.gains(
             query.get("base", ""),
             _names(query.get("runs", "")),
             _filters(query.get("filters", "")),

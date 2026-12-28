@@ -726,7 +726,7 @@ class Index:
         groups: list[Group] = []
         at = np.full(len(rows), choice_sets.NONE)
         if by is not None:
-            groups, at = choice_sets.grouped(self._held_by(table, by, rows), self.meaning(*by))
+            groups, at = choice_sets.grouped(self.held_by(table, by, rows), self.meaning(*by))
         weight = self._arrays.get(self._made.weights[table])[rows] if table in self._made.weights else None
         self._columns.rest()
         lines, nests = (
@@ -753,7 +753,7 @@ class Index:
             )
         return ".".join([*(str(self.tree[each].link) for each in way[: way.index(of)]), column])
 
-    def _held_by(self, table: str, by: tuple[str, str], rows: np.ndarray) -> pl.Series:
+    def held_by(self, table: str, by: tuple[str, str], rows: np.ndarray) -> pl.Series:
         """What these rows hold in a column of their own table or of one that they belong to."""
         path = self.path(table, by)
         column = self._columns.of(table, path)
@@ -779,7 +779,7 @@ class Index:
                     ):
                         continue
                     by = (table, column["name"])
-                    values = self._held_by(str(panel.entity), by, rows)
+                    values = self.held_by(str(panel.entity), by, rows)
                     if 2 <= values.n_unique() <= choice_sets.GROUPS:
                         groups, at = choice_sets.grouped(values)
                         if (far := choice_sets.apart(had, at, len(groups))) > most * 1.001:

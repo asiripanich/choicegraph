@@ -194,3 +194,35 @@ def test_a_scenario_that_leaves_the_model_alone_makes_the_base_runs_choices(tmp_
             choicegraph.load(proj / "runs" / r).log.frame.drop("run").sort("model", "key") for r in ("base", "same")
         )
         assert a.equals(b)
+
+
+KEEP = ["--option", "keep_shadow_prices=true"]
+
+
+@pytest.mark.parametrize("found_by", ["expected", "ctramp"])
+def test_a_scenario_that_keeps_the_prices_moves_none_of_them(tmp_path, capsys, found_by):
+    proj = (
+        core(tmp_path / "p") if found_by == "expected" else make(tmp_path / "p", "method: ctramp, max_iterations: 20")
+    )
+    pull(proj, 3.0)  # far enough that a round would move every price
+    assert main(["run", str(proj), *QUIET]) == 0
+    capsys.readouterr()
+    assert main(["run", str(proj), "--scenario", "pull", *KEEP, *QUIET]) == 0
+    assert "shadow prices: those of runs/base, kept as they are" in capsys.readouterr().out
+    base, kept = saved(proj, "base"), saved(proj, "pull")
+    assert kept["value"].equals(base["value"]) and kept["iterations"].to_list() == [1] * 10
+    assert not kept["modelled"].equals(base["modelled"]) and not kept["converged"].any()
+    assert json.loads((proj / "runs" / "pull" / "run.json").read_text())["kept_prices"] is True
+
+
+def test_prices_that_cannot_be_kept_stop_the_run(tmp_path, capsys):
+    proj = core(tmp_path / "p")
+    pull(proj)
+    keep = ["run", str(proj), "--scenario", "pull", *KEEP, *QUIET]
+    assert main(keep) == 1
+    assert "no shadow prices of the base run to keep: there is no base run at runs/base" in capsys.readouterr().err
+    sim = make(tmp_path / "s", "method: simulation, max_iterations: 10")
+    pull(sim)
+    assert main(["run", str(sim), *QUIET]) == 0
+    assert main(["run", str(sim), "--scenario", "pull", *KEEP, *QUIET]) == 1
+    assert "the simulation method finds no prices that another run could keep" in capsys.readouterr().err
