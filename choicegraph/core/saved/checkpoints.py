@@ -174,6 +174,15 @@ def checkpoints_of(folder: Path) -> list[tuple[Path, dict]]:
     return [(f, json.loads((f / "checkpoint.json").read_bytes())) for f in _folders(Layout(folder).checkpoints)]
 
 
+def origin(checkpoint: str | Path) -> dict:
+    """What the run.json of a run that goes on from this checkpoint says of it: {run: whose it is, after: the last step that it
+    holds, as package.step}."""
+    meta = runs.read(checkpoint)
+    saved = meta.get("state") or {}
+    steps, upto = (saved.get("plan") or {}).get("steps") or [], saved.get("upto")
+    return {"run": meta.get("name"), "after": steps[upto[0] - 1] if upto and 0 < upto[0] <= len(steps) else None}
+
+
 def find(folder: str | Path, step: str | None = None) -> Path:
     """The checkpoint to resume from: `folder` when it is one; else, in a run's folder, the one made
     after `step`, or the latest when no step is named."""

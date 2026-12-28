@@ -21,12 +21,14 @@ What the form sends (POST run):
     sample, seed, seeds                          how much: which households, the seed, how many seeds each
     memory, workers, at_once, cores, checkpoint  the machine; checkpoint: all, or as the project says
     again        make every run again of a study that changed since its runs were made
+    from, name, cores, checkpoint                `choicegraph run --from` instead: the saved run to carry on from (carry.py)
     calibration, name, sample, passes, resume    `choicegraph calibrate` instead
 """
 
 from __future__ import annotations
 
 import itertools
+import re
 import shlex
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -40,6 +42,7 @@ from ..core.world.store import parse_sample
 from ..errors import ChoicegraphError, SpecError
 from ..machine import cores
 from ..machine.memory import parse_memory
+from .carry import kept_places
 
 BASE = "base"  # the project as it is
 NAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
@@ -59,6 +62,7 @@ class Command:
     kept: int = 0  # of a study: its runs that are there, and stay
     changed: str = ""  # why a study can't carry on from the runs that are there; empty when it can
     again: bool = False  # and that it makes them all again
+    flow: str = ""  # of a run that is carried on: the flow that it ran
 
 
 def free_name(root: Path, usual: str = runs.DEFAULT_NAME) -> str:
@@ -136,6 +140,8 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
     a browser tab has one, so there each run is a command of its own."""
     if _text(args, "calibration"):
         return [_calibration(root, args)]
+    if _text(args, "from"):
+        return [_carried_on(root, args, several)]
     things = [BASE] if args.get("things") is None else list(dict.fromkeys(args["things"]))
     if not things:
         raise SpecError("Tick what to run")
@@ -240,6 +246,30 @@ def _study(
         kept=kept,
         changed="; ".join(changed),
         again=again,
+    )
+
+
+def _carried_on(root: Path, args: dict, several: bool) -> Command:
+    """`choicegraph run --from`, which takes the scenario, the flow, the households and the seed from the saved run."""
+    source = _name(_value(args, "from"))
+    folder = runs.run_folder(root, source)
+    if not runs.is_run(folder) or not kept_places(folder):
+        raise SpecError(f"{source} is no saved run that kept places to carry on from")
+    usual = re.sub(r"-\d+$", "", source)  # of run-2 and dearer-2: run and dearer, which free_name counts on from
+    name = _name(_text(args, "name") or free_name(root, runs.DEFAULT_NAME if usual == "run" else usual))
+    if name == source:
+        raise SpecError(f"The run that it carries on from stays as it is: give the new one another name than {source}")
+    machine = _whole(args, "cores", "Processor cores", 1)
+    if machine and not several:
+        raise SpecError("a browser tab has one process, so there is nothing to say of the cores")
+    flags = {"--name": name, "--cores": machine, "--checkpoint": "all" if _text(args, "checkpoint") == "all" else ""}
+    short = folder.relative_to(root).as_posix() if folder.is_relative_to(root) else str(folder)
+    return Command(
+        ("run", "--from", str(folder), *_flags(flags)),
+        {name: f"from/{source}"},
+        _typed(["run", "--from", short, *_flags(flags)]),
+        way=(name,) if runs.run_folder(root, name).exists() else (),
+        flow=runs.read(folder).get("flow") or "",
     )
 
 

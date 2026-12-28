@@ -57,6 +57,9 @@ div.r-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap
 .r-ticks small { display: block; font-size: var(--t-small); line-height: 1.4; color: var(--mut); }
 .r-ticks small.warn { margin: 0; color: var(--bad); }
 .g-panel .r-hint { border-left: 3px solid var(--acc); padding: 1px 0 1px 9px; margin: 8px 0; }
+.g-panel .r-carry { margin: 10px 0 2px; border-left: 3px solid var(--acc); padding: 1px 0 1px 9px; }
+.g-panel .r-carry p { margin: 2px 0; color: var(--ink); }
+.r-changed small { display: block; font-size: var(--t-small); color: var(--mut); }
 .graph .r-fold { display: block; border: 0; background: transparent; padding: 7px 0 5px; font-size: var(--t-body); color: var(--acc); }
 .r-fold i { display: inline-block; width: 12px; font-style: normal; }
 .r-again { display: flex; align-items: baseline; gap: 7px; margin-top: 6px; font-weight: 600; }

@@ -31,7 +31,7 @@ anywhere else. A few folders are shown collapsed:
 | `outputs/skipped_households.parquet` | the households the run [left out](models/spec.md#utilities), if any | you |
 | `state/` | the tables as the run ended, the [choice log](concepts/choice-log.md), a loop's last skims, shadow prices and checkpoints | `explain`, `Project.load`, `cg.model`, `--from` |
 | `config/` | a copy of what the run was made from: `project.yaml`, `constants.yaml`, the models and their coefficients | `explain`, `cg.model` |
-| `run.json` | how the run went: status, time, peak memory, seed, options, the version of choicegraph and the project's git commit | `list`, `compare` |
+| `run.json` | how the run went: status, time, peak memory, seed, options, the version of choicegraph and the project's git commit, and of one [carried on](cli.md#run) from another run, which one (`carried_on`) | `list`, `compare` |
 | `steps.csv` | [the time and memory of each step](#the-time-and-memory-of-each-step) | you |
 | `run.log` | what the run printed, every step of every block, and the traceback if it failed | you |
 | `progress.jsonl` | a line as each step starts and ends, [while the run goes](#follow-a-run-from-a-program) | programs |

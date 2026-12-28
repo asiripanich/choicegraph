@@ -117,7 +117,7 @@ def test_lookups_equal_skims_copied_out_to_every_pair(two, copied):
 
 def test_the_search_for_large_lookups_finds_the_same_pairs(two, copied, monkeypatch):
     # as plain Python; the slow test below compiles it
-    monkeypatch.setattr("choicegraph.kernels.gather.overlay", choicegraph.kernels.gather.overlay.py_func)
+    monkeypatch.setattr("choicegraph.kernels.gather.overlay", choicegraph.kernels.gather.overlay.__wrapped__)
     monkeypatch.setattr("choicegraph.twozone.PARALLEL_GATHER_MIN", 1)
     o, d = np.repeat(SMALL, 12), np.tile(SMALL, 12)
     for name in ("DISTWALK", "BIKE", "MINUTES"):
