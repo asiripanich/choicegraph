@@ -6,6 +6,7 @@ import json
 import re
 import shutil
 import threading
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import quote, urlencode
@@ -21,6 +22,7 @@ from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import to_html
+from choicegraph.core.saved.runs import process
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_loop
@@ -123,13 +125,14 @@ def test_every_screen_opens_and_the_address_keeps_the_place(app, page):
     sees(page, "Every step fits", "header")
     assert words(page, "main h1") == "tour_mode"  # the first model, when the address names no step
     screens = page.get_by_role("navigation", name="Screens")
-    for name, shows in (("Run", "Run order"), ("Results", "Who and what to count")):
-        screens.get_by_role("button", name=name).click()
-        page.get_by_role("heading", name=shows).wait_for()
+    screens.get_by_role("button", name="Run").click()
+    page.get_by_role("button", name="Start the run").wait_for()
+    screens.get_by_role("button", name="Results").click()
+    page.get_by_role("heading", name="Who and what to count").wait_for()
     page.reload()
     page.get_by_role("heading", name="Who and what to count").wait_for()
     page.go_back()
-    page.get_by_role("heading", name="Run order").wait_for()
+    page.get_by_role("button", name="Start the run").wait_for()
 
 
 def test_a_click_as_the_page_opens_is_not_lost(app, page):
@@ -137,7 +140,7 @@ def test_a_click_as_the_page_opens_is_not_lost(app, page):
     page.add_init_script("const ring = setTimeout; window.setTimeout = (fn, ms = 0) => ring(fn, ms + 500);")
     go(page, app)
     page.get_by_role("navigation", name="Screens").get_by_role("button", name="Run").click()
-    page.get_by_role("heading", name="Run order").wait_for()
+    page.get_by_role("button", name="Start the run").wait_for()
     page.wait_for_timeout(700)
     assert page.evaluate("location.hash") == "#run"
 
@@ -190,7 +193,7 @@ def test_the_exported_graph_page_opens_on_the_table_of_its_address(page, city, t
 
 
 def test_the_graph_of_a_starter_lights_what_is_linked(starter, page):
-    go(page, starter, "graph")
+    go(page, starter, "run")
 
     def lit(step: str) -> str:
         return page.locator(".g-cards").get_by_role("button", name=re.compile(f"^{step}(,|$)")).get_attribute("class")
@@ -407,8 +410,8 @@ def test_a_saved_formula_shows_as_the_file_has_it(child, page):
     page.get_by_role("button", name="tour.tour_type", exact=True).click()
     page.get_by_text("+ primary_purpose: tour.tour_type").wait_for()
     assert box.input_value() == "tour.tour_type" and use.count() == 0
-    page.get_by_role("button", name="Graph", exact=True).click()
-    page.wait_for_url(re.compile("#graph"))
+    page.get_by_role("button", name="Run", exact=True).click()
+    page.wait_for_url(re.compile("#run"))
 
 
 def test_a_column_taken_while_the_one_before_is_saved_is_the_one_kept(child, page, monkeypatch):
@@ -469,19 +472,115 @@ def test_what_is_typed_as_the_box_of_a_term_opens_takes_the_place_of_what_was_se
 
 def test_a_run_is_started_followed_and_opened(app, page, city):
     go(page, app, "run")
-    page.get_by_label("Name").fill("from_the_app")
+    page.get_by_label("Save it as").fill("from_the_app")
     sees(page, "choicegraph run . --name from_the_app")
     page.get_by_role("button", name="Start the run").click()
-    page.get_by_role("button", name="See the results").click(timeout=90 * SECONDS)
-    page.get_by_role("heading", name="from_the_app").wait_for()
+    page.get_by_role("button", name="See the results").wait_for(timeout=90 * SECONDS)
+    # each step has its time in the graph, and in the panel once it is picked
+    row = page.get_by_role("button", name=re.compile("^tour mode,"))
+    row.get_by_text(re.compile(r"^<?[\d.]+ s$")).wait_for()
+    row.click()
+    times = page.get_by_role("region", name="Its times")
     count = pl.read_csv(city / "runs/from_the_app/outputs/travel/summaries/tour_count.csv")["count"].item()
+    assert "In from_the_app" in times.inner_text() and f"{count:,.0f}" in times.inner_text().split()
+    page.get_by_role("button", name="Rows", exact=True).click()
+    row.get_by_text(f"{count:,.0f}", exact=True).wait_for()
+    page.get_by_role("button", name="See the results").click()
+    page.get_by_role("heading", name="from_the_app").wait_for()
     page.get_by_text("The summary tables as they were written").click()
     table = page.locator("details.summary", has=page.get_by_text("tour_count", exact=True))
     table.locator("summary").click()
     assert table.locator("td").inner_text() == f"{count:,.0f}"
     page.get_by_role("button", name="How it ran").click()
     sees(page, "Nothing changed since")
+    page.get_by_role("button", name="See the times on the graph").click()
+    page.get_by_role("heading", name="from_the_app finished").wait_for()
+    assert page.url.endswith("#run?of=from_the_app")
     assert json.loads((city / "runs/from_the_app/run.json").read_text(encoding="utf-8"))["status"] == "finished"
+
+
+def goes(folder: Path, lines: list[dict]) -> None:
+    """Make a saved run one that this process is running, as far as `lines` of its progress."""
+    now = datetime.now().isoformat()
+    dashboard_city.edit_meta(folder, **process(), status="running", started=now, seconds=None)
+    (folder / "steps.csv").unlink()
+    (folder / "progress.jsonl").write_text(
+        "\n".join(json.dumps({"at": now, **line}) for line in lines), encoding="utf-8"
+    )
+
+
+def test_runs_that_go_at_once_are_told_apart_and_say_their_blocks(app, page, city):
+    def line(event: str, step: int, name: str, block: int | None = None, **more) -> dict:
+        where = {"where": f"block {block}", "blocks": 2} if block else {"where": None}
+        return {"event": event, "package": "travel", "step": step, "name": name, **where, **more}
+
+    made = line("end", 1, "make_tours", seconds=2.5, rows=300)
+    goes(shutil.copytree(city / "runs/base", city / "runs/one"), [made, line("start", 2, "tour_mode")])
+    done = line("end", 2, "tour_mode", 1, seconds=1.0, rows=150)
+    goes(shutil.copytree(city / "runs/base", city / "runs/two"), [made, done, line("start", 2, "tour_mode", 2)])
+    row = page.get_by_role("button", name=re.compile("^tour mode,"))
+    go(page, app, "run/travel.tour_mode?of=two")
+    row.get_by_text("1/2", exact=True).wait_for()
+    blocks = page.get_by_role("region", name="Its times").get_by_role("listitem")
+    assert [" ".join(block.split()) for block in blocks.all_inner_texts()] == ["1 1.0 s", "2 running"]
+    page.get_by_role("group", name="Whose times").get_by_role("button", name="one").click()
+    page.get_by_role("region", name="Its times").get_by_text("In one").wait_for()
+    assert row.get_attribute("data-run") == "now" and not blocks.count()
+    page.get_by_role("button", name="Stop one").wait_for()
+    page.get_by_label("or of").select_option("base")  # one that ended, while the others go
+    page.get_by_role("region", name="Its times").get_by_text("In base").wait_for()
+    assert not page.get_by_role("button", name=re.compile("^Stop")).count()
+
+
+def test_each_pass_of_a_loop_has_its_times(looped, page):
+    project = looped.answers.workspace.root
+    assert main(["run", str(project), *dashboard_city.OPT]) == 0
+    ended = pl.read_csv(project / "runs/base/steps.csv").filter(pl.col("name") == "tour_mode")
+    go(page, looped, "run/travel.tour_mode?of=base")
+    strip = page.get_by_role("group", name="Passes of the loop").get_by_role("button")
+    strip.nth(1).wait_for()
+    assert (
+        strip.count() == 1 + len(ended) and "✓" in strip.last.inner_text()
+    )  # all of them, and each; the last settled it
+    times = page.get_by_role("region", name="Its times").get_by_role("row")
+    assert times.count() == 1 + len(ended) + 1  # the heads, each pass, and the sum
+    page.get_by_role("button", name="Close", exact=True).click()
+    sees(page, f"The loop settled after {len(ended)} passes")
+    strip.nth(2).click()
+    assert strip.nth(2).get_attribute("aria-pressed") == "true"
+
+
+def test_a_run_that_fails_says_where_and_why(app, page, city):
+    steps = city / "packages/travel/steps.py"
+    steps.write_text(steps.read_text(encoding="utf-8").replace("def make_tours(step):", "def make_tours(step):\n    raise ValueError('no roads')"), encoding="utf-8")  # fmt: skip
+    go(page, app, "run")
+    page.get_by_role("button", name="Start the run").click()
+    page.get_by_role("heading", name="run-2 failed").wait_for(timeout=90 * SECONDS)
+    assert "no roads" in words(page, "[role=alert]")
+    row = page.get_by_role("button", name=re.compile("^make tours"))
+    assert row.locator(".g-time").inner_text() == "failed"
+    assert page.get_by_role("button", name=re.compile("^tour mode,")).get_attribute("data-run") == "never"
+    page.get_by_role("button", name=re.compile("^What it prints")).click()
+    page.locator(".console").get_by_text("no roads").first.wait_for()
+    page.get_by_role("button", name="Open the step").click()
+    assert words(page, "main h1") == "make_tours"
+
+
+def test_on_a_phone_the_form_of_a_run_opens_over_the_graph(app, page):
+    page.set_viewport_size({"width": 390, "height": 800})
+    go(page, app, "run")
+    row, start = (
+        page.get_by_role("button", name=re.compile("^tour mode,")),
+        page.get_by_role("button", name="Start the run"),
+    )
+    row.locator(".g-time").wait_for()
+    assert not start.is_visible() and page.evaluate("document.documentElement.scrollWidth") == 390
+    page.get_by_role("button", name="Start a run").click()
+    start.wait_for()
+    page.get_by_role("button", name="Close", exact=True).click()
+    start.wait_for(state="hidden")
+    row.click()
+    page.get_by_role("region", name="Its times").wait_for()
 
 
 @pytest.fixture
@@ -807,7 +906,7 @@ def test_a_calibration_starts_from_the_app_carries_on_and_shows_each_pass(to_cal
     what.wait_for()
     said = " ".join(what.inner_text().split())
     assert "7 target rows" in said and "in 3 groups" in said
-    assert page.locator(".step.again").count() == 1  # tour_mode, the last step and the one that reads the numbers
+    assert page.locator("[data-run=again]").count() == 1  # tour_mode, the last step and the one that reads the numbers
     page.get_by_text("choicegraph calibrate modes,").wait_for()
     page.get_by_label("Passes, at most").fill("1")
     page.get_by_role("button", name="Start the calibration").click()
@@ -1447,13 +1546,13 @@ def test_without_a_run_or_with_nobody_in_it_the_way_on_is_the_run_screen(nobody,
     go(page, nobody, "households")
     page.get_by_role("heading", name="No finished runs yet").wait_for()
     page.get_by_role("button", name="Make the first run on the Run screen").click()
-    page.get_by_role("heading", name="Run order").wait_for()
+    page.get_by_role("button", name="Start the run").wait_for()
     day_project.run(nobody.answers.workspace.root)
     page.get_by_role("navigation", name="Screens").get_by_role("button", name="Households").click()
     page.get_by_role("heading", name="No households").wait_for()
     sees(page, "The run base has no households to look at.")
     page.get_by_role("button", name="Make another on the Run screen").click()
-    page.get_by_role("heading", name="Run order").wait_for()
+    page.get_by_role("button", name="Start the run").wait_for()
 
 
 @pytest.fixture

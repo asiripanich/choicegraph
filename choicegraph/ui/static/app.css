@@ -88,7 +88,7 @@ button.nofit { text-decoration: underline dotted; text-underline-offset: 3px; }
 .stopped { flex: 1; padding: 20px; overflow: auto; }
 .stopped h1 { font-size: 19px; margin-bottom: 6px; }
 
-/* the Graph screen: its drawing has a style sheet of its own (core/lint/graph_page/graph.css) */
+/* the Run screen (run.css): its drawing has a style sheet of its own (core/lint/graph_page/graph.css) */
 .graphpage { min-height: 0; }
 .graphbox { flex: 1; }
 
@@ -402,9 +402,6 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .card { border: 1px solid var(--line); border-radius: 9px; padding: 14px 16px; margin-bottom: 14px; max-width: 980px; }
 .card h2 { font-size: 14.5px; margin-bottom: 6px; }
 .card h3 { font-size: 13px; margin: 14px 0 6px; }
-.side { width: 290px; flex: none; overflow: auto; border-left: 1px solid var(--line); background: var(--soft); padding: 14px 16px 30px; font-size: 13px; }
-.side h3 { font-size: 14px; margin-bottom: 8px; }
-.side > p { margin-top: 14px; }
 .fit { border-radius: 8px; padding: 8px 10px; font-size: 13px; margin: 8px 0; overflow-wrap: anywhere; }
 .fit.good { background: var(--good-bg); color: var(--good); }
 .fit.bad { background: var(--bad-bg); color: var(--bad); }
@@ -425,8 +422,6 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .run-form label { max-width: 100%; }
 .run-form input { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; min-width: 140px; max-width: 100%; color: var(--ink); }
 .run-tools { display: flex; gap: 8px; margin-top: 10px; }
-.run-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.run-head h2 { font-family: var(--mono); }
 .run-table, table.data { border-collapse: collapse; font-size: 13px; margin-top: 8px; }
 .run-table th, .run-table td, table.data th, table.data td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--thin); }
 .run-table th, table.data th { color: var(--mut); font-weight: 500; border-color: var(--edge); }
@@ -434,47 +429,24 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .table-wrap { overflow: auto; max-height: 420px; }
 table.data th, table.data td { white-space: nowrap; }
 table.data th { position: sticky; top: 0; background: #fff; }
-tr.run-running td { background: #fff8e6; }
-tr.run-stopped td, tr.run-failed td { color: var(--bad); }
 .console { background: var(--soft); border: 1px solid var(--line); font: 12px/1.5 var(--mono); padding: 10px 12px; border-radius: 8px; max-height: 320px; overflow: auto; white-space: pre; margin: 0; }
 .console .wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 .saved { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; overflow-wrap: anywhere; }
 .saved button, .saved li > div { display: block; width: 100%; border: 0; background: transparent; border-radius: 6px; padding: 5px 8px; text-align: left; }
 .saved button:hover { background: var(--hover); }
 .saved .mut { display: block; }
-.side .saved { margin: 0 -8px; }
-.rail .pick { margin: 0 16px 10px; }
-.rail .swap { margin: 0 16px 10px; }
 .rail > p.mut { padding: 0 16px; }
 .rail .chip { background: #e4e4ea; }
 .rail .chip.good { background: var(--good-bg); }
 .rail .chip.bad { background: var(--bad-bg); }
-.step .mark { width: 14px; height: auto; background: none; text-align: center; flex: none; }
-.run-done .mark { color: var(--good); }
-.run-running { background: #fff8e6; }
-.run-running .mark { color: #b45309; }
-.run-stopped .mark, .run-failed .mark { color: var(--bad); }
-.run-waiting .sl { color: var(--mut); }
-.secs { flex: none; font-size: 11px; color: var(--mut); }
 .up { color: #1e5bb8; }
 .down { color: var(--bad); }
 details.summary { border-top: 1px solid var(--line); padding: 8px 0; }
 details.summary summary { cursor: pointer; }
 
-/* on a phone Run and Results are one column: what is started or shown, the saved runs, then the run order */
-@media (max-width: 760px) {
-  .run-cols { flex-direction: column; overflow: auto; }
-  .run-cols > * { flex: none; width: auto; min-height: 0; overflow: visible; border-width: 0; }
-  .run-cols > .rail, .run-cols > .side { width: auto; }
-  .compare .folds.shown > :not(.fold) { margin: 0 14px; }
-  .run-cols > .rail { order: 1; }
-  .run-cols > .main { overflow-x: auto; }
-}
+@media (max-width: 760px) { .compare .folds.shown > :not(.fold) { margin: 0 14px; } }
 
 /* a calibration on the Run screen: what it will do, and how each pass went */
-.run-cols .card > .vtabs { margin: -4px 0 12px; }
-.run-cols .step.again { box-shadow: inset 3px 0 0 #8f7bd0; border-radius: 0 6px 6px 0; }
-.run-cols .step.again .sl { color: var(--ink); }
 .cpick { margin: 0 -8px 12px; max-width: 640px; }
 .cfile { background: var(--soft); border-radius: 8px; padding: 10px 12px; font-size: 12px; overflow: auto; }
 .cplan { margin: 4px 0 14px; }
