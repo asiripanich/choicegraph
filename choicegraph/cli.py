@@ -75,7 +75,7 @@ from .core.saved.warm import base_name
 from .core.settings import calibration, extends, scenarios
 from .core.settings.options import check as check_options
 from .core.settings.project_decl import ProjectDecl
-from .core.side_by_side import run_each
+from .core.side_by_side import listed, run_each
 from .core.tables import targets
 from .core.world.catalog import INPUTS_OPTION, SKIMS_OPTION
 from .engine import compile_model
@@ -1244,8 +1244,7 @@ def cmd_run(args) -> int:
         raise NotRun("--seeds cannot go with --from: a checkpoint carries on with the seed its run had")
     if args.project:
         _say_skills(args.project)
-    several = args.scenario and "," in args.scenario and not Path(args.scenario).is_file()  # a path may hold a comma
-    if args.seeds is not None or several:
+    if args.seeds is not None or (args.scenario and len(listed(args.scenario)) > 1):
         return run_each(args)
     if args.at_once is not None:
         raise NotRun("--at-once goes with --seeds or several scenarios (--workers N runs one run on N processes)")
