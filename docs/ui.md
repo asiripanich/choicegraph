@@ -227,7 +227,7 @@ hand. In a project that owns its files, it is any difference from what the file 
   not take, shows under **Does not fit**.
 - **Move a step**: drag it to another place in its package, or use **Move up** and **Move down** in its **⋯** menu. The steps it cannot go beside
   fade. A step that then reads a column before it is written does not fit.
-- **Move whole stages, or change a loop**: press **Arrange** ([The order of the run](ui-model.md#the-order-of-the-run)).
+- **Move whole stages, or change a loop**: press **Arrange** ([The order of the run](ui-model.md#the-order-of-the-run)). **Add a step** [puts in one more](ui-model.md#add-a-step).
 - **Take out**, in the same menu, takes a step out of the run. It is then listed under the run order, with **Put back**, which also brings its
   settings back. A step that `steps:` in project.yaml adds comes back with **Undo**.
 
@@ -249,7 +249,7 @@ A starter's files are never written. Each edit changes only its own lines, and e
 | an option or a nest | the lines of the spec, and its column or its `mu` row in the CSV | copies of both in your package folder |
 | a setting | `with:` in `models/<step>.yaml`, or in the step's entry in `package.yaml` | the smallest change under `steps:` in project.yaml |
 | how shadow prices are found | `steps:` in project.yaml | `steps:` in project.yaml |
-| the place of a step | the list in `package.yaml`, inside its stage | one line of `steps:` in project.yaml: `after:`, `first_in:`, or `null` to take it out |
+| the place of a step, or [a new one](ui-model.md#add-a-step) | the list in `package.yaml`, inside its stage | one line of `steps:` in project.yaml: `after:`, `first_in:`, or `null` to take it out |
 | [the order of the run](ui-model.md#the-order-of-the-run), its loops and their [limits](ui-run.md#the-limits-of-a-loop), a flow | `run:` in project.yaml | a copy of `run:` in your project.yaml |
 
 - **The CSV in `coefficients/`** has only the numbers you changed, in rows such as `coef_drivers_2,1,5.2`. The starter's later changes to all others still

@@ -1,9 +1,12 @@
 """`choicegraph ui`, a step added to the run: a ready one, one of another starter, or a new one of each kind, written into
 the project's files, listed with its changes and taken back with the files that the app made."""
 
+import shutil
+
 import pytest
 
 import choicegraph
+from choicegraph.core.packages.extensions import starters
 from choicegraph.ui import add_step
 from choicegraph.ui.edits import EditError
 from choicegraph.ui.workspace import Workspace
@@ -171,3 +174,18 @@ def test_a_rule_for_an_option_called_yes_is_written_in_quotes(city):
     ws.edit(sid, None, "set_formula", {"section": "availability", "under": "yes", "text": "chooser.age >= 18"})
     text = files(city)["packages/travel/models/owns_ebike.yaml"]
     assert "availability:\n  'yes': chooser.age >= 18\n" in text and not ws.project()["problems"]
+
+
+@pytest.mark.slow  # the whole of a starter
+def test_a_project_that_has_its_starters_files_lists_the_step_in_its_package(tmp_path):
+    folder = tmp_path / "copy"
+    shutil.copytree(starters()["activitysim/mtc"], folder)
+    ws, listed = Workspace(folder), "packages/activitysim/package.yaml"
+    before = files(folder)
+    assert "cdap_joint_tour" not in [r["name"] for r in add_step.ready(ws)["own"]]
+    add(ws, {"from": "own", "name": "trip_scheduling_choice", "after": "activitysim.trip_scheduling"})
+    after = files(folder)
+    assert {f for f in after if after[f] != before.get(f)} == {listed}
+    assert labels(ws)[labels(ws).index("trip_scheduling") + 1] == "trip_scheduling_choice"
+    ws.undo({"all": True})
+    assert files(folder) == before

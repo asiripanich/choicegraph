@@ -91,10 +91,14 @@ def _spare(ws: "Workspace", pkg: Any) -> dict[str, Path]:
 
     out: dict[str, Path] = {}
     for root in pkg.roots:
-        for path in sorted((root / "models").glob("*.yaml")):
-            # another file of a starter's is a part of a step: cdap_joint_tour of cdap
-            says_step = offers(pkg.name, path.stem) or ws.owned(path) and _says_step(path)
-            if path.stem not in out and says_step and _loads(pkg, path.stem):
+        files = sorted((root / "models").glob("*.yaml"))
+        for path in files:
+            if path.stem in out or not _loads(pkg, path.stem):
+                continue
+            # a file that another one names is a part of its step, as cdap_joint_tour is of cdap
+            if offers(pkg.name, path.stem) or (
+                ws.owned(path) and _says_step(path) and not any(path.name in read(f) for f in files if f != path)
+            ):
                 out[path.stem] = path
     return out
 

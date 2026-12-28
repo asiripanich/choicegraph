@@ -1,7 +1,7 @@
 // The page "Add a step": a step that a starter has ready, one of another starter, or a new one of a kind (add_step.py).
 // Each opens a form with the place in the run; the server says first what of a ready one would not fit.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { api, plural, soft, useFirst } from "./common.js";
+import { api, soft, useFirst } from "./common.js";
 
 export const ADD = "add:";  // the page's address
 export const isAdd = (id) => id === ADD;
@@ -23,6 +23,7 @@ function After({ places, value, set, only }) {
     stages[stages.length - 1].steps.push(p);
   }
   return html`<label>Runs after<select class="txt" value=${value} onChange=${(e) => set(e.target.value)}>
+    ${value === null ? html`<option value="" disabled selected>pick a step</option>` : null}
     ${stages.map((s) => html`<optgroup label=${s.loop ? `${s.name}, in loop ${s.loop}` : s.name}>${s.steps.map((p) => html`<option value=${p.id} selected=${p.id === value}>${p.number} ${p.label}</option>`)}</optgroup>`)}
     ${!only || places[0].package === only ? html`<option value="" selected=${value === ""}>nothing: it runs first</option>` : null}</select></label>`;
 }
@@ -50,8 +51,8 @@ function Ready({ row, from, places, add, close }) {
   return html`<form ref=${form} class="card aform" aria-label=${`Add ${row.name}`} onSubmit=${async (e) => { e.preventDefault(); setBusy(true); if (!await add(args)) setBusy(false); }}>
     <${After} places=${places} value=${after} set=${setAfter} only=${row.package} />
     <span class="row-gap"><button class="btn strong" disabled=${busy}>${busy ? "Adding…" : "Add it"}</button><button type="button" class="btn" onClick=${close}>Cancel</button></span>
-    <p class="mut sm" role="status">${found === null ? "Looking whether it would fit…" : found.length ? `Added now, it would not fit yet. ${plural(found.length, "thing")} to put right first, or after:` : "It fits here."}
-      ${from === "own" ? "" : " Its files are copied into your project."}</p>
+    <p class="mut sm" role="status">${from === "own" ? "" : "Its files are copied into your project. "}${found === null ? "Looking whether it would fit…" :
+      found.length ? `It would not fit yet. Put ${found.length === 1 ? "this" : "these"} right, now or once it is in the run:` : "It fits here."}</p>
     ${found && found.length ? html`<ul>${found.map((t) => html`<li>${t}</li>`)}</ul>` : null}</form>`;
 }
 
@@ -60,7 +61,7 @@ function Blank({ kind, tables, places, add, close }) {
   const own = tables.filter((t) => !/_alts$|_bundles$/.test(t.name));
   const zones = tables.filter((t) => t.numbers.length);
   const [f, setF] = useState({ name: "", says: "", options: "", who: own.some((t) => t.name === "persons") ? "persons" : own[0].name,
-    where: zones.some((t) => t.name === "zones") ? "zones" : (zones[0] || { name: "" }).name, size: "", by: "", after: places.length ? places[places.length - 1].id : "" });
+    where: zones.some((t) => t.name === "zones") ? "zones" : (zones[0] || { name: "" }).name, size: "", by: "", after: null });  // no place by itself: the last step of a run writes its tables
   const [busy, setBusy] = useState(false);
   const box = useFirst();
   const form = useInView();
@@ -69,7 +70,7 @@ function Blank({ kind, tables, places, add, close }) {
   const listed = kind === "one_of_a_list" || kind === "shares";
   const table = tables.find((t) => t.name === f.who) || { codes: {} };
   const sizes = (tables.find((t) => t.name === f.where) || { numbers: [] }).numbers;
-  const ready = f.name.trim() && (!listed || f.options.split(",").filter((x) => x.trim()).length > 1) && (kind !== "one_of_the_zones" || f.size);
+  const ready = f.name.trim() && f.after !== null && (!listed || f.options.split(",").filter((x) => x.trim()).length > 1) && (kind !== "one_of_the_zones" || f.size);
   return html`<form ref=${form} class="card aform" aria-label="New step" onSubmit=${async (e) => { e.preventDefault(); setBusy(true); if (!await add({ from: "blank", kind, ...f, name: f.name.trim() })) setBusy(false); }}>
     <label>Its name<input ref=${box} class="txt" spellcheck="false" placeholder="owns_ebike" value=${f.name} onInput=${put("name")} /></label>
     <label class="long">What it decides<input class="txt" placeholder="Each person owns an e-bike, or not." value=${f.says} onInput=${put("says")} /></label>
