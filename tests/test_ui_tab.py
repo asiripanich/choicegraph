@@ -141,7 +141,24 @@ def test_a_run_that_is_stopped_is_over_whatever_it_still_says(two_sides):
     ask(app, "run", {"name": "third"})  # and the next can begin
     assert asked[-1]["run"] == 2
     with pytest.raises(SpecError, match="one process"):
-        app.runner.start({"name": "split", "workers": "2"})
+        app.runner.plan({"name": "split", "workers": "2"})
+
+
+def test_the_scenarios_of_a_tab_follow_the_project_as_it_is_one_by_one(two_sides):
+    app, asked, go = two_sides
+    (app.runner.root / "scenarios").mkdir()
+    (app.runner.root / "scenarios" / "near.yaml").write_text("description: as it is\n")
+    ask(app, "run", {"things": ["base", "scenario/near"], "replace": ["base"]})
+    assert len(asked) == 1 and "--scenario" not in asked[0]["argv"]
+    assert [r["state"] for r in ask(app, "runs")["active"]["asked"]] == ["running", "waiting"]
+    go()  # and the scenario begins by itself, with the run that it starts from
+    assert asked[1]["run"] == 2 and asked[1]["argv"][-2:] == ["--scenario", "near"]
+    assert os.path.join("runs", "base", "run.json") in asked[1]["files"]
+    go()
+    assert [r["state"] for r in ask(app, "runs")["active"]["asked"]] == ["finished", "finished"]
+    ask(app, "run", {"things": ["base", "scenario/near"], "replace": ["base", "near"]})
+    ask(app, "stop", {})
+    assert [r["state"] for r in ask(app, "runs")["active"]["asked"]] == ["stopped", "left"]
 
 
 def test_the_app_does_a_run_itself_where_there_is_memory_for_one_python(two_sides):

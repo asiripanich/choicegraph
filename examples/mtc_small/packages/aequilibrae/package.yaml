@@ -4,3 +4,4 @@ steps:
   free_flow: [free_flow]                    # the roads' settings are in models/free_flow.yaml
   assign: [road_trips, assign]
   transit: [transit_trips, transit_assign]  # once the loop has settled: transit times don't change with the riders
+  users: [drivers, road_users]              # who uses each road: the last pass's trips by income and purpose

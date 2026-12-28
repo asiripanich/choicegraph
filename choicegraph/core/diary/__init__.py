@@ -1,6 +1,5 @@
 """One household of a saved run: its people, their day, and every choice behind it.
 
-tables.py    which of the project's tables hold the people, their tours and trips, and the zones
 opened.py    a saved run, open to read one household after another
 day.py       the household's tours, trips and stays, in the order each person makes them
 minutes.py   where inside its hour each trip is put

@@ -545,6 +545,10 @@ OD_STEP = obj(
                 "destination": STR,
                 "period": {"anyOf": [STR, obj({"outbound": STR, "return": STR}, ("outbound", "return"))]},
                 "classes": {"type": ["string", "object"]},
+                "by": described(
+                    {"type": "object", "additionalProperties": STR},
+                    "who makes the trips, for a step that says who uses each road or line: a name and a column, or a link path",
+                ),
                 "description": STR,
             },
             ("from", "origin", "destination", "classes"),

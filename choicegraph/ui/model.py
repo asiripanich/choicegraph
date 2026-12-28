@@ -101,8 +101,7 @@ class ModelView:
             for t in term.tokens:
                 t.ref = names.ask(t)
         for part in self.parts:
-            for t in part.tokens:
-                t.ref = names.ask(t, part)
+            names.ask_all(part)
 
     def to_json(self) -> dict:
         return asdict(replace(self, raw={}))

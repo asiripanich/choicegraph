@@ -1,8 +1,9 @@
 # Run and calibrate in the app
 
-**Open the Run tab and press Start the run: each step of the model shows its time as it runs, and you see where the time goes.**
-This page shows how to run the model or a scenario, read the graph of the model, set the limits of a loop, and start a calibration, all in
-[the browser app](ui.md).
+**Open the Run tab, tick what to run and press Start. The runs go one after the other, each step of the model shows its time, and one click compares them.**
+This page shows how to start runs, read the graph of the model, set the limits of a loop, and start a calibration, all in [the browser app](ui.md).
+
+**Coming from ActivitySim:** the form stands for a script with an `activitysim run -c ... -o ...` line for each scenario.
 
 ```{raw} html
 :file: _generated/showcase/video-run-tab.html
@@ -10,25 +11,38 @@ This page shows how to run the model or a scenario, read the graph of the model,
 
 ## Start a run
 
-![the Run tab before a run: every step of the model by name, a card for each stage, and beside it the form that starts a run](ui-run-form.png)
+```{raw} html
+:file: _generated/showcase/video-run-in-one-go.html
+```
 
-The **Run** tab shows every step of the model in the order they run, and beside them the form. The name is filled in already, and the rest may stay as it is:
+![the Run tab before a run: every step of the model by name, a card for each stage, and beside it the form. The project as it is and the scenario dearer_driving are ticked, and the button says Start 2 runs](ui-run-form.png)
 
-| Field | What it does |
+**Tick what to run**, and press the button:
+
+| You tick | What it makes |
 |---|---|
-| **Scenario** | one of the project's [scenarios](scenarios.md), or none for the project as it is |
+| **The project as it is** | one run, `base` |
+| **a [scenario](scenarios.md)** | one run with its changes, under its own name |
+| **a [study](studies.md)** | many runs, each with other numbers: the form says how many. It keeps the ones that are there already |
+
+The project as it is goes first, because the scenarios [start from the road times](scenarios.md#starting-from-the-base-run) that it ends on and are compared with it.
+Several scenarios go [at the same time](scenarios.md#memory-and-time) where the memory and the cores allow.
+
+**An empty box means as the project says**, which stands in it in grey. What holds for every run is on [the Project tab](ui-project.md).
+
+| Box | What it does |
+|---|---|
+| **Save it as** | shown when one thing is ticked. The name offered is a free one: `base`, then `run-2`, or the scenario's |
 | **Flow** | shown when the project has several. The graph and the check follow your choice |
-| **Save it as** | the run is saved to `runs/NAME`. The name offered is a free one: `base`, then `run-2`, or the scenario's |
-| **Memory** | the memory budget: GB (`16`) or a percent of the machine's (`80%`) |
-| **Workers** | a number, or `auto` ([what they do](workers-memory-chunks.md)) |
+| **Households** | a number, a share such as `10%`, or [some of them](models/inputs.md#run-on-a-sample) |
+| **Random seed** | another one makes other draws |
+| **Again with other seeds** | how many runs of each. One run is enough for [most ranges](how-sure.md#when-to-run-several-seeds); the roads and the matrices need several |
+| **Memory, cores, checkpoints** | what this computer gives the runs. [A run picks it by itself](workers-memory-chunks.md#what-a-run-picks). **Places to carry on from** keeps a [checkpoint](models/call.md#checkpoints-as-the-run-goes) after every step |
 
-Under the button stands the `choicegraph run` command that it starts, the same as you would type. The app starts one run at a time.
+Under the button stand the commands that it starts, the same as you would type.
 
-**To compare a scenario with the project as it is**, run the project once with no scenario, then again with the scenario picked. Then open
-[Results](ui-results.md#compare) and tick both.
-
-**To replace a saved run**, type its name. The button then asks once more. The old run is kept beside the new one as `NAME.before` until the
-new one finishes, and stays when the new one fails.
+**When a run of that name is there**, the button asks once more, and says which runs it replaces. The old run is kept as `NAME.before` until the new one
+finishes, and stays when the new one fails. To keep both, run it alone and give it another name.
 
 ## When the button is grey
 
@@ -59,17 +73,24 @@ of its time.
 Above the graph stand the time so far, the pass of the loop, the memory in use and how long your last run took. **What it prints**, at the bottom, opens
 what a shell would show.
 
-**Several at once.** Runs that you start from a shell show here too, each with a button at the top. Click one to see its times. Of a run of several seeds, each
-seed has a button.
+### Several, one after the other
 
-**Stop** ends the run whose times you see, as Ctrl-C would, and saves it as stopped. One that goes on all the same is ended after 20 seconds. You can close
-the app: the run goes on, and the app follows it when you open it again.
+![two runs were asked for: base is done, dearer_driving runs and has Stop beside it, and the graph shows its times](ui-run-asked.png)
+
+The panel lists the runs that you asked for, with the time of each. Click one to see its times on the graph. A study has a bar with how many of its runs are done.
+
+- **Stop** beside a run ends that one, as Ctrl-C would, and the others go on. **Stop all**, at the top, ends them all, and what waits does not start.
+- **When a scenario fails**, the others go on. When the project as it is fails, they do not start.
+- **When you close the app**, the run that goes goes on, and the app follows it when you open it again. The ones that wait do not start.
+
+Runs that you start from a shell show here too, each with a button at the top. Of a run of several seeds, each seed has a button.
 
 ## When it ends
 
-![a finished run: assign and free_flow have the longest bars, the passes stand above the graph, and the panel lists where the time went](ui-run-done.png)
+![two finished runs with a Compare them button. The times of base are on the graph: transit assign and assign have the longest bars, and the panel lists where the time went](ui-run-done.png)
 
-The times stay on the graph, and the panel lists the steps that took the longest. **See the results** opens [its results](ui-results.md).
+**Compare them** opens [Results](ui-results.md#compare) with the runs side by side, the project as it is as the base. **See the results** opens those of one run.
+The times stay on the graph, and the panel lists the steps that took the longest.
 
 - **Each pass of a [loop](models/loops.md)** has a button with its time and how much of the demand it moved. The tick marks the pass that settled it.
 - **Click a step** for its time, rows and memory in each pass and in each block.
@@ -123,13 +144,46 @@ parent's `run:` into your project.yaml, and later changes to the parent's run or
 :file: _generated/showcase/video-app-calibrate.html
 ```
 
-A [calibration](calibration.md) moves numbers of a model until the run meets your targets. Write its file and its targets first
-([how to](calibration.md#1-write-the-calibration)). Then choose **Calibrate it** on the Run tab, beside **Run the model**: the app lists what it finds in `calibrations/`.
-The targets in these pictures are made up.
+A [calibration](calibration.md) moves numbers of a model until the run meets your targets. Choose **Calibrate it** on the Run tab, beside **Run the model**:
+set one up there, start it, read its report and accept its numbers. The targets in these pictures are made up.
+
+### Set one up
+
+```{raw} html
+:file: _generated/showcase/video-set-up-a-calibration.html
+```
+
+**+ New calibration** opens a page of three parts. Nothing is written until you press **Make the calibration**.
+
+**1. What it should meet.** Pick a decision of the model, and the page shows what your last run gave. Type what each row should be beside it. The mark on a bar
+is your target:
+
+![a new calibration: each mode of the tours to work with the share that the model gives now, as a number and a bar, and a box with its target](ui-calibrate-new.png)
+
+- **Only where** takes some of the rows, such as `tour_type == 'work'`, and **Apart by** gives each group targets of its own.
+- **Close enough within** is how far the model may be and still count as met.
+- Copy a column from a spreadsheet and paste it in the first box: it fills the boxes below.
+- **Work targets out from a survey project** counts them from [your survey](calibration-targets.md#targets-from-a-survey) instead.
+- A row that you leave empty has no target. Several decisions can be met together: add one below the first.
+
+**2. What may move.** The page suggests the constants of the model behind your targets. **Which of them** opens the rows of a coefficient to click:
+
+![the numbers that may move: a line for each coefficient, and the first one open, with a button for each purpose and each mode](ui-calibrate-moves.png)
+
+- **They move** says how many separate numbers the search has: one for each option, one for all together, or one for each number.
+- **By at most** is how far each may go from where it is now.
+- The line at the bottom counts them. Click it to see every number with its value.
+
+**3. How it searches.** *All at once* suits most calibrations. **Passes, at most** is how many times it may run the model again. **More settings** has the rest, and
+[the calibration file](calibration-file.md) explains each.
+
+**Make the calibration** writes `calibrations/NAME/calibration.yaml` with a CSV for each target, the same files that you could
+[write by hand](calibration.md#1-write-the-calibration). When something does not fit, the page says what, and writes nothing. **Change NAME** on the Run tab opens the same page
+for a calibration you have: a change is written as you leave its box, and your comments in the files stay.
 
 ### Before it starts
 
-![the calibrations of a project, one picked, and what it will do: move 31 numbers of tour_mode_choice, run 31 of 45 steps, compare 23 target rows, again until every row is met. The steps that run in each pass are marked in the graph](ui-calibrate-plan.png)
+![the calibrations of a project, one picked, and what it will do: move 72 numbers of tour_mode_choice, run 31 of 45 steps, compare 21 target rows, again until every row is met. The steps that run in each pass are marked in the graph](ui-calibrate-plan.png)
 
 Pick a calibration to see what it will do:
 
@@ -151,8 +205,8 @@ columns since, they are worked out as you pick the calibration.
 
 Each pass has a bar with how many target rows it met, and the pass that is kept is marked. A calibration started from a shell shows here too.
 
-**See the report** opens [its report](ui-results.md#the-report-of-a-calibration) when it is done. Your project does not change until you accept the
-result, with the command that the report shows. The result is also a run and a scenario of the calibration's name, so you can
+**See the report** opens [its report](ui-results.md#the-report-of-a-calibration) when it is done. Your project does not change until you press
+[**Accept these numbers**](ui-results.md#accept-its-numbers) there. The result is also a run and a scenario of the calibration's name, so you can
 [compare](ui-results.md#compare) it with other runs.
 
 ### When it stopped

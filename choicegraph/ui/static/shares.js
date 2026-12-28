@@ -10,7 +10,7 @@ const ROWS_SHOWN = 40;
 export function Steps({ ids, open, most = 3 }) {
   const [all, setAll] = useState(false);
   const shown = all || ids.length <= most + 1 ? ids : ids.slice(0, most);
-  return html`${shown.map((s, i) => html`<button class="slink" onClick=${() => open(s)}>${labelOf(s)}</button>${i < shown.length - 1 ? ", " : ""}`)}
+  return html`${shown.map((s, i) => html`${i ? " " : ""}<span class="nobr"><button class="slink" onClick=${() => open(s)}>${labelOf(s)}</button>${i < shown.length - 1 ? "," : ""}</span>`)}
     ${shown.length < ids.length ? html` <button class="link sm" onClick=${() => setAll(true)}>and ${ids.length - shown.length} more</button>` : null}`;
 }
 

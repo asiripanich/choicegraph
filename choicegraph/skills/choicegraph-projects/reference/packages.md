@@ -32,7 +32,8 @@ inputs:
   persons:    {file: persons, rename: {PERID: person_id}}
 ```
 
-The other keys are there when you need them. `choicegraph new` writes the most common ones into `project.yaml` as comments.
+The other keys are there when you need them. `choicegraph new` writes the most common ones into `project.yaml` as comments, and the
+[Project tab](ui-project.md) of the browser app changes the seed, the method, the sample, `save:` and `options:` for you.
 
 | you want | write |
 | --- | --- |
@@ -186,6 +187,7 @@ A package is a part of the model system with its own entities, models and steps:
 packages/travel/
   package.yaml          which steps run, in order
   entities.yaml         entities and links the package uses
+  words.yaml            plain names for the browser app, optional
   models/
     make_tours.yaml     one file for each step: its settings, and a model's spec
     tour_mode.yaml      + tour_mode.csv, its coefficients
@@ -243,7 +245,7 @@ After a model step has made and logged its choices, it can:
 - `link: work_zone`: link the chooser to the entity it chose, such as the zone of a destination model (`alternatives_from: zones`). It overwrites
   the link of that name that the chooser has: `link: home_zone` moves a household.
 - `then: steps.post_vacancies`: call a Python function with the result.
-- `chunk_mb: 200`: run in chunks of 200 MB, in place of the project's `chunk_mb:`.
+- `chunk_mb: 200`: run in chunks of 200 MB, in place of the `chunk_mb:` of [local.yaml](https://cg.amarin.dev/stable/cli.html#local-yaml).
 
 <details>
 <summary>What a step's name stands for, and what else package.yaml can hold</summary>

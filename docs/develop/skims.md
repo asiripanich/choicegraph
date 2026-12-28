@@ -5,7 +5,7 @@ What a user needs is on [The skim store](../skims.md) and [Two zone levels](../t
 ## The files of a store
 
 ```text
-<store>/manifest.json            format, shape, dtype, zone ids, the data file, matrices (offset, dtype), source
+<store>/manifest.json            shape, dtype, zones, the data file, when it was made, source, matrices (offset, dtype)
 <store>/zones.npy                zone ids in matrix row order
 <store>/skims.bin                every matrix, each starting at a multiple of 16,384 bytes, then the tables of values
 <store>/transposed/<digest>/<NAME>__<PERIOD>.npy   a matrix transposed, made the first time a kernel needs it
@@ -41,8 +41,8 @@ zones into positions of large ones, reads the store, and lays the pairs over the
 Pairs are rows sorted by origin and destination: where each origin starts, the
 destinations, and one array per skim. A lookup is a binary search in one origin's row.
 
-Both evaluation paths go through it. The NumPy engine calls `lookup()`. The compiled kernel
-reads a few origins at a time with `block()`.
+The NumPy engine calls `lookup()`, and a step that reads whole rows of zones calls `block()`. The compiled kernels read
+whole matrices only, so NumPy computes the models of a two-zone project that read skims.
 
 ### Sampling among small zones
 
@@ -84,8 +84,7 @@ also the same ones, number for number, as computing utilities for every small zo
 is drawn as often, by other random numbers.
 
 Computing utilities for the large zones for a block of choosers keeps within about 64 MB, plus one row of
-25,000 for each group in the block. A result by zone (`attractions()`, `branch()`) is spread
-back over every zone, so it holds one number for each chooser and zone.
+25,000 for each group in the block. 
 
 ### Alternatives rejected
 

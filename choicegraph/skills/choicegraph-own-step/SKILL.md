@@ -137,7 +137,7 @@ Python summary take those (`summaries: [trips_by_zone, persons_by_zone]`) instea
 
 ## Blocks and chunks
 
-A run in blocks (`--blocks`, `--memory`, `--workers`) cuts the households into parts.
+A large run goes in blocks by itself (`--blocks`, `--memory` and `--workers` overrule it), which cuts the households into parts.
 A step that needs everybody says `blocks: 1` (beside its `reads:` and `writes:`), and then runs on every household together. Without it:
 
 | the step | in a run in blocks |

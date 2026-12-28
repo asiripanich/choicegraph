@@ -5,6 +5,7 @@
     constants.yaml                          next to the constants of the projects that this one extends, and a constant
                                             that they do not have next to what it was before the app
     a scenario that the app made or took away    one change, and so is any file of `WHOLE`
+    a CSV that one of `WHOLE` reads         one change, "changed"; it goes with its file when that one is new or taken away
 
 `steps:`, `run:` and `coefficients:` of project.yaml are compared in history.py, loops.py and numbers.py. A list is one
 thing, but for the keys of its items while there are as many of them. The comment beside a value is a change of its own
@@ -14,7 +15,8 @@ say the same, and else by its value.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+import re
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -26,7 +28,7 @@ from . import tables
 from .changes import _entries, _entry_without, _Unlike
 from .edits import EditError
 from .files import as_was, plain, read
-from .settings import GONE, REPLACED, changed, held, is_whole, kind_of, value_at, with_key, without_key
+from .settings import GONE, REPLACED, STANDARD, changed, held, is_whole, kind_of, value_at, with_key, without_key
 from .step_edits import _comments, flow
 
 if TYPE_CHECKING:
@@ -35,10 +37,13 @@ if TYPE_CHECKING:
 PROJECT = "project.yaml"
 ELSEWHERE = ("steps", "run", "coefficients")  # of project.yaml
 WHOLE = ("scenario", "study", "calibration", "estimation")  # the kinds of file that are one change when they are new
+ONE_VALUE = (("save", "reasons"), ("save", "checkpoints"))  # of project.yaml: one setting, also written as a mapping
+FOLDERS = {"calibrations": "calibration.yaml", "estimations": "estimation.yaml"}  # with a folder for each of them
 
 # a key of project.yaml -> the page of the Project tab that has it
 PAGES = {
-    **dict.fromkeys(("name", "extends", "method", "seed", "sample", "skip_failed_households", "options"), "run"),
+    **dict.fromkeys(("name", "extends"), "files"),
+    **dict.fromkeys(("method", "seed", "sample", "skip_failed_households", "options"), "run"),
     "save": "keep",
     **dict.fromkeys(("inputs", "fetch", "skims", "map", "data"), "data"),
 }
@@ -62,6 +67,7 @@ class Changed:
     here: bool  # the app has made it since
     older: bool  # it differed already, or was changed by hand
     note: bool = False  # it is the comment beside the value
+    file: Path | None = None  # of a CSV: the settings file that reads it
 
 
 def group_of(rel: str, at: tuple) -> str:
@@ -69,7 +75,7 @@ def group_of(rel: str, at: tuple) -> str:
     kind, parts = kind_of(rel), rel.split("/")
     if kind in WHOLE:
         return f"page:{parts[0]}/{parts[1].removesuffix('.yaml')}"
-    return f"page:{PAGES.get(str(at[0]), 'project') if kind == 'project' and at else KINDS.get(kind, 'project')}"
+    return f"page:{PAGES.get(str(at[0]), 'files') if kind == 'project' and at else KINDS.get(kind, 'files')}"
 
 
 def files(ws: "Workspace", loaded: "_Loaded") -> list[Path]:
@@ -85,9 +91,39 @@ def files(ws: "Workspace", loaded: "_Loaded") -> list[Path]:
     return out
 
 
+def beside(ws: "Workspace", file: Path) -> list[Path]:
+    """The CSVs that the app wrote and that this file reads: those of its folder, or those that a scenario names."""
+    session, its = ws.session, FOLDERS.get(file.parent.parent.name) == file.name
+    if its:
+        return [p for p in session.files if p.suffix == ".csv" and p.is_relative_to(file.parent)]
+    text = "\n".join(t for t in (read(file) if file.exists() else None, session.original(file)) if t)
+    named = [p for p in session.files if p.suffix == ".csv" and p.parent == file.parent]
+    return [p for p in named if re.search(rf"(?<![\w.-]){re.escape(p.name)}(?![\w-])", text)]
+
+
+def _tables(ws: "Workspace") -> Iterator[Changed]:
+    """The CSVs that differ of the files of `WHOLE` that stay. Those of one that is new or taken away are part of it."""
+    for name in (*FOLDERS, "scenarios"):
+        files = (ws.root / name).glob(f"*/{FOLDERS[name]}" if name in FOLDERS else "*.yaml")
+        for file in sorted(files):
+            for path in () if ws.session.made(file) else beside(ws, file):
+                now, then, mine = (
+                    read(path) if path.exists() else None,
+                    ws.session.original(path),
+                    ws.session.mine(path),
+                )
+                made = ws.session.made(path)
+                if now == (None if made else then):
+                    continue
+                was, is_now = GONE if made else "as it was", GONE if now is None else "new" if made else "changed"
+                here = now is None or mine == now
+                yield Changed(path, (), was, is_now, was, here, not here, file=file)
+
+
 def changes_of(ws: "Workspace", loaded: "_Loaded") -> Iterator[Changed]:
     for path in files(ws, loaded):
         yield from _of_file(ws, loaded, path)
+    yield from _tables(ws)
 
 
 def _of_file(ws: "Workspace", loaded: "_Loaded", path: Path) -> Iterator[Changed]:
@@ -115,7 +151,7 @@ def _of_file(ws: "Workspace", loaded: "_Loaded", path: Path) -> Iterator[Changed
         below = parents(loaded)
         base = {**below, **{k: v for k, v in then.items() if k not in below}}
         now, then, apps_ = (over(below, x) for x in (now, then, apps_))
-    found = differences(base, now) if kind != "entities" else iter(())
+    found = differences(base, now, one=ONE_VALUE if kind == "project" else ()) if kind != "entities" else iter(())
     if kind == "entities":
         base, (now, then, apps_) = tables.sides(loaded, path, [now, then, apps_])
         found = tables.differences(base, now)
@@ -166,17 +202,17 @@ def over(below: dict, own: dict) -> dict:
     return out
 
 
-def differences(was: Any, now: Any, at: tuple = ()) -> Iterator[tuple[tuple, Any, Any]]:
+def differences(was: Any, now: Any, at: tuple = (), one: Sequence[tuple] = ()) -> Iterator[tuple[tuple, Any, Any]]:
     """(path, what it was, what it is) of each key that differs; GONE where one of them has none. A mapping with
-    nothing in it says nothing."""
+    nothing in it says nothing, and one at a path of `one` is a value."""
     was, now = (GONE if v == {} and isinstance(v, dict) else v for v in (was, now))
     sides = [v for v in (was, now) if v is not GONE]
-    if sides and all(isinstance(v, dict) for v in sides):
+    if sides and at not in one and all(isinstance(v, dict) for v in sides):
         for key in dict.fromkeys(str(k) for v in sides for k in v):
-            yield from differences(value_at(was, (key,)), value_at(now, (key,)), (*at, key))
+            yield from differences(value_at(was, (key,)), value_at(now, (key,)), (*at, key), one)
     elif len(sides) == 2 and _alike(was, now):
         for k, (a, b) in enumerate(zip(was, now)):
-            yield from differences(a, b, (*at, k))
+            yield from differences(a, b, (*at, k), one)
     elif was is not now and was != now:
         yield at, was, now
 
@@ -188,12 +224,14 @@ def _alike(a: Any, b: Any) -> bool:
 
 
 def said(loaded: "_Loaded", kind: str, at: tuple, value: object) -> str | None:
-    """A value as the list of changes says it: what holds for a key of project.yaml that the file does not have, from the
-    projects that this one extends, and None where nothing does."""
+    """A value as the list of changes says it. For a key that the file does not have: what holds without it, from the
+    projects that this one extends or the standard value, and None where no value does."""
     if value is GONE and kind == "project" and not is_whole(loaded.below(), at):
         value = value_at(loaded.below(), at)
     if kind == "entities":
         return tables.said(value)
+    if value is GONE and at:
+        value = value_at(STANDARD.get(kind, {}), at)
     if value is GONE:
         return None
     return value if isinstance(value, str) and value.strip() else flow(value)

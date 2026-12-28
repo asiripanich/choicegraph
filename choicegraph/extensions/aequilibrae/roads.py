@@ -48,7 +48,7 @@ With transit:, the step also skims the transit lines on the roads as it assigned
 version (models read one version at a time, so road and transit skims come together):
 
         transit:
-          classes: models/classes.yaml#transit   # each with lines: and skims: {measure: SKIM, ...}
+          classes: classes.yaml#transit   # each with lines: and skims: {measure: SKIM, ...}
           walk: {speed: 3, access: 0.75, transfer: 0.75}
           wait: 0.5                    # the share of the headway a rider waits on average
           per_minute: 100              # the skims' units a minute (MTC's are hundredths); boardings are counts
@@ -73,7 +73,7 @@ import polars as pl
 
 from choicegraph.extend import DataError, OdMatrices, SpecError, StepContext, near
 
-from .start import Load, Start, assignment, cheapest, spread, still_there
+from .start import LOADS, Load, Start, assignment, cheapest, save_paths, spread, still_there
 from .transit import (
     Skimmed,
     check_skims,
@@ -197,13 +197,14 @@ def start_from(
     part = min((still_there(was(c.name), c.demand) for c in driven), default=0.0)
     if part <= 0 or not last.loads:
         return None
+    greatest = last.loads[:LOADS]
     volumes = [part * last.volumes[c.name] for c in driven]
     new = [np.maximum(c.demand - part * was(c.name), 0.0) for c in driven]
-    whole = sum(load.share for load in last.loads)
-    for load, found in zip(last.loads, _cheapest(roads, driven, new, last.loads, cores), strict=True):
+    whole = sum(load.share for load in greatest)
+    for load, found in zip(greatest, _cheapest(roads, driven, new, greatest, cores), strict=True):
         for i, v in enumerate(found):
             volumes[i] += load.share / whole * v
-    return Start(volumes, spread(part, last.loads))
+    return Start(volumes, spread(part, greatest))
 
 
 def _cheapest(
@@ -434,6 +435,7 @@ def assign_roads(step: StepContext) -> None:
         return
     out = pl.concat(flows)
     out.write_parquet(step.outputs / "links.parquet")
+    save_paths(step.outputs, links.table["link_id"].to_numpy(), {k: r.loads for k, r in results.items()})
     if step.loop:
         if keeps:
             step.keep(_Last(links.mark(), links.given, demand, results))

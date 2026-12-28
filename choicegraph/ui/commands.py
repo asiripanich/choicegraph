@@ -1,0 +1,320 @@
+"""The commands that the Run form of the app stands for: what a person would type, in the order that they go.
+
+One press of Start may ask for several things: the project as it is, scenarios of it, studies. Each is a command, the scenarios
+one together:
+
+    choicegraph run .                  the project as it is, first: the scenarios start from the road times and the shadow prices
+                                       that it ends on, and what they change is read against it
+    choicegraph run . --scenario a,b   as many at once as the memory and the cores allow (core.side_by_side)
+    choicegraph study NAME             each by itself
+
+So a run that is started here is the run that the command makes: checked in the same way before it starts, saved to the same
+folder. `asked` works them out, and `plan` says of them what the form shows before anything starts: the commands, how many runs
+they make, and which saved runs make way.
+
+What the form sends (POST run):
+
+    things       base, scenario/NAME, study/NAME (none: the project as it is)
+    name         of one run that is asked for alone
+    flow         one of run:, else the first
+    sample, seed, seeds                          how much: which households, the seed, how many seeds each
+    memory, workers, at_once, cores, checkpoint  the machine; checkpoint: all, or as the project says
+    again        make every run again of a study that changed since its runs were made
+    calibration, name, sample, passes, resume    `choicegraph calibrate` instead
+"""
+
+from __future__ import annotations
+
+import itertools
+import shlex
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from pathlib import Path
+
+from ..core.launch import parse_workers
+from ..core.saved import runs, seeds, warm
+from ..core.settings import scenarios, studies
+from ..core.settings.project_decl import ProjectDecl
+from ..core.world.store import parse_sample
+from ..errors import ChoicegraphError, SpecError
+from ..machine import cores
+from ..machine.memory import parse_memory
+
+BASE = "base"  # the project as it is
+NAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
+
+
+@dataclass(frozen=True)
+class Command:
+    """One command, and the runs that it makes."""
+
+    argv: tuple[str, ...]  # what follows `choicegraph`
+    makes: dict[str, str]  # the names in runs/ that it saves to -> what each one is: base, scenario/NAME, study/NAME
+    typed: str  # as a person types it in the project's folder
+    count: int = 1  # the runs that it makes, with every seed and every draw
+    way: tuple[str, ...] = ()  # the saved runs that make way for them
+    base: str = ""  # of scenarios: the project's own run, which they start from and are read against
+    kept: int = 0  # of a study: its runs that are there, and stay
+    changed: str = ""  # why a study can't carry on from the runs that are there; empty when it can
+    again: bool = False  # and that it makes them all again
+
+
+def free_name(root: Path, usual: str = runs.DEFAULT_NAME) -> str:
+    """The name of a run that is given none: its usual one, or run-2, run-3 ... once a run has that (dearer-2 for a scenario)."""
+    stem = "run" if usual == runs.DEFAULT_NAME else usual
+    names = itertools.chain([usual], (f"{stem}-{n}" for n in itertools.count(2)))
+    return next(n for n in names if not runs.run_folder(root, n).exists())
+
+
+# ---------------------------------------------------------------------------- what the boxes of the form hold
+def _text(args: dict, key: str) -> str:
+    return str(args.get(key) or "").strip()
+
+
+def _value(args: dict, key: str) -> str:
+    """The text of a box, which is one value of a command: no flag, and nothing beside it."""
+    text = _text(args, key)
+    if text.startswith("-") or any(c.isspace() for c in text):
+        raise SpecError(f"{text!r} is not a value")
+    return text
+
+
+def _whole(args: dict, key: str, what: str, least: int) -> str:
+    text = _text(args, key)
+    if text and not (text.isascii() and text.isdecimal() and int(text) >= least):
+        raise SpecError(f"{what}: a whole number, {least} or more, not {text!r}")
+    return text
+
+
+def _sample(args: dict) -> str:
+    """Which households: 1000, 10%, all, [12,15], or a file of their ids."""
+    text = "".join(_text(args, "sample").split())
+    if text and not text.endswith((".csv", ".parquet")):
+        _reads(
+            lambda: parse_sample(text, ""),
+            "Households",
+            "a number, a share such as 10%, ids such as [12, 15], or all",
+            text,
+        )
+    return text
+
+
+def _machine(args: dict) -> dict[str, str]:
+    """What the machine gives a run, by its flags."""
+    memory, workers = _text(args, "memory").replace(" ", ""), _text(args, "workers")
+    _reads(lambda: parse_memory(memory or None, ""), "Memory", "GB such as 8, or a share such as 80%", memory)
+    _reads(lambda: parse_workers(workers or None), "Blocks at once", "a whole number, 1 or more, or auto", workers)
+    return {"--memory": memory, "--workers": workers, "--cores": _whole(args, "cores", "Processor cores", 1)}
+
+
+def _reads(check: Callable[[], object], what: str, takes: str, text: str) -> None:
+    try:
+        check()
+    except ChoicegraphError:
+        raise SpecError(f"{what}: {takes}, not {text!r}") from None
+
+
+def _name(text: str) -> str:
+    if not set(text) <= NAME_CHARS or text[0] in ".-":
+        raise SpecError(f"{text!r} is not a run name: letters, digits, _ . and -, not starting with . or -")
+    return text
+
+
+def _flags(given: dict[str, str]) -> list[str]:
+    return [word for flag, value in given.items() if value for word in (flag, value)]
+
+
+def _typed(words: Iterable[str]) -> str:
+    return shlex.join(["choicegraph", *words])
+
+
+# ---------------------------------------------------------------------------- the commands
+def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
+    """The commands of what the form was given, in the order that they go. several: whether there may be processes side by side;
+    a browser tab has one, so there each run is a command of its own."""
+    if _text(args, "calibration"):
+        return [_calibration(root, args)]
+    things = [BASE] if args.get("things") is None else list(dict.fromkeys(args["things"]))
+    if not things:
+        raise SpecError("Tick what to run")
+    flow = _text(args, "flow") or None
+    decl = ProjectDecl.load(root, flow=flow)
+    if flow == next(iter(decl.flows), None):  # which the command runs without being told
+        flow = None
+    of: dict[str, list[str]] = {"scenario": [], "study": []}
+    for thing in things:
+        kind, _, name = thing.partition("/")
+        if thing != BASE:
+            of.get(kind, []).append(name)
+            if kind not in of or not name or name.startswith("-"):
+                raise SpecError(f"{thing!r} is nothing that can be run")
+    alone = len(things) == 1 and not of["study"]
+    seeds = int(_whole(args, "seeds", "Again with other seeds", 1) or 1)
+    at_once = _whole(args, "at_once", "Runs at once", 1)
+    machine = _machine(args)
+    whole = _text(args, "checkpoint") == "all"
+    if whole and (machine["--memory"] or machine["--workers"]):
+        raise SpecError(
+            "Places to carry on from: a run that keeps them goes in one piece, so leave Memory and Blocks at once empty"
+        )
+    if not several and (seeds > 1 or of["study"] or at_once or any(machine.values())):
+        raise SpecError(
+            "a browser tab has one process: one seed at a time, no study, and nothing to say of the machine. "
+            "choicegraph on your own computer does all of these"
+        )
+    much = {"--sample": _sample(args), "--seed": _whole(args, "seed", "Random seed", 0)}
+    if seeds > 1:
+        much["--seeds"] = str(seeds)
+
+    def run(these: dict[str, str]) -> Command:
+        """The command that runs these: {the name of a run: what it is}."""
+        named = [thing.partition("/")[2] for thing in these.values() if thing != BASE]
+        flags = {
+            "--flow": flow or "",
+            "--scenario": ",".join(named),
+            "--name": name if alone and name != usual else "",
+            **much,
+            "--memory": machine["--memory"],
+            "--workers": machine["--workers"],
+            "--at-once": at_once if seeds > 1 or len(named) > 1 else "",
+            "--cores": machine["--cores"],
+            "--checkpoint": "all" if whole else "",
+        }
+        way = tuple(n for n in these if runs.run_folder(root, n).exists())
+        typed = _typed(["run", ".", *_flags(flags)])
+        base = warm.base_name(decl) if named else ""
+        return Command(("run", str(root), *_flags(flags)), these, typed, count=len(these) * seeds, way=way, base=base)
+
+    saves = {}  # what each one is -> its usual name
+    if BASE in things:
+        saves[BASE] = runs.default_name(decl)
+    for each in of["scenario"]:
+        given = _text(args, "name") or None if alone else None
+        saves[f"scenario/{each}"] = runs.saved_as(ProjectDecl.load(root, flow=flow, scenario=each), given)
+    usual = name = ""
+    if alone:
+        (thing,) = things
+        usual = (
+            saves[thing]
+            if thing == BASE
+            else runs.default_name(ProjectDecl.load(root, flow=flow, scenario=of["scenario"][0]))
+        )
+        name = _name(_text(args, "name") or free_name(root, usual))
+        saves = {thing: name}
+    named = {n: thing for thing, n in saves.items() if thing != BASE}
+    out = [run({saves[BASE]: BASE})] if BASE in saves else []
+    if named:
+        out += [run(named)] if several else [run({n: thing}) for n, thing in named.items()]
+    return out + [_study(root, decl, each, flow, args, much, machine, at_once) for each in of["study"]]
+
+
+def _study(
+    root: Path, decl: ProjectDecl, name: str, flow: str | None, args: dict, much: dict, machine: dict, at_once: str
+) -> Command:
+    """`choicegraph study`, which draws the seeds of its runs itself and shares the machine out among them."""
+    from ..core.launch import option_pairs
+    from ..core.study import standing
+    from ..core.study_plan import Plan
+
+    given = option_pairs([f"sample={much['--sample']}"] if much["--sample"] else None, "Households")
+    plan = Plan.of(str(root), name, flow, given, None, make_skims=False)
+    have, changed = standing(plan)
+    again, kept = bool(changed and args.get("again")), 0 if changed else have
+    flags = {"--flow": flow or "", "--sample": much["--sample"], "--memory": machine["--memory"], "--at-once": at_once}
+    words = [*_flags({**flags, "--cores": machine["--cores"]}), *(["--again"] if again else [])]
+    return Command(
+        ("study", name, str(root), *words),
+        {plan.folder.name: f"study/{name}"},
+        _typed(["study", name, *words]),
+        count=len(plan.runs) - kept,
+        way=(plan.folder.name,) if again else (),
+        kept=kept,
+        changed="; ".join(changed),
+        again=again,
+    )
+
+
+def _calibration(root: Path, args: dict) -> Command:
+    """`choicegraph calibrate`, which saves to the calibration's own name unless it is given another."""
+    calibration = _value(args, "calibration")
+    name = _name(_text(args, "name") or calibration)
+    flags = {
+        "--name": name if name != calibration else "",
+        "--sample": _sample(args),
+        "--passes": _whole(args, "passes", "Passes", 1),
+    }
+    if args.get("resume"):  # one that carries on keeps the options it had
+        flags["--sample"] = ""
+    words = [*(["--resume"] if args.get("resume") else []), *_flags(flags)]
+    way = (name,) if runs.run_folder(root, name).exists() else ()
+    return Command(
+        ("calibrate", calibration, str(root), *words),
+        {name: f"calibration/{calibration}"},
+        _typed(["calibrate", calibration, *words]),
+        way=way,
+    )
+
+
+# ---------------------------------------------------------------------------- what the form shows
+def plan(root: Path, args: dict, several: bool = True) -> dict:
+    """What Start would do with the form as it stands: {commands, runs: how many, saves: {what: its name in runs/}, way: the saved
+    runs that make way, free: a name that no run has, no_base: whether scenarios have no run of the project as it is to be read
+    against, studies: {name: {runs, kept, changed}}}."""
+    commands = asked(root, args, several)
+    saves = {thing: name for c in commands for name, thing in c.makes.items()}
+    base = next((c.base for c in commands if c.base), "")
+    return {
+        "commands": [c.typed for c in commands],
+        "runs": sum(c.count for c in commands),
+        "saves": saves,
+        "way": [name for c in commands for name in c.way],
+        "free": free_name(root),
+        "no_base": bool(base) and BASE not in saves and not _finished(runs.run_folder(root, base)),
+        "studies": {
+            thing.partition("/")[2]: {"runs": c.count + c.kept, "kept": c.kept, "changed": c.changed}
+            for c in commands
+            for thing in c.makes.values()
+            if thing.startswith("study/")
+        },
+    }
+
+
+def _finished(folder: Path) -> bool:
+    for marker in ("run.json", seeds.FILE):
+        try:
+            return runs.said(folder / marker).get("status") == "finished"
+        except (OSError, ValueError):
+            continue
+    return False
+
+
+def holds(decl: ProjectDecl) -> dict:
+    """What a run has where the form is empty, as its boxes say it in grey."""
+    return {
+        "sample": str(decl.options.get("sample") or "all"),
+        "seed": str(decl.seed),
+        "memory": "automatic" if decl.memory_gb is None else f"{decl.memory_gb:g} GB",
+        "cores": str(decl.cores or f"all {cores.machine()}"),
+        "checkpoint": decl.save.checkpoints.on,
+    }
+
+
+def things(decl: ProjectDecl) -> list[dict]:
+    """What can be ticked: {id, name, says, draws}, the project as it is first. says: how its file describes it, or why the file
+    does not read (wrong)."""
+    out: list[dict] = [{"id": BASE, "name": "", "says": "", "wrong": "", "draws": None}]
+    for name in scenarios.names(decl.chain):
+        out.append({"id": f"scenario/{name}", "name": name, "draws": None, **_described(scenarios.read, decl, name)})
+    for name in studies.names(decl.chain):
+        said = _described(studies.read, decl, name)
+        out.append({"id": f"study/{name}", "name": name, "draws": said.pop("runs", None), **said})
+    return out
+
+
+def _described(read, decl: ProjectDecl, name: str) -> dict:
+    try:
+        found = read(decl.chain, name)
+    except (ChoicegraphError, OSError) as exc:
+        return {"says": "", "wrong": str(exc)}
+    more = {"runs": found.runs} if isinstance(found, studies.Study) else {}
+    return {"says": found.description or "", "wrong": "", **more}

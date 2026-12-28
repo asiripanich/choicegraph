@@ -50,7 +50,16 @@ if TYPE_CHECKING:
 SKIP = frozenset({"runs", "inputs", ".git", "__pycache__", ".choicegraph", ".venv", "node_modules"})
 # the edits of what is no step's -> the module of this folder that has a function of that name: (workspace, step, file,
 # args) -> what the page gets back
-OPS = {"set_key": "settings", "set_text": "settings", "set_row": "step_settings", "set_column": "tables"}
+OPS = {
+    "set_key": "settings",
+    "set_text": "settings",
+    "set_row": "step_settings",
+    "set_column": "tables",
+    **dict.fromkeys(("set_table", "set_skims"), "data_page"),
+    **dict.fromkeys(
+        ("set_cell", "new_scenario", "describe_scenario", "rename_scenario", "delete_scenario"), "scenario_sheet"
+    ),
+}
 WATCHED = frozenset({".yaml", ".yml", ".csv", ".py"})
 
 
@@ -67,6 +76,15 @@ class _Loaded:
     _listed: dict[str, set[str]] = field(default_factory=dict)  # a package -> Workspace.lists' answer for it
     given: "Given | None" = None  # what coefficients: says (given.py), once it is asked for
     _below: dict | None = None
+    _things: list[dict] | None = None
+
+    def things(self) -> list[dict]:
+        """What the Run form can tick: the project as it is, its scenarios and its studies (commands.things)."""
+        if self._things is None:
+            from .commands import things
+
+            self._things = things(self.decl)
+        return self._things
 
     def files(self, ws: "Workspace") -> dict[Path, list[str]]:
         """The files of each step's model and settings -> the steps that read them."""
@@ -714,10 +732,12 @@ class Workspace:
         changes: list[Change],
         write: Callable[[list[Change]], None],
         also: Callable[[], None] | None = None,
+        whole: bool = False,
     ) -> None:
         """Write the changes (write: a way of the session's) and read the files again. When the project loaded before them
         and does not now, they are taken back at once and refused with the loader's reason. also: raises NotRead when a
-        file that the project loads without does not read with them."""
+        file that the project loads without does not read with them. whole: the files were written as text, and the reason
+        says at which line of them."""
         loaded = self._current().loaded is not None
         try:
             with self.session.all_or_nothing(changes):
@@ -732,7 +752,8 @@ class Workspace:
             raise
         except EditError as exc:
             self._state = None
-            why = re.sub(r"^\S+?:\d+: ", "", str(exc))  # the line of a starter that the value is merged into
+            # the line is that of a starter which the value is merged into, or of the text that was not written
+            why = str(exc) if whole else re.sub(r"^\S+?:\d+: ", "", str(exc))
             what = "taken back" if write == self.session.revert else "written"
             raise EditError(f"the project would not load, so nothing was {what}: {why}") from None
         except BaseException:
@@ -1304,11 +1325,10 @@ class Workspace:
         return plan(ws, state.loaded, name)
 
     def runs(self) -> dict:
-        """The project's saved runs (as `choicegraph list` lists them), the scenarios it can run, and the run the
-        app started."""
+        """The project's saved runs (as `choicegraph list` lists them), its scenarios, what the Run form can tick (things) and what a run
+        has where that is empty (holds), whether runs may go side by side, and what the app was asked to run."""
         from ..core.saved import runs as saved, seeds
-        from . import calibration
-        from .runner import free_name
+        from . import calibration, commands
 
         loaded = self.state().loaded
         folders = [layer.folder for layer in loaded.decl.chain] if loaded else [self.root]
@@ -1322,9 +1342,10 @@ class Workspace:
                 rows += [_run_row(f"{r['name']}/{seeds.PREFIX}{k}", meta, None) for k, meta in metas.items()]
         return {
             "runs": rows,
-            "free_name": free_name(self.root),
             "scenarios": scenarios,
-            "flows": list(loaded.decl.flows) if loaded else [],
+            "things": [t for t in loaded.things() if self.runner.several or t["draws"] is None] if loaded else [],
+            "holds": commands.holds(loaded.decl) if loaded else {},
+            "several": self.runner.several,
             "active": self.runner.status(),
         }
 

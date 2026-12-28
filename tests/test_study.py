@@ -18,6 +18,7 @@ from choicegraph.core import side_by_side, study_plan
 from choicegraph.core.saved import resume, runs, study_runs
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.machine.locks import lock_file
+from choicegraph.ui import commands
 from citydata import Ended, copy_city
 
 SMALL = ["--sample", "30", "--at-once", "2"]
@@ -181,6 +182,29 @@ def test_more_or_fewer_draws(city, capsys):
     assert "the one run gives" in capsys.readouterr().out
     assert city.study("--runs", "2", "--plan") == 0
     assert "nothing was run (--plan); 6 of 6 runs are there" in capsys.readouterr().out
+
+
+@pytest.mark.slow
+def test_the_app_is_told_which_runs_are_there_and_what_changed(city):
+    limits = city.root / "studies" / "limits.yaml"
+    limits.write_text(limits.read_text().replace("runs: 9", "runs: 2"))
+
+    def asked(**more):
+        form = {"things": ["study/limits"], "sample": "30", **more}
+        return commands.plan(city.root, form)["studies"]["limits"], commands.asked(city.root, form)[0]
+
+    told, command = asked()
+    assert told == {"runs": 6, "kept": 0, "changed": ""} and command.count == 6 and not command.way
+    city.fails |= {"short_002"}
+    assert city.study() == 1
+    told, command = asked(again=True)  # nothing changed, so only the run that failed is made
+    assert told == {"runs": 6, "kept": 5, "changed": ""} and command.count == 1 and "--again" not in command.argv
+    city.edit("constants.yaml", "walk_limit: 3", "walk_limit: 4")
+    told, command = asked()
+    assert told["runs"] == 6 and told["kept"] == 0 and "walk_limit" in told["changed"] and not command.way
+    told, command = asked(again=True)
+    assert command.typed == "choicegraph study limits --sample 30 --again" and command.way == ("limits",)
+    assert command.again and command.count == 6 and command.changed == told["changed"]
 
 
 @pytest.mark.slow

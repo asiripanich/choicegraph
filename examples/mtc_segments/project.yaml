@@ -1,0 +1,10 @@
+# Car ownership on weighted segments of households, made to run with --mode fractional: each row is a group of
+# alike households, and gets the probability of every number of cars. Data and coefficients are the MTC starter's
+# (ActivitySim's prototype_mtc example).
+extends: activitysim/mtc
+run: [activitysim, report]       # activitysim here is accessibility and car_ownership (packages/activitysim/package.yaml)
+inputs:
+  households:                    # the starter's file, its households then grouped into segments
+    file: households
+    rename: {HHID: household_id, PERSONS: hhsize, workers: num_workers, VEHICL: auto_ownership_input, TAZ: home_zone_id}
+    python: adapters.py:segments

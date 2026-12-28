@@ -51,8 +51,8 @@ with the extension's overlay. `m.coefficients(of="logsum.tour_mode_choice")` and
 default) every zone, `"run"` the sample the run draws for it (the same draws, since they
 are keyed by chooser), or a number to draw that many with the spec's sample model. A
 destination model is the case where choosers times zones is large, so a call on every
-zone works in chunks that fit the step's `chunk_mb` (256 MB when neither the step nor the
-project sets one), whatever the number of choosers:
+zone works in chunks that fit the step's `chunk_mb` (256 MB when neither the step nor
+`local.yaml` sets one), whatever the number of choosers:
 
 - `logsums()` and `shares()` stream over the chunks and hold one at a time.
 - `utilities(keys=[...])`, `probabilities(keys=[...])` and `terms(key)` bind only the
@@ -63,8 +63,8 @@ project sets one), whatever the number of choosers:
 
 A choice among entities (`chooser:`, `alternatives:`) has its utilities computed on the same tables the run
 reads, with the capacity constants the balance finds on them, so the utilities include the
-shadow price or the price premium the run would settle on. Shadow prices of the
-`location` kind (ActivitySim school and work location) come with model kinds.
+shadow price or the price premium the run would settle on. For the shadow prices of the
+`location` kind (ActivitySim's school and work location), see [model kinds](#model-kinds).
 
 ## Model kinds
 
@@ -357,3 +357,4 @@ save: {checkpoints: all}                     # or none, or [cdap, tour_mode_choi
 - No checkpoint is made inside a loop, or after the run's last step, which is the finished run.
 - Checkpoints as the run goes do not go with `save: {state: false}`, and need
   the run's folder to put them in (not `--no-save`). `--until` saves one checkpoint and cannot go with `--checkpoint`.
+- A run that makes checkpoints is in one piece, so it can take longer than one [in blocks](../workers-memory-chunks.md#what-a-run-picks).

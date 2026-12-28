@@ -138,7 +138,7 @@ entities:
       tour_origin: tour.tour_origin
       tour_leg_dest: where(outbound, tour.destination, tour.tour_origin)
       depart_period: where(depart < 6, 'EA', where(depart < 9, 'AM', where(depart < 15, 'MD', where(depart < 19, 'PM', 'EV'))))
-      # for the Households screen of `choicegraph ui`, which no model reads: how long the trip takes in the middle of the day,
+      # for the Explain screen of `choicegraph ui`, which no model reads: how long the trip takes in the middle of the day,
       # and whether it takes one of the household's cars for certain (a shared one may be a friend's)
       walk_minutes: skim('WALK_DIST', 'MD', origin, destination) * 60 / c.walk_kmh
       bike_minutes: skim('WALK_DIST', 'MD', origin, destination) * 60 / c.bike_kmh

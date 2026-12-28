@@ -220,6 +220,19 @@ def _kept(plan: Plan, again: bool) -> dict | None:
     return kept
 
 
+def standing(plan: Plan) -> tuple[int, list[str]]:
+    """How many runs of the study are there for it to carry on from, and what changed since they were made: with that it starts
+    only with --again."""
+    if not study_runs.is_study(plan.folder):
+        return 0, []
+    kept = study_runs.read(plan.folder)
+    if "status" not in kept:
+        return 0, [f"{study_runs.FILE} cannot be read"]
+    ended = _ended(plan.folder, kept)
+    changed = _changed(plan, kept) if ended else []
+    return len(ended) if changed else len(_finished(plan, kept)), changed
+
+
 def _finished(plan: Plan, kept: dict | None, same: bool = True) -> list[Planned]:
     """The runs of the plan that are there with their numbers. same: only those that are still what the plan says."""
     out = []

@@ -149,6 +149,8 @@ entities:
   reports a spec or a formula that compares the column with any other value, such as
   `ptype == 9`.
 - **missing: ok** allows rows with no value. Without it, a missing value is an error.
+- **draw** fills the column with a random number for each row, `{normal: vot}` or `{uniform: name}`
+  ([random inputs](../models/inputs.md#random-inputs)).
 - **unit** and **description** are for readers.
 - **checks** are formulas that every row should meet. They are written like derived
   columns, so they can follow links and count related rows; put quotes around a formula

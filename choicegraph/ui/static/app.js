@@ -1,27 +1,32 @@
 // The choicegraph ui page. Everything it shows comes from the server's JSON; it keeps no model of the project.
 // Left: every step in the order it runs (rail.js). Right: the open step (step.js), as one table, or the open loop
 // (loop.js), with the bar of what the project changes under it (changes.js). The Project screen, with the settings of every run,
-// is in project-screen.js, the Run screen, on the graph of the model, in run-screen.js, the Results screen in results.js, the
-// Households screen in households.js. The address says which screen is open and what is picked on it, so that Back, Forward and a
+// is in project-screen.js, the scenarios side by side in scenarios-screen.js, the Run screen, on the graph of the model, in run-screen.js, the Results screen in results.js, the
+// Explain screen in households.js. The address says which screen is open and what is picked on it, so that Back, Forward and a
 // reload work.
 import { html, render, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { CalibrationPage } from "./calibrate-setup.js";
 import { ChangeBar } from "./changes.js";
 import { api, focusOn, GONE, labelOf, leave, plural, Stopped } from "./common.js";
-import { HouseholdsScreen } from "./households.js";
+import { writeHash } from "./compare-state.js";
 import { ADD, AddPage, isAdd } from "./add.js";
 import { ArrangePage, isRun } from "./arrange.js";
+import { ExplainScreen } from "./households.js";
 import { isLoop, LoopPage } from "./loop.js";
 import { ProblemCount } from "./problems.js";
 import { PAGES, ProjectScreen } from "./project-screen.js";
 import { RunOrder } from "./rail.js";
 import { ResultsScreen } from "./results.js";
+import { FORM } from "./run-form.js";
 import { RunScreen } from "./run-screen.js";
+import { ScenariosScreen } from "./scenarios-screen.js";
 import { StepPage } from "./step.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
 
-// #project/PAGE (project-screen.js) and #project/tables/NAME (tables.js); #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP; #results?... (compare-state.js),
-// #households/RUN/HOUSEHOLD/N/CHOICE (households.js: N is a person's number, 0 for everyone; each part may be left out with those after it),
+// #project/PAGE (project-screen.js), #project/tables/NAME (tables.js), #project/files/FILE; #scenarios (scenarios-screen.js); #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP;
+// #calibration/NAME, which sets one up, a new one with no name; #results?... (compare-state.js),
+// #explain/RUN/HOUSEHOLD/N/CHOICE (households.js: N is a person's number, 0 for everyone; each part may be left out with those after it),
 // or a step: #package.step or #package.step|its file
 function placeFromHash() {
   if (/^#results(\?|$)/.test(location.hash)) return { screen: "results", hash: location.hash };
@@ -32,10 +37,12 @@ function placeFromHash() {
     of = new URLSearchParams(query || "").get("of") || "";
   } catch (e) { parts = [""]; }  // cut short
   const [head, run, part, n, choice] = parts;
-  if (head === "project") return { screen: "project", page: PAGES.some(([id]) => id === run) ? part && run === "tables" ? `${run}/${part}` : run : PAGES[0][0] };
+  if (head === "project") return { screen: "project", page: PAGES.some(([id]) => id === run) ? part && run === "tables" ? `${run}/${part}` : run : PAGES[0][0], file: run === "files" ? parts.slice(2).join("/") : "" };
+  if (head === "scenarios") return { screen: "scenarios" };
   if (head === "run" && run === "calibrate") return { screen: "run", calibrates: true, calibration: part || "", picked: n || "", of };
   if (head === "run") return { screen: "run", calibrates: false, calibration: "", picked: run || "", of };
-  if (head === "households") return { screen: "households", run: run || "", id: part || "", n: Number(n) || 0, choice: choice || "" };
+  if (head === "calibration") return { screen: "calibration", name: run || "" };
+  if (head === "explain") return { screen: "explain", run: run || "", id: part || "", n: Number(n) || 0, choice: choice || "" };
   const [id, file] = parts.join("/").split("|");
   return { screen: "models", id: id || null, file: file || null };
 }
@@ -43,8 +50,9 @@ const stepAddress = (id, file) => encodeURIComponent(file ? `${id}|${file}` : id
 // step: the picked one; of: the saved run whose times show; calibration: null, or the name of one whose form shows
 const runAddress = (step = "", of = "", calibration = null) =>
   ["run", ...(calibration === null ? [] : ["calibrate", calibration]), step].filter(Boolean).map(encodeURIComponent).join("/") + (of ? `?of=${encodeURIComponent(of)}` : "");
+const calibrationAddress = (name) => ["calibration", name].filter(Boolean).map(encodeURIComponent).join("/");  // no name: a new one
 const resultsAddress = (run) => `results?base=${encodeURIComponent(run)}`;  // that run alone
-const householdsAddress = ({ run, id, n, choice }) => ["households", run, id, n || choice && "0", choice].filter(Boolean).map(encodeURIComponent).join("/");
+const explainAddress = ({ run, id, n, choice }) => ["explain", run, id, n || choice && "0", choice].filter(Boolean).map(encodeURIComponent).join("/");
 
 const isStep = (id) => ![isLoop, isRun, isAdd].some((is) => is(id));  // and not another page of the Models tab
 
@@ -77,7 +85,7 @@ function App() {
   const [signature, setSignature] = useState(null);
   const [reads, setReads] = useState(0);  // the times the project was read: the open step is read again with it
   const [stopped, setStopped] = useState(false);  // the server no longer answers
-  const [form, setForm] = useState({ name: null, flow: "", scenario: "", memory: "", workers: "", as: "", sample: "", passes: "" });  // the Run screen's
+  const [form, setForm] = useState(FORM);  // the Run screen's
   const [saving, setSaving] = useState(0);  // the edits on their way to the files
   const later = useRef(null);
   const now = useRef(null);  // the project as it was last read
@@ -92,7 +100,7 @@ function App() {
   };
 
   // ---- the address
-  const last = useRef({ project: "project", models: "", run: "run", results: "results", households: "households" });  // where each screen was
+  const last = useRef({ project: "project", models: "", scenarios: "scenarios", run: "run", results: "results", explain: "explain" });  // where each screen was
   const entry = useRef(history.state ? history.state.n : 0);  // the browser's entries are numbered, so that a Back can be refused
   const arrive = () => {
     const p = placeFromHash();
@@ -108,10 +116,13 @@ function App() {
   };
   const setScreen = (s) => { if (s !== place.screen) visit(last.current[s]); };
 
+  const reading = useRef(0);  // the last time the project was asked for: an answer to one before may be from before an edit
   const loadAll = useCallback(async () => {
     later.current = null;
+    const mine = reading.current += 1;
     try {
       const [p, o, c] = await Promise.all([api("project"), api("steps"), api("changes")]);
+      if (mine !== reading.current) return;
       setProject(p);
       setOrder(o);
       setChanges(c.changes);
@@ -223,8 +234,8 @@ function App() {
       setSaving((n) => n - 1);
     }
   }), []);
-  // an edit of a settings file: what the server answers, or null when it was refused. The page of settings is in the answer
-  const settingEdit = useCallback((body) => once(JSON.stringify(body), async () => {
+  // an edit of a settings file: what the server answers, or null when it was refused, which `refused` says where another place than the top of the page is meant
+  const settingEdit = useCallback((body, refused = failed) => once(JSON.stringify(body), async () => {
     clearTimeout(later.current);
     later.current = null;
     setSaving((n) => n + 1);
@@ -232,10 +243,11 @@ function App() {
       const out = await api("edit", body);
       setChanges(out.changes);
       setNotice(null);
+      setProject((p) => p && { ...p, looking: true });  // what lint found was found before this edit
       later.current = setTimeout(loadAll, 600);  // lint looks once the typing rests
       return out;
     } catch (e) {
-      failed(e);
+      (e.stopped ? failed : refused)(e);
       return null;
     } finally {
       setSaving((n) => n - 1);
@@ -271,7 +283,7 @@ function App() {
   const problems = project.problems || [];
   // what a screen reader is told as it changes
   const status = [saving ? "Saving" : changes.total ? `${plural(changes.total, "change")}` : "", project.error ? "A file does not read" :
-    step && step.checked === false ? "Checking" : problems.length ? `${plural(problems.length, "problem")} found` : "Every step fits"].filter(Boolean).join(". ");
+    project.looking || (step && step.checked === false) ? "Checking" : problems.length ? `${plural(problems.length, "problem")} found` : "Every step fits"].filter(Boolean).join(". ");
   const skip = () => focusOn(() => { const to = document.querySelector(".page .sheet") || document.querySelector("main"); if (to) to.tabIndex = -1; return to; });
   const frame = (body) => html`<${Stopped.Provider} value=${stopped}><div class="app">
     <button class="skip" onClick=${skip}>Skip to the ${place.screen === "models" && isStep(where.id) ? "table" : "page"}</button>
@@ -280,15 +292,19 @@ function App() {
     ${stopped ? html`<div class="notice" role="alert"><span>${GONE}</span></div>` : null}
     ${body}</div><//>`;
   if (place.screen === "results") return frame(html`<${ResultsScreen} hash=${place.hash} visit=${(to, replace) => visit(to.slice(1), replace)} signature=${signature}
-    openStep=${open} calibrate=${(name) => visit(runAddress("", "", name))} toRun=${() => visit("run")} seeTimes=${(run) => visit(runAddress("", run))} />`);
-  if (place.screen === "households") return frame(html`<${HouseholdsScreen} place=${place} visit=${(to, replace) => visit(householdsAddress(to), replace)} toRun=${() => visit("run")} signature=${signature} />`);
+    openStep=${open} calibrate=${(name) => visit(runAddress("", "", name))} accepted=${(made) => { setChanges(made); loadAll(); }} toRun=${() => visit("run")} seeTimes=${(run) => visit(runAddress("", run))} />`);
+  if (place.screen === "explain") return frame(html`<${ExplainScreen} place=${place} visit=${(to, replace) => visit(explainAddress(to), replace)} toRun=${() => visit("run")} signature=${signature} />`);
   if (place.screen === "run") return frame(html`<${RunScreen} project=${project} order=${order} reads=${reads} picked=${place.picked} of=${place.of} see=${(...to) => visit(runAddress(...to))}
-    calibrates=${place.calibrates} calibration=${place.calibration} form=${form} setForm=${setForm} seeResults=${(run) => visit(resultsAddress(run))} open=${open} />`);
+    calibrates=${place.calibrates} calibration=${place.calibration} form=${form} setForm=${setForm} setUp=${(name) => visit(calibrationAddress(name))} seeResults=${(run) => visit(resultsAddress(run))} compare=${(runs) => visit(writeHash(runs).slice(1))} open=${open} />`);
+  if (place.screen === "calibration") return frame(html`<${CalibrationPage} name=${place.name} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
+    go=${(name) => visit(name === null ? runAddress("", "", "") : calibrationAddress(name))} run=${(name) => visit(runAddress("", "", name))} toRuns=${() => visit("run")} />`);
   const unread = project.error;
   const notices = html`${notice ? html`<div class="notice" role="alert"><span>${notice}</span><button class="link" onClick=${() => setNotice(null)}>Close</button></div>` : null}`;
   const bar = (group, idle) => html`<${ChangeBar} changes=${unread ? NO_CHANGES : changes} step=${group} saving=${saving > 0} idle=${unread ? "What the project changes shows here once the file reads again." : idle} undo=${undo} />`;
-  if (place.screen === "project") return frame(html`<${ProjectScreen} name=${place.page} visit=${(page) => visit(`project/${page}`)} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open}
+  if (place.screen === "project") return frame(html`<${ProjectScreen} name=${place.page} file=${place.file} visit=${visit} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open}
     notices=${notices} bar=${bar(`page:${place.page.split("/")[0]}`, "No changes. What you change here is saved at once.")} />`);
+  if (place.screen === "scenarios") return frame(html`<${ScenariosScreen} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open} run=${(name) => { setForm({ ...form, things: [`scenario/${name}`], name: "" }); visit("run"); }}
+    report=${(run) => visit(resultsAddress(run))} notices=${notices} bar=${bar(null, "No changes. Type in a cell to change what a scenario says.")} />`);
   const loop = isLoop(where.id) ? (order.loops || []).find((l) => `loop:${l.name}` === where.id) : null;
   return frame(html`<div class="cols">
       <${RunOrder} order=${order} current=${where.id} open=${open} stepEdit=${stepEdit} counts=${changes.counts} />
@@ -309,13 +325,14 @@ function App() {
 }
 
 function Top({ project, problems, screen, setScreen, open, stopped }) {
-  const tab = (id, name) => html`<button class="tab" aria-current=${screen === id ? "page" : "false"} onClick=${() => setScreen(id)}>${name}</button>`;
+  const under = screen === "calibration" ? "run" : screen;  // its way in is the Run screen's
+  const tab = (id, name) => html`<button class="tab" aria-current=${under === id ? "page" : "false"} onClick=${() => setScreen(id)}>${name}</button>`;
   return html`<header class="top">
     <span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span>
     <span class="proj">${project.name}</span>${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}
-    <nav class="tabs" aria-label="Screens">${tab("project", "Project")}${tab("models", "Models")}${tab("run", "Run")}${tab("results", "Results")}${tab("households", "Households")}</nav>
+    <nav class="tabs" aria-label="Screens">${tab("project", "Project")}${tab("models", "Models")}${tab("scenarios", "Scenarios")}${tab("run", "Run")}${tab("results", "Results")}${tab("explain", "Explain")}</nav>
     <span class="right">${stopped ? null : project.error ? html`<span class="nofit">A file does not read</span>` :
-      problems.length ? html`<${ProblemCount} problems=${problems} open=${open} />` : html`<span class="fits">✓ Every step fits</span>`}</span>
+      project.looking ? html`<span class="mut">Checking…</span>` : problems.length ? html`<${ProblemCount} problems=${problems} open=${open} />` : html`<span class="fits">✓ Every step fits</span>`}</span>
   </header>`;
 }
 

@@ -56,16 +56,25 @@ class Quiet(SimpleHTTPRequestHandler):
 
 
 @pytest.fixture
-def opened(browser, tmp_path):
+def site(tmp_path):
+    """A folder, and the address at which a server shows it."""
+    folder = tmp_path / "site"
+    folder.mkdir()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(folder)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield folder, f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.fixture
+def opened(browser, site):
     """Gives a function that opens a project's page and waits for Python. The test fails if the page had an error."""
-    site = tmp_path / "site"
-    site.mkdir()
+    folder, address = site
     pyodide = build.PYODIDE
     if own := os.environ.get("PYODIDE"):
-        (site / "pyodide").symlink_to(Path(own).resolve())
+        (folder / "pyodide").symlink_to(Path(own).resolve())
         pyodide = "../pyodide/"
-    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(site)))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
     window = browser.new_context(viewport={"width": 1440, "height": 900})
     page = window.new_page()
     page.set_default_timeout(20 * SECONDS)
@@ -74,8 +83,8 @@ def opened(browser, tmp_path):
     page.on("console", lambda m: wrong.append(f"console: {m.text}") if m.type == "error" else None)
 
     def go(project: Path):
-        build.build(site / "app", project, pyodide)
-        page.goto(f"http://127.0.0.1:{server.server_port}/app/index.html")
+        build.build(folder / "app", project, pyodide)
+        page.goto(f"{address}/app/index.html")
         page.wait_for_selector(".in-tab:has-text('Everything runs in this tab'), .in-tab.wrong", timeout=120 * SECONDS)
         assert "Everything runs in this tab" in page.inner_text(".in-tab")
         page.wait_for_selector(".app")
@@ -85,8 +94,6 @@ def opened(browser, tmp_path):
     yield go
     print(page.url, page.inner_text("body"), sep="\n")  # pytest shows it when the test failed
     window.close()
-    server.shutdown()
-    server.server_close()
     assert wrong == []
 
 
@@ -126,9 +133,7 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
     rows, other = page.evaluate(SAME, "run-2")
     assert (rows > 10, other) == (True, [])
 
-    page.evaluate(
-        "location.hash = 'households'"
-    )  # a map, a day and the choices behind it, worked out from the saved run
+    page.evaluate("location.hash = 'explain'")  # a map, a day and the choices behind it, worked out from the saved run
     page.wait_for_selector("text=Play the day")
     said = page.evaluate(WHY)  # each choice of a household is worked out again there
     assert len(said) > 3 and {why for _, why in said} == {""}
@@ -150,6 +155,18 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
     card = page.get_by_role("article", name="Map")
     card.get_by_role("listitem").first.wait_for()  # where it did, counted zone by zone
     assert card.locator("canvas").count()
+
+
+def test_a_page_that_gets_no_python_says_what_went_wrong_first(browser, site, tmp_path):
+    folder, address = site
+    build.build(folder / "app", day_project.make(tmp_path / "project"), "../nowhere/")
+    page = browser.new_page()
+    page.goto(f"{address}/app/index.html")
+    page.wait_for_selector("text=Could not read the project")
+    page.wait_for_timeout(500)  # the questions that were asked before fail one after the other
+    said = page.inner_text(".in-tab")
+    page.close()
+    assert "choicegraph stopped in this browser: " in said and "undefined" not in said
 
 
 def test_on_a_phone_the_one_python_does_the_run_too(opened, tmp_path):

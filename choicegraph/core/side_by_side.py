@@ -70,6 +70,7 @@ class Machine:
     cores: int
     estimate_gb: float | None  # of one run (None: not known until one has finished)
     at_once: int | None = None  # --at-once: this many, whatever the estimate says
+    in_one_piece: bool = False  # --checkpoint: a run that saves them takes no --memory
 
     def how_many(self, left: int, measured_gb: float | None) -> int:
         if self.at_once is not None:
@@ -81,7 +82,8 @@ class Machine:
         if at_once == 1:
             return []
         out = ["--cores", str(max(1, self.cores // at_once))]
-        if self.budget_gb is not None:  # never under its own estimate: it would then split itself into blocks
+        if self.budget_gb is not None and not self.in_one_piece:
+            # never under its own estimate: it would then split itself into blocks
             out += ["--memory", f"{max(self.budget_gb / at_once, (self.estimate_gb or 0) * 1.05):.2f}"]
         return out
 
@@ -209,6 +211,7 @@ def run_each(args) -> int:
     alone = args.blocks is not None or args.workers is not None  # its own blocks or workers: one run at a time
     options = option_pairs(args.option, "--option")
     machine = machine_for([s.decl for s in several], options, args.memory, args.at_once, alone)
+    machine.in_one_piece = args.checkpoint not in (None, "none") or args.checkpoint_keep is not None
     if args.seeds is not None:  # last: nothing after this refuses the runs
         _set_aside(args, several)
 
