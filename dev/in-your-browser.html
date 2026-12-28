@@ -435,7 +435,46 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <li><p><strong>Run it.</strong> Under <strong>Run</strong>, press <strong>Start the run</strong>. Every household chooses again, in about half a minute.</p></li>
 <li><p><strong>Compare.</strong> Under <strong>Results</strong>, tick your run beside <code class="docutils literal notranslate"><span class="pre">base</span></code>: who changed, and to what.</p></li>
 <li><p><strong>Ask why.</strong> Under <strong>Explain</strong>, follow one household through its day on a map, and click a trip to see why it was chosen.</p></li>
+<li><p><strong>Keep it.</strong> Press <strong>Download this project</strong> on the black bar.</p></li>
 </ol>
+</section>
+<section id="download-this-project">
+<span id="take-your-model-home"></span><h2>Take your model home<a class="headerlink" href="#download-this-project" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/download-this-project.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/58f8696d5efbaccc39f6a23d4d7d20ce27604795/videos/download-this-project.mp4" aria-label="Video: Take your model home from the browser, 0:50"></video>
+<figcaption><strong>Video, 0:50.</strong> What you changed in the browser tab, as a zip that opens on your computer and makes the same choices. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<div class="cg-figure">
+<svg role="img" aria-label="In the browser tab you change the model. Download this project gives myregion.zip, with the project and all your changes. Unzipped on yourcomputer it is the same project, and makes the same choices" class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 170">
+  <defs><marker id="in-your-browser-download-cg-ziphead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="4" y="20" width="230" height="130" rx="10"/>
+  <text class="cg-title" x="119" y="62" text-anchor="middle">Your browser tab</text>
+  <text class="cg-sub" x="119" y="92" text-anchor="middle">change the model,</text>
+  <text class="cg-sub" x="119" y="112" text-anchor="middle">run it, look at it</text>
+  <rect class="cg-cmd" x="335" y="20" width="190" height="130" rx="10"/>
+  <text class="cg-title" x="430" y="62" text-anchor="middle" style="fill: var(--cg-focus, #6d28e8)">myregion.zip</text>
+  <text class="cg-sub" x="430" y="92" text-anchor="middle">the project and</text>
+  <text class="cg-sub" x="430" y="112" text-anchor="middle">all your changes</text>
+  <rect class="cg-box" x="626" y="20" width="230" height="130" rx="10"/>
+  <text class="cg-title" x="741" y="62" text-anchor="middle">Your computer</text>
+  <text class="cg-sub" x="741" y="92" text-anchor="middle">the same project, with</text>
+  <text class="cg-sub" x="741" y="112" text-anchor="middle">the same choices</text>
+  <path class="cg-arrow" d="M238,85 L331,85" marker-end="url(#in-your-browser-download-cg-ziphead)"/>
+  <text class="cg-label" x="284" y="76" text-anchor="middle">download</text>
+  <path class="cg-arrow" d="M529,85 L622,85" marker-end="url(#in-your-browser-download-cg-ziphead)"/>
+  <text class="cg-label" x="575" y="76" text-anchor="middle">unzip</text>
+</svg>
+</div>
+<p><strong>Download this project</strong> is on the black bar, and under <strong>Project</strong>, <strong>Files</strong>. The zip has every file of the project as you left it, about 2.4 MB in all. On a computer with
+<a class="reference internal" href="install.html"><span class="std std-doc">choicegraph installed</span></a>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>unzip<span class="w"> </span>myregion.zip<span class="w">          </span><span class="c1"># or double-click it</span>
+choicegraph<span class="w"> </span>ui<span class="w"> </span>myregion
+</pre></div>
+</div>
+<p>The saved runs are not in it, so run the project again: it makes the same choices as in the tab. On an iPhone or iPad, Safari asks first and then puts the zip in <strong>Files</strong>, under
+Downloads. Send it to your computer from there.</p>
 </section>
 <section id="what-runs-where">
 <h2>What runs where<a class="headerlink" href="#what-runs-where" title="Link to this heading">¶</a></h2>
@@ -506,7 +545,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <section id="what-to-know">
 <h2>What to know<a class="headerlink" href="#what-to-know" title="Link to this heading">¶</a></h2>
 <ul>
-<li><p><strong>A reload forgets.</strong> Your changes and runs last as long as the page is open.</p></li>
+<li><p><strong>A reload forgets.</strong> Your changes and runs last as long as the page is open. To keep your changes, <a class="reference internal" href="#download-this-project">download the project</a>.</p></li>
 <li><p><strong>It needs memory:</strong> while a run goes, about 1.4 GB in Chrome and 2.2 GB in Safari. Use a recent Chrome, Edge, Firefox or Safari.</p></li>
 <li><p><strong>On a phone or a tablet</strong> the app takes less, about 1 GB in Chrome and 1.7 GB in Safari, and waits while a run goes: the black bar names the step it is at, and a run can't be stopped.
 We tried it on an iPhone. A phone ends a page that takes too much memory, so an older one may not finish a run.</p>
@@ -581,6 +620,7 @@ there, so NumPy works out the utilities and tables are kept as Arrow. <code clas
             <ul>
 <li><a class="reference internal" href="#">Run a model in your browser</a><ul>
 <li><a class="reference internal" href="#a-change-start-to-finish">A change, start to finish</a></li>
+<li><a class="reference internal" href="#download-this-project">Take your model home</a></li>
 <li><a class="reference internal" href="#what-runs-where">What runs where</a></li>
 <li><a class="reference internal" href="#which-one-to-use">Which one to use</a></li>
 <li><a class="reference internal" href="#what-to-know">What to know</a></li>
