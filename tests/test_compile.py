@@ -423,6 +423,20 @@ def test_every_loop_over_the_cores_takes_its_turn():
     assert direct == ["every_core.py"]
 
 
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="Windows has no fork")
+def test_a_process_forked_during_a_loop_can_start_its_own():
+    run = (
+        "import os\nfrom choicegraph.kernels import every_core\n"
+        "with every_core._turn:\n"
+        "    child = os.fork()\n"
+        "    if child == 0:\n"
+        "        os._exit(every_core._turn.locked())\n"
+        "print(os.waitpid(child, 0)[1], every_core._turn.locked())\n"
+    )
+    done = subprocess.run([sys.executable, "-c", run], capture_output=True, text=True)
+    assert done.stdout.split() == ["0", "False"], done.stderr
+
+
 @pytest.mark.slow
 def test_threads_look_skims_up_side_by_side_with_the_threads_numba_has_on_a_mac():
     run = (
