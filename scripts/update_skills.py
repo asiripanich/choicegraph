@@ -87,6 +87,7 @@ PAGES: dict[str, dict[str, str]] = {
         "ui-whole-model.md": "ui-whole-model.md",
         "ui-summaries.md": "ui-summaries.md",
         "ui-map.md": "ui-map.md",
+        "who-gains.md": "who-gains.md",
         "ui-roads.md": "ui-roads.md",
     },
     "choicegraph-own-step": {

@@ -294,6 +294,7 @@ memory of each run, each change with [the range that chance leaves it](how-sure.
 $ choicegraph compare dearer_driving
 $ choicegraph compare dearer_driving --base b2
 $ choicegraph compare dearer_driving,fast_transit --segment low_income
+$ choicegraph compare dearer_driving --benefits
 ```
 
 | give | to compare |
@@ -304,6 +305,7 @@ $ choicegraph compare dearer_driving,fast_transit --segment low_income
 | `--base b2` | with `runs/b2`. `--base STUDY/base_000` is a study's own run of the project as it is |
 | `--segment low_income` | a [segment](segments.md) of the project's `segments.yaml` |
 | `--models` | what every model chose too, of one run; several runs, a segment and a study have it anyway |
+| `--benefits` | [who gains](who-gains.md), in dollars and minutes a day, by income. `--by persons.age` takes other groups. It takes about a minute for 50,000 households |
 | `--parts` | [what each change of the scenario did](what-did-what.md), from a few more runs that it makes. `--memory`, `--cores` and `--at-once` are those of [`run`](#run), and `--again` makes them all again |
 | `--anyway` | also runs of another sample or seed, which are refused otherwise |
 

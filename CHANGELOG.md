@@ -8,6 +8,15 @@ can change between releases, and no compatibility shims are kept.
 - **How much each change of a scenario did.** When a scenario changes several things at once, `choicegraph compare NAME --parts` and **What did what** on the Results tab of the browser app
   make the few runs that tell the changes apart, and give each its share of the result with the range that chance leaves it. `parts:` in the scenario's file names the changes and
   puts some together ([What did what?](docs/what-did-what.md)).
+- **Who gains from a scenario, in dollars and minutes a day.** `choicegraph compare NAME --benefits` says what a scenario is worth to the households, for everyone and by income,
+  or by any other column of the households and people with `--by`. The Results tab of the browser app has it as **Who gains**, by group and on a map, where a model has `benefits:`. It is the change of the
+  logsum of the trip mode choice by the rule of a half, needs `method: eet`, and says what it leaves out ([Who gains, and how much](docs/who-gains.md)).
+- **`benefits:` in a spec says how much utility a dollar and a minute are**, and `choicegraph lint` checks it by raising the skims that `check:` names. The trip mode choices of
+  the MTC and SANDAG starters have it, and that of `examples/brisbane` in minutes ([Say what a dollar is worth](docs/who-gains.md#say-what-a-dollar-is-worth)).
+- **`--option keep_shadow_prices=true` gives a scenario the shadow prices of its base run**, as they are, so that nobody changes where they work for the prices alone
+  ([Keep the shadow prices](docs/who-gains.md#keep-the-shadow-prices)).
+- **`cg.model(name, under=other_run)`** computes a model's utilities for one saved run's people with the skims, constants and coefficients of another
+  ([The same people under another run](docs/models/call.md#the-same-people-under-another-run)).
 - **A scenario can start from another one**, with `extends: 2050` in its file, and holds only what it changes. So a future year with its own people, land use and roads is one scenario, and each policy of
   that year is another. `choicegraph config` names the file of every value. A run starts from the road times and shadow prices of the run of the scenario that its own starts from, `choicegraph compare` puts it beside
   that run, and several at once go in that order. The Scenarios tab of the browser app has **Starts from** and **New scenario from it**, and shows in grey what comes from the other scenario

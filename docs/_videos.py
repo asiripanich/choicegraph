@@ -587,6 +587,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "app-gains",
+        "Who gains, and how much",
+        "1:17",
+        "who-gains",
+        "What a scenario is worth to people, in dollars, in minutes and as a share of income, by group and on a map.",
+        commit="f304a1d5a956be46d071b0a48106f3ecb86fe113",
+        group="videos-app",
+    ),
+    Video(
         "app-roads",
         "See what the roads and transit lines carry",
         "1:13",

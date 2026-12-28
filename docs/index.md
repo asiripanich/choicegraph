@@ -135,6 +135,7 @@ Segments: who is affected? <segments>
 What did what? <what-did-what>
 How sure is a forecast? <how-sure>
 Studies: uncertain numbers <studies>
+Who gains, in dollars and minutes <who-gains>
 ```
 
 ```{toctree}
