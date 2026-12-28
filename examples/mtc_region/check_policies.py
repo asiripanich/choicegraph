@@ -188,7 +188,8 @@ def main() -> None:
     if not names:
         print("\nno scenario has finished yet")
     else:
-        print(f"\n{look} to look at" if look else "\neverything as expected")
+        checked = f"{len(names)} of {len(args.names or EXPECTED)} scenarios checked"
+        print(f"\n{checked}: " + (f"{look} figures to look at" if look else "everything as expected"))
 
 
 if __name__ == "__main__":
