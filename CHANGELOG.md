@@ -61,6 +61,12 @@ can change between releases, and no compatibility shims are kept.
   the labels of how long a stop lasts.
 - **The SANDAG starter has the summaries of the MTC starter**, among them the distance driven per person, and its trips have their length. Its final tables
   hold every column of the project, so they have new ones: 13 of trips, and one each of tours and persons.
+- **The Brisbane example makes its own traffic.** The cars of a run of `examples/brisbane/calibrated` go on the roads, with vans, trucks and cars from the towns around
+  the region, and everybody chooses again with the new travel times, until under 1% of the car trips change. The whole region, 3.78 million
+  people, takes 33 minutes and 4.0 GB on 4 cores, and a car trip then takes as long as in the travel survey, to about a minute at every distance.
+  Its models are calibrated again on those times. `--flow models` runs them once without the roads
+  ([Its own traffic](docs/brisbane-roads.md)).
+- **`compare` no longer says that the skims changed** beside a scenario that only takes them times a number, in a project with several files of skims.
 - **See what every road and every transit line carries, on a map.** The Results tab of the browser app has a new part, **Roads and transit**, for runs that assign their
   trips: a road is as wide as its vehicles and as dark as it is full, a transit line as wide as its riders, at each time of day or over the whole day, in one run or as the change from
   the base. Beside the map are the longest full stretches, the busiest lines or the largest changes, and a click on a road or a line gives its numbers in both runs
