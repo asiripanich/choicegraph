@@ -369,6 +369,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "app-map",
+        "See where a scenario changes something",
+        "1:07",
+        "ui-map",
+        "Each suburb in the colour of its change, on the streets of the city: who gained tours by bike, where they go, and what could be chance.",
+        commit="cb4a94f15dc1fd2246b1b3cbaeb82a9ef7284e4f",
+        group="videos-app",
+    ),
+    Video(
         "app-could",
         "What people could choose",
         "1:29",

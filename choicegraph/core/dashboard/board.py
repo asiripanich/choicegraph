@@ -53,7 +53,7 @@ from ..settings import extends, segments
 from ..settings.local import runs_folder
 from ..settings.project_decl import ProjectDecl
 from ..world.layout import Layout
-from . import could, spread, studies
+from . import could, spread, studies, where
 from .about import About, ratio
 from .opened import opened
 from .rows import FEW, Column, Shown, alike, each_table, keys_for, made, one_row, usable
@@ -61,6 +61,7 @@ from .rows import FEW, Column, Shown, alike, each_table, keys_for, made, one_row
 OPEN = 24  # runs that stay open for the next question
 KEPT = 96  # answers of single runs (their tables under some filters) kept for the next question
 RUN, SEEDS, STUDY = "run", "seeds", "study"  # the kinds
+ONE_RUN = "run its scenario on its own to see where it changes something"
 HOUSEHOLDS = "its households"  # what the ranges of a run are worked out from that has too few seeds to tell
 WRONG = (SpecError, DataError, OSError, pl.exceptions.PolarsError)  # what reading a run that is not whole raises
 
@@ -359,6 +360,55 @@ class Board:
             found = self._ask(first, lambda i: could.could(i, self._about_rows(i.decl), panel, asked, by, likely))
             still()
             return {"run": run, **found}
+
+    def where(
+        self,
+        base: str,
+        runs: Sequence[str],
+        filters: Mapping[str, str] | None = None,
+        anyway: Collection[str] = (),
+        run: str = "",
+        panel: str = "",
+        key: str = "",
+        nest: bool = False,
+        at: str = "",
+        by: str | None = None,
+    ) -> dict:
+        """Where one of the runs of `view` differs from the base: the change of one decision, zone by zone or by larger areas
+        (core.dashboard.where). run: "" for the base on its own. The others of the runs count as in `view`: a household that any of
+        them skipped is left out."""
+        view = self.look(base, runs, filters, anyway)
+        b = view.beside.get(run)
+        if run and b is None:
+            why = {**view.said["refused"], **view.said["cannot"]}.get(run, f"it does not stand beside {base}")
+            raise SpecError(f"{run} can't be shown on a map: {why}")
+        if b is not None and b.run.kind == STUDY:
+            raise SpecError(f"{run} is a study, whose runs keep no tables, so it can't be shown on a map; {ONE_RUN}")
+        pairs = b.pairs if b is not None else [(r, r) for r in view.ours]
+        for one in {str(r.folder): r for pair in pairs for r in pair}.values():
+            if _stateless(one):
+                raise SpecError(
+                    f"{one.name} kept its results only (save: {{state: false}}), so where its rows are can't be told: run "
+                    "it again with --option save.state=true"
+                )
+        filters = view.said["filters"]
+        with self._lock:
+            whys = self._ask(pairs[0][0], where.cannot)
+            panel = panel or where.first(view.panels, whys, run)
+            if whys.get(panel, "") or panel not in view.panels:
+                why = whys.get(panel) or "there is no such decision in these runs"
+                return {"run": run, "base": base, "panel": panel, "panels": whys, "why": why}
+            asked = self._ask(pairs[0][0], lambda i: where.asked(i, view.panels[panel], key, nest, at, by, run))
+
+            def count(one: Results) -> pl.DataFrame:
+                return self._ask(one, lambda index: where.counted(index, asked, filters, view.without))
+
+            own = [count(a) for a, _ in pairs]
+            found = None
+            if b is not None:
+                homes = [tuple(self._ask(one, lambda index: index.homes) for one in pair) for pair in pairs]
+                found = where.change(list(zip(own, map(count, (r for _, r in pairs)))), homes, asked.n)
+            return {"run": run, "base": base, "why": "", **where.said(asked, whys, where.alone(own, asked.n), found)}
 
     def _of_table(self, run: str, table: str, question: Callable[[Index], T]) -> T:
         """What the run (of several seeds, the first) answers about a table that filters reach."""
