@@ -48,7 +48,7 @@ def run(seed: int, out: Path, data: str, skims: str, method: str | None = None) 
     d.mkdir(parents=True, exist_ok=True)
     for ent in ENTITIES:
         p.view(ent).write_parquet(d / f"{ent}.parquet")
-    for (_, model), r in p.results.items():
+    for model, r in p.results.items():
         if r.shadow is not None:
             r.shadow.write_parquet(d / f"shadow_{model}.parquet")
     print(f"seed {seed}: {time.time() - t:.0f} s")
