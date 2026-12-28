@@ -82,6 +82,8 @@ inputs:
   links: null                              # or the whole entry
 ```
 
+A `null` that takes nothing out is refused.
+
 The other file may have other column names. A `rename:` for a column that it does not have is left out when the file has the
 table's own name for it, or when another `rename:` gives it. Otherwise `lint` says so, with the closest column of the file or
 all of them.
@@ -140,9 +142,18 @@ or `project`, and gets that folder. With no `file:`, `table` is `None` and the f
 makes the table. The project's [`data:`](packages.md#projects) function, if it
 has one, runs after `inputs:`. It may add rows for every household of a file: those of a household that
 the run's `sample:`, or a process of `--workers`, does not hold are left out, as the rows of a file are.
+
+<details>
+<summary>A <code>data:</code> function with <code>--workers</code></summary>
+
+Its tables may hold a part of the households, so work out a mean over all of them in the `python:` function of their file, which always
+gets the whole table.
+
 A row that it makes for some households only, such as the lodger of a household, takes its key from the row it is for, above
 every key of the file: `10**9 + household_id`. With `world.new_keys`, which counts on from the file's last key, two processes
 of `--workers` that each number the lodgers of their own households would give one key twice, and the run stops.
+
+</details>
 
 Some inputs are random draws, such as ActivitySim's value of time, drawn per
 household around its income group's median. A column says so where it is declared, in `entities.yaml`:
@@ -274,7 +285,7 @@ model with a new value does not compile its kernels again.
 
 A project that [extends](changing-a-project.md#extending-another-project) another uses every `constants.yaml` of the chain, and for a name
 given twice the nearest project wins; of a table, for a key. A project that holds only `costPerMile: 25` is a variant of
-its parent.
+its parent. A new key is added to the table, with a note from `choicegraph lint` when it looks misspelt.
 
 `choicegraph config` lists every constant with the file it came from, and a saved run keeps the resolved
 `constants.yaml` in its `config/`. A Python step reads one as `step.declarations.constants.values["costPerMile"]`. `choicegraph lint` reports a `c.name` that doesn't exist, with the

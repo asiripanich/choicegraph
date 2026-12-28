@@ -179,6 +179,33 @@ def test_a_share_of_nobody_is_left_out_of_a_run_and_does_not_count_0():
     assert change["modes", "walk"] == pytest.approx([-0.5, 0, np.nan], nan_ok=True)
 
 
+def test_a_share_within_a_group_that_nobody_is_in_is_left_out_of_a_run():
+    def shares(**of):
+        rows = [
+            ("modes", json.dumps({"cars": k, "mode": mode}), value, x)
+            for k, its in of.items()
+            for mode, n in its.items()
+            for value, x in (("count", n), ("share", n / sum(its.values())))
+        ]
+        return pl.DataFrame(rows, schema=["table", "row", "value", "number"], orient="row", strict=False)
+
+    def of_none(grid):
+        return dict(zip(grid.rows.select("row", "value").rows(), grid.number.tolist(), strict=True))
+
+    runs = {
+        0: shares(none={"bus": 1, "walk": 1}, one={"bus": 2}),
+        1: shares(none={"bus": 3}),
+        2: shares(one={"bus": 1}),
+    }
+    grid, none = Grid.of(runs, {"modes": ["cars"]}), json.dumps({"cars": "none", "mode": "walk"})
+    assert of_none(grid)[none, "count"] == [1, 0, 0]
+    assert of_none(grid)[none, "share"] == pytest.approx([0.5, 0, np.nan], nan_ok=True)
+    change = changes(Grid.of(dict.fromkeys(range(3), runs[0]), {"modes": ["cars"]}), grid)
+    assert of_none(change)[none, "share"] == pytest.approx([0, 0.5, np.nan], nan_ok=True)
+    found = ranges(grid, {"a": np.array([1.0, 2])}).ranges.filter(row=none)
+    assert dict(found.select("value", "runs").iter_rows()) == {"count": 2, "share": 1}
+
+
 def test_the_grid_of_runs_read_from_their_files_one_by_one(tmp_path):
     runs = {k: run(b=k, trips={"car": k}) if k % 2 else run(a=1, b=k) for k in range(4)}
     for k, df in runs.items():

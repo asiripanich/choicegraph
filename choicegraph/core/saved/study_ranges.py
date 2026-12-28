@@ -8,7 +8,7 @@ tables.
 **The range.** low, middle and high are the 5th, 50th and 95th percentile of the drawn runs: 90 in 100 runs lie
 between low and high. With fewer than 20 drawn runs they are the lowest, the median and the highest, and all runs lie
 between them. A row that a run lacks counts 0 when its value is a count, a sum or a share, as in compare; another
-value (a mean) is left out of that run, and so are the shares of a table that counts nobody there.
+value (a mean) is left out of that run, and so are the shares of a table, or within a group of it, that counts nobody there.
 
 **What moves it.** Each result y is fitted by least squares on all inputs at once, y = a + f1(x1) + f2(x2) + ...
 where f is a straight line, or a line and a square when there are three runs or more for each term, and a number for
@@ -27,19 +27,29 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Container, Mapping
+from collections.abc import Container, Mapping, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from types import MappingProxyType
 
 import numpy as np
 import polars as pl
 
 from .beside import code
-from .results import ZERO_WHEN_MISSING, Results, key_columns, value_shown
+from .results import (
+    ZERO_WHEN_MISSING,
+    Results,
+    groups_of,
+    key_columns,
+    value_shown,
+    within,
+    zero_where_missing,
+)
 
 TOTALS, TOTAL = "totals", "total"  # the table of the one-number results, and the name of their value
 KEYS = ["table", "row", "value"]
+WHOLE = "whole"  # what the shares of a row are of: the rows with the same text here share out one whole
 ROW = "row"  # in place of group columns: the number of a row that nothing names
 BASE = "base"
 
@@ -115,6 +125,16 @@ def numbers(folder: Path, first: pl.DataFrame | None = None) -> pl.DataFrame:
     return pl.concat([one, *tables]).filter(pl.col("number").is_finite())
 
 
+def shares_within(folder: Path) -> dict[str, list[str]]:
+    """The table of each summary that the run in `folder` declares, in its `numbers` -> the group columns, as `row` has them,
+    that its shares are within."""
+    out = {}
+    for name, summary in Results.of(folder, "a study").declared.items():
+        table = f"{name}_summary" if name in (TOTALS, "roads", "transit") else name  # as `_free` calls it
+        out[table] = [f"{ROW}_" if c == ROW else c for c in within(summary)]
+    return out
+
+
 def _free(name: str, taken: Container[str]) -> str:
     """name, with _summary after it as often as it takes to be no other's."""
     while name in taken:
@@ -161,13 +181,16 @@ class Grid:
     """The numbers of several runs: a row for each table, row and value that any of them has, in the order they are
     first met, and a column for each run. A row that a run lacks is as `_filled` has it."""
 
-    rows: pl.DataFrame
+    rows: pl.DataFrame  # KEYS, and WHOLE where the shares of a table are of several wholes
     runs: list[int]
     number: np.ndarray  # rows x runs
 
     @classmethod
-    def of(cls, runs: Mapping[int, pl.DataFrame | Path]) -> Grid:
-        """runs: run number -> its `numbers`, or the parquet file of them, which are read one run at a time."""
+    def of(
+        cls, runs: Mapping[int, pl.DataFrame | Path], shares: Mapping[str, Sequence[str]] = MappingProxyType({})
+    ) -> Grid:
+        """runs: run number -> its `numbers`, or the parquet file of them, which are read one run at a time. shares:
+        `shares_within`."""
         rows = pl.DataFrame(schema=dict.fromkeys(KEYS, pl.String))
         order, columns = sorted(runs), []
         for k in order:
@@ -179,27 +202,35 @@ class Grid:
         grid = np.full((len(rows), len(order)), np.nan)
         for i, column in enumerate(columns):
             grid[: len(column), i] = column
+        rows = rows.with_columns(
+            pl.Series(WHOLE, [_whole(t, row, shares.get(t, ())) for t, row, _ in rows.iter_rows()], pl.String)
+        )
         return cls(rows, order, _filled(rows, grid))
+
+
+def _whole(table: str, row: str, columns: Sequence[str]) -> str:
+    names = json.loads(row) if columns else {}
+    return json.dumps([table, *(names.get(c) for c in columns)])
 
 
 def _places(rows: pl.DataFrame, more: pl.DataFrame) -> tuple[pl.DataFrame, np.ndarray]:
     """rows with the rows of `more` that it lacks after them, and the place of each row of `more` in it."""
-    lacked = more.select(KEYS).join(rows, on=KEYS, how="anti", maintain_order="left").unique(maintain_order=True)
+    lacked = (
+        more.select(rows.columns).join(rows, on=KEYS, how="anti", maintain_order="left").unique(maintain_order=True)
+    )
     rows = pl.concat([rows, lacked]) if lacked.height else rows
     at = more.select(KEYS).join(rows.with_row_index("at"), on=KEYS, how="left", maintain_order="left")["at"]
     return rows, at.to_numpy()
 
 
 def _filled(rows: pl.DataFrame, grid: np.ndarray) -> np.ndarray:
-    """The grid with 0 where a run lacks a count, a sum or a share. What else it lacks stays NaN, and so do the shares of a
-    table of which it has none: a share of nobody is no number."""
-    lacks = np.isnan(grid) & rows["value"].is_in(SUMS).to_numpy()[:, None]
-    shares = (rows["value"] == "share").to_numpy()
-    of = rows["table"].rank("dense").to_numpy()[shares].astype(int)
-    has = np.zeros((of.max(initial=0) + 1, grid.shape[1]), bool)
-    np.logical_or.at(has, of, ~np.isnan(grid[shares]))
-    lacks[shares] &= has[of]
-    return np.where(lacks, 0.0, grid)
+    """The grid with 0 where a run lacks a count, a sum or a share. What else it lacks stays NaN, and so do the shares of
+    nobody (results.zero_where_missing)."""
+    out, sums = grid.copy(), rows["value"].is_in(SUMS).to_numpy()
+    of = rows.filter(sums)
+    whole = groups_of(of.select(WHOLE if WHOLE in of.columns else "table").rows())
+    out[sums] = zero_where_missing(grid[sums], (of["value"] == "share").to_numpy(), whole)
+    return out
 
 
 def changes(scenario: Grid, base: Grid) -> Grid:
@@ -229,7 +260,7 @@ def ranges(runs: Grid | Mapping[int, pl.DataFrame], inputs: Mapping[str, np.ndar
     for name, x in inputs.items():
         if len(x) != len(drawn):
             raise ValueError(f"input {name}: {len(x)} values for {len(drawn)} drawn runs")
-    rows, n = grid.rows, len(grid.rows)
+    rows, n = grid.rows.select(KEYS), len(grid.rows)
     y = grid.number[:, len(grid.runs) - len(drawn) :]
     project = grid.number[:, 0] if len(drawn) < len(grid.runs) else np.full(n, np.nan)
     figures = {c: np.full(n, np.nan) for c in ("low", "middle", "high", "mean", "sd", "explained")}

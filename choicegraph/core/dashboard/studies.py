@@ -32,8 +32,8 @@ from ..panels import kept
 from ..panels.index import Table
 from ..panels.panels import Panel, panels
 from ..saved import runs as saved_runs, study_runs
-from ..saved.results import key_columns, value_shown
-from ..saved.study_ranges import ROW, SUMS, TOTALS, Found, Grid, changes, ranges
+from ..saved.results import groups_of, key_columns, value_shown, within, zero_where_missing
+from ..saved.study_ranges import ROW, SUMS, TOTALS, WHOLE, Found, Grid, changes, ranges
 from ..settings import segments
 from ..settings.project_decl import ProjectDecl
 from ..settings.studies import BASE
@@ -41,7 +41,7 @@ from ..world.layout import Layout
 from .opened import opened
 
 FOLDER = "panels"  # in a study's folder: the sides worked out so far, a file for each set of filters
-FORM = 2  # of these files: one written in another form is worked out again
+FORM = 3  # of these files: one written in another form is worked out again
 HELD = 20  # files kept there: a study whose runs keep their rows answers any filter, and many are tried once
 GROUPS = "groups"  # tour_mode_choice/groups: the shares of a model's nests
 
@@ -342,6 +342,7 @@ class _Rows:
     value: str
     number: np.ndarray  # rows x runs; NaN in a run without the panel, or without a row that is no count, sum or share
     has: np.ndarray  # which runs have the panel
+    whole: np.ndarray  # which of the rows share out one whole: the number of its group
 
 
 PLACE = "__place"
@@ -370,7 +371,10 @@ def _ranges(
     for names in alike.values():
         places = pl.concat(
             pl.DataFrame({"row": np.arange(each[n].keys.height)}).select(
-                pl.lit(n).alias("table"), pl.col("row").cast(pl.String), pl.lit(each[n].value).alias("value")
+                pl.lit(n).alias("table"),
+                pl.col("row").cast(pl.String),
+                pl.lit(each[n].value).alias("value"),
+                pl.Series(WHOLE, [f"{n} {k}" for k in each[n].whole], pl.String),
             )
             for n in names
         )
@@ -447,9 +451,11 @@ def _in_every_run(
     number[at.to_numpy(), every[RUN].to_numpy()] = every[value].cast(pl.Float64).fill_null(np.nan).to_numpy()
     has = np.zeros(runs, bool)
     has[[i for piece in have for i in piece.runs if i not in nobody]] = True
+    of = [] if nests else within(s)
+    whole = groups_of(rows.select(of).rows()) if of else np.zeros(rows.height, int)
     if value in SUMS:
-        number[:, has] = np.nan_to_num(number[:, has])
-    return _Rows(rows, value, number, has)
+        number[:, has] = zero_where_missing(number[:, has], np.full(rows.height, value == "share"), whole)
+    return _Rows(rows, value, number, has, whole)
 
 
 def _counts_nobody(panel: Panel, pieces: Sequence[_Piece]) -> set[int]:

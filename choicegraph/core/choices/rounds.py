@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import polars as pl
 
-from ...errors import SpecError
+from ...errors import DataError, SpecError
 from ...spec import ChoiceModel, Sequence as SequenceSpec
 from ...timetable import Timetable
 from ..packages.decl import HOUSEHOLDS
@@ -411,6 +411,7 @@ def _on_windows(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataFra
         data.timetables = {**data.timetables, "tt": w.seen(choosers)}
         return choosers, data
 
+    _numbered(model, compiled, rows, round_chunk)
     parts: list[ChoiceResult] = []
     marks = []
     for r in sorted(rows[seq.rounds].drop_nulls().unique().to_list()):
@@ -430,6 +431,22 @@ def _on_windows(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataFra
     return result
 
 
+def _numbered(model: ChoiceModel, compiled, rows: pl.DataFrame, ready: Callable) -> None:
+    """Every chooser that the model's filter: keeps has the number of its round: without one it would make no choice, and
+    nothing would say so. ready: makes some of the rows ready for the model."""
+    column = _sequence(model).rounds
+    kept = 0
+    for part in rows.filter(pl.col(column).is_null()).iter_slices(100_000):
+        choosers, data = ready(part)
+        kept += int(compiled.keeps(data, choosers).sum())
+    if kept:
+        raise DataError(
+            f"{model.name}: {column} is empty for {kept:,} {'row' if kept == 1 else 'rows'} of {model.choosers} that would "
+            f"choose, and `sequence:` reads from it which round each is in. Give {'it' if kept == 1 else 'them'} a number, or leave "
+            f"{'it' if kept == 1 else 'them'} out with `filter: not isnull(chooser.{column})`"
+        )
+
+
 def _on_the_table(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataFrame | None) -> ChoiceResult:
     """Rounds without a timetable: each prepares its choosers from the table as the round before left it, with the
     columns that one kept."""
@@ -443,6 +460,7 @@ def _on_the_table(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataF
     first = now()
     if seq.rounds not in first.columns:
         raise SpecError(f"{model.name}: sequence reads chooser column {seq.rounds!r}, which {chooser} lacks")
+    _numbered(model, compiled, first, lambda part: ctx.prepare(model, part).ready())
     values = sorted(first[seq.rounds].drop_nulls().unique().to_list())
     read = first.select(key, *_written_again(ctx, model, first))
     del first

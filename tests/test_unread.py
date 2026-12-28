@@ -93,3 +93,23 @@ def test_a_skim_file_that_is_not_there_is_named_with_where_it_was_looked_for(tmp
     (city / "inputs").mkdir(exist_ok=True)
     (city / "inputs" / skims).write_bytes(b"")  # not converted yet: only the store is missing
     assert any("there is no skim store at" in n for n in describe(city).notes)
+
+
+def test_a_key_that_a_child_adds_to_a_table_of_constants_is_a_note_when_it_is_nearly_one_there(tmp_path):
+    parent, child = copy_city(tmp_path / "city"), tmp_path / "child"
+    (parent / "constants.yaml").write_text("fare: {bus: 1, rail: 2}\nwait: {1: 5, 11: 6}\n")
+    child.mkdir()
+    (child / "project.yaml").write_text("extends: ../city\n")
+
+    def said(own: str) -> list[str]:
+        (child / "constants.yaml").write_text(own)
+        g = describe(child)
+        assert not g.problems
+        return [n for n in g.notes if "read by nothing" not in n]
+
+    assert said("fare: {bsu: 0}\n") == [
+        "constants.yaml: fare: bsu is a key that the table did not have, so it is added beside the others; did you mean 'bus'?"
+    ]
+    # a key that was there, a new one, one like a key that is given too, another code, and another constant
+    for own in ("fare: {bus: 0, ferry: 3}\n", "fare: {bus: 0, bus2: 0}\n", "wait: {12: 7}\n", "fares: {bsu: 0}\n"):
+        assert said(own) == []

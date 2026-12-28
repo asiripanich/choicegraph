@@ -229,6 +229,42 @@ def test_a_summary_without_rows_in_one_run_stands_beside_the_others(city):
         assert f"nobody is in the rows of tour_periods in {sides[1]}" in lines(found)
 
 
+def test_a_share_within_a_group_that_nobody_is_in_is_empty_and_the_counts_are_0(city):
+    """tour_periods shares out each purpose: nobody makes a leisure tour in short_walks."""
+    head = "purpose,period,count,share\n"
+    work = "work,AM,60,0.6\nwork,PM,40,0.4\n"
+    of = {"base": f"{head}leisure,AM,2,1.0\n{work}", "short_walks": f"{head}work,AM,100,1.0\n"}
+    for run, csv in of.items():
+        (city / "runs" / run / "outputs" / "travel" / "summaries" / "tour_periods.csv").write_text(csv)
+    found = shown(city)
+    table = found.each["short_walks"].summaries["tour_periods"]
+    share = ["share_base", "share_scenario", "share_change"]
+    assert table.select("purpose", "period", "count_scenario", "count_change").rows() == [
+        ("leisure", "AM", 0, -2), ("work", "AM", 100, 40), ("work", "PM", 0, -40),
+    ]  # fmt: skip
+    assert table.select(share).rows() == [(1, None, None), (0.6, 1, 0.4), (0.4, 0, -0.4)]
+    printed = {line[:13].strip(): line[13:].split() for line in lines(found)}
+    assert printed["leisure, AM"] == ["100.0%", "-", "-"]
+    panel = found.view.panels["tour_periods"]
+    assert panel["alternatives"][0]["values"] == {"": 1, "short_walks": None}
+    assert panel["biggest"]["short_walks"]["label"].startswith("work")
+
+
+def test_the_mean_over_seeds_leaves_out_the_seeds_that_have_nobody_in_the_group():
+    keys, schema = ["purpose", "period"], ["purpose", "period", "count", "share"]
+    both = pl.DataFrame(
+        [("work", "AM", 6.0, 0.6), ("work", "PM", 4.0, 0.4), ("leisure", "AM", 2.0, 1.0)], schema, orient="row"
+    )
+    work = pl.DataFrame([("work", "AM", 8.0, 1.0)], schema, orient="row")
+    pairs = [side_by_side(a, b, keys, within=["purpose"]) for a, b in ((both, both), (both, work), (work, work))]
+    mean = {
+        row[:2]: row[2:]
+        for row in mean_of(pairs, zero=True, within=["purpose"]).drop("^count_.*$", "^.*_(low|high)$").rows()
+    }
+    assert mean["leisure", "AM"] == (1, 1, 0)  # the first seed alone has it on both sides
+    assert mean["work", "PM"] == pytest.approx((0.8 / 3, 0.4 / 3, -0.4 / 3))
+
+
 def test_the_type_a_column_takes_in_every_run():
     fares = pl.DataFrame({"fare": [1.0, 2.5], "count": [5, 6]})
     zones = pl.DataFrame({"fare": ["1.0", "2.5", "free"], "count": [4, 6, 3]})

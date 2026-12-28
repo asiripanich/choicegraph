@@ -692,6 +692,25 @@ def test_a_project_and_a_scenario_change_only_the_keys_they_name(child):
     )
 
 
+@pytest.mark.parametrize(
+    ("body", "says"),
+    [
+        ("{person: null}", "inputs.person: null takes out what the project has, and it has no person there"),
+        ("{zones: {rename: {TAX: null}}}", "inputs.zones.rename.TAX: null"),
+        ("{persons: {pyton: null}}", "it has no pyton there; did you mean 'python'?"),
+        ("{alts: {args: {below: null}}}", "inputs.alts.args.below: null"),
+    ],
+)
+def test_a_null_for_what_is_not_there_is_refused(child, body, says):
+    """The entry below would stay without a word."""
+    with pytest.raises(SpecError, match="project.yaml:2: ") as told:
+        ProjectDecl.load(child(f"inputs: {body}\n"))
+    assert says in str(told.value)
+    with pytest.raises(SpecError, match="later.yaml:1: ") as told:
+        ProjectDecl.load(child("", f"inputs: {body}\n"), scenario="later")
+    assert says in str(told.value)
+
+
 def said_of_renames(root: Path) -> list[str]:
     """What the run refuses, line by line without the folder, once lint has said the same."""
     with pytest.raises(DataError) as refused:

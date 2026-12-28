@@ -164,7 +164,8 @@ class ProjectDecl:
             if chosen is not None:  # over project.yaml and local.yaml; --option still wins
                 options.update(chosen.options)
                 sources.update(dict.fromkeys(chosen.options, chosen.label))
-                inputs = changed(inputs, chosen.inputs) if chosen.inputs else inputs
+                with at_file(chosen.file):
+                    inputs = changed(inputs, chosen.inputs) if chosen.inputs else inputs
                 skims = chosen.skims if chosen.skims is not None else skims
                 if chosen.skims is not None or chosen.scaling is not None:  # its own store is read as it is
                     scaling = chosen.scaling

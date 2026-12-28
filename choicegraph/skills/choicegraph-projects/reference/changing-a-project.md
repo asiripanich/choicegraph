@@ -129,7 +129,7 @@ A key that you write replaces the parent's whole, except these six, where you wr
   parent took out brings it back.
 - [`coefficients:`](#changing-a-few-coefficients) apply number by number: the parent's first, yours over them, and a scenario's last. This also
   holds when they name different models that read the same CSV. The parent's changes to a model that you don't name count too.
-  `tour_mode_choice: null` drops what the parent wrote under that name. Changes for a package that your project does not run are
+  `tour_mode_choice: null` drops what the parent wrote under that name, and is an error when it wrote nothing. Changes for a package that your project does not run are
   an error; drop them with `null`.
 
 ### Package files

@@ -11,11 +11,12 @@ from pathlib import Path
 from typing import Any
 
 import polars as pl
+import polars.selectors as cs
 
 from .annotate import LINKS, MAY_BE_BLANK, Annotated, Annotator, State, translate_file, translate_rows, write_out
 from .configs import Configs, expression_rows, extension_yaml, header
 from .report import ModelLine, Report
-from .translator import ImportError_, settled
+from .translator import FLAG, FRACTION, ZONE_ID, ImportError_, settled
 from .vehicles import Fleet
 
 TABLES = {"land_use": "zones"}  # ActivitySim's table name -> choicegraph's
@@ -69,6 +70,9 @@ class Tables:
     )  # a column's name -> what is known of its values (translator.kind_of)
     blanks: set[str] = field(default_factory=set)  # columns that may be a blank for some rows
     empty: set[str] = field(default_factory=set)  # those of the input files that have an empty cell
+    seen: dict[str, dict[str, str]] = field(
+        default_factory=dict
+    )  # table -> its data file's columns, and the kind of each
     known: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns an expression can name
     renames: dict[str, dict[str, str]] = field(default_factory=dict)  # input columns read as <name>_input
     aliases: dict[tuple[str, str], str] = field(default_factory=dict)  # (table, column) -> the column it copies
@@ -183,12 +187,14 @@ class Tables:
 
         An input column that an annotate file assigns (ActivitySim's pstudent) is read as `<column>_input`."""
         self.constants = {**cfgs.yaml("constants"), **{f"setting:{k}": v for k, v in settings.items()}}
-        self.kinds, self.blanks = dict(cfgs.kinds), {*self.empty, *MAY_BE_BLANK, *cfgs.blanks}
+        self.blanks = {*self.empty, *MAY_BE_BLANK, *cfgs.blanks}
         self.blanks |= {f"{column}{end}" for column in self.blanks for end in ("_input", "_data")}  # _read_as_input
         self.known = {t: {*columns, *self.written.get(t, ())} for t, columns in self.columns.items()}
         for table, entity in extension_yaml("entities.yaml")["entities"].items():  # tours, trips ...: the extension's
             self.known.setdefault(table, set()).update(entity.get("attrs") or (), entity.get("links") or ())
             self.known[table].update(self.stored.get(table, ()))
+        zones = {column: kind for column, kind in cfgs.kinds.items() if kind == ZONE_ID}
+        self.kinds = {**cfgs.kinds, **self._kinds_of_data(), **zones}
         for table in self._annotated_tables():
             if table in self.open:  # a column the file has and its annotate file changes: the file's is `<name>_input`
                 before: set[str] = set()
@@ -251,6 +257,23 @@ class Tables:
             for column, stream in result.draws.items():
                 self.draws[column] = stream
                 self.columns.setdefault("households", []).append(column)
+
+    def _kinds_of_data(self) -> dict[str, str]:
+        """What the data files hold: the columns of fractions and of true and false. A kind goes by a column's name, so one
+        that another table has with something else in it, or that a model writes, has none."""
+        found: dict[str, str] = {}
+        for table, columns in self.seen.items():
+            others = [
+                {**dict.fromkeys(known, ""), **self.seen.get(t, {})} for t, known in self.known.items() if t != table
+            ]
+            for column, kind in columns.items():
+                if not kind:
+                    continue
+                found |= {f"{column}_input": kind, f"{column}_data": kind}  # _read_as_input
+                written = any(column in names for names in self.written.values())
+                if not written and all(other.get(column, kind) == kind for other in others):
+                    found[column] = kind
+        return found
 
     def _starts_as(self, column: str, table: str, state: State, result: Annotated) -> None:
         """An annotate file gives a column that a model writes later: what it gives is <column>_input until then."""
@@ -477,7 +500,9 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
         if path is None:
             unseen.append(file)
         else:
-            out.empty |= {used.get(column, column) for column in _with_empty_cells(path)}
+            empty, kinds = _cells(path)
+            out.empty |= {used.get(column, column) for column in empty}
+            out.seen[table] = {used.get(column, column): kind for column, kind in kinds.items()}
         if unused := [a for a in rename if a not in used]:
             report.notes.append(
                 f"{table}: {file} has no {', '.join(unused)}, so the project leaves out what the settings rename "
@@ -518,8 +543,10 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
     if unseen:
         report.notes.append(
             f"{', '.join(unseen)}: not in the data folder next to the configs, where the import looks for columns with empty "
-            "cells. For an empty cell `x != 5` is true in ActivitySim, and here a blank unless a row of the configs tests or "
-            "fills the column (`x.isna()`, `x.fillna(0)`). If your files have empty cells, put them there and import again"
+            "cells, with fractions and with true and false. For an empty cell `x != 5` is true in ActivitySim, and here a blank "
+            "unless a row of the configs tests or fills the column (`x.isna()`, `x.fillna(0)`). `x.astype(int)` keeps the fraction of "
+            "a column that has some, and two columns of true and false that a row adds up are counted. If your files have such "
+            "columns, put them there and import again"
         )
     for init in ("initialize_landuse", "initialize_households"):
         for entry in cfgs.yaml(init).get("annotate_tables") or []:
@@ -548,11 +575,26 @@ def _data_file(cfgs: Configs, settings: dict, name: str) -> Path | None:
     return path if path.is_file() and path.suffix in (".csv", ".parquet") else None
 
 
-def _with_empty_cells(path: Path) -> set[str]:
-    """The columns of a data file that have an empty cell."""
+def _cells(path: Path) -> tuple[set[str], dict[str, str]]:
+    """The columns of a data file that have an empty cell, and the kind of every column, as pandas reads the file: FLAG,
+    FRACTION, or '' for anything else."""
+    plain = cs.string() | cs.numeric() | cs.boolean()
+    number = plain.cast(pl.String).str.strip_chars().cast(pl.Float64, strict=False)
+    flags = plain.cast(pl.String).is_in(["True", "TRUE", "true", "False", "FALSE", "false"])
+    tests = {
+        "empty": pl.all().null_count() > 0,
+        FLAG: flags.fill_null(False).all() & (pl.len() > 0),
+        FRACTION: (number != number.floor()).any() & (number.null_count() == plain.null_count()),
+    }
+    found: dict[str, set[str]] = {}
     try:
         rows = pl.scan_parquet(path) if path.suffix == ".parquet" else pl.scan_csv(path, infer_schema=False)
-        empty = rows.select(pl.all().null_count()).collect(engine="streaming").row(0, named=True)
+        names = [column.strip() for column in rows.collect_schema().names()]
+        asked = rows.select(test.name.prefix(f"{what}:") for what, test in tests.items())
+        for name, yes in asked.collect(engine="streaming").row(0, named=True).items():
+            what, _, column = name.partition(":")
+            found.setdefault(what, set()).update([column.strip()] if yes else ())
     except pl.exceptions.PolarsError:  # a file that cannot be read is for the run to report
-        return set()
-    return {column.strip() for column, cells in empty.items() if cells}
+        return set(), {}
+    kinds = {c: next((kind for kind in (FLAG, FRACTION) if c in found.get(kind, ())), "") for c in names}
+    return found.get("empty", set()), kinds

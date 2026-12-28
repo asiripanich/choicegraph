@@ -117,6 +117,8 @@ def _choose(found: Compared) -> tuple[list[dict], dict[str, list[str]]]:
             empty = [run for run in rows[0]["values"] if all(row["values"][run] is None for row in rows)]
             if empty:
                 rest["nobody"].append(f"{panel['name']} in {_and([run or found.view.said['base'] for run in empty])}")
+            elif any(None in (each := set(row["values"].values())) and len(each) > 1 for row in rows):
+                rest["more"].append(panel["name"])  # a group that nobody is in, in some of the runs
             else:
                 rest["same"].append(panel["name"])
         elif panel["more"] or len(rows) > MANY or panel["by_zone"]:
