@@ -540,6 +540,45 @@ def test_a_step_is_set_with_the_controls_of_its_settings(child, page, tmp_path, 
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
+@pytest.mark.parametrize("width", [1280, 390])
+def test_a_column_of_a_table_is_set_with_its_controls(child, page, tmp_path, width):
+    page.set_viewport_size({"width": width, "height": 900})
+    go(page, child, "project/tables/persons")
+    page.get_by_role("button", name="age", exact=True).click()
+    file = tmp_path / "packages/activitysim/entities.yaml"
+    top = page.get_by_role("group", name="Settings of age").locator(".srow", has_text="At most")
+    top.get_by_role("textbox").fill("110")
+    page.keyboard.press("Enter")
+    top.get_by_text("was 120").wait_for()
+    assert "max: 110" in file.read_text(encoding="utf-8")
+    top.get_by_role("button", name="No limit").click()
+    top.get_by_role("textbox").wait_for(state="detached")
+    page.locator(".savebar").get_by_text("saving").wait_for(state="detached")
+    assert "max: null" in file.read_text(encoding="utf-8")
+    top.get_by_role("button", name="Undo").click()
+    top.get_by_text("activitysim/mtc").wait_for()
+    assert not file.exists()
+    page.get_by_role("button", name="sex", exact=True).click()
+    codes = page.get_by_role("group", name="Settings of sex")
+    codes.get_by_role("textbox", name="What it holds, a new code").fill("3")
+    page.keyboard.press("Enter")
+    codes.get_by_role("textbox", name="What 3 means").fill("other")
+    page.keyboard.press("Enter")
+    page.get_by_text("3 codes").first.wait_for()
+    page.get_by_role("button", name="Add a formula").click()
+    new = page.get_by_role("group", name="A new formula")
+    new.get_by_label("Name").fill("age")
+    new.get_by_text("age is there already.").wait_for()
+    new.get_by_label("Name").fill("over_80")
+    new.get_by_label("Formula").fill("age > 80")
+    page.keyboard.press("Enter")
+    page.get_by_role("textbox", name="over_80").wait_for()
+    sees(page, "2 things changed", ".savebar")
+    said = file.read_text(encoding="utf-8")
+    assert "3: other" in said and "over_80: age > 80" in said
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
 def test_people_per_vehicle_are_of_the_modes_typed_just_before(child, page, monkeypatch):
     written = edits_of(child, monkeypatch)
     go(page, child, "activitysim.od_matrices.trip_matrices")
@@ -1431,7 +1470,7 @@ def test_a_row_of_a_study_opens_on_every_run_behind_it(app, page, city):
 
 def settled(page) -> None:
     """Wait until what was picked or typed is in the file."""
-    page.wait_for_function("() => !document.body.innerText.includes('saving…')")
+    page.wait_for_function("() => !/saving…/i.test(document.body.innerText)")
 
 
 def test_a_constant_is_changed_added_and_taken_back_on_the_project_tab(app, page, city):
@@ -1712,8 +1751,11 @@ def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, 
     households.get_by_role("button", name="These").click()  # which asks for them first
     page.keyboard.type("3 5, 8")
     assert "sample: 1000\n" in file.read_text(encoding="utf-8")
+    page.evaluate("""() => { const box = document.activeElement; window.painted = new Set();
+        const look = () => { painted.add(box.value); requestAnimationFrame(look); }; look(); }""")
     page.keyboard.press("Enter")
-    settled(page)
+    page.wait_for_function("() => painted.has('3, 5, 8')")
+    assert page.evaluate("() => [...painted]") == ["3 5, 8", "3, 5, 8"]  # never empty in between
     assert file.read_text(encoding="utf-8") == before + "sample: [3, 5, 8]\n"
     assert page.get_by_label("Households", exact=True).last.input_value() == "3, 5, 8"
     households.get_by_role("button", name="All").click()  # as it is without a word on it
@@ -2357,8 +2399,8 @@ def test_a_flow_is_added_shown_and_taken_out(looped, page):
     page.keyboard.type("once")
     page.keyboard.press("Enter")
     page.locator(".vtabs .sht[aria-current=true]", has_text="once").wait_for()
-    with page.expect_response(lambda r: "edit" in r.url):
-        page.get_by_role("button", name="Take out loop demand_supply").click()
+    page.get_by_role("button", name="Take out loop demand_supply").click()
+    settled(page)
     text = project.read_text(encoding="utf-8")
     assert "  once:\n" in text and text.count("loop:") == 1
     held = []  # another flow is picked while an edit of this one is on its way
@@ -2768,11 +2810,10 @@ def test_the_streets_lie_where_the_zones_are_once_they_are_turned_on(shaped, bro
         f"http://127.0.0.1:{shaped.port}/"
     }  # no more than that, as the rules of OpenStreetMap want it
 
-    page.reload()  # the browser remembers it
+    lost.append(True)
+    page.reload()  # the browser remembers that they are on
     credit.wait_for()
     assert button.get_attribute("aria-pressed") == "true"
-    lost.append(True)
-    page.get_by_role("button", name="Zoom in").click()
     sees(page, "No streets: OpenStreetMap does not answer", ".zm-credit")
     button.click()
     credit.wait_for(state="detached")

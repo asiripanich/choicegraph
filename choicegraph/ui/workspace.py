@@ -54,6 +54,7 @@ OPS = {
     "set_key": "settings",
     "set_text": "settings",
     "set_row": "step_settings",
+    "set_column": "tables",
     **dict.fromkeys(("set_table", "set_skims"), "data_page"),
     **dict.fromkeys(
         ("set_cell", "new_scenario", "describe_scenario", "rename_scenario", "delete_scenario", "set_study"),

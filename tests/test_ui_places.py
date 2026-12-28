@@ -28,6 +28,7 @@ IN_THE_APP = [
     ("project", r"save.*", "#project/keep"),
     ("local", r".*", "#project/machine"),
     ("constants", r"\*", "#project/constants"),
+    ("package|entities", r"entities(?!\.links\.many$).*", "Project, Tables and columns"),
     ("project", r"coefficients.*", "Models, a number"),
     ("project", r"run\.loop\.(max_iterations|until.*)", "Models, a loop"),
     ("project", r"run|run\.loop|run\.loop\.(name|steps)", "Models, Arrange"),
@@ -70,8 +71,8 @@ NOT = [
 LATER = [  # each goes from here with the pull request that gives it a place
     ("project", r"run\.loop\.(average|keep_versions|description)", 728),
     ("project|package", r"steps\.(python|model|use|od_matrices.*)", 728),
-    ("package", r"(package|description|reads|publishes|entities)(\..*)?", 728),
-    ("entities", r".*", 728),
+    ("package", r"(package|description|reads|publishes)(\..*)?", 728),
+    ("package|entities", r"entities\.links\.many", 728),
     ("model", r"(use|python|od_matrices|like|classes|od|chooser|keys|not_imported|group_option)(\..*)?", 728),
     ("model", r"member_alternatives|interactions(\..*)?|probabilities\.between", 728),
     ("calibration", r"targets\.warn|targets\.summary\.(description|python|reads|summaries)", 729),
@@ -177,7 +178,8 @@ def test_the_pages_of_the_project_tab_have_a_row_for_each_key_that_is_said_to_be
 
 def test_the_app_lists_a_page_for_all_that_the_server_has_pages_of():
     listed = re.findall(r'^  \["(\w+)", "', (STATIC / "project-screen.js").read_text(encoding="utf-8"), re.MULTILINE)
-    assert listed == [*pages.PAGES, "files"]
+    first, *others = pages.PAGES
+    assert listed == [first, "tables", *others, "files"]
 
 
 def test_every_key_has_a_title_which_the_rows_and_the_list_of_changes_show():

@@ -1,6 +1,7 @@
 """What differs in the settings files of the project (settings.py), one key at a time, and taking it back.
 
     project.yaml, local.yaml, a scenario    next to what the file held before the app wrote it
+    entities.yaml                           the same for what each column holds (tables.py)
     constants.yaml                          next to the constants of the projects that this one extends, and a constant
                                             that they do not have next to what it was before the app
     a scenario that the app made or took away    one change, and so is any file of `WHOLE`
@@ -23,6 +24,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from ..core.tables import constants
+from . import tables
 from .changes import _entries, _entry_without, _Unlike
 from .edits import EditError
 from .files import as_was, plain, read
@@ -48,7 +50,7 @@ PAGES = {
 KINDS = {
     "local": "machine",
     "constants": "constants",
-    "entities": "data",
+    "entities": "tables",
     "segments": "segments",
 }  # of file -> the same
 
@@ -80,9 +82,10 @@ def files(ws: "Workspace", loaded: "_Loaded") -> list[Path]:
     """The settings files that can hold changes: those that the app wrote, and constants.yaml over a parent's. Those that
     a step reads are compared with a starter's in history.py."""
     of_steps, out = loaded.files(ws), []
-    for path in (ws.root / constants.FILE, *ws.session.files):
+    tables_ = [ws.root / "packages" / name / tables.FILE for name in loaded.declarations.packages]
+    for path in (ws.root / constants.FILE, *tables_, *ws.session.files):
         kind = kind_of(path.relative_to(ws.root).as_posix()) if path.is_relative_to(ws.root) else ""
-        extended = kind == "constants" and len(loaded.decl.chain) > 1 and path.is_file()
+        extended = kind in ("constants", "entities") and len(loaded.decl.chain) > 1 and path.is_file()
         if kind and path not in of_steps and path not in out and (extended or path in ws.session.files):
             out.append(path)
     return out
@@ -148,13 +151,20 @@ def _of_file(ws: "Workspace", loaded: "_Loaded", path: Path) -> Iterator[Changed
         below = parents(loaded)
         base = {**below, **{k: v for k, v in then.items() if k not in below}}
         now, then, apps_ = (over(below, x) for x in (now, then, apps_))
+    found = differences(base, now, one=ONE_VALUE if kind == "project" else ()) if kind != "entities" else iter(())
+    if kind == "entities":
+        base, (now, then, apps_) = tables.sides(loaded, path, [now, then, apps_])
+        found = tables.differences(base, now)
+        then, apps_ = {"entities": then}, {"entities": apps_}
     others = []
-    for at, was, is_now in differences(base, now, one=ONE_VALUE if kind == "project" else ()):
+    for at, was, is_now in found:
         others.append(at)
         began = value_at(then, at)
         here = value_at(apps_, at) == is_now and is_now != began
         older = not here or began != was
         yield Changed(path, at, was, is_now, began, here, older)
+    if kind == "entities":  # the comments of a file that says only what is new are no changes of their own
+        return
     now_said, was_said, apps_said = notes
     for at, note in now_said.items():
         if note == was_said.get(at, note) or kind == "project" and at[0] in ELSEWHERE:
@@ -218,6 +228,8 @@ def said(loaded: "_Loaded", kind: str, at: tuple, value: object) -> str | None:
     projects that this one extends or the standard value, and None where no value does."""
     if value is GONE and kind == "project" and not is_whole(loaded.below(), at):
         value = value_at(loaded.below(), at)
+    if kind == "entities":
+        return tables.said(value)
     if value is GONE and at:
         value = value_at(STANDARD.get(kind, {}), at)
     if value is GONE:
@@ -231,7 +243,7 @@ def said_of_none(kind: str, at: tuple) -> str:
         return "as the project has it"
     if kind == "local" and at[:1] and at[0] in ("sample", "options"):
         return "as the project says"
-    named = kind == "constants" or kind == "project" and at[:1] and PAGES.get(str(at[0])) == "data"
+    named = kind in ("constants", "entities") or kind == "project" and at[:1] and PAGES.get(str(at[0])) == "data"
     return "not there" if not at or named or str(at[0]) == "options" else "the standard value"
 
 
@@ -240,6 +252,8 @@ def take_back(ws: "Workspace", loaded: "_Loaded", path: Path, text: str, keys: I
     made_here."""
     kind, original = kind_of(path.relative_to(ws.root).as_posix()), ws.session.original(path)
     then = plain(text if original is None else original)
+    if kind == "entities":
+        return tables.take_back(loaded, path, text, held(then), keys, made_here)
     below = parents(loaded) if kind == "constants" and not made_here else {}
     now, was = plain(text), held(then)
     whole = _with_whole(loaded, was) if kind == "project" else was
