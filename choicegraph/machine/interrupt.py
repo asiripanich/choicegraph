@@ -92,6 +92,28 @@ def noted() -> Iterator[None]:
         _asked, _note = False, around
 
 
+@contextmanager
+def held_back() -> Iterator[None]:
+    """What stops the work, Ctrl-C or a signal to end, waits until the block is over: for the start of a process, which
+    would otherwise go on with nobody who knows of it."""
+    came: list[int] = []
+    before: dict[int, Any] = {}
+    if threading.current_thread() is threading.main_thread():
+        for name in ("SIGINT", "SIGTERM", "SIGHUP"):
+            number = getattr(signal, name, None)
+            does = (_note or answer()) if name == "SIGINT" else number and signal.getsignal(number)
+            if number is not None and callable(does):  # else it is ignored, or ends this process at once
+                signal.signal(number, lambda number, frame: came.append(number))
+                before[number] = does
+    try:
+        yield
+    finally:
+        for number, does in before.items():
+            signal.signal(number, does)
+        if came:
+            signal.raise_signal(max(came, key=lambda number: number != signal.SIGINT))  # to end, over Ctrl-C
+
+
 class Ended(KeyboardInterrupt):
     """The process was told to end (`kill`, a closed terminal), which its child processes may not know."""
 

@@ -193,6 +193,8 @@ can change between releases, and no compatibility shims are kept.
 - **A large run on a Mac no longer stops at its end with "Concurrent access has been detected".** Every run of the whole Bay Area that we made there did, once its results were written: the figures
   of its dashboard look skims up on several threads at once, in tables of over 200,000 rows, and Numba ended the process. The browser app could stop the same way. Such look-ups wait for each other now.
   Releases 0.3.0 to 0.4.0 have the fault.
+- **A study, or several scenarios or seeds, that was stopped could leave a run behind**: one that was just starting, on Windows or when `kill` reached the command alone, or
+  those that took more than 3 s to stop in the browser app. The command that carried on then met that run in its folder, and said that one of its runs had failed.
 
 ## 0.4.0 (2026-12-28)
 

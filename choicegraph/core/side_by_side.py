@@ -143,7 +143,8 @@ def run_all(
                 # closed when it ends
                 console: IO[str] | None = tempfile.TemporaryFile("w+", encoding="utf-8") if apart else None
                 argv = [*run.argv, *machine.share(many)]
-                going[start(argv, console)] = (run, time.perf_counter(), console)
+                with interrupt.held_back():  # a run that has started is one to wait for
+                    going[start(argv, console)] = (run, time.perf_counter(), console)
             done = [p for p in going if p.poll() is not None]
             if not done:
                 time.sleep(0.05)
@@ -156,11 +157,19 @@ def run_all(
                     _tell(run, console, say, brief)
                 ended(run)
     except BaseException as why:
-        for process in going if isinstance(why, interrupt.Ended) else ():
-            process.terminate()
+        _wait_for(list(going), why)
+        raise
+
+
+def _wait_for(going: list[subprocess.Popen], why: BaseException) -> None:
+    """Wait for the runs that still go, also when this is stopped again, as the app does while a run takes long to stop."""
+    for process in going if isinstance(why, interrupt.Ended) else ():
+        process.terminate()
+    try:
         for process in going:
             process.wait()
-        raise
+    except KeyboardInterrupt as again:
+        _wait_for(going, again)
 
 
 def _plan(machine: Machine, many: int, left: int, measured: float | None) -> str:
