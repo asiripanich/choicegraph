@@ -77,15 +77,27 @@ class Results:
             out.update({(f"{path.parent.name}/{path.name}", name): total for name, total in totals.items()})
         return out
 
+    def links(self) -> pl.DataFrame | None:
+        """What the road assignment wrote, a row for each link and period (links.parquet); None: the run has none. Read each
+        time, as it is large."""
+        return self._written("links.parquet")
+
+    def pieces(self) -> pl.DataFrame | None:
+        """What the transit assignment wrote, a row for each piece of a line and period (transit.parquet)."""
+        return self._written("transit.parquet")
+
+    def _written(self, name: str) -> pl.DataFrame | None:
+        files = sorted((self.folder / "outputs").glob(f"*/{name}"))
+        return pl.concat([pl.read_parquet(p) for p in files], how="diagonal_relaxed") if files else None
+
     @cached_property
     def roads(self) -> pl.DataFrame | None:
         """period, measure, value: vehicle distance and vehicle hours by period (and over all of them, period "all")
         from the links.parquet the road assignment wrote: volume times distance, and volume times time (minutes)
         over 60."""
-        files = sorted((self.folder / "outputs").glob("*/links.parquet"))
-        if not files:
+        links = self.links()
+        if links is None:
             return None
-        links = pl.concat([pl.read_parquet(p) for p in files], how="diagonal_relaxed")
         measures = {"vehicle_hours": pl.col("volume") * pl.col("time") / 60}
         if "distance" in links.columns:
             measures = {"vehicle_distance": pl.col("volume") * pl.col("distance"), **measures}
@@ -99,10 +111,9 @@ class Results:
         """period, type, measure, value: boardings, passenger hours (load times minutes over 60) and passenger
         distance (load times distance) by period and line type, and over all of them ("all"), from the
         transit.parquet the transit assignment wrote."""
-        files = sorted((self.folder / "outputs").glob("*/transit.parquet"))
-        if not files:
+        pieces = self.pieces()
+        if pieces is None:
             return None
-        pieces = pl.concat([pl.read_parquet(p) for p in files], how="diagonal_relaxed")
         measures = {"boardings": pl.col("boardings"), "passenger_hours": pl.col("load") * pl.col("minutes") / 60}
         if "distance" in pieces.columns:
             measures["passenger_distance"] = pl.col("load") * pl.col("distance")

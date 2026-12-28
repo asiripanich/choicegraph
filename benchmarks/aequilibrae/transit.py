@@ -98,6 +98,27 @@ METERS_A_MILE = 1609.344
 STRAIGHT = 15.0  # miles an hour of a bus between two nodes that no link joins
 
 
+# whose lines the modes with the most of them are, as the line files are named
+OPERATORS = {
+    **dict.fromkeys((21, 110), ("Muni", "")),
+    24: ("SamTrans", ""),
+    **dict.fromkeys((27, 28, 81, 111), ("VTA", "VTA|LRT")),
+    **dict.fromkeys((30, 84), ("AC Transit", "AC")),
+    **dict.fromkeys((70, 87, 88), ("Golden Gate Transit", "GG")),
+    120: ("BART", ""),
+    130: ("Caltrain", ""),
+}
+
+
+def line_name(line: str, mode: int) -> str:
+    """A line as a map names it: `AC Transit 1 back` for 30_1AC back."""
+    if mode not in OPERATORS:
+        return line
+    operator, tag = OPERATORS[mode]
+    code = line.partition("_")[2] or line
+    return f"{operator} {re.sub(tag, '', code) if tag else code}"
+
+
 def records(text: str) -> list[dict]:
     """The LINE and LINK records of a Cube line file: each a dict of KEY -> value, with N, the
     nodes, as a list of (node, access) where access is 1 boarding only, 2 alighting only, 0 both.
@@ -219,7 +240,9 @@ def segments(texts: list[str], roads: pl.DataFrame, xy: dict[int, tuple[float, f
     columns = ["line", "type", "mode", "seq", "from_node", "to_node", "board", "alight", "minutes", "distance"]
     columns += ["road_link", "delay", *(f"headway_{p}" for p in PERIODS)]
     df = pl.DataFrame(rows, schema=columns, orient="row").with_columns(pl.col("road_link").cast(pl.Int64))
-    return df.select(pl.int_range(1, pl.len() + 1).alias("segment_id"), pl.all())
+    names = {line: line_name(line, mode) for line, mode in df.select("line", "mode").unique().iter_rows()}
+    named = pl.col("line").replace_strict(names, return_dtype=pl.String).alias("name")
+    return df.select(pl.int_range(1, pl.len() + 1).alias("segment_id"), pl.all(), named)
 
 
 def coordinates(nodes: pl.DataFrame) -> dict[int, tuple[float, float]]:

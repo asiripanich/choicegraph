@@ -2,6 +2,9 @@
 
     python benchmarks/aequilibrae/network.py CACHE_DIR links.parquet
 
+Writes nodes.parquet beside it too: where each end of a link is, for the maps of `choicegraph ui`. The links have a
+name there as well ("I-80 east, Berkeley"), which no model reads.
+
 Downloads the links and nodes tables from a fixed commit of
 github.com/BayAreaMetro/TM1_2015_Base_Network into CACHE_DIR, unless they are there, and
 stops if a file isn't the one recorded here. The files are read only as data. That
@@ -40,6 +43,16 @@ COST_SHARE = {"DA": 1.0, "S2": 1.75, "S3": 2.5}  # people who share a toll
 CENTS_PER_MILE, DOLLARS_PER_HOUR = 13.73, 15.0
 TRUCKS = {"SML": (27.46, (2, 3)), "LRG": (41.19, (2, 3, 4))}  # cents a mile, and the USE codes closed to each
 TRUCK_DOLLARS_PER_HOUR = 30.0
+KINDS = {
+    1: "Freeway ramp",
+    2: "Freeway",
+    3: "Expressway",
+    4: "Local street",
+    5: "Ramp",
+    7: "Main road",
+}  # facility types
+INTERSTATES = (80, 280, 380, 505, 580, 680, 780, 880, 980)
+DIRECTIONS = {"N": " north", "S": " south", "E": " east", "W": " west"}
 EXPRESS_LANE = 31  # toll classes from here on are lanes a driver chooses to pay for
 
 
@@ -162,14 +175,57 @@ def links_table(raw: pl.DataFrame) -> pl.DataFrame:
             # carpool lanes too, or they would all cross the bridges there, for nothing
             no_toll = pl.col("TOLLCLASS").is_between(1, EXPRESS_LANE - 1) & (toll == 0)
             columns[f"closed_{cls}_{period}"] = express | no_toll | pl.col("USE").cast(pl.Int64).is_in(closed)
-    return raw.select(pl.int_range(1, pl.len() + 1).alias("link_id"), **columns)
+    return raw.select(pl.int_range(1, pl.len() + 1).alias("link_id"), **columns, name=link_names())
+
+
+def link_names() -> pl.Expr:
+    """What a link is called on a map: its route and direction, else its kind of road, and the city that it is in. Null for a connector."""
+    route, number = pl.col("ROUTENUM").cast(pl.Int64), pl.col("ROUTENUM").cast(pl.Int64).cast(pl.String)
+    system = pl.when(route.is_in(INTERSTATES)).then(pl.lit("I-")).when(route == 101).then(pl.lit("US-"))
+    route_name = system.otherwise(pl.lit("CA-")) + number
+    road = pl.when(route > 0).then(route_name + pl.col("ROUTEDIR").replace_strict(DIRECTIONS, default=""))
+    kind = pl.col("FT").cast(pl.Int64).replace_strict(KINDS, default="Road", return_dtype=pl.String)
+    city = (
+        pl.col("CITYNAME")
+        .str.strip_chars()
+        .str.strip_suffix(" Remainder")
+        .str.replace("S.C. County", "Santa Clara County", literal=True)
+    )
+    where = pl.when(city.is_in(["", "Unincorporated"])).then(pl.lit("")).otherwise(", " + city)
+    return pl.when(pl.col("FT") != CONNECTOR).then(road.otherwise(kind) + where)
+
+
+def nodes_table(raw: pl.DataFrame) -> pl.DataFrame:
+    """The place of each node in degrees, from the X and Y of the file, which are metres in UTM zone 10 (NAD83)."""
+    lon, lat = degrees(raw["X"].to_numpy(), raw["Y"].to_numpy())
+    return pl.DataFrame({"node": raw["N"].cast(pl.Int64), "lon": lon, "lat": lat})
+
+
+def degrees(x: np.ndarray, y: np.ndarray, zone: int = 10) -> tuple[np.ndarray, np.ndarray]:
+    """Longitude and latitude of points of a UTM zone north of the equator, by Krüger's series on the GRS80 ellipsoid."""
+    flat = 1 / 298.257222101
+    n = flat / (2 - flat)
+    circle = 6_378_137.0 / (1 + n) * (1 + n**2 / 4 + n**4 / 64)
+    up, across = y / (0.9996 * circle), (x - 500_000) / (0.9996 * circle)
+    beta = (n / 2 - 2 * n**2 / 3 + 37 * n**3 / 96, n**2 / 48 + n**3 / 15, 17 * n**3 / 480)
+    xi = up - sum(b * np.sin(2 * j * up) * np.cosh(2 * j * across) for j, b in enumerate(beta, 1))
+    eta = across - sum(b * np.cos(2 * j * up) * np.sinh(2 * j * across) for j, b in enumerate(beta, 1))
+    chi = np.arcsin(np.sin(xi) / np.cosh(eta))
+    delta = (2 * n - 2 * n**2 / 3 - 2 * n**3, 7 * n**2 / 3 - 8 * n**3 / 5, 56 * n**3 / 15)
+    lat = chi + sum(d * np.sin(2 * j * chi) for j, d in enumerate(delta, 1))
+    return zone * 6 - 183 + np.degrees(np.arctan2(np.sinh(eta), np.cos(xi))), np.degrees(lat)
+
+
+def write(files: dict[str, Path], out: Path) -> None:
+    """The links in `out`, and the nodes in nodes.parquet beside it."""
+    links = links_table(read_dbf(files["freeflow_links.dbf"]))
+    nodes = nodes_table(read_dbf(files["freeflow_nodes.dbf"]))
+    print(f"{links.height:,} links between {nodes.height:,} nodes")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    links.write_parquet(out)
+    nodes.write_parquet(out.with_name("nodes.parquet"))
 
 
 if __name__ == "__main__":
     cache, out = Path(sys.argv[1]), Path(sys.argv[2])
-    files = fetch(cache, SOURCE, SHA256)
-    raw = read_dbf(files["freeflow_links.dbf"])
-    links = links_table(raw)
-    print(f"{links.height:,} links between {read_dbf(files['freeflow_nodes.dbf']).height:,} nodes")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    links.write_parquet(out)
+    write(fetch(cache, SOURCE, SHA256), out)

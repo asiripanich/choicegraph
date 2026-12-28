@@ -122,13 +122,32 @@ def map_notes(pdecl: ProjectDecl, options: dict) -> list[str]:
     given = pdecl.zone_map
     if given is None:
         return []
+    return [*(_zones_notes(pdecl, given, options) if given.places else []), *_nodes_notes(pdecl, given, options)]
+
+
+def _nodes_notes(pdecl: ProjectDecl, given: zone_map.ZoneMap, options: dict) -> list[str]:
+    if given.nodes is None or given.nodes.is_file():
+        return []
+    text = (
+        f"{zone_map.KEY}: {_shown(given.nodes, pdecl.root)} is not there, so `choicegraph ui` can't draw the roads and the "
+        "transit lines"
+    )
+    return [_with_command(pdecl, text, given.nodes, inputs_folder(pdecl.root, options))]
+
+
+def _with_command(pdecl: ProjectDecl, text: str, file: Path, inputs: Path) -> str:
+    """The text, with the command of fetch: that brings the file, where there is one."""
+    fetch = bringing(pdecl.fetch, file, inputs)
+    return str(ToGet(text, f"To bring {fetch.name}, run", fetch.shown(inputs)) if fetch else ToGet(text))
+
+
+def _zones_notes(pdecl: ProjectDecl, given: zone_map.ZoneMap, options: dict) -> list[str]:
     file, inputs = _shown(given.file, pdecl.root), inputs_folder(pdecl.root, options)
     if not given.file.is_file():
         text = (
             f"{zone_map.KEY}: {file} is not there, so `choicegraph ui` draws its maps without the shapes of the zones"
         )
-        fetch = bringing(pdecl.fetch, given.file, inputs)
-        return [str(ToGet(text, f"To bring {fetch.name}, run", fetch.shown(inputs)) if fetch else ToGet(text))]
+        return [_with_command(pdecl, text, given.file, inputs)]
     try:
         seen = zone_files.look(given.file, given.layer)
     except (DataError, OSError) as exc:
