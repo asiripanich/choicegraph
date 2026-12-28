@@ -277,6 +277,7 @@
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="ui-start.html">Open or make a project in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-project.html">Project settings in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-model.html">Build a model in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-scenarios.html">Scenarios side by side</a></li>
@@ -667,7 +668,8 @@ your path. A flag is written in full: <code class="docutils literal notranslate"
 <section id="finding-the-project-and-the-run">
 <h2>Finding the project and the run<a class="headerlink" href="#finding-the-project-and-the-run" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><strong>A project</strong> left out is the nearest folder, at or above this one, that holds a project.yaml.</p></li>
+<li><p><strong>A project</strong> left out is the nearest folder, at or above this one, that holds a project.yaml. Where there is none, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> opens on
+<a class="reference internal" href="ui-start.html"><span class="std std-doc">a page that opens or makes one</span></a>.</p></li>
 <li><p><strong>A run</strong> is a folder or a name. A path that exists wins, else it is <code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code> of that project. So <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span> <span class="pre">base</span> <span class="pre">tour_mode_choice</span></code> and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">--from</span> <span class="pre">base</span> <span class="pre">--name</span> <span class="pre">base2</span></code> work from inside the project.</p></li>
 <li><p>One run of several seeds is <code class="docutils literal notranslate"><span class="pre">base/seed_3</span></code>, and one of a study <code class="docutils literal notranslate"><span class="pre">fares_and_fuel/base_007</span></code>.</p></li>
 </ul>

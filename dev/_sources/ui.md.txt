@@ -18,6 +18,8 @@ choicegraph ui: /home/you/choicegraph/examples/mtc_small
 open http://127.0.0.1:52817/?token=...
 ```
 
+In a folder without a project, it opens on [a page that opens or makes one](ui-start.md).
+
 ![choicegraph ui with tour_mode_choice open: a row for each term, a column for each mode, and one term open](ui.png)
 
 | Tab | What it is for |
@@ -273,7 +275,7 @@ A run that is made again under its name shows what its households do now a few s
 
 Every edit is a change to a file that you could make by hand, and one made by hand or by an agent shows in the app within a few seconds. A file that does not read is named with its line, and can be mended on [Files](ui-project.md#files).
 
-When the app stops, the page says so and its numbers can only be read. Start it again and open the new address. All it shows is also on the
+When the app stops, the page says so. Start it again and open the new address. All it shows is also on the
 [command line](cli.md), but for the maps, the day of a household and what people could choose.
 
 ## Safety
@@ -298,6 +300,7 @@ Then open the address it prints on your own machine.
 ```{toctree}
 :hidden:
 
+ui-start
 ui-project
 ui-model
 ui-scenarios
