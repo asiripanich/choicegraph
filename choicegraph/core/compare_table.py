@@ -220,21 +220,31 @@ def _several(
         found = _mark(line, name)
         return "  " if found == NONE and name in drawn else found
 
-    marks = any(mark_of(line, name).strip() for line in body if line.row for name in runs if name not in own)
+    ranged = {name for name in drawn if name not in own}  # may go farther to one side, so the range has a column
+    marks = any(
+        mark_of(line, name).strip()
+        for line in body
+        if line.row
+        for name in runs
+        if name not in own and name not in ranged
+    )
     most = NAMES[len(runs)]
 
     def cells(line: _Line, name: str) -> list[str]:
         if name in own:
             return [_range(line, name), line.row["changes"].get(name, {}).get("moved_by") or mark("quiet", "-")]
+        if name in ranged:
+            return [_toned(line, name, _change(line, name)), mark("quiet", _range(line, name) + mark_of(line, name))]
         return [_toned(line, name, _change(line, name, True) + (mark_of(line, name) if marks else ""))]
 
-    names = [_folded(base, most)]
-    for name in runs:
-        names += (
-            [_folded(own[name], most), ["moved most by"]]
-            if name in own
-            else [[x + "  " * marks for x in _folded(name, most)]]
-        )
+    def heads(name: str) -> list[list[str]]:
+        if name in own:
+            return [_folded(own[name], most), ["moved most by"]]
+        if name in ranged:
+            return [_folded(name, most), ["range  "]]
+        return [[x + "  " * marks for x in _folded(name, most)]]
+
+    names = [_folded(base, most), *(head for name in runs for head in heads(name))]
     table = [
         [_value(line.row["values"][BASE_SIDE], line.share), *(c for name in runs for c in cells(line, name))]
         for line in body

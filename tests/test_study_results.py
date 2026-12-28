@@ -335,6 +335,22 @@ def test_the_printed_lines_say_the_range_what_moves_it_and_the_change_beside_the
     assert lines(short)[-1].startswith("? less") and lines(short)[-2].endswith("there are 3 of free")
 
 
+def test_a_scenario_shows_the_shares_that_it_changes_most():
+    """Not the first by name, and not the one that chance moves most beside its whole."""
+
+    def one(k, bus):
+        shares = {"cars": {"0": 0.5 + 0.002 * k, "1": 0.5 - 0.002 * k}, "trips": {"car": 0.9 - bus, "bus": 0.1 + bus}}
+        return pl.concat([run(**{t: v}).with_columns(value=pl.lit("share")) for t, v in shares.items()])
+
+    x = {"fares": np.linspace(-1, 1, 12)}
+    base = Grid.of({k: one(k % 3, 0.0) for k in range(13)})
+    free = Grid.of({k: one(k % 2, 0.05 + 0.001 * k) for k in range(13)})
+    out = lines({"base": ranges(base, x), beside("free"): ranges(changes(free, base), x)})
+    beside_it = out[out.index("free beside the base, same draws") :]
+    assert any(line.startswith("trips (share)") for line in beside_it)
+    assert not any(line.startswith("cars (share)") for line in beside_it)
+
+
 def test_the_printed_numbers_keep_a_small_bound_and_the_sign_of_most_runs():
     x = {"a": np.arange(12.0)}
     small = [

@@ -153,8 +153,15 @@ def test_a_study_is_printed_and_written_with_its_ranges(city, monkeypatch):
     # its project as it is has its range and what moves it most, and not a change of 0 that may be chance
     assert "project as it is  moved most by" in printed and "may be chance" not in printed
     range_ = f"{-100 * a:+.1f} to {100 * (0.9 - a):+.1f} pts"
-    assert row(printed, "walk") == [f"{100 * a:.1f}%", range_, "walk_limit", f"{100 * (b - a):+.1f} pts"]
-    assert row(printed, "tour_count") == [f"{n}", "-", "-", f"{-700 / n:.1f}%"]  # how many tours is only in its tables
+    change = [f"{100 * (b - a):+.1f} pts", "-40.0 to -1.0 pts"]
+    assert row(printed, "walk") == [f"{100 * a:.1f}%", range_, "walk_limit", *change]
+    assert row(printed, "tour_count") == [
+        f"{n}",
+        "-",
+        "-",
+        f"{-700 / n:.1f}%",
+        "-",
+    ]  # how many tours is only in its tables
     assert mark("less", f"{-700 / n:.1f}%") in marked  # red, as each draw has fewer
     words = " ".join(printed.split())
     assert "the range of how_sure is that of all 2 runs: how far the inputs can move a number, and not chance" in words

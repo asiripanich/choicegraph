@@ -181,9 +181,15 @@ def _summaries(f: Found) -> list[Table]:
 
 
 def _small(f: Found, change: bool, order: list[str]) -> list[Table]:
-    """The tables by one column of names in which something moves, those of `order` first and in that order."""
+    """The tables by one column of names in which something moves, those of `order` first and in that order. Of a scenario the
+    tables of shares come by how much it changes them."""
     small = [t for t in _summaries(f) if t.by_name and t.moved(change).height]
-    return sorted(small, key=lambda t: order.index(t.name) if t.name in order else len(order))
+
+    def place(t: Table) -> tuple[float, int]:
+        moved = float(t.rows["middle"].abs().sum() or 0) if change and t.value == "share" else 0.0
+        return -moved, order.index(t.name) if t.name in order else len(order)
+
+    return sorted(small, key=place)
 
 
 def _range_said(f: Found) -> str:
