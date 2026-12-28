@@ -319,7 +319,7 @@ $ choicegraph run . --scenario dearer_driving,free_transit --seeds 5 --memory 24
 
 Without `--memory` the budget is [the memory available](workers-memory-chunks.md#which-option-when) when the command starts. A tenth of the
 budget stays spare. Runs at once share the skims in memory. `--at-once N` sets the number yourself, and `--at-once 1` runs them in
-turn. A run given `--blocks` or `--workers` has the machine to itself. Four seeds of a 200-household city took 19 seconds at once on
+turn. Each run divides its households [for its share of the cores](workers-memory-chunks.md#what-a-run-picks). A run given `--blocks` or `--workers` has the machine to itself. Four seeds of a 200-household city took 19 seconds at once on
 4 cores, and 53 seconds in turn.
 
 Runs that go one after another each draw their [screen](https://cg.amarin.dev/stable/cli.html#run); of runs at the same time you see a line when each starts and
