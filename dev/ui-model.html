@@ -403,7 +403,7 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="build-a-model-in-the-app">
 <h1>Build a model in the app<a class="headerlink" href="#build-a-model-in-the-app" title="Link to this heading">¶</a></h1>
-<p><strong>Change when an option can be chosen, what a term reads, how the options are nested and what runs when, and add steps, without opening a file.</strong>
+<p><strong>Change the rules, formulas and nests of a model, every setting of a step and what runs when, and add steps, without opening a file.</strong>
 This page is about the models of <a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a>, whose first page shows how to read one, and change its numbers and terms.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-model.jpg"
@@ -432,6 +432,53 @@ changes no choice, so you see what your own number does.</p></li>
 <li><p><strong>Take out the nest</strong> leaves its options in the nest around it.</p></li>
 <li><p><strong>Add an option</strong>, on <strong>Alternatives</strong>: give it a name, and an option to <strong>start from</strong>. The new one then has the same coefficients, rules, attributes and
 nest, and you change what differs. <strong>Take out</strong> removes an option from all of them.</p></li>
+</ul>
+</section>
+<section id="settings-of-a-step">
+<h2>Settings of a step<a class="headerlink" href="#settings-of-a-step" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-step-settings.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/5f5b458aec3dc0a3a17f1d804cd8adbd35f0cdf4/videos/app-step-settings.mp4" aria-label="Video: Settings of a step, 0:48"></video>
+<figcaption><strong>Video, 0:48.</strong> Sample more zones, change how shadow prices are found, and give a step memory of its own, each with a control. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The Settings tab of workplace_location: 50 zones sampled for each worker, which was 30, with Undo beside it, and under it how the shadow prices are found" src="_images/ui-step-settings.png" /></p>
+<p><strong>Settings</strong>, the last tab of a model, has a row for each thing that the step can be told. A row says what the setting does and where its value comes from: the
+starter, this project, or the standard value that holds when nobody says another. A step that is not a model has them under <strong>Reads</strong> and <strong>Writes</strong>.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Under</p></th>
+<th class="head"><p>You set</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Which zones</strong></p></td>
+<td><p>whether each person chooses among all zones or a sample, its size, and how it is drawn (<a class="reference internal" href="models/spec.html#sampling-alternatives"><span class="std std-ref">sampling</span></a>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Shadow prices</strong></p></td>
+<td><p>whether everyone has to fit, the places in each zone, and how the prices are found (<a class="reference internal" href="models/shadow-pricing.html"><span class="std std-doc">shadow pricing</span></a>)</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Time windows</strong></p></td>
+<td><p>whose hours a tour or trip takes up, and what it knows of the one before</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Its own settings</strong></p></td>
+<td><p>what this kind of step takes, such as the person types that count as workers</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>The model</strong></p></td>
+<td><p>whether it has nests, what happens to a row with no option available, and whose reasons a run keeps</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>The step</strong></p></td>
+<td><p><a class="reference internal" href="workers-memory-chunks.html#blocks-for-one-step-blocks"><span class="std std-ref">blocks</span></a> and <a class="reference internal" href="workers-memory-chunks.html#chunks-chunk-mb"><span class="std std-ref">memory</span></a> of its own, and the sentence that says what it does</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><strong>A value in grey</strong> comes from the starter, or is the standard one. Type over it to set your own, and empty the box to have it back.</p></li>
+<li><p><strong>More settings</strong> opens those that one hardly ever changes. One that you change stays in view.</p></li>
+<li><p><strong>Set by the extension</strong> lists what the step's code needs as it is.</p></li>
+<li><p><strong>Add a setting</strong> is for one that has no row yet. A misspelt one, or one that the step does not take, shows under <strong>Does not fit</strong>.</p></li>
 </ul>
 </section>
 <section id="add-a-step">
@@ -571,6 +618,7 @@ the model would not load with is refused with the reason, and nothing is written
 <li><a class="reference internal" href="#">Build a model in the app</a><ul>
 <li><a class="reference internal" href="#formulas">Formulas</a></li>
 <li><a class="reference internal" href="#options-and-nests">Options and nests</a></li>
+<li><a class="reference internal" href="#settings-of-a-step">Settings of a step</a></li>
 <li><a class="reference internal" href="#add-a-step">Add a step</a></li>
 <li><a class="reference internal" href="#the-order-of-the-run">The order of the run</a></li>
 <li><a class="reference internal" href="#what-an-edit-writes">What an edit writes</a></li>

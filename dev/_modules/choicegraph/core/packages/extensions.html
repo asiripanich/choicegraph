@@ -892,6 +892,11 @@
     <span class="k">return</span> <span class="n">found</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">kinds</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""`&lt;extension&gt;.&lt;kind&gt;` of every model kind of every installed extension."""</span>
+    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ext</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">ext</span> <span class="ow">in</span> <span class="n">modules</span><span class="p">()</span> <span class="k">for</span> <span class="n">kind</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">_module</span><span class="p">(</span><span class="n">ext</span><span class="p">),</span> <span class="s2">"KINDS"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">find_step</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ExtensionStep</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The step named `&lt;extension&gt;.&lt;step&gt;` in an installed extension's STEPS, or None when the</span>
 <span class="sd">    extension (or its STEPS) has no such name: the name may be one of its models."""</span>

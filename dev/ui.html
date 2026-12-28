@@ -705,9 +705,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </figure>
 <p><img alt="school_location with its shadow pricing changed and its menu open; free_parking, moved before the step it needs, has a mark in the run order" src="_images/ui-steps.png" /></p>
 <ul class="simple">
-<li><p><strong>Settings</strong> are the step's <code class="docutils literal notranslate"><span class="pre">with:</span></code>, and <code class="docutils literal notranslate"><span class="pre">shadow_pricing</span></code> for a step that finds shadow prices. Change a value (written as YAML: <code class="docutils literal notranslate"><span class="pre">10</span></code>, <code class="docutils literal notranslate"><span class="pre">[1,</span> <span class="pre">2]</span></code>),
-empty it to take it out, or <strong>Add a setting</strong>. One that the extension fills in says <strong>standard value</strong>. A misspelt setting, or one the step does
-not take, shows under <strong>Does not fit</strong>.</p></li>
+<li><p><strong>Settings</strong> has a row for each thing the step can be told, with what it does and where its value comes from (<a class="reference internal" href="ui-model.html#settings-of-a-step"><span class="std std-ref">Settings of a step</span></a>).</p></li>
 <li><p><strong>Move a step</strong>: drag it to another place in its package, or use <strong>Move up</strong> and <strong>Move down</strong> in its <strong>⋯</strong> menu. The steps it cannot go beside
 fade. A step that then reads a column before it is written does not fit.</p></li>
 <li><p><strong>Move whole stages, or change a loop</strong>: press <strong>Arrange</strong> (<a class="reference internal" href="ui-model.html#the-order-of-the-run"><span class="std std-ref">The order of the run</span></a>). <strong>Add a step</strong> <a class="reference internal" href="ui-model.html#add-a-step"><span class="std std-ref">puts in one more</span></a>.</p></li>
@@ -783,31 +781,35 @@ settings back. A step that <code class="docutils literal notranslate"><span clas
 <td><p>the lines of the spec, and its column or its <code class="docutils literal notranslate"><span class="pre">mu</span></code> row in the CSV</p></td>
 <td><p>copies of both in your package folder</p></td>
 </tr>
-<tr class="row-even"><td><p>a setting</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">with:</span></code> in <code class="docutils literal notranslate"><span class="pre">models/&lt;step&gt;.yaml</span></code>, or in the step's entry in <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code></p></td>
+<tr class="row-even"><td><p>a setting of the model, such as its sample</p></td>
+<td><p>the lines of the spec</p></td>
+<td><p>a copy of the spec in your package folder</p></td>
+</tr>
+<tr class="row-odd"><td><p>a setting of the step</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">models/&lt;step&gt;.yaml</span></code>, or the step's entry in <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code></p></td>
 <td><p>the smallest change under <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml</p></td>
 </tr>
-<tr class="row-odd"><td><p>how shadow prices are found</p></td>
+<tr class="row-even"><td><p>how shadow prices are found</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml</p></td>
 </tr>
-<tr class="row-even"><td><p>the place of a step</p></td>
+<tr class="row-odd"><td><p>the place of a step</p></td>
 <td><p>the list in <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code>, inside its stage</p></td>
 <td><p>one line of <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml: <code class="docutils literal notranslate"><span class="pre">after:</span></code>, <code class="docutils literal notranslate"><span class="pre">first_in:</span></code>, or <code class="docutils literal notranslate"><span class="pre">null</span></code> to take it out</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ui-model.html#the-order-of-the-run"><span class="std std-ref">the order of the run</span></a>, its loops and their <a class="reference internal" href="ui-run.html#the-limits-of-a-loop"><span class="std std-ref">limits</span></a>, a flow</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ui-model.html#the-order-of-the-run"><span class="std std-ref">the order of the run</span></a>, its loops and their <a class="reference internal" href="ui-run.html#the-limits-of-a-loop"><span class="std std-ref">limits</span></a>, a flow</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">run:</span></code> in project.yaml</p></td>
 <td><p>a copy of <code class="docutils literal notranslate"><span class="pre">run:</span></code> in your project.yaml</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ui-project.html#constants"><span class="std std-ref">a constant</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ui-project.html#constants"><span class="std std-ref">a constant</span></a></p></td>
 <td><p>its line in constants.yaml</p></td>
 <td><p>a line in your constants.yaml</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ui-project.html"><span class="std std-doc">how it runs, or what a run keeps</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ui-project.html"><span class="std std-doc">how it runs, or what a run keeps</span></a></p></td>
 <td><p>its key in project.yaml</p></td>
 <td><p>its key in your project.yaml</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ui-project.html#this-machine"><span class="std std-ref">this machine</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ui-project.html#this-machine"><span class="std std-ref">this machine</span></a></p></td>
 <td><p>local.yaml, which Git leaves out</p></td>
 <td><p>the same</p></td>
 </tr>
