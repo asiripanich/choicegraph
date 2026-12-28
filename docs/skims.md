@@ -164,3 +164,9 @@ def roads(step):
 - Inside a [`loop:`](models/loops.md) of `run:` the loop sets how many versions are kept
   (`keep_versions:`), and `log.loops` records the largest skim change of each
   iteration.
+
+```{toctree}
+:hidden:
+
+two-zone
+```

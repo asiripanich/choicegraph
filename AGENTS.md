@@ -84,6 +84,7 @@ AR="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin/ar" uv sync -
 
 A new feature goes in `CHANGELOG.md` and in its guide, and a main one also gets a section in `docs/whats-new/<release>.md`: what it lets a user do, its video (`{clips} NAME`, from `docs/_videos.py`)
 and how to try it. The docs build stops when a video of that table is on none of these pages.
+A docs page shows at most 2,500 words outside code and folds (`tests/test_docs_length.py`): split it, and leave `(old-heading)=` where a section was, so that links to it still work.
 
 A release's description is `.github/release-notes/X.Y.Z.md`, in the layout of `TEMPLATE.md` there (`scripts/release_notes.py check`, held by `tests/test_release_notes.py`). The maintainer
 puts it on GitHub with `release-draft.yml` and presses Publish; never publish a release or start that workflow for them ([steps](docs/develop/workflow.md#making-a-release)).
