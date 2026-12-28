@@ -1,5 +1,5 @@
-"""Starting, watching and stopping what the app runs: `choicegraph run`, `choicegraph study` or `choicegraph calibrate`, each in a
-child process, as from a shell.
+"""Starting, watching and stopping what the app runs: `choicegraph run`, `choicegraph study`, `choicegraph calibrate` or a command
+that makes a batch of test runs (core.batch), each in a child process, as from a shell.
 
 The app runs exactly the commands the person could type (commands.py), and the page shows them, so a run started here is the same
 run, saved to the same `runs/NAME`, with the same lint check before it starts. The app keeps no record of its own: what it shows of a
@@ -7,7 +7,8 @@ run comes from the run's folder (run.json, progress.jsonl, run.log) and, until t
 
     progress.jsonl  one line per step start, beat (memory every few seconds) and end, from each process of the run
                     (`where` names the block or phase); summarised here to one row per step of the run order
-    run.json        the run's status: running, finished, failed, stopped (seeds.json, study.json: of several runs that are one)
+    run.json        the run's status: running, finished, failed, stopped (seeds.json, study.json, batch.json: of several runs
+                    that are one)
     calibration/passes.csv   how near each pass of a calibration came to its targets, written again after each pass
 
 One press of Start may ask for several commands (`Job`). They go one after the other, each once the one before it has ended, as
@@ -26,7 +27,7 @@ and deletes it when it finishes (core.saved.runs.prepare). A calibration that st
 
 When the app has no run of its own going, it follows one that is: a run an earlier app started, or a shell. The run's
 run.json holds its process, so the page can show it and stop it (core.saved.runs.going says whether it still goes). Of a run of
-several seeds it shows the seed that started last, of a study its first run, and Stop stops them all.
+several seeds it shows the seed that started last, of a batch the run that did, of a study its first run, and Stop stops them all.
 """
 
 from __future__ import annotations
@@ -59,6 +60,14 @@ if TYPE_CHECKING:
 STOP_WAIT = 20.0
 ASK_AGAIN = 3.0  # seconds before a run that goes on is interrupted again: Polars can lose an interrupt inside a query
 CALIBRATION = "calibration "  # `where` of the steps of `choicegraph calibrate`: "calibration pass 2"
+REFUSES = (
+    "run",
+    "calibrate",
+    "study",
+    "react",
+    "compare",
+    "find",
+)  # the commands that say why they did not run by their name
 TAIL = 120  # console lines shown
 TAIL_BYTES = 64_000
 
@@ -178,7 +187,8 @@ def _block(where: str) -> int:
 
 
 def _meta(folder: Path) -> dict:
-    """The run.json of a run's folder, or the seeds.json of a run of several seeds, or the study.json of a study."""
+    """The run.json of a run's folder, or the seeds.json of a run of several seeds, the study.json of a study, the batch.json of
+    a batch."""
     from ..core.saved import runs
 
     for marker in runs.MARKERS:
@@ -188,6 +198,16 @@ def _meta(folder: Path) -> dict:
             continue
         return meta if isinstance(meta, dict) else {}
     return {}
+
+
+def _made_of(folder: Path) -> dict | None:
+    """The study.json of a study, or the batch.json of a batch, which make the runs in their folder themselves; None for another
+    run."""
+    from ..core.saved import batches, study_runs
+
+    if study_runs.is_study(folder):
+        return study_runs.read(folder)
+    return batches.read(folder) if batches.is_batch(folder) else None
 
 
 def _seconds(meta: dict, going: bool) -> float | None:
@@ -211,7 +231,7 @@ def _reason(console: list[str]) -> str | None:
             ("no step ran, so ", "full traceback: ", "Traceback (most recent call last)", "kernels: ")
         )
 
-    refused = tuple(f"choicegraph {verb}: " for verb in ("run", "calibrate", "study"))
+    refused = tuple(f"choicegraph {verb}: " for verb in REFUSES)
     for starts in (refused, ("stopped: ", "FAILED: ", "FAILED in ")):
         at = max((k for k, line in enumerate(console) if line.startswith(starts)), default=None)
         if at is not None:
@@ -428,8 +448,8 @@ class Runner:
         for name in names:
             folder = runs.run_folder(self.root, name)
             metas = [_meta(folder), *seeds.run_metas(folder).values()]
-            if study_runs.is_study(folder):
-                begun = [n for n, run in study_runs.read(folder)["runs"].items() if run["status"] == "running"]
+            if (several := _made_of(folder)) is not None:
+                begun = [n for n, run in several["runs"].items() if run["status"] == "running"]
                 metas += [_meta(study_runs.run_folder(folder, n)) for n in begun]
             found += [meta["pid"] for meta in metas if runs.going(meta) and meta["pid"] != whole]
         return found
@@ -510,13 +530,13 @@ class Runner:
 
     def of(self, name: str) -> dict:
         """What `status` says, of any run by its name: base, or base/seed_1 for one of several seeds."""
-        from ..core.saved import runs, study_runs
+        from ..core.saved import runs
         from .results import saved_folder
 
         job = next((job for job in reversed(self.jobs) if name in job.command.makes), None)
         if job is not None:
             return self._told(job, name)
-        if not study_runs.is_study(runs.run_folder(self.root, name.partition("/")[0])):
+        if _made_of(runs.run_folder(self.root, name.partition("/")[0])) is None:
             saved_folder(self.root, name)
         return self._saved(name, self._going(name.partition("/")[0]) is not None)
 
@@ -539,9 +559,9 @@ class Runner:
 
     def _row(self, job: Job, name: str) -> dict:
         """One of the runs that were asked for, as a line of the page: {name, of: what of the form it is, state, seconds, stops: whether
-        it can be stopped alone, base: of a scenario, the run that it is read against}, and of several seeds or a study how many of its
-        runs are done, of how many. state: waiting, running, finished, failed, stopped, or left: it never began."""
-        from ..core.saved import runs, seeds, study_runs
+        it can be stopped alone, base: of a scenario, the run that it is read against}, and of several seeds, a study or a batch how
+        many of its runs are done, of how many. state: waiting, running, finished, failed, stopped, or left: it never began."""
+        from ..core.saved import runs, seeds
 
         folder = runs.run_folder(self.root, name)
         meta = _meta(folder)
@@ -561,7 +581,8 @@ class Runner:
             state = "failed" if not job.told_to_stop else "stopped" if alone else "left"
         done = whole = None
         if begun and "wanted" in meta:
-            done, whole = len(study_runs.finished(study_runs.read(folder))), len(meta["wanted"])
+            done = sum((meta.get("runs") or {}).get(n, {}).get("status") == "finished" for n in meta["wanted"])
+            whole = len(meta["wanted"])
         elif begun and "seeds" in meta:
             done, whole = len(seeds.finished(folder)), len(meta["seeds"])
         seconds = _seconds(meta, state == "running") if begun else None
@@ -641,9 +662,9 @@ class Runner:
 
         whole, _, seed = name.partition("/")
         folder = runs.run_folder(self.root, whole)
-        study = study_runs.is_study(folder)
+        study, several = study_runs.is_study(folder), _made_of(folder)
         if seed:
-            folder = study_runs.run_folder(folder, seed) if study else folder / seed
+            folder = study_runs.run_folder(folder, seed) if several is not None else folder / seed
         meta = _meta(folder)
         if seed:
             going = runs.going(meta)
@@ -651,6 +672,14 @@ class Runner:
         if study and not seed:  # its first run: the project as it is, which all the others start from
             folder = study_runs.run_folder(folder, study_runs.FIRST)
             shown = f"{name}/{study_runs.FIRST}"
+        elif (
+            several is not None and not seed
+        ):  # of a batch: the run that started last. One that another run stands for is not here
+            metas = {n: _meta(study_runs.run_folder(folder, n)) for n in several["runs"]}
+            failed = next((r["message"] for r in several["runs"].values() if r.get("message")), None)
+            message = message or failed
+            if last := max(metas, key=lambda n: str(metas[n].get("started") or ""), default=None):
+                folder, shown = study_runs.run_folder(folder, last), f"{name}/{last}"
         elif seeds.is_seeds(folder):  # the seed that started last; its run says what it does
             metas = seeds.run_metas(folder)
             message = next((m["message"] for m in metas.values() if m.get("message")), None)
@@ -670,6 +699,7 @@ class Runner:
             "message": message,
             "console": self._tail(folder / "run.log"),
             "progress": _failed_steps(progress, status),
+            "batch": _batch(several) if several is not None and not study else None,
             "calibration": {"name": None, "limit": None, "passes": passes_of(folder), "from": None}
             if calibrates
             else None,
@@ -694,8 +724,14 @@ def _blank(name: str, going: bool, status: str | None) -> dict:
         "console": [],
         "progress": summarise(Path("")),
         "calibration": None,
+        "batch": None,
         "put_back": False,
     }
+
+
+def _batch(meta: dict) -> dict:
+    """What a batch of test runs is for, so that the page can go to what it says: {kind, base}, by the name of its base run."""
+    return {"kind": meta.get("kind"), "base": (meta.get("base") or {}).get("name")}
 
 
 def _apart(console: list[str], scenario: str) -> list[str]:
