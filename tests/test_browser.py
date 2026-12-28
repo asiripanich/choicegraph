@@ -1055,13 +1055,15 @@ def test_what_each_change_of_a_scenario_did(app, page, city):
     go(page, app, "results?base=base&runs=pricing")
     page.get_by_role("button", name="What did what").click()
     page.get_by_role("heading", name="Which of the two changes did what?").wait_for()
-    sees(page, "That takes 4 runs. 2 of them are there, so 2 are still to be made")
+    sees(
+        page, "That takes 4 runs. 3 of them are there, so one is still to be made"
+    )  # short_walks is one of its changes alone
     page.get_by_role("button", name="Find out").click()
     page.get_by_role("heading", name="Making the runs that tell the two changes apart").wait_for()
     steps = page.locator(".wf li")
     steps.first.wait_for(timeout=60 * SECONDS)
 
-    page.get_by_label("Count").select_option(label="Walk")
+    page.get_by_label("The result to show").select_option(label="Walk")
     page.locator(".cparts p", has_text="Walk: ").wait_for()
     walk = [
         dashboard_city.tours(city / "runs" / name).filter(pl.col("mode") == "walk").height

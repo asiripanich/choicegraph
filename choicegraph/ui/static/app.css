@@ -1109,6 +1109,7 @@ details.summary summary { cursor: pointer; }
 .cparts { display: grid; gap: 12px; }
 .cparts > p { margin: 0; max-width: 860px; }
 .cparts .cpanel-head { flex-wrap: wrap; }
+.cparts .cpanel-head > .cask-one { flex: 0 1 auto; }
 .cparts .cask-one select { max-width: 260px; }
 .cparts-more > summary, .cnames > summary { cursor: pointer; font-size: var(--t-body); font-weight: 500; }
 .cparts-more .ctable { max-width: 620px; margin: 8px 0; }
@@ -1141,6 +1142,6 @@ details.summary summary { cursor: pointer; }
   .wf .wf-box { grid-area: 2 / 1 / auto / span 2; height: 14px; border-bottom: 0; background: linear-gradient(var(--edge), var(--edge)) bottom / 100% 1px no-repeat; }
   .wf .wf-box i { top: 0; bottom: 0; right: auto; left: calc(var(--a) * 100%); width: max(2px, calc(var(--h) * 100%)); height: auto; border-radius: 3px; }
   .wf li:not(:last-child) .wf-box::after { display: none; }
-  .cparts .cpanel-head > div { flex-basis: 100%; }
+  .cparts .cpanel-head > div:first-child { flex-basis: 100%; }
   .cnames li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }

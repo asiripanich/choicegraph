@@ -156,6 +156,9 @@ also takes the path of a scenario file kept elsewhere, which ends in `.yaml`.
    different households or seeds. `--models` adds what every model chose, and `choicegraph compare A,B,C` puts several scenarios side by side.
 4. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add
    `--segment low_income`: no run is made again (`reference/segments.md`).
+5. Which of its changes did it? When a scenario changes several things at once, `choicegraph compare NAME --parts` makes the few runs that tell them apart (8 in all
+   for three changes) and gives each its share. **Say that a share is an average over the orders in which the changes could come, not the only right split.** `parts:` in the
+   scenario's file names the changes and puts some together: `parts: {free transit: "*_FAR"}`.
 
 A scenario's loop and shadow prices start from those of `runs/base` when that run matches, and the run says so;
 `--base RUN` names another base run, which `compare` then uses too, and `--cold` starts afresh.

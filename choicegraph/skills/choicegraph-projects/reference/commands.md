@@ -9,13 +9,13 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 ```text
 usage: choicegraph [-h] [--version]
                    {graph,ui,lint,estimate,config,list,compare,compare
-                   activitysim,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
+                   activitysim,calibrate,new,copy,import,trace,status,compile,run,study,react,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,ui,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
+  {graph,ui,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,import,trace,status,compile,run,study,react,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     ui                  open the project in a local browser app: the run order, each model's
                         utilities and coefficients
@@ -44,6 +44,8 @@ positional arguments:
     run                 run the project in its run order
     study               run the project many times with uncertain numbers drawn, and say how far
                         its results can move and why
+    react               make small changes, such as dearer driving, and show how strongly results
+                        react, beside real life
     explain             why choosers chose what they chose, from a saved run
     coefficients        print a spec's coefficients: by key and alternative for p.name[..., alt]
     spec                show how a model spec reads: spec show SPEC prints its terms and
@@ -195,25 +197,37 @@ options:
 ### choicegraph compare
 
 ```text
-usage: choicegraph compare [-h] [--base RUN] [--segment NAME] [--models] [--anyway]
+usage: choicegraph compare [-h] [--base RUN] [--segment NAME] [--models] [--anyway] [--parts]
+                           [--again] [--at-once N] [--memory GB|PERCENT] [--cores N]
                            run[,run...] [project]
 
 positional arguments:
-  run[,run...]    the scenario's run: its folder or its name, such as dearer_driving; several are
-                  printed in one table, a column each
-  project         the project folder (default: the one this folder is in)
+  run[,run...]         the scenario's run: its folder or its name, such as dearer_driving; several
+                       are printed in one table, a column each
+  project              the project folder (default: the one this folder is in)
 
 options:
-  -h, --help      show this help message and exit
-  --base RUN      the run to compare it with (default: the one that run --base gave, else the run
-                  of its flow without a scenario, base)
-  --segment NAME  compare a part of the population: a segment of the project's segments.yaml, such
-                  as low_income; the tables have every model's choices too, and go to
-                  runs/NAME/compare/SEGMENT
-  --models        of one run, what every model chose too, as for several: the shares of its
-                  alternatives, or of its bins of distance and time
-  --anyway        compare runs of different households or seeds too; much of the change is then
-                  the sample or the random draws
+  -h, --help           show this help message and exit
+  --base RUN           the run to compare it with (default: the one that run --base gave, else the
+                       run of its flow without a scenario, base)
+  --segment NAME       compare a part of the population: a segment of the project's segments.yaml,
+                       such as low_income; the tables have every model's choices too, and go to
+                       runs/NAME/compare/SEGMENT
+  --models             of one run, what every model chose too, as for several: the shares of its
+                       alternatives, or of its bins of distance and time
+  --anyway             compare runs of different households or seeds too; much of the change is
+                       then the sample or the random draws
+  --parts              of one scenario that changes several things: how much of its change each of
+                       them did. This runs the scenario with some of its changes and without the
+                       others, as often as it takes to tell them apart (4 runs of 2 changes, 8 of
+                       3, 2 more for each one after that; the scenario and its base run are two of
+                       them), and keeps the runs in runs/NAME-parts for the next time. `parts:` in
+                       the scenario's file names the changes, and puts together those that belong
+                       together
+  --again              with --parts, make its runs again, also those that are there
+  --at-once N          with --parts, how many runs go at the same time
+  --memory GB|PERCENT  with --parts, the memory that its runs may use together
+  --cores N            with --parts, the processor cores that its runs may use together
 ```
 
 ### choicegraph compare activitysim
@@ -562,6 +576,42 @@ options:
                         macOS too. --workers above N is cut to N, and each of W workers gets N//W
                         threads. The command starts itself again once with the pools sized, a
                         second or two. Default: cores: in local.yaml, else every core
+```
+
+### choicegraph react
+
+```text
+usage: choicegraph react [-h] [--test NAME] [--base RUN] [--flow FLOW] [--segment NAME] [--plan]
+                         [--again] [--at-once N] [--memory GB|PERCENT] [--cores N]
+                         [project]
+
+Run each test of reactions.yaml beside a finished run, with its random draws: driving 10% dearer,
+fares 10% higher. Prints how strongly each result reacts (its elasticity), how far chance alone
+could move that, and the range known from real life that the test names. The runs are kept in
+runs/BASE-reactions/ and made once.
+
+positional arguments:
+  project              the project folder (default: the project this folder is in)
+
+options:
+  -h, --help           show this help message and exit
+  --test NAME          only this test of reactions.yaml (repeatable)
+  --base RUN           the finished run to make the changes beside (default: base)
+  --flow FLOW          the flow of run: whose base run it is, by name (default: the first in
+                       project.yaml)
+  --segment NAME       how strongly a part of the population reacts, from segments.yaml
+  --plan               say which tests have their run already; run nothing
+  --again              make every run again, also those that are there
+  --at-once N          how many runs go at the same time. Default: as many as the memory
+                       (--memory) and the cores allow
+  --memory GB|PERCENT  the memory all the runs may use together, as for choicegraph run. Default:
+                       local.yaml's memory:, else the memory available
+  --cores N            the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
+                       Polars) and every process (--workers, blocks at once, the shared phase,
+                       kernel compiling) is held to N; --cores 1 is one process on one thread, on
+                       macOS too. --workers above N is cut to N, and each of W workers gets N//W
+                       threads. The command starts itself again once with the pools sized, a
+                       second or two. Default: cores: in local.yaml, else every core
 ```
 
 ### choicegraph explain

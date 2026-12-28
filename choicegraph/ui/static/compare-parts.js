@@ -149,10 +149,10 @@ function Card({ view, parts, base, asks, go }) {
   const list = (its) => its.map((r) => html`<option value=${value(panel, r.id)}>${rowName(panel, r.row)}</option>`);
   return html`<article class="ccard cparts" aria-label="What did what">
     <div class="cpanel-head"><div><h2>${headline(each, all)}</h2><p class="mut">${together({ panel, row, n })}</p></div>
-      <label class="cask-one"><span class="unseen">Count</span><select value=${now} onChange=${(e) => choose(e.target.value)}>
+      <div class="cask-one"><select aria-label="The result to show" value=${now} onChange=${(e) => choose(e.target.value)}>
         ${isOne(panel) ? null : html`${nests.length ? html`<optgroup label=${`${panel.name}: together`}>${list(nests)}</optgroup>` : null}<optgroup label=${nests.length ? `${panel.name}: one by one` : panel.name}>${list(rows.filter((r) => !r.nest))}</optgroup>`}
         ${heads.length ? html`<optgroup label="Totals">${heads.map((p) => html`<option value=${value(p, "")}>${p.said}</option>`)}</optgroup>` : null}
-        ${others.length ? html`<optgroup label="Another decision or summary">${others.filter((p) => p !== panel).map((p) => html`<option value=${value(p, "")}>${p.name}</option>`)}</optgroup>` : null}</select></label></div>
+        ${others.length ? html`<optgroup label="Another decision or summary">${others.filter((p) => p !== panel).map((p) => html`<option value=${value(p, "")}>${p.name}</option>`)}</optgroup>` : null}</select></div></div>
     <${Steps} was=${row.values[""]} steps=${steps} all=${all} panel=${panel} base=${base} n=${n} />
     <p class="mut">${eachOther({ panel, row, n })}${steps.length > n ? " The step Together is what three or more of them do only when they are all there, which no change has for itself." : ""}</p>
     <${Alone} parts=${each} c=${c} panel=${panel} n=${n} />

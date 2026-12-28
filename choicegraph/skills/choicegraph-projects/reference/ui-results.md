@@ -10,6 +10,7 @@ This page shows how to read these two tabs of [the browser app](ui.md).
 | what a run gave | [Results](#results) |
 | what a scenario changes, and for whom | [What they chose](#compare) |
 | where it changes something | [On a map](ui-map.md) |
+| which of a scenario's changes did what | [What did what](https://cg.amarin.dev/stable/what-did-what.html) |
 | which roads are full | [Roads and transit](ui-roads.md) |
 | why few people take the bus | [What people could choose](#what-people-could-choose) |
 | how long each step took, and what an edit makes out of date | [How it ran](#how-it-ran) |

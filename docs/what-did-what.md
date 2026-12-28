@@ -8,20 +8,17 @@ Free transit takes away 18,101 car trips here, more than half of the 32,417 that
 
 ## Ask for it
 
-::::{tab-set}
-:::{tab-item} In the browser app
+In the browser app:
+
 1. Open **Results** and tick the scenario beside its base.
 2. Press **What did what**, then **Find out**. The page says how many runs that takes, and shows how far they are.
 3. Pick what to count at the right: a mode, a total, or any other result. A click on a decision in the list does it too.
-:::
-:::{tab-item} In a terminal
+
+In a terminal, one command makes the runs that are missing, and prints every summary with a column for each change:
+
 ```console
 $ choicegraph compare free_and_fast --parts
 ```
-
-It makes the runs that are missing, and prints every summary with a column for each change.
-:::
-::::
 
 A project of the MTC starter with 50,000 households prints:
 

@@ -235,6 +235,8 @@ The other models and summaries follow, and every alternative is in `runs/<scenar
 any of the runs skipped are left out of all of them. A run that can't stand beside the base is named with the reason, and the
 command then ends with 1.
 
+When one scenario changes several things, `--parts` says [how much each of them did](https://cg.amarin.dev/stable/what-did-what.html).
+
 `--segment low_income` compares the runs for a [part of the population](segments.md). The
 [Results screen](ui-results.md#compare) of the browser app draws the same numbers.
 
