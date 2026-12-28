@@ -35,10 +35,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, browser: chrome }   # Chrome and Edge are on GitHub's machines already
-          - { os: ubuntu-latest, browser: firefox, install: --with-deps firefox }
-          - { os: ubuntu-latest, browser: webkit, install: --with-deps webkit }   # Safari's engine, before a change reaches a Mac or a phone
-          - { os: windows-latest, browser: msedge }
+          - { os: ubuntu-latest, browser: chrome, at_once: 3 }   # Chrome and Edge are on GitHub's machines already
+          - { os: ubuntu-latest, browser: firefox, at_once: 3, install: --with-deps firefox }
+          - { os: ubuntu-latest, browser: webkit, at_once: 3, install: --with-deps webkit }   # Safari's engine, before a change reaches a Mac or a phone
+          - { os: windows-latest, browser: msedge, at_once: 2 }   # with three, its slower machine kept a page waiting for over 10 s
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -56,9 +56,9 @@ jobs:
         if: matrix.install
         run: uv run --group browser playwright install ${{ matrix.install }}
 
-      # Three tests at a time, on machines with four cores: each test has a browser and a server of its own. The app inside a tab
-      # comes first, as its tests are the longest and the others then fill the machine beside them.
+      # Several tests at a time (at_once), on machines with four cores: each test has a window and a server of its own. The app
+      # inside a tab comes first, as its tests are the longest and the others then fill the machine beside them.
       - name: Click through the app, and run it inside a tab with no server
-        run: uv run --group browser pytest -q -n 3 --browser ${{ matrix.browser }} tests/test_browser_tab.py tests/test_browser.py
+        run: uv run --group browser pytest -q -n ${{ matrix.at_once }} --browser ${{ matrix.browser }} tests/test_browser_tab.py tests/test_browser.py
         env:  # a test that hangs is named, as in tests.yml
           PYTEST_ADDOPTS: -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true
