@@ -292,7 +292,7 @@ function Curve({ it, end }) {
     ${going.map((x) => html`<line class="going" x1=${X(x)} x2=${X(x)} y1=${TOP} y2=${HIGH - FOOT} />`)}
     <line class="goal" x1=${LEFT} x2=${width - RIGHT} y1=${Y(it.goal)} y2=${Y(it.goal)} /><text class="goal" x=${crowded ? LEFT + 5 : goalRight} y=${Y(it.goal) - 7} text-anchor=${crowded ? "start" : "end"}>the goal</text>
     <polyline class="line" points=${points.map((p) => `${X(p.x)},${Y(p.y)}`).join(" ")} />
-    ${points.map((p) => html`<g class=${`pt${p.own ? " own" : ""}${isBest(p) ? " best" : ""}`}>${p.low === null || p.own ? null : html`<line x1=${X(p.x)} x2=${X(p.x)} y1=${Y(p.low)} y2=${Y(p.high)} />`}
+    ${[...points].sort((a, b) => Boolean(isBest(a)) - Boolean(isBest(b))).map((p) => html`<g class=${`pt${p.own ? " own" : ""}${isBest(p) ? " best" : ""}`}>${p.low === null || p.own ? null : html`<line x1=${X(p.x)} x2=${X(p.x)} y1=${Y(p.low)} y2=${Y(p.high)} />`}
       <circle cx=${X(p.x)} cy=${Y(p.y)} r=${isBest(p) ? 10 : p.own ? 6 : 9} />${p.own ? html`<text x=${X(p.x) + 10} y=${Y(p.y) - 8}>now</text>` : html`<text class="n" x=${X(p.x)} y=${Y(p.y) + 4} text-anchor="middle">${number(p)}</text>`}</g>`)}
   </svg>` : null}</div>`;
 }
