@@ -8,7 +8,7 @@ import { Uncertain } from "./compare-spread.js";
 import { VIEWS } from "./compare-state.js";
 import { Table } from "./runs.js";
 
-export function Decisions({ panels, columns, rank, order, current, open, faded }) {
+export function Decisions({ panels, columns, rank, order, current, open, faded, summary }) {
   const zones = panels.filter((p) => p.by_zone);
   const plain = panels.filter((p) => !p.by_zone);
   const place = new Map(plain.map((p, i) => [p, i + 1]));
@@ -42,11 +42,12 @@ export function Decisions({ panels, columns, rank, order, current, open, faded }
     <p class="mut csmall">${says}</p>
     ${stages.map((s) => html`<div class="stage">${s.title}</div>${s.items.map(item)}`)}
     ${zones.length ? html`<details class="czones" open=${zones.some((p) => p.name === current)}><summary class="stage">Tables by zone (${zones.length})</summary>${zones.map(item)}</details>` : null}
+    ${summary ? html`<button class="link sm cnew" onClick=${() => summary("")}>+ New summary</button>` : null}
   </nav>`;
 }
 
 // ---------------------------------------------------------------------- the numbers
-export function Numbers({ view, ask, columns, rank, base, state, go, open, charts, runs, clear }) {
+export function Numbers({ view, ask, columns, rank, base, state, go, open, charts, runs, clear, summary }) {
   const alone = !columns.length;
   const top = view.levels.find((l) => !l.parent);
   const nobody = view.levels.length > 0 && view.levels.every((l) => l.kept === 0) || top && top.kept === 0;
@@ -58,11 +59,11 @@ export function Numbers({ view, ask, columns, rank, base, state, go, open, chart
   const plain = view.panels.filter((p) => !p.by_zone);
   const zones = view.panels.filter((p) => p.by_zone);
   const panels = one ? [one] : state.order === "moved" ? byChange(plain, rank) : plain;
-  const panel = (p) => html`<${Panel} key=${p.name + (one ? "|open" : "")} panel=${p} columns=${columns} base=${base} view=${shows} open=${!!one} onOpen=${() => open(p.name)} ask=${ask} row=${state.row} onRow=${(row) => go({ row })} />`;
+  const panel = (p) => html`<${Panel} key=${p.name + (one ? "|open" : "")} panel=${p} columns=${columns} base=${base} view=${shows} open=${!!one} onOpen=${() => open(p.name)} ask=${ask} row=${state.row} onRow=${(row) => go({ row })} summary=${summary} />`;
   const left = Object.entries(view.left_out);
   return html`${alone && (runs.filter((r) => !r.study).length < 2 || refused) ? html`<section class="ccard cstate"><${Alone} base=${base} runs=${runs} refused=${refused} /></section>` : null}
     <${Uncertain} studies=${view.studies} columns=${columns} />
-    <${Heads} heads=${view.heads} columns=${columns} base=${base} levels=${view.levels} />
+    <${Heads} heads=${view.heads} columns=${columns} base=${base} levels=${view.levels} summary=${summary} />
     <div ref=${charts}></div>
     <div class="cbarrow">
       <div class="cviews" role="group" aria-label="What the charts show">${Object.entries(VIEWS).filter(([k]) => !alone || k !== "change").map(([k, name]) => html`<button aria-pressed=${shows === k} onClick=${() => go({ view: k })}>${name}</button>`)}</div>

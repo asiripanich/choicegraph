@@ -15,6 +15,10 @@ can change between releases, and no compatibility shims are kept.
 - **The order of the run is arranged in the browser app.** Its stages are one list, moved by arrows or dragged, and a loop is a box around those it repeats: a stage goes in
   or out over its edge. Loops and flows are added and taken out there too. All of it is written to `run:` in project.yaml, each comment staying with its line
   ([The order of the run](docs/ui-model.md#the-order-of-the-run)).
+- **Every setting of a step has a control in the browser app**, with a sentence on what it does and where its value comes from: how many zones are sampled, how shadow prices
+  are found, time windows, blocks and memory of its own, and what each kind of step takes. They were boxes of YAML for `with:` and `shadow_pricing:` alone. The bar of changes
+  lists `blocks:`, `chunk_mb:` and the other keys of `steps:` too ([Settings of a step](docs/ui-model.md#settings-of-a-step)).
+- **`choicegraph schema` says in plain words what each key of a step and a model does**, for the editor that reads it.
 - **A step can be added in the browser app**: one that the starter has ready, one of another starter, whose files are copied into the project, or a new one. A new one is a yes or
   no, one of a list, one of the zones, shares from a table, or a Python function, and starts with a file that runs. The app says what of a ready one would not fit before it is
   added, and Undo takes the files that it made away again ([Add a step](docs/ui-model.md#add-a-step)).
@@ -97,6 +101,13 @@ can change between releases, and no compatibility shims are kept.
   The numbers that stay are listed too, those that an import from ActivitySim holds (`constrain` T) among them, and **Fit it** lets one go
   ([Estimate in the app](docs/ui-estimate.md)).
 - **`choicegraph estimate` writes `shares.csv`**, the share of each option in the survey, in the model as it was and in the model as fitted ([its files](docs/estimation.md)).
+- **A summary is made in the browser app.** **+ New summary** on the Results tab asks which rows to count and what to show of them, shows the table while you choose, and writes a
+  line of `models/summaries.yaml`. **Change** on a summary's table changes it or takes it away
+  ([Your own summaries and groups](docs/ui-summaries.md)).
+- **Runs that are already made have a new or a changed summary at once**, in the browser app and in `choicegraph compare`: it is counted from the tables that the run kept,
+  and nothing runs again.
+- **A saved segment can be changed, renamed and taken out in the browser app**, and the comments of `segments.yaml` stay.
+- A summary's `description:` is shown on its table on the Results tab.
 - **The browser app shows any ActivitySim region as it shows the Bay Area**, as the next five lines say. No model chooses otherwise.
 - **A project says how each mode is drawn**: `looks:` in its `words.yaml` has `walk`, `bike`, `car`, `taxi` or `transit` for a mode
   ([What a project can tell the page](docs/ui-results.md#what-a-project-can-tell-the-page)). A mode without words goes by the nest that it is in, and the transit modes of
