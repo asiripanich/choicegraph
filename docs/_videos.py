@@ -374,6 +374,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "app-household",
+        "What a household does together",
+        "0:41",
+        "ui-model",
+        "Add what a worker and two children gain by staying home together, which the model had no number for.",
+        section="#what-a-household-does-together",
+        commit="689be08c40bc34a0df24664d32622df0f268f6de",
+        group="videos-app",
+    ),
+    Video(
         "app-step-settings",
         "Settings of a step",
         "0:48",
@@ -429,6 +439,15 @@ VIDEOS = (
         "ui-scenarios",
         "See what every scenario changes in one sheet, type in a cell, and make a new scenario and run it.",
         commit="eb947de97c66bcfa4c4b1ddd3b5a6ee67e6f4b64",
+        group="videos-app",
+    ),
+    Video(
+        "how-sure-is-your-forecast",
+        "How sure is your forecast?",
+        "0:54",
+        "ui-studies",
+        "Type how far off a number may be, run the model many times, and see how far each result can move.",
+        commit="d82e77b98e4021977c15be7954390d469cd32b38",
         group="videos-app",
     ),
     Video(
