@@ -185,6 +185,25 @@ def test_lint_names_the_line_of_project_yaml(tmp_path, parent, rows, says):
     assert problem.startswith(f"{child / 'project.yaml'}:{line}: ")
 
 
+def test_lint_checks_a_model_and_a_logsum_with_the_changed_rows(tmp_path):
+    city = copy_with_destination(tmp_path / "city")
+    child = child_of(city, tmp_path / "child", {"tour_mode": {"mu[pt]": 1.4}})
+    (problem,) = describe(child).problems
+    assert "tour_mode: nest pt's scale p.mu[pt] must be in (0, 1], got 1.4" in problem
+    package = city / "packages/travel/package.yaml"  # and with tour_mode read for its logsum alone
+    package.write_text(package.read_text().replace("  - model: models/tour_mode.yaml\n", ""))
+    (problem,) = describe(child).problems
+    assert "tour_destination: logsums: tour_mode: " in problem and "must be in (0, 1], got 1.4" in problem
+
+
+def test_lint_names_the_projects_csv_for_a_row_that_no_term_reads(tmp_path, parent):
+    with (parent / "packages/travel" / TOUR_MODE).open("a") as f:
+        f.write("b_old,,1,,,,,,,,\n")
+    (parent / "project.yaml").open("a").write("coefficients: {tour_mode: {b_cost: -0.7}}\n")
+    (note,) = [n for n in describe(parent).notes if "no term reads" in n]
+    assert note == "packages/travel/models/tour_mode.csv: no term reads b_old"
+
+
 def test_a_row_with_a_key_of_no_row_is_noted_by_lint_and_by_the_run(tmp_path, parent, capsys):
     rows = "name,index,value\nasc,lwo/bus,0.4\nasc,low|high/walk,0.3\nb_cost,,-0.7\n"  # high/walk is new, and read
     child = child_of(parent, tmp_path / "child", {"tour_mode": rows})
