@@ -4,6 +4,8 @@
 //     <${ZoneMap} zones frame frameKey pad shade shadeKey scene clock onZone zoneSays says>what lies over its top left<//>
 //     <${MiniMap} zones shade frame ring width height />
 //
+// Under them all lie the streets of OpenStreetMap, once somebody turns them on: streets.js, by the `globe` of the zones.
+//
 // A zone with a shape is an area. One without is a circle in its colour, or only a dot while it has none.
 //
 // Two canvases lie on each other: the ground (the zones and the names of places) is drawn when the view or a colour changes, the
@@ -19,7 +21,8 @@
 //     home    {at}                       the round marker with a house
 //     person  {at, n, colour, says, go}  a numbered disc, on the way of its own path (the one with its number, or its colour) while it is on it
 //     label   {at, text, more, main, must, edge, gap, says, go}      left out where there is no room, unless it must be there
-import { html, useLayoutEffect, useRef } from "./vendor/preact-htm.js";
+import { drawStreets, fetchTiles, CREDIT, useStreets } from "./streets.js";
+import { html, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 
 // the classes of a chance, from none to the most
 export const VIOLET = ["#ffffff", "#e6dcfd", "#c4aef8", "#9a6cf0", "#5b21c9"];
@@ -27,6 +30,7 @@ export const VIOLET = ["#ffffff", "#e6dcfd", "#c4aef8", "#9a6cf0", "#5b21c9"];
 // the colours of :root in app.css, which a canvas cannot read by their names, and those of the ground
 const INK = "#17171c", QUIET = "#5d5f6b", EDGE = "#cfd0d9", EDGE_STRONG = "#8d8f9d", WHITE = "#ffffff";
 const AWAY = "#eef0f3", LAND = "#fcfcfd", BORDER = "#dcdde5";  // with shapes: what is no zone, a zone, and the line between two
+const BORDER_ON_STREETS = "rgba(93, 95, 107, .45)";
 const PLAIN = "#f9f9fb", SPOT = "#d3d4dd", RIM = "#cfd0d9";  // without: the ground, a zone that has no colour, and the line round a white one
 const NAME = "#686a77", NAME_ON_SHADE = "#33343f";
 const SANS = 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -251,6 +255,15 @@ function drawAreas(c, g, v, r, seen, small) {
     c.strokeStyle = !fill || fill === WHITE ? BORDER : "rgba(255,255,255,.8)";
     c.stroke(g.areas[i].borders);
   }
+  flat(c, r);
+}
+
+// the lines between the zones once more, over streets that hide the pale ones
+function drawBorders(c, g, v, r) {
+  inUnits(c, v, r);
+  c.lineWidth = Math.max(1, r) / (v.k * r);
+  c.strokeStyle = BORDER_ON_STREETS;
+  for (const i of inSight(g, v)) if (isArea(g, i)) c.stroke(g.areas[i].borders);
   flat(c, r);
 }
 
@@ -867,6 +880,7 @@ function start(box) {
   let flight = null, free = false;  // free: somebody moved the map by hand
   let planned = null, last = null, written = "", kept = null, hits = null;
   let pointer = null, shown = "", dragged = false, unclock = null;
+  let asking = 0;  // the timer that asks for streets once the map rests
 
   // ---------------- drawing
   function ask(ground) {
@@ -896,7 +910,7 @@ function start(box) {
     if (whole || words !== written) {
       const c = ground.getContext("2d", { alpha: false });
       drawZones(c, g, v, r, props.shade);
-      drawNames(c, planned.names, !!props.shade);
+      if (!streets()) drawNames(c, planned.names, !!props.shade);  // the streets have names of their own
       drawScale();
       [whole, written] = [false, words];
     }
@@ -905,10 +919,26 @@ function start(box) {
     if (flight) ask(true);
   }
 
+  // whether there are streets on the map now
+  function streets() {
+    clearTimeout(asking);
+    if (!props.streets || !props.zones.globe) return false;
+    const c = ground.getContext("2d", { alpha: false }), { some, missing } = drawStreets(c, v, r, props.zones.globe);
+    if (missing.length) asking = setTimeout(() => fetchTiles(missing, came), 120);
+    if (some && !props.shade) drawBorders(c, g, v, r);
+    return some;
+  }
+
+  function came(there) {
+    if (!g) return;  // the map is gone
+    props.onStreets(there);
+    if (there) ask(true);
+  }
+
   // the boxes over the map, where no label goes
   function covered() {
     const own = box.getBoundingClientRect(), out = scale.hidden ? [] : [[v.w - 136, v.h - 34, v.w, v.h]];
-    for (const el of box.querySelectorAll(".zm-over > *, .zm-zoom, .zm-credit")) {
+    for (const el of box.querySelectorAll(".zm-over > *, .zm-side > *, .zm-credit")) {
       const b = el.getBoundingClientRect();
       if (b.width) out.push([b.left - own.left - 4, b.top - own.top - 4, b.right - own.left + 4, b.bottom - own.top + 4].map(Math.round));
     }
@@ -1119,13 +1149,14 @@ function start(box) {
       if (unclock) unclock();
       unclock = props.clock ? props.clock.on(() => ask(false)) : null;
     }
-    ask(was.zones !== props.zones || was.shadeKey !== props.shadeKey || !was.shade !== !props.shade);
+    ask(was.zones !== props.zones || was.streets !== props.streets || was.shadeKey !== props.shadeKey || !was.shade !== !props.shade);
   }
 
   function stop() {
     gone.abort();
     watch.disconnect();
     cancelAnimationFrame(due);
+    clearTimeout(asking);
     if (unclock) unclock();
     [g, due] = [null, 1];  // nothing is drawn any more
   }
@@ -1144,22 +1175,30 @@ function keyOf(i) {
 const icon = (d) => html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d=${d} /></svg>`;
 
 export function ZoneMap(props) {
-  const box = useRef(null), map = useRef(null), { credit, unit, why } = props.zones;
-  const foot = [credit, why && why[0].toUpperCase() + why.slice(1)].filter(Boolean);  // whose shapes they are, and which are missing
+  const box = useRef(null), map = useRef(null), { credit, unit, why, globe, unplaced } = props.zones;
+  const [streets, turn] = useStreets(), [lost, setLost] = useState(false);  // lost: the last picture of the streets did not come
+  const noStreets = !streets ? "" : !globe ? `no streets: ${unplaced || "the zones do not say where on the earth they are"}` :
+    lost ? "no streets: OpenStreetMap does not answer. Is there a connection to the internet?" : "";
+  // whose shapes they are, which are missing, and whose streets
+  const foot = [credit, ...[why, noStreets].map((line) => line && line[0].toUpperCase() + line.slice(1))].filter(Boolean);
+  if (streets && globe) foot.unshift(html`Streets: <a href=${CREDIT.href} target="_blank" rel="noreferrer">${CREDIT.text}</a>`);
   useLayoutEffect(() => {
     map.current = start(box.current);
     return () => map.current.stop();
   }, []);
-  useLayoutEffect(() => { map.current.show(props); });
+  useLayoutEffect(() => { map.current.show({ ...props, streets, onStreets: (came) => setLost(!came) }); });
   const button = (name, d, act) => html`<button type="button" aria-label=${name} title=${name} onClick=${act}>${icon(d)}</button>`;
   return html`<div class="zm" ref=${box}>
     <canvas class="zm-ground" aria-hidden="true"></canvas>
     <canvas class="zm-items" tabindex="0" role="application" aria-roledescription="map" aria-label=${props.says}></canvas>
     <div class="zm-over">${props.children}</div>
+    <div class="zm-side">
     <div class="zm-zoom" role="group" aria-label="Zoom">
       ${button("Zoom in", "M8 3v10M3 8h10", () => map.current.zoom(1.5))}
       ${button("Zoom out", "M3 8h10", () => map.current.zoom(1 / 1.5))}
       ${button("Show it all", "M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3", () => map.current.all())}
+    </div>
+    <button type="button" class="zm-streets" aria-pressed=${streets} title="Streets under the zones, from openstreetmap.org" onClick=${turn}>Streets</button>
     </div>
     <div class="zm-foot">
       ${foot.length ? html`<div class="zm-credit">${foot.map((line) => html`<div>${line}</div>`)}</div>` : null}

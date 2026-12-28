@@ -22,14 +22,13 @@ from ...errors import ChoicegraphError, DataError
 from ..settings import zone_files
 from ..settings.zone_files import System, ZoneFile
 from ..settings.zone_map import KEY, ZoneMap, lacks, unnamed
-from .places import A_DEGREE, METRES, Places
+from .places import A_DEGREE, METRES, Globe, Places
 
 # How far a line may move: the width of the region over WIDE, half a pixel when all of it is in a large window, and near a small
 # zone its width over NARROW. When more than MOST points are left (1.4 MB of JSON), all lines may move further.
 WIDE, NARROW, MOST = 2000, 100, 100_000
 LOST = 0.1  # of its area that a zone may win or lose; one that would gets more of its points back
 FINE = 10_000  # whole numbers across a flat map at least: one in kilometres is drawn in metres or less
-EARTH = 6_378_137.0  # metres from the middle of the earth to the equator, as the map of web pages has it
 ROWS = 15  # lines across a zone, to look for its widest stretch
 
 
@@ -39,6 +38,7 @@ class Shapes:
     x: np.ndarray  # a point inside each zone; nan for one that the file does not have
     y: np.ndarray
     unit: str  # metres; "": the file is flat, and does not say
+    globe: Globe | str  # where on the earth 0, 0 is, or why that is not known
 
 
 def onto(places: Places, given: ZoneMap | None, key: str) -> Places:
@@ -56,7 +56,16 @@ def onto(places: Places, given: ZoneMap | None, key: str) -> Places:
     x, y = ([None if math.isnan(v) else v for v in values.tolist()] for values in _beside(found, places))
     gone = [id for id, at in zip(places.ids, x) if at is None]
     why = f"not every zone is on the map: {given.file} has no shape for {len(gone)} of them ({_some(gone)})"
-    return replace(places, x=x, y=y, unit=found.unit, shapes=found.rings, credit=given.credit, why=why if gone else "")
+    return replace(
+        places,
+        x=x,
+        y=y,
+        unit=found.unit,
+        shapes=found.rings,
+        credit=given.credit,
+        why=why if gone else "",
+        globe=found.globe,
+    )
 
 
 def read(file: Path, name: str | None, key: str, ids: Sequence[int], layer: str | None = None) -> Shapes:
@@ -98,7 +107,7 @@ def _read(
         points = np.empty(0)
     if points.ndim != 2 or points.shape[1] != 2 or not np.isfinite(points).all():
         raise DataError(f"{file} is no {given.kind} of zones: the coordinates of a shape are not pairs of numbers")
-    x, y, unit = _flat(points[:, 0], points[:, 1], given.system)
+    x, y, unit, globe = _flat(points[:, 0], points[:, 1], given.system)
     ends = np.cumsum([0, *map(len, lines)])
     rings = _Rings(np.rint(x).astype(np.int64), np.rint(y).astype(np.int64), ends, np.array(zone), np.array(sign))
     # a zone too small for the grid has no shape, and is where its points are
@@ -109,7 +118,9 @@ def _read(
     has = np.bincount(rings.zone, minlength=len(ids)) > 0
     x[has], y[has] = (v[has] for v in _insides(rings, len(ids)))
     middle = round(np.nanmean(x)), round(np.nanmean(y))
-    return Shapes(_lists(rings, middle, len(ids)), np.rint(x) - middle[0], np.rint(y) - middle[1], unit)
+    if isinstance(globe, Globe):
+        globe = replace(globe, lon=middle[0] / globe.east, lat=middle[1] / globe.north)
+    return Shapes(_lists(rings, middle, len(ids)), np.rint(x) - middle[0], np.rint(y) - middle[1], unit, globe)
 
 
 def _points(line: Any) -> np.ndarray:
@@ -173,20 +184,21 @@ def _some(values: list) -> str:
     return ", ".join(map(str, values[:3])) + (", ..." if len(values) > 3 else "")
 
 
-def _flat(x: np.ndarray, y: np.ndarray, system: System | None) -> tuple[np.ndarray, np.ndarray, str]:
+def _flat(x: np.ndarray, y: np.ndarray, system: System | None) -> tuple[np.ndarray, np.ndarray, str, Globe | str]:
     """The points in metres, when the file says how long its unit is, or when they are in degrees, as GeoJSON has them; else as
-    they are, or times 10, 100, ..., and the unit."""
+    they are, or times 10, 100, ..., and the unit. Where the points can be found on the earth they are drawn from their degrees,
+    so that all maps lie on the streets in one way."""
     if system is not None and not system.degrees:
-        metres = system.metres
-        if system.web:  # by how much it is too large there
-            metres /= math.cosh((y.min() + y.max()) / 2 / EARTH)
-        return x * metres, y * metres, METRES
+        round_ = zone_files.to_degrees(system, x, y)
+        if isinstance(round_, str):
+            return x * system.metres, y * system.metres, METRES, round_
+        x, y = round_
     if np.abs(x).max() <= 180 and np.abs(y).max() <= 90:
-        middle = math.radians((y.min() + y.max()) / 2)
-        return x * A_DEGREE * math.cos(middle), y * A_DEGREE, METRES
+        east = A_DEGREE * math.cos(math.radians((y.min() + y.max()) / 2))
+        return x * east, y * A_DEGREE, METRES, Globe(0, 0, east, A_DEGREE)
     wide = max(np.ptp(x), np.ptp(y))
     times = 10 ** max(0, math.ceil(math.log10(FINE / wide))) if wide else 1
-    return x * times, y * times, ""
+    return x * times, y * times, "", Places.globe
 
 
 # ---------------------------------------------------------------------- the rings

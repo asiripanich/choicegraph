@@ -42,7 +42,7 @@ scenarios under **Run**, and people on a low income, without a car or going to w
 
 To run changes of your own, still with nothing to install, [run a model in your browser](in-your-browser.md).
 
-Nothing is sent anywhere, and nobody else sees what you change. To open the same screens on a project
+Nothing is sent anywhere, unless you turn on the [streets under the map](models/inputs.md#streets-under-the-map), and nobody else sees what you change. To open the same screens on a project
 of yours, [install choicegraph](install.md); the [quickstart](quickstart.md) says where to get the data for a run:
 
 ```console
