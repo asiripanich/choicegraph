@@ -380,7 +380,7 @@ VIDEOS = (
         "ui-model",
         "Add a new yes or no model, give it a term and a rule, and run it, with no file opened.",
         section="#add-a-step",
-        commit="0000000000000000000000000000000000000000",
+        commit="325aebaf41b376840b2f17a46f4e2e7b37a3d361",
         group="videos-app",
     ),
     Video(
