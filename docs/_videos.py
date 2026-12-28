@@ -550,6 +550,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "react-real",
+        "Does it react like real life?",
+        "1:35",
+        "reactions",
+        "Raise fares by 10%: how strongly does the model react, and is that what was seen in real life?",
+        commit="570faf8ae29b15fd64e42f3d71040bdb24a84989",
+        group="videos-app",
+    ),
+    Video(
         "app-roads",
         "See what the roads and transit lines carry",
         "1:13",

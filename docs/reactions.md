@@ -3,6 +3,10 @@
 **A model can match today and still react wrongly to a change.** Make driving 10% dearer, or raise fares by 10%, and see how strongly its people react. For some
 of these changes we know from real life what to expect.
 
+```{raw} html
+:file: _generated/showcase/video-react-real.html
+```
+
 ![Transit fares are 10% higher. The same people choose again, and transit trips go from 39,419 to 38,149, 3.2% fewer: an elasticity of -0.34. On a scale from -1 to 0 the model's dot lies within the band that was seen in real life, -0.9 to -0.2](_static/reactions.svg)
 
 An **elasticity** says how strongly one thing reacts to another. At −0.34, fares that are 10% higher lose about 3% of the trips. At 0 nothing happens, and at
