@@ -91,13 +91,13 @@ export function Num({ cells, label, edit, narrow, box, kind }) {
   const own = useRef(null);
   // the same for the code that waits for an answer. next: what is confirmed and waits for it. saw: the cells as they
   // were when the typing began: the server refuses if the file has moved on
-  const live = useRef({ text: null, next: null, saw: cells, inside: false, sending: false }).current;
+  const live = useRef({ text: null, next: null, saw: cells, inside: false, clicked: false, sending: false }).current;
   const locked = useContext(Stopped);
   const now = sent === null ? cells[0].text : sent;
   const changed = cells.some((c) => c.was !== undefined);
   const value = sent === null ? cells[0].value : sent === "" ? null : Number(sent);
   const put = (v) => { live.text = v; setText(v); };
-  const focused = (on) => { live.inside = on; setInside(on); };
+  const focused = (on) => { live.inside = on; live.clicked = false; setInside(on); };
   const type = (e) => { if (live.text === null) live.saw = cells; put(e.target.value); };
   const save = async () => {
     focused(false);
@@ -122,6 +122,15 @@ export function Num({ cells, label, edit, narrow, box, kind }) {
   };
   // the cell got another number while the keyboard is in it and nothing is typed: the next key replaces all of it
   useLayoutEffect(() => { if (live.inside && live.text === null) own.current.select(); }, [now]);
+  // the first click takes the whole number, so that what is typed replaces it, also after Enter opened it; the next one puts
+  // the caret in it
+  const press = (e) => {
+    if (locked || document.activeElement === e.target && (live.clicked || live.text !== null)) return;
+    e.preventDefault();
+    e.target.focus();
+    e.target.select();
+    live.clicked = true;
+  };
   const below = (step) => {
     const all = [...document.querySelectorAll(".sheet input.num")];
     const x = own.current.getBoundingClientRect();
@@ -139,7 +148,7 @@ export function Num({ cells, label, edit, narrow, box, kind }) {
   const title = `${label}${changed ? `, was ${was === "" ? "blank" : was}` : ""}${cells.length > 1 ? `, sets ${cells.length} numbers` : ""}`;
   return html`<input ref=${own} class=${`num${changed || sent !== null ? " edited" : ""}${value === 0 ? " zero" : ""}${narrow ? " nar" : ""}${box ? " box" : ""}${now === "" ? " blank" : ""} ${kind || ""}`}
     aria-label=${title} title=${title} spellcheck="false" inputmode="decimal" readonly=${locked} value=${text !== null ? text : inside ? now : plain}
-    onMouseDown=${(e) => { if (!locked && document.activeElement !== e.target) { e.preventDefault(); e.target.focus(); } }}
+    onMouseDown=${press}
     onFocus=${(e) => { if (locked) return; e.target.value = text === null ? now : text; focused(true); e.target.select(); }}
     onInput=${type} onBlur=${save} onKeyDown=${key} />`;
 }
