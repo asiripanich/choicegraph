@@ -48,6 +48,7 @@ pytestmark = pytest.mark.browser
 
 OURS = ("http://127.0.0.1:", "file:")  # what a page may ask for
 SECONDS = 1000  # Playwright counts in milliseconds
+PATIENCE = 30 * SECONDS  # how long a page may take: GitHub's Windows machines stand still for 10 s or more now and then
 # what WebKit says of a question to our own server that a reload cuts off
 CUT_OFF = re.compile(r"/127\.0\.0\.1:\d+/api/\S+ due to access control checks\.$")
 CSV = "packages/travel/models/tour_mode.csv"
@@ -60,7 +61,7 @@ def page(browser):
     so that it closes first: an open page keeps asking a server that has gone."""
     window = browser.new_context(viewport={"width": 1440, "height": 900})
     page = window.new_page()
-    page.set_default_timeout(10 * SECONDS)
+    page.set_default_timeout(PATIENCE)
     wrong: list[str] = []
 
     def heard(message) -> None:
@@ -161,7 +162,7 @@ def sees(page, text: str, within: str = "body") -> None:
 
 def once(page, value, holds=bool):
     """What `value()` gives as soon as it holds: for what is drawn on a canvas, which no locator can wait for."""
-    for _ in range(100):
+    for _ in range(PATIENCE // 100):
         if holds(got := value()):
             return got
         page.wait_for_timeout(100)
@@ -496,7 +497,7 @@ def types_over(app, page, city, monkeypatch, label: str, was: str, typed: str) -
     sees(page, "1 number changed", ".savebar")
     page.keyboard.type(".7")
     page.keyboard.press("Enter")
-    for _ in range(100):
+    for _ in range(PATIENCE // 50):
         if ",-0.7," in (city / CSV).read_text(encoding="utf-8"):
             break
         page.wait_for_timeout(50)
@@ -1406,7 +1407,7 @@ def test_how_two_runs_went_stands_side_by_side(app, page, city):
 
 
 def test_a_study_alone_stands_beside_its_own_run_of_the_project(app, page, city):
-    dashboard_city.drawn(city)
+    dashboard_city.drawn(city, draws=2)
     go(page, app, "results?base=limits")
     page.wait_for_function("document.querySelector('.ctitle h1')?.innerText === 'limits'")
     page.get_by_role("heading", name="What is uncertain").wait_for()
@@ -1864,7 +1865,7 @@ def test_a_run_made_again_under_its_name_is_compared_again(app, page, city):
 
     def answered(what: str) -> None:
         """Wait until this question has an answer, since they were last cleared."""
-        for _ in range(100):
+        for _ in range(PATIENCE // 100):
             if what in answers:
                 break
             page.wait_for_timeout(100)
@@ -1914,6 +1915,7 @@ def test_a_row_of_a_study_opens_on_every_run_behind_it(app, page, city):
     dashboard_city.drawn(city)
     go(page, app, "results?base=base&runs=limits")
     card = page.locator("details", has=page.get_by_role("heading", name="What is uncertain"))
+    card.wait_for(timeout=60 * SECONDS)  # each of its 16 runs is compared first, over 10 s on a slow machine
     limit = card.get_by_role("row", name=re.compile("^walk_limit"))
     assert "9, from 4 to 12" in limit.inner_text()
     page.get_by_role("button", name="Open tour_mode").click()
@@ -1941,7 +1943,7 @@ def test_a_row_of_a_study_opens_on_every_run_behind_it(app, page, city):
 
 def test_the_page_keeps_still_while_a_study_is_read(app, page, city):
     """It takes seconds, and a click on what is below it would miss, or tick another run."""
-    dashboard_city.drawn(city)
+    dashboard_city.drawn(city, draws=2)
     go(page, app, "results?base=base")
     page.locator(".cresult").wait_for()
     tops = """() => ["[aria-label='Tick short_walks']", ".rlooks", ".cwho"]
@@ -2092,6 +2094,25 @@ def types(page, box, text: str) -> None:
     box.fill(text)
     box.press("Enter")
     settled(page)
+
+
+def test_the_keyboard_stays_in_a_box_while_a_new_scenario_is_made(app, page, city):
+    """Its name takes the keyboard once it is there, and that would lose the rest of what somebody types meanwhile."""
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="New scenario").click()
+    page.get_by_label("Name of the scenario").fill("later")
+    with held_back(page, "/api/edit"):
+        page.get_by_role("button", name="Make it").click()
+        cell(page, "walk_limit", "short_walks").click()
+        page.keyboard.press("Control+a")
+        page.keyboard.type("1")
+    cell(page, "walk_limit", "later").wait_for()
+    page.wait_for_timeout(100)  # a frame or two
+    page.keyboard.type("2.75")
+    page.keyboard.press("Enter")
+    settled(page)
+    sees(page, "was 0.5")
+    assert "walk_limit: 12.75" in (city / "scenarios/short_walks.yaml").read_text(encoding="utf-8")
 
 
 def test_scenarios_are_changed_side_by_side_and_a_new_one_is_made_and_run(app, page, city):
@@ -3407,7 +3428,7 @@ def test_the_streets_lie_where_the_zones_are_once_they_are_turned_on(shaped, bro
     window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
     window.route("https://tile.openstreetmap.org/**", answer)
     page = window.new_page()
-    page.set_default_timeout(10 * SECONDS)
+    page.set_default_timeout(PATIENCE)
     page.on("pageerror", lambda e: None if CUT_OFF.search(str(e)) else wrong.append(e))
     go(page, shaped, address("base", WORKERS, 1, workplace(shaped)["id"]))
     button, credit = (
@@ -3460,7 +3481,7 @@ def test_streets_are_dark_on_a_light_zone_and_light_on_a_dark_one(shaped, browse
         lambda route: route.fulfill(body=picture((90, 90, 90)), content_type="image/png"),
     )
     page = window.new_page()
-    page.set_default_timeout(10 * SECONDS)
+    page.set_default_timeout(PATIENCE)
     go(page, shaped, "results?base=base&show=map&area=zones")
     page.get_by_role("article", name="Map").wait_for()
     land = page.locator(".zm-items")
@@ -3832,7 +3853,7 @@ def test_going_back_closes_the_filter_editor(app, page):
 
 def test_every_run_of_a_row_waits_for_a_run_made_again(app, page, city):
     """The dots of the run as it was are not shown under the numbers of the run as it is."""
-    dashboard_city.drawn(city)
+    dashboard_city.drawn(city, draws=2)
     asked: list = []
     go(page, app, "results?base=base&runs=limits")
     page.get_by_role("button", name="Open tour_mode").click()
@@ -3841,7 +3862,7 @@ def test_every_run_of_a_row_waits_for_a_run_made_again(app, page, city):
     runs.wait_for()
     page.route(re.compile("dashboard/spread"), lambda route: asked.append(route))
     dashboard_city.edit_meta(city / "runs/base", ended="2030-01-01T00:00:00")
-    for _ in range(100):
+    for _ in range(PATIENCE // 100):
         if asked:
             break
         page.wait_for_timeout(100)
