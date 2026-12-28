@@ -121,7 +121,7 @@ def weigh(
     places = pl.DataFrame(
         {
             "key": np.repeat(ids, k),
-            "place": np.tile(np.arange(k), b.n),
+            "place": np.tile(np.arange(k, dtype=np.int64), b.n),
             "option": pick(named),
             "prob": pick(P),
             "utility": pick(U),

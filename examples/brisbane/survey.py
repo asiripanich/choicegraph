@@ -277,13 +277,17 @@ def trip_modes(trips: pl.DataFrame, stops: pl.DataFrame) -> pl.DataFrame:
     return of.select("trip", trip_mode=mode)
 
 
+def roughly_known(stops: pl.DataFrame) -> pl.DataFrame:
+    """The trips that end somewhere in a suburb: nobody knew the address, so its middle was written. Not every file
+    spells the words the same."""
+    middle = pl.col("DEST_GEOCODE").str.to_lowercase() == "suburb centroid"
+    last = stops.sort("PERSID", "STOPNO").group_by("TRIPID", maintain_order=True)
+    return last.agg(vague=middle.last().fill_null(False))
+
+
 def day_trips(raw: dict[str, pl.DataFrame], people: pl.DataFrame, zone: pl.DataFrame) -> pl.DataFrame:
     """Every trip in order, with what it is for, its zones, and how long the person stayed."""
     stops = raw["stops"]
-    centre = pl.col("DEST_GEOCODE") == "Suburb Centroid"  # only the suburb was known, and its middle was written
-    vague = (
-        stops.sort("PERSID", "STOPNO").group_by("TRIPID", maintain_order=True).agg(vague=centre.last().fill_null(False))
-    )
     df = (
         raw["trips"]
         .with_columns(
@@ -293,7 +297,7 @@ def day_trips(raw: dict[str, pl.DataFrame], people: pl.DataFrame, zone: pl.DataF
     )
     df = (
         df.with_row_index("trip")
-        .join(vague, on="TRIPID", how="left", maintain_order="left")
+        .join(roughly_known(stops), on="TRIPID", how="left", maintain_order="left")
         .with_columns(pl.col("vague").fill_null(False))
     )
     df = df.join(trip_modes(df, stops), on="trip", how="left", maintain_order="left")

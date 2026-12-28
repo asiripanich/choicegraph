@@ -7,7 +7,8 @@ can change between releases, and no compatibility shims are kept.
 
 - **Run a model in your browser, with nothing to install and no server.** A page of the docs holds the whole browser app: change a number, run the 45 steps of the MTC
   example (25 zones, 5,000 households) in about half a minute, compare, and follow a household. Python runs in the page and nothing is sent anywhere
-  ([Run a model in your browser](docs/in-your-browser.md)).
+  ([Run a model in your browser](docs/in-your-browser.md)). On a phone the app and a run share one Python, to take less memory.
+- **The Run and Results screens of the browser app are one column on a phone.** The form that starts a run was squeezed between the run order and the saved runs.
 - **A chooser with no round number stops the run.** With `sequence: {rounds: tour_num}`, a tour whose `tour_num` was empty made no choice, and nothing said so. The
   message names the column and for how many it is empty. A chooser that the model's `filter:` leaves out may have none.
 - **`cg.model("trip_destination")` on a project stopped before that step is refused**, with what to do, as for the scheduling models. The second stop of a leg started
@@ -133,8 +134,12 @@ can change between releases, and no compatibility shims are kept.
   still being saved could end in the file as `-0`. The same happened over a cell that was just emptied, and in a row whose
   numbers had just become equal, which the table then drew as one.
 - **The Brisbane example counts everyone who boards.** `check.py` sets a run's boardings of transit beside the tickets that were sold, and counted the
-  trip of a family of three as one passenger. Now each of them boards: 610,000 on a weekday, 3% more than the tickets say, where the page said 2%. The
-  models and their coefficients are the same.
+  trip of a family of three as one passenger. Now each of them boards, and the run has 3% more than the tickets say, where the page said 2%.
+- **The Brisbane example is fitted and calibrated again, and `build.py --estimate --calibrate` gives the values in the repository again.** They were
+  fitted on transit times from before a correction to them. And in the survey's file of 2020-21, places of which only the suburb was known counted as
+  exact ones, because it spells that answer with a small letter: 6% of the workplaces. The new values are close to the old: 7 of 1,300 estimates
+  moved by more than a standard error. The calibrated run meets 398 of its 424 targets, as before, has 607,000 boardings on a weekday, and
+  8.6% of tours on foot (7.8% before).
 - **The Brisbane example's page on travel times said that they include 3 minutes to get in and out of the car.** The travel times that the models read
   do not: only the chart adds them. The page now says so.
 - **Converting the skims of a small region takes a Mac under a second, not 25** (826 matrices of 25 zones). A matrix of up to 128 zones stays in

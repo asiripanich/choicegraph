@@ -27,7 +27,7 @@ Translink publishes how often its cards and tickets are used. No target knows of
 
 ![Boardings of buses, trains, trams and ferries on a weekday, in thousands, by tickets and in the run before and after](_static/brisbane/boardings.svg)
 
-**The total is 3% too high**: 610,000 boardings, and 592,000 by the tickets. Before the calibration it was 16% too high. But the day has the
+**The total is 3% too high**: 607,000 boardings, and 592,000 by the tickets. Before the calibration it was 14% too high. But the day has the
 wrong shape: too many board early, and too few in the middle of the day and in the evening. The survey has the same fault. It has 25% of its riders on
 transit between 8:30 and 15:00, and the tickets have 33%. A calibration to a survey copies what the survey misses, and only another
 source can show it. Visitors to the city are one group that no household survey asks.
@@ -52,8 +52,8 @@ A model that chooses early changes everything after it. So each stage starts fro
 | Stage | What a run must match | What may move | Matched |
 | --- | --- | --- | ---: |
 | `homes` | cars (to the census), who works at home and how often, how far work and school are | constants, and how a kilometre counts | 44 of 47 |
-| `day` | who goes to work, goes out or stays, how many tours for what | constants by kind of person and purpose | 51 of 57 |
-| `hours` | when tours leave, and leave for home | one number for each hour or group of hours | 177 of 191 |
+| `day` | who goes to work, goes out or stays, how many tours for what | constants by kind of person and purpose | 52 of 57 |
+| `hours` | when tours leave, and leave for home | one number for each hour or group of hours | 176 of 191 |
 | `tours` | how far other tours go, and how all tours travel | constants by mode, and how a kilometre counts | 76 of 76 |
 | `trips` | stops on the way, and how each trip travels | constants by stop and mode | 50 of 53 |
 
@@ -75,10 +75,13 @@ $ uv run --extra aequilibrae python examples/brisbane/check.py examples/brisbane
 26 of the 424 numbers stayed outside, and nothing that may move brings them all in. `calibrate` takes the smallest sum of squared gaps that it finds, so
 bringing one of them in would take others further from the survey. Most rest on few people or few hours. These say something:
 
-- **Students who go to work.** Of the university students who went to work or class on a day, one in four went to work, and one in twenty in
-  the model. Their constants are shared with school pupils who may work. Only 75 students stand behind that number, so we did not give them
+- **Students who go to work.** Of the university students who went to work or class on a day, one in four went to work, and almost nobody in
+  the model. Of the students of 2017 to 2024 who had a workplace and a school to go to, nobody only worked, so the fit took it for something that does not
+  happen. Their constants are shared with school pupils who may work. Only 75 students stand behind that one in four, so we did not give them
   their own.
 - **Pick-ups at 13:00.** The model has twice as many as the survey, because it has one number for 12:00 to 14:00.
+- **Walks.** 8.6% of the tours are on foot, against 7.8% of those of the households that gave the targets, and 7.1% of those kept aside.
+  `calibrate` stops as soon as every number is within its tolerance, and here it stopped with walks near the edge of theirs.
 - **Tours by park-and-ride and ridehail.** Some of their trips are by another mode than in the survey. Few people in the survey go this way.
 - **More cars out than there are.** In 3% of the homes, at some hour more cars are away than the home has. In the survey it is under 1%. Each
   person chooses a mode alone, as in ActivitySim, and does not see that the car is taken.
@@ -113,6 +116,6 @@ which we corrected, and then did everything again. No number was moved to fit th
   that would have tested the survey and not the model.
 - **Give each number the tolerance it deserves.** One that rests on 70 people moves by chance, and a model that follows it learns noise.
 - **Do not let a shift turn a sign around.** Without a bound, some of ours made a longer way to school attractive.
-- **Look at what moved a lot.** A big shift is a message from a model. In our model one in four students
-  who went out both worked and studied that day, and in the survey one in 400. The fit had only seen the places that people went to
+- **Look at what moved a lot.** A big shift is a message from a model. In our model one in four university students
+  who went to work or class did both on that day, and in the survey one in 400. The fit had only seen the places that people went to
   that day, so it never learned how rare that is.

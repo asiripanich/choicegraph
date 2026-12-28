@@ -26,6 +26,23 @@ SAME = """async (run) => {
   return [rows.length, rows.filter(([, , was, now]) => Math.abs(was - now) > 1e-9)];
 }"""
 
+WHY = """async () => {
+  const get = async (route) => (await fetch(`/api/${route}`)).json();
+  const home = (await get("households?run=base&page=0")).rows[0].id;
+  const ids = new Set(JSON.stringify(await get(`household?run=base&id=${home}`)).match(/[a-z_]+:\\d+(?=")/g));
+  const said = [];
+  for (const id of ids) said.push(await get(`choice?run=base&id=${home}&choice=${encodeURIComponent(id)}`));
+  return said.map(({ id, error, why, options }) => [id, error || why || (options ? "" : "no options")]);
+}"""
+PHONE = """const real = window.matchMedia.bind(window);
+window.matchMedia = (what) => (what === "(pointer: coarse)" ? { matches: true, addEventListener() {} } : real(what));
+window.waited = [];  // what the bar said while the page waited: a small run is over before a test could look
+new MutationObserver(() => {
+  const bar = document.querySelector(".in-tab");
+  if (!bar?.innerText.includes("On a phone the app waits")) return;
+  if (window.waited.push(bar.innerText) === 1) [...document.querySelectorAll("button")].find((b) => b.innerText === "Start the run").click();
+}).observe(document, { subtree: true, childList: true });"""
+
 
 class Quiet(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -61,6 +78,7 @@ def opened(browser, tmp_path):
         page.wait_for_selector(".app")
         return page
 
+    go.page = page
     yield go
     print(page.url, page.inner_text("body"), sep="\n")  # pytest shows it when the test failed
     window.close()
@@ -78,8 +96,14 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
     project = day_project.make(tmp_path / "project")
     day_project.run(project)
     page = opened(project)
+    page.get_by_label("Close this bar").click()
+    assert not page.is_visible(".in-tab")
+    page.evaluate("location.hash = 'run'")
+    page.wait_for_selector("text=Start the run")
+    assert len(page.workers) == 1  # a Python that waited for a run would take memory
     start(page)
-    page.wait_for_selector("text=/runs.run-2/ >> visible=true")
+    page.wait_for_selector("text=Stop runs/run-2")
+    assert len(page.workers) == 2
     page.wait_for_selector("text=Saved runs >> xpath=.. >> text=/run-2\\s*finished/", timeout=90 * SECONDS)
     rows, other = page.evaluate(SAME, "run-2")
     assert (rows > 10, other) == (True, [])
@@ -88,6 +112,8 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
         "location.hash = 'households'"
     )  # a map, a day and the choices behind it, worked out from the saved run
     page.wait_for_selector("text=Play the day")
+    said = page.evaluate(WHY)  # each choice of a household is worked out again there
+    assert len(said) > 3 and {why for _, why in said} == {""}
 
     page.evaluate("location.hash = 'travel.trip_mode_choice'")
     page.wait_for_selector("main h1:text-is('trip_mode_choice')")  # until it is read, the step before is still there
@@ -101,6 +127,27 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
     start(page)
     page.wait_for_selector("text=Saved runs >> xpath=.. >> text=/run-3\\s*finished/", timeout=90 * SECONDS)
     assert page.evaluate(SAME, "run-3")[1]  # it chose otherwise
+
+
+def test_on_a_phone_the_one_python_does_the_run_too(opened, tmp_path):
+    project = day_project.make(tmp_path / "project")
+    day_project.run(project)
+    opened.page.add_init_script(PHONE)
+    page = opened(project)
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.get_by_label("Close this bar").click()
+    start(page)
+    page.wait_for_selector("text=Saved runs >> xpath=.. >> text=/run-2\\s*finished/", timeout=90 * SECONDS)
+    assert len(page.workers) == 1 and not page.is_visible(".in-tab")
+    assert (
+        len(page.evaluate("waited")) > 5
+    )  # the bar was back while the page waited, and a second press of Start was refused
+    page.wait_for_selector("text=Try again then")
+    assert page.locator("text=/run-3\\s*(running|finished)/").count() == 0
+    rows, other = page.evaluate(SAME, "run-2")
+    assert (rows > 10, other) == (True, [])
+    form = page.locator(".run-cols .card").first.bounding_box()
+    assert form["width"] > 300  # the screen is one column
 
 
 def test_the_page_of_the_docs_runs_the_whole_starter(opened, tmp_path, request):

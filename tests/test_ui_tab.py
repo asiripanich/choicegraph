@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 import polars as pl
@@ -45,7 +46,34 @@ def test_a_mirror_sends_what_changed_and_takes_it_on_the_other_side(tmp_path):
     assert (there / "a.yaml").stat().st_mtime_ns == (here / "a.yaml").stat().st_mtime_ns
     assert theirs.changed() == {"files": {}, "gone": []}  # what it took is not sent back
     assert mine.changed() == {"files": {}, "gone": []}
-    assert mine.all_changed() == said  # for another one that has just begun
+
+
+def test_a_run_gets_the_files_that_it_needs_and_of_the_saved_runs_only_its_own(tmp_path):
+    here, there = tmp_path / "here", tmp_path / "there"
+    for name in ("a.yaml", "b.yaml", "runs/base/run.json", "runs/other/run.json"):
+        (here / name).parent.mkdir(parents=True, exist_ok=True)
+        (here / name).write_text("as the page came")
+    stored = io.BytesIO()
+    with tarfile.open(fileobj=stored, mode="w:gz") as whole:
+        whole.add(here, ".")
+    tab.unpack(stored.getvalue(), str(there), runs=False)
+    assert sorted(p.name for p in there.iterdir()) == ["a.yaml", "b.yaml"]
+    tab.unpack(stored.getvalue(), str(tmp_path / "app"), runs=True)
+    assert (tmp_path / "app" / "runs" / "other" / "run.json").exists()
+
+    mine = tab.Mirror(here)
+    (here / "a.yaml").write_text("changed on the page")
+    (here / "b.yaml").unlink()
+    (here / "runs" / "run-2").mkdir()
+    (here / "runs" / "run-2" / "run.json").write_text("of an earlier run")
+    said = mine.for_a_run("run-3")
+    assert list(said["files"]) == ["a.yaml"] and said["gone"] == ["b.yaml"]
+    said = mine.for_a_run("base")  # which it replaces
+    assert set(said["files"]) == {"a.yaml", os.path.join("runs", "base", "run.json")}
+    theirs = tab.Mirror(there)
+    theirs.take(**said)
+    assert (there / "runs" / "base" / "run.json").exists() and not (there / "b.yaml").exists()
+    assert mine.changed() == theirs.changed() == {"files": {}, "gone": []}
 
 
 # ---------------------------------------------------------------------------- the app and a run
@@ -113,6 +141,21 @@ def test_a_run_that_is_stopped_is_over_whatever_it_still_says(two_sides):
         app.runner.start({"name": "split", "workers": "2"})
 
 
+def test_the_app_does_a_run_itself_where_there_is_memory_for_one_python(two_sides):
+    app, asked, _ = two_sides
+    was, note = (sys.stdout, sys.stderr, os.getcwd()), progress._note
+    ask(app, "run", {"name": "again"})
+    said: list[dict] = []
+    tab.run_here(app, asked[0]["run"], [*asked[0]["argv"], "--no-compile"], lambda **more: said.append(more))
+    assert (sys.stdout, sys.stderr, os.getcwd()) == was and progress._note is note
+    assert {"doing": "trip_mode_choice"} in said and said[-1] == {"doing": ""}
+    now = ask(app, "runs")
+    assert now["active"]["status"] == "finished" and "saved the world" in "\n".join(now["active"]["console"])
+    assert ask(app, "dashboard", base="base", runs="again", filters="{}")["panels"]
+    with pytest.raises(SpecError, match="no run is going"):  # it is over when a Stop that waited for it is read
+        app.runner.stop()
+
+
 # ---------------------------------------------------------------------------- the tables
 TABLE = pl.DataFrame(
     {"id": [1, 2, 3], "share": [0.5, None, 1e-9], "mode": ["walk", 'a "bus", or so', None], "on": [True, False, None]}
@@ -144,6 +187,7 @@ def test_a_run_gives_the_same_choices_with_what_a_tab_has(tmp_path):
     root = day_project.make(tmp_path)
     mine = day_project.run(root)
     code = f"import sys; sys.modules['numba'] = None; sys.path.insert(0, {str(TAB)!r}); import lacks; lacks.install()\n"
+    code += "import tab; tab.in_small_pieces(rows=50, mb=0.05)\n"  # which changes nothing
     code += "from choicegraph.cli import main; sys.exit(main(sys.argv[1:]))"
     done = subprocess.run(
         [sys.executable, "-c", code, "run", str(root), "--name", "tab"], capture_output=True, encoding="utf-8"

@@ -37,6 +37,7 @@ jobs:
         include:
           - { os: ubuntu-latest, browser: chrome }   # Chrome and Edge are on GitHub's machines already
           - { os: ubuntu-latest, browser: firefox, install: --with-deps firefox }
+          - { os: ubuntu-latest, browser: webkit, install: --with-deps webkit }   # Safari's engine, before a change reaches a Mac or a phone
           - { os: windows-latest, browser: msedge }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
