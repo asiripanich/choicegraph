@@ -1,7 +1,7 @@
 """A batch: a few runs that choicegraph makes by itself, each a change of the project beside one base run, to answer a
 question about that run.
 
-    with Batch.open(project, kind="react", name="reactions") as b:
+    with Batch.open(project, kind="trial", name="base-trials") as b:
         b.make([asked("dearer_fuel", {"constants": {"costPerMile": 20}}), ...])     # as many at once as fit
         b.measure("dearer_fuel", "car_miles").change                                # and .range, by chance alone
 
