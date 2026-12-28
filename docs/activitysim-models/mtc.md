@@ -10,15 +10,19 @@
 
 ## Get it and run it
 
-From a clone of the repository (`git clone`, then `uv sync`):
+From a clone of the repository, with a folder of your choosing for `WORK` ([all seven models](../activitysim-models.md#get-one-and-run-it)):
 
 ```console
-$ uv run python examples/activitysim/get.py mtc myregion
-$ uv run choicegraph run myregion --sample 2000
+$ uv sync
+$ uv run python examples/activitysim/build.py mtc WORK
+$ uv run choicegraph run WORK/mtc --sample 2000
 ```
 
-```{literalinclude} ../activitysim_models_output/mtc/run.txt
-:language: text
+The run takes 4 seconds and 0.33 GB of memory on a cloud machine with 4 cores; the first one also compiles the kernels, and took
+43 seconds.
+
+```{literalinclude} ../activitysim_models_output/mtc.txt
+:language: console
 :class: cg-tall
 ```
 
@@ -29,14 +33,16 @@ $ uv run choicegraph run myregion --sample 2000
 ![The 31 steps of the imported model, in order: where people work and study, cars, the day's pattern, tours with their mode, stops, trips, and the files a run writes](../_static/activitysim-models/mtc-chain.svg)
 
 Each stage reads what the ones before it chose: the number of cars reads where the workers travel to, tours read the day's
-pattern, and trips read their tour. `choicegraph graph myregion` draws the chain from the project.
+pattern, and trips read their tour. `choicegraph graph WORK/mtc` draws the chain from the project.
 
 ### One spec, side by side
 
 Auto ownership is a good first spec to read. In ActivitySim, a row names a coefficient for each number of cars, and a second
 file has the values:
 
-```csv
+```{code-block} csv
+:class: cg-wrap
+
 Label,Description,Expression,cars0,cars1,cars2,cars3,cars4
 util_drivers_2,2 Adults (age 16+),num_drivers==2,,coef_cars1_drivers_2,coef_cars2_drivers_2,coef_cars3_drivers_2,coef_cars4_drivers_2
 ```
@@ -61,7 +67,7 @@ name,index,value,1,2,3,4
 drivers_2,"",,0.0,3.0773,3.1962,2.6616
 ```
 
-ActivitySim also reads one coefficient in two rows: household income above $30,000 and above $75,000. The import keeps that
+ActivitySim also reads one coefficient in two rows: household income above \$30,000 and above \$75,000. The import keeps that
 as one number for [estimation](../estimation.md), in `auto_ownership.parameters.yaml`.
 
 ### Import or starter?
@@ -70,7 +76,7 @@ The [MTC starter](../quickstart.md) (`choicegraph new NAME --from mtc`) has the 
 
 | | This import | MTC starter |
 |---|---|---|
-| Made by | `choicegraph import activitysim`, from `prototype_mtc`'s configs | choicegraph's authors |
+| How it was made | by `choicegraph import activitysim`, from `prototype_mtc`'s configs | by hand |
 | Steps | 31 | 45 |
 | Adds | nothing | vehicle types and their use, school escorting, trip distances |
 | Take it to | see what the import makes, or compare with your ActivitySim run | start a model of your own |
@@ -79,28 +85,27 @@ For roads and transit in a loop, see [Run the MTC loop example](../mtc-loop.md);
 
 ## Try a change: dearer driving
 
-Save this as `myregion/scenarios/dearer_driving.yaml`:
+`build.py` put this scenario in `WORK/mtc/scenarios/dearer_driving.yaml`:
 
-```yaml
-description: driving costs 25 cents a mile instead of 18.29
-constants:
-  costPerMile: 25
+```{literalinclude} ../../examples/activitysim/mtc/scenarios/dearer_driving.yaml
+:language: yaml
 ```
 
 Run the base and the scenario with all 5,000 households, four times each with other random numbers, and compare them:
 
 ```console
-$ uv run choicegraph run myregion --seeds 4
-$ uv run choicegraph run myregion --scenario dearer_driving --seeds 4
-$ uv run choicegraph compare dearer_driving myregion
+$ uv run choicegraph run WORK/mtc --seeds 4
+$ uv run choicegraph run WORK/mtc --scenario dearer_driving --seeds 4
+$ uv run choicegraph compare dearer_driving WORK/mtc
 ```
 
 ```{literalinclude} ../activitysim_models_output/mtc/compare.txt
-:language: text
+:language: console
+:end-before: trips_by_purpose_count
 ```
 
-Driving alone falls by 2.8%, though the range just reaches 0, and cycling rises by 1.0%. Walking, two trips in three, hardly
-moves: all 25 zones lie within 2.7 miles of each other. A `?` marks a change that may be chance.
+Trips by car fall by 7% to 10%, and transit takes a few more. Walking, two trips in three, stays where it was: all 25 zones lie
+within 2.7 miles of each other. A `?` marks a change that may be chance.
 
 ## How far it matches ActivitySim
 
