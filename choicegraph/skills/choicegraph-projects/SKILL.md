@@ -94,7 +94,7 @@ Look first whether `project.yaml` says `extends:`. Suggest Git before the first 
 | to change | in a project with models of its own | in one that says `extends:` |
 |---|---|---|
 | a named number | `constants.yaml` | the one line in its `constants.yaml` |
-| a coefficient | the CSV beside the model in `packages/NAME/models/` | `coefficients:` in `project.yaml`, by step: a line for each value (`coef_ivt[work]: -0.02`), or a CSV of only the changed rows (`STEP: my_rows.csv`, with `name,index,value`) |
+| a coefficient | the CSV beside the model in `packages/NAME/models/` | `coefficients:` in `project.yaml`, by step: a line for each value (`coef_ivt[work]: -0.02`), or a CSV of only the changed rows (`STEP: my_rows.csv`, with `name,index,value`), as `calibrate --accept` and the browser app write in `coefficients/` |
 | a step's settings, or which steps run | `packages/NAME/models/STEP.yaml`, or the names in `packages/NAME/package.yaml` | `steps:` in `project.yaml` (below); never copy `package.yaml` |
 | a model's terms | `packages/NAME/models/STEP.yaml` (see the `choicegraph-specs` skill) | `choicegraph copy STEP`, then edit the copies; the parent's fixes to those files no longer arrive |
 
@@ -257,18 +257,18 @@ another machine, pick a port with `--port N` and forward that port over SSH.
 
 | you want | use |
 |---|---|
-| the run to stay inside some memory | `--memory 16` (GB or `80%`); choicegraph picks the blocks of households |
-| the run to use more cores | `--workers 4` (or `auto`): four blocks at once |
+| the run to stay inside some memory | `--memory 16` (GB or `80%`); the blocks of households are picked for that much |
+| another number of blocks at once | `--workers 4`; `--workers 1` is one after another, in the least memory |
 | the run to use fewer cores (shared machine, a fair timing) | `--cores 2` |
 | a step to use less working memory | `chunk_mb:` in `local.yaml` (default 256) |
 
-With nothing set, the run uses the memory available at start less 10% of the machine's, and runs in one piece if that fits. `choicegraph lint PROJECT --blocks`
-prints the plan: the phase of each step, the memory it should take, and each step that blocks cannot run, with the reason. Read it before you promise a memory bound:
+With nothing set, a large run goes in blocks, as many at once as the cores (up to 8) and the free memory allow. A small one (under about 34,000 households on 4 cores), or one that blocks
+could change (a mean over every row in the project's own Python), is in one piece. Its first lines say why. `choicegraph lint PROJECT --blocks` prints the plan: the phase of each step, the memory it should take, and each step that blocks cannot run, with the reason. Read it before you promise a memory bound:
 
 - Steps where households meet before there are tours (shadow prices), and all before them, run once on everyone, in the shared phase. The rest go in
   blocks, and one of those where households meet (lot capacity) runs on everyone together between blocks. `blocks: 1` on a step (in its file, or under `steps:` in
   project.yaml) asks for that, for a mean, a rank or a count over all households; `blocks: 4` gives it a number of its own.
-- When `inputs:` names no households file (an adapter makes them), `--memory` cannot count them: give `--blocks B`.
+- When `inputs:` names no households file (an adapter makes them), the run cannot count them and is in one piece: give `--workers N`.
 - `--from`, `--until` and `--checkpoint` do not go with blocks, and a run in blocks makes none of the checkpoints `save:` asks for.
 
 The choices are the same in one piece, in blocks or on several workers.

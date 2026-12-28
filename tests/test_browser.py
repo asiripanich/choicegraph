@@ -38,7 +38,10 @@ pytestmark = pytest.mark.browser
 
 OURS = ("http://127.0.0.1:", "file:")  # what a page may ask for
 SECONDS = 1000  # Playwright counts in milliseconds
+# what WebKit says of a question to our own server that a reload cuts off
+CUT_OFF = re.compile(r"/127\.0\.0\.1:\d+/api/\S+ due to access control checks\.$")
 CSV = "packages/travel/models/tour_mode.csv"
+CHANGED = "coefficients/tour_mode.csv"
 
 
 @pytest.fixture
@@ -49,15 +52,13 @@ def page(browser):
     page = window.new_page()
     page.set_default_timeout(10 * SECONDS)
     wrong: list[str] = []
-    # what WebKit says of a question to our own server that a reload cuts off; one to another machine is seen below
-    cut_off = re.compile(r"/127\.0\.0\.1:\d+/api/\S+ due to access control checks\.$")
 
     def heard(message) -> None:
         # with 409 the app says no, as to a run that it can't read: the page shows why, and the browser writes a line by itself
         if message.type == "error" and "status of 409" not in message.text:
             wrong.append(f"console: {message.text} {message.location}")
 
-    page.on("pageerror", lambda e: None if cut_off.search(str(e)) else wrong.append(f"error: {e}"))
+    page.on("pageerror", lambda e: None if CUT_OFF.search(str(e)) else wrong.append(f"error: {e}"))
     page.on("console", heard)
     page.on("request", lambda r: wrong.append(f"asked {r.url}") if not r.url.startswith(OURS) else None)
     yield page
@@ -236,6 +237,52 @@ def test_a_number_that_is_typed_is_in_the_file_until_it_is_undone(app, page, cit
     page.get_by_role("button", name=re.compile("^Undo ")).click()
     sees(page, "Everything is back as it was", ".savebar")
     assert csv.read_bytes() == was
+
+
+def test_a_click_on_the_number_that_enter_opened_takes_the_whole_of_it(app, page):
+    go(page, app, "travel.tour_mode")
+    page.get_by_label(re.compile("^Constant, Shared ride")).click()
+    page.keyboard.press("Enter")
+    below = page.locator("input.num:focus")
+    assert below.input_value() != "-1.5"
+    below.click()
+    page.keyboard.type("5")
+    assert below.input_value() == "5"
+    below.click()  # and now a click puts the caret in what is typed
+    page.keyboard.type("1")
+    assert sorted(below.input_value()) == ["1", "5"]
+    page.keyboard.press("Escape")
+
+
+@pytest.fixture
+def changed(city, tmp_path):
+    """A project that extends the test city, with one number changed as an accepted calibration leaves it."""
+    root = tmp_path / "kid"
+    (root / "coefficients").mkdir(parents=True)
+    said = "name: kid\nextends: ../city\ncoefficients: {tour_mode: coefficients/tour_mode.csv}\n"
+    (root / "project.yaml").write_text(said, encoding="utf-8")
+    (root / CHANGED).write_text("name,index,value\nasc,low/shared_ride,-1.4\n", encoding="utf-8")
+    yield from served(root)
+
+
+def test_a_number_of_a_starter_is_changed_in_a_row_of_the_projects_own(changed, page, tmp_path):
+    rows, theirs = tmp_path / "kid" / CHANGED, tmp_path / "city" / CSV
+    was, starter = rows.read_bytes(), theirs.read_bytes()
+    go(page, changed, "travel.tour_mode")
+    sees(page, "a number you change goes to coefficients/tour_mode.csv", ".where")
+    for label, shown, typed in [("^Constant, Shared ride", "-1.4", "-1.25"), ("^B pass", "0.8", "1.1")]:
+        cell = page.get_by_label(re.compile(label)).first
+        assert cell.input_value() == shown
+        cell.click()
+        page.keyboard.type(typed)
+        page.keyboard.press("Enter")
+    sees(page, "2 numbers changed", ".savebar")
+    assert rows.read_text(encoding="utf-8").split() == ["name,index,value", "asc,low/shared_ride,-1.25", "b_pass,,1.1"]
+    assert sorted(p.name for p in (tmp_path / "kid").iterdir()) == ["coefficients", "project.yaml"]
+    page.get_by_role("button", name="Revert all").click()
+    page.get_by_role("button", name="Revert only what changed since").click()
+    sees(page, "1 number changed", ".savebar")
+    assert rows.read_bytes() == was and theirs.read_bytes() == starter
 
 
 def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(app, page, city):
@@ -1535,7 +1582,7 @@ def test_the_streets_lie_where_the_zones_are_once_they_are_turned_on(shaped, bro
     window.route("https://tile.openstreetmap.org/**", answer)
     page = window.new_page()
     page.set_default_timeout(10 * SECONDS)
-    page.on("pageerror", lambda e: wrong.append(e))
+    page.on("pageerror", lambda e: None if CUT_OFF.search(str(e)) else wrong.append(e))
     go(page, shaped, address("base", WORKERS, 1, workplace(shaped)["id"]))
     button, credit = (
         page.get_by_role("button", name="Streets"),

@@ -27,7 +27,7 @@ from ...spec import ChoiceModel
 from ...spec_files import load_logsum_spec, load_sample_spec, load_via_spec
 from ...spec_tree import SKIM_NS, ZONE_NS, Ref
 from ...yaml_lines import shown
-from ..choices.models import constants_of, overlay_constants
+from ..choices.models import constants_of, overlay_coefficients, overlay_constants
 from ..packages.contract import LOG, LOG_IS_READ, Contract
 from ..packages.decl import Declarations, PackageDecl, StepDecl
 from ..packages.depends import ALL, Touched, label, measure_id, read_by, table_id
@@ -770,6 +770,7 @@ class StepChecks:
         if id(sub) in self.g.compiled:
             return
         self.g.compiled[id(sub)] = sub
+        overlay_coefficients(sub, self.decl.packages.values())
         overlay_constants(sub, self.g.constants)
         try:
             compile_model(sub)

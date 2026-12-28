@@ -25,7 +25,7 @@ from pathlib import Path
 
 import polars as pl
 
-from ...errors import DataError
+from ...errors import BlocksError
 from ..packages.decl import HOUSEHOLDS, Declarations
 from ..reporting.progress import saved_steps
 from ..saved import runs, state
@@ -91,7 +91,7 @@ def _world(
 
 
 def each_row_once(saves: list[Path], tables: Collection[str], decl: Declarations, data: str | None) -> None:
-    """Raise DataError when two of the blocks' saves have a row with the same key in one of these tables, of those that the
+    """Raise BlocksError when two of the blocks' saves have a row with the same key in one of these tables, of those that the
     blocks divide."""
     for table in sorted(partitioned_entities(decl).intersection(tables)):
         files = [Layout(p, flat=True).world / "entity" / f"{table}.parquet" for p in saves]
@@ -100,7 +100,7 @@ def each_row_once(saves: list[Path], tables: Collection[str], decl: Declarations
 
 
 def _each_key_once(table: str, files: list[Path], decl: Declarations, data: str | None) -> None:
-    """Raise DataError when two blocks gave a row the same key: what they made is then in the run twice."""
+    """Raise BlocksError when two blocks gave a row the same key: what they made is then in the run twice."""
     key = decl.entities[table].key
     keys = pl.concat([pl.read_parquet(f, columns=[key])[key].cast(pl.Int64) for f in files])
     if keys.n_unique() == keys.len():
@@ -125,7 +125,7 @@ def _each_key_once(table: str, files: list[Path], decl: Declarations, data: str 
             f"households, so it makes the key of a new row from the row it is for, above every key of the file, as "
             f"10**9 + {decl.entities[HOUSEHOLDS].key}, and does not count on from the last one"
         )
-    raise DataError(
+    raise BlocksError(
         f"{table}: two blocks gave {twice.len():,} rows the same {key}, e.g. {', '.join(map(str, twice.head(5)))}. {by}"
         + ("" if steps else ". Or run the project in one piece, with --blocks 1")
     )

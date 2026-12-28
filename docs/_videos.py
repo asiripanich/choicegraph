@@ -122,6 +122,16 @@ VIDEOS = (
         "Recorded on a cloud machine with 4 cores and 16 GB, December 2026",
     ),
     Video(
+        "every-core",
+        "Every core, with nothing to set",
+        "1:07",
+        "workers-memory-chunks",
+        "A run looks at the cores, the memory and the households, and picks its blocks. What it saves, and how to overrule it.",
+        "Measured on a cloud machine with 4 cores and 16 GB, December 2026",
+        commit="3625bfb758f5aef2113ae4f56e321389cdfa4763",
+        section="#what-a-run-picks",
+    ),
+    Video(
         "blocks-per-step",
         "Choose the blocks for each step",
         "1:13",
@@ -293,9 +303,10 @@ VIDEOS = (
     Video(
         "app-edit",
         "Change a model, and take it back",
-        "0:55",
+        "1:04",
         "ui",
         "Type a new number, add a term, and undo what you did not mean.",
+        commit="4ec216a4f3a0baeea0868cf91806d0a0ea92a66e",
         section="#editing-a-model",
         group="videos-app",
     ),

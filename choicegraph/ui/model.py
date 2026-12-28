@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import csv
 import re
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
@@ -179,7 +180,12 @@ def item_comment(lines: list[str], value: object) -> str:
 
 def read_rows(path: Path) -> tuple[list[str], list[Row]]:
     """The CSV's value columns (value, then alternatives) and its rows as written."""
-    lines = csv_lines(plain(read(path)))
+    return rows_in(plain(read(path)))
+
+
+def rows_in(text: str) -> tuple[list[str], list[Row]]:
+    """The same of a CSV's text."""
+    lines = csv_lines(text)
     top = header_at(lines) + 1
     header = next(csv.reader(lines[top - 1 : top]), [])
     columns = [c for c in header if c not in ("name", "index", NOTE)]
@@ -204,9 +210,9 @@ def read_rows(path: Path) -> tuple[list[str], list[Row]]:
     return columns, rows
 
 
-def read_model(spec: Path, find_coefficients, shown: str) -> ModelView:
-    """The spec at `spec` for the editor. find_coefficients(file name) gives the CSV a run reads for it (the
-    nearest folder of the package that has it), or None."""
+def read_model(spec: Path, find_coefficients, shown: str, rows_of: Callable = read_rows) -> ModelView:
+    """The spec at `spec` for the editor. find_coefficients(file name) gives the CSV that it names (the nearest folder of
+    the package that has it), or None. rows_of(path): the columns and rows of that CSV as a run reads them."""
     try:
         text = plain(read(spec))
         raw = load_yaml(text) or {}
@@ -243,7 +249,7 @@ def read_model(spec: Path, find_coefficients, shown: str) -> ModelView:
     csv_name = raw.get("coefficients") if isinstance(raw.get("coefficients"), str) else None
     csv_path = find_coefficients(csv_name) if csv_name else None
     if csv_path is not None:
-        columns, rows = read_rows(csv_path)
+        columns, rows = rows_of(csv_path)
     by_name: dict[str, list[Row]] = {}
     for row in rows:
         by_name.setdefault(row.name, []).append(row)
