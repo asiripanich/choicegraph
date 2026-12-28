@@ -263,7 +263,9 @@ def _split(root: Path, args: dict, several: bool) -> Command:
     from ..core.split import KIND, Split
 
     if not several:
-        raise SpecError("a browser tab has one process, which this can't share out. choicegraph on your own computer can")
+        raise SpecError(
+            "a browser tab has one process, which this can't share out. choicegraph on your own computer can"
+        )
     run, base = _value(args, "run"), _value(args, "base")
     meta = runs.read(runs.run_folder(root, run))
     if not meta.get("scenario"):

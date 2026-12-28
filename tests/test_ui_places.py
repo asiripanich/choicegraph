@@ -23,6 +23,7 @@ STATIC = Path(pages.__file__).parent / "static"
 # parts of a step on Models, or a page of their own
 IN_THE_APP = [
     ("project", r"(data|inputs|fetch|map|skims)(\..*)?", "#project/data"),
+    ("scenario", r"parts.*", "Results, What did what"),
     ("scenario", r".*", "#scenarios"),
     ("project", r"method|seed|sample|skip_failed_households|options", "#project/run"),
     ("project", r"save.*", "#project/keep"),

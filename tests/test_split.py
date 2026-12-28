@@ -8,6 +8,8 @@ import pytest
 from choicegraph.cli import main
 from choicegraph.core import side_by_side
 from choicegraph.core.dashboard.board import Board
+from choicegraph.errors import SpecError
+from choicegraph.ui.commands import asked
 from choicegraph.ui.dashboard import Dashboard, ask
 from choicegraph.ui.workspace import Workspace
 from dashboard_city import make
@@ -134,6 +136,28 @@ def test_what_cannot_be_taken_apart(city, app, capsys):
     refused("the project has no scenarios/nope.yaml", "nope", "--parts")
     refused("--parts has no --models", "pricing", "--parts", "--models")
     refused("--memory goes with --parts", "pricing", "--memory", "2")
+
+
+def test_the_app_asks_for_the_runs_that_are_missing(city):
+    def split(**more):
+        (it,) = asked(city, {"split": {"run": "pricing", "base": "base", **more}})
+        return it
+
+    it = split()  # all of them are there
+    assert it.typed == "choicegraph compare pricing --parts --base base"
+    assert it.argv == ("compare", "pricing", str(city), "--parts", "--base", "base")
+    assert it.makes == {"pricing-parts": "split/pricing"} and (it.count, it.kept, it.again) == (0, 3, False)
+    it = split(again=True)
+    assert it.typed.endswith("--base base --again") and (it.count, it.kept) == (3, 0)
+    for of, why in (
+        ("base", "base is a run of no scenario"),
+        ("short_walks", "changes one thing"),
+        ("--again", "not a value"),
+    ):
+        with pytest.raises(SpecError, match=why):
+            split(run=of)
+    with pytest.raises(SpecError, match="a browser tab has one process"):
+        asked(city, {"split": {"run": "pricing", "base": "base"}}, several=False)
 
 
 def test_other_names_for_the_parts_make_no_run_again(city, app, made):

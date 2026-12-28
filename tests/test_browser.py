@@ -1047,6 +1047,40 @@ def test_two_runs_are_compared_for_everyone_and_for_a_part(app, page, city):
     assert "f.households=income" in page.url
 
 
+def test_what_each_change_of_a_scenario_did(app, page, city):
+    """Results, "What did what": the runs that tell the changes apart are made on a click, and each change has its share."""
+    file = city / "scenarios/pricing.yaml"
+    file.write_text("constants: {walk_limit: 0.5}\ncoefficients:\n  tour_mode: {b_cost: -1}\n")
+    assert main(["run", str(city), "--scenario", "pricing", *dashboard_city.OPT]) == 0
+    go(page, app, "results?base=base&runs=pricing")
+    page.get_by_role("button", name="What did what").click()
+    page.get_by_role("heading", name="Which of the two changes did what?").wait_for()
+    sees(page, "That takes 4 runs. 2 of them are there, so 2 are still to be made")
+    page.get_by_role("button", name="Find out").click()
+    page.get_by_role("heading", name="Making the runs that tell the two changes apart").wait_for()
+    steps = page.locator(".wf li")
+    steps.first.wait_for(timeout=60 * SECONDS)
+
+    page.get_by_label("Count").select_option(label="Walk")
+    page.locator(".cparts p", has_text="Walk: ").wait_for()
+    walk = [
+        dashboard_city.tours(city / "runs" / name).filter(pl.col("mode") == "walk").height
+        for name in ("base", "pricing")
+    ]
+    shown = [int(text.replace(",", "").replace("\u2212", "-")) for text in page.locator(".wf-says b").all_inner_texts()]
+    assert [shown[0], shown[-1]] == walk and abs(sum(shown[:-1]) - walk[1]) <= 2  # each is rounded by itself
+
+    page.get_by_text("Name the changes, or put some together").click()
+    page.get_by_label("The name of b_cost: -1").fill("dearer trips")
+    page.get_by_role("button", name="Save the names").click()
+    page.locator(".wf-name", has_text="Dearer trips").wait_for()  # and no run is made again for it
+    assert "dearer trips: coefficients.tour_mode.b_cost" in file.read_text()
+
+    page.set_viewport_size({"width": 402, "height": 709})
+    wide = "document.querySelector('.main').scrollWidth <= document.querySelector('.main').clientWidth"
+    page.wait_for_function(wide)
+
+
 def test_a_run_is_ticked_alone_or_beside_others(app, page, city):
     """The project as it is becomes the base, whichever was ticked first; a run alone shows its values, not a change."""
     half = shutil.copytree(city / "runs/short_walks", city / "runs/half")
