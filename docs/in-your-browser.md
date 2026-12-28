@@ -41,7 +41,12 @@ worker, which does the run and sends its progress and results back. Stopping the
 ## What to know
 
 - **A reload forgets.** Your changes and runs last as long as the page is open.
-- **It needs a computer** with some 2 GB of free memory and a recent Chrome, Edge, Firefox or Safari. It is not made for a phone.
+- **It needs memory:** about 1.4 GB on a computer while a run goes, in a recent Chrome, Edge, Firefox or Safari.
+- **On a phone or a tablet** the app takes less, about 1 GB, and waits while a run goes: the black bar names the step it is at, and a run can't be stopped.
+  An iPhone ends a page that takes too much. The Models and Compare screens are easier to read on a computer.
+
+  <img src="_static/in-your-browser-phone.png" width="520" alt="The Run screen on a phone: while a run goes, the black bar names the step it is at; after it, the finished run is under the form">
+
 - **The choices are the same** as those of an installed choicegraph: a test holds every share of all 45 steps to them.
 - **What is left out:** a run uses one core, so Memory and Workers stay empty, and there is no road assignment. The project is the example; you can't bring your
   own files yet.
