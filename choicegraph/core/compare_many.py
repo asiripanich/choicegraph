@@ -43,6 +43,7 @@ class Compared:
     each: Mapping[str, Comparison]  # run -> its tables beside the base's; not of a study
     not_narrowed: list[str]  # models and summaries that no filter of the segment reaches
     folders: dict[str, Path] = field(default_factory=dict)  # run -> where its tables were written
+    region: Mapping[str, dict] = field(default_factory=dict)  # what no segment reaches, where `each` does not say it
 
 
 def compare_many(
@@ -50,15 +51,25 @@ def compare_many(
 ) -> Compared:
     """These runs beside the base. segment: one of the project's, by name. anyway: the runs to show although they are of
     other people than the base's; True for any."""
-    asked = segments.one(extends.chain_of(board.root)[0], segment) if segment is not None else None
+    asked = named(board, segment)
     over = names if anyway is True else anyway or ()
     view = board.look(base, names, asked.filters if asked else {}, over)
     if not view.beside:
         why = {**{n: str(OtherPeople(w)) for n, w in view.said["refused"].items()}, **view.said["cannot"]}
         raise SpecError(next(iter(why.values())) if len(why) == 1 else _each(why))
-    out_of_reach = [s.panel.name for s in view.shown if asked and not _narrowed(view, s)]
+    out_of_reach = not_reached(view, asked)
     each = {name: _tables(view, name, b, asked, out_of_reach) for name, b in view.beside.items() if b.run.kind != STUDY}
     return Compared(view, asked, each, out_of_reach)
+
+
+def named(board: Board, segment: str | None) -> Segment | None:
+    """The project's segment of this name."""
+    return None if segment is None else segments.one(extends.chain_of(board.root)[0], segment)
+
+
+def not_reached(view: View, segment: Segment | None) -> list[str]:
+    """The models and summaries that no filter of the segment reaches."""
+    return [s.panel.name for s in view.shown if segment and not _narrowed(view, s)]
 
 
 def save(
