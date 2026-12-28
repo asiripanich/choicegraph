@@ -7,7 +7,7 @@ own, see [Check that it chooses the same](import-check.md#check-that-it-chooses-
 | Check | Result |
 | --- | --- |
 | **Same random draws**, 10,000 households, every step | 20 of 24 steps give exactly ActivitySim's choices. The other 4 differ in a few choices (7 to 55), all because of ActivitySim. The check also found two small choicegraph bugs, now fixed |
-| **Whole region**, 2.9 million households, 10 choicegraph runs against 1 ActivitySim run | About 3,780 figures compared. Four causes explain every gap; with them removed, the gaps are no bigger than chance |
+| **Whole region**, 2.9 million households, 10 choicegraph runs against 1 ActivitySim run | About 3,780 figures compared. Four causes explain every gap; with them removed, the gaps are no bigger than chance. Two more runs on 28 December show nothing new |
 | **40 seeds a side**, 5,000 households | 342 of 377 summaries within two standard errors, 5 over three: 3 from a fault of ActivitySim's, 2 by chance |
 
 ## Same random draws, every step
@@ -41,14 +41,12 @@ All 2,875,192 households, shadow pricing off, 10 choicegraph runs (different see
 one ActivitySim run, on about 3,780 figures: shares, means and counts per model. With one
 ActivitySim run, a very small real gap could still hide in the noise.
 
-Four causes explain every gap that is bigger than chance. Three are ActivitySim's, one is
-shared:
+Four causes explain every gap that is bigger than chance:
 
-1. **A school pick-up of two or more children goes to the wrong school first, in both tools.**
-   28,253 tours in the full run. ActivitySim never visits the first school; choicegraph's trip chain jumped from one
-   school to the other. choicegraph's side is fixed in [PR 438](https://github.com/asiripanich/choicegraph/pull/438):
-   on the full region, broken trip chains went from 28,253 to 0, in 393 s instead of 388 s and with the same 15.5 GB
-   of own memory. The comparison above was made before the fix and has not been repeated.
+1. **ActivitySim takes a school pick-up of two or more children to the wrong school.**
+   28,253 tours in the full run. ActivitySim never visits the first school, so its escort tours are shorter:
+   3.39 miles on average against 3.44 in choicegraph, which visits every school and leaves no trip chain broken. The ten runs were made
+   before [PR 438](https://github.com/asiripanich/choicegraph/pull/438) and still jumped from one school to the other.
 2. **ActivitySim copies escort trip modes the wrong way.** The driver takes the mode of the last child
    whose trip comes after the driver's in the trips table, and the children keep their own. Walk is 11.79% of trips in ActivitySim and 11.05% in
    choicegraph. Leave out escorted trips and no mode share differs by more than 0.024 points.
@@ -64,6 +62,11 @@ shared:
 
 Where chance alone would give 56 figures over 3 standard errors, the run has 99 and, with the four
 causes removed, 57. Over 5 it is 36 against 3 expected, then 3. Over 8 it is 21, then none.
+
+**Checked again on 28 December 2026.** Two more runs of the whole region, at commit `fd82262`, give the same picture: 98 figures over 3
+standard errors, 55 over 4, 37 over 5 and 22 over 8. What moved since the ten runs comes from the two fixes made after them,
+[PR 437](https://github.com/asiripanich/choicegraph/pull/437) and [PR 438](https://github.com/asiripanich/choicegraph/pull/438). A third
+run with both taken out differs from the ten by chance alone: 50 figures over 3, 8 over 4, 2 over 5 and none over 8.
 
 <details>
 <summary>One figure per model, ActivitySim against choicegraph</summary>
