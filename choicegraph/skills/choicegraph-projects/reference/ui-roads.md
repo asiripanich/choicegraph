@@ -2,8 +2,8 @@
 
 # The roads and the transit lines, on a map
 
-**Press Roads and transit, at the top of the Results tab, to see what every road and every transit line carries, who uses it, and what a scenario changes there.** This page shows
-how to read that map in [the browser app](ui.md).
+**Press Roads and transit, at the top of the Results tab, to see what every road and every transit line carries, who uses it and where they live, and what a
+scenario changes there.** This page shows how to read that map in [the browser app](ui.md).
 
 
 ![The Results tab on its map of the roads in the evening peak: a wider road carries more vehicles and a darker one is fuller. A list beside the map names the longest full stretches, and bars under it pick the time of day](https://cg.amarin.dev/stable/_images/ui-roads.png)
@@ -40,7 +40,7 @@ The address holds all you picked, so a reload or a link shows the same map.
 | a road | its vehicles by time of day, how full it is, and how long it takes to drive |
 | a place on a transit line | the riders there, and which lines carry them |
 | a line, in the list | its boardings by time of day, and how many are on it from the first stop to the last |
-| any of them | who uses it, by income and purpose, or by what your project splits its trips by |
+| any of them | who uses it, by income and purpose, or by what your project splits its trips by, and [where they live](#where-they-live) |
 
 A row of the list also takes the map to its road or line.
 
@@ -61,7 +61,22 @@ A click on a road or a line says who uses it. The mark on each bar is that group
 - **Your own groups.** A project says what its trips are split by, with `by:` in the step that sums them
   ([Who uses each road and line](https://cg.amarin.dev/stable/extensions/aequilibrae.html#who-uses-each-road-and-line)). `examples/mtc_small` has income and purpose.
 
-[Filters and segments](ui-results.md#filters-and-segments) do not reach this map.
+## Where they live
+
+
+![Where the people live who drive over the bridge from San Francisco to Oakland in the morning peak: most of them in San Francisco and just south of it. The bridge is a black line on the map](https://cg.amarin.dev/stable/_images/ui-roads-homes.png)
+
+Whose road is it? Click a road or a line, then **Show where they live**. The map shades the places where the people who use it live: the darker, the more of them. This is the
+bridge from San Francisco to Oakland in the morning peak, and 84% of its drivers live in five districts of the city or just south of it.
+
+- **Of** picks one group, such as people with a low income.
+- **Homes by** picks larger or smaller areas. A project with over 100 zones starts with larger ones, because a single zone has few sampled trips.
+- **The first time takes a while**: up to half a minute for a road or a line of this map, and a minute and a half for the whole day. The run keeps the answer, so the next time
+  is at once.
+
+The numbers add up to the traffic of residents on the road, or to the boardings of the line.
+
+[Filters and segments](ui-results.md#filters-and-segments) do not reach these maps.
 
 ## Chance
 
@@ -74,5 +89,6 @@ A few percent on a small road can be chance, as the trips are those of the sampl
 - **Where the nodes are.** Name a file with a point for each node of the network, under `map:` in `project.yaml`
   ([The places of the roads](inputs.md#the-places-of-the-roads)). No run reads it, so runs that you have show the map too.
 - **Who makes the trips**, for **Who uses it**: a run made with `by:`, as above.
+- **Where the zones are**, for **Where they live**: [the shapes of your zones, or their places](inputs.md#the-shapes-of-the-zones).
 - **Names, if you have them.** A column `name` in the file of your links, or in that of your transit lines, says what the list calls a road or a line. Without it,
   a road is called by the number of its link.

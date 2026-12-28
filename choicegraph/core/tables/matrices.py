@@ -38,7 +38,7 @@ what later steps in the loop read.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
@@ -219,6 +219,12 @@ def _cell_dtype(n: int) -> type:
     return np.int32 if n * n <= np.iinfo(np.int32).max else np.int64
 
 
+def added_up(cells: np.ndarray, trips: np.ndarray, zones: int) -> Cells:
+    """The trips of rows that are each in one cell, by cell."""
+    cell, at = np.unique(cells, return_inverse=True)
+    return Cells(cell.astype(_cell_dtype(zones)), np.bincount(at.ravel(), weights=trips, minlength=len(cell)))
+
+
 def _aligned(a: Cells, b: Cells) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Both sets' trips over the union of their cells (0 where a set has none)."""
     union = np.union1d(a.cell, b.cell)
@@ -357,6 +363,17 @@ class OdMatrices:
         return pl.concat(parts)
 
 
+class Counted(NamedTuple):
+    """Rows of the step's table that one matrix counts, for one class, leg and period."""
+
+    cls: str
+    period: str
+    table: pl.DataFrame  # the rows of the class
+    at: np.ndarray  # which of them
+    cell: np.ndarray  # the cell of each, int64
+    trips: np.ndarray  # what each adds to it
+
+
 def sum_trips(
     where: str,
     name: str,
@@ -372,6 +389,65 @@ def sum_trips(
     weight column, or 1, and takes its mode from options["mode_column"] if given. zone_ids are the zones trips go
     between. whole, with two zone levels: the large zones the matrices are between, and
     the position among them of each zone in zone_ids."""
+    out = OdMatrices(name, np.asarray(zone_ids) if whole is None else whole[0])
+    size = len(out.zone_ids)
+    by = options.get("by") or {}
+    if by:
+        out.groups = OdMatrices(name, out.zone_ids)
+
+    def put(into: OdMatrices, key: tuple[str, str], cells: np.ndarray, trips: np.ndarray) -> None:
+        """Add trips to the cells of a matrix."""
+        got = added_up(cells, trips, size)
+        have = into.sparse.get(key)
+        if have is not None:
+            union, x, y = _aligned(have, got)
+            got = Cells(union.astype(_cell_dtype(size)), x + y)
+        into.sparse[key] = got
+
+    for c in _counted(where, rows, key, options, modes, zone_ids, whole):
+        put(out, (c.cls, c.period), c.cell, c.trips)
+        if out.groups is None:
+            continue
+        out.rows[c.cls, c.period] = out.rows.get((c.cls, c.period), 0.0) + len(c.at)
+        for split, column in by.items():
+            values = c.table[column].gather(c.at)
+            for value in values.unique().sort().to_list():
+                its = (values == value).to_numpy()
+                put(out.groups, (_group(c.cls, split, value), c.period), c.cell[its], c.trips[its])
+    return out
+
+
+def each_trip(
+    where: str,
+    rows: pl.DataFrame,
+    key: str,
+    options: dict,
+    modes: pl.DataFrame | None,
+    zone_ids: np.ndarray,
+    whole: tuple[np.ndarray, np.ndarray] | None,
+    period: str,
+    keep: list[str],
+) -> dict[str, pl.DataFrame]:
+    """The rows that `sum_trips` adds up in a period, one by one: class -> `cell` and `trips` as in its matrix, and these columns
+    of the rows."""
+    parts: dict[str, list[pl.DataFrame]] = {}
+    for c in _counted(where, rows, key, options, modes, zone_ids, whole):
+        if c.period == period and len(c.at):
+            its = c.table.select(keep)[c.at].with_columns(pl.Series("cell", c.cell), pl.Series("trips", c.trips))
+            parts.setdefault(c.cls, []).append(its)
+    return {cls: pl.concat(each) for cls, each in parts.items()}
+
+
+def _counted(
+    where: str,
+    rows: pl.DataFrame,
+    key: str,
+    options: dict,
+    modes: pl.DataFrame | None,
+    zone_ids: np.ndarray,
+    whole: tuple[np.ndarray, np.ndarray] | None,
+) -> Iterator[Counted]:
+    """What each matrix counts, a class, leg and period at a time (the arguments of sum_trips)."""
     zone_ids = np.asarray(zone_ids)
     zones = RowIndex(zone_ids)
 
@@ -404,25 +480,12 @@ def sum_trips(
         if rows[times].null_count():
             raise DataError(f"{where}: {rows[times].null_count()} rows of {options['from']} have no {times}")
         rows = rows.with_columns((pl.col("weight") * pl.col(times).cast(pl.Float64)).alias("weight"))
-    out = OdMatrices(name, zone_ids if whole is None else whole[0])
-    size = len(out.zone_ids)
-    by = options.get("by") or {}
-    if by:
-        out.groups = OdMatrices(name, out.zone_ids)
-        for column in by.values():
-            if rows[column].null_count():
-                raise DataError(f"{where}: by: {rows[column].null_count()} rows of {options['from']} have no {column}")
-        rows = rows.with_columns(key_texts(rows[column]).alias(column) for column in dict.fromkeys(by.values()))
-
-    def put(into: OdMatrices, key: tuple[str, str], cells: np.ndarray, trips: np.ndarray) -> None:
-        """Add trips to the cells of a matrix."""
-        cell, at = np.unique(cells, return_inverse=True)
-        got = Cells(cell.astype(_cell_dtype(size)), np.bincount(at.ravel(), weights=trips, minlength=len(cell)))
-        have = into.sparse.get(key)
-        if have is not None:
-            union, x, y = _aligned(have, got)
-            got = Cells(union.astype(_cell_dtype(size)), x + y)
-        into.sparse[key] = got
+    size = len(zone_ids if whole is None else whole[0])
+    by = list(dict.fromkeys((options.get("by") or {}).values()))
+    for column in by:
+        if rows[column].null_count():
+            raise DataError(f"{where}: by: {rows[column].null_count()} rows of {options['from']} have no {column}")
+    rows = rows.with_columns(key_texts(rows[column]).alias(column) for column in by)
 
     for cls, c in options["classes"].items():
         picked = rows.filter(pl.col("mode").is_in(c["modes"])) if c["modes"] else rows
@@ -454,17 +517,7 @@ def sum_trips(
                 codes = p.cast(pl.Enum(periods)).to_physical().to_numpy()
             for i, period in enumerate(periods):
                 sel = np.arange(len(oi)) if codes is None else np.flatnonzero(codes == i)
-                cells, trips = oi[sel].astype(np.int64) * size + di[sel], w[sel]
-                put(out, (cls, period), cells, trips)
-                if out.groups is None:
-                    continue
-                out.rows[cls, period] = out.rows.get((cls, period), 0.0) + len(sel)
-                for split, column in by.items():
-                    values = picked[column].gather(sel)
-                    for value in values.unique().sort().to_list():
-                        its = (values == value).to_numpy()
-                        put(out.groups, (_group(cls, split, value), period), cells[its], trips[its])
-    return out
+                yield Counted(cls, period, picked, sel, oi[sel].astype(np.int64) * size + di[sel], w[sel])
 
 
 @dataclass

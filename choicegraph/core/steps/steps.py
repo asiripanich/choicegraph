@@ -24,7 +24,7 @@ is.
 from __future__ import annotations
 
 import inspect
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -64,7 +64,7 @@ from ..packages.depends import lacking, measure_id, read_by, stored, table_id
 from ..packages.extensions import ExtensionStep, ask, find_kind, find_step
 from ..packages.phases import COMBINE, ONCE, InBlocks, Meets
 from ..tables import expr as cexpr
-from ..tables.matrices import OD_MATRICES, OdMatrices, sum_trips
+from ..tables.matrices import OD_MATRICES, OdMatrices, each_trip, sum_trips
 from ..world.links import partitioned_entities
 from ..world.log import choice_column
 from .step_checks import BAD_SPEC, MODELS, SETTINGS, Code, read_code, steps_named
@@ -1045,8 +1045,11 @@ class MatricesStep(StepDecl):
     def _keep(self, project: Project, raw: OdMatrices) -> None:
         """Hand the project the matrices, once every household's trips are added up: scaled by the share of households
         sampled, so that they hold everyone's trips."""
-        rate = project.sample_rate(self.options["from"]) if self.options["expand"] else 1.0
+        rate = self._rate(project)
         project._keep_matrices(self.target, raw if rate == 1.0 else raw.scaled(1 / rate))
+
+    def _rate(self, project: Project) -> float:
+        return project.sample_rate(self.options["from"]) if self.options["expand"] else 1.0
 
     def describe(self, checks: StepChecks) -> None:
         decl, t, o = checks.decl, checks.touched, self.options
@@ -1097,6 +1100,42 @@ class MatricesStep(StepDecl):
         return []
 
     def run(self, ctx: StepContext) -> None:
+        project = ctx.project
+        rows, key, modes, zones, whole = self._table(ctx, ())
+        if project._team.rank and self.options["from"] not in partitioned_entities(project.declarations):
+            rows = rows.clear()  # every process holds the whole table: the first one counts its trips
+        raw = sum_trips(f"{ctx.package.name}.{self.label}", self.target, rows, key, self.options, modes, zones, whole)
+        raw = project._team.sum(f"{OD_SUM}{self.target}", raw)  # every block's households
+        self._keep(project, raw)
+
+    def trips(self, ctx: StepContext, period: str, paths: Collection[str]) -> dict[str, pl.DataFrame]:
+        """The trips of one period that it sums in a saved run, one by one: class -> `cell`, `trips` (as in the matrix, for
+        everyone) and these columns and link paths of the table."""
+        rows, key, modes, zones, whole = self._table(ctx, paths, self.needs(ctx.declarations, paths))
+        where, keep = f"{ctx.package.name}.{self.label}", list(paths)
+        each = each_trip(where, rows, key, self.options, modes, zones, whole, period, keep)
+        return {cls: of.with_columns(pl.col("trips") / self._rate(ctx.project)) for cls, of in each.items()}
+
+    def needs(self, decl: Declarations, paths: Collection[str]) -> dict[str, set[str]]:
+        """The columns that `trips` reads, by table: those that it names, and what by: and these paths lead to."""
+        o = self.options
+        table = o["from"]
+        named = [o.get("mode_column"), o.get("weight"), *(c.get("where") for c in o["classes"].values())]
+        out = {table: {c for c in [*named, *(c for leg in o["legs"] for c in leg)] if c}}
+        for path in [*o["by"].values(), *paths]:
+            *links, last = path.split(".")
+            at = table
+            for name in links:
+                link = decl.link(at, name)
+                assert link is not None  # check_split read by:, and the paths of others are made of links
+                at = link.target
+                out.setdefault(at, set())
+            out[at].add(last)
+        return out
+
+    def _table(self, ctx: StepContext, more: Collection[str], needs: dict[str, set[str]] | None = None) -> tuple:
+        """What it sums: the rows of its table, with the columns and paths of by: and `more`, their key, the choices of its mode model,
+        and the zones (see sum_trips). needs: the only columns to read, by table."""
         project, o = ctx.project, self.options
         where = f"{ctx.package.name}.{self.label}"
         skims = project.world.current_skims()
@@ -1119,24 +1158,16 @@ class MatricesStep(StepDecl):
             if not modes.height and project._team.alone:
                 raise DataError(f"{where}: mode model {model!r} made no choices")
         large = skims.large_at if isinstance(skims, TwoZoneSkims) else None  # two zone levels: sum to the large zones
-        rows = ctx.table(table)
-        paths = [c for c in dict.fromkeys(o["by"].values()) if c not in rows.columns]
+
+        def read(name: str) -> pl.DataFrame:
+            return ctx.table(name) if needs is None else project.view(name, columns=frozenset(needs[name]))
+
+        rows = read(table)
+        paths = [c for c in dict.fromkeys([*o["by"].values(), *more]) if c not in rows.columns]
         if paths:
-            rows = rows.with_columns(project.world.snapshot().path_values(table, rows, paths, ctx.table).values())
-        if project._team.rank and table not in partitioned_entities(project.declarations):
-            rows = rows.clear()  # every process holds the whole table: the first one counts its trips
-        raw = sum_trips(
-            where,
-            self.target,
-            rows,
-            key,
-            o,
-            modes,
-            np.asarray(skims.zone_ids),
-            whole=None if large is None else (np.asarray(skims.whole.zone_ids), large),
-        )
-        raw = project._team.sum(f"{OD_SUM}{self.target}", raw)  # every block's households
-        self._keep(project, raw)
+            rows = rows.with_columns(project.world.snapshot().path_values(table, rows, paths, read).values())
+        whole = None if large is None else (np.asarray(skims.whole.zone_ids), large)
+        return rows, key, modes, np.asarray(skims.zone_ids), whole
 
 
 def _gives_nothing(given: Any, where: str, what: str) -> None:

@@ -19,6 +19,7 @@ from choicegraph.ui.workspace import Workspace
 ASKS = "results?base=base&runs=dearer_driving&show=roads"
 BAY = (0.52, 0.6)  # where the bay is on the map of the whole region, as shares of its width and height
 BRIDGE = "I-80 east, San Francisco"
+OVER = "20019"  # its link
 STREET = "8112"  # a link of a main road in Oakland
 
 
@@ -79,6 +80,12 @@ def main(project: Path, out: Path, chromium: str | None = None) -> None:
         page.locator(".cnet-who").first.wait_for(timeout=120_000)
         page.locator(".cnet-card").screenshot(path=out / "ui-roads-who-link.png")
         smaller(out / "ui-roads-who-link.png")
+        page = browser.new_page(viewport={"width": 1400, "height": 1060}, device_scale_factor=1.5)
+        page.goto(
+            f"http://127.0.0.1:{server.port}/?token=pictures#results?base=base&show=roads&time=AM&live=1&pick=link:{OVER}"
+        )
+        page.locator(".cnet-side ol li").first.wait_for(timeout=120_000)
+        picture(page, out / "ui-roads-homes.png")
         browser.close()
     server.shutdown()
     server.server_close()

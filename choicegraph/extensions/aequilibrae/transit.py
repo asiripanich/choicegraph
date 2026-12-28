@@ -55,6 +55,7 @@ import polars as pl
 
 from choicegraph.extend import DataError, OdMatrices, SpecError, StepContext, positions
 
+ON_KEY = "key_lines.npz"  # by period and class, the pairs of zones whose riders take the class's key lines alone, as bits (follow.py)
 _SETTINGS = {"matrices", "periods", "classes", "walk", "cores"}
 _DEFAULTS = {"wait": 0.5, "ride_share": 0.0, "key_within": 0.0}  # the settings that may be left out
 _OPTIONAL = {*_DEFAULTS, "scale", "buses", "perceived"}
@@ -668,6 +669,7 @@ def assign_transit(step: StepContext) -> None:
     scale, wait, cores = float(opts["scale"]), float(opts["wait"]), int(opts["cores"])
     out: list[pl.DataFrame] = []
     users: list[pl.DataFrame] = []
+    on_key: dict[str, np.ndarray] = {}
     stranded: dict[str, float] = {}
     for period in opts["periods"]:
         pieces = timed(period)
@@ -681,6 +683,7 @@ def assign_transit(step: StepContext) -> None:
             alone = np.zeros_like(m, dtype=bool)
             if how.key and m.sum() > 0:  # riders take the key lines alone where the skims say they do
                 alone = transit_skims(graph, how, [], cores)[1]
+                on_key[f"{period} {name}"] = np.packbits(alone)
             riders[name], lost = _ride(graph, m, alone, usable, how, cores)
             stranded[name] = stranded.get(name, 0.0) + lost
             for by, its in demand.split(name, period).items():
@@ -703,6 +706,7 @@ def assign_transit(step: StepContext) -> None:
     )
     table = table.select(*first, pl.exclude(first))
     table.write_parquet(step.outputs / "transit.parquet")
+    np.savez_compressed(step.outputs / ON_KEY, **on_key)  # type: ignore[arg-type]  # numpy types the keyword names as flags
     if users:
         pl.concat(users).write_parquet(step.outputs / "transit_users.parquet")
     lost = sum(stranded.values())

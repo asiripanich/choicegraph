@@ -13,7 +13,9 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.dashboard import homes
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.saved.results import Results
 from choicegraph.core.steps.steps import ShippedStep
 from choicegraph.errors import DataError, SpecError
 from choicegraph.extend import StepContext
@@ -247,7 +249,7 @@ def build(world, **options):
 
     _build(world, **options)
     zones = {[int(z) for z in zones]}
-    read_links(world, Path(__file__).parent / "links.csv", zones=zones, centroids=(999_000, 999_999))
+    read_links(world, Path({str(proj)!r}) / "links.csv", zones=zones, centroids=(999_000, 999_999))
 """
     )
     return proj
@@ -378,11 +380,11 @@ def bus_ring(tmp_path: Path) -> tuple[Path, int]:
     data = proj / "data.py"
     data.write_text(
         data.read_text()
-        + """
+        + f"""
     import polars as pl
 
     for table, file in (("transit_segments", "segments"), ("walk_links", "walks")):
-        world.add(table, pl.read_csv(Path(__file__).parent / f"{file}.csv"))
+        world.add(table, pl.read_csv(Path({str(proj)!r}) / (file + ".csv")))
 """
     )
     return proj, n
@@ -495,6 +497,26 @@ def test_each_group_has_its_part_of_every_road_and_line(tmp_path):
     got = got.join(boards, left_on=["home_zone", "period", "value"], right_on=key, how="left")
     assert got.height > 20 and got["boardings"].to_numpy() == pytest.approx(got["tours"].to_numpy(), rel=1e-4)
     assert (riders["sampled"] / riders["load"]).to_numpy() == pytest.approx(0.1, rel=1e-3)
+    # those on one road and on one line are followed to where they live: as many as the run has there, with each group's part
+    cg.save()
+    run = Results.of(tmp_path / "run", "run")
+    assert homes.can(run, homes.LINKS) and homes.can(run, homes.SEGMENTS)
+    road = used.filter(pl.col("from_node") > 1000, period="AM").sort("volume").row(-1, named=True)
+    line = lines.filter(period="AM").group_by("line").agg("segment_id", pl.col("boardings").sum()).sort("boardings")
+    line = line.row(-1, named=True)
+    ride = riders.filter(pl.col("segment_id").is_in(line["segment_id"]), period="AM").rename({"boardings": "amount"})
+    drive = users.filter(link_id=road["link_id"], period="AM", by="income").rename({"vehicles": "amount"})
+    for each, all_of_it, asked in (
+        (drive, road["volume"], homes.Used(homes.LINKS, "volume", (road["link_id"],))),
+        (ride, line["boardings"], homes.Used(homes.SEGMENTS, "boardings", tuple(line["segment_id"]))),
+    ):
+        live = homes.users(run, asked, "AM")
+        assert live["amount"].sum() == pytest.approx(all_of_it, rel=1e-3)
+        groups = live.group_by("income").agg(pl.col("amount").sum()).filter(pl.col("amount") > 1e-3).sort("income")
+        theirs = each.group_by("value").agg(pl.col("amount").sum()).filter(pl.col("amount") > 1e-3).sort("value")
+        assert groups["income"].to_list() == theirs["value"].to_list()
+        assert groups["amount"].to_numpy() == pytest.approx(theirs["amount"].to_numpy(), rel=1e-3)
+        assert homes.users(run, asked, "AM").equals(live)  # kept in the run's folder
 
 
 @needs_aequilibrae

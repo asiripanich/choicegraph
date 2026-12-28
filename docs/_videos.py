@@ -451,6 +451,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "app-homes",
+        "See where the people on a road live",
+        "1:05",
+        "ui-roads",
+        "The homes of the people who drive on one road or ride one transit line, on a map, for everybody or one group.",
+        commit="8844ac302b3204db7ae893088ebb18d52534e51c",
+        section="#where-they-live",
+        group="videos-app",
+    ),
+    Video(
         "app-could",
         "What people could choose",
         "1:29",

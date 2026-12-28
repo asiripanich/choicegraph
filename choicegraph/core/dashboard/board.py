@@ -40,8 +40,9 @@ import polars as pl
 
 from ...errors import DataError, SpecError
 from ..packages.decl import Declarations
-from ..panels import kept
+from ..panels import by_zone, kept
 from ..panels.arrays import FolderGone
+from ..panels.by_zone import Areas
 from ..panels.index import Index, Table
 from ..panels.levels import Level, above, levels
 from ..panels.panels import Panel, Panels, panels
@@ -431,6 +432,16 @@ class Board:
             if one.kind == STUDY:
                 raise SpecError(f"{one.name} is a study, whose runs keep no roads or lines; {ONE_RUN}")
         return {base: [a for a, _ in b.pairs], run: [r for _, r in b.pairs]}
+
+    def zones(self, run: str) -> tuple[list, list[tuple[Areas, Mapping[object, str]]]]:
+        """The zones of a run (of several seeds, the first), and the columns that put them together, each with what its values stand for."""
+
+        def ask(index: Index) -> tuple[list, list[tuple[Areas, Mapping[object, str]]]]:
+            found = by_zone.areas(index.decl, index.zones, lambda name: index.stored(index.zones, name))
+            return index.keys(index.zones).to_list(), [(a, index.meaning(index.zones, a.column)) for a in found]
+
+        with self._lock:
+            return self._ask(self._run(run).first, ask)
 
     def _of_table(self, run: str, table: str, question: Callable[[Index], T]) -> T:
         """What the run (of several seeds, the first) answers about a table that filters reach."""

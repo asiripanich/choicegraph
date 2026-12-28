@@ -4,6 +4,8 @@
 import { html, useEffect, useMemo, useState } from "./vendor/preact-htm.js";
 import { sentence, soft } from "./common.js";
 import { useAsked, Working } from "./compare-asked.js";
+import { ENOUGH, Homes, HomesAsk, tip, useDrawn, useHomes } from "./compare-homes.js";
+import { Key as KeyOfHomes } from "./compare-map.js";
 import { colorOf, signed, whole } from "./compare-numbers.js";
 import { drawing, network } from "./network-map.js";
 import { ZoneMap } from "./zone-map.js";
@@ -14,7 +16,6 @@ const MORE = ["#a6c5f0", "#5a90dc", "#1b54ad"], LESS = ["#f8c290", "#e2812f", "#
 const SAME = "#c3c5d0", OTHER = "#8d8f9d", KINDS = ["#6420d8", "#12a07c", "#e08a00"];  // the three types of line with the most riders on them; the others
 // how a group's share of a road compares with its share of all of them: from which on the next colour holds
 const SHARES = ["#aeb4c2", "#d9c9fb", "#b394f5", "#8a4fe8", "#4a12ab"], SHARE_ENDS = [0.6, 0.85, 1.15, 1.6], FEW = "#e4e5ea";
-const ENOUGH = 30;  // sampled trips: under it nothing is said of who uses a road
 const PAD = { left: 24, top: 24, right: 24, bottom: 24 }, PAD_ONE = { left: 40, top: 100, right: 60, bottom: 40 };  // around it all, and around what is picked, below the key
 const BASE = "#5b616e";  // the base in a card; a run beside it has its own colour
 const LISTED = 10, MOST = 100;
@@ -125,7 +126,9 @@ function Card({ view, ground, base, run, wanted, others, asks, go, slot, anyway 
   const usual = useMemo(() => busiest(view, roads, base), [view]);
   const asked = view.periods.findIndex((p) => p.name === asks.time), time = asks.time === DAY ? -1 : asked >= 0 ? asked : usual;
   const splits = (view.splits || {})[onLines ? "transit" : "roads"] || [], group = asks.see === "who" ? groupOf(splits, asks.who) : null;
-  const compared = !!run && asks.see === "change", shown = run && (compared || asks.of === run) ? run : base;
+  const [kind, ...rest] = asks.pick.split(":"), id = rest.join(":"), known = kind === "line" ? onLines : kind === (onLines ? "piece" : "link") && it.at.has(id);
+  const follows = (r) => !view.own && !!((view.homes || {})[r] || {})[onLines ? "transit" : "roads"], live = !!asks.live && known && follows(run && asks.of === run ? run : base);
+  const compared = !!run && asks.see === "change" && !live, shown = run && (compared || asks.of === run) ? run : base;
   const measure = onLines ? "load" : "volume", kinds = useMemo(() => transit ? kindsOf(transit, base) : [], [transit]);
   const unit = view.own ? view.own.unit : ground.unit;
   const words = { base, run, shown, compared, onLines, unit, when: time < 0 ? "over the whole day" : during(view.periods[time].said), things: onLines ? "riders" : "vehicles" };
@@ -133,15 +136,18 @@ function Card({ view, ground, base, run, wanted, others, asks, go, slot, anyway 
   const theirs = useMemo(() => !group || !users.view ? null : { ...group, average: averageOf(group, view, shown, time), ...using((users.view[onLines ? "pieces" : "links"] || {})[shown], view.periods, time, it.at, it.id.length) }, [group && `${group.by}:${group.value}`, users.view, shown, time, it]);
   const zones = useMemo(() => view.own ? { ids: [], names: [], points: { x: [], y: [] }, shapes: null, credit: "", why: "", unplaced: "", ...view.own, box: it.its.box } : ground, [view, ground]);
 
-  const [kind, ...rest] = asks.pick.split(":"), id = rest.join(":"), known = kind === "line" ? onLines : kind === (onLines ? "piece" : "link") && it.at.has(id);
   const one = useAsked("network/at", known ? JSON.stringify([base, run, kind, id, anyway]) : null, { base, run, anyway: anyway ? "1" : "", what: kind, of: id });
   // the links that the map goes to: those of an address that names one, of a row of a list and of a line; a click on the map leaves it where it is
   const [aim, setAim] = useState(() => known && kind !== "line" ? { key: asks.pick, links: [it.at.get(id)] } : null);
   const ends = (links) => links.flatMap((i) => [[it.its.ax[i], it.its.ay[i]], [it.its.bx[i], it.its.by[i]]]);
   const marked = useMemo(() => !known ? [] : kind !== "line" ? [it.at.get(id)] : one.fresh && one.view.pieces ? one.view.pieces.map((p) => it.at.get(p)).filter((i) => i !== undefined) : [], [it, asks.pick, one.fresh]);
   useEffect(() => { if (marked.length && kind === "line") setAim({ key: asks.pick, links: marked }); }, [marked]);
-  const pick = (what, links) => { if (links) setAim({ key: what, links }); go({ pick: what }); };
-  const show = (what, how) => { setAim(null); go({ pick: "", ...what, ...how }); };
+  // where the people on it live, in the place of the network
+  const theirGroup = live && asks.who ? groupOf(splits, asks.who) : null, homes = useHomes({ on: live, run: shown, what: kind, of: id, time: time < 0 ? "all" : view.periods[time].name, area: asks.area });
+  const drawn = useDrawn(live && homes.fresh ? homes.view : null, ground, theirGroup), [over, setOver] = useState(-1);
+  const sight = live && drawn ? [...drawn.near, ...ends(marked)] : aim ? ends(aim.links) : null;  // what the map goes to
+  const pick = (what, links) => { if (links) setAim({ key: what, links }); go({ pick: what, live: "" }); };
+  const show = (what, how) => { setAim(null); go({ pick: "", live: "", ...what, ...how }); };
 
   const picture = useMemo(() => {
     const now = it.of(shown, measure, time), was = it.of(base, measure, time), full = onLines ? null : it.of(shown, "full", time);
@@ -178,13 +184,19 @@ function Card({ view, ground, base, run, wanted, others, asks, go, slot, anyway 
   }, [it, shown, compared, time, kinds, theirs]);
   const lines = useMemo(() => drawing(it.its, { look: picture.look, marked, says: picture.says, go: (i) => pick(`${onLines ? "piece" : "link"}:${it.id[i]}`) }), [picture, marked]);
 
+  // the road or line alone, dark on the zones
+  const alone = useMemo(() => live ? drawing(it.its, { look: (i) => marked.includes(i) ? { size: 0.35, colour: "#17171c", over: 0 } : null, marked, says: picture.says, go: () => go({ live: "" }) }) : null, [live, it, marked, picture]);
+  const onHomes = live ? { lines: alone, zones: drawn ? drawn.zones : zones, shade: (i) => drawn && drawn.on.has(i) ? drawn.paint.of(drawn.on.get(i)) : null, shadeKey: drawn, scene: () => [over >= 0 && { kind: "ring", zone: over, colour: "#17171c", width: 2, passing: true }],
+    zoneSays: (i) => !drawn ? "" : drawn.on.has(i) ? tip(drawn.on.get(i), words.things) : `${drawn.zones.names[i] || `Zone ${drawn.zones.ids[i]}`}: none` } : {};
+  const called = !known ? "" : kind === "line" ? one.view ? one.view.name : id : kind === "piece" ? "these lines" : picture.name(it.at.get(id));
   const card = !known ? null : one.error ? html`<p class="error">${one.error}</p>` : !one.fresh ? html`<${Working}>Reading its numbers…<//>` : null;
-  const inside = { view, splits, one: one.view, words, time, slot, go, pick, it, id, picture };
+  const inside = { view, splits, one: one.view, words, time, slot, go, pick, it, id, picture, homes: follows(shown) ? () => { setAim({ key: asks.pick, links: marked }); go({ live: "1", who: group ? `${group.by}:${group.value}` : "" }); } : null };
   return html`<div class="cask">
       ${roads && transit ? html`<div class="cviews" role="group" aria-label="What to see"><button aria-pressed=${!onLines} onClick=${() => show({ what: "" })}>Roads</button><button aria-pressed=${onLines} onClick=${() => show({ what: "transit" })}>Transit</button></div>` : null}
-      ${run || splits.length ? html`<div class="cviews" role="group" aria-label="What the map says"><button aria-pressed=${!compared && !group} onClick=${() => go({ see: "" })}>${onLines ? "Riders" : "How full"}</button>
+      ${live ? html`<${HomesAsk} view=${homes.view} splits=${splits} group=${theirGroup} area=${asks.area} go=${go} />` : null}
+      ${!live && (run || splits.length) ? html`<div class="cviews" role="group" aria-label="What the map says"><button aria-pressed=${!compared && !group} onClick=${() => go({ see: "" })}>${onLines ? "Riders" : "How full"}</button>
         ${splits.length ? html`<button aria-pressed=${!!group} onClick=${() => go({ see: "who" })}>Who uses it</button>` : null}${run ? html`<button aria-pressed=${compared} onClick=${() => go({ see: "change" })}>Change from ${base}</button>` : null}</div>` : null}
-      ${group ? html`<label class="cask-one"><span>Group</span><select value=${`${group.by}:${group.value}`} onChange=${(e) => go({ who: e.target.value })}>${splits.map((s) =>
+      ${group && !live ? html`<label class="cask-one"><span>Group</span><select value=${`${group.by}:${group.value}`} onChange=${(e) => go({ who: e.target.value })}>${splits.map((s) =>
         html`<optgroup key=${s.by} label=${s.said}>${s.values.map((v) => html`<option key=${v.value} value=${`${s.by}:${v.value}`}>${v.said}</option>`)}</optgroup>`)}</select></label>` : null}
       ${run && (!compared || others.length > 1) ? html`<div class="cask-one"><span>${compared ? "In" : "The map shows"}</span><div class="cviews" role="group" aria-label="Which run">${[...(compared ? [] : [base]), ...others].map((r) =>
         html`<button key=${r} class="mono" aria-pressed=${r === shown} onClick=${() => go({ of: r === base ? "" : r })}>${r}</button>`)}</div></div>` : null}
@@ -192,11 +204,12 @@ function Card({ view, ground, base, run, wanted, others, asks, go, slot, anyway 
     ${view.refused ? html`<div class="cwarned" role="note"><p>${sentence(view.refused, [base, wanted])} <button class="link" onClick=${() => go({ anyway: [...asks.anyway, wanted] })}>Show ${wanted} all the same</button></p></div>` : null}
     <article class="ccard cmap" aria-label="Map of the network">
       <div class="cmap-both"><div>
-        <div class="cmap-box"><${ZoneMap} zones=${zones} lines=${lines} pad=${aim ? PAD_ONE : PAD} frame=${aim ? ends(aim.links) : null} frameKey=${aim ? aim.key : ""}
-          says=${`Map of the ${onLines ? "transit lines" : "roads"}: ${compared ? `how ${run} differs from ${base}` : group ? `where ${group.said} is of the people on them in ${shown}` : `what they carry in ${shown}`} ${words.when}. The list beside it says the same.`}>
-          <${Key} words=${words} kinds=${kinds} most=${picture.most} theirs=${theirs} /><//></div>
+        <div class="cmap-box"><${ZoneMap} zones=${zones} lines=${lines} ...${onHomes} pad=${sight ? PAD_ONE : PAD} frame=${sight} frameKey=${live && drawn ? "homes" : aim ? aim.key : ""}
+          says=${live ? `Map of where the people on ${called} live ${words.when}. The list beside it says the same.` : `Map of the ${onLines ? "transit lines" : "roads"}: ${compared ? `how ${run} differs from ${base}` : group ? `where ${group.said} is of the people on them in ${shown}` : `what they carry in ${shown}`} ${words.when}. The list beside it says the same.`}>
+          ${live ? drawn && !drawn.few ? html`<${KeyOfHomes} paint=${drawn.paint} words=${{ unit: "percent", alone: true }} />` : null : html`<${Key} words=${words} kinds=${kinds} most=${picture.most} theirs=${theirs} />`}<//></div>
         <${Times} view=${view} run=${shown} measure=${onLines ? "boardings" : "vehicle_distance"} time=${time} pick=${(t) => go({ time: t === usual ? "" : t < 0 ? DAY : view.periods[t].name })} /></div>
-      <div class="cmap-list cnet-side">${known ? html`<section class="cnet-card" aria-label="What was picked"><button class="link sm cnet-close" onClick=${() => { setAim(null); go({ pick: "" }); }}>Close</button>
+      <div class="cmap-list cnet-side">${live ? html`<${Homes} asked=${homes} drawn=${drawn} name=${called} words=${words} group=${theirGroup} over=${setOver} back=${() => go({ live: "" })} />`
+        : known ? html`<section class="cnet-card" aria-label="What was picked"><button class="link sm cnet-close" onClick=${() => { setAim(null); go({ pick: "" }); }}>Close</button>
           ${card || (kind === "link" ? html`<${Road} ...${inside} />` : kind === "piece" ? html`<${Piece} ...${inside} />` : html`<${Line} ...${inside} />`)}</section>`
         : group ? users.error ? html`<p class="error">${users.error}</p>` : !theirs ? html`<${Working}>Reading who uses each ${onLines ? "line" : "road"}…<//>` : onLines ? html`<${TheirLines} ...${inside} theirs=${theirs} found=${(users.view.lines || {})[shown]} />` : html`<${TheirRoads} ...${inside} theirs=${theirs} />`
         : onLines ? html`<${BusyLines} ...${inside} kinds=${kinds} />` : html`<${FullRoads} ...${inside} />`}</div></div>
@@ -346,29 +359,35 @@ function WhoUses({ view, one, words, time, splits, slot }) {
   })}<p class="csmall mut cnet-kinds">${runs.length > 1 ? runs.map((r) => html`<span key=${r}><i style=${colour(r)}></i><span class="mono">${r}</span></span>`) : null}<span><b class="cnet-mark"></b>Their share of ${everywhere(onLines)} in ${base}</span></p>`;
 }
 
-function Road({ view, splits, one, words, time, slot, it, id, picture }) {
+// null: the run does not say which trips use a road
+const ShowHomes = ({ go }) => go ? html`<button class="btn cnet-homes" onClick=${go}>Show where they live</button>` : null;
+
+function Road({ view, splits, one, words, time, slot, it, id, picture, homes }) {
   const { base, run, when } = words, i = it.at.get(id), get = (measure) => (r, p) => ((one.runs[r] || {})[measure] || {})[p];
   const fullest = (r, of) => Math.max(0, ...of.map((p) => get("volume_to_capacity")(r, p) || 0));
   const takes = (r) => time < 0 ? null : get("time")(r, view.periods[time].name), [was, now] = [base, run].map((r) => r && takes(r));
   return html`<h2 class="cnet-say">${picture.name(i)}</h2><p class="mut sm">Link ${id}${distance(it.its.long[i], words.unit) && it.its.long[i] >= 100 ? `, ${distance(it.its.long[i], words.unit)}` : ""}</p>
     ${was ? html`<p class="sm">It takes ${minutes(was)} ${when}${now ? now.toFixed(2) === was.toFixed(2) ? " in both runs" : `, and ${minutes(now)} in ${run}` : ""}.</p>` : null}
+    <${ShowHomes} go=${homes} />
     <${ByTime} view=${view} words=${words} time=${time} head="Vehicles" get=${get("volume")} more=${(r, of) => fullest(r, of) ? `${Math.round(100 * fullest(r, of))}% full` : ""} />
     <${WhoUses} view=${view} splits=${splits} one=${one} words=${words} time=${time} slot=${slot} />`;
 }
 
-function Piece({ view, splits, one, words, time, slot, it, id, picture, pick }) {
+function Piece({ view, splits, one, words, time, slot, it, id, picture, pick, homes }) {
   const { base, run, shown, when } = words, { colour } = picture.look(it.at.get(id)) || { colour: OTHER }, now = time < 0 ? view.periods : [view.periods[time]], many = (l, r, of = now) => of.reduce((sum, p) => sum + ((l.riders[r] || {})[p.name] || 0), 0);
   const lines = [...one.lines].filter((l) => many(l, shown)).sort((a, b) => many(b, shown) - many(a, shown));
   return html`<h2 class="cnet-say">${one.type} between two stops</h2><p class="mut sm">In the direction that was clicked</p>
+    <${ShowHomes} go=${homes} />
     <${ByTime} view=${view} words=${words} time=${time} head="Riders" get=${(r, p) => one.lines.reduce((sum, l) => sum + ((l.riders[r] || {})[p] || 0), 0)} />
     <h3>Lines here ${when}</h3><${Rows} rows=${lines.map((l) => ({ id: l.line, name: l.name, colour, much: whole(many(l, shown)), more: run ? `${percent(change(many(l, base), many(l, run)))} in ${run}` : "", go: () => pick(`line:${l.line}`) }))} none="No line runs here at this time." />
     <${WhoUses} view=${view} splits=${splits} one=${one} words=${words} time=${time} slot=${slot} />`;
 }
 
-function Line({ view, splits, one, words, time, slot }) {
+function Line({ view, splits, one, words, time, slot, homes }) {
   const { base, run, when } = words, now = time < 0 ? view.periods : [view.periods[time]];
   const load = (r) => one.pieces.map((_, k) => now.reduce((sum, p) => sum + (((one.load[r] || {})[p.name] || [])[k] || 0), 0));
   return html`<h2 class="cnet-say">${one.name}</h2><p class="mut sm">${one.type}, ${one.pieces.length + 1} stops</p>
+    <${ShowHomes} go=${homes} />
     <${ByTime} view=${view} words=${words} time=${time} head="Boardings" get=${(r, p) => (one.boardings[r] || {})[p]} />
     <h3>Riders on it ${when}</h3><${Along} each=${[base, run].filter(Boolean).map((r) => ({ name: r, colour: r === base ? BASE : colorOf(slot(r)), load: load(r) }))} />
     <${WhoUses} view=${view} splits=${splits} one=${one} words=${words} time=${time} slot=${slot} />`;
