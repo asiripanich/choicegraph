@@ -16,7 +16,9 @@
                              found (estimation_setup.py), and going: the one that the app started (estimating.py)
     GET settings?page=  one page of the project's own settings: constants (pages.py)
     GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
-                             scenarios/numbers?model=   the coefficients that a row can be of (scenario_sheet.py)
+                             scenarios/numbers?model=   the coefficients that a row can be of; scenarios/folder?name=&from=
+                             what one made from a folder of the inputs says (scenario_sheet.py); scenarios/stale?name=   which
+                             of its saved runs an edit put out of date (scenario_runs.py)
     GET files           every file of the project, and in how many lines each differs (files_page.py)
     GET file?name=      one of them, line by line
     GET signature       changes when a file of the project changes; the page asks every two seconds
@@ -76,6 +78,7 @@ from . import (
     households,
     network,
     pages,
+    scenario_runs,
     scenario_sheet,
     studying,
     summary_edit,
@@ -144,6 +147,10 @@ class Answers:
                 return scenario_sheet.problems(ws)
             case "scenarios/numbers":
                 return scenario_sheet.numbers(ws, query.get("model", ""))
+            case "scenarios/folder":
+                return scenario_sheet.folder(ws, name, query.get("from", ""))
+            case "scenarios/stale":
+                return scenario_runs.stale(ws, name)
             case "files":
                 return files_page.listing(ws)
             case "file":
