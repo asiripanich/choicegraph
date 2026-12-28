@@ -4,6 +4,10 @@
 your computer to the Claude desktop app, Claude Code, an editor or any other program that speaks the
 [Model Context Protocol](https://modelcontextprotocol.io). There is no key to get and no website to sign in to.
 
+```{raw} html
+:file: _generated/showcase/video-ask-from-an-ai-chat.html
+```
+
 ![You ask in a chat what happens if transit costs half as much. The command choicegraph mcp checks each change, runs the model and answers with totals and a chart. In your project it only adds files to scenarios/ and runs/. All of it is on your computer, and only the text of the answers goes to the AI](_static/chat-flow.svg)
 
 ## What you get
