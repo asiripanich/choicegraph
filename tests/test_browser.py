@@ -1492,7 +1492,7 @@ def test_a_row_of_a_study_opens_on_every_run_behind_it(app, page, city):
 
 def settled(page) -> None:
     """Wait until what was picked or typed is in the file."""
-    page.wait_for_function("() => !document.body.innerText.includes('saving…')")
+    page.wait_for_function("() => !/saving…/i.test(document.body.innerText)")
 
 
 def test_a_constant_is_changed_added_and_taken_back_on_the_project_tab(app, page, city):
@@ -1725,8 +1725,11 @@ def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, 
     households.get_by_role("button", name="These").click()  # which asks for them first
     page.keyboard.type("3 5, 8")
     assert "sample: 1000\n" in file.read_text(encoding="utf-8")
+    page.evaluate("""() => { const box = document.activeElement; window.painted = new Set();
+        const look = () => { painted.add(box.value); requestAnimationFrame(look); }; look(); }""")
     page.keyboard.press("Enter")
-    settled(page)
+    page.wait_for_function("() => painted.has('3, 5, 8')")
+    assert page.evaluate("() => [...painted]") == ["3 5, 8", "3, 5, 8"]  # never empty in between
     assert file.read_text(encoding="utf-8") == before + "sample: [3, 5, 8]\n"
     assert page.get_by_label("Households", exact=True).last.input_value() == "3, 5, 8"
     households.get_by_role("button", name="All").click()  # as it is without a word on it
@@ -2326,8 +2329,8 @@ def test_a_flow_is_added_shown_and_taken_out(looped, page):
     page.keyboard.type("once")
     page.keyboard.press("Enter")
     page.locator(".vtabs .sht[aria-current=true]", has_text="once").wait_for()
-    with page.expect_response(lambda r: "edit" in r.url):
-        page.get_by_role("button", name="Take out loop demand_supply").click()
+    page.get_by_role("button", name="Take out loop demand_supply").click()
+    settled(page)
     text = project.read_text(encoding="utf-8")
     assert "  once:\n" in text and text.count("loop:") == 1
     held = []  # another flow is picked while an edit of this one is on its way
@@ -2737,11 +2740,10 @@ def test_the_streets_lie_where_the_zones_are_once_they_are_turned_on(shaped, bro
         f"http://127.0.0.1:{shaped.port}/"
     }  # no more than that, as the rules of OpenStreetMap want it
 
-    page.reload()  # the browser remembers it
+    lost.append(True)
+    page.reload()  # the browser remembers that they are on
     credit.wait_for()
     assert button.get_attribute("aria-pressed") == "true"
-    lost.append(True)
-    page.get_by_role("button", name="Zoom in").click()
     sees(page, "No streets: OpenStreetMap does not answer", ".zm-credit")
     button.click()
     credit.wait_for(state="detached")
