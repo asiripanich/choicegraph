@@ -1082,12 +1082,11 @@ def has_rows(page, *rows: str) -> None:
     assert once(page, lambda: rows_of(page), lambda got: got[: len(rows)] == [*rows])
 
 
-def holds_keyboard(page) -> str:
-    """The row that has the keyboard, and what of it: the name, a number or a button."""
-    return page.evaluate(
-        """() => { const at = document.activeElement, row = at.closest("[data-own], [data-off]");
-            return `${row.querySelector(".tl").firstChild.data}: ${at.matches(".tb") ? "name" : at.getAttribute("aria-label") || at.innerText}`; }"""
-    )
+def has_keyboard(page, what: str) -> None:
+    """Wait until the keyboard is in this row, and in this of it: its name, a number or a button."""
+    here = """() => { const at = document.activeElement, row = at.closest("[data-own], [data-off]");
+        return row && `${row.querySelector(".tl").firstChild.data}: ${at.matches(".tb") ? "name" : at.getAttribute("aria-label") || at.innerText}`; }"""
+    once(page, lambda: page.evaluate(here), lambda got: got and got.startswith(what))
 
 
 def test_a_line_is_moved_with_keys_by_its_name_and_with_its_buttons(app, page, city):
@@ -1102,13 +1101,13 @@ def test_a_line_is_moved_with_keys_by_its_name_and_with_its_buttons(app, page, c
     page.keyboard.press("Alt+ArrowUp")  # the second waits for the first
     has_rows(page, "B one car", "Constant", "Several parts", "B pass")
     once(page, lambda: lines_of(spec), lambda got: got == ["b_one_car", "asc", "b_cost", *order[3:]])
-    assert holds_keyboard(page) == "B one car: name"
+    has_keyboard(page, "B one car: name")
     assert car.get_attribute("aria-expanded") == "true"  # the open row is still open
     assert page.get_by_role("button", name="Move up").is_disabled()
     page.keyboard.press("Alt+ArrowUp")  # it is the first
     page.get_by_role("button", name="Move down").click()
     has_rows(page, "Constant", "B one car", "Several parts")
-    assert holds_keyboard(page) == "B one car: Move down"  # so that it can be pressed again
+    has_keyboard(page, "B one car: Move down")  # so that it can be pressed again
     page.keyboard.press("Enter")
     has_rows(page, "Constant", "Several parts", "B one car", "B pass")
     once(page, spec.read_bytes, lambda got: got == was)
@@ -1138,7 +1137,7 @@ def test_a_number_and_several_rows_go_along_when_their_lines_move(app, page, cit
     page.keyboard.type("0.25")
     page.keyboard.press("Alt+ArrowDown")  # what is typed is saved, and stays under the keyboard
     has_rows(page, "Several parts", "Constant", "B one car")
-    assert once(page, lambda: holds_keyboard(page), lambda at: at.startswith("Constant: Constant, Bus, was 0.3"))
+    has_keyboard(page, "Constant: Constant, Bus, was 0.3")
     assert "asc,low,,,-1.5,0.1,0.25," in (city / CSV).read_text(encoding="utf-8")
     page.locator('.row[data-term="1"] > .rn').click()
     page.keyboard.press("Shift+ArrowDown")
@@ -1173,7 +1172,7 @@ def test_a_number_is_typed_to_its_end_while_the_answer_to_a_move_comes(app, page
         page.keyboard.type("1")
     has_rows(page, "Constant", "B one car", "Several parts")
     page.wait_for_timeout(100)  # a frame or two
-    assert holds_keyboard(page).startswith(f"{row}: {says}")
+    has_keyboard(page, f"{row}: {says}")
     page.keyboard.type("2.75")
     page.keyboard.press("Enter")
     settled(page)
@@ -1250,10 +1249,10 @@ def test_a_term_that_is_switched_off_stays_in_the_file_as_a_comment(app, page, c
     off = page.locator(".offr")
     assert words(page, ".offr .still") == "5 numbers" and not off.locator("input").count()
     assert words(page, '.sht[aria-current="true"]') == "Utility 5"
-    assert holds_keyboard(page) == "Several parts: Switch on: Several parts"
+    has_keyboard(page, "Several parts: Switch on: Several parts")
     page.keyboard.press("ControlOrMeta+/")
     has_rows(page, "Constant", "Several parts", "B one car")
-    assert holds_keyboard(page) == "Several parts: name"
+    has_keyboard(page, "Several parts: name")
     once(page, lambda: spec.read_text(encoding="utf-8"), lambda got: got == was)
     page.locator(".sheet .row .tb").nth(3).click()
     page.get_by_role("button", name="Switch off term 4").click()
@@ -1281,7 +1280,7 @@ def test_a_copy_of_a_term_has_a_number_of_its_own(app, page, city):
     page.keyboard.type("2")  # over the 1 that the cars are compared with, and its name says so too
     page.keyboard.press("Enter")
     has_rows(page, "Constant", "Several parts", "Cars: 1", "Cars: 2", "B pass")
-    assert holds_keyboard(page).startswith("Cars: 2: Cars: 2, Drive alone")
+    has_keyboard(page, "Cars: 2: Cars: 2, Drive alone")
     copied = "  - p.cars_two_cars[alt] * (hh.cars == 2)  # Cars: 2"
     assert f"{term}  # Cars: 1\n{copied}\n" in spec.read_text("utf-8")
     assert csv.read_text(encoding="utf-8").endswith("cars_two_cars,,,-0.4,,,,,,,\n")
