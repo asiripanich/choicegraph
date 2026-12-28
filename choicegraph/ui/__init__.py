@@ -23,7 +23,8 @@ is a face on it, and nothing can be done only in the app.
     arrange.py    the order of the run, what its loops repeat, and its flows: run: of project.yaml
     entries.py    an entry put into a list of a settings file, or taken out, every other line as it is
     settings.py   the settings files of a project: one key set, or a whole file, and a setting as a row of the page
-    pages.py      the pages of settings, each a few groups of rows: Constants
+    pages.py      the pages of settings, each a few groups of rows: Constants, How it runs, What a run keeps, This machine
+    tables.py     the tables and what each column holds, entities.yaml: rows of the page, and one edit over the starter's
     left_out.py   the steps an owned package.yaml no longer lists, which Put back puts in again
     files.py      files as they are written: line ends, marks, and lines that others changed since
     changes.py    what differs between two versions of a file, one number or entry at a time, and taking it back

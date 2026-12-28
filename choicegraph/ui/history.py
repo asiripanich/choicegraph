@@ -26,7 +26,7 @@ from ..core.packages.step_changes import KINDS, PLACES, merge
 from ..errors import SpecError
 from ..schema import STEP_SETTINGS
 from ..spec_files import named_file
-from . import arrange, loops, numbers, settings_changed
+from . import arrange, loops, numbers, settings_changed, tables
 from .changes import (
     Difference,
     as_it_stood,
@@ -64,6 +64,7 @@ GROUPS = {
     "page:keep": ("What a run keeps", "page"),
     "page:machine": ("This machine", "page"),
     "page:data": ("Data", "page"),
+    "page:tables": ("Tables and columns", "page"),
     "page:constants": ("Constants", "page"),
     "page:segments": ("Segments", "page"),
     "page:project": ("Project files", "page"),
@@ -309,10 +310,13 @@ def _setting_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
         was, now, held = sides if c.note else (settings_changed.said(loaded, kind, c.at, side) for side in sides)
         key = ".".join(map(str, c.at)) or rel
         title = schema_at(kind, c.at).get("title") if c.at else None  # as its page calls it
+        where = key if title else ""
+        if kind == "entities" and c.at:
+            title, where = tables.name_of(c.at)
         out.append(
             Item(
                 _id(rel, what, of, str(now)), [group], what, title or key,
-                ", ".join(filter(None, [key if title else "", "the note beside it" if c.note else ""])),
+                ", ".join(filter(None, [where, "the note beside it" if c.note else ""])),
                 was, now, rel, c.here, c.older,
                 held if c.here and c.older else None, key=list(c.at) or None, group=group,
                 nothing=settings_changed.said_of_none(kind, c.at), added=c.was is settings_changed.GONE,

@@ -31,7 +31,7 @@ from .decl import EntityDecl, LinkDecl
 _LISTED = ("attrs", "derived", "links")
 
 
-def _attrs(body: object) -> dict:
+def attrs_of(body: object) -> dict:
     """attrs: as a mapping of column -> its declaration (None when it says nothing)."""
     if body is None:
         return {}
@@ -84,7 +84,7 @@ def _unite_entity(near: dict, far: dict, where: str) -> dict:
         )
     out = dict(near)
     if "attrs" in near or "attrs" in far:
-        out["attrs"] = _unite_attrs(_attrs(near.get("attrs")), _attrs(far.get("attrs")))
+        out["attrs"] = _unite_attrs(attrs_of(near.get("attrs")), attrs_of(far.get("attrs")))
     if "derived" in near or "derived" in far:
         out["derived"] = {**(far.get("derived") or {}), **(near.get("derived") or {})}
     if "links" in near or "links" in far:
@@ -119,7 +119,7 @@ def merge_files(layers: list[dict], package: str) -> dict:
 def says(body: dict, name: str) -> bool:
     """Whether an entity in a file says something of a column, a derived column or a link, and does not only name it."""
     given = [body.get("derived") or {}, body.get("links") or {}]
-    return any(name in some for some in given) or _attrs(body.get("attrs")).get(name) not in (None, {})
+    return any(name in some for some in given) or attrs_of(body.get("attrs")).get(name) not in (None, {})
 
 
 def settled(entities: dict) -> dict:
@@ -151,7 +151,7 @@ def columns(entities: dict) -> dict[str, list[str]]:
         if isinstance(body, dict):
             names: list[str] = []
             for what in _LISTED:
-                got = _attrs(body.get(what)) if what == "attrs" else (body.get(what) or {})
+                got = attrs_of(body.get(what)) if what == "attrs" else (body.get(what) or {})
                 names += [str(c) for c in got]
             out[str(name)] = names
     return out

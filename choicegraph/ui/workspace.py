@@ -50,7 +50,7 @@ if TYPE_CHECKING:
 SKIP = frozenset({"runs", "inputs", ".git", "__pycache__", ".choicegraph", ".venv", "node_modules"})
 # the edits of what is no step's -> the module of this folder that has a function of that name: (workspace, step, file,
 # args) -> what the page gets back
-OPS = {"set_key": "settings", "set_text": "settings", "set_row": "step_settings"}
+OPS = {"set_key": "settings", "set_text": "settings", "set_row": "step_settings", "set_column": "tables"}
 WATCHED = frozenset({".yaml", ".yml", ".csv", ".py"})
 
 
