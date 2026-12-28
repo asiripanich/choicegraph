@@ -680,7 +680,7 @@ class Workspace:
     def edit(self, step_id: str, file: str | None, op: str, args: dict) -> dict:
         """Make one edit (edits.py, numbers.py, formulas.py), write it, and answer with the step as it now reads and every change so
         far."""
-        from . import arrange, formulas, numbers
+        from . import add_step, arrange, formulas, numbers
         from .step_edits import LIST_OPS, SETTING_OPS
 
         if op in OPS:
@@ -691,6 +691,12 @@ class Workspace:
             return self._set_value(step_id, file, args)
         if op == "set_loop":
             return self._set_loop(args)
+        if op == add_step.OP:
+            with self._at_once():
+                sid, made = add_step.added(self, self._loaded(), args)
+                self._write_if_it_loads(made, self.session.write)
+                self.session.made_for.update({c.path: sid for c in made if c.before is None})
+                return {"added": sid, "step": self.step(sid), "changes": self.changes()}
         if op in arrange.OPS:
             with self._at_once():
                 self._write_if_it_loads([arrange.edited(self, self._loaded(), op, args)], self.session.write)

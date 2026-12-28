@@ -5,6 +5,8 @@
     GET graph?flow=     the model system as the Run screen draws it (core.lint.render.as_dict); flow: another one of run:
     GET flow?name=      the run order and lint's problems of another flow of run:, for the Run screen
     GET step?id=&file=  one step and its model (file: another spec the step reads)
+    GET add             the steps that can be added, and what a new one can be about (add_step.py)
+    GET add?name=&from=&after=   what would not fit of one, which adds nothing
     GET arrange?flow=   the stages, loops and steps of a flow of run:, for the page that puts them in order (arrange.py)
     GET calibrations    the calibrations the project can run, for the Run screen
     GET calibration?name=   what one would do: its targets, what it may move, the steps it runs again (calibrations.py)
@@ -59,6 +61,7 @@ from http import HTTPStatus
 
 from ..errors import ChoicegraphError, SpecError
 from . import (
+    add_step,
     calibration_edit,
     calibration_setup,
     dashboard,
@@ -116,6 +119,8 @@ class Answers:
                 return ws.graph(query.get("flow"))
             case "flow":
                 return ws.of_flow(name)
+            case "add":
+                return add_step.checked(ws, query) if query.get("name") else add_step.ready(ws)
             case "arrange":
                 return ws.arranged(query.get("flow"))
             case "calibrations":
