@@ -82,6 +82,21 @@ def test_a_comment_typed_after_a_term_is_written_as_the_comment_of_its_line():
         unchanged_except(SPEC, changed, {10}, kept)
 
 
+def test_a_term_gets_another_name_and_its_formula_stays_as_it_is_written():
+    block = {"index": 1, "new": "p.b_cost * (cost + p.wtp_time * time)", "expect": None}
+    named = edit_terms(SPEC, "set_term", **block, name="What it costs")
+    unchanged_except(SPEC, named, {7}, ["  - >-  # What it costs"])
+    again = edit_terms(named, "set_term", **block, name="Cost # and time")
+    unchanged_except(SPEC, again, {7}, ["  - >-  # Cost # and time"])
+    assert edit_terms(again, "set_term", **block, name="") == SPEC
+    line = {"index": 2, "new": "p.b_x * chooser.x", "expect": "p.b_x * chooser.x"}
+    assert edit_terms(SPEC, "set_term", **line, name="") == SPEC.replace("  # per x", "")
+    both = edit_terms(SPEC, "set_term", 2, "p.b_x * chooser.x * 2", expect=None, name="Twice")
+    unchanged_except(SPEC, both, {10}, ["  - p.b_x * chooser.x * 2  # Twice"])
+    added = edit_terms(SPEC, "add_term", 2, "p.b_y * chooser.y", expect=None, name="Has a y")
+    assert "  - p.b_x * chooser.x  # per x\n  - p.b_y * chooser.y  # Has a y\n" in added
+
+
 def test_a_term_with_a_name_of_its_own_has_its_own_row(child):
     ws = Workspace(child / "city")
     term = "p.b_pass * transit_pass * 2"

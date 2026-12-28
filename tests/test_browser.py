@@ -77,8 +77,8 @@ def page(browser):
 
 
 def served(project: Path):
-    """The app of a project while a fixture is in use, as `choicegraph ui` serves it."""
-    server = App(Workspace(project), 0, token="t0ken")
+    """The app of a project while a fixture is in use, as `choicegraph ui` serves it. In a folder without one: its first page."""
+    server = App(Workspace(project) if (project / "project.yaml").exists() else project, 0, token="t0ken")
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield server
     server.shutdown()
@@ -329,11 +329,11 @@ def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(app, page, cit
     spec = city / "packages/travel/models/tour_mode.yaml"
     was = spec.read_bytes()
     go(page, app, "travel.tour_mode")
-    page.get_by_role("button", name="p.b_pass * transit_pass").click()
-    page.get_by_role("button", name="Edit term 4").click()
-    box = page.locator(".sheet textarea")
-    box.fill("p.b_pass * transit_past")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name="Text", exact=True).click()
+    page.get_by_text("p.b_pass * transit_pass", exact=True).click()
+    page.locator(".sheet textarea").fill("p.b_pass * transit_past")
+    sees(page, "There is no transit_past.", ".sheet")
+    page.get_by_role("button", name="Save anyway").click()
     page.get_by_role("button", name="1 problem found").click()
     sees(page, "transit_past", ".pop")
     assert spec.read_bytes() == was.replace(b"p.b_pass * transit_pass", b"p.b_pass * transit_past") != was
@@ -349,23 +349,24 @@ def test_formulas_are_edited_added_and_taken_out_with_the_names_that_fit(app, pa
     parts = page.get_by_role("navigation", name="Parts of the model")
     parts.get_by_role("button", name="Availability").click()
     page.get_by_role("button", name="Edit: When Walk is on offer").click()
-    box = page.locator(".sheet textarea")
-    box.fill("od.dist <= 2 and person.lic")
-    page.get_by_role("button", name="person.licensed_adult", exact=True).click()
-    assert box.input_value() == "od.dist <= 2 and person.licensed_adult"
+    page.keyboard.type(" and person.lic")
+    page.get_by_role("option", name="licensed adult").click()
+    assert in_the_box(page) == "od.dist <= c.walk_limit and person.licensed_adult"
     page.get_by_role("button", name="Save", exact=True).click()
     sees(page, "1 thing changed", ".savebar")
-    assert "  walk: od.dist <= 2 and person.licensed_adult\n" in spec.read_text(encoding="utf-8")
+    assert "  walk: od.dist <= c.walk_limit and person.licensed_adult\n" in spec.read_text(encoding="utf-8")
 
     parts.get_by_role("button", name="Attributes").click()
     page.get_by_role("button", name="Add an attribute").click()
-    page.get_by_label("Name").fill("late")
+    page.get_by_label("Name", exact=True).fill("late")
     page.get_by_label("Holds for").select_option(label="Train (train)")
-    page.get_by_label("Formula").fill("distance + 1")
-    page.get_by_role("button", name="Add", exact=True).click()
+    page.get_by_role("combobox", name="Formula").click()
+    page.keyboard.type("distance + 1")
+    page.get_by_role("button", name="Add anyway").click()
     sees(page, "nothing was written", "main .notice")  # and what was typed is still there to be mended
-    page.get_by_label("Formula").fill("od.dist + 1  # A long way")
-    page.keyboard.press("Control+Enter")
+    page.keyboard.press("Control+a")
+    page.keyboard.type("od.dist + 1 # A long way")
+    page.keyboard.press("Enter")
     sees(page, "2 things changed", ".savebar")
     sees(page, "A long way", ".parts")
     assert "  train:\n    late: od.dist + 1  # A long way\n" in spec.read_text(encoding="utf-8")
@@ -697,49 +698,166 @@ def test_a_column_taken_while_the_one_before_is_saved_is_the_one_kept(child, pag
     assert box.input_value() == "tour.primary_purpose"
 
 
+def in_the_box(page) -> str:
+    """The formula that is written now, as the file will have it."""
+    return page.locator("#wtext").text_content()
+
+
+def test_a_term_is_written_from_the_list_and_gets_a_number_of_its_own(app, page, city):
+    spec, csv = (city / f"packages/travel/models/tour_mode.{ext}" for ext in ("yaml", "csv"))
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="Add a term").click()
+    page.keyboard.type("lic")
+    page.get_by_role("option", name="licensed adult").first.wait_for()
+    page.keyboard.press("Enter")  # takes the first of the list
+    sees(page, "at 0 to start with", ".wfoot")
+    page.keyboard.press("Enter")  # and this one adds the term
+    page.wait_for_function("document.activeElement.matches('input.num')")
+    assert page.locator(".row.sel input.num").count() == 7  # a box for each option, though all are 0
+    page.keyboard.type("0.25")
+    page.keyboard.press("Enter")
+    sees(page, "2 things changed", ".savebar")
+    assert "  - p.licensed_adult[alt] * person.licensed_adult\n" in spec.read_text(encoding="utf-8")
+    assert "licensed_adult," in csv.read_text(encoding="utf-8")
+
+
+def test_what_is_typed_narrows_the_list_and_short_names_are_written_out(app, page, city):
+    go(page, app, "travel.tour_mode")
+    page.locator('.row[data-term="3"] .pill', has_text="transit pass").click()  # what is typed takes its place
+    page.keyboard.type("p.")
+    options = page.get_by_role("option")
+    options.first.wait_for()
+    every = options.count()
+    page.keyboard.type("wtp")
+    assert 0 < options.count() < every
+    assert all("wtp" in text for text in options.all_inner_texts())
+    page.keyboard.type("_i")
+    assert "wtp ivt" in options.first.inner_text() and "new" in options.nth(1).inner_text()  # or one that is made
+    page.keyboard.press("Enter")
+    assert in_the_box(page) == "p.b_pass * p.wtp_ivt[alt]"
+    page.keyboard.type(" * hh.cars == 1")  # the comparison is of the cars alone
+    assert in_the_box(page) == "p.b_pass * p.wtp_ivt[alt] * (hh.cars == 1)"
+    page.keyboard.press("Escape")
+    assert page.locator(".wr").count() == 0
+    sees(page, "No changes", ".savebar")
+
+
+def test_a_slip_in_a_name_is_told_and_mended_and_a_click_elsewhere_saves(app, page, city):
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    go(page, app, "travel.tour_mode")
+    cars = page.locator('.row[data-term="2"] .pill', has_text="cars")
+    cars.click()
+    marked = page.locator(".fline .bad")
+    page.keyboard.type("hh.crsx")
+    sees(page, "There is no hh.crsx.", ".wfoot")
+    assert marked.count() == 1 and marked.locator("input").input_value() == "hh.crsx"  # and not the sign after it
+    page.keyboard.press("Backspace")
+    page.keyboard.type(" ")
+    page.keyboard.press("Enter")
+    sees(page, "There is no hh.crs.", ".wfoot")
+    assert marked.all_inner_texts() == ["hh.crs"]
+    page.get_by_role("button", name="Did you mean cars?").click()
+    assert in_the_box(page) == "p.b_one_car[alt] * (hh.cars == 1)"
+    page.keyboard.press("Escape")
+    page.locator('.row[data-term="2"] .k-code').click()
+    page.keyboard.type("2")
+    page.get_by_label("Find").click()
+    sees(page, "1 thing changed", ".savebar")
+    assert "  - p.b_one_car[alt] * (hh.cars == 2)\n" in spec.read_text(encoding="utf-8")
+    assert page.locator(".wr").count() == 0
+
+
+def test_a_name_typed_before_the_list_of_names_is_there_waits_for_it(app, page, city):
+    spec, asked = city / "packages/travel/models/tour_mode.yaml", []
+    page.route("**/names?*", lambda route: asked.append(route))
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="Add a term").click()
+    page.keyboard.type("0.02 * age * (cars == 1)")
+    page.keyboard.press("Enter")
+    sees(page, "Saving", ".wfoot")
+    assert "0.02" not in spec.read_text(encoding="utf-8")
+    asked[0].continue_()
+    sees(page, "1 thing changed", ".savebar")
+    assert "  - 0.02 * person.age * (hh.cars == 1)\n" in spec.read_text(encoding="utf-8")
+
+
+def test_the_names_of_a_formula_show_in_words_as_names_or_as_the_text_of_the_file(app, page):
+    go(page, app, "travel.tour_mode")
+    term = page.locator('.row[data-term="3"] .ft')
+    how = page.get_by_role("group", name="How the names show")
+    assert term.inner_text().split() == ["β", "b", "pass", "×", "transit", "pass"]
+    term.locator(".pill").first.click()
+    how.get_by_role("button", name="Names").click()  # while it is written: that goes on
+    page.locator(".fline .pill.mono", has_text="transit_pass").wait_for()
+    how.get_by_role("button", name="Text").click()
+    assert page.locator(".sheet textarea").input_value() == "p.b_pass * transit_pass"
+    page.keyboard.press("Escape")
+    assert term.inner_text() == "p.b_pass * transit_pass"
+
+
+def test_every_formula_of_a_starter_is_the_same_once_it_is_typed_letter_by_letter(starter, page):
+    go(page, starter)
+    page.get_by_role("navigation", name="Screens").wait_for()
+    said = page.evaluate("""async () => {
+        const { Names } = await import("./static/vocab.js"), caret = await import("./static/caret.js"), { join, pieces } = await import("./static/syntax.js");
+        const { api } = await import("./static/common.js"), wrong = [];
+        let n = 0;
+        for (const id of ["auto_ownership", "workplace_location", "cdap", "mandatory_tour_scheduling_work", "school_escorting_outbound", "tour_mode_choice", "trip_destination"].map((s) => `activitysim.${s}`)) {
+            const [{ model }, got] = await Promise.all([api(`step?id=${id}`), api(`names?id=${id}`)]);
+            const terms = new Names(model, got), prepare = new Names(model, got, "prepare"), beside = new Names(model, got, "attributes");
+            const all = [...model.terms.map((t) => [terms, t.text]), ...model.parts.filter((p) => p.tokens.length && p.section !== "settings" && !p.name.endsWith(":")).map((p) => [p.section === "prepare" ? prepare : beside, p.text])];
+            for (const [names, text] of all) {
+                const want = join(pieces(text)), short = join(pieces(text).map((p, i, ps) => p.k === "name" && ps[i + 1]?.t !== "(" && !names.counted(ps, i) ? { ...p, t: names.short(p.t) } : p));
+                let ed = caret.begin("");
+                for (const c of short) ed = caret.type(names, ed, ed.draft + c);
+                if (join(caret.finish(names, ed)) !== want) wrong.push(`${id}: ${text}`);
+                n++;
+            }
+        }
+        return [n, wrong];
+    }""")
+    assert said[0] > 500 and said[1] == []
+
+
 def test_a_comment_after_a_new_term_is_its_name(app, page, city):
     spec = city / "packages/travel/models/tour_mode.yaml"
     go(page, app, "travel.tour_mode")
     page.get_by_role("button", name="Add a term").click()
-    page.locator(".sheet textarea").fill(
-        "p.b_pass * transit_pass * 2  # Has a pass (p.or two"
-    )  # no coefficient, no open bracket
-    save = page.get_by_role("button", name="Save", exact=True)
-    assert save.is_enabled() and page.locator(".editor .warn").count() == 0
-    save.click()
+    # pasted, or typed: neither a coefficient nor an open bracket is in the comment
+    page.get_by_role("combobox", name="Formula").fill("p.b_pass * transit_pass * 2  # Has a pass (p.or two")
+    assert page.get_by_role("textbox", name="Name of the term").input_value() == "Has a pass (p.or two"
+    page.keyboard.press("Enter")
     sees(page, "Has a pass (p.or two", ".sheet .row.sel")
     assert "  - p.b_pass * transit_pass * 2  # Has a pass (p.or two\n" in spec.read_text(encoding="utf-8")
 
 
+def test_a_term_gets_another_name_where_its_name_stands(app, page, city):
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    was = spec.read_text(encoding="utf-8")
+    go(page, app, "travel.tour_mode")
+    page.locator('.row[data-term="3"] .ft').click()
+    page.get_by_role("textbox", name="Name of the term").fill("Has a transit pass")
+    page.keyboard.press("Enter")
+    sees(page, "Has a transit pass", '.row[data-term="3"]')
+    line = "  - p.b_pass * transit_pass"
+    assert spec.read_text(encoding="utf-8") == was.replace(f"{line}\n", f"{line}  # Has a transit pass\n") != was
+
+
 def test_a_term_that_is_saved_stays_open_with_two_spaces_in_a_text(app, page, city):
     go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="Text", exact=True).click()
     page.get_by_role("button", name="Add a term").click()
     page.locator(".sheet textarea").fill("p.b_pass  * (chooser.band ==\n '20  to 30')  # Has a band")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name="Add anyway").click()
     sees(page, "to 30", ".sheet .row.sel")
     page.get_by_role("button", name=re.compile("^Edit term ")).click()
     box = page.locator(".sheet textarea")
     assert box.input_value() == "p.b_pass * (chooser.band == '20  to 30')"
     box.fill("p.b_pass * (chooser.band == '20  to 35')")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name="Save anyway").click()
     sees(page, "to 35", ".sheet .row.sel")
     text = (city / "packages/travel/models/tour_mode.yaml").read_text(encoding="utf-8")
     assert "  - p.b_pass * (chooser.band == '20  to 35')  # Has a band\n" in text
-
-
-def test_what_is_typed_as_the_box_of_a_term_opens_takes_the_place_of_what_was_selected(app, page):
-    go(page, app, "travel.tour_mode")
-    page.get_by_role("button", name="p.b_pass * transit_pass").click()
-    page.evaluate("""() => new MutationObserver((_, watch) => {  // the moment that the box is there
-        const box = document.querySelector(".sheet textarea");
-        if (box) { watch.disconnect(); box.focus(); box.select(); }
-    }).observe(document.body, { childList: true, subtree: true })""")
-    page.get_by_role("button", name="Edit term 4").click()
-    box = page.locator(".sheet textarea")
-    box.wait_for()
-    page.wait_for_timeout(200)  # what the page does after it has drawn the box is done
-    page.keyboard.type("p.b_pass")
-    assert box.input_value() == "p.b_pass"
 
 
 def test_a_run_is_started_followed_and_opened(app, page, city):
@@ -1095,23 +1213,31 @@ def test_on_a_phone_a_number_and_its_range_stay_inside_the_card(app, page):
     assert page.evaluate(past) == []
 
 
-def test_on_a_phone_a_term_is_edited_in_a_box_that_shows_all_of_it(app, browser):
+def test_on_a_phone_a_term_is_written_on_a_page_of_its_own(app, browser, city):
     window = browser.new_context(viewport={"width": 402, "height": 700}, has_touch=True)
     page = window.new_page()
     go(page, app, "travel.tour_mode")
-    page.locator(".sheet .tl").first.click()
-    page.get_by_role("button", name=re.compile("^Edit term")).click()
-    box = page.locator("textarea")
-    box.wait_for()
-    box.fill("p.asc[alt]" + " * (chooser.age > 18)" * 9)
-    said = """e => [e.scrollHeight <= e.clientHeight, e.spellcheck, e.getAttribute("autocorrect"), e.getAttribute("autocapitalize")]"""
-    assert box.evaluate(said) == [True, False, "off", "off"]
+    page.locator('.row[data-term="3"] .pill', has_text="transit pass").click()
+    sheet = page.get_by_role("dialog", name="Term 4")
+    sheet.wait_for()
+    at = sheet.bounding_box()
+    assert (at["x"], at["y"], at["width"], at["height"]) == (0, 0, 402, 700)
+    page.keyboard.type("cars")
+    sheet.get_by_role("option", name="cars").first.click()
+    sheet.get_by_role("button", name="×", exact=True).click()  # a key of the page's own
+    page.keyboard.type("hh.income_k")
+    assert in_the_box(page) == "p.b_pass * hh.cars * hh.income_k"
+    box = sheet.get_by_role("combobox", name="Formula")
+    said = """e => [e.spellcheck, e.getAttribute("autocorrect"), e.getAttribute("autocapitalize")]"""
+    assert box.evaluate(said) == [False, "off", "off"]
     touch = page.evaluate("matchMedia('(pointer: coarse)').matches")  # Firefox and a computer's WebKit may say no
-    assert box.evaluate("e => getComputedStyle(e).fontSize") == (
-        "16px" if touch else "12px"
-    )  # Safari zooms into less than 16
-    assert page.locator("text=Ctrl+Enter saves").is_visible() != touch
+    if touch:  # Safari zooms into less than 16
+        assert box.evaluate("e => getComputedStyle(e).fontSize") == "16px"
     assert page.evaluate("document.documentElement.scrollWidth") == 402
+    sheet.get_by_role("button", name="Save").click()
+    sheet.wait_for(state="hidden")
+    text = (city / "packages/travel/models/tour_mode.yaml").read_text(encoding="utf-8")
+    assert "  - p.b_pass * hh.cars * hh.income_k\n" in text
     window.close()
 
 
@@ -1279,7 +1405,7 @@ def test_how_two_runs_went_stands_side_by_side(app, page, city):
 
 
 def test_a_study_alone_stands_beside_its_own_run_of_the_project(app, page, city):
-    dashboard_city.drawn(city)
+    dashboard_city.drawn(city, draws=2)
     go(page, app, "results?base=limits")
     page.wait_for_function("document.querySelector('.ctitle h1')?.innerText === 'limits'")
     page.get_by_role("heading", name="What is uncertain").wait_for()
@@ -1370,13 +1496,17 @@ def test_a_whole_model_says_who_took_an_option_and_what_a_part_that_counts_for_m
     sees(page, f"{tours.filter(pl.col('cars') == 0).height} tours kept")
 
 
-def test_the_first_page_imports_a_project_and_opens_another(tmp_path, page, monkeypatch):
+@pytest.fixture
+def first_page(tmp_path, monkeypatch):
+    """The app in a folder that holds a project and ActivitySim's configs, and is no project itself."""
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     copy_city(tmp_path / "city")
     make_configs(tmp_path / "asim" / "configs")
-    server = App(tmp_path, 0, token="t0ken")
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    page.goto(server.url)
+    yield from served(tmp_path)
+
+
+def test_the_first_page_imports_a_project_and_opens_another(tmp_path, first_page, page):
+    page.goto(first_page.url)
     page.get_by_text("Projects that you open are listed here").wait_for()
     asim = page.get_by_role("form", name="From ActivitySim")
     asim.get_by_role("button", name="Browse: Configs folder").click()
@@ -1418,8 +1548,6 @@ def test_the_first_page_imports_a_project_and_opens_another(tmp_path, page, monk
     mine.get_by_role("button", name="Make it").click()
     page.get_by_text("extends ../city").wait_for()
     assert "extends: ../city" in (tmp_path / "tram_city/project.yaml").read_text()
-    server.shutdown()
-    server.server_close()
 
 
 def test_what_people_could_choose_beside_what_they_chose(app, page, city):
@@ -1785,6 +1913,7 @@ def test_a_row_of_a_study_opens_on_every_run_behind_it(app, page, city):
     dashboard_city.drawn(city)
     go(page, app, "results?base=base&runs=limits")
     card = page.locator("details", has=page.get_by_role("heading", name="What is uncertain"))
+    card.wait_for(timeout=60 * SECONDS)  # each of its 16 runs is compared first, over 10 s on a slow machine
     limit = card.get_by_role("row", name=re.compile("^walk_limit"))
     assert "9, from 4 to 12" in limit.inner_text()
     page.get_by_role("button", name="Open tour_mode").click()
@@ -1812,7 +1941,7 @@ def test_a_row_of_a_study_opens_on_every_run_behind_it(app, page, city):
 
 def test_the_page_keeps_still_while_a_study_is_read(app, page, city):
     """It takes seconds, and a click on what is below it would miss, or tick another run."""
-    dashboard_city.drawn(city)
+    dashboard_city.drawn(city, draws=2)
     go(page, app, "results?base=base")
     page.locator(".cresult").wait_for()
     tops = """() => ["[aria-label='Tick short_walks']", ".rlooks", ".cwho"]
@@ -1990,7 +2119,7 @@ def test_scenarios_are_changed_side_by_side_and_a_new_one_is_made_and_run(app, p
     here = "(at) => document.activeElement === document.querySelector(`[aria-label='${at}']`)"
     page.wait_for_function(here, arg="b_walk_dist in long_walks")  # of the scenario that was changed last
     types(page, cell(page, "b_walk_dist", "long_walks"), "-0.8")
-    page.wait_for_function("() => document.querySelectorAll('.scn-cell.has').length === 3")
+    page.wait_for_function("() => document.querySelectorAll('.scn-cell.own').length === 3")
     assert yaml.safe_load(more.read_text(encoding="utf-8")) == {
         "description": "people walk further", "constants": {"walk_limit": 12}, "coefficients": {"tour_mode": {"b_walk_dist": -0.8}},
     }  # fmt: skip
@@ -2062,23 +2191,73 @@ def test_a_value_is_found_and_kept_as_a_scenario(app, page, city):
     page.locator(".fnd-answer").wait_for()
 
 
-def test_a_scenario_that_starts_from_another_has_its_numbers_in_grey(app, page, city):
+def asks(page, scenario: str, item: str) -> None:
+    page.get_by_role("button", name=f"What to do with {scenario}", exact=True).click()
+    page.get_by_role("menuitem", name=item).click()
+
+
+def test_a_scenario_follows_the_one_that_it_starts_from_until_it_has_its_own_value(app, page, city):
     file = city / "scenarios/shorter.yaml"
     go(page, app, "scenarios")
-    page.get_by_role("button", name="What to do with short_walks").click()
-    page.get_by_role("menuitem", name="New scenario from it").click()
+    asks(page, "short_walks", "New scenario from it")
     page.get_by_label("Name of the scenario").fill("shorter")
     page.get_by_role("button", name="Make it").click()
-    sees(page, "from short_walks", ".scn-cell.theirs")
-    box = cell(page, "walk_limit", "shorter")
+    page.locator(".scn-cell.theirs").wait_for()
+    parent, box = cell(page, "walk_limit", "short_walks"), cell(page, "walk_limit", "shorter")
     assert file.read_text(encoding="utf-8") == "extends: short_walks\n"
     assert box.get_attribute("placeholder") == "0.5" and box.input_value() == ""
-    page.get_by_role("button", name="What to do with short_walks").click()
-    assert page.get_by_role("menuitem", name="Delete it").is_disabled()  # another starts from it
-    page.keyboard.press("Escape")
+    types(page, parent, "0.4")
+    sees(page, "short_walks was 0.5, and is 0.4. shorter follows. One saved run is out of date.", ".savebar")
+    sees(page, "its run is out of date", ".scn-about")
+    assert box.get_attribute("placeholder") == "0.4"
+
+    types(page, box, "0.3")
+    sees(page, "shorter has its own value now, 0.3. It was 0.4, as in short_walks.", ".savebar")
+    assert yaml.safe_load(file.read_text(encoding="utf-8"))["constants"] == {"walk_limit": 0.3}
+    box.focus()
+    page.get_by_role("button", name="Take 0.4 from short_walks again").click()
+    sees(page, "shorter is as in short_walks again: 0.4.", ".savebar")
+    asks(page, "shorter", "Let it start from another")
     page.get_by_label("What shorter starts from").select_option("")
+    page.get_by_role("button", name="Do it").click()
     page.locator(".scn-cell.theirs").wait_for(state="detached")
+    sees(page, "shorter starts from the project now.", ".savebar")
     assert file.read_text(encoding="utf-8") == "constants: {}\n"
+
+
+def test_what_starts_from_a_deleted_scenario_keeps_its_numbers_or_goes_too(app, page, city):
+    folder = city / "scenarios"
+    (folder / "shorter.yaml").write_text("extends: short_walks\n", encoding="utf-8")
+    go(page, app, "scenarios")
+    asks(page, "short_walks", "Delete it")
+    question = page.get_by_role("dialog", name="Delete short_walks")
+    question.get_by_role("radio", name="Delete it too").check()
+    question.get_by_role("button", name="Delete all of them").click()
+    sees(page, "There is no scenario yet.")
+    assert not folder.exists()
+    page.get_by_role("button", name="Revert all").click()
+    asks(page, "short_walks", "Delete it")
+    question.get_by_role("button", name="Delete it").click()  # what is picked before one picks
+    sees(page, "short_walks is deleted. shorter kept its numbers.", ".savebar")
+    assert [p.name for p in folder.iterdir()] == ["shorter.yaml"]
+    assert yaml.safe_load((folder / "shorter.yaml").read_text(encoding="utf-8")) == {"constants": {"walk_limit": 0.5}}
+
+
+def test_a_scenario_is_made_from_the_folder_of_a_year(app, page, city):
+    project = city / "project.yaml"
+    said = project.read_text(encoding="utf-8")
+    project.write_text(said.replace("data: data.py:build", "inputs: {homes: homes.csv}"), encoding="utf-8")
+    for name, rows in (("homes.csv", 4), ("2050/homes.csv", 6)):
+        (city / "inputs" / name).parent.mkdir(parents=True, exist_ok=True)
+        (city / "inputs" / name).write_text("zone\n" + "1\n" * rows, encoding="utf-8")
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="New scenario").click()
+    page.get_by_label("its data").select_option("2050")
+    page.get_by_role("list", name="What inputs/2050 has").get_by_text("2050/homes.csv").wait_for()
+    page.get_by_role("button", name="Make it").click()  # called as the folder is
+    sees(page, "6 rows, 50% more", ".scn-cell.own")
+    text = (city / "scenarios/2050.yaml").read_text(encoding="utf-8")
+    assert yaml.safe_load(text) == {"inputs": {"homes": "2050/homes.csv"}}
 
 
 def test_a_study_is_made_in_the_sheet_run_and_read_with_no_file_opened(app, page, city):
@@ -2147,6 +2326,11 @@ def test_scenarios_on_a_phone_keep_the_names_in_sight(app, page, city):
     name = page.locator(".scn-row .scn-what", has_text="walk_limit").bounding_box()
     assert name["x"] == 0 and box.bounding_box()["x"] >= name["width"] - 1
     assert box.bounding_box()["height"] >= 40
+    asks(page, "short_walks", "Delete it")
+    question = page.get_by_role("dialog", name="Delete short_walks")
+    question.wait_for()
+    assert question.bounding_box()["x"] >= 0 and question.bounding_box()["width"] <= 390
+    question.get_by_role("button", name="Keep it").click()
     assert page.evaluate("() => document.documentElement.scrollWidth") == 390
 
 
@@ -2780,14 +2964,15 @@ def test_a_new_step_gets_a_term_a_rule_and_a_place_in_the_loop_and_runs_with_no_
     sees(page, "Each person owns an e-bike, or not.", "main")
 
     page.get_by_role("button", name="Add a term").click()
-    page.locator(".sheet textarea").fill("0.02 * chooser.age  # Age")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.keyboard.type("0.02 * age # Age")
+    page.keyboard.press("Enter")
     sees(page, "2 things changed", ".savebar")
     page.get_by_role("navigation", name="Parts of the model").get_by_role("button", name="Availability").click()
     page.get_by_role("button", name="Add a rule").click()
     page.get_by_label("Option").select_option("yes")
-    page.get_by_label("Formula").fill("chooser.age >= 18")
-    page.get_by_role("button", name="Add", exact=True).click()
+    page.get_by_role("combobox", name="Formula").click()
+    page.keyboard.type("person.age >= 18")
+    page.keyboard.press("Enter")
     sees(page, "3 things changed", ".savebar")
     sees(page, "Every step fits", "header")
 
@@ -3647,7 +3832,7 @@ def test_going_back_closes_the_filter_editor(app, page):
 
 def test_every_run_of_a_row_waits_for_a_run_made_again(app, page, city):
     """The dots of the run as it was are not shown under the numbers of the run as it is."""
-    dashboard_city.drawn(city)
+    dashboard_city.drawn(city, draws=2)
     asked: list = []
     go(page, app, "results?base=base&runs=limits")
     page.get_by_role("button", name="Open tour_mode").click()
