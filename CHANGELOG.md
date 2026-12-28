@@ -41,6 +41,9 @@ can change between releases, and no compatibility shims are kept.
 - **The browser app gets missing input files.** **Get it** beside a command of `fetch:` runs it after one more question, says how much has come, and can be stopped. What a command
   that stopped half way left can be removed, so that no run reads half a file. A command that installs a Python package is only shown
   ([When the button is grey](docs/ui-run.md#when-the-button-is-grey)).
+- **The Run form of the browser app has what few runs need, under one fold**: the run that scenarios start from, or a start afresh (`--base`, `--cold`), shares in place of single
+  choices (`--mode fractional`), and other values for the project's own options (`--option`). A calibration takes its cores and options there too, and one that was saved under
+  another name can be carried on ([Rarely needed](docs/ui-run.md#rarely-needed)).
 - **`choicegraph schema` says in plain words what each key of a step and a model does**, for the editor that reads it.
 - **A step can be added in the browser app**: one that the starter has ready, one of another starter, whose files are copied into the project, or a new one. A new one is a yes or
   no, one of a list, one of the zones, shares from a table, or a Python function, and starts with a file that runs. The app says what of a ready one would not fit before it is

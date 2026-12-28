@@ -36,11 +36,31 @@ Several scenarios go [at the same time](scenarios.md#memory-and-time) where the 
 | **Random seed** | another one makes other draws |
 | **Again with other seeds** | how many runs of each. One run is enough for [most ranges](how-sure.md#when-to-run-several-seeds); the roads and the matrices need several |
 | **Memory, cores, checkpoints** | what this computer gives the runs. [A run picks it by itself](workers-memory-chunks.md#what-a-run-picks). **Places to carry on from** keeps a [checkpoint](https://cg.amarin.dev/stable/models/call.html#checkpoints-as-the-run-goes) after every step |
+| **Rarely needed** | [what scenarios start from, shares, the project's options](#rarely-needed) |
 
 Under the button stand the commands that it starts, the same as you would type.
 
 **When a run of that name is there**, the button asks once more, and says which runs it replaces. The old run is kept as `NAME.before` until the new one
 finishes, and stays when the new one fails. To keep both, run it alone and give it another name.
+
+<details>
+<summary>What is under Rarely needed</summary>
+
+
+![the fold Rarely needed, open: scenarios start from the run last_week, choices are shares, and the project's option people is empty. The command under the button says the same](https://cg.amarin.dev/stable/_images/ui-run-rare.png)
+
+| Box | What it does | In a terminal |
+|---|---|---|
+| **Scenarios start from** | another run than `base`: its final [road times and shadow prices](scenarios.md#starting-from-the-base-run) are where a scenario begins, and it is what the scenario is compared with. It has to be a run of the same households, seed and options. **Nothing: afresh** starts as the base did, which takes longer | `--base`, `--cold` |
+| **Choices** | **shares** gives each row the share of every option in place of one choice, for a model of [weighted segments](https://cg.amarin.dev/stable/concepts/micro-fractional.html). When a step needs one choice for each person, as most of the starters' do, the box is grey and names the step | `--mode fractional` |
+| **The project's options** | another value of [an option of your own code](packages.md) for these runs | `--option` |
+
+Nobody makes one choice in a run of shares, so Explain and What they could choose can't open it.
+
+The number in brackets, such as **Rarely needed (2 set)**, counts what is not as usual when the fold is closed. Under **Calibrate it** the same fold holds the processor cores and
+the project's options.
+
+</details>
 
 ## When the button is grey
 
@@ -222,4 +242,4 @@ After **Stop** or a failure, the result you had before is back, and the passes m
 - A calibration that used up its passes can have more in the same way.
 - When its targets changed since, the box says so, and it starts over from the best numbers so far.
 
-The app offers this for a calibration saved under its own name. For one saved under another name, use the command line.
+A calibration that you saved under another name has a box of its own, with the name of its run.
