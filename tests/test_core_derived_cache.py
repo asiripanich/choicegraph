@@ -57,28 +57,15 @@ def test_a_column_a_later_formula_is_worked_out_from_is_kept(tmp_path, monkeypat
 def test_the_derived_columns_of_a_table_read_whole_are_kept_for_the_next_step_that_does(tmp_path, monkeypatch):
     cg = project(tmp_path, ["*", "*", "adult", "*"])
     keep, wanted = World._keep_derived, []
-    monkeypatch.setattr(World, "_keep_derived", lambda world, w: (wanted.append({d for _, d in w}), keep(world, w))[1])
-    cg.simulate()
-    assert wanted[1] == {"adult", "senior", "young", "elder"}  # step 2 reads them all again
-    assert wanted[3] == {"adult"}  # step 4 is not the next one
-    assert wanted[7] == set() == set(cg.world._derived)
-
-
-def test_a_step_that_reads_a_whole_table_keeps_its_derived_columns_while_it_runs(tmp_path, monkeypatch):
-    cg = project(tmp_path, ["*", "senior"])
-    wanted: list[set[str]] = []
-    keep = World._keep_derived
     monkeypatch.setattr(
         World, "_keep_derived", lambda world, w: (wanted.append({d for _, d in w or ()}), keep(world, w))[1]
     )
     cg.simulate()
-    assert wanted[0] == {
-        "adult",
-        "senior",
-        "young",
-        "elder",
-    }  # the step runs: it may read the table again after a write
-    assert wanted[1] == {"senior"}  # it has run: only what a later step names stays
+    every = {"adult", "senior", "young", "elder"}
+    assert wanted[0] == every  # while step 1 runs: it may read the table again after a write
+    assert wanted[1] == every  # step 2 reads them all again
+    assert wanted[3] == {"adult"}  # step 4 is not the next one
+    assert wanted[7] == set() == set(cg.world._derived)
 
 
 def test_a_step_in_a_loop_counts_the_loops_steps_as_later_until_the_loop_ends(tmp_path):

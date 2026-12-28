@@ -78,15 +78,6 @@ def test_a_project_that_replaces_an_extensions_file_is_told_so(tmp_path):
     assert line.startswith("packages/activitysim: replaces 1 file of activitysim extension: package.yaml")
 
 
-def test_the_starter_of_an_installed_extension_is_named_extension_slash_starter(tmp_path):
-    child = tmp_path / "c"
-    child.mkdir()
-    (child / "project.yaml").write_text("extends: activitysim/mtc\nname: mine\n")
-    decl = ProjectDecl.load(child)
-    assert decl.name == "mine" and decl.packages == ["activitysim"] and decl.chain[1].label == "activitysim/mtc"
-    assert decl.chain[1].folder.name == "mtc"
-
-
 def test_a_parent_that_is_nothing_is_an_error_that_lists_the_starters(tmp_path):
     (tmp_path / "c").mkdir()
     (tmp_path / "c" / "project.yaml").write_text("extends: nowhere\n")

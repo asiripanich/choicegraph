@@ -1,7 +1,5 @@
 """An option the project does not take is an error that names the closest one, wherever it is given."""
 
-import shutil
-
 import pytest
 
 import choicegraph
@@ -86,13 +84,12 @@ def test_what_a_data_function_reads(tmp_path, arguments, reads):
     body = "    print(rest)\n" if "rest" in arguments else "    pass\n"
     (tmp_path / "data.py").write_text(f"def build({arguments}):\n{body}")
     assert options._arguments(tmp_path / "data.py", "build") == reads
-    shutil.rmtree(tmp_path)
 
 
-@pytest.mark.parametrize("typed", ["007", "2020_10", "2020_100", "00", "-08", "0_5", "007.5"])
-def test_a_name_that_looks_like_a_number_stays_as_it_is_typed(typed):
+def test_a_name_that_looks_like_a_number_stays_as_it_is_typed():
     """It may be part of a file's name: inputs: {households: {file: 'households_{draw}'}} with --option draw=007."""
-    assert option_pairs([f"draw={typed}"], "--option") == {"draw": typed}
+    for typed in ("007", "2020_10", "2020_100", "00", "-08", "0_5", "007.5"):
+        assert option_pairs([f"draw={typed}"], "--option") == {"draw": typed}
 
 
 def test_a_number_on_the_command_line_is_a_number():

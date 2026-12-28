@@ -89,9 +89,9 @@ def test_one_report_lists_every_problem(tmp_path):
 
 def test_whole_numbers_stored_as_floats_are_int(tmp_path):
     choicegraph.open(project(tmp_path, persons={"age": [40.0, 70.0, 30.0], "ptype": [1.0, 2.0, 1.0]}))
-    lines = report(tmp_path, persons={"age": [40.5, 70.0, None]})
-    assert [line.strip() for line in lines[1:]] == [
-        "persons.age: 1 row with no value, e.g. person_id 3",
+    lines = report(tmp_path, persons={"age": [40.5, None, 30.0]})
+    assert [line.strip() for line in lines[1:]] == [  # and not that person 2, who is retired, is not 65 or older
+        "persons.age: 1 row with no value, e.g. person_id 2",
         "persons.age: 1 row not a whole number (40.5), e.g. person_id 1",
     ]
 
@@ -113,11 +113,6 @@ def test_a_check_and_the_page_of_tables_keep_the_spaces_of_a_label(tmp_path, cap
     assert cli(["tables", str(tmp_path)]) == 0
     text = capsys.readouterr().out
     assert "`note != 'two  words'`" in text and "| `both` | `household.note == 'M  N'` |" in text
-
-
-def test_a_formula_over_a_missing_value_is_not_a_second_problem(tmp_path):
-    lines = report(tmp_path, persons={"age": [40, None, 30]})
-    assert lines[1:] == ["  persons.age: 1 row with no value, e.g. person_id 2"]
 
 
 def test_a_formula_that_cannot_be_worked_out_is_reported(tmp_path):

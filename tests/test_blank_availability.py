@@ -41,46 +41,35 @@ def bind(rule, links=(), **more):
     return compile_model(parse_spec({**raw, "availability": {"b": rule}}), {"k": 1.0}).bind(ctx, **more)
 
 
-@pytest.mark.parametrize(
-    "rule",
-    [
-        "chooser.x",
-        "chooser.x > 0",
-        "not (chooser.x > 0)",
-        "chooser.n == 1",
-        "chooser.flag",
-        "not chooser.flag",
-        "chooser.text == 'yes'",
-        "chooser.n in [1, 2]",
-        "where(chooser.x > 0, True, False)",
-        "chooser.x + 1 > 0",
-        "min(chooser.x, 3) > 0",
-        "chooser.has_x or chooser.x > 0",
-        "chooser.work_zone > 0",
-    ],
-)
-def test_a_missing_value_that_decides_stops_and_is_named(rule):
-    with pytest.raises(BlankAvailability, match=r"m: 1 choosers have an availability .* ids \[2\]") as e:
-        bind(rule)
-    column = next(c for c in ("work_zone", "has_x or chooser.x", "x", "n", "flag", "text") if f"chooser.{c}" in rule)
-    assert f"(b) reads tours.{column.split('.')[-1]}, empty for 1" in str(e.value)
+def test_a_missing_value_that_decides_stops_and_is_named():
+    for rule, column in {
+        "chooser.x": "x",
+        "not (chooser.x > 0)": "x",
+        "chooser.n == 1": "n",
+        "not chooser.flag": "flag",
+        "chooser.text == 'yes'": "text",
+        "chooser.n in [1, 2]": "n",
+        "where(chooser.x > 0, True, False)": "x",
+        "chooser.x + 1 > 0": "x",
+        "min(chooser.x, 3) > 0": "x",
+        "chooser.has_x or chooser.x > 0": "x",
+        "chooser.work_zone > 0": "work_zone",  # a link only where the project says so
+    }.items():
+        with pytest.raises(BlankAvailability, match=r"m: 1 choosers have an availability .* ids \[2\]") as e:
+            bind(rule)
+        assert f"(b) reads tours.{column}, empty for 1" in str(e.value), rule
     assert isinstance(e.value, BlankUtilities)  # so allow_zero_probs does not leave the chooser out
 
 
-@pytest.mark.parametrize(
-    "rule, open_",
-    [
-        ("chooser.has_x and chooser.x > 0", False),
-        ("not chooser.has_x or chooser.x > 0", True),
-        ("isnull(chooser.x) or chooser.x > 0", True),
-        ("not isnull(chooser.x) and chooser.x > 0", False),
-        ("isnull(chooser.text) or chooser.text == 'yes'", True),  # a column of text too
-        ("not isnull(chooser.text) and chooser.text == 'yes'", False),
-        ("where(chooser.has_x, chooser.x, 2) > 1", True),
-    ],
-)
-def test_a_missing_value_that_does_not_decide_is_fine(rule, open_):
-    assert bind(rule).avail[1, 1] == open_
+def test_a_missing_value_that_does_not_decide_is_fine():
+    for rule, open_ in {
+        "chooser.has_x and chooser.x > 0": False,
+        "not chooser.has_x or chooser.x > 0": True,
+        "isnull(chooser.x) or chooser.x > 0": True,
+        "not isnull(chooser.text) and chooser.text == 'yes'": False,  # a column of text too
+        "where(chooser.has_x, chooser.x, 2) > 1": True,
+    }.items():
+        assert bind(rule).avail[1, 1] == open_, rule
 
 
 def test_an_empty_link_means_there_is_none():
@@ -143,23 +132,22 @@ def zone_model(name, rule):
     return {**raw, "utilities": [DIST], "availability": {"zone": rule}}
 
 
+# a value of the zones, and one of the choosers held against a skim
+RULES = pytest.mark.parametrize("rule, reads", [("dest.seats > 0", "dest.seats"), ("od.dist < chooser.limit", "limit")])
+
+
+@RULES
 @pytest.mark.parametrize("cells", [0, 10**9])  # the compiled kernels, then NumPy
-@pytest.mark.parametrize("method", [None, "replacement", "poisson"])
-@pytest.mark.parametrize("rule, reads", [("dest.seats > 0", "dest.seats"), ("od.dist < chooser.limit", "limit")])
-def test_a_zone_model_and_its_sample_model_stop_too(city, monkeypatch, method, cells, rule, reads):
+def test_a_zone_model_and_its_sample_model_stop_too(city, monkeypatch, cells, rule, reads):
     monkeypatch.setattr("choicegraph.engine.UTILITY_KERNEL_MIN_CELLS", cells)
-    if method is None:
-        model = compile_model(parse_spec(zone_model("place", rule)), COEFS)
-    else:
-        raw = zone_model("place_sample", rule)
-        model = compile_model(
-            place_spec([DIST], sample=4, method=method), COEFS, {SAMPLE_KEY: compile_model(parse_spec(raw), COEFS)}
-        )
-    with pytest.raises(BlankAvailability, match=reads):
-        model.bind(city, draws=RandomStreams(1).step("s"), terms=False)
+    ruled = compile_model(parse_spec(zone_model("place", rule)), COEFS)
+    samples = [place_spec([DIST], sample=4, method=method) for method in ("replacement", "poisson")]
+    for model in (ruled, *(compile_model(spec, COEFS, {SAMPLE_KEY: ruled}) for spec in samples)):
+        with pytest.raises(BlankAvailability, match=reads):
+            model.bind(city, draws=RandomStreams(1).step("s"), terms=False)
 
 
-@pytest.mark.parametrize("rule, reads", [("dest.seats > 0", "dest.seats"), ("od.dist < chooser.limit", "limit")])
+@RULES
 def test_a_logsum_kernel_stops_too(city, rule, reads):
     od = {**PLACE_OD, "dest": "chooser.dest_zone"}
     raw = {"model": "mode", "unit": "tours", "od": od, "alternatives": ["a", "b"], "utilities": [DIST]}

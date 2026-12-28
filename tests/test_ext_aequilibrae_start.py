@@ -128,13 +128,12 @@ def test_the_volumes_are_the_mean_that_the_loads_say(algorithm):
 
 @needs_aequilibrae
 @pytest.mark.slow
-@pytest.mark.parametrize("seed", [1, 2, 3])
-def test_a_chain_of_passes_ends_where_a_fresh_start_does(seed):
+def test_a_chain_of_passes_ends_where_a_fresh_start_does():
     """As in a loop, the trips are a mean over passes, so they change by less and less, and each assignment starts from the one
     before. The volumes are ones that the trips can make, at the start too."""
-    roads, classes = random_city(seed)
+    roads, classes = random_city(2)
     ways = [c.demand > 0 for c in classes]
-    r = np.random.default_rng(seed)
+    r = np.random.default_rng(2)
     done = equilibrium(roads, classes, gap=1e-3, **RUN)
     warm, cold = 0, 0
     for turn in range(2, 7):

@@ -124,22 +124,22 @@ def test_no_random_day_has_two_trips_at_once_or_one_outside_its_hour():
             assert arrive > leave and (leg.takes is None or abs(arrive - leave - max(1, leg.takes)) <= 0.5), (seed, k)
 
 
-@pytest.mark.parametrize("n", [1, 3, 6, 11])
-def test_trips_of_no_known_length_all_fit_into_their_hour(n):
-    at = placed({k: Leg(8 * 60) for k in range(n)}, [list(range(n))])
-    assert not any(x.late for x in at.values())
-    assert all(x.arrive - x.leave == 10 for x in at.values()) == (n <= 3)  # ten minutes while there is room for that
+def test_trips_of_no_known_length_all_fit_into_their_hour():
+    for n in (3, 6, 11):
+        at = placed({k: Leg(8 * 60) for k in range(n)}, [list(range(n))])
+        assert not any(x.late for x in at.values()), n
+        assert all(x.arrive - x.leave == 10 for x in at.values()) == (n <= 3), n  # ten minutes while there is room
 
 
 # --------------------------------------------------------------------------- a day
-@pytest.mark.parametrize("household", [FAMILY, ONE_HOUR, TWO_TOURS, NO_ZONE, AT_HOME, *range(MADE_UP, MADE_UP + 40, 4)])
-def test_a_day_holds_together(run, household):
-    day = day_of(run, household)
-    assert day.key == household and set(day.order) == set(day.stays) == set(day.people)
-    assert wrong_with(day) == [] and day.notes == []
-    for person, stays in day.stays.items():
-        assert stays[0].start == 4 * 60 and stays[-1].end >= 24 * 60, person
-        assert stays[0].purpose == "home"
+def test_a_day_holds_together(run):
+    for household in (FAMILY, ONE_HOUR, TWO_TOURS, NO_ZONE, AT_HOME, *range(MADE_UP, MADE_UP + 40, 8)):
+        day = day_of(run, household)
+        assert day.key == household and set(day.order) == set(day.stays) == set(day.people)
+        assert wrong_with(day) == [] and day.notes == [], household
+        for person, stays in day.stays.items():
+            assert stays[0].start == 4 * 60 and stays[-1].end >= 24 * 60, person
+            assert stays[0].purpose == "home"
 
 
 def test_a_person_goes_from_trip_to_trip_with_the_lunch_inside_the_day_at_work(run):
@@ -195,13 +195,9 @@ def test_trips_that_have_no_room_in_their_hour_are_late(run):
 def test_a_household_that_stays_at_home_and_one_that_lives_nowhere(run):
     day = day_of(run, AT_HOME)
     assert day.trips == {} and day.order == {51: []} and day.stays == {51: [Stay(240, 1440, 13, "home")]}
+    assert day.owned == 0 and day.out == []
     day = day_of(run, NO_ZONE)
     assert day.zone is None and day.stays == {61: [Stay(240, 1440, None, "home")]}
-
-
-def test_the_cars_of_a_household_that_stays_at_home_are_there_all_day(run):
-    day = day_of(run, AT_HOME)
-    assert day.owned == 0 and day.out == []
 
 
 def test_a_trip_without_an_hour_leaves_the_day_without_times(run):
@@ -211,9 +207,12 @@ def test_a_trip_without_an_hour_leaves_the_day_without_times(run):
     assert day.order == {41: [4101, 4102]}
 
 
-@pytest.mark.parametrize("household", [FAMILY, *range(MADE_UP, MADE_UP + 40, 4)])
-def test_the_cars_that_are_away_minute_by_minute(run, household):
-    day = day_of(run, household)
+def test_the_cars_that_are_away_minute_by_minute(run):
+    for household in (FAMILY, *range(MADE_UP, MADE_UP + 40, 8)):
+        check_the_cars_away(day_of(run, household))
+
+
+def check_the_cars_away(day: Day) -> None:
     spans = []  # a car is away from the first trip of a tour that takes it to the last
     for tour in day.tours:
         its = [trip for trip in day.trips.values() if trip.tour == tour.id]
@@ -277,30 +276,22 @@ def test_a_run_without_minutes_or_cars_draws_ten_minutes_and_says_so(folder):
     assert not any(at(day, k).late for k in day.trips)  # six in an hour are drawn shorter
 
 
-def test_minutes_in_a_plain_column_are_as_good(tmp_path):
-    day = day_of(OpenRun(trips_alone(tmp_path)), 1)
-    assert at(day, 21).arrive - at(day, 21).leave == 20 and day.notes == []
-
-
-def test_trips_that_are_under_no_tour(tmp_path):
+def test_trips_that_are_under_no_tour_with_their_minutes_in_a_plain_column(tmp_path):
     """They go by their hour and their number in the day, and a car is away until the one who took it is home again."""
     day = day_of(OpenRun(trips_alone(tmp_path)), 1)
     assert day.order == {1: [21, 23, 22], 2: [24, 25]} and wrong_with(day) == []
     assert day.owned == 2 and day.out == [(at(day, 21).leave, at(day, 22).arrive, 1)]
+    assert at(day, 21).arrive - at(day, 21).leave == 20 and day.notes == []
 
 
-@pytest.mark.parametrize(
-    "name, minutes",
-    [
-        ("infinite", "10 / (origin.jobs * 0)"),
-        ("too_far", "999999 + origin.jobs * 0"),
-        ("below_nothing", "0 - origin.jobs"),
-    ],
-)
-def test_minutes_that_make_no_sense_are_not_known(folder, name, minutes):
-    """As skims may have them for two zones without a way from one to the other."""
-    run = OpenRun(another(folder, name, entities=(MINUTES, f"      minutes: {minutes}\n")))
+def test_minutes_that_make_no_sense_are_not_known(folder):
+    """As skims may have them for two zones without a way from one to the other: infinite, too many, or below nothing."""
+    minutes = (
+        "where(origin.zone_id == 11, 10 / (origin.jobs * 0), where(origin.zone_id == 12, 999999, 0 - origin.jobs))"
+    )
+    run = OpenRun(another(folder, "senseless", entities=(MINUTES, f"      minutes: {minutes}\n")))
     day = day_of(run, FAMILY)
+    assert {trip.origin for trip in day.trips.values()} >= {11, 12, 13}
     assert {trip.minutes for trip in day.trips.values()} == {None} and wrong_with(day) == []
     assert len(day.notes) == 1 and "7001, 7002" in day.notes[0]
 

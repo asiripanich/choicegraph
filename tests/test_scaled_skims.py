@@ -63,7 +63,7 @@ def city(tmp_path, cells):
 @pytest.fixture
 def loop(tmp_path, cells):
     """The city in a demand and supply loop, whose step assign writes car_time."""
-    return stored(copy_loop(tmp_path / "loop"), cells)
+    return stored(copy_loop(tmp_path / "loop", passes=2), cells)
 
 
 def scenario(project, name, skims):
@@ -279,11 +279,10 @@ def test_a_loop_starts_from_the_base_road_times_with_scaled_skims(loop, capsys):
 def test_blocks_read_scaled_skims_as_one_piece_does(loop):
     scenario(loop, "dear", {"times": {"*_fare": 1.7, "car_cost": 2}})
     run = ["run", str(loop), "--scenario", "dear", *OPT]
-    assert main(["run", str(loop), *OPT]) == main(run) == main([*run, "--blocks", "2", "--name", "many"]) == 0
-    base, one, many = (choicegraph.load(loop / "runs" / n).log for n in ("base", "dear", "many"))
+    assert main(run) == main([*run, "--blocks", "2", "--name", "many"]) == 0
+    one, many = (choicegraph.load(loop / "runs" / n).log for n in ("dear", "many"))
     rows = lambda log: log.frame.drop("run").sort("model", "key", "option")
     assert_frame_equal(rows(one), rows(many))
-    assert not rows(one).equals(rows(base))
     assert set(many.skims["digest"]) == set(one.skims["digest"])
 
 

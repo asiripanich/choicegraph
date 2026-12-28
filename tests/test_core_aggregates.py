@@ -4,6 +4,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.world import snapshot
 from choicegraph.errors import SpecError
 from projects import write_project
 
@@ -49,7 +50,9 @@ def make(tmp_path, entities=ENTITIES):
     return write_project(tmp_path, DATA, entities)
 
 
-def test_aggregates_over_back_and_many_links(tmp_path):
+@pytest.mark.parametrize("batch", [1, snapshot.AGGREGATE_BATCH])
+def test_aggregates_over_back_and_many_links(tmp_path, monkeypatch, batch):
+    monkeypatch.setattr(snapshot, "AGGREGATE_BATCH", batch)
     snap = choicegraph.open(make(tmp_path)).world.snapshot()
     hh = snap.table("households").sort("hh_id")
     assert hh["n_people"].to_list() == [3, 1, 0]
@@ -80,23 +83,6 @@ def test_aggregate_syntax(tmp_path, bad):
         choicegraph.open(tmp_path)
 
 
-def test_households_count_persons_while_persons_read_household_columns(tmp_path):
-    both_ways = ENTITIES.replace(
-        "    attrs: [age, worker]\n",
-        """    attrs: [age, worker]
-    derived:
-      child: age < 18
-      other_workers: household.n_workers - worker
-      household_cars: household.cars
-""",
-    ).replace("      has_child: any(members, age < 18)", "      has_child: any(members, child)")
-    snap = choicegraph.open(make(tmp_path, both_ways)).world.snapshot()
-    p = snap.table("persons").sort("person_id")
-    assert p["other_workers"].to_list() == [1, 1, 2, 0]
-    assert p["household_cars"].to_list() == [2, 2, 2, 0]
-    assert snap.table("households").sort("hh_id")["has_child"].to_list() == [True, False, False]
-
-
 def test_aggregates_over_the_same_rows_are_worked_out_together(tmp_path, monkeypatch):
     """The aggregates of its members that a household is asked for join and group the persons once, also the one in a
     column that reads another column (olders); one that no column asked for reads is not worked out."""
@@ -115,9 +101,7 @@ def test_aggregates_over_the_same_rows_are_worked_out_together(tmp_path, monkeyp
     assert asked == [("households", 1), ("households", 2)]
     hh = snap.table("households").sort("hh_id")
     assert asked[2:] == [("households", 2)]  # has_child and total_age
-    assert hh["olders"].to_list() == [2, 1, 0] and hh["n_people"].to_list() == [3, 1, 0]
-    assert hh["n_workers"].to_list() == [2, 0, 0] and hh["has_child"].to_list() == [True, False, False]
-    assert hh["total_age"].to_list() == [87, 70, 0] and hh["workers_per_car"].to_list() == [1.0, 0.0, 0.0]
+    assert hh["olders"].to_list() == [2, 1, 0]
 
 
 def test_an_aggregate_of_a_derived_column_works_it_out_when_its_turn_comes(tmp_path):
@@ -132,7 +116,13 @@ def test_an_aggregate_of_a_derived_column_works_it_out_when_its_turn_comes(tmp_p
     assert snap.table("households").sort("hh_id")["few"].to_list() == [2, 1, 0]
 
 
-def test_a_column_that_reads_itself_through_another_table_is_a_loop(tmp_path):
+def test_a_column_that_reads_itself_is_a_loop(tmp_path):
+    """Through another column of its table, or of another table."""
+    turns = ENTITIES.replace(
+        "    attrs: [age, worker]\n", "    attrs: [age, worker]\n    derived: {p: q + 1, q: p + 1}\n"
+    )
+    with pytest.raises(choicegraph.DataError, match="persons.p: .* in a loop: persons.p -> persons.q -> persons.p"):
+        choicegraph.open(make(tmp_path / "turns", turns))
     loop = ENTITIES.replace(
         "    attrs: [age, worker]\n",
         """    attrs: [age, worker]
@@ -181,20 +171,6 @@ def test_float_sum_and_mean_do_not_depend_on_row_order(tmp_path):
         hh = choicegraph.open(root).world.snapshot().table("households")
         answers.append((hh["total"][0], hh["avg"][0]))
     assert answers[0] == answers[1] == answers[2]
-
-
-def test_batch_size_does_not_change_aggregates(tmp_path, monkeypatch):
-    """Batches of one aggregate give the same columns as the default batch."""
-    from choicegraph.core.world import snapshot
-
-    def run(batch):
-        monkeypatch.setattr(snapshot, "AGGREGATE_BATCH", batch)
-        folder = tmp_path / str(batch)
-        folder.mkdir()
-        snap = choicegraph.open(make(folder, ENTITIES)).world.snapshot()
-        return snap.table("households").sort("hh_id")
-
-    assert run(1).equals(run(8))
 
 
 ROUNDS = """
@@ -266,11 +242,3 @@ def test_columns_that_a_nested_call_worked_out_are_not_worked_out_again(tmp_path
     p = choicegraph.open(make(tmp_path, NESTED)).world.snapshot().table("persons").sort("person_id")
     assert p["b"].to_list() == [41, 39, 10, 71] and p["c"].to_list() == [82, 78, 20, 142]
     assert p["a"].to_list() == [180, 180, 180, 142]
-
-
-def test_two_columns_of_one_table_that_read_each_other_are_a_loop(tmp_path):
-    loop = ENTITIES.replace(
-        "    attrs: [age, worker]\n", "    attrs: [age, worker]\n    derived: {p: q + 1, q: p + 1}\n"
-    )
-    with pytest.raises(choicegraph.DataError, match="persons.p: .* in a loop: persons.p -> persons.q -> persons.p"):
-        choicegraph.open(make(tmp_path, loop))

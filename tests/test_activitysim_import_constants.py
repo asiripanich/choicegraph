@@ -2,7 +2,6 @@
 
 import ast
 
-import pytest
 import yaml
 
 from choicegraph.extensions.activitysim.importer.annotate import State, translate_rows
@@ -73,29 +72,26 @@ def test_a_table_read_by_a_column_is_indexed_and_one_read_by_a_computed_value_is
     assert "WAIT" in cfgs.constants.read
 
 
-@pytest.mark.parametrize(
-    "asim, ours",
-    [
-        ("df.area.map(WAIT).fillna(0)", "where({one}, 5.5, where({two}, 9.5, 0))"),
-        ("df.area.map(WAIT).isna()", "isnull(where({one}, 5.5, where({two}, 9.5, 0 / 0)))"),
-        ("np.where(df.area.map(WAIT).isna(), 0, df.area.map(WAIT))", "where({one}, 5.5, where({two}, 9.5, 0))"),
-        ("np.where(df.area.map(WAIT).notna(), df.area.map(WAIT), 5)", "where(not isnull({wait}), {wait}, 5)"),
-        ("np.where(df.area.map(WAIT).isna(), 5, df.area.map(WAIT) * 2)", "where(isnull({wait}), 5, {wait} * 2)"),
-        ("(df.area.map(WAIT) * 2).fillna(0)", "where(isnull({wait} * 2), 0, {wait} * 2)"),
-        ("np.where(_wait.notna(), _wait, 5)", "where(not isnull({wait}), {wait}, 5)"),
-        ("np.where(_none, 5, _wait * 2)", "where(isnull({wait}), 5, {wait} * 2)"),
-    ],
-)
-def test_a_table_that_may_lack_a_key_is_written_out(tmp_path, asim, ours):
+def test_a_table_that_may_lack_a_key_is_written_out(tmp_path):
     """c.WAIT[chooser.area] stops the run at an area that the table does not have, which the row gives a value."""
-    cfgs = _configs(tmp_path, m={"WAIT": {1: 5.5, 2: 9.5}})
-    translator = Translator(cfgs.yaml("m")["CONSTANTS"])
-    for temporary, text in (("_wait", "@df.area.map(WAIT)"), ("_none", "@_wait.isna()")):  # what earlier rows made
-        translator.made[temporary] = translator.translate(text)
-    got = ast.unparse(translator.translate(f"@{asim}"))
     wait = "where(chooser.area == 1, 5.5, where(chooser.area == 2, 9.5, 0 / 0))"
-    assert got == ours.format(one="chooser.area == 1", two="chooser.area == 2", wait=wait)
-    assert "WAIT" in cfgs.constants.why
+    or_0 = "where(chooser.area == 1, 5.5, where(chooser.area == 2, 9.5, 0))"
+    for asim, ours in {
+        "df.area.map(WAIT).fillna(0)": or_0,
+        "df.area.map(WAIT).isna()": f"isnull({wait})",
+        "np.where(df.area.map(WAIT).isna(), 0, df.area.map(WAIT))": or_0,
+        "np.where(df.area.map(WAIT).notna(), df.area.map(WAIT), 5)": f"where(not isnull({wait}), {wait}, 5)",
+        "np.where(df.area.map(WAIT).isna(), 5, df.area.map(WAIT) * 2)": f"where(isnull({wait}), 5, {wait} * 2)",
+        "(df.area.map(WAIT) * 2).fillna(0)": f"where(isnull({wait} * 2), 0, {wait} * 2)",
+        "np.where(_wait.notna(), _wait, 5)": f"where(not isnull({wait}), {wait}, 5)",
+        "np.where(_none, 5, _wait * 2)": f"where(isnull({wait}), 5, {wait} * 2)",
+    }.items():
+        cfgs = _configs(tmp_path, m={"WAIT": {1: 5.5, 2: 9.5}})
+        translator = Translator(cfgs.yaml("m")["CONSTANTS"])
+        for temporary, text in (("_wait", "@df.area.map(WAIT)"), ("_none", "@_wait.isna()")):  # what earlier rows made
+            translator.made[temporary] = translator.translate(text)
+        assert ast.unparse(translator.translate(f"@{asim}")) == ours, asim
+        assert "WAIT" in cfgs.constants.why, asim
 
 
 def test_a_table_keeps_its_name_where_a_row_asks_for_the_blanks_of_something_else(tmp_path):

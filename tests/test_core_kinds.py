@@ -118,6 +118,8 @@ def test_kind_names_and_options_are_checked(project):
         extensions.find_kind("plain")
     with pytest.raises(SpecError, match="no installed extension"):
         extensions.find_kind("other.plain")
+    with pytest.raises(SpecError, match="not a Kind"):
+        extensions.find_kind("fakeext.bare")
     pkg.write_text(pkg.read_text().replace("    kind: fakeext.plain\n", ""))
     with pytest.raises(SpecError, match="name the kind"):
         choicegraph.open(proj, options={"households": 50})
@@ -202,11 +204,6 @@ def test_a_kind_that_fails_is_an_error_when_keys_are_numbered(project):
     step = next(st for st in cg.declarations.packages["travel"].steps if st.options.get("kind") == "fakeext.broken")
     with pytest.raises(SpecError, match="writes.. of kind 'plain' failed: KeyError"):
         step.adds(cg.declarations)
-
-
-def test_a_kind_must_be_a_kind(project):
-    with pytest.raises(SpecError, match="not a Kind"):
-        extensions.find_kind("fakeext.bare")
 
 
 def test_a_kind_says_whether_households_meet_and_its_answer_is_checked():

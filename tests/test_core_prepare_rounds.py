@@ -1,8 +1,6 @@
 """Models that choose in rounds prepare their choosers a round and a chunk at a time (prepare: formulas, a
 value read through a link, a python function), and the choices are the same for any chunk size."""
 
-import pytest
-
 import choicegraph
 from citydata import chunk_counts
 from projects import write_project
@@ -140,10 +138,5 @@ def test_rounds_choose_the_same_in_any_chunk_size(tmp_path, monkeypatch):
     for model in ("work", "joint", "vehicle_kind"):
         got = whole.log.choices(model).select("key", "option").sort("key")
         assert got.height > 0 and got.equals(small.log.choices(model).select("key", "option").sort("key"))
-
-
-@pytest.mark.parametrize("model", ["joint"])
-def test_probabilities_of_a_call_do_not_depend_on_chunk_size(tmp_path, model):
-    a = _run(make(tmp_path / "a")).model(model).probabilities().sort("key", "alternative")
-    b = _run(make(tmp_path / "b", chunk=0.005)).model(model).probabilities().sort("key", "alternative")  # 10 chunks
-    assert a.height > 0 and a.equals(b)
+    a, b = (cg.model("joint").probabilities().sort("key", "alternative") for cg in (whole, small))
+    assert a.height > 0 and a.equals(b)  # a call replays the rounds in the same chunks

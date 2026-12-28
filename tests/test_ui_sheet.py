@@ -5,6 +5,7 @@ import ast
 import csv
 import math
 import re
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -92,24 +93,19 @@ def test_the_tree_of_nests_has_a_scale_for_each_and_the_scales_are_not_called_un
 HOURS = hours_of([(a, b) for a in range(5, 9) for b in range(a, 9)])
 
 
-@pytest.mark.parametrize(
-    ("term", "by", "who", "first", "last", "factors"),
-    [
+def test_a_term_of_a_schedule_is_tied_to_the_hours_it_holds_for():
+    for term, by, who, first, last, factors in (
         ("p.a * (alt.start == 6)", "start", "", 6, 6, []),
         ("p.a * (chooser.x == 1) * (alt.start < 7)", "start", "chooser.x == 1", 5, 6, []),
         ("p.a * (1 <= alt.duration) * (alt.duration <= 2)", "duration", "", 1, 2, []),
         ("p.a * early", "start", "", 5, 5, []),  # through the spec's own attribute
         ("p.a * max(alt.end - 6, 0)", "end", "", None, None, [0, 0, 1, 2]),
-    ],
-)
-def test_a_term_of_a_schedule_is_tied_to_the_hours_it_holds_for(term, by, who, first, last, factors):
-    got = lane(term, HOURS, {"early": "alt.start < 6"})
-    assert (got.by, got.who, got.first, got.last, got.factors) == (by, who, first, last, factors)
-
-
-@pytest.mark.parametrize("term", ["p.a * chooser.y", "p.a * (alt.start > 5) * (alt.end < 8)", "p.a * code.window(alt)"])
-def test_a_term_that_reads_no_hour_or_two_of_them_is_tied_to_none(term):
-    assert lane(term, HOURS, {}) is None
+    ):
+        got = lane(term, HOURS, {"early": "alt.start < 6"})
+        assert (got.by, got.who, got.first, got.last, got.factors) == (by, who, first, last, factors), term
+    # one that reads no hour, or two of them, is tied to none
+    for term in ("p.a * chooser.y", "p.a * (alt.start > 5) * (alt.end < 8)", "p.a * code.window(alt)"):
+        assert lane(term, HOURS, {}) is None, term
 
 
 LATE = {
@@ -119,9 +115,8 @@ LATE = {
 }
 
 
-@pytest.mark.parametrize(
-    ("term", "given", "who", "first", "factors"),
-    [
+def test_the_hours_of_a_term_may_differ_by_the_picked_key():
+    for term, given, who, first, factors in (
         ("p.a[kind] * (alt.start >= late)", "shop", "", 6, []),
         ("p.a[kind] * (alt.start >= late)", "meal", "", 7, []),
         ("p.a[kind] * max(late - alt.start, 0) ** 2", "meal", "", None, [4, 1, 0, 0]),
@@ -137,48 +132,39 @@ LATE = {
         ("p.a * -is_meal * (alt.start == 5)", "meal", "", None, [-1, 0, 0, 0]),
         ("p.a * (3 - is_meal) * chooser.old * (alt.start == 5)", "meal", "chooser.old", None, [2, 0, 0, 0]),
         ("p.a * (alt.start == max(late, 5) % 4 + 3)", "meal", "", 6, []),
-    ],
-)
-def test_the_hours_of_a_term_may_differ_by_the_picked_key(term, given, who, first, factors):
-    before = lane(term, HOURS, LATE)  # nothing is picked
-    assert before is None or "chooser." in before.who
-    got = lane(term, HOURS, LATE, {"chooser.kind": given, "chooser.group": given})
-    assert (got.by, got.who, got.first, got.factors) == ("start", who, first, factors) and not got.nothing
+    ):
+        before = lane(term, HOURS, LATE)  # nothing is picked
+        assert before is None or "chooser." in before.who, term
+        got = lane(term, HOURS, LATE, {"chooser.kind": given, "chooser.group": given})
+        assert (got.by, got.who, got.first, got.factors) == ("start", who, first, factors) and not got.nothing, term
 
 
-@pytest.mark.parametrize(
-    "term",
-    [
-        "p.a * is_meal * (alt.start == 5)",
+def test_a_term_may_do_nothing_for_the_picked_key():
+    for term in (
         "p.a[kind] * (alt.start > late + 2)",
         "p.a * (chooser.kind in ['meal', 'visit']) * (alt.start == 5)",
         "p.a * (chooser.kind not in ['shop']) * (alt.start == 5)",
         "p.a * (1 - (chooser.kind == 'shop')) * (alt.start == 5)",
         "p.a * -is_meal * (alt.start == 5)",
         "p.a * (is_meal / chooser.cars)",
-    ],
-)
-def test_a_term_may_do_nothing_for_the_picked_key(term):
-    got = lane(term, HOURS, LATE, {"chooser.kind": "shop"})
-    assert got is not None and got.nothing
+    ):
+        got = lane(term, HOURS, LATE, {"chooser.kind": "shop"})
+        assert got is not None and got.nothing, term
 
 
-@pytest.mark.parametrize("part", ["log(chooser.kind)", "(chooser.kind + 1)", "log(0)", "(1 / 0)"])
-def test_a_term_with_a_part_that_cannot_be_worked_out_is_tied_to_no_hour(part):
-    assert lane(f"p.a * {part} * (alt.start == 5)", HOURS, LATE, {"chooser.kind": "shop"}) is None
+def test_a_term_with_a_part_that_cannot_be_worked_out_is_tied_to_no_hour():
+    for part in ("log(chooser.kind)", "(chooser.kind + 1)", "log(0)", "(1 / 0)"):
+        assert lane(f"p.a * {part} * (alt.start == 5)", HOURS, LATE, {"chooser.kind": "shop"}) is None, part
 
 
-@pytest.mark.parametrize(
-    ("term", "factors"),
-    [
+def test_the_numbers_a_term_is_multiplied_by_count_in_each_hour():
+    for term, factors in (
         ("p.a * 2 * (alt.start == 5)", [2, 0, 0, 0]),
         ("-(p.a * (alt.start == 5))", [-1, 0, 0, 0]),
         ("p.a * (alt.start == 5) / 2", [0.5, 0, 0, 0]),
         ("p.a * (alt.start // 2 == 3) * abs(alt.start - 8)", [0, 2, 1, 0]),
-    ],
-)
-def test_the_numbers_a_term_is_multiplied_by_count_in_each_hour(term, factors):
-    assert lane(term, HOURS, {}).factors == factors
+    ):
+        assert lane(term, HOURS, {}).factors == factors, term
 
 
 def test_the_names_a_term_reads_are_those_behind_its_attributes_and_not_its_keys():
@@ -194,10 +180,22 @@ def test_plain_names_come_from_the_words_and_else_from_the_name_itself():
     assert words.name("1", "person.ptype") == "Full-time worker" and words.name("1", "cars") == "1"
 
 
+@pytest.fixture(scope="module")
+def child_of(tmp_path_factory):
+    """starter -> a project that extends it, open in the app: one for all tests, as a whole starter takes seconds to read."""
+
+    @cache
+    def made(starter: str) -> Workspace:
+        root = tmp_path_factory.mktemp(starter)
+        (root / "project.yaml").write_text(f"name: kid\nextends: activitysim/{starter}\n")
+        return Workspace(root)
+
+    return made
+
+
 @pytest.mark.slow  # reads the whole MTC starter
-def test_each_kind_of_mtc_model_has_its_table(tmp_path):
-    (tmp_path / "project.yaml").write_text("name: kid\nextends: activitysim/mtc\n")
-    ws = Workspace(tmp_path)
+def test_each_kind_of_mtc_model_has_its_table(child_of):
+    ws = child_of("mtc")
 
     def sheet(step: str, file: str | None = None) -> dict:
         return ws.step(f"activitysim.{step}", file)["model"]["sheet"]
@@ -226,6 +224,7 @@ def test_each_kind_of_mtc_model_has_its_table(tmp_path):
     assert ws.step("activitysim.trip_purpose")["problems"] == []
     (change,) = got["changes"]["groups"][0]["items"]
     assert change["name"] == "match by primary_purpose"
+    ws.undo({"all": True})
 
     step = ws.step("activitysim.write_tables")  # a step without a model says what it reads, writes and is set to
     assert step["model"] is None and step["says"] and step["settings"]["groups"] and step["io"]["reads"]
@@ -249,9 +248,9 @@ def test_a_row_of_one_number_says_where_its_term_is_0(model):
     assert by["b_cost"]["off"] == ["walk", "bike"] and by["asc"]["off"] == []
 
 
-@pytest.mark.parametrize(
-    ("term", "sign", "amounts"),
-    [
+def test_the_effect_of_a_coefficient_is_worked_out_from_its_term():
+    signs = {"p.a": 1, "p.below": -1, "p.both": 0}
+    for term, sign, amounts in (
         ("p.a * (x > 1)", 1, []),
         ("-(p.a * minutes)", -1, ["minutes"]),
         ("y - p.a * 2", -1, []),
@@ -263,22 +262,18 @@ def test_a_row_of_one_number_says_where_its_term_is_0(model):
         ("where(x > 1, p.a, 0)", 1, []),
         ("p.a * log(1 + 0.5)", 1, []),
         ("p.a - p.a * minutes", 0, ["minutes"]),
-    ],
-)
-def test_the_effect_of_a_coefficient_is_worked_out_from_its_term(term, sign, amounts):
-    signs = {"p.a": 1, "p.below": -1, "p.both": 0}
-    got = effect_of(
-        ast.parse(term, mode="eval").body,
-        lambda n: ast.unparse(n) == "p.a",
-        lambda n: signs[ast.unparse(n)],
-        lambda n: isinstance(n, ast.Compare),
-    )
-    assert (got.sign, got.amounts) == (sign, amounts)
+    ):
+        got = effect_of(
+            ast.parse(term, mode="eval").body,
+            lambda n: ast.unparse(n) == "p.a",
+            lambda n: signs[ast.unparse(n)],
+            lambda n: isinstance(n, ast.Compare),
+        )
+        assert (got.sign, got.amounts) == (sign, amounts), term
 
 
-@pytest.mark.parametrize(
-    ("factor", "shape"),
-    [
+def test_what_a_number_for_each_hour_counts_is_said_in_words():
+    for factor, shape in (
         ("alt.start", {"is": "later", "at": None, "times": 1}),
         ("(5 - alt.start) / 2", {"is": "later", "at": None, "times": -0.5}),
         ("max(7 - alt.start, 0)", {"is": "before", "at": 7, "times": 1}),
@@ -288,11 +283,9 @@ def test_the_effect_of_a_coefficient_is_worked_out_from_its_term(term, sign, amo
         ("abs(alt.start - 6)", {"is": "from", "at": 6, "times": 1}),
         ("(alt.start > 6) * 0.5", {"is": "same", "at": None, "times": 0.5}),
         ("alt.start ** 2", {}),  # no words for it: the page shows it as written
-    ],
-)
-def test_what_a_number_for_each_hour_counts_is_said_in_words(factor, shape):
-    got = lane(f"p.a * chooser.x * {factor}", HOURS, {})
-    assert shape_of(HOURS["start"], got.factors) == pytest.approx(shape)
+    ):
+        got = lane(f"p.a * chooser.x * {factor}", HOURS, {})
+        assert shape_of(HOURS["start"], got.factors) == pytest.approx(shape), factor
 
 
 def test_a_number_for_each_hour_without_words_shows_all_that_multiplies_it_by_hour():
@@ -341,10 +334,7 @@ def test_a_code_has_the_meaning_the_project_declares_and_a_package_of_the_projec
     assert [o["name"] for o in sheet["blocks"]["options"]] == ["Baker", "Miller", "Smith"]  # entities.yaml wins
     (size,) = sheet["picks"]
     assert [(o["id"], o["name"]) for o in size["options"]] == [("small", "Little")]  # `values:` has all: no "any other"
-
-
-def test_terms_that_share_numbers_have_a_row_under_each_person_type(tmp_path):
-    sheet = small_model(tmp_path)
+    # terms that share their numbers have a row each, under their person type
     assert sheet["blocks"]["of"] == ["1", "2", "3", "3"] and sheet["rows"] == [[0], [1], [2], [3]]
 
 
@@ -358,9 +348,8 @@ STARTERS = sorted((Path(activitysim.__file__).parent / "projects").glob("*/proje
 
 @pytest.mark.slow  # reads every starter
 @pytest.mark.parametrize("starter", [p.parent.name for p in STARTERS])
-def test_every_value_of_a_key_has_a_word_or_none_has(tmp_path, starter):
-    (tmp_path / "project.yaml").write_text(f"name: kid\nextends: activitysim/{starter}\n")
-    ws = Workspace(tmp_path)
+def test_every_value_of_a_key_has_a_word_or_none_has(child_of, starter):
+    ws = child_of(starter)
     loaded = ws.state().loaded
     assert loaded is not None
     for step in loaded.ids:
@@ -407,9 +396,8 @@ def utility_by_hand(folder: Path, step: str, kind: str, hours: list[tuple[int, i
 
 @pytest.mark.slow  # reads the whole SANDAG starter
 @pytest.mark.parametrize("step", ["joint_tour_scheduling", "non_mandatory_tour_scheduling"])
-def test_the_bars_of_a_sandag_schedule_count_every_term_that_holds_for_the_picked_tour_type(tmp_path, step):
-    (tmp_path / "project.yaml").write_text("name: kid\nextends: activitysim/sandag\n")
-    model = Workspace(tmp_path).step(f"activitysim.{step}")["model"]
+def test_the_bars_of_a_sandag_schedule_count_every_term_that_holds_for_the_picked_tour_type(child_of, step):
+    model = child_of("sandag").step(f"activitysim.{step}")["model"]
     sheet = model["sheet"]
     hours, options = sheet["hours"], [o["id"] for o in sheet["picks"][0]["options"]]
     assert hours["picks"] == [0] and len(hours["by_pick"]) == len(options)

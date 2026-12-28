@@ -1,5 +1,6 @@
 """A spec file is parsed and compiled once, until it or its coefficients change."""
 
+import multiprocessing
 import os
 from pathlib import Path
 
@@ -7,6 +8,7 @@ import pytest
 
 from blockdata import empty_job
 from choicegraph import engine, spec_files
+from choicegraph.core.parallel.processes import _block_main, hand_over_specs
 from choicegraph.engine import compile_model
 from choicegraph.errors import SpecError
 from choicegraph.spec_files import load_spec, reuse_loaded_specs
@@ -50,14 +52,6 @@ def test_a_lint_reads_a_coefficients_file_once(spec, monkeypatch):
     assert len(read) == 2
 
 
-def test_an_edited_spec_or_coefficient_is_read_again(spec):
-    assert compile_model(load_spec(spec)).parameter("b", ()) == 1.0
-    (spec.parent / "c.csv").write_text("name,value\nb,2.50\n")
-    assert compile_model(load_spec(spec)).parameter("b", ()) == 2.5
-    spec.write_text(SPEC.replace("[walk, car]", "[walk, car, bus]"))
-    assert load_spec(spec).alternatives[-1].name == "bus"
-
-
 def test_a_copy_of_a_spec_is_not_parsed_again_and_reads_the_files_beside_it(spec, monkeypatch):
     """Every saved run has a copy of the project's specs, so whoever compares runs reads each of them once for each run."""
     there = compile_model(load_spec(spec))
@@ -91,17 +85,12 @@ def test_a_file_rewritten_with_the_same_size_and_time_is_read_again(spec):
     assert load_spec(spec).alternatives[-1].name == "bus"
 
 
-def test_a_filter_or_name_makes_its_own_model(spec):
-    plain, filtered = load_spec(spec), load_spec(spec, filter="chooser.age > 10", name="adults")
-    assert plain.name == "mode" and plain.filter is None
-    assert filtered.name == "adults" and filtered.filter is not None
-
-
 def test_a_filter_or_name_reads_the_utilities_once(spec):
     """A mode choice spec serves several steps under their own names and filters: its utilities are parsed once,
     and what differs (the name, the filter, the notes that name the model) is the step's own."""
     plain = load_spec(spec)
     named = load_spec(spec, filter="chooser.age > 10", name="adults")
+    assert (plain.name, named.name) == ("mode", "adults") and plain.filter is None is not named.filter
     assert named.alternatives is plain.alternatives
     assert named.effective == plain.effective and named.effective is not plain.effective
     assert [n.replace("adults", "mode") for n in named.notes] == list(plain.notes)
@@ -146,17 +135,17 @@ def _fail(*_, **__):
 
 
 def test_what_one_process_parsed_and_compiled_another_takes_over(spec, tmp_path, monkeypatch):
-    from choicegraph import engine, spec_files as specs
-
-    monkeypatch.setattr(specs, "_KEPT", {})
+    monkeypatch.setattr(spec_files, "_KEPT", {})
     saved = tmp_path / "specs.pkl"
-    assert not specs.save_kept(saved) and not saved.exists()  # nothing kept: no file
+    assert not spec_files.save_kept(saved) and not saved.exists()  # nothing kept: no file
     compile_model(load_spec(spec))
-    assert specs.save_kept(saved)
-    monkeypatch.setattr(specs, "_KEPT", {})  # a process that has just started
-    assert specs.take_kept(saved) == 2 and specs.take_kept(saved) == 0  # the spec and its compiled model, once
+    assert spec_files.save_kept(saved)
+    monkeypatch.setattr(spec_files, "_KEPT", {})  # a process that has just started
+    assert (
+        spec_files.take_kept(saved) == 2 and spec_files.take_kept(saved) == 0
+    )  # the spec and its compiled model, once
     with monkeypatch.context() as m:
-        m.setattr(specs, "_load_spec", _fail)
+        m.setattr(spec_files, "_load_spec", _fail)
         m.setattr(engine, "_compile_model", _fail)
         model = compile_model(load_spec(spec))
         assert model.parameter("b", ()) == 1.0 and [a.name for a in model.spec.alternatives] == ["walk", "car"]
@@ -176,23 +165,16 @@ def test_specs_read_by_a_relative_path_are_those_of_the_absolute_one(spec, monke
 
 
 def test_a_file_of_specs_that_cannot_be_written_or_read_only_costs_the_parsing(spec, tmp_path, monkeypatch):
-    from choicegraph import spec_files as specs
-
-    monkeypatch.setattr(specs, "_KEPT", {("mine",): ((), lambda: 1)})  # an extension's spec that cannot be pickled
-    assert not specs.save_kept(tmp_path / "specs.pkl") and not (tmp_path / "specs.pkl").exists()
-    monkeypatch.setattr(specs, "_KEPT", {})
+    monkeypatch.setattr(spec_files, "_KEPT", {("mine",): ((), lambda: 1)})  # an extension's spec that cannot be pickled
+    assert not spec_files.save_kept(tmp_path / "specs.pkl") and not (tmp_path / "specs.pkl").exists()
+    monkeypatch.setattr(spec_files, "_KEPT", {})
     (tmp_path / "torn.pkl").write_bytes(b"not a pickle")
-    assert specs.take_kept(tmp_path / "torn.pkl") == 0 and specs.take_kept(tmp_path / "none.pkl") == 0
+    assert spec_files.take_kept(tmp_path / "torn.pkl") == 0 and spec_files.take_kept(tmp_path / "none.pkl") == 0
     assert compile_model(load_spec(spec)).parameter("b", ()) == 1.0
 
 
 def test_a_block_starts_with_the_specs_the_hub_parsed_and_compiled(spec, tmp_path, monkeypatch):
-    import multiprocessing
-
-    from choicegraph import spec_files as specs
-    from choicegraph.core.parallel.processes import _block_main, hand_over_specs
-
-    monkeypatch.setattr(specs, "_KEPT", {})
+    monkeypatch.setattr(spec_files, "_KEPT", {})
     assert hand_over_specs() is None  # nothing kept, nothing handed over
     compile_model(load_spec(spec))
     path = hand_over_specs()
@@ -201,11 +183,11 @@ def test_a_block_starts_with_the_specs_the_hub_parsed_and_compiled(spec, tmp_pat
     held = []
     try:
         for there in (True, False):  # without the file a block starts with nothing, and parses
-            monkeypatch.setattr(specs, "_KEPT", {})  # a process that has just started
+            monkeypatch.setattr(spec_files, "_KEPT", {})  # a process that has just started
             if not there:
                 path.unlink()
             mine, theirs = multiprocessing.Pipe()
-            _block_main(theirs, 0, None, job, lambda *_: held.append(len(specs._KEPT)))
+            _block_main(theirs, 0, None, job, lambda *_: held.append(len(spec_files._KEPT)))
             assert mine.recv()[0] == "done"
             mine.close()
     finally:

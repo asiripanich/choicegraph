@@ -23,8 +23,7 @@ def ext_project(tmp_path, monkeypatch):
     monkeypatch.setattr(extensions, "_BUILTIN", tmp_path / "site")
     proj = tmp_path / "proj"
     proj.mkdir()
-    for f in ("data.py",):
-        shutil.copy(CITY / f, proj / f)
+    shutil.copy(CITY / "data.py", proj / "data.py")
     text = (CITY / "project.yaml").read_text().replace("[travel, landuse, housing]", "[travel]")
     (proj / "project.yaml").write_text(text)
     return proj, ext
@@ -34,6 +33,7 @@ def test_package_found_in_an_extension(ext_project):
     proj, ext = ext_project
     assert extensions.installed()["travel"] == ext
     assert extensions.package_roots(proj, "travel") == [ext]
+    assert not describe(proj).problems
     cg = choicegraph.open(proj, options={"households": 300})
     cg.run_package("travel")
     assert cg.log.frame.filter(pl.col("model") == "tour_mode").height > 0
@@ -62,13 +62,6 @@ def test_unknown_package_is_an_error(ext_project):
     proj, _ = ext_project
     with pytest.raises(SpecError, match="no installed extension"):
         extensions.package_roots(proj, "nope")
-
-
-def test_graph_draws_an_extension(ext_project):
-    proj, _ = ext_project
-    g = describe(proj)
-    assert not g.problems
-    assert any(n.kind == "model" for n in g.nodes.values())
 
 
 def _use_tour_mode(proj, ext, models_yaml, step_extra=""):

@@ -32,8 +32,7 @@ def set_cost(ws: Workspace, value: str) -> dict:
     )
 
 
-@pytest.mark.parametrize("mark", ["", files.MARK])
-@pytest.mark.parametrize("end", ["\n", "\r\n"])
+@pytest.mark.parametrize("end, mark", [("\n", ""), ("\r\n", files.MARK)], ids=["as on Linux", "as on Windows"])
 def test_an_edit_changes_one_line_of_the_file_whatever_its_line_ends_and_mark(ws, end, mark):
     path = ws.root / CSV
     was = (mark + path.read_text().replace("\n", end)).encode()

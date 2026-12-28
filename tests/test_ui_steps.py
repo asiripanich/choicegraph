@@ -267,30 +267,22 @@ def test_a_model_of_the_projects_own_that_its_list_does_not_name_can_be_put_in(t
     assert ws.steps()["taken_out"] == [] and len(ws.steps()["steps"]) == 3
 
 
-def test_a_step_moved_again_after_others_moved_still_takes_one_line(tmp_path):
-    copy_city(tmp_path / "city")
-    child = tmp_path / "child"
-    child.mkdir()
-    (child / "project.yaml").write_text("name: child\nextends: ../city\n")
-    ws = Workspace(child)
+def test_a_step_moved_again_after_others_moved_still_takes_one_line(child):
+    project = child / "child" / "project.yaml"
+    ws = Workspace(project.parent)
     for _ in range(3):  # the first step down one place each time: the third move needs its line after the second's
         want = [s["label"] for s in ws.steps()["steps"]]
         ws.edit(f"travel.{want[0]}", None, "move_step", {"index": 0, "to": 1})
         want[0], want[1] = want[1], want[0]
         assert [s["label"] for s in ws.steps()["steps"]] == want
-    assert (
-        (child / "project.yaml")
-        .read_text()
-        .endswith("steps:\n  tour_mode: {after: make_tours}\n  make_tours: {after: tour_mode}\n")
-    )
+    moved = "steps:\n  tour_mode: {after: make_tours}\n  make_tours: {after: tour_mode}\n"
+    assert project.read_text().endswith(moved)
     ws.undo({"all": True})
-    assert (child / "project.yaml").read_text() == "name: child\nextends: ../city\n"
+    assert project.read_text() == "name: child\nextends: ../city\n"
 
 
-def test_a_move_that_only_the_step_beside_it_can_make_says_so(tmp_path):
-    copy_city(tmp_path / "city")
-    project = tmp_path / "child" / "project.yaml"
-    project.parent.mkdir()
+def test_a_move_that_only_the_step_beside_it_can_make_says_so(child):
+    project = child / "child" / "project.yaml"
     was = "name: child\nextends: ../city\nsteps:\n  accessibility: {after: make_tours}\n"
     was += "  travel.count: {python: steps.count, after: accessibility, reads: [tours], writes: [tours.n]}\n"
     project.write_text(was)

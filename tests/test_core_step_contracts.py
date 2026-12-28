@@ -207,7 +207,6 @@ def test_the_tables_a_step_writes_are_named_in_the_same_order_in_every_run():
         ("relink", "[tours]", "[tours.period]", "sets link tours.person"),
         ("peek", "[]", "[]", "reads the choice log"),
         ("record", "[]", "[]", "records choices"),
-        ("record_on_the_log", "[]", "[log]", r"step.log only reads the choice log; step.record\(result, name\) logs"),
         (
             "record_on_the_log",
             "[log]",
@@ -248,9 +247,9 @@ def test_a_logarithm_is_not_the_choice_log(tmp_path):
     run(proj)
 
 
-@pytest.mark.parametrize("bound", ["typed", "in_a_test", "under_an_if"])
-def test_a_sandbox_is_known_however_its_name_is_given(tmp_path, bound):
-    assert not describe(project(tmp_path, f"try_out_{bound}", "[persons]", "[]")).problems
+def test_a_sandbox_is_known_however_its_name_is_given(tmp_path):
+    for bound in ("typed", "in_a_test", "under_an_if"):
+        assert not describe(project(tmp_path / bound, f"try_out_{bound}", "[persons]", "[]")).problems, bound
 
 
 def test_what_a_step_does_in_its_sandbox_needs_no_name(tmp_path):

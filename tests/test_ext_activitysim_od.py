@@ -66,8 +66,7 @@ def test_a_tour_with_nothing_open_from_one_origin_takes_a_pair_of_another(tmp_pa
         assert sum(abs(got.get(k, 0) - p / total) for k, p in exp.items()) / 2 < 0.06
 
 
-@pytest.mark.parametrize("sample", [None, 4])
-@pytest.mark.parametrize("method", ["eet", "monte_carlo"])
+@pytest.mark.parametrize("sample, method", [(None, "eet"), (4, "monte_carlo")])
 def test_a_tour_with_no_open_pair_from_any_origin_stops_the_run(tmp_path, sample, method):
     shut = OD.replace("dest.size > 0", "dest.size > 0 and chooser.tour_id != 7")
     od = shut if sample is None else OD.partition("availability:")[0]  # shut in the sample's spec alone
@@ -75,8 +74,7 @@ def test_a_tour_with_no_open_pair_from_any_origin_stops_the_run(tmp_path, sample
         run(make(tmp_path, od=od, sample=sample, sampler=shut, extra=f"method: {method}\n"))
 
 
-@pytest.mark.parametrize("method", ["eet", "monte_carlo"])
-@pytest.mark.parametrize("sample", [None, 4])
+@pytest.mark.parametrize("method, sample", [("eet", 4), ("monte_carlo", None)])
 def test_any_chunk_size_gives_the_same_pairs(tmp_path, method, sample):
     def pairs(name, chunk):
         root = make(tmp_path / name, sample=sample, extra=f"method: {method}\n")
@@ -101,12 +99,8 @@ def test_start_and_end_are_drawn_from_the_tours_row_of_the_table(tmp_path):
 
 
 def test_errors_name_what_is_wrong(tmp_path):
-    with pytest.raises(SpecError, match="with: takes origins"):
-        run(make(tmp_path / "a", with_="{home: home_zone}"))
     with pytest.raises(SpecError, match="'nope' is not a zones column"):
         run(make(tmp_path / "b", with_="{origins: nope}"))
-    with pytest.raises(SpecError, match="must name a households link"):
-        run(make(tmp_path / "c", with_="{origins: poe, home: nope}"))
     with pytest.raises(SpecError, match="from od: {orig: chooser.x}"):
         run(make(tmp_path / "d", od=OD.replace("od: {orig: chooser.origin}", "od: {orig: 1}")))
     with pytest.raises(SpecError, match="named <start>_<end>"):

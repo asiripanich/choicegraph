@@ -140,9 +140,8 @@ def settings(**changes) -> dict:
     return {k: v for k, v in opts.items() if v is not None}
 
 
-@pytest.mark.parametrize(
-    "changes, error",
-    [
+def test_bad_settings_are_refused():
+    rows = [
         ({"gap": None}, r"needs \['gap'\]"),
         ({"speed": 1}, r"unknown keys \['speed'\]"),
         ({"bpr": {"alpha": 1}}, "bpr: is a mapping of"),
@@ -162,12 +161,12 @@ def settings(**changes) -> dict:
         ({"classes": {"a": {"skims": {"time": "T"}}, "b": {"skims": {"time": "T"}}}}, r"two classes write the skims"),
         ({"classes": {"truck": {"skims": {"time": "T"}, "trips": []}}}, "class truck: trips: names a matrix"),
         ({"classes": {f"c{i}": {"skims": {"time": f"T{i}"}} for i in range(53)}}, "takes 52 at most"),
-    ],
-)
-def test_bad_settings_are_refused(changes, error):
+    ]
     assert check("p.assign", settings())["gap"] == 1e-5  # which YAML reads as text
-    with pytest.raises(SpecError, match=error):
-        check("p.assign", settings(**changes))
+    for changes, error in rows:
+        with pytest.raises(SpecError, match=error):
+            check("p.assign", settings(**changes))
+            pytest.fail(f"{changes} was taken")
 
 
 # ------------------------------------------------------------------ in a project

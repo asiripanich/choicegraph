@@ -2,7 +2,6 @@
 
 import numpy as np
 import polars as pl
-import pytest
 
 from choicegraph.blank_keys import blank_keys
 from choicegraph.data import DataContext, Skims
@@ -59,10 +58,10 @@ def test_links_zones_and_periods():
     assert find(ctx, ["p.b * od.dist__AM"], {"b": 1.0}, od=near) == {"tours.dest_zone": [3]}  # one period for all
 
 
-@pytest.mark.parametrize("cover, lost", [("c", {"tours.kind": [3]}), ("*", {})])
-def test_a_key_of_a_coefficient_that_a_row_covers_is_not_missed(cover, lost):
-    coefs = pl.DataFrame({"name": "b", "index": ["a", "b", cover], "value": [1.0, 2.0, 3.0]})
-    assert find(context(), ["p.b[k] * 1"], coefs, keys={"k": "chooser.kind"}) == lost
+def test_a_key_of_a_coefficient_that_a_row_covers_is_not_missed():
+    for cover, lost in {"c": {"tours.kind": [3]}, "*": {}}.items():
+        coefs = pl.DataFrame({"name": "b", "index": ["a", "b", cover], "value": [1.0, 2.0, 3.0]})
+        assert find(context(), ["p.b[k] * 1"], coefs, keys={"k": "chooser.kind"}) == lost
 
 
 def test_a_key_that_the_csv_writes_another_way_is_not_missed():

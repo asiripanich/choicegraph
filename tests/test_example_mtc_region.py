@@ -3,6 +3,7 @@ given. These tests make the data up; the real download is never part of a test."
 
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import polars as pl
 import pytest
@@ -23,7 +24,7 @@ def _project(tmp_path: Path, scale: float = 57.5) -> Path:
     )
 
 
-def test_project_reads_the_given_folders_and_scales_the_trips(tmp_path):
+def test_project_reads_the_given_folders_and_holds_only_what_it_changes_of_the_loop(tmp_path):
     project = _project(tmp_path)
     top = yaml.safe_load((project / "project.yaml").read_text(encoding="utf-8"))
     assert top["name"] == "mtc_region" and top["save"] == {"reasons": "none"}
@@ -36,11 +37,13 @@ def test_project_reads_the_given_folders_and_scales_the_trips(tmp_path):
     files = {name: entry["file"] for name, entry in top["inputs"].items()}
     assert files == {n: str(tmp_path / f"{n}.parquet") for n in ("links", "transit_segments", "walk_links")}
     assert top["steps"]["aequilibrae.assign"]["with"]["scale"] == 57.5
-
-
-def test_the_map_names_the_shapes_beside_the_data(tmp_path):
-    zone_map = ProjectDecl.load(_project(tmp_path)).zone_map
+    zone_map = ProjectDecl.load(project).zone_map
     assert zone_map.places[0] == tmp_path / "data" / f"{build.ZONES}.shp" and zone_map.id == "TAZ1454"
+    assert sorted(str(p.relative_to(project)) for p in project.rglob("*") if p.is_file()) == [
+        "local.yaml",
+        "project.yaml",
+    ]
+    assert [layer.folder.name for layer in extends.resolve(project).chain] == ["project", "mtc_small", "mtc"]
 
 
 def test_transit_is_left_out_unless_asked_for(tmp_path):
@@ -74,19 +77,6 @@ def _priced(tmp_path: Path, method: str | None) -> Path:
     return build.make_project(tmp_path / str(method), *where, 57.5, shadow_pricing=method)
 
 
-def test_shadow_pricing_is_left_out_unless_a_method_is_asked_for(tmp_path):
-    def steps(method):
-        made = yaml.safe_load((_priced(tmp_path, method) / "project.yaml").read_text(encoding="utf-8"))["steps"]
-        return {k: v for k, v in made.items() if k.startswith("activitysim.")}
-
-    assert steps(None) == {}
-    for method in build.SHADOW_PRICING:
-        assert sorted(steps(method)) == ["activitysim.school_location", "activitysim.workplace_location"]
-        assert {s["shadow_pricing"]["method"] for s in steps(method).values()} == {method}
-    with pytest.raises(SystemExit, match="'ctramp': choose one of expected, simulation, daysim"):
-        _priced(tmp_path, "ctramp")
-
-
 @pytest.mark.parametrize("method", [None, *build.SHADOW_PRICING])
 def test_the_location_steps_take_the_settings_of_the_method(tmp_path, method):
     """The settings the starter's method has and this one hasn't are taken out, so the step takes the rest."""
@@ -100,6 +90,11 @@ def test_the_location_steps_take_the_settings_of_the_method(tmp_path, method):
             assert Solve.parse(given, name).max_iterations > 10
         else:
             assert given == {"method": method, "max_iterations": 10, "fail_threshold": 1}
+
+
+def test_a_method_of_shadow_pricing_that_the_example_does_not_have_is_refused(tmp_path):
+    with pytest.raises(SystemExit, match="'ctramp': choose one of expected, simulation, daysim"):
+        _priced(tmp_path, "ctramp")
 
 
 def test_the_run_keeps_the_reasons_of_the_household_to_explain(tmp_path):
@@ -134,27 +129,11 @@ def test_the_loop_stops_at_the_passes_asked_for(tmp_path):
     )  # the example's own is unchanged
 
 
-def test_project_holds_only_what_it_changes_of_the_loop(tmp_path):
-    project = _project(tmp_path)
-    files = sorted(str(p.relative_to(project)) for p in project.rglob("*") if p.is_file())
-    assert files == ["local.yaml", "project.yaml"]
-    chain = extends.resolve(project).chain
-    assert [layer.folder.name for layer in chain] == ["project", "mtc_small", "mtc"]
-
-
 @pytest.mark.slow  # reading 33 specs takes several seconds
-@pytest.mark.parametrize("transit", [False, True])
-def test_project_lints_clean(tmp_path, transit):
-    d = describe(
-        build.make_project(
-            tmp_path / "project",
-            tmp_path / "data",
-            tmp_path / "links.parquet",
-            tmp_path / "skims",
-            57.5,
-            transit=transit,
-        )
-    )
+def test_project_lints_clean(tmp_path):
+    """With the transit steps, which are the most it can have."""
+    where = tmp_path / "data", tmp_path / "links.parquet", tmp_path / "skims"
+    d = describe(build.make_project(tmp_path / "project", *where, 57.5, transit=True))
     assert not d.problems, d.problems
 
 
@@ -227,7 +206,8 @@ def test_a_busy_server_is_asked_again_and_a_missing_file_is_not(monkeypatch):
         return "the file"
 
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
-    monkeypatch.setattr(network.time, "sleep", waited.append)
+    # not time's own: a thread of choicegraph's waits with it on Windows
+    monkeypatch.setattr(network, "time", SimpleNamespace(sleep=waited.append))
     request = urllib.request.Request("https://example.org/a.bin")
     assert network._answer(request) == "the file" and waited == list(network.WAITS[:2])
     with pytest.raises(HTTPError):

@@ -1,6 +1,7 @@
 """The import of ActivitySim's prototype_mtc_extended: the steps that prototype_mtc does not have (the vehicles of the
 households, school escorting, the disaggregate accessibilities), held against the MTC starter, which has them too."""
 
+import shutil
 from pathlib import Path
 
 import polars as pl
@@ -18,10 +19,21 @@ STARTER = Path(__file__).parents[1] / "choicegraph/extensions/activitysim/projec
 
 
 @pytest.fixture(scope="module")
-def imported(tmp_path_factory):
-    """(the project, the report)"""
-    out = tmp_path_factory.mktemp("imported_extended")
-    return out, import_project([asim_configs("prototype_mtc_extended"), asim_configs("prototype_mtc")], out)
+def imported(once):
+    """(the project, the report). The trip departure probabilities are prototype_mtc's, with its rows of a fourth trip out
+    also for the fifth that a chauffeur can have."""
+
+    def make(folder):
+        probs = pl.read_csv(asim_configs("prototype_mtc") / "trip_scheduling_probs.csv", infer_schema=False)
+        fifth = probs.filter((pl.col("primary_purpose") == "othdiscr") & (pl.col("trip_num") == "4"))
+        more = folder / "more"
+        more.mkdir()
+        pl.concat([probs, fifth.with_columns(trip_num=pl.lit("5"))]).write_csv(more / "trip_scheduling_probs.csv")
+        configs = [asim_configs("prototype_mtc_extended"), more, asim_configs("prototype_mtc")]
+        return import_project(configs, folder / "extended")
+
+    folder, report = once("prototype_mtc_extended", make)
+    return folder / "extended", report
 
 
 def _model(imported, name: str) -> dict:
@@ -160,17 +172,11 @@ def test_a_destinations_logsum_has_no_escorted_children(imported):
     assert "chooser.num_escortees" in (imported[0] / "packages/activitysim/models/tour_mode_choice.yaml").read_text()
 
 
-def test_the_project_runs_every_step_on_the_slice(tmp_path):
-    """The trip departure probabilities are prototype_mtc's, with its rows of a fourth trip out also for the fifth that a
-    chauffeur can have. The made-up households live in three zones, for speed."""
+def test_the_project_runs_every_step_on_the_slice(imported, tmp_path):
+    """The made-up households live in three zones, for speed."""
     from choicegraph.cli import main as cli
 
-    probs = pl.read_csv(asim_configs("prototype_mtc") / "trip_scheduling_probs.csv", infer_schema=False)
-    fifth = probs.filter((pl.col("primary_purpose") == "othdiscr") & (pl.col("trip_num") == "4"))
-    (tmp_path / "more").mkdir()
-    pl.concat([probs, fifth.with_columns(trip_num=pl.lit("5"))]).write_csv(tmp_path / "more/trip_scheduling_probs.csv")
-    project = tmp_path / "extended"
-    import_project([asim_configs("prototype_mtc_extended"), tmp_path / "more", asim_configs("prototype_mtc")], project)
+    project = Path(shutil.copytree(imported[0], tmp_path / "extended"))
     settings = project / "packages/activitysim/models/disaggregate_accessibility.yaml"
     settings.write_text(settings.read_text().replace("size: 5000", "size: 3"))
     data = copy_slice(tmp_path / "data")

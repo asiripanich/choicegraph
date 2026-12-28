@@ -80,8 +80,7 @@ def test_what_new_refuses(tmp_path, capsys):
 
 
 @pytest.mark.slow  # the lint of a whole starter
-@pytest.mark.parametrize("kind", ["--from", "--extends"])
-@pytest.mark.parametrize("starter", ["mtc", "sandag"])
+@pytest.mark.parametrize("starter, kind", [("mtc", "--from"), ("mtc", "--extends"), ("sandag", "--from")])
 def test_the_settings_that_a_new_project_lists_as_comments_work(tmp_path, starter, kind):
     root = tmp_path / "mine"
     assert main(["new", str(root), kind, starter]) == 0

@@ -3,7 +3,6 @@
 import ast
 
 import polars as pl
-import pytest
 
 from choicegraph.core.tables.expr import to_polars
 from choicegraph.extensions.activitysim.importer import annotate
@@ -31,14 +30,14 @@ PERSON_COUNT = (  # as the examples have it: a household that no person counts f
 )
 
 
-def run(tmp_path, table, rows, renames=None, columns=None, choosers=""):
+def run(tmp_path, table, rows, renames=None, columns=None, **given):
+    """The rows of an annotate file (Description,Target,Expression) translated for the table. given: more of annotate.State."""
     csv = tmp_path / "a.csv"
     csv.write_text("Description,Target,Expression\n" + "\n".join(rows) + "\n")
     state = annotate.State(
-        constants=CONSTANTS,
+        **{"constants": CONSTANTS, **given},
         columns={t: set(c) for t, c in (columns or COLUMNS).items()},
         renames=renames or {},
-        choosers=choosers,
     )
     return annotate.translate_file(str(csv), table, state)
 
@@ -53,7 +52,7 @@ def test_households_count_their_persons(tmp_path):
             ",num_kids,\"_PERSON_COUNT('~adult', persons, households)\"",
             ",n_workers,persons.is_worker.astype(int).groupby(persons.household_id).sum().reindex(households.index).fillna(0)",
             ",family,households.HHT.isin(HHT_FAMILY)",
-            ",urban,\"reindex(land_use.area_type, households.home_zone_id) < setting('urban_threshold')\"",
+            ",is urban,\"reindex(land_use.area_type, households.home_zone_id) < setting('urban_threshold')\"",
             ",income_k,(households.income / 1000).clip(lower=0)",
             ',seg,"pd.cut(income_k, bins=[-np.inf, 30, np.inf], labels=[LOW, HIGH]).astype(int)"',
         ],
@@ -64,7 +63,7 @@ def test_households_count_their_persons(tmp_path):
         "num_kids": "count(members, not adult)",
         "n_workers": "sum(members, is_worker)",
         "family": "HHT == 1 or HHT == 2 or HHT == 3",
-        "urban": "home_zone_id.area_type < 4",
+        "is_urban": "home_zone_id.area_type < 4",  # a label with a space is one name
         "income_k": "max(income / 1000, 0)",
         "seg": "where(income_k <= 30, 1, 2)",
     }
@@ -76,6 +75,7 @@ def test_persons_read_their_household_and_zone(tmp_path):
         "persons",
         [
             ',has_non_worker,"other_than(persons.household_id, persons.ptype == PTYPE_NONWORK)"',
+            ',other_adult,"other_than(df.household_id, df.adult)"',
             ',hh_income,"reindex(households.income, persons.household_id)"',
             ',work_area,"reindex(land_use.area_type, persons.workplace_zone_id)"',
             ",dist,\"np.where(persons.workplace_zone_id>=0, skim_dict.lookup(persons.home_zone_id, persons.workplace_zone_id, 'DIST'), np.nan)\"",
@@ -84,7 +84,10 @@ def test_persons_read_their_household_and_zone(tmp_path):
     )
     assert got.skipped == []
     assert got.derived["has_non_worker"] == "household.n_ptype_4 - (ptype == 4) > 0"
-    assert got.aggregates == {"households": {"n_ptype_4": "count(members, ptype == 4)"}}
+    assert got.derived["other_adult"] == "household.n_adult - adult > 0"
+    assert got.aggregates == {
+        "households": {"n_ptype_4": "count(members, ptype == 4)", "n_adult": "count(members, adult)"}
+    }
     assert got.derived["hh_income"] == "household.income"
     assert got.derived["work_area"] == "workplace_zone_id.area_type"
     assert (
@@ -144,27 +147,25 @@ def test_tours_are_counted_for_their_person(tmp_path):
     }
 
 
-@pytest.mark.parametrize(
-    "asim, ours",
-    [  # what a person whose household has no such tour gets: a blank, or what the row fills it with
+def test_a_group_with_no_rows_is_what_the_row_fills_it_with(tmp_path):
+    """What a person whose household has no such tour gets: a blank, or what the row fills it with."""
+    size = "tours[tours.tour_type == 'shop'].groupby('household_id').size()"
+    for asim, ours in (
         ("{size}.reindex(persons.household_id)", "where({n} > 0, {n}, None)"),
         ("{size}.reindex(persons.household_id).fillna(9)", "where({n} > 0, {n}, 9)"),
         ("{size}.reindex(persons.household_id).fillna(0)", "{n}"),
         ("reindex({size}, persons.household_id).fillna(-1)", "where({n} > 0, {n}, -1)"),
         ("reindex_i({size}, persons.household_id)", "{n}"),
-        ("reindex_i({size}, persons.index)", None),  # by a person's id among households: another household's tours
-        ("{size}.reindex(persons.household_id, fill_value=0)", None),
-    ],
-)
-def test_a_group_with_no_rows_is_what_the_row_fills_it_with(tmp_path, asim, ours):
-    size = "tours[tours.tour_type == 'shop'].groupby('household_id').size()"
-    got = run(tmp_path, "persons", [f',n,"{asim.format(size=size)}"'])
-    if ours is None:
-        assert [target for target, *_ in got.skipped] == ["n"]
-        return
-    assert got.skipped == []
-    [(name, count)] = got.aggregates["households"].items()
-    assert count == "sum(members, n_tour_type_shop)" and got.derived["n"] == ours.format(n=f"household.{name}")
+    ):
+        got = run(tmp_path, "persons", [f',n,"{asim.format(size=size)}"'])
+        assert got.skipped == [], asim
+        [(name, count)] = got.aggregates["households"].items()
+        assert count == "sum(members, n_tour_type_shop)", asim
+        assert got.derived["n"] == ours.format(n=f"household.{name}"), asim
+    # by a person's id among households: another household's tours
+    for asim in ("reindex_i({size}, persons.index)", "{size}.reindex(persons.household_id, fill_value=0)"):
+        got = run(tmp_path, "persons", [f',n,"{asim.format(size=size)}"'])
+        assert [target for target, *_ in got.skipped] == ["n"], asim
 
 
 def test_what_cannot_be_converted_is_returned_with_a_reason(tmp_path):
@@ -189,11 +190,9 @@ def test_a_lognormal_draw_is_one_standard_normal_per_household(tmp_path):
     assert got.draws == {"vot_draw": "vot"}
 
 
-@pytest.mark.parametrize("has", [True, False])
-def test_in_columns_is_settled_when_importing(tmp_path, has):
-    columns = {**COLUMNS, "tours": {"tour_type"} | ({"parent_tour_id"} if has else set())}
-    got = run(tmp_path, "tours", [",x,\"1 if 'parent_tour_id' in df.columns else 0\""], columns=columns)
-    assert got.derived == {"x": "1" if has else "0"}
+def test_in_columns_is_settled_when_importing(tmp_path):
+    rows = [f",{c},\"1 if '{c}' in df.columns else 0\"" for c in ("tour_category", "parent_tour_id")]
+    assert run(tmp_path, "tours", rows).derived == {"tour_category": "1", "parent_tour_id": "0"}
 
 
 def test_a_tour_reads_its_persons_and_households_columns_and_series_where(tmp_path):
@@ -206,7 +205,6 @@ def test_a_tour_reads_its_persons_and_households_columns_and_series_where(tmp_pa
             ",purpose,\"purpose.where(df.tour_category != 'atwork', 'atwork')\"",
             ",rich,df.income > 5",
         ],
-        columns={**COLUMNS, "tours": {"tour_type", "tour_category"}},
     )
     assert got.skipped == []
     assert got.derived["rich"] == "person.household.income > 5"
@@ -215,28 +213,26 @@ def test_a_tour_reads_its_persons_and_households_columns_and_series_where(tmp_pa
 
 
 def test_a_tour_reads_counts_of_its_household_and_person_and_the_period_of_an_hour(tmp_path):
-    csv = tmp_path / "a.csv"
-    csv.write_text(
-        "Description,Target,Expression\n"
-        ",_HH_PERSON_COUNT,\"lambda exp, persons: persons.query(exp).groupby('household_id').size()\"\n"
-        ",num_adult,\"reindex_i(_HH_PERSON_COUNT('age >= %s' % ADULT, persons), df.household_id)\"\n"
-        ",num_work_tours,\"reindex_i(df[df.tour_type == 'work'].groupby('person_id').size(), df.person_id)\"\n"
-        ",hh_work_tours,\"reindex_i(df[df.tour_type == 'work'].groupby('household_id').size(), df.person_id)\"\n"
-        ",_peak,\"network_los.skim_time_period_label(df.start) == 'AM'\"\n"
-        ",in_peak,_peak\n"
-        ",dist,od_skims['DIST']\n"
-        ",dist_md,\"od_skims[('SOV_TIME', 'MD')]\"\n"
-        ",dist_back,od_skims.reverse('DIST')\n"
-        ",dist_any,od_skims.reverse(df.tour_type)\n"
-    )
-    columns = {"persons": {"age"}, "households": {"hhsize"}, "tours": {"tour_type", "start"}}
-    state = annotate.State(
+    result = run(
+        tmp_path,
+        "tours",
+        [
+            ",_HH_PERSON_COUNT,\"lambda exp, persons: persons.query(exp).groupby('household_id').size()\"",
+            ",num_adult,\"reindex_i(_HH_PERSON_COUNT('age >= %s' % ADULT, persons), df.household_id)\"",
+            ",num_work_tours,\"reindex_i(df[df.tour_type == 'work'].groupby('person_id').size(), df.person_id)\"",
+            ",hh_work_tours,\"reindex_i(df[df.tour_type == 'work'].groupby('household_id').size(), df.person_id)\"",
+            ",_peak,\"network_los.skim_time_period_label(df.start) == 'AM'\"",
+            ",in_peak,_peak",
+            ",dist,od_skims['DIST']",
+            ",dist_md,\"od_skims[('SOV_TIME', 'MD')]\"",
+            ",dist_back,od_skims.reverse('DIST')",
+            ",dist_any,od_skims.reverse(df.tour_type)",
+        ],
+        columns={"persons": {"age"}, "households": {"hhsize"}, "tours": {"tour_type", "start"}},
         constants={"ADULT": 16},
-        columns=columns,
         periods=Periods(3, ((5, "EA"), (9, "AM"), (24, "PM"))),
         skim_ends=("person.home_zone_id", "destination"),
     )
-    result = annotate.translate_file(str(csv), "tours", state)
     assert [(target, reason[:11]) for target, _, reason in result.skipped] == [("dist_any", "skim lookup")]
     assert result.derived["num_adult"].startswith("person.household.n_age_16")
     assert result.derived["num_work_tours"].startswith("person.n_tour_type_work")
@@ -251,20 +247,19 @@ def test_a_tour_reads_counts_of_its_household_and_person_and_the_period_of_an_ho
 def test_a_counting_lambda_that_fills_its_own_query_counts_what_the_call_names(tmp_path):
     """_PEMPLOY_CDAP_PATTERN_COUNT(PEMPLOY_FULL, 'H', households, persons) counts persons whose pemploy is
     PEMPLOY_FULL and cdap_activity is 'H', not 'the persons that match the first argument'."""
-    csv = tmp_path / "a.csv"
-    csv.write_text(
-        "Description,Target,Expression\n"
-        ",_PTYPE_COUNT,\"lambda ptype, activity, households, persons: persons.query('ptype == %s and "
-        "cdap_activity==\\'%s\\'' % (ptype, activity)).groupby('household_id').size()"
-        '.reindex(households.index).fillna(0)"\n'
-        ",home_nonwork,\"_PTYPE_COUNT(4, 'H', households, persons).clip(0,3)\"\n"
-        ",home_full,\"_PTYPE_COUNT(PEMPLOY_FULL, 'N', households, persons)\"\n"
-    )
-    state = annotate.State(
-        constants={"PEMPLOY_FULL": 1},
+    result = run(
+        tmp_path,
+        "households",
+        [
+            ",_PTYPE_COUNT,\"lambda ptype, activity, households, persons: persons.query('ptype == %s and "
+            "cdap_activity==\\'%s\\'' % (ptype, activity)).groupby('household_id').size()"
+            '.reindex(households.index).fillna(0)"',
+            ",home_nonwork,\"_PTYPE_COUNT(4, 'H', households, persons).clip(0,3)\"",
+            ",home_full,\"_PTYPE_COUNT(PEMPLOY_FULL, 'N', households, persons)\"",
+        ],
         columns={"persons": {"ptype", "cdap_activity"}, "households": {"hhsize"}},
+        constants={"PEMPLOY_FULL": 1},
     )
-    result = annotate.translate_file(str(csv), "households", state)
     assert result.skipped == []
     assert result.derived["home_nonwork"] == "min(max(count(members, ptype == 4 and cdap_activity == 'H'), 0), 3)"
     assert result.derived["home_full"] == "count(members, ptype == 1 and cdap_activity == 'N')"
@@ -291,31 +286,33 @@ def test_participants_read_their_person_tour_and_household(tmp_path):
 def test_a_tour_set_and_the_participants_of_joint_tours_are_counted_for_their_owner(tmp_path):
     """nmtf: persons read their household's joint tours (_JOINT_TOURS = tours[...]); a tour reads the
     joint tours its person goes on (joint_tour_participants.groupby('person_id'))."""
-    csv = tmp_path / "a.csv"
-    csv.write_text(
-        "Description,Target,Expression\n"
-        ",_JOINT_TOURS,tours[tours.tour_category=='joint']\n"
-        ",num_hh_joint,\"reindex_i(_JOINT_TOURS.groupby('household_id').size(), persons.household_id)\"\n"
-        ",num_hh_joint_shop,\"reindex_i(_JOINT_TOURS[_JOINT_TOURS.tour_type=='shopping'].groupby('household_id').size(), "
-        'persons.household_id)"\n'
+    result = run(
+        tmp_path,
+        "persons",
+        [
+            ",_JOINT_TOURS,tours[tours.tour_category=='joint']",
+            ",num_hh_joint,\"reindex_i(_JOINT_TOURS.groupby('household_id').size(), persons.household_id)\"",
+            ",num_hh_joint_shop,\"reindex_i(_JOINT_TOURS[_JOINT_TOURS.tour_type=='shopping']"
+            ".groupby('household_id').size(), persons.household_id)\"",
+        ],
+        columns={"persons": {"age"}, "households": set(), "tours": {"tour_type", "tour_category"}},
     )
-    state = annotate.State(
-        constants={}, columns={"persons": {"age"}, "households": set(), "tours": {"tour_type", "tour_category"}}
-    )
-    result = annotate.translate_file(str(csv), "persons", state)
     assert result.skipped == []
     assert result.derived["num_hh_joint"].startswith("household.n_n_")
     assert "count(tours, tour_category == 'joint' and tour_type == 'shopping')" in result.aggregates["persons"].values()
 
-    csv.write_text(
-        "Description,Target,Expression\n"
-        ",_PARTICIPANTS,\"pd.merge(joint_tour_participants[['tour_id', 'person_id']], tours[['tour_type']], "
-        "left_on='tour_id', right_index=True, how='left')\"\n"
-        ",num_joint,\"reindex_i(joint_tour_participants.groupby('person_id').size(), joint_tours.person_id)\"\n"
-        ",num_disc,\"reindex_i(_PARTICIPANTS[_PARTICIPANTS.tour_type=='othdiscr'].groupby('person_id').size(), df.person_id)\"\n"
+    result = run(
+        tmp_path,
+        "tours",
+        [
+            ",_PARTICIPANTS,\"pd.merge(joint_tour_participants[['tour_id', 'person_id']], tours[['tour_type']], "
+            "left_on='tour_id', right_index=True, how='left')\"",
+            ",num_joint,\"reindex_i(joint_tour_participants.groupby('person_id').size(), joint_tours.person_id)\"",
+            ",num_disc,\"reindex_i(_PARTICIPANTS[_PARTICIPANTS.tour_type=='othdiscr'].groupby('person_id').size(), "
+            'df.person_id)"',
+        ],
+        columns={"tours": {"tour_type"}, "persons": set(), "households": set()},
     )
-    state = annotate.State(constants={}, columns={"tours": {"tour_type"}, "persons": set(), "households": set()})
-    result = annotate.translate_file(str(csv), "tours", state)
     assert result.skipped == []
     assert result.derived["num_joint"] == "person.n_joint"
     assert result.derived["num_disc"].startswith("person.n_joint_")
@@ -336,12 +333,6 @@ def test_a_column_that_starts_from_zeros_and_is_overlaid_reads_its_columns_by_su
     assert got.derived == {"ptype": "where(age >= 65, 5, 0)"}
 
 
-def test_other_than_over_df_household_id(tmp_path):
-    got = run(tmp_path, "persons", [',other_adult,"other_than(df.household_id, df.adult)"'])
-    assert got.skipped == []
-    assert "household." in got.derived["other_adult"]
-
-
 def test_the_next_mandatory_tour_by_type_and_count(tmp_path):
     """df.tour_type.shift(-1) == 'work': the next tour is of that type when the tour's type has more tours, or
     when it is the last of its type and another tour follows."""
@@ -355,13 +346,12 @@ def test_the_next_mandatory_tour_by_type_and_count(tmp_path):
     assert "after a person's last tour is another person's" in got.remarks[0][1]
 
 
-def test_a_table_without_listed_columns_takes_the_columns_that_are_read(tmp_path):
-    csv = tmp_path / "a.csv"
-    csv.write_text("Description,Target,Expression\n,old,persons.age >= 65\n")
+def test_a_table_without_listed_columns_takes_the_columns_that_are_read():
     state = annotate.State(constants={}, columns={"persons": {"person_id"}}, open={"persons"})
-    result = annotate.translate_file(str(csv), "persons", state)
-    assert result.skipped == []
+    rows = [("old", "persons.age >= 65"), ("x", "'x' in persons.columns")]
+    [(target, _, why)] = annotate.translate_rows(rows, "persons", state).skipped
     assert state.discovered == {"persons": ["age"]}
+    assert target == "x" and "whether persons has a column x" in why
 
 
 def test_self_reads_are_the_columns_an_expression_reads_before_it_assigns_them(tmp_path):
@@ -398,11 +388,6 @@ def test_a_row_that_copies_its_own_column_is_no_derived_column(tmp_path):
     """ARC's `home_zone_id = households.home_zone_id`: the table has the column, and it is also a link's name."""
     got = run(tmp_path, "households", [",home_zone_id,households.home_zone_id", ",big,households.hhsize > 2"])
     assert "home_zone_id" not in got.derived and "big" in got.derived
-
-
-def test_a_target_label_with_spaces_is_one_name(tmp_path):
-    got = run(tmp_path, "households", [",home is urban,households.hhsize > 2"])
-    assert list(got.derived) == ["home_is_urban"]
 
 
 def test_a_query_reads_and_as_pandas_does(tmp_path):
@@ -462,14 +447,6 @@ def test_the_table_is_what_it_was_before_the_file_and_a_plain_name_what_the_file
     }
     [(target, _, why)] = got.skipped
     assert target == "none_yet" and "a plain new reads what the file made" in why
-
-
-def test_a_table_whose_columns_are_not_listed_may_have_any(tmp_path):
-    csv = tmp_path / "a.csv"
-    csv.write_text("Description,Target,Expression\n,x,\"'x' in persons.columns\"\n")
-    state = annotate.State(constants={}, columns={"persons": set()}, open={"persons"})
-    [(_, _, why)] = annotate.translate_file(str(csv), "persons", state).skipped
-    assert "whether persons has a column x" in why
 
 
 def test_blanks_and_types_are_kept(tmp_path):
@@ -572,16 +549,13 @@ def test_flags_made_numbers_add_up_from_columns_of_their_own(tmp_path):
     assert got["both"] == [0, 2, 0, 1] and got["left"] == [1, -2, 1, -1]
 
 
-@pytest.mark.parametrize(
-    "table, asim",
-    [
-        ("persons", "persons.groupby('household_id')['age'].mean().reindex(persons.household_id)"),
-        ("tours", "reindex(tours[tours.tour_type == 'school'].set_index('person_id').start, tours.person_id)"),
-    ],
-)
-def test_what_a_row_looks_up_may_be_a_blank(tmp_path, table, asim):
+def test_what_a_row_looks_up_may_be_a_blank(tmp_path):
     """The mean of no rows, and the start of a tour that the person has not."""
     columns = {**COLUMNS, "persons": {"age", "household_id"}, "tours": {"tour_type", "start"}}
-    got = run(tmp_path, table, [f',found,"{asim}"', ',other,"np.where(found != 7, 1, 0)"'], columns=columns)
-    assert got.skipped == []
-    assert got.derived["other"] == "where(not where(found == 7, True, False), 1, 0)"
+    for table, asim in (
+        ("persons", "persons.groupby('household_id')['age'].mean().reindex(persons.household_id)"),
+        ("tours", "reindex(tours[tours.tour_type == 'school'].set_index('person_id').start, tours.person_id)"),
+    ):
+        got = run(tmp_path, table, [f',found,"{asim}"', ',other,"np.where(found != 7, 1, 0)"'], columns=columns)
+        assert got.skipped == [], table
+        assert got.derived["other"] == "where(not where(found == 7, True, False), 1, 0)", table

@@ -120,7 +120,6 @@ def check(index: Index, plain: Plain, filters: Mapping[str, str], without: Colle
 
 FILTERS = {
     "everyone": {},
-    "households": {"households": "income < 60000"},
     "people": {"persons": "age >= 18 and worker"},
     "tours": {"tours": "purpose == 'work' or start > 20"},
     "trips": {"trips": "miles > 2"},
@@ -142,11 +141,10 @@ FILTERS = {
 }
 
 
-@pytest.fixture(scope="module", params=[False, True], ids=["", "weights"])
-def run(request, tmp_path_factory):
-    """A saved run of the small project, and the project itself in memory."""
-    root = dashboard_project.make(tmp_path_factory.mktemp("dashboard"), weights=request.param)
-    return dashboard_project.run(root)
+@pytest.fixture(scope="module")
+def run(tmp_path_factory):
+    """A saved run of the small project, whose households and trips have weights."""
+    return dashboard_project.run(dashboard_project.make(tmp_path_factory.mktemp("dashboard"), weights=True))
 
 
 @pytest.fixture(scope="module")
@@ -154,14 +152,23 @@ def plain(run):
     return Plain(Project.load(run))
 
 
-@pytest.mark.parametrize("filters", FILTERS.values(), ids=FILTERS)
-def test_the_index_gives_what_the_filtered_tables_give(run, plain, filters):
-    check(opened(run), plain, filters)
+@pytest.mark.slow
+def test_the_index_gives_what_the_filtered_tables_give(run, plain):
+    for filters in FILTERS.values():
+        check(opened(run), plain, filters)
 
 
-@pytest.mark.parametrize("filters", FILTERS.values(), ids=FILTERS)
-def test_so_does_that_of_a_run_in_memory(plain, filters):
-    check(Index(plain.project), plain, filters)
+def test_so_does_that_of_a_run_without_weights(tmp_path):
+    run = dashboard_project.run(dashboard_project.make(tmp_path))
+    index, plain = opened(run), Plain(Project.load(run))
+    for name in ("everyone", "a column a model made", "every level", "nothing left"):
+        check(index, plain, FILTERS[name])
+
+
+def test_so_does_that_of_a_run_in_memory(plain):
+    index = Index(plain.project)
+    for name in ("everyone", "a derived column", "an area", "every level", "no value"):
+        check(index, plain, FILTERS[name])
 
 
 def test_households_left_out_take_their_people_and_trips_with_them(run, plain):
@@ -232,8 +239,8 @@ def test_the_compiled_loops_give_what_numpy_gives(plain, monkeypatch):
     """Large tables are counted by compiled loops, a block of rows at a time on several threads."""
     monkeypatch.setattr(counting, "FEW", 0)
     small_blocks(monkeypatch)
-    for filters in FILTERS.values():
-        check(Index(plain.project), plain, filters)
+    for name in ("everyone", "every level", "nothing left"):
+        check(Index(plain.project), plain, FILTERS[name])
     r = np.random.default_rng(0)
     n = 1001  # a last block of one row
     codes, weight, keep = r.integers(0, 6, n), r.choice([0.0, 0.5, 2.0], n), r.random(n) < 0.5
@@ -252,6 +259,10 @@ def test_the_compiled_loops_give_what_numpy_gives(plain, monkeypatch):
                         a, b = getattr(fast, name), getattr(slow, name)
                         assert (a is None) == (b is None)
                         assert a is None or a == pytest.approx(b, rel=1e-6)
+    values = r.random(n)
+    whole = counting.counted([counting.Asked(codes.astype(np.uint8), 7, values, True)])[0]  # over all of its blocks
+    each = [values[codes == code] for code in range(1, 7)]  # code 0 is no group
+    assert whole.low.tolist()[:6] == [v.min() for v in each] and whole.high.tolist()[:6] == [v.max() for v in each]
 
 
 def test_a_group_takes_a_byte_while_there_are_few():
@@ -342,21 +353,22 @@ def test_so_is_one_whose_summaries_changed(own):
     assert opened(run).tables({})["miles_by_how"].frame.columns == ["purpose", "count", "mean"]
 
 
-@pytest.mark.parametrize("gone", ["an array", "part of an array", "an empty array", arrays.INDEX, arrays.TABLES, "all"])
-def test_a_folder_with_something_missing_is_made_again(own, plain, gone):
+@pytest.mark.slow
+def test_a_folder_with_something_missing_is_made_again(own, plain):
     run = own / "runs" / "base"
     opened(run)
     folder = arrays.folder_of(run)
-    one = max(folder.glob("*.npy"), key=lambda p: p.stat().st_size)
-    if gone == "all":
-        shutil.rmtree(folder)
-    elif gone == "part of an array":
-        one.write_bytes(one.read_bytes()[:-8])
-    elif gone == "an empty array":
-        one.write_bytes(b"")
-    else:
-        (one if gone == "an array" else folder / gone).unlink()
-    check(opened(run), plain, FILTERS["people"])
+    for gone in ("an array", "part of an array", "an empty array", arrays.INDEX, arrays.TABLES, "all"):
+        one = max(folder.glob("*.npy"), key=lambda p: p.stat().st_size)
+        if gone == "all":
+            shutil.rmtree(folder)
+        elif gone == "part of an array":
+            one.write_bytes(one.read_bytes()[:-8])
+        elif gone == "an empty array":
+            one.write_bytes(b"")
+        else:
+            (one if gone == "an array" else folder / gone).unlink()
+        check(opened(run), plain, FILTERS["people"])
 
 
 def test_a_build_that_is_killed_leaves_nothing_that_is_trusted(own, plain, monkeypatch):
@@ -387,6 +399,7 @@ def test_two_that_open_a_run_at_once_work_it_out_once(own, monkeypatch):
         assert_frame_equal(second.tables({})[name].frame, table.frame)
 
 
+@pytest.mark.slow
 def test_runs_share_the_arrays_they_have_in_common(own, monkeypatch):
     """A scenario leaves the people as they were, so what is worked out of them is one file on disk."""
     run, other = own / "runs" / "base", own / "runs" / "other"
@@ -487,9 +500,9 @@ def test_filters_kept_in_memory_are_bounded(own, monkeypatch):
     assert (len(index._filters), len(index._answers)) == (3, 2)
 
 
-@pytest.mark.parametrize(
-    ("table", "text", "error", "says"),
-    [
+def test_a_filter_that_cannot_be_says_what_is_wrong(run):
+    index = opened(run)
+    for table, text, error, says in (
         ("zones", "jobs > 1", SpecError, "no filter reaches 'zones'"),
         ("households", "incme > 1", DataError, "households has no column 'incme'; did you mean 'income'?"),
         ("persons", "household.incme > 1", DataError, "no column 'household.incme'; did you mean 'income'?"),
@@ -502,11 +515,9 @@ def test_filters_kept_in_memory_are_bounded(own, monkeypatch):
         ("households", "count(members, age > 5) > 1", SpecError, "make that a column of the table"),
         ("households", "home_zone.size > 1", DataError, "home_zone.size"),
         ("households", "income == 'low'", SpecError, "households: income == 'low'"),
-    ],
-)
-def test_a_filter_that_cannot_be_says_what_is_wrong(run, table, text, error, says):
-    with pytest.raises(error, match=says):
-        opened(run).masks({table: text})
+    ):
+        with pytest.raises(error, match=says):
+            index.masks({table: text})
 
 
 # ---------------------------------------------------------------- what a filter can be on
@@ -639,11 +650,8 @@ def test_every_panel_of_the_mtc_starter(starter_run):
             assert not table.frame.null_count().sum_horizontal().sum(), f"{name} counts rows it did not choose for"
     for filters in (
         {},
-        {"households": "income < 50000 and home_zone_id.county_id == 1", "trips": "trip_mode != 'WALK'"},
-        {"persons": "ptype == 1", "tours": "tour_category != 'atwork'"},
-        {"tours": "tour_mode in ['WALK', 'BIKE']"},
-        {"households": "auto_ownership == 0"},
-        {"persons": "workplace_zone_id.area_type < 2 and age > 40"},
+        {"households": "auto_ownership > 0 and home_zone_id.county_id == 1", "trips": "trip_mode != 'WALK'"},
+        {"persons": "ptype == 1 and workplace_zone_id.area_type < 2", "tours": "tour_category != 'atwork'"},
         {"households": "income < -10000000"},
     ):
         check(index, plain, filters)

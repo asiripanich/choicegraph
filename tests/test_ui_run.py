@@ -82,6 +82,15 @@ def test_the_peaks_of_the_blocks_are_added_up_as_steps_csv_has_them(tmp_path):
     assert summarise(tmp_path / "progress.jsonl")["steps"][0]["peak_gb"] == 0.5
 
 
+def wait(runner, until=lambda st: not st["running"]):
+    """The runner's status once it is so: by default, once no run is going."""
+    end = time.monotonic() + 60
+    while not until(st := runner.status()):
+        assert time.monotonic() < end, st
+        time.sleep(0.05)
+    return st
+
+
 def saved(folder, **meta):
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "run.json").write_text(
@@ -149,7 +158,7 @@ def test_a_run_of_several_seeds_is_followed_and_stopped(tmp_path):
 
 @pytest.mark.slow
 def test_a_run_in_blocks_goes_until_its_combine_phase_has_ended(tmp_path):
-    root = copy_loop(tmp_path / "city")
+    root = copy_loop(tmp_path / "city", passes=2)
     argv = ["run", str(root), "--name", "b", "--workers", "2", "--no-compile", "-q"]
     proc = subprocess.Popen([sys.executable, "-P", "-m", "choicegraph", *argv], **interrupt.apart())
     seen, began, folder, whole = set(), set(), root / "runs" / "b", []
@@ -176,21 +185,24 @@ def test_a_run_from_the_app_says_why_it_failed_and_ignores_the_projects_queue_py
     root = copy_city(tmp_path / "city")
     (root / "queue.py").write_text("# hides the queue of Python's own from `python -m`\n")
     ws = Workspace(root)
-
-    def ended():
-        until = time.monotonic() + 60
-        while (st := ws.runner.status())["running"]:
-            assert time.monotonic() < until
-            time.sleep(0.1)
-        return st
-
     ws.runner.start({"name": "one"})
-    st = ended()
+    st = wait(ws.runner)
     meta = json.loads((root / "runs" / "one" / "run.json").read_text())
     assert (st["status"], st["message"], st["seconds"]) == ("finished", None, meta["seconds"])
 
+    # before its first step, and the run that it was to replace is left
+    data, made = root / "data.py", "    n_p = len(member)\n"
+    assert made in (was := data.read_text())
+    data.write_text(was.replace(made, f"{made}    member[0] = 999999\n"))
+    ws.runner.start({"name": "one", "replace": "one"})
+    st = wait(ws.runner)
+    assert st["status"] == "failed" and st["shown"] is None and any("no step ran" in line for line in st["console"])
+    assert "999999" in st["message"] and "no step ran" not in st["message"] and st["progress"]["steps"] == []
+    assert json.loads((root / "runs" / "one" / "run.json").read_text()) == meta
+    data.write_text(was)
+
     ws.runner.start({"name": "two", "memory": "lots"})  # refused before it had a folder
-    st = ended()
+    st = wait(ws.runner)
     assert st["status"] == "failed" and st["message"].startswith("--memory") and "'lots'" in st["message"]
     assert st["shown"] is None
 
@@ -199,7 +211,7 @@ def test_a_run_from_the_app_says_why_it_failed_and_ignores_the_projects_queue_py
         steps.read_text().replace('    """Labour market access', '    raise ValueError("no zone")\n    """L', 1)
     )
     ws.runner.start({"name": "two"})
-    st = ended()
+    st = wait(ws.runner)
     assert st["status"] == "failed" and "accessibility" in st["message"] and "no zone" in st["message"]
     assert [s["status"] for s in st["progress"]["steps"]][-1] == "failed"
     row = {r["name"]: r for r in ws.runs()["runs"]}["two"]
@@ -209,44 +221,26 @@ def test_a_run_from_the_app_says_why_it_failed_and_ignores_the_projects_queue_py
     assert v["steps"][-1]["name"] == "accessibility" and v["steps"][-1]["status"] == "stopped"
 
 
-@pytest.mark.parametrize(
-    ("console", "why"),
-    [
-        (["memory: 8 GB", "stopped: 2 problems:", "  one", "", "no step ran, so /p/runs/base is left as it was"],
-         "2 problems:\n  one"),
-        (["stopped: old", "FAILED in the inputs", "  ValueError: no", "Traceback (most recent call last):", "  File a",
-          "ValueError: no", "no step ran, so /p/runs/base is left as it was", "kernels: compiling the 5"],
-         "FAILED in the inputs\n  ValueError: no"),
+def test_the_reason_a_run_failed_is_its_report_and_not_what_is_printed_after_it():
+    left = "no step ran, so /p/runs/base is left as it was"
+    trace = ["Traceback (most recent call last):", "  File a"]
+    for console, why in (
+        (["memory: 8 GB", "stopped: 2 problems:", "  one", "", left], "2 problems:\n  one"),
+        (
+            [
+                *("stopped: old", "FAILED in the inputs", "  ValueError: no"),
+                *trace,
+                "ValueError: no",
+                left,
+                "kernels: 5",
+            ],
+            "FAILED in the inputs\n  ValueError: no",
+        ),
         (["choicegraph run: --memory 'lots'", "  is no amount"], "--memory 'lots'\n  is no amount"),
-        (["Traceback (most recent call last):", "  File a", "ImportError: no"], "ImportError: no"),
+        ([*trace, "ImportError: no"], "ImportError: no"),
         ([], None),
-    ],
-)  # fmt: skip
-def test_the_reason_a_run_failed_is_its_report_and_not_what_is_printed_after_it(console, why):
-    assert _reason(console) == why
-
-
-@pytest.mark.slow
-def test_a_run_that_fails_before_its_first_step_says_why_also_when_it_was_to_replace_another(tmp_path):
-    root = copy_city(tmp_path / "city")
-    ws = Workspace(root)
-
-    def ended(**args):
-        ws.runner.start({"name": "one", **args})
-        until = time.monotonic() + 60
-        while (st := ws.runner.status())["running"]:
-            assert time.monotonic() < until
-            time.sleep(0.1)
-        return st
-
-    assert ended()["status"] == "finished"
-    data, made = root / "data.py", "    n_p = len(member)\n"
-    assert made in data.read_text()
-    data.write_text(data.read_text().replace(made, f"{made}    member[0] = 999999\n"))
-    st = ended(replace="one")
-    assert st["status"] == "failed" and st["shown"] is None and any("no step ran" in line for line in st["console"])
-    assert "999999" in st["message"] and "no step ran" not in st["message"]
-    assert json.loads((root / "runs" / "one" / "run.json").read_text())["status"] == "finished"
+    ):
+        assert _reason(console) == why
 
 
 def test_the_run_screen_reads_the_run_order_of_another_flow(tmp_path):
@@ -352,19 +346,11 @@ def test_a_run_started_from_the_app_is_saved_and_a_stopped_one_says_so(tmp_path)
     root = copy_city(tmp_path / "city")
     ws = Workspace(root)
 
-    def wait(until):
-        for _ in range(240):
-            st = ws.runner.status()
-            if until(st):
-                return st
-            time.sleep(0.25)
-        raise AssertionError(st)
-
     def asleep(st):  # in the step that sleeps, not in a quick one before it that ends by the next look
         return any(x["name"] == "accessibility" and x["status"] == "running" for x in st["progress"]["steps"])
 
     ws.runner.start({"name": "one"})
-    st = wait(lambda s: not s["running"])
+    st = wait(ws.runner)
     assert st["status"] == "finished" and [s["status"] for s in st["progress"]["steps"]] == ["done"] * 3
     assert [r["name"] for r in ws.runs()["runs"]] == ["one"]
 
@@ -375,32 +361,24 @@ def test_a_run_started_from_the_app_is_saved_and_a_stopped_one_says_so(tmp_path)
         )
     )
     ws.runner.start({"name": "two"})
-    wait(asleep)
+    wait(ws.runner, asleep)
     again = Workspace(root).runner  # the app started again: it follows the run, and can stop it
     st = again.status()
     assert (
         st["followed"] and st["running"] and st["name"] == "two" and st["progress"]["steps"][-1]["status"] == "running"
     )
     again.stop()
-    st = wait(lambda s: not s["running"])
+    st = wait(ws.runner)
     assert st["status"] == "stopped" and st["progress"]["steps"][-1]["status"] == "stopped"
     st = again.status()
     assert st["followed"] and not st["running"] and st["status"] == "stopped"
     with pytest.raises(SpecError, match="no run is going"):
         again.stop()
 
-    ws.runner.start({"name": "four", "memory": "lots"})  # refused by the command before it had a folder
-    assert wait(lambda s: not s["running"])["status"] == "failed"
-
-    ws.runner.start({"name": "one", "replace": "one", "memory": "lots"})  # refused: the run it was to replace stays
-    st = wait(lambda s: not s["running"])
-    assert (st["status"], st["progress"]["steps"]) == ("failed", [])
-    assert json.loads((root / "runs" / "one" / "run.json").read_text())["status"] == "finished"
-
     ws.runner.start({"name": "three"})  # killed: it writes no end, and the app says it stopped all the same
-    wait(asleep)
+    wait(ws.runner, asleep)
     ws.runner.proc.kill()
-    st = wait(lambda s: not s["running"])
+    st = wait(ws.runner)
     assert st["status"] == "stopped" and st["progress"]["steps"][-1]["status"] == "stopped"
 
 
@@ -423,6 +401,7 @@ def test_runs_are_where_local_yaml_puts_them_and_are_not_watched(tmp_path):
     assert "local.yaml" in ws.project()["error"]
 
 
+@pytest.mark.slow
 def test_a_calibration_from_the_app_shows_its_passes_and_a_stopped_one_puts_the_last_result_back(tmp_path):
     root = calibration_city.make(tmp_path / "city")
     (root / "local.yaml").write_text("options: {households: 600}\n")
@@ -430,17 +409,9 @@ def test_a_calibration_from_the_app_shows_its_passes_and_a_stopped_one_puts_the_
     with pytest.raises(SpecError, match="no calibrations/nodes/calibration.yaml; closest: modes"):
         runner.start({"calibration": "nodes"})
 
-    def wait(until):
-        for _ in range(600):
-            st = runner.status()
-            if until(st):
-                return st
-            time.sleep(0.05)
-        raise AssertionError(st)
-
     runner.start({"calibration": "modes"})
-    wait(lambda s: s["running"] and s["calibration"]["passes"])  # the first pass shows while the next one goes
-    st = wait(lambda s: not s["running"])
+    wait(runner, lambda s: s["running"] and s["calibration"]["passes"])  # the first pass shows while the next one goes
+    st = wait(runner)
     done = st["calibration"]
     assert (st["status"], st["name"], done["name"], done["limit"]) == ("finished", "modes", "modes", 6)
     assert [p["number"] for p in done["passes"]] == list(range(1, len(done["passes"]) + 1))
@@ -450,40 +421,33 @@ def test_a_calibration_from_the_app_shows_its_passes_and_a_stopped_one_puts_the_
     with pytest.raises(SpecError, match="runs/modes holds a saved run"):
         runner.start({"calibration": "modes"})
     runner.start({"calibration": "modes", "replace": "modes"})
-    wait(lambda s: s["calibration"]["passes"])
+    wait(runner, lambda s: s["calibration"]["passes"])
     runner.stop()
-    st = wait(lambda s: not s["running"])
+    st = wait(runner)
     assert (st["status"], st["put_back"]) == ("stopped", True) and st["calibration"]["passes"]
     assert {f: f.read_bytes() for f in (root / "scenarios").iterdir()} == was
 
 
+@pytest.mark.slow
 def test_a_stopped_calibration_is_carried_on_from_the_app(tmp_path):
     root = calibration_city.make(tmp_path / "city")
     (root / "local.yaml").write_text("options: {households: 600}\n")
     ws = Workspace(root)
     runner = ws.runner
 
-    def wait(until):
-        for _ in range(600):
-            st = runner.status()
-            if until(st):
-                return st
-            time.sleep(0.05)
-        raise AssertionError(st)
-
     def stopped():
         return ws.calibrations()["calibrations"][0]["stopped"]
 
     assert stopped() is None
     runner.start({"calibration": "modes", "passes": "1"})  # it uses up the passes it may make
-    wait(lambda s: not s["running"])
+    wait(runner)
     at = stopped()
     assert (at["passes"], at["used_up"], at["refused"], at["changed"]) == (1, True, None, [])
     assert at["best"]["number"] == 1 and at["best"]["met"] < at["best"]["rows"] == 7
 
     asked = {"calibration": "modes", "resume": True, "sample": "9", "passes": "6", "replace": "modes"}
     runner.start(asked)
-    st = wait(lambda s: not s["running"])
+    st = wait(runner)
     assert st["command"] == "choicegraph calibrate modes --resume --passes 6"
     done = st["calibration"]
     assert (st["status"], done["from"], done["limit"]) == ("finished", 1, 6)

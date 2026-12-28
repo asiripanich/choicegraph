@@ -38,6 +38,9 @@ def test_local_yaml_takes_only_what_leaves_the_results_the_same(city):
         SpecError, match="local.yaml takes inputs_dir:, skims_dir:, runs_dir:, .*, sample:, options:, not seed"
     ):
         ProjectDecl.load(city)
+    (city / "local.yaml").write_text("options:\n  househlds: 20\n")
+    with pytest.raises(SpecError, match="did you mean 'households'"):
+        ProjectDecl.load(city)
 
 
 def test_the_data_folders_and_the_sample_are_keys_of_their_own(city, tmp_path, capsys):
@@ -52,10 +55,4 @@ def test_the_data_folders_and_the_sample_are_keys_of_their_own(city, tmp_path, c
     assert inputs_folder(city, {}) == skims_folder(city, {}) == city / "inputs"
     (city / "local.yaml").write_text("options: {sample: 5}\n")
     with pytest.raises(SpecError, match="sample: is a setting of its own; write sample: at the top"):
-        ProjectDecl.load(city)
-
-
-def test_an_option_the_project_does_not_have_names_the_closest(city):
-    (city / "local.yaml").write_text("options:\n  househlds: 20\n")
-    with pytest.raises(SpecError, match="did you mean 'households'"):
         ProjectDecl.load(city)

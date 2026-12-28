@@ -40,6 +40,7 @@ def choices(run: Path) -> dict[str, pl.DataFrame]:
     }
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("method", ["monte_carlo", "eet"])
 def test_a_run_without_numba_makes_the_same_choices(tmp_path, method):
     root = day_project.make(tmp_path, project=f"method: {method}\n")

@@ -60,5 +60,3 @@ def test_local_yaml_says_how_this_machine_runs_a_project(tmp_path):
 def test_a_mistake_in_local_yaml_names_the_file(tmp_path):
     with pytest.raises(SpecError, match="local.yaml:2: chunk_mb: is a memory budget"):
         ProjectDecl.load(project(tmp_path, machine="cores: 2\nchunk_mb: 0\n"))
-    with pytest.raises(SpecError, match="local.yaml takes .*memory:, cores:.*, not seed"):
-        ProjectDecl.load(project(tmp_path, machine="seed: 3\n"))

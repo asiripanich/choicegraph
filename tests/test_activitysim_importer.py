@@ -78,9 +78,8 @@ def test_a_row_is_a_term_and_its_cells_a_csv_row(tmp_path):
     assert compile_model(parse_spec(got.yaml), got.coefficients)
 
 
-@pytest.mark.parametrize("segments", [("work", "school")])
-def test_segments_share_a_term_and_get_a_row_each(tmp_path, segments):
-    specs, tables = {}, {}
+def test_segments_share_a_term_and_get_a_row_each(tmp_path):
+    segments, specs, tables = ("work", "school"), {}, {}
     for seg, ivt in zip(segments, (-0.1, -0.2), strict=True):
         got = _import(tmp_path, {**COEFS, "coef_ivt": ivt})
         specs[seg], tables[seg] = got.yaml, got.coefficients
@@ -155,6 +154,9 @@ def test_a_nest_is_its_members_and_a_mu_row(tmp_path):
     assert got.yaml["nests"] == {"motor": ["car", "bus"]}
     mu = got.coefficients.filter(pl.col("name") == "mu")
     assert dict(zip(mu["index"], mu["value"], strict=True)) == {"motor": 0.7}
+    assert got.skipped == []
+    top = _import(tmp_path, nests={"name": "root", "coefficient": 0.5, "alternatives": ["car", "bus", "walk"]})
+    assert [(label, expr) for label, expr, _ in top.skipped] == [("NESTS", "root: 0.5")]
 
 
 def test_a_nest_scale_that_differs_by_segment_is_refused(tmp_path):
@@ -188,46 +190,42 @@ def _t(text, constants=None, **flags):
     return ast.unparse(Translator(constants or {}, flags=flags).translate(text))
 
 
-@pytest.mark.parametrize(
-    "asim, ours",
-    [
-        ("od_skims[('SOV_TIME', 'MD')]", "od.SOV_TIME__MD"),
-        ("od_skims['SOV_TIME','MD']", "od.SOV_TIME__MD"),  # no brackets round the pair
-        ("od_skims['SOV_TIME']", "od.SOV_TIME"),  # the model's own period
-        ("skims[('SOV_TIME', 'AM')] + dot_skims[('SOV_TIME', 'PM')]", "od.SOV_TIME__AM + do.SOV_TIME__PM"),
-        ("dp_skims[('DIST', 'MD')]", "dp.DIST__MD"),
-        ("dpt_skims['DIST']", "dp.DIST"),
-        ("op_skims[('DIST', 'MD')]", "ov.DIST__MD"),
-        ("pd_skims[('DIST', 'MD')]", "vd.DIST__MD"),
-        ("od_skims.reverse(('SOV_TIME', 'MD'))", "do.SOV_TIME__MD"),
-        ("od_skims.max(('SOV_TIME', 'MD'))", "max(od.SOV_TIME__MD, do.SOV_TIME__MD)"),
-        ("od_skims.reverse('SOV_TIME')", "do.SOV_TIME"),
-    ],
-)
-def test_a_skim_lookup_with_a_period_pair_is_the_skim_fixed_to_that_period(asim, ours):
-    assert _t("@" + asim) == ours
+def test_a_skim_lookup_with_a_period_pair_is_the_skim_fixed_to_that_period():
+    rows = {
+        "od_skims[('SOV_TIME', 'MD')]": "od.SOV_TIME__MD",
+        "od_skims['SOV_TIME','MD']": "od.SOV_TIME__MD",  # no brackets round the pair
+        "od_skims['SOV_TIME']": "od.SOV_TIME",  # the model's own period
+        "skims[('SOV_TIME', 'AM')] + dot_skims[('SOV_TIME', 'PM')]": "od.SOV_TIME__AM + do.SOV_TIME__PM",
+        "dp_skims[('DIST', 'MD')]": "dp.DIST__MD",
+        "dpt_skims['DIST']": "dp.DIST",
+        "op_skims[('DIST', 'MD')]": "ov.DIST__MD",
+        "pd_skims[('DIST', 'MD')]": "vd.DIST__MD",
+        "od_skims.reverse(('SOV_TIME', 'MD'))": "do.SOV_TIME__MD",
+        "od_skims.max(('SOV_TIME', 'MD'))": "max(od.SOV_TIME__MD, do.SOV_TIME__MD)",
+        "od_skims.reverse('SOV_TIME')": "do.SOV_TIME",
+    }
+    for asim, ours in rows.items():
+        assert _t("@" + asim) == ours, asim
 
 
-@pytest.mark.parametrize("key", ["('A', 'MD', 'X')", "(1, 'MD')", "df.col", "('A', col)"])
-def test_other_skim_keys_are_refused(key):
-    with pytest.raises(ImportError_, match="not a name or a"):
-        _t(f"od_skims[{key}]")
+def test_other_skim_keys_are_refused():
+    for key in ("('A', 'MD', 'X')", "(1, 'MD')", "df.col", "('A', col)"):
+        with pytest.raises(ImportError_, match="not a name or a"):
+            _t(f"od_skims[{key}]")
 
 
-@pytest.mark.parametrize(
-    "asim, ours",
-    [
-        ("df['size_term'].apply(np.log1p)", "log(1 + chooser.size_term)"),
-        ("df.x.apply(np.sqrt)", "sqrt(chooser.x)"),
-        ("2 * np.pi * (df.start / 48)", "2 * 3.141592653589793 * (chooser.start / 48)"),
-        ("np.sin(2 * np.pi * df.start)", "sin(2 * 3.141592653589793 * chooser.start)"),
-        ("np.absolute(df.x - 4.5)", "abs(chooser.x - 4.5)"),
-        ("np.log10(df.x)", "log(chooser.x) / 2.302585092994046"),
-        ("(df.a + df.b).astype(np.float32) ** 2", "(chooser.a + chooser.b) ** 2"),
-    ],
-)
-def test_numpy_values_and_functions_of_a_column(asim, ours):
-    assert _t("@" + asim) == ours
+def test_numpy_values_and_functions_of_a_column():
+    rows = {
+        "df['size_term'].apply(np.log1p)": "log(1 + chooser.size_term)",
+        "df.x.apply(np.sqrt)": "sqrt(chooser.x)",
+        "2 * np.pi * (df.start / 48)": "2 * 3.141592653589793 * (chooser.start / 48)",
+        "np.sin(2 * np.pi * df.start)": "sin(2 * 3.141592653589793 * chooser.start)",
+        "np.absolute(df.x - 4.5)": "abs(chooser.x - 4.5)",
+        "np.log10(df.x)": "log(chooser.x) / 2.302585092994046",
+        "(df.a + df.b).astype(np.float32) ** 2": "(chooser.a + chooser.b) ** 2",
+    }
+    for asim, ours in rows.items():
+        assert _t("@" + asim) == ours, asim
 
 
 def test_a_row_with_no_coefficient_in_any_column_is_no_term_and_is_not_translated(tmp_path):
@@ -241,25 +239,6 @@ def test_a_row_with_no_coefficient_in_any_column_is_no_term_and_is_not_translate
     got = imp.import_spec(read_table(tmp_path / "s.csv"), Coefficients(COEFS), model="m", unit="tours")
     assert got.skipped == []
     assert got.yaml["utilities"] == ["p.coef_ivt * chooser.time"]
-
-
-def test_pandas_eval_reads_and_not_as_a_condition():
-    """cdap_fixed_relative_proportions.csv of SEMCOG has `ptype == 1 & not work_from_home`, which pandas' eval accepts."""
-    assert _t("ptype == 1 & not work_from_home") == "chooser.ptype == 1 and (not chooser.work_from_home)"
-
-
-def test_a_number_coefficient_is_a_coefficient_of_its_own_when_segments_merge(tmp_path):
-    """SEMCOG's `0.5 * (alt.tot_tours == 1)` is a coefficient given as a value: the segments that lack it get 0."""
-    specs, tables = {}, {}
-    for seg, extra in (("a", "\nutil_fixed,fixed,0.5 * (age > 3),coef_ivt,,"), ("b", "")):
-        (tmp_path / f"{seg}.csv").write_text(SPEC.splitlines()[0] + "\n" + SPEC.splitlines()[1] + extra + "\n")
-        got = imp.import_spec(read_table(tmp_path / f"{seg}.csv"), Coefficients(COEFS), model="m", unit="tours")
-        specs[seg], tables[seg] = got.yaml, got.coefficients
-    specs["a"]["utilities"].append("0.5 * (chooser.age > 3)")
-    utilities, table, _ = asim_segments.merge(specs, tables, "chooser.purpose")
-    fixed = table.filter(pl.col("name") == "fixed_0_5")
-    assert fixed["index"].to_list() == ["a", "b"] and fixed["value"].to_list() == [0.5, 0.0]
-    assert any(u.startswith("p.fixed_0_5[purpose]") for u in utilities)
 
 
 def _merged(**utilities: list[str]) -> tuple[list[str], dict[tuple[str, str], float]]:
@@ -283,23 +262,23 @@ def test_the_numbered_name_of_a_merged_term_is_no_other_terms():
     assert (values["a_2", "work"], values["a_3", "work"], values["a_4", "shop"]) == (4.0, 1.0, 1.0)
 
 
-@pytest.mark.parametrize(
-    "term, name, merged",
-    [
-        ("2e-05 * x", "fixed_2em05", "p.fixed_2em05[purpose] * x"),
-        ("-1e+20 * x", "fixed_m1e20", "p.fixed_m1e20[purpose] * x"),
-        ("0.5", "fixed_0_5", "p.fixed_0_5[purpose]"),
-    ],
-)
-def test_any_number_can_be_the_coefficient_of_a_segments_term(term, name, merged):
-    terms, values = _merged(work=[term], shop=["p.a"])
-    assert terms == [merged, "p.a[purpose]"]
-    assert values[name, "work"] == float(term.split(" ")[0]) and values[name, "shop"] == 0
+def test_any_number_can_be_the_coefficient_of_a_segments_term():
+    """SEMCOG's `0.5 * (alt.tot_tours == 1)`: the segments that lack it get 0."""
+    names = {"2e-05 * x": "fixed_2em05", "-1e+20 * x": "fixed_m1e20", "0.5": "fixed_0_5"}
+    terms, values = _merged(work=[*names], shop=["p.a"])
+    assert terms == [
+        "p.fixed_2em05[purpose] * x",
+        "p.fixed_m1e20[purpose] * x",
+        "p.fixed_0_5[purpose]",
+        "p.a[purpose]",
+    ]
+    for term, name in names.items():
+        assert values[name, "work"] == float(term.split(" ")[0]) and values[name, "shop"] == 0
 
 
-@pytest.mark.parametrize("asim", ["@df.mode ==  'Walk  Local'", "mode == 'Walk  Local'", "mode ==\n 'Walk  Local'"])
-def test_a_text_keeps_its_spaces(asim):
-    assert _t(asim) == "chooser.mode == 'Walk  Local'"
+def test_a_text_keeps_its_spaces():
+    for asim in ("@df.mode ==  'Walk  Local'", "mode == 'Walk  Local'", "mode ==\n 'Walk  Local'"):
+        assert _t(asim) == "chooser.mode == 'Walk  Local'", asim
 
 
 def test_a_spec_is_written_as_pyyaml_writes_it_and_reads_back():
@@ -317,25 +296,25 @@ def test_isna_and_notna_are_isnull():
     assert _t("df.parking_hourly.notna()") == "not isnull(chooser.parking_hourly)"
 
 
-@pytest.mark.parametrize(
-    "row, holds",
-    [
-        ("df.hours < 30", [0, 1, 0, 0]),
-        ("df.hours != 40", [0, 1, 1, 1]),
-        ("df.hours.fillna(0) < 30", [0, 1, 1, 1]),
-        ("np.where(df.age > 30, df.hours, 0) < 30", [0, 1, 0, 1]),
-        ("((df.hours > 30) * 1) == 0", [0, 1, 1, 1]),
-        ("(df.hours > 30) == (df.age > 30)", [1, 1, 0, 1]),
-        ("df.half < 15", [0, 1, 0, 0]),  # columns that the model's own preprocessor makes
-        ("df.half != 20", [0, 1, 1, 1]),
-        ("(df.half < 15) | (df.half * 2 > 30)", [1, 1, 0, 0]),
-        ("df.short", [0, 1, 0, 0]),
-        ("~df.short & (df.half.fillna(0) < 15)", [0, 0, 1, 1]),
-        ("df.paid == 1", [0, 1, 1, 1]),
-    ],
-)
-def test_a_999_row_that_compares_a_blank_closes_what_it_closes_in_pandas(tmp_path, row, holds):
-    (tmp_path / "s.csv").write_text(f'Label,Description,Expression,car,bus\nutil_off,,"@{row}",,-999\n')
+def test_a_999_row_that_compares_a_blank_closes_what_it_closes_in_pandas(tmp_path):
+    rows = {
+        "df.hours < 30": [0, 1, 0, 0],
+        "df.hours != 40": [0, 1, 1, 1],
+        "df.hours.fillna(0) < 30": [0, 1, 1, 1],
+        "np.where(df.age > 30, df.hours, 0) < 30": [0, 1, 0, 1],
+        "((df.hours > 30) * 1) == 0": [0, 1, 1, 1],
+        "(df.hours > 30) == (df.age > 30)": [1, 1, 0, 1],
+        "df.half < 15": [0, 1, 0, 0],  # columns that the model's own preprocessor makes
+        "df.half != 20": [0, 1, 1, 1],
+        "(df.half < 15) | (df.half * 2 > 30)": [1, 1, 0, 0],
+        "df.short": [0, 1, 0, 0],
+        "~df.short & (df.half.fillna(0) < 15)": [0, 0, 1, 1],
+        "df.paid == 1": [0, 1, 1, 1],
+    }
+    names = [f"a{i}" for i in range(len(rows))]  # an alternative for each row
+    cells = [",".join("-999" if a == name else "" for a in names) for name in names]
+    text = "".join(f'util_off,,"@{row}",,{of}\n' for row, of in zip(rows, cells, strict=True))
+    (tmp_path / "s.csv").write_text(f"Label,Description,Expression,open,{','.join(names)}\n{text}")
     given = {"blanks": {"hours"}, "chosen": {"free"}}  # free: a no where it is a blank
     given["derived"] = {"half": "chooser.hours / 2", "short": "half < 15", "paid": "chooser.free == False"}
     got = imp.import_spec(read_table(tmp_path / "s.csv"), _coefficients({}), model="m", unit="persons", **given)
@@ -344,7 +323,8 @@ def test_a_999_row_that_compares_a_blank_closes_what_it_closes_in_pandas(tmp_pat
     bound = compile_model(parse_spec(got.yaml), got.coefficients).bind(
         DataContext({"persons": persons}, {"persons": "id"}, {})
     )
-    assert (~bound.avail[:, 1]).tolist() == [h == 1 for h in holds]
+    closed = dict(zip(rows, (~bound.avail[:, 1:]).T.astype(int).tolist(), strict=True))
+    assert closed == rows
 
 
 def test_a_term_reads_a_column_of_a_preprocessor_that_asks_for_a_no_as_activitysim_does(tmp_path):
@@ -365,34 +345,29 @@ def test_a_term_reads_a_column_of_a_preprocessor_that_asks_for_a_no_as_activitys
     assert utilities[:, 0].tolist() == [0, 5, 5]
 
 
-def test_pandas_eval_precedence_joins_whole_comparisons():
-    """Without @ a row is pandas.eval's: `ptype == 1 & x` is `(ptype == 1) & x`, not `ptype == (1 and x)`."""
-    assert _t("ptype == 1 & work_from_home") == "chooser.ptype == 1 and chooser.work_from_home"
+def test_pandas_eval_joins_whole_comparisons():
+    """DataFrame.eval, for a row without @, reads & and | as the words `and` and `or`, wherever they stand."""
+    rows = {
+        "~(adult & ptype == 1)": "not (chooser.adult and chooser.ptype == 1)",
+        "not (adult | ptype == 7)": "not (chooser.adult or chooser.ptype == 7)",
+        "(adult & ptype == 5) * 2": "(chooser.adult and chooser.ptype == 5) * 2",
+        "adult & (1 + (ptype == 1 & adult) > 1)": "chooser.adult and 1 + (chooser.ptype == 1 and chooser.adult) > 1",
+        "adult and ptype == 1 & student": "(chooser.adult and chooser.ptype == 1) and chooser.student",
+        "adult & not ptype == 1": "chooser.adult and (not chooser.ptype == 1)",
+        "mode == 'P&R (x' & adult": "chooser.mode == 'P&R (x' and chooser.adult",
+        "ptype == 1 & work_from_home": "chooser.ptype == 1 and chooser.work_from_home",
+        "ptype == 1 & not work_from_home": "chooser.ptype == 1 and (not chooser.work_from_home)",
+    }
+    for asim, ours in rows.items():
+        assert _t(asim) == ours, asim
     with pytest.raises(ImportError_, match="work on their bits"):  # an @ row keeps Python's: 1 & x comes first
         _t("@df.ptype == 1 & df.work_from_home")
 
 
-@pytest.mark.parametrize(
-    "asim, ours",
-    [
-        ("~(adult & ptype == 1)", "not (chooser.adult and chooser.ptype == 1)"),
-        ("not (adult | ptype == 7)", "not (chooser.adult or chooser.ptype == 7)"),
-        ("(adult & ptype == 5) * 2", "(chooser.adult and chooser.ptype == 5) * 2"),
-        ("adult & (1 + (ptype == 1 & adult) > 1)", "chooser.adult and 1 + (chooser.ptype == 1 and chooser.adult) > 1"),
-        ("adult and ptype == 1 & student", "(chooser.adult and chooser.ptype == 1) and chooser.student"),
-        ("adult & not ptype == 1", "chooser.adult and (not chooser.ptype == 1)"),
-        ("mode == 'P&R (x' & adult", "chooser.mode == 'P&R (x' and chooser.adult"),
-    ],
-)
-def test_pandas_eval_joins_whole_comparisons_inside_brackets_too(asim, ours):
-    """DataFrame.eval reads & and | as the words `and` and `or`, wherever they stand."""
-    assert _t(asim) == ours
-
-
-@pytest.mark.parametrize("asim", ["ptype and 1", "~(ptype or 2)", "not (ptype + 1)"])
-def test_pandas_eval_works_out_the_words_on_the_bits_of_a_number(asim):
-    with pytest.raises(ImportError_, match="works? on (their|its) bits"):
-        _t(asim)
+def test_pandas_eval_works_out_the_words_on_the_bits_of_a_number():
+    for asim in ("ptype and 1", "~(ptype or 2)", "not (ptype + 1)"):
+        with pytest.raises(ImportError_, match="works? on (their|its) bits"):
+            _t(asim)
 
 
 def test_a_flag_and_a_count_of_free_hours_is_whether_the_count_is_odd():
@@ -464,58 +439,59 @@ TABLE = {  # chooser columns, blanks as None
 }
 
 
-@pytest.mark.parametrize(
-    "asim, pandas",
-    [  # what each expression is in pandas 2.2
-        ("df.dist.fillna(0)", [0, 2.7, 10, 0.4]),
-        ("df.dist.fillna(df.age)", [4, 2.7, 10, 0.4]),
-        ("(df.income / 10000).astype(int)", [1, 5, 0, 9]),
-        ("np.int32(df.income / -1000)", [-12, -55, 4, -99]),
-        ("(df.income / 10000).astype('float32') * 0 + 1", [1, 1, 1, 1]),
-        ("df.cars.astype(bool) * 1.0", [0, 1, 1, 1]),
-        ("(df.cars > 1).astype(int) + 1", [1, 1, 2, 2]),
-        ("(df.cars > 0) + (df.age > 5)", [0, 1, 1, 1]),  # flags add up to a flag
-        ("(df.age > 5) & (df.cars + df.workers)", [0, 0, 1, 1]),  # the lowest bit
-        ("(df.age > 5) & 2", [0, 0, 0, 0]),
-        ("(df.age > 5) | 2", [1, 1, 1, 1]),
-        ("df.age.between(17, 34)", [0, 1, 1, 0]),
-        ("df.age.between(left=17, right=34, inclusive='left')", [0, 1, 0, 0]),
-        ("df.age.between(17, 34, 'neither')", [0, 0, 0, 0]),
-        ("pd.cut(df.age, bins=[0, 17, 34, 99], labels=[1, 2, 3]).astype(int)", [1, 1, 2, 3]),
-        ("pd.cut(df.age, bins=[0, 17, 34, 99], labels=[1, 2, 3], right=False).astype(int)", [1, 2, 3, 3]),
-        ("pd.cut(df.age, bins=AGES, labels=[1, OLD]).astype(int)", [1, 1, 2, 2]),
-        ("df.county.map(FARE).fillna(-1)", [1.5, 2.5, -1, 3.5]),
-        ("df.county.map({k: v for k, v in setting('fare').items()}).fillna(-1)", [1.5, 2.5, -1, 3.5]),
-        ("np.fmin(df.dist, 5)", [5, 2.7, 5, 0.4]),
-        ("df.county.map({1: 1.5, 2: 2.5, 3: 3.5}).fillna(-1)", [1.5, 2.5, -1, 3.5]),
-        ("df.naics.replace('-9', '0000').str[0].astype(int) * 10", [50, 30, 0, 70]),
-        ("df.naics.replace('-9', '0000').str[0:2].isin(['56', '3M', '00'])", [1, 1, 1, 0]),
-        ("df.income.values / df.age.values", [3249.75, 55500 / 17, -4500 / 34, 99999 / 65]),
-        ("pd.Series(df.cars, df.index) + 1", [1, 2, 3, 4]),
-        ("np.where(np.isnan(df.dist), 0, df.dist)", [0, 2.7, 10, 0.4]),
-        ("np.where(pd.notna(df.dist), df.dist, -1)", [-1, 2.7, 10, 0.4]),
-        ("np.where(np.isnan(df.get('escortees', 0)), 0, df.get('escortees', 0)) + 1", [1, 1, 1, 1]),
-        ("np.where(df.cars > 1, np.nan, df.cars).fillna(9)", [0, 1, 9, 9]),
-        ("df.cars * 2", [0, 2, 4, 6]),  # the column, not the constant of the same name
-        ("pd.cut(df.age, bins=[4, 17, 34], labels=[1, 2]).isna()", [1, 0, 0, 1]),  # outside the bins: a blank
-        ("pd.cut(df.age, bins=[4, 17, 34], labels=[1, 2], include_lowest=True).isna()", [0, 0, 0, 1]),
-        (  # a blank is in no bin, and a float keeps it
-            "pd.cut(df.dist, bins=[-np.inf, 1, np.inf], labels=[1, 2]).astype(float).fillna(9)",
-            [9, 2, 2, 1],
-        ),
-        ("(df.cars > 0).astype(int) + (df.age > 5)", [0, 2, 2, 2]),  # a flag made a number adds up
-        ("(df.dist > 1) * 2", [0, 2, 2, 0]),  # a comparison with a blank is false
-        ("(df.dist != 10) * 1", [1, 1, 0, 1]),  # and != true
-        ("~(df.dist > 1) * 1", [1, 0, 0, 1]),
-        ("df.dist.clip(1, None).fillna(0)", [0, 2.7, 10, 1]),
-        ("np.where(df.age // df.cars > 20, 1, 0)", [1, 0, 0, 1]),  # whole numbers by 0: inf, and 0 // 0 a blank
-        ("(df.cars // df.workers >= 0) * 1", [0, 1, 1, 1]),
-        ("(df.age % df.cars == 0) * 1", [0, 1, 1, 0]),
-        ("df.county.isin([]) * 1", [0, 0, 0, 0]),
-    ],
-)
-def test_an_expression_is_worth_what_it_is_in_pandas(asim, pandas):
-    assert _values(asim) == pytest.approx(pandas)
+def test_an_expression_is_worth_what_it_is_in_pandas():
+    rows = {  # what each expression is in pandas 2.2
+        "df.dist.fillna(0)": [0, 2.7, 10, 0.4],
+        "df.dist.fillna(df.age)": [4, 2.7, 10, 0.4],
+        "(df.income / 10000).astype(int)": [1, 5, 0, 9],
+        "np.int32(df.income / -1000)": [-12, -55, 4, -99],
+        "(df.income / 10000).astype('float32') * 0 + 1": [1, 1, 1, 1],
+        "df.cars.astype(bool) * 1.0": [0, 1, 1, 1],
+        "(df.cars > 1).astype(int) + 1": [1, 1, 2, 2],
+        "(df.cars > 0) + (df.age > 5)": [0, 1, 1, 1],  # flags add up to a flag
+        "(df.age > 5) & (df.cars + df.workers)": [0, 0, 1, 1],  # the lowest bit
+        "(df.age > 5) & 2": [0, 0, 0, 0],
+        "(df.age > 5) | 2": [1, 1, 1, 1],
+        "df.age.between(17, 34)": [0, 1, 1, 0],
+        "df.age.between(left=17, right=34, inclusive='left')": [0, 1, 0, 0],
+        "df.age.between(17, 34, 'neither')": [0, 0, 0, 0],
+        "pd.cut(df.age, bins=[0, 17, 34, 99], labels=[1, 2, 3]).astype(int)": [1, 1, 2, 3],
+        "pd.cut(df.age, bins=[0, 17, 34, 99], labels=[1, 2, 3], right=False).astype(int)": [1, 2, 3, 3],
+        "pd.cut(df.age, bins=AGES, labels=[1, OLD]).astype(int)": [1, 1, 2, 2],
+        "df.county.map(FARE).fillna(-1)": [1.5, 2.5, -1, 3.5],
+        "df.county.map({k: v for k, v in setting('fare').items()}).fillna(-1)": [1.5, 2.5, -1, 3.5],
+        "np.fmin(df.dist, 5)": [5, 2.7, 5, 0.4],
+        "df.county.map({1: 1.5, 2: 2.5, 3: 3.5}).fillna(-1)": [1.5, 2.5, -1, 3.5],
+        "df.naics.replace('-9', '0000').str[0].astype(int) * 10": [50, 30, 0, 70],
+        "df.naics.replace('-9', '0000').str[0:2].isin(['56', '3M', '00'])": [1, 1, 1, 0],
+        "df.income.values / df.age.values": [3249.75, 55500 / 17, -4500 / 34, 99999 / 65],
+        "pd.Series(df.cars, df.index) + 1": [1, 2, 3, 4],
+        "np.where(np.isnan(df.dist), 0, df.dist)": [0, 2.7, 10, 0.4],
+        "np.where(pd.notna(df.dist), df.dist, -1)": [-1, 2.7, 10, 0.4],
+        "np.where(np.isnan(df.get('escortees', 0)), 0, df.get('escortees', 0)) + 1": [1, 1, 1, 1],
+        "np.where(df.cars > 1, np.nan, df.cars).fillna(9)": [0, 1, 9, 9],
+        "df.cars * 2": [0, 2, 4, 6],  # the column, not the constant of the same name
+        "pd.cut(df.age, bins=[4, 17, 34], labels=[1, 2]).isna()": [1, 0, 0, 1],  # outside the bins: a blank
+        "pd.cut(df.age, bins=[4, 17, 34], labels=[1, 2], include_lowest=True).isna()": [0, 0, 0, 1],
+        "pd.cut(df.dist, bins=[-np.inf, 1, np.inf], labels=[1, 2]).astype(float).fillna(9)": [
+            9,
+            2,
+            2,
+            1,
+        ],  # a blank is in no bin
+        "(df.cars > 0).astype(int) + (df.age > 5)": [0, 2, 2, 2],  # a flag made a number adds up
+        "(df.dist > 1) * 2": [0, 2, 2, 0],  # a comparison with a blank is false
+        "(df.dist != 10) * 1": [1, 1, 0, 1],  # and != true
+        "~(df.dist > 1) * 1": [1, 0, 0, 1],
+        "df.dist.clip(1, None).fillna(0)": [0, 2.7, 10, 1],
+        "np.where(df.age // df.cars > 20, 1, 0)": [1, 0, 0, 1],  # whole numbers by 0: inf, and 0 // 0 a blank
+        "(df.cars // df.workers >= 0) * 1": [0, 1, 1, 1],
+        "(df.age % df.cars == 0) * 1": [0, 1, 1, 0],
+        "df.county.isin([]) * 1": [0, 0, 0, 0],
+    }
+    got = _values(*rows)
+    for i, (asim, pandas) in enumerate(rows.items()):
+        assert got[:, i].tolist() == pytest.approx(pandas), asim
 
 
 def test_a_number_is_never_equal_to_a_text():
@@ -546,22 +522,21 @@ def test_a_draw_is_its_mean_only_where_its_deviation_is_0():
     assert "wait" not in got.attributes
 
 
-@pytest.mark.parametrize(
-    "asim, numbered",
-    [
-        ("@df.home_zone_id < 10", True),
-        ("@df.home_zone_id.isin([1, 2])", True),
-        ("@df.home_zone_id % 2", True),
-        ("@df.home_zone_id > 0", True),  # ActivitySim's first zone is 0
-        ("@df.home_zone_id == df.workplace_zone_id", False),
-        ("@df.workplace_zone_id > -1", False),  # whether there is one
-    ],
-)
-def test_the_report_names_a_row_that_holds_the_number_of_a_zone(asim, numbered):
+def test_the_report_names_a_row_that_holds_the_number_of_a_zone():
     """ActivitySim numbers the zones itself, from 0."""
-    translator = Translator({}, kinds=dict.fromkeys(["home_zone_id", "workplace_zone_id"], "zone"))
-    translator.translate(asim)
-    assert ["the row has the number of a zone in it" in remark for remark in translator.remarks] == [True] * numbered
+    rows = {
+        "@df.home_zone_id < 10": True,
+        "@df.home_zone_id.isin([1, 2])": True,
+        "@df.home_zone_id % 2": True,
+        "@df.home_zone_id > 0": True,  # ActivitySim's first zone is 0
+        "@df.home_zone_id == df.workplace_zone_id": False,
+        "@df.workplace_zone_id > -1": False,  # whether there is one
+    }
+    for asim, numbered in rows.items():
+        translator = Translator({}, kinds=dict.fromkeys(["home_zone_id", "workplace_zone_id"], "zone"))
+        translator.translate(asim)
+        said = ["the row has the number of a zone in it" in remark for remark in translator.remarks]
+        assert said == [True] * numbered, asim
 
 
 def test_a_number_that_outgrows_its_bits_is_said():
@@ -606,19 +581,21 @@ def test_a_key_that_a_map_does_not_have_stops_the_run():
         _values("df.county.map(FARE)")
 
 
-def _values(asim: str) -> list[float]:
-    """An @ row's value for each row of TABLE, as the engine works out what the import makes of it."""
+def _values(*asim: str) -> np.ndarray:
+    """What @ rows are worth for each row of TABLE, as the engine works out what the import makes of them: a column each."""
     fare = {1: 1.5, 2: 2.5, 3: 3.5}
-    text = _t("@" + asim, {"cars": 40, "FARE": fare, "setting:fare": fare, "AGES": [0, 17, 99], "OLD": 2})
-    spec = {"model": "m", "unit": "rows", "alternatives": ["a", "b"], "utilities": [f"p.one * ({text})"]}
-    model = compile_model(parse_spec(spec), {"one": 1.0})
+    given = {"cars": 40, "FARE": fare, "setting:fare": fare, "AGES": [0, 17, 99], "OLD": 2}
+    names = [f"a{i}" for i in range(len(asim))]
+    terms = [f"p.{a}[alt] * ({_t('@' + text, given)})" for a, text in zip(names, asim, strict=True)]
+    spec = {"model": "m", "unit": "rows", "alternatives": [*names, "none"], "utilities": terms}
+    ones = {a: [1.0 if a == name else None for name in names] for a in names}
+    model = compile_model(parse_spec(spec), pl.DataFrame({"name": names, "index": "", **ones}))
     ctx = DataContext({"rows": pl.DataFrame(TABLE)}, {"rows": "id"}, {}, None, None)
-    return model.bind(ctx).utilities()[:, 0].tolist()
+    return model.bind(ctx).utilities()
 
 
-@pytest.mark.parametrize(
-    "asim",
-    [
+def test_an_expression_that_would_change_its_meaning_is_refused():
+    for asim in (
         "df.cars & 1",  # a column of numbers or of flags: the import cannot tell
         "(df.cars + 1) | (df.workers + 1)",
         "df.age.astype(str)",
@@ -636,19 +613,18 @@ def _values(asim: str) -> list[float]:
         "df.index % 2",
         "df.tour_type.shift(-1) == 'work'",  # the next chooser's
         "df.age == None",
-    ],
-)
-def test_an_expression_that_would_change_its_meaning_is_refused(asim):
-    with pytest.raises(ImportError_):
-        _t("@" + asim)
+    ):
+        with pytest.raises(ImportError_):
+            _t("@" + asim)
+            pytest.fail(f"{asim} was read")
 
 
-@pytest.mark.parametrize("name", CALLS)
-def test_a_keyword_that_the_import_does_not_read_is_refused(name):
+def test_a_keyword_that_the_import_does_not_read_is_refused():
     """What a call holds is read or the row is left: never dropped."""
-    least = ", ".join(["df.age"] * CALLS[name][0])
-    with pytest.raises(ImportError_, match=rf"{name}\(.*other=, which the import does not read"):
-        _t(f"@df.dist.{name}({least}{', ' if least else ''}other=1)")
+    for name in CALLS:
+        least = ", ".join(["df.age"] * CALLS[name][0])
+        with pytest.raises(ImportError_, match=rf"{name}\(.*other=, which the import does not read"):
+            _t(f"@df.dist.{name}({least}{', ' if least else ''}other=1)")
 
 
 def test_a_row_reads_a_column_as_it_was_when_the_row_ran(tmp_path):
@@ -656,13 +632,6 @@ def test_a_row_reads_a_column_as_it_was_when_the_row_ran(tmp_path):
     (tmp_path / "p.csv").write_text(rows)
     made = imp.import_preprocessor(expression_rows(tmp_path / "p.csv"), Translator({}))
     assert made.attributes == {"y": "chooser.age * 2 + 1", "x": "chooser.age * 100"}
-
-
-def test_the_coefficient_of_the_top_nest_is_reported(tmp_path):
-    nests = {"name": "root", "coefficient": 0.5, "alternatives": ["car", "bus", "walk"]}
-    got = _import(tmp_path, nests=nests)
-    assert [(label, expr) for label, expr, _ in got.skipped] == [("NESTS", "root: 0.5")]
-    assert _import(tmp_path, nests={**nests, "coefficient": 1.0}).skipped == []
 
 
 # ---------------------------------------------------------------- shared and fixed coefficients (ties.py)
@@ -746,23 +715,21 @@ def test_an_hour_is_in_the_skim_period_it_ends(tmp_path):
         Periods.read(Configs([tmp_path])).expression("start")
 
 
-@pytest.mark.parametrize(
-    ("asim", "pandas"),
-    [
-        ("df['vehicle_type'].str.contains('Van', na=False)", [False, True, False, False]),
-        ("df.vehicle_type.str.contains('EV', na=False)", [False, True, True, False]),
-        ("df['vehicle_type'].str.contains('1', na=False)", [True, False, True, False]),
-        ("df['vehicle_type'].str.len() > 0", [True, True, True, False]),
-    ],
-)
-def test_a_test_of_a_vehicles_text_is_one_of_its_columns(asim, pandas):
+def test_a_test_of_a_vehicles_text_is_one_of_its_columns():
     """The texts are Car_1_Gas, Van_2_BEV, Car_11_PEV and a blank, for a vehicle that has no type yet."""
+    asked = {
+        "df['vehicle_type'].str.contains('Van', na=False)": [False, True, False, False],
+        "df.vehicle_type.str.contains('EV', na=False)": [False, True, True, False],
+        "df['vehicle_type'].str.contains('1', na=False)": [True, False, True, False],
+        "df['vehicle_type'].str.len() > 0": [True, True, True, False],
+    }
     parts = {"body_type": ["Car", "Van"], "age": [1, 2, 11, 12], "fuel_type": ["Gas", "BEV", "PEV"]}
     fleet = Fleet(parts, [], ["vehicle_type"], "veh_num", "non_hh_veh", "auto_ownership", [])
     rows = [("Car", 1, "Gas"), ("Van", 2, "BEV"), ("Car", 11, "PEV"), ("", None, "")]
-    test = to_polars(fleet.of_row(ast.parse(asim, mode="eval").body))
-    got = pl.DataFrame(rows, schema=list(parts), orient="row").select(test.fill_null(False)).to_series()
-    assert got.to_list() == pandas
+    for asim, pandas in asked.items():
+        test = to_polars(fleet.of_row(ast.parse(asim, mode="eval").body))
+        got = pl.DataFrame(rows, schema=list(parts), orient="row").select(test.fill_null(False)).to_series()
+        assert got.to_list() == pandas, asim
 
 
 def test_the_minutes_of_child_1s_hours_are_kept_in_one_byte():

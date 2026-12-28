@@ -145,19 +145,15 @@ def test_a_run_is_opened_where_its_skims_are_not(city, monkeypatch, omx_file):
         index.masks({"tours": "drive > 5"})
 
 
-def test_a_store_is_not_opened_for_a_question_without_skims(city, monkeypatch):
+def test_what_was_worked_out_is_read_without_opening_the_store_and_in_a_copy_elsewhere(city, tmp_path, monkeypatch):
     base = city / "runs" / "base"
     opened(base)
+    monkeypatch.setattr(Index, "_work_out", never)
     monkeypatch.setattr(SkimStore, "__init__", never)
     index = opened(base)
     assert index.tables(index.masks({"persons": "age > 30"}))["drive_time"].rows
-
-
-def test_a_run_that_is_copied_elsewhere_keeps_what_was_worked_out(city, tmp_path, monkeypatch):
-    opened(city / "runs" / "base")
-    there = shutil.copytree(city / "runs" / "base", tmp_path / "elsewhere" / "base")
+    there = shutil.copytree(base, tmp_path / "elsewhere" / "base")
     discard(city / "inputs")
-    monkeypatch.setattr(Index, "_work_out", never)
     assert opened(there).tables({})["drive_time"].rows
 
 

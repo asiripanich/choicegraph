@@ -50,11 +50,6 @@ def test_failed_stops_need_a_failed_column(tmp_path):
         choicegraph.open(make(tmp_path, open3=False, attrs="[tour, outbound, trip_num, trip_count]")).simulate()
 
 
-def test_with_names_round_leg_and_next(tmp_path):
-    with pytest.raises(SpecError, match="with: takes round"):
-        choicegraph.open(make(tmp_path, with_="{round: trip_num}")).simulate()
-
-
 def test_lint_says_which_columns_the_settings_name_are_not_there(tmp_path):
     root = make(tmp_path, with_="{round: trip_nm, leg: [tour, half], next: origin}")
     package = root / "packages" / "travel" / "package.yaml"

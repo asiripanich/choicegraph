@@ -24,27 +24,30 @@ def logged(cg, model):
     return cg.log.choices(model).select("key", "option", "prob").sort("key")
 
 
-def chosen_probability(cg, model, call=None):
+def chosen_probability(cg, model):
     """The call's probability of each logged choice."""
-    m = call or cg.model(model)
+    m = cg.model(model)
     probs = m.probabilities()
     alts = m.alternatives
     ranked = probs.with_columns(option=pl.col("alternative").replace_strict({a: i for i, a in enumerate(alts)}))
     return logged(cg, model).join(ranked, on=["key", "option"], suffix="_call").sort("key")
 
 
-@pytest.mark.parametrize("model", ["work_schedule", "other_schedule"])
-def test_the_probability_of_each_logged_choice_is_the_one_the_run_logged(done, model):
-    got = chosen_probability(done, model)
-    assert got.height == logged(done, model).height > 0
-    assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=LOG_DIGITS)
-    later = got.filter(pl.col("key").is_in([11, 12, 31]))  # the second and third tours: rounds after the first
-    assert later.height and np.allclose(later["prob"], later["prob_call"], rtol=0, atol=LOG_DIGITS)
+def assert_as_logged(cg, *models):
+    for model in models:
+        got = chosen_probability(cg, model)
+        assert got.height == logged(cg, model).height > 0, model
+        assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=LOG_DIGITS), model
+
+
+def test_the_probability_of_each_logged_choice_is_the_one_the_run_logged(done):
+    assert_as_logged(done, "work_schedule", "other_schedule")
 
 
 def test_a_call_before_the_step_has_run_is_refused_with_what_to_do(tmp_path):
     cg = choicegraph.open(make(tmp_path / "again"))
     cg.run_until("other_schedule")  # work_schedule has run, the other tours have not
+    assert_as_logged(cg, "work_schedule")
     with pytest.raises(DataError, match="Run it past the step, or open a finished run"):
         cg.model("other_schedule").probabilities()
     cg.finish()
@@ -92,8 +95,7 @@ def test_a_call_after_a_step_that_numbered_the_tours_again_reads_the_numbers_the
             call = project.model(model)
             assert call.probabilities().equals(probabilities)
             assert not any("tour_num" in note for note in call.warnings)
-            got = chosen_probability(project, model)
-            assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=LOG_DIGITS)
+        assert_as_logged(project, *before)
         assert project.view("tours")["tour_num"].to_list() == [1] * 7  # the project's own stay
     assert cg.log._read_by("work_schedule", cg.run_id).columns == ["tour_id", "tour_num", "tour_count"]
     assert cg.log._read_by("other_schedule", cg.run_id).columns == ["tour_id", "tour_num"]  # it reads no count
@@ -139,9 +141,7 @@ def test_a_call_reads_the_windows_and_the_columns_that_a_step_of_another_kind_wr
     assert wrote["key"].sort().to_list() == [2, 3] and set(wrote["of"]) == {"persons"}
     saved = choicegraph.load(cg.save(tmp_path / "out"))
     for project in (cg, saved):
-        for model in ("work_schedule", "other_schedule"):
-            got = chosen_probability(project, model)
-            assert got.height and np.allclose(got["prob"], got["prob_call"], rtol=0, atol=LOG_DIGITS), model
+        assert_as_logged(project, "work_schedule", "other_schedule")
     assert cg.log._read_by("work_schedule", cg.run_id).columns == ["tour_id", "guests"]
     assert cg.log._read_by("other_schedule", cg.run_id) is None  # the step came before it
 
@@ -224,7 +224,7 @@ def test_a_call_leaves_no_trace(done):
 def test_the_runs_history_stands_when_the_coefficients_change(done):
     # person 1's work tours 10 and 11 are logged; a call with other coefficients still sees tour 10's hours
     # filled when it computes utilities for tour 11, so tour 11 has no chance of an hour in the middle of tour 10
-    t = pl.concat([done.log.choices("work_schedule")]).filter(pl.col("key") == 10)
+    t = done.log.choices("work_schedule").filter(pl.col("key") == 10)
     m = done.model("work_schedule").with_coefficients({"b_dur": -0.4})
     alts = done._compiled(next(s for _, s, mm in done.models() if mm.name == "work_schedule"))[0].alternatives_table
     first = alts.with_row_index("i").filter(pl.col("i") == int(t["option"][0])).row(0, named=True)
@@ -255,24 +255,13 @@ def test_under_error_terms_a_call_still_matches_the_run(tmp_path):
     (root / "project.yaml").write_text((root / "project.yaml").read_text() + "method: eet\n")
     cg = choicegraph.open(root)
     cg.simulate()
-    got = chosen_probability(cg, "other_schedule")
-    assert got.height == 3 and np.allclose(got["prob"], got["prob_call"], rtol=0, atol=LOG_DIGITS)
+    assert_as_logged(cg, "other_schedule")
 
 
-@pytest.mark.parametrize("model", ["work", "joint", "atwork"])
-def test_joint_tours_and_subtours_replay_too(tmp_path, model):  # the joint tour reads its participants windows
+def test_joint_tours_and_subtours_replay_too(tmp_path):  # the joint tour reads its participants windows
     cg = choicegraph.open(make_group(tmp_path))
     cg.simulate()
-    got = chosen_probability(cg, model)
-    assert got.height == 1 and np.allclose(got["prob"], got["prob_call"], rtol=0, atol=LOG_DIGITS)
-
-
-def test_a_call_on_a_run_stopped_after_the_step_replays_its_rounds(tmp_path):
-    cg = choicegraph.open(make(tmp_path / "stopped"))
-    cg.run_until("other_schedule")  # work_schedule has run and logged its choices; the run goes on later
-    got = chosen_probability(cg, "work_schedule")
-    assert got.height == logged(cg, "work_schedule").height > 0
-    assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=LOG_DIGITS)
+    assert_as_logged(cg, "work", "joint", "atwork")
 
 
 def test_a_chain_of_subtours_starts_empty_in_a_call(tmp_path):  # the first round reads no choice of a later one

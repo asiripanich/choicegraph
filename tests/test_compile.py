@@ -66,17 +66,6 @@ def test_the_lock_lets_one_process_in_at_a_time(folder):
         pass
 
 
-def test_a_stale_kernel_takes_its_lock_file_with_it(folder):
-    old = f"{cache.PREFIX}old"
-    (folder / "kernels" / f"{old}.py").write_text("")
-    with cache.lock(old):
-        pass
-    assert (folder / "kernels" / f"{old}.lock").exists()
-    os.utime(folder / "kernels" / f"{old}.py", (10, 10))
-    assert cache.prune_kernels(10**9) == [old]
-    assert list((folder / "kernels").iterdir()) == []
-
-
 def test_a_kernel_is_not_written_over_the_one_another_process_wrote(folder, monkeypatch):
     """Windows opens no file while it is being replaced, so a process that waited to write must not."""
     path = folder / "kernels" / f"{cache.PREFIX}abc.py"
@@ -184,28 +173,38 @@ def test_a_model_over_a_table_has_a_utility_kernel_and_so_has_its_sample_model()
 
 @pytest.mark.slow
 def test_scenarios_that_start_together_compile_a_new_kernel_once(tmp_path):
-    """Three processes ask for one kernel the cache does not have: one compiles it, the
-    others wait for it and load it."""
+    """Two processes ask for one kernel the cache does not have: one compiles it, the other waits for it and loads it."""
     code = (
         "import sys\n"
         f"sys.path.insert(0, {str(TESTS)!r})\n"
-        "from choicegraph.kernels import logsum_numba\nfrom choicegraph.spec_files import load_spec\n"
+        "from choicegraph.kernels import logsum_numba, runtime\nfrom choicegraph.spec_files import load_spec\n"
         "from choicegraph.kernels.logsum_plan import plan_logsums\n"
         "from toy_data import SPECS\n"
-        "seconds, compiled = logsum_numba.warm(plan_logsums(load_spec(SPECS / 'tour_mode.yaml')))\n"
-        "print('compiled' if compiled else 'loaded')\n"
+        "plan = plan_logsums(load_spec(SPECS / 'tour_mode.yaml'))\n"
+        "say = lambda *r: print(*r, flush=True)\n"
     )
     env = {**os.environ, "CHOICEGRAPH_CACHE": str(tmp_path / "root")}
     env.pop("NUMBA_CACHE_DIR", None)
-    runs = [
-        subprocess.Popen([sys.executable, "-I", "-c", code], env=env, stdout=subprocess.PIPE, text=True)
-        for _ in range(3)
-    ]
+    warm = [sys.executable, "-I", "-c", code + "say('compiled' if logsum_numba.warm(plan)[1] else 'loaded')\n"]
+    runs = [subprocess.Popen(warm, env=env, stdout=subprocess.PIPE, text=True) for _ in range(2)]
     said = sorted(run.communicate(timeout=300)[0].strip() for run in runs)
-    assert [run.returncode for run in runs] == [0, 0, 0]
-    assert said == ["compiled", "loaded", "loaded"]
-    again = subprocess.run([sys.executable, "-I", "-c", code], env=env, capture_output=True, text=True, check=True)
-    assert again.stdout.strip() == "loaded"  # and a later process finds it in the cache
+    assert [run.returncode for run in runs] == [0, 0]
+    assert said == ["compiled", "loaded"]
+    # `warm(check=True)` says whether a kernel would compile from Numba's index alone, and compiles nothing
+    check = (
+        "other = plan_logsums(load_spec(SPECS / 'tour_mode.yaml'), 'orig')\n"
+        "say('another kernel', *(logsum_numba.warm(other, check=True) for _ in range(2)))\n"
+        "say('this one', logsum_numba.warm(plan, check=True)[1])\n"
+        "say('its other types', runtime._in_cache(runtime._load(logsum_numba.source(plan), 'compute'), ()))\n"
+    )
+    later = subprocess.run(
+        [sys.executable, "-I", "-c", code + check], env=env, capture_output=True, text=True, check=True
+    )
+    assert later.stdout.splitlines() == [
+        "another kernel (0.0, True) (0.0, True)",
+        "this one False",
+        "its other types False",
+    ]
 
 
 KERNELS = 29  # on the MTC project: logsums, utilities over a table, and the models chosen from that are worth one
@@ -243,7 +242,6 @@ def test_compile_on_the_mtc_project(monkeypatch, capsys):
     assert f"{KERNELS + helpers} of {KERNELS + helpers} kernels compiled" in out
 
 
-@pytest.mark.slow
 def test_compile_stops_when_the_skim_store_cannot_be_built(monkeypatch, capsys):
     """Kernels are built for the types of the skims a run reads, and a store keeps them as codes: with no store
     to read the types from, compile says so and builds nothing, rather than building for float32 skims."""
@@ -254,7 +252,7 @@ def test_compile_stops_when_the_skim_store_cannot_be_built(monkeypatch, capsys):
 
     monkeypatch.setattr(compile_kernels, "built_coding", lambda project: ({}, ["/data/store"]))
     monkeypatch.setattr(compile_kernels, "compile_all", never)
-    assert cli(["compile", str(MTC)]) == 2
+    assert cli(["compile", str(CITY)]) == 2
     said = capsys.readouterr()
     assert "the skim store /data/store is not built" in said.err and "kernels to build" not in said.out
 
@@ -284,35 +282,6 @@ def test_a_logsum_from_each_zone_is_a_second_kernel_of_the_sub_model():
         ("tour_mode", "back"): "dest",
         ("back",): "orig",
     }
-
-
-@pytest.mark.slow
-def test_a_check_looks_at_the_cache_and_compiles_nothing(tmp_path):
-    """`warm(check=True)` says whether the kernel would compile, from Numba's index alone: it
-    does not load or compile it, so a warm cache is a fraction of a second; a kernel built
-    for other types than the run's still counts as missing."""
-    code = (
-        "import sys\n"
-        f"sys.path.insert(0, {str(TESTS)!r})\n"
-        "from choicegraph.kernels import logsum_numba, runtime\nfrom choicegraph.spec_files import load_spec\n"
-        "from choicegraph.kernels.logsum_plan import plan_logsums\n"
-        "from toy_data import SPECS\n"
-        "plan = plan_logsums(load_spec(SPECS / 'tour_mode.yaml'))\n"
-        "say = lambda *r: print(*r, flush=True)\n"
-        "say('before', logsum_numba.warm(plan, check=True))\n"
-        "say('warm', logsum_numba.warm(plan)[1])\n"
-        "say('after', logsum_numba.warm(plan, check=True)[1])\n"
-        "say('once more', runtime._in_cache(runtime._load(logsum_numba.source(plan), 'compute'), ()))\n"
-    )
-    env = {**os.environ, "CHOICEGRAPH_CACHE": str(tmp_path / "root")}
-    env.pop("NUMBA_CACHE_DIR", None)
-    out = subprocess.run([sys.executable, "-I", "-c", code], env=env, capture_output=True, text=True, check=True)
-    assert out.stdout.splitlines() == [
-        "before (0.0, True)",  # not there: it would compile, and nothing did
-        "warm True",
-        "after False",  # in the cache now
-        "once more False",  # other types than a run's: not there
-    ]
 
 
 class _Ahead:
@@ -419,6 +388,10 @@ def test_a_run_compiles_no_helper_after_compile_has_warmed_them(tmp_path):
     )
     first = subprocess.run([sys.executable, "-I", "-c", warm], env=env, capture_output=True, text=True, check=True)
     assert first.stdout.splitlines() == ["missing before 5 of 5", "compiled 5", "missing after 0"]
+    assert {p.name.split(".")[0] for p in (root / "numba").rglob("*.nbi")} == {
+        "gather",
+        "pick",
+    }  # all in the one folder
     run = (
         "import numpy as np\n"
         "from choicegraph import data, rng\nfrom choicegraph.kernels import gather, pick\n"

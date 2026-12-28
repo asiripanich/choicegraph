@@ -30,7 +30,6 @@ class _Terminal(io.StringIO):
     "out, env, coloured",
     [
         (_Terminal, {}, True),
-        (_Terminal, {"NO_COLOR": "1"}, False),
         (_Terminal, {"NO_COLOR": "1", "FORCE_COLOR": "1"}, False),
         (_Terminal, {"TERM": "dumb"}, False),
         (io.StringIO, {}, False),

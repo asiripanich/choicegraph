@@ -34,15 +34,11 @@ def test_raise_never_lowers_the_limit(low_soft_limit):
     assert limits.raise_open_file_limit() >= 4096
 
 
-def test_store_that_needs_more_than_the_hard_limit_stops_early(monkeypatch):
+def test_only_a_store_that_needs_more_than_the_hard_limit_stops_early(monkeypatch):
     monkeypatch.setattr(limits, "raise_open_file_limit", lambda: 1024)
     with pytest.raises(DataError, match="needs about 2000 open files.*ulimit -n"):
         limits.ensure_open_files(2000 - limits._MARGIN, "the skim store x")
-
-
-def test_store_within_the_limit_passes(monkeypatch):
-    monkeypatch.setattr(limits, "raise_open_file_limit", lambda: 4096)
-    limits.ensure_open_files(1000, "the skim store x")
+    limits.ensure_open_files(1024 - limits._MARGIN, "the skim store x")
 
 
 def test_a_platform_without_the_limit_runs_commands(monkeypatch, capsys):

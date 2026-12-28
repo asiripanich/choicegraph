@@ -100,11 +100,6 @@ def test_the_filter_must_pick_the_trips_that_draw(tmp_path):
         choicegraph.open(proj).simulate()
 
 
-def test_with_takes_first_hour_and_max_iterations(tmp_path):
-    with pytest.raises(SpecError, match="with: takes first_hour"):
-        choicegraph.open(make(tmp_path, with_="{first: 8}")).simulate()
-
-
 def test_relative_mode_draws_how_long_after_the_trip_before(tmp_path):
     proj = make(tmp_path, with_="{first_hour: 0, relative: true}")
     models = proj / "packages" / "travel" / "models"

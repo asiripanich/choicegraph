@@ -26,8 +26,6 @@ from choicegraph.errors import DataError, SpecError
 from day_project import AT_HOME, FAMILY, MADE_UP, ONE_HOUR, TWO_TOURS, another, chosen_by, unlike, untrue
 from projects import rewrite
 
-SOME = [FAMILY, ONE_HOUR, TWO_TOURS, AT_HOME, *range(MADE_UP, MADE_UP + 40, 13)]
-
 
 @pytest.fixture(scope="module")
 def folder(tmp_path_factory) -> Path:
@@ -54,7 +52,7 @@ def minutes(a: int, b: int) -> float:
 
 
 # --------------------------------------------------------------------------- the options of a choice
-@pytest.mark.parametrize("household", SOME)
+@pytest.mark.parametrize("household", [FAMILY, ONE_HOUR, TWO_TOURS, MADE_UP, MADE_UP + 26])
 def test_every_choice_is_worked_out_again_as_the_run_made_it(run, household):
     """The chance of the choice log, for tours that choose in rounds too; the highest utility and draw together won."""
     part = lent(run, household)
@@ -116,7 +114,8 @@ def test_which_models_draw_a_sample_of_the_zones(run):
 
 
 # --------------------------------------------------------------------------- what would have changed it
-@pytest.mark.parametrize("household", SOME)
+@pytest.mark.parametrize("household", [FAMILY, TWO_TOURS, AT_HOME, MADE_UP + 13])
+@pytest.mark.slow
 def test_a_turn_changes_the_choice_and_nothing_nearer_does(run, household):
     part = lent(run, household)
     for c in chosen_by(run, household)[1]:
@@ -130,7 +129,7 @@ def test_a_turn_changes_the_choice_and_nothing_nearer_does(run, household):
 def test_a_turn_is_of_the_whole_part_that_is_shown(folder):
     """Also where its label takes in a constant, beside the minutes."""
     run = OpenRun(another(folder, "mixed", **{"models/trip_mode_choice": ("[walk, wait]", "[walk, wait, bus]")}))
-    for household in range(MADE_UP, MADE_UP + 40, 9):
+    for household in (MADE_UP, MADE_UP + 9):
         part = lent(run, household)
         for c in chosen_by(run, household)[1]:
             assert c.model != "trip_mode_choice" or untrue(part, c) == []

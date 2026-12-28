@@ -38,15 +38,12 @@ def test_streamed_log_matches_the_log_in_memory(tmp_path):
     q = streamed.log.where(model="tour_mode")
     assert q.explain().text == held.log.where(model="tour_mode").explain().text
     assert streamed.log.view("tour_mode").equals(held.log.view("tour_mode"))
-
-
-def test_reads_open_only_their_partitions(tmp_path):
-    cg = city(tmp_path / "log")
+    # and reads open only their partitions
     others = [p for p in (tmp_path / "log").rglob("part.parquet") if p.parent.name != "model=tour_mode"]
     assert others
     for p in others:
         p.write_text("not Parquet")
-    assert cg.log.where(model="tour_mode").explain().count > 0
+    assert streamed.log.where(model="tour_mode").explain().count > 0
 
 
 class Catalog:
@@ -134,9 +131,3 @@ def test_streaming_writes_what_was_held(tmp_path):
     log._stream_to(tmp_path)
     assert log._parts == {} and log.count() == 3
     assert log.view("m")["m"].to_list() == ["a", "b", "a"]
-
-
-def test_count_without_reading_rows(tmp_path):
-    cg = city(tmp_path / "log")
-    assert cg.log.count() == cg.log.frame.height
-    assert cg.log.choices("tour_mode").height == cg.log.frame.filter(pl.col("model") == "tour_mode").height

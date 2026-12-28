@@ -5,8 +5,8 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.choices.chunks import chunked
 from choicegraph.core.steps.call import ModelCall
-from choicegraph.errors import DataError
 from choicegraph.testing import LOG_DIGITS
 from sequence_project import make_vehicles
 
@@ -22,8 +22,13 @@ def project(tmp_path, table):
 
 
 @pytest.fixture(params=[False, True], ids=["grid", "table"])
-def done(request, tmp_path):
+def both(request, tmp_path):
     return project(tmp_path, request.param)
+
+
+@pytest.fixture
+def done(tmp_path):
+    return project(tmp_path, True)
 
 
 def logged(cg):
@@ -34,8 +39,8 @@ def probabilities(m):
     return m.probabilities().rename({"alternative": "option"})
 
 
-def test_the_probability_of_each_logged_choice_is_the_one_the_run_logged(done):
-    got = logged(done).join(probabilities(done.model("vehicle_kind")), on=["key", "option"], suffix="_call")
+def test_the_probability_of_each_logged_choice_is_the_one_the_run_logged(both):
+    got = logged(both).join(probabilities(both.model("vehicle_kind")), on=["key", "option"], suffix="_call")
     assert got.height == 6
     assert got["prob"].max() < 1 - 1e-6  # no choice was certain, so the check means something
     assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=LOG_DIGITS)
@@ -76,27 +81,11 @@ def test_the_runs_history_stands_when_the_coefficients_change(done):
     assert done.view("vehicles").sort("vehicle_id")["kind"].is_not_null().all()
 
 
-def test_a_call_before_the_step_has_run_is_refused_with_what_to_do(tmp_path):
-    cg = choicegraph.open(make_vehicles(tmp_path / "again"))
-    cg.run_until("vehicle_kind")
-    with pytest.raises(DataError, match="Run it past the step, or open a finished run"):
-        cg.model("vehicle_kind").probabilities()
-    cg.finish()
-    assert cg.model("vehicle_kind").probabilities().height > 0
-
-
-def test_tiny_chunks_give_the_same_results(tmp_path, done):
-    from choicegraph.core.choices.chunks import chunked
-
+def test_tiny_chunks_give_the_same_results(done):
     first = probabilities(done.model("vehicle_kind")).sort("key", "option")
     with chunked(0.000001):
         second = probabilities(done.model("vehicle_kind")).sort("key", "option")
     assert second.equals(first)
-
-
-def test_shares_logsums_and_terms_work_on_vehicles(done):
-    m = done.model("vehicle_kind")
-    assert m.shares().height and m.logsums().height == 6 and m.terms([11]).height
 
 
 def test_a_vehicle_added_after_the_run_has_no_probabilities(done):  # the call answers for the choices the run made

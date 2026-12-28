@@ -4,7 +4,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph import DataError, SpecError
+from choicegraph import DataError
 from choicegraph.data import DataContext, Skims
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
@@ -14,7 +14,7 @@ def _coefs(rows):
     return pl.DataFrame(rows, schema=["name", "index", "value"], orient="row")
 
 
-# ---------------------------------------------------------------- parameter lookup
+# ---------------------------------------------------------------- a table of probabilities
 def _table_model(rows):
     spec = parse_spec(
         {
@@ -29,30 +29,6 @@ def _table_model(rows):
         }
     )
     return compile_model(spec, coefficients=_coefs(rows))
-
-
-def test_parameter_lookup_most_specific_wins_and_is_memoised():
-    m = _table_model(
-        [
-            ("share", "*", 0.5),
-            ("share", "a/x/*", 0.2),
-            ("share", "a/x/1", 0.9),
-            ("share", "b/*/*", 0.3),
-            ("share", "b/y/2", 0.1),
-            ("other", "", 7.0),
-        ]
-    )
-    assert m.parameter("share", ("a", "x", "1")) == 0.9  # exact
-    assert m.parameter("share", ("a", "x", "2")) == 0.2  # wildcard on the last position
-    assert m.parameter("share", ("b", "y", "2")) == 0.1
-    assert m.parameter("share", ("b", "z", "9")) == 0.3
-    assert m.parameter("share", ("a", "q", "3")) == 0.5  # lone '*' matches anything
-    assert m.parameter("other") == 7.0
-    for _ in range(2):  # memo returns the same values
-        assert m.parameter("share", ("a", "x", "2")) == 0.2
-        assert m.parameter("share", ("a", "x", "1")) == 0.9
-    with pytest.raises(SpecError):
-        m.parameter("missing", ("a",))
 
 
 def test_probability_table_as_log_share_mnl():

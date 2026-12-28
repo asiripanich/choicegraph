@@ -28,28 +28,28 @@ def worst(call, cg, model):
     return float((got["prob"] - got["prob_right"]).abs().max())
 
 
-@pytest.mark.parametrize("method", ["ctramp", "daysim"])
-def test_a_location_call_computes_with_the_prices_the_run_settled_on(tmp_path, method):
-    cg = choicegraph.open(make_location(tmp_path, SOLVE % method))
+@pytest.fixture(scope="module")
+def priced(tmp_path_factory):
+    """A run whose location model has shadow prices."""
+    cg = choicegraph.open(make_location(tmp_path_factory.mktemp("priced"), SOLVE % "ctramp"))
     cg.simulate()
-    assert worst(cg.model("workplace_location", sample="run"), cg, "workplace_location") < LOG_DIGITS
-    cg.save(tmp_path / "saved")
-    loaded = choicegraph.load(tmp_path / "saved")  # the prices come from the saved run
-    assert worst(loaded.model("workplace_location", sample="run"), cg, "workplace_location") < LOG_DIGITS
+    return cg
 
 
-def test_the_prices_can_be_left_out_or_given(tmp_path):
-    cg = choicegraph.open(make_location(tmp_path, SOLVE % "ctramp"))
-    cg.simulate()
-    priced = cg.model("workplace_location", sample="run")
-    bare = cg.model("workplace_location", sample="run", shadow=None)
-    assert not priced.shares().equals(bare.shares())
-    own = cg.results["workplace_location"].shadow
+def test_a_location_call_computes_with_the_prices_the_run_settled_on(tmp_path, priced):
+    assert worst(priced.model("workplace_location", sample="run"), priced, "workplace_location") < LOG_DIGITS
+    loaded = choicegraph.load(priced.save(tmp_path / "saved"))  # the prices come from the saved run
+    assert worst(loaded.model("workplace_location", sample="run"), priced, "workplace_location") < LOG_DIGITS
+
+
+def test_the_prices_can_be_left_out_or_given(priced):
+    with_prices = priced.model("workplace_location", sample="run")
+    bare = priced.model("workplace_location", sample="run", shadow=None)
+    assert not with_prices.shares().equals(bare.shares())
     zeros = ShadowPrices.zeros([1, 2, 3, 4, 5], segments=("1", "2"))
-    again = cg.model("workplace_location", sample="run", shadow=zeros)
+    again = priced.model("workplace_location", sample="run", shadow=zeros)
     assert np.allclose(again.shares()["share"], bare.shares()["share"], rtol=0, atol=1e-12)  # prices of zero are none
-    assert own.height == 10  # two segments, five zones
-    assert priced.logsums(shadow=False)["logsum"].to_list() != priced.logsums()["logsum"].to_list()
+    assert with_prices.logsums(shadow=False)["logsum"].to_list() != with_prices.logsums()["logsum"].to_list()
 
 
 def test_a_step_without_prices_computes_without_them(tmp_path):
@@ -100,13 +100,11 @@ def test_a_start_end_step_is_one_plain_choice(tmp_path):
     assert set(call.alternatives) == set(cg.log.models[name].labels)  # <start>_<end>
 
 
-def test_results_keep_no_rows_once_they_are_logged(tmp_path):
+def test_results_keep_no_rows_once_they_are_logged(priced):
     """project.results holds the small part of a step's result; the rows are in the log."""
-    cg = choicegraph.open(make_location(tmp_path, SOLVE % "ctramp"))
-    cg.simulate()
-    assert cg.results
-    for model, kept in cg.results.items():
-        assert kept.rows == cg.log.choices(model).height
+    assert priced.results
+    for model, kept in priced.results.items():
+        assert kept.rows == priced.log.choices(model).height
         for name in ("keys", "options", "prob", "logsum", "weight", "reasons"):
             assert not hasattr(kept, name)  # a wrong read fails loudly
-    assert cg.results["workplace_location"].shadow.height == 10
+    assert priced.results["workplace_location"].shadow.height == 10  # two segments, five zones

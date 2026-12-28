@@ -23,19 +23,17 @@ def ctx():
     return table_context()
 
 
-def tours(x, bad=None):
-    """tours with a column x that may be blank, and a household each."""
+def tours(x):
+    """tours with a column x that may be blank."""
     n = len(x)
     ids = np.arange(1, n + 1)
     flag = pl.Series([None if v is None else v > 1 for v in x], dtype=pl.Boolean)  # true, false or null
-    table = pl.DataFrame(
-        {"tour_id": ids, "x": pl.Series(x, dtype=pl.Float64), "ok": np.ones(n, dtype=bool), "flag": flag}
-    )
+    table = pl.DataFrame({"tour_id": ids, "x": pl.Series(x, dtype=pl.Float64), "flag": flag})
     return DataContext({"tours": table}, {"tours": "tour_id"}, {})
 
 
-def named(utilities, availability=None):
-    raw = {"model": "m", "unit": "tours", "alternatives": ["a", "b"], "utilities": utilities}
+def named(utilities, availability=None, **more):
+    raw = {"model": "m", "unit": "tours", "alternatives": ["a", "b"], "utilities": utilities, **more}
     if availability:
         raw["availability"] = availability
     return compile_model(parse_spec(raw), {"k": 1.0})
@@ -52,18 +50,11 @@ def test_a_term_that_reads_a_blank_column_stops_the_bind_and_names_it():
     assert e.value.rows["id"].to_list() == [2, 4, 5]
 
 
-def test_a_true_false_or_null_column_is_named_too():
-    data = tours([1.0, None, 2.0])
-    with pytest.raises(BlankUtilities) as e:
-        named(["p.k * chooser.flag"]).bind(data)
-    assert "k * chooser.flag (a) reads tours.flag, empty for 1" in str(e.value)
-
-
-@pytest.mark.parametrize("term", ["chooser.flag * chooser.tour_id", "-chooser.flag", "min(chooser.flag, 1)"])
-def test_a_blank_flag_in_arithmetic_is_named_too(term):
-    with pytest.raises(BlankUtilities) as e:
-        named([f"p.k * ({term})"]).bind(tours([1.0, None, 2.0]))
-    assert e.value.ids.tolist() == [2] and "reads tours.flag, empty for 1" in str(e.value)
+def test_a_blank_true_or_false_is_named_too_also_in_arithmetic():
+    for term in ("chooser.flag", "chooser.flag * chooser.tour_id", "-chooser.flag", "min(chooser.flag, 1)"):
+        with pytest.raises(BlankUtilities) as e:
+            named([f"p.k * ({term})"]).bind(tours([1.0, None, 2.0]))
+        assert e.value.ids.tolist() == [2] and "reads tours.flag, empty for 1" in str(e.value), term
 
 
 def test_a_comparison_with_a_blank_is_false_and_goes_on():
@@ -81,19 +72,9 @@ def test_a_comparison_with_a_blank_is_false_and_goes_on():
 
 
 def test_blank_in_an_unavailable_alternative_is_not_blank():
-    data = tours([1.0, None, 2.0])
     # b reads x, which is blank for tour 2, but b is not available there
-    spec = parse_spec(
-        {
-            "model": "m",
-            "unit": "tours",
-            "alternatives": ["a", "b"],
-            "attributes": {"a": {"is_a": 1}, "b": {"is_b": 1}},
-            "utilities": ["is_b * p.k * chooser.x"],
-            "availability": {"a": "chooser.ok", "b": "not isnull(chooser.x) and chooser.x >= 0"},
-        }
-    )
-    bound = compile_model(spec, {"k": 1.0}).bind(data)
+    rules = {"b": "not isnull(chooser.x) and chooser.x >= 0"}
+    bound = named(["p.k * own"], rules, attributes={"b": {"own": "chooser.x"}}).bind(tours([1.0, None, 2.0]))
     assert bound.avail[:, 1].tolist() == [True, False, True] and not np.isnan(bound.utilities()).any()
 
 

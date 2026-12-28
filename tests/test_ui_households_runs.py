@@ -58,29 +58,19 @@ def test_a_run_that_kept_no_tables_is_not_on_the_list(tmp_path):
         answer(its, "household", run="base", id=FAMILY)
 
 
-def fractional(root: Path) -> Path:
-    """A project with the one model of its trips' modes, which can run in fractions."""
-    file = "trip_mode_choice"
+def test_a_fractional_run_says_that_nobody_in_it_has_a_day_and_does_not_hide_the_one_before_it(tmp_path):
+    file = "trip_mode_choice"  # the one model here that can run in fractions
     models = {f"{file}.yaml": day_project.TRIP_MODE, f"{file}.csv": day_project.MODELS[f"{file}.csv"]}
-    return day_project.make(root, f"  - {file}\n", models)
-
-
-def test_a_fractional_run_says_that_nobody_in_it_has_a_day(tmp_path):
-    root = fractional(tmp_path / "project")
-    day_project.run(root, "shares", mode="fractional")
+    root = day_project.make(tmp_path / "project", f"  - {file}\n", models)
+    day_project.run(root)
+    edit_meta(day_project.run(root, "shares", mode="fractional"), ended=LATER)
     its, why = screen(root), "shares is a fractional run.* Run it without --mode fractional"
+    said = answer(its, "households")
+    assert said["run"] == "base" and said["of"] > 0
     assert re.match(why, answer(its, "households", run="shares")["refused"])
     for route in ("household", "choice", "map"):
         with pytest.raises(choicegraph.SpecError, match=why):
             answer(its, route, run="shares", id=7)
-
-
-def test_a_fractional_run_does_not_hide_the_one_before_it(tmp_path):
-    root = fractional(tmp_path / "project")
-    day_project.run(root)
-    edit_meta(day_project.run(root, "shares", mode="fractional"), ended=LATER)
-    said = answer(screen(root), "households")
-    assert said["run"] == "base" and said["of"] > 0
 
 
 def test_a_run_whose_settings_can_not_be_read_any_more_is_answered_beside_the_others(runs):
@@ -144,6 +134,7 @@ def test_a_run_that_is_replaced_while_it_is_open(runs):
     assert answer(its, "households", run="base")["run"] is None  # there is none left
 
 
+@pytest.mark.slow
 def test_many_questions_at_once_of_more_runs_than_stay_open(runs, monkeypatch):
     monkeypatch.setattr("choicegraph.ui.households.OPEN", 2)
     names = ["base", *(another(runs / "runs" / "base", f"copy_{k}").name for k in range(2))]
@@ -166,30 +157,19 @@ def test_a_model_of_a_kind_that_can_not_be_worked_out_again(tmp_path):
     assert said["options"] is said["every"] is said["turns"] is None and said["notes"] == []
 
 
-def test_a_run_whose_skims_are_gone(runs):
-    shutil.rmtree(runs / "inputs" / "skims")
-    its = screen(runs)
+def test_a_run_whose_skims_are_gone_and_back(runs):
+    here, away, its = runs / "inputs" / "skims", runs / "inputs" / "away", screen(runs)
+    here.rename(away)
     said = answer(its, "household", run="base", id=FAMILY)
     assert said["timed"] and {trip["minutes"] for trip in said["trips"]} == {None}
-    assert len(said["notes"]) == 1 and "skims that this run read are not there" in said["notes"][0]
+    [note] = said["notes"]
+    assert "skims that this run read are not there" in note
+    assert "inputs/skims" in note and str(runs) not in note  # named from the project's folder
     for c in ("trip_mode_choice:7101", "workplace_location:71"):
         choice = answer(its, "choice", run="base", id=FAMILY, choice=c)
         assert "skims that this run read are not there" in choice["why"] and choice["options"] is None
+        assert "inputs/skims" in choice["why"] and str(runs) not in choice["why"]
         assert (choice["neighbours"] is not None) == (choice["kind"] == "where")  # the log is still there
-
-
-def test_what_is_said_of_skims_names_them_from_the_projects_folder(runs):
-    shutil.rmtree(runs / "inputs" / "skims")
-    its = screen(runs)
-    said = answer(its, "household", run="base", id=FAMILY)["notes"][0]
-    why = answer(its, "choice", run="base", id=FAMILY, choice="trip_mode_choice:7101")["why"]
-    assert "inputs/skims" in said and "inputs/skims" in why and str(runs) not in said + why
-
-
-def test_skims_that_are_back_are_read_again(runs):
-    here, away, its = runs / "inputs" / "skims", runs / "inputs" / "away", screen(runs)
-    here.rename(away)
-    assert answer(its, "household", run="base", id=FAMILY)["notes"] != []
     away.rename(here)
     said = answer(its, "household", run="base", id=FAMILY)
     assert said["notes"] == [] and said["trips"][0]["minutes"] is not None

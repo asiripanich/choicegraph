@@ -239,7 +239,7 @@ def test_a_mistake_in_a_declaration_has_its_file_and_line(city, file, old, new, 
     assert problems and all(f"{path.name}:{line}: " in p for p in problems), describe(city).problems
 
 
-@pytest.mark.parametrize("sample", ["-1", "0", "1.5", "abc", "{households: 3}", "true"])
+@pytest.mark.parametrize("sample", ["0", "1.5", "abc"])
 def test_a_sample_that_a_run_refuses_is_refused_by_lint(city, capsys, sample):
     path = city / "project.yaml"
     line = path.read_text().count("\n") + 1

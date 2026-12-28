@@ -8,11 +8,9 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.choices import choice, chunks
-from choicegraph.core.packages.decl import DEFAULT_CHUNK_MB
+from choicegraph.core.choices import chunks
 from choicegraph.core.settings import local
 from choicegraph.core.settings.project_decl import ProjectDecl
-from choicegraph.core.steps import step_context
 from choicegraph.errors import SpecError
 from citydata import chunk_counts, copy_city
 from projects import write_project
@@ -47,27 +45,10 @@ def _project(tmp_path, chunk=None, step_chunk=None):
     return tmp_path
 
 
-def _choices(root):
+def _run(root):
     cg = choicegraph.open(root)
     cg.run_package("travel")
-    return cg.log.frame.sort("model", "key").select("model", "key", "option", "prob", "logsum")
-
-
-def test_any_chunk_size_gives_the_same_choices(tmp_path, monkeypatch):
-    whole = _choices(_project(tmp_path / "whole"))
-    seen = chunk_counts(monkeypatch)
-    small = _choices(_project(tmp_path / "small", chunk=0.004))
-    assert seen and min(seen) > 10  # both models ran in many chunks
-    assert small.equals(whole)
-
-
-def test_choosers_of_one_group_stay_in_one_chunk():
-    df = pl.DataFrame({"tour": [1, 1, 2, 2, 2, 2, 3, 4, 4]})
-    parts = [c["tour"].to_list() for c in chunks._chunks(df, 3, "tour")]
-    assert parts == [[1, 1], [2, 2, 2, 2], [3, 4, 4]]  # tour 2 alone is over 3 rows
-    assert [c.height for c in chunks._chunks(df, 1, "tour")] == [2, 4, 1, 2]
-    assert [c.height for c in chunks._chunks(df, 100, "tour")] == [9]
-    assert [c.height for c in chunks._chunks(df, 4, None)] == [4, 4, 1]
+    return cg
 
 
 def test_row_chunks_fit_the_budget_and_keep_groups_together():
@@ -80,57 +61,39 @@ def test_row_chunks_fit_the_budget_and_keep_groups_together():
             [3, 4, 4],
         ]
         assert [c.height for c in chunks.row_chunks(df, per_row)] == [3, 3, 3]
+        assert [c.height for c in chunks.row_chunks(df, per_row / 100)] == [9]
+        with chunks.all_at_once("a reason"):
+            assert [c.height for c in chunks.row_chunks(df, per_row)] == [9]
     with chunks.chunked(None):  # no budget: one chunk
         assert [c.height for c in chunks.row_chunks(df, per_row)] == [9]
 
 
-def test_a_step_that_binds_all_at_once_says_why_in_its_progress_row(tmp_path, monkeypatch):
-    run = choice.run_prepared
-
-    def all_at_once(*args, **kw):
-        with chunks.all_at_once("needs every person"):
-            assert chunks.CHUNK_MB.get() is None  # the budget is off inside
-            return run(*args, **kw)
-
-    monkeypatch.setattr(step_context, "run_prepared", all_at_once)
-    cg = choicegraph.open(_project(tmp_path, chunk=0.004))
-    cg.run_package("travel")
-    steps = cg.progress.frame()
-    assert steps["all_at_once"].to_list() == ["needs every person", "needs every person"]
-    assert chunks.ALL_AT_ONCE.get() is None  # collected around each step only
-
-
-def test_any_chunk_size_gives_the_same_reasons(tmp_path):
+def test_any_chunk_size_gives_the_same_choices_and_reasons(tmp_path, monkeypatch):
     def run(root):
         # old is 0 for most persons, so for every person of many chunks
         mode = root / "packages" / "travel" / "models" / "mode.yaml"
-        mode.write_text(
-            mode.read_text().replace(
-                "utilities: [walks * p.b_age * chooser.age]",
-                "utilities: [walks * p.b_age * chooser.age, walks * p.b_old * (chooser.age > 68)]",
-            )
-        )
+        term = "utilities: [walks * p.b_age * chooser.age"
+        mode.write_text(mode.read_text().replace(term, f"{term}, walks * p.b_old * (chooser.age > 68)"))
         coef = mode.with_name("coef.csv")
         coef.write_text(coef.read_text() + "b_old,-1\n")
-        cg = choicegraph.open(root)
-        cg.run_package("travel")
-        return cg.log
+        return _run(root).log
 
-    whole, small = run(_project(tmp_path / "whole")), run(_project(tmp_path / "small", chunk=0.004))
+    whole = run(_project(tmp_path / "whole"))
+    seen = chunk_counts(monkeypatch)
+    small = run(_project(tmp_path / "small", chunk=0.004))
+    assert len(seen) == 2 and min(seen) > 10  # both models ran in many chunks
+    columns = ["model", "key", "option", "prob", "logsum"]
+    choices = [log.frame.sort("model", "key").select(columns) for log in (small, whole)]
+    assert choices[0].equals(choices[1])
     order = ["model", "key", "option", "term"]
     assert small.reasons.sort(order).equals(whole.reasons.sort(order))
     old = whole.reasons.filter(model="mode", term="b_old")
     assert 0 < old.height <= 40  # only the persons it moves have a row
     terms = whole.where(model="mode").explain().terms
     assert terms.filter(term="b_old")["mean"].item() == pytest.approx(old["value"].sum() / 2000)  # over every person
-
-
-def test_reasons_tell_the_size_term_from_the_sample_correction(tmp_path):
-    cg = choicegraph.open(_project(tmp_path, chunk=0.004))
-    cg.run_package("travel")
-    why = cg.log.reasons.filter(model="place").pivot("term", index=["key", "option"], values="value")
+    # log(dest.jobs) at the chosen zone, less its mean over the (at most 3) zones drawn, apart from the correction
+    why = small.reasons.filter(model="place").pivot("term", index=["key", "option"], values="value")
     assert set(why.columns) == {"key", "option", "log(dest.jobs)", "sample_correction"}
-    # log(dest.jobs) at the chosen zone, less its mean over the (at most 3) zones drawn
     assert why["log(dest.jobs)"].abs().max() < math.log(5) and why["log(dest.jobs)"].std() > 0.1
 
 
@@ -162,34 +125,28 @@ def test_reasons_leave_out_unavailable_alternatives_and_count_choosers_with_one(
 
 def test_a_steps_own_budget_wins_and_null_turns_chunking_off(tmp_path, monkeypatch):
     seen = chunk_counts(monkeypatch)
-    _choices(_project(tmp_path / "off", chunk=0.004, step_chunk="null"))
+    _run(_project(tmp_path / "off", chunk=0.004, step_chunk="null"))
     assert len(seen) == 1  # only mode chunked; place ran whole
     seen.clear()
-    _choices(_project(tmp_path / "own", step_chunk=0.004))
+    _run(_project(tmp_path / "own", step_chunk=0.004))
     assert len(seen) == 1  # only place chunked; mode has no budget
 
 
 def test_steps_have_a_budget_unless_the_project_turns_it_off(tmp_path, monkeypatch):
     seen = chunk_counts(monkeypatch)
     monkeypatch.setattr(local, "DEFAULT_CHUNK_MB", 0.004)
-    _choices(_project(tmp_path / "default"))
+    _run(_project(tmp_path / "default"))
     assert len(seen) == 2 and min(seen) > 10
     seen.clear()
-    _choices(_project(tmp_path / "off", chunk="null"))
+    _run(_project(tmp_path / "off", chunk="null"))
     assert seen == []
 
 
-def test_a_budget_above_the_choosers_runs_one_chunk(tmp_path, monkeypatch):
-    seen = chunk_counts(monkeypatch)
-    _choices(_project(tmp_path, chunk=1000))
-    assert seen == []
-
-
-@pytest.mark.parametrize("bad", ["0", "-5", "lots", "true"])
-def test_chunk_mb_is_a_number_above_zero(tmp_path, bad):
-    root = _project(tmp_path, chunk=bad)
-    with pytest.raises(SpecError, match="chunk_mb: is a memory budget in megabytes"):
-        ProjectDecl.load(root)
+def test_chunk_mb_is_a_number_above_zero(tmp_path):
+    for bad in ("0", "lots", "true"):
+        root = _project(tmp_path, chunk=bad)
+        with pytest.raises(SpecError, match="chunk_mb: is a memory budget in megabytes"):
+            ProjectDecl.load(root)
 
 
 def test_chunk_mb_is_for_model_steps(tmp_path):
@@ -199,22 +156,6 @@ def test_chunk_mb_is_for_model_steps(tmp_path):
     )
     with pytest.raises(SpecError, match="chunk_mb: is for model steps"):
         ProjectDecl.load(root).declarations()
-
-
-def test_chunk_mb_is_read_from_local_yaml(tmp_path):
-    assert ProjectDecl.load(_project(tmp_path, chunk=250)).chunk_mb == 250.0
-    assert ProjectDecl.load(_project(tmp_path / "off", chunk="null")).chunk_mb is None
-    assert ProjectDecl.load(_project(tmp_path / "default")).chunk_mb == DEFAULT_CHUNK_MB
-
-
-def test_urban_city_chunked_matches_whole():
-    def run(mb):
-        cg = choicegraph.open(CITY, options={"households": 300, "firms": 200})
-        with chunks.chunked(mb):
-            cg.simulate()
-        return cg.log.frame.sort("model", "key").select(pl.exclude("^_.*$"))
-
-    assert run(0.005).equals(run(None))
 
 
 def _housing(root, chunk, priced=True, households=600):

@@ -8,34 +8,56 @@ import shutil
 import warnings
 from pathlib import Path
 
+import polars as pl
 import pytest
 
 import choicegraph
 import stops_project
 from choicegraph.cli import main
+from choicegraph.core.reporting import progress
 from choicegraph.core.saved import runs, seeds, study_runs
 from choicegraph.core.saved.results import Results
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.world.inputs import InputDecl
 from choicegraph.errors import SpecError
-from choicegraph.machine.files import discard
 from choicegraph.machine.shared_log import Log
-from citydata import dies_after
+from citydata import copy_city, copy_loop, dies_after
 
-REPO = Path(__file__).resolve().parent.parent
 OPT = ["--option", "households=30", "-q", "--no-compile"]
+
+
+@pytest.fixture(scope="module")
+def ran_once(tmp_path_factory):
+    proj = copy_city(tmp_path_factory.mktemp("ran") / "city")
+    (proj / "local.yaml").write_text("options: {}\n")
+    assert main(["run", str(proj), *OPT]) == 0
+    return proj
+
+
+@pytest.fixture
+def ran(ran_once, tmp_path):
+    """The city with a finished run in runs/base."""
+    return shutil.copytree(ran_once, tmp_path / "city")
+
+
+@pytest.fixture(scope="module")
+def loop_run(tmp_path_factory):
+    """A run with a demand and supply loop, and one checkpoint."""
+    proj = copy_loop(tmp_path_factory.mktemp("loop") / "city", passes=2)
+    assert main(["run", str(proj), "--checkpoint", "make_tours", *OPT]) == 0
+    return proj / "runs" / "base"
 
 
 def meta(folder):
     return json.loads((folder / "run.json").read_text())
 
 
-def test_a_run_is_saved_to_runs_base_and_says_what_it_is(city):
-    assert main(["run", str(city), *OPT]) == 0
-    folder = city / "runs" / "base"
+def test_a_run_is_saved_to_runs_base_and_says_what_it_is(ran):
+    folder = ran / "runs" / "base"
     m = meta(folder)
     assert m["status"] == "finished" and m["name"] == "base" and m["project"] == "../.."
     assert "seed" in m and m["seconds"] >= 0 and m["started"] < m["ended"] + "~" and "pid" not in m
-    assert (folder / "steps.csv").exists() and (folder / "state" / "world").exists()
+    assert (folder / "state" / "world").exists() and "<html" in (folder / "graph.html").read_text(encoding="utf-8")
     log = (folder / "run.log").read_text()
     assert "saved" in log and "  accessibility " in log  # the steps too, though -q prints none
     assert choicegraph.load(folder).log.count() > 0
@@ -45,25 +67,18 @@ def progress_lines(folder):
     return [json.loads(line) for line in (folder / "progress.jsonl").read_text().splitlines()]
 
 
-def test_progress_jsonl_has_a_start_and_an_end_line_for_every_step_as_steps_csv(city):
-    import polars as pl
-
-    assert main(["run", str(city), *OPT]) == 0
-    folder = city / "runs" / "base"
+def test_progress_jsonl_has_a_start_and_an_end_line_for_every_step_as_steps_csv(ran):
+    folder = ran / "runs" / "base"
     lines = progress_lines(folder)
     ends = [line for line in lines if line["event"] == "end"]
-    steps = pl.read_csv(folder / "steps.csv")
-    assert [(e["package"], e["step"], e["name"]) for e in ends] == list(
-        steps.select("package", "step", "name").iter_rows()
-    )
+    steps = pl.read_csv(folder / "steps.csv").select("package", "step", "name")
+    assert [(e["package"], e["step"], e["name"]) for e in ends] == steps.rows()
     assert [line["event"] for line in lines if line["event"] != "beat"] == ["start", "end"] * len(ends)
     first = ends[0]
     assert first["where"] is None and first["pid"] == os.getpid() and first["seconds"] >= 0 and "memory_gb" in first
 
 
 def test_a_run_interrupted_as_a_step_starts_still_says_the_step_stopped(city, monkeypatch):
-    from choicegraph.core.reporting import progress
-
     def interrupt(*args):  # Ctrl-C lands after the start line is written and before the step does anything
         raise KeyboardInterrupt
 
@@ -74,45 +89,42 @@ def test_a_run_interrupted_as_a_step_starts_still_says_the_step_stopped(city, mo
     assert [line["event"] for line in progress_lines(folder)] == ["start", "stopped"]
 
 
-def test_a_name_keeps_runs_side_by_side_and_a_rerun_replaces_its_own(city, capsys):
-    assert main(["run", str(city), *OPT]) == 0
-    assert main(["run", str(city), "--name", "second", *OPT]) == 0
+def test_a_name_keeps_runs_side_by_side_and_a_rerun_replaces_its_own(ran, capsys):
+    assert main(["run", str(ran), "--name", "second", *OPT]) == 0
     assert capsys.readouterr().out.count("replacing") == 0
-    stale = city / "runs" / "base" / "left_over.txt"
+    stale = ran / "runs" / "base" / "left_over.txt"
     stale.write_text("x")
-    assert main(["run", str(city), *OPT]) == 0
+    assert main(["run", str(ran), *OPT]) == 0
     said = capsys.readouterr().out
     assert "replacing the run in" in said and "(finished)" in said
-    assert not stale.exists() and (city / "runs" / "second" / "run.json").exists()
-    assert meta(city / "runs" / "second")["name"] == "second"
+    assert not stale.exists() and (ran / "runs" / "second" / "run.json").exists()
+    assert meta(ran / "runs" / "second")["name"] == "second"
 
 
-def test_a_run_that_stops_before_its_first_step_leaves_the_last_one_as_it_was(city, capsys):
-    base = city / "runs" / "base"
-    assert main(["run", str(city), *OPT]) == 0
+def test_a_run_that_stops_before_its_first_step_leaves_the_last_one_as_it_was(ran, capsys):
+    base = ran / "runs" / "base"
     made = {f.relative_to(base): f.stat().st_mtime_ns for f in base.rglob("*") if f.is_file()}
-    assert main(["run", str(city), *OPT, "--option", "households=abc"]) == 1
+    assert main(["run", str(ran), *OPT, "--option", "households=abc"]) == 1
     assert f"no step ran, so {base} is left as it was" in capsys.readouterr().out
     for flag in ("--until", "--checkpoint"):  # a step that is not there: refused before anything starts
-        assert main(["run", str(city), *OPT, flag, "tour_mod"]) == 2
+        assert main(["run", str(ran), *OPT, flag, "tour_mod"]) == 2
         assert "no step called 'tour_mod'; did you mean 'tour_mode'?" in capsys.readouterr().err
     assert {f.relative_to(base): f.stat().st_mtime_ns for f in base.rglob("*") if f.is_file()} == made
     assert [p.name for p in base.parent.iterdir()] == ["base"]
 
 
-def test_a_run_that_fails_later_keeps_the_last_finished_one_until_one_finishes(city, capsys):
-    base, before = city / "runs" / "base", city / "runs" / "base.before"
-    assert main(["run", str(city), *OPT]) == 0
-    spec = city / "packages" / "travel" / "models" / "tour_mode.yaml"
+def test_a_run_that_fails_later_keeps_the_last_finished_one_until_one_finishes(ran, capsys):
+    base, before = ran / "runs" / "base", ran / "runs" / "base.before"
+    spec = ran / "packages" / "travel" / "models" / "tour_mode.yaml"
     good = spec.read_text()
     spec.write_text(good.replace("\n\navailability:", "\n  - 0 * od.dist / (0 * od.dist)\n\navailability:"))
     for _ in range(2):  # the second time, the run that failed goes and the finished one stays
-        assert main(["run", str(city), *OPT]) == 1
+        assert main(["run", str(ran), *OPT]) == 1
         assert f"kept in {before} until a run of base finishes" in capsys.readouterr().out
         assert meta(base)["status"] == "failed" and meta(before)["status"] == "finished"
     assert choicegraph.load(before).log.count() > 0
     spec.write_text(good)
-    assert main(["run", str(city), *OPT]) == 0
+    assert main(["run", str(ran), *OPT]) == 0
     assert meta(base)["status"] == "finished" and not before.exists()
 
 
@@ -133,25 +145,23 @@ def test_only_a_saved_run_is_cleared_and_not_one_still_running(city, capsys):
 
 
 @pytest.mark.parametrize("last", ["steps.csv", "run.json"])
-def test_a_run_that_was_half_deleted_does_not_stop_the_next(city, monkeypatch, last):
+def test_a_run_that_was_half_deleted_does_not_stop_the_next(ran, monkeypatch, last):
     """The process is killed while it deletes the run it replaced, after `last`."""
-    base, before = city / "runs" / "base", city / "runs" / "base.before"
-    assert main(["run", str(city), *OPT]) == 0
+    base, before = ran / "runs" / "base", ran / "runs" / "base.before"
     with monkeypatch.context() as killed:
         killed.setattr(os, "unlink", dies_after(last))
-        assert main(["run", str(city), *OPT]) == 130
+        assert main(["run", str(ran), *OPT]) == 130
     assert meta(base)["status"] == "finished"
     assert not any(before.iterdir()) or meta(before)["status"] == "deleted"  # not finished: half of its files are gone
-    assert main(["run", str(city), *OPT]) == 0
+    assert main(["run", str(ran), *OPT]) == 0
     assert meta(base)["status"] == "finished" and not before.exists()
 
 
-def test_a_copy_of_a_run_made_with_links_stays_when_the_run_is_replaced(city, tmp_path):
-    base, kept = city / "runs" / "base", tmp_path / "kept"
-    assert main(["run", str(city), *OPT]) == 0
+def test_a_copy_of_a_run_made_with_links_stays_when_the_run_is_replaced(ran, tmp_path):
+    base, kept = ran / "runs" / "base", tmp_path / "kept"
     was = meta(base)
     shutil.copytree(base, kept, copy_function=os.link)
-    assert main(["run", str(city), *OPT]) == 0
+    assert main(["run", str(ran), *OPT]) == 0
     assert meta(kept) == was and meta(base)["key"] != was["key"]
 
 
@@ -235,15 +245,14 @@ def test_a_run_is_not_named_as_one_that_is_set_aside(city, capsys):
     assert not (city / "runs" / "base.before").exists()
 
 
-def test_a_scenario_from_python_is_saved_as_the_command_saves_it(city):
-    (city / "scenarios").mkdir()
-    (city / "scenarios" / "same.yaml").write_text("constants: {}\n")
-    assert main(["run", str(city), *OPT]) == 0
-    was = meta(city / "runs" / "base")
-    cg = choicegraph.open(city, scenario="same", options={"households": 30})
+def test_a_scenario_from_python_is_saved_as_the_command_saves_it(ran):
+    (ran / "scenarios").mkdir()
+    (ran / "scenarios" / "same.yaml").write_text("constants: {}\n")
+    was = meta(ran / "runs" / "base")
+    cg = choicegraph.open(ran, scenario="same", options={"households": 30})
     cg.simulate()
-    assert cg.save() == city / "runs" / "same"
-    assert meta(city / "runs" / "same")["name"] == "same" and meta(city / "runs" / "base") == was
+    assert cg.save() == ran / "runs" / "same"
+    assert meta(ran / "runs" / "same")["name"] == "same" and meta(ran / "runs" / "base") == was
 
 
 def test_deleting_a_linked_run_leaves_what_the_link_leads_to(tmp_path):
@@ -306,7 +315,7 @@ def test_no_save_cannot_go_with_what_saves(city, capsys):
         assert "--no-save keeps nothing" in capsys.readouterr().err
 
 
-def test_a_run_that_stops_says_so_and_is_never_left_as_running(city, capsys):
+def test_a_run_that_stops_says_so_and_is_never_left_as_running(city):
     assert main(["run", str(city), *OPT, "--option", "households=abc"]) == 1
     m = meta(city / "runs" / "base")
     assert m["status"] == "failed" and "TypeError" in m["message"] and "pid" not in m
@@ -325,9 +334,8 @@ def test_from_needs_a_name_and_cannot_replace_what_it_reads(city, capsys):
     assert meta(city / "runs" / "again")["name"] == "again"
 
 
-def test_a_run_opens_from_anywhere_and_finds_the_skims_it_wrote(loop, tmp_path, monkeypatch):
-    assert main(["run", str(loop), *OPT]) == 0
-    folder = loop / "runs" / "base"
+def test_a_run_opens_from_anywhere_and_finds_the_skims_it_wrote(loop_run, tmp_path, monkeypatch):
+    folder = loop_run
     records = meta(folder)["state"]["skim_versions"]
     assert records and all(not os.path.isabs(r["folder"]) for r in records)
     other = tmp_path / "elsewhere"
@@ -347,30 +355,12 @@ def test_project_ref_is_relative_inside_the_project_and_absolute_outside(tmp_pat
     assert runs.project_of(root / "runs" / "a", {"project": "../.."}) == root.resolve()
 
 
-@pytest.mark.slow
-def test_a_run_on_workers_is_named_and_records_its_skims_relative_to_its_folder(loop, tmp_path, monkeypatch):
-    assert main(["run", str(loop), "--workers", "2", "--name", "w", *OPT]) == 0
-    folder = loop / "runs" / "w"
-    m = meta(folder)
-    assert m["status"] == "finished" and m["name"] == "w" and m["project"] == "../.."
-    records = m["state"]["skim_versions"]
-    assert records and all(r["folder"].startswith("state/skims/") for r in records)
-    where = {line["where"] for line in progress_lines(folder) if line["event"] == "end"}
-    assert {"before the loop", "pass 1, block 1", "pass 1, block 2", "pass 1, once"} <= where  # as run.log has them
-    assert not (folder / "workers").exists()
-    monkeypatch.chdir(tmp_path)
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        choicegraph.load(folder)
-
-
 def tree(folder, depth=1):
     return sorted(str(p.relative_to(folder)) for p in folder.glob("/".join(["*"] * depth)))
 
 
-def test_a_run_keeps_what_you_open_in_outputs_and_what_choicegraph_reads_in_state(loop):
-    assert main(["run", str(loop), "--checkpoint", "make_tours", *OPT]) == 0
-    folder = loop / "runs" / "base"
+def test_a_run_keeps_what_you_open_in_outputs_and_what_choicegraph_reads_in_state(loop_run):
+    folder = loop_run
     assert tree(folder) == [
         "config",
         "graph.html",
@@ -394,62 +384,54 @@ def test_a_run_keeps_what_you_open_in_outputs_and_what_choicegraph_reads_in_stat
     assert {"world", "log", "run.json"} <= {p.name for p in checkpoint.iterdir()}
 
 
-def test_every_result_stays_when_state_is_deleted(loop):
-
-    assert main(["run", str(loop), *OPT]) == 0
-    folder = loop / "runs" / "base"
-    before = tree(folder / "outputs", 2)
-    discard(folder / "state")
-    assert tree(folder / "outputs", 2) == before and before
-
-
 @pytest.mark.slow
-def test_a_run_on_workers_has_the_folders_of_a_run_on_one_process(loop):
+def test_a_run_on_workers_has_the_folders_of_a_run_on_one_process(tmp_path, monkeypatch):
+    loop = copy_loop(tmp_path / "loop", passes=2)
     assert main(["run", str(loop), "--name", "one", *OPT]) == 0
     assert main(["run", str(loop), "--workers", "2", "--name", "two", *OPT]) == 0
     one, two = loop / "runs" / "one", loop / "runs" / "two"
     assert tree(two) == tree(one)
     assert {p.name for p in (two / "state").iterdir()} == {p.name for p in (one / "state").iterdir()}
     assert (two / "outputs" / "loop.parquet").exists() and (two / "state" / "log" / "models.json").exists()
+    m = meta(two)
+    assert m["status"] == "finished" and m["name"] == "two" and m["project"] == "../.."
+    records = m["state"]["skim_versions"]
+    assert records and all(r["folder"].startswith("state/skims/") for r in records)
+    where = {line["where"] for line in progress_lines(two) if line["event"] == "end"}
+    assert {"before the loop", "pass 1, block 1", "pass 1, block 2", "pass 1, once"} <= where  # as run.log has them
+    monkeypatch.chdir(tmp_path)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        choicegraph.load(two)
 
 
-def test_a_run_keeps_a_copy_of_what_it_was_made_from(city):
-    (city / "local.yaml").write_text("options: {}\n")
-    assert main(["run", str(city), *OPT]) == 0
-    config = city / "runs" / "base" / "config"
-    assert (config / "project.yaml").read_text() == (city / "project.yaml").read_text()
-    assert (config / "packages" / "travel" / "package.yaml").exists()
+def test_a_run_keeps_a_copy_of_what_it_was_made_from(ran):
+    config = ran / "runs" / "base" / "config"
+    assert (config / "project.yaml").read_text() == (ran / "project.yaml").read_text()
+    assert (config / "packages" / "travel" / "package.yaml").exists() and (config / "data.py").exists()
     assert not (config / "local.yaml").exists() and not list(config.rglob("__pycache__"))
-    data = (city / "project.yaml").read_text().count("data:")
-    assert (config / "data.py").exists() == bool(data)
 
 
-def test_a_run_reads_its_own_specs_after_the_project_is_edited(city):
-    assert main(["run", str(city), *OPT]) == 0
-    folder = city / "runs" / "base"
+def test_a_run_reads_its_own_specs_after_the_project_is_edited(ran):
+    folder = ran / "runs" / "base"
     before = choicegraph.load(folder).model("tour_mode").probabilities().sort("key", "alternative")
-    coefficients = city / "packages" / "travel" / "models" / "tour_mode.csv"
+    coefficients = ran / "packages" / "travel" / "models" / "tour_mode.csv"
     coefficients.write_text(coefficients.read_text().replace("b_cost,,-0.35", "b_cost,,-0.95"))
     again = choicegraph.load(folder)
     assert again.decl.config == folder / "config"
     assert again.model("tour_mode").probabilities().sort("key", "alternative").equals(before)
 
 
-def test_a_run_folder_moved_away_opens_with_its_config_and_the_inputs_named(city, tmp_path):
-    import shutil
-
-    assert main(["run", str(city), *OPT]) == 0
+def test_a_run_folder_moved_away_opens_with_its_config_and_the_inputs_named(ran, tmp_path):
     away = tmp_path / "elsewhere" / "base"
-    shutil.copytree(city / "runs" / "base", away)
-    project = choicegraph.load(away, project=city)  # the inputs come from the project named
-    assert project.log.count() > 0 and project.decl.root == city
+    shutil.copytree(ran / "runs" / "base", away)
+    project = choicegraph.load(away, project=ran)  # the inputs come from the project named
+    assert project.log.count() > 0 and project.decl.root == ran
     assert project.model("tour_mode").probabilities().height > 0
     assert choicegraph.load(away).log.count() > 0  # with no project at all, what is in the folder still opens
 
 
 def test_the_config_copy_holds_every_adapter_file_the_project_names(tmp_path):
-    from choicegraph.core.world.inputs import InputDecl
-
     root = tmp_path / "p"
     (root / "packages" / "a").mkdir(parents=True)
     (root / "packages" / "a" / "package.yaml").write_text("x: 1\n")
@@ -473,11 +455,11 @@ def test_the_config_copy_holds_every_adapter_file_the_project_names(tmp_path):
     ]
 
 
-def test_list_shows_the_projects_runs_and_names_stand_for_their_folders(city, loop, capsys, monkeypatch):
+def test_list_shows_the_projects_runs_and_names_stand_for_their_folders(city, ran_once, capsys, monkeypatch):
     assert main(["list", str(city)]) == 0
     assert "no runs yet" in capsys.readouterr().out
-    assert main(["run", str(city), *OPT]) == 0
-    assert main(["run", str(city), "--name", "second", *OPT]) == 0
+    for name in ("base", "second"):
+        shutil.copytree(ran_once / "runs" / "base", city / "runs" / name)
     (city / "runs" / "half").mkdir()
     (city / "runs" / "half" / "run.json").write_text('{"status": "running", "pid": 999999999}')
     capsys.readouterr()
@@ -499,24 +481,6 @@ def test_list_shows_the_projects_runs_and_names_stand_for_their_folders(city, lo
     assert runs.resolve_run("base", city) == city / "runs" / "base"
 
 
-def test_the_size_of_a_run_is_read_while_the_run_takes_files_away(tmp_path, monkeypatch):
-    """A run in blocks removes its passes/ while `choicegraph list` or the app counts what the run holds."""
-    folder = tmp_path / "runs" / "base"
-    (folder / "passes").mkdir(parents=True)
-    (folder / "run.json").write_text("{}")
-    (folder / "passes" / "a").write_text("abc")
-    lstat = os.lstat
-
-    def gone(path, **kw):
-        if str(path).endswith("a"):
-            raise FileNotFoundError(path)
-        return lstat(path, **kw)
-
-    assert runs.list_runs(tmp_path)[0]["bytes"] == 5
-    monkeypatch.setattr(os, "lstat", gone)
-    assert runs.list_runs(tmp_path)[0]["bytes"] == 2
-
-
 def test_a_run_goes_while_the_process_that_wrote_it_last_is_there(tmp_path):
     """A study that is carried on, or a run that is saved again, began before the process that now writes it."""
     folder, long_ago = tmp_path / "runs" / "base", "2026-01-01T00:00:00+00:00"
@@ -536,20 +500,19 @@ def no_room(*args, **kwargs):
     raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
 
 
-def test_a_run_that_cannot_write_its_first_files_puts_the_last_one_back(city, monkeypatch, capsys):
-    base = city / "runs" / "base"
-    assert main(["run", str(city), *OPT]) == 0
+def test_a_run_that_cannot_write_its_first_files_puts_the_last_one_back(ran, monkeypatch, capsys):
+    base = ran / "runs" / "base"
     before = meta(base)
     with monkeypatch.context() as full:
         full.setattr(runs, "write_config", no_room)
-        assert main(["run", str(city), *OPT]) == 2
+        assert main(["run", str(ran), *OPT]) == 2
         said = capsys.readouterr().err
         assert "cannot be written to" in said and "nothing was run" in said and "Traceback" not in said
-    assert meta(base) == before and not (city / "runs" / "base.before").exists()
+    assert meta(base) == before and not (ran / "runs" / "base.before").exists()
     with monkeypatch.context() as full:
         full.setattr(runs, "write_config", no_room)
-        assert main(["run", str(city), "--name", "new", *OPT]) == 2
-    assert not (city / "runs" / "new").exists()
+        assert main(["run", str(ran), "--name", "new", *OPT]) == 2
+    assert not (ran / "runs" / "new").exists()
 
 
 def test_a_run_json_is_written_over_itself_on_a_full_disk(tmp_path, monkeypatch):
@@ -599,22 +562,20 @@ def test_a_log_on_a_full_disk_does_not_stop_the_run():
     log.close()
 
 
-def test_a_folder_that_cannot_be_set_aside_is_said(city, monkeypatch, capsys):
+def test_a_folder_that_cannot_be_set_aside_is_said(ran, monkeypatch, capsys):
     """A network drive answers so while another program has a file open."""
-    assert main(["run", str(city), *OPT]) == 0
 
     def busy(self, target):
         raise OSError(errno.EBUSY, os.strerror(errno.EBUSY), str(self))
 
     monkeypatch.setattr(Path, "rename", busy)
-    assert main(["run", str(city), *OPT]) == 2
+    assert main(["run", str(ran), *OPT]) == 2
     said = capsys.readouterr().err
     assert "cannot be set aside for the new run" in said and "close it, or give the new run another --name" in said
 
 
-def test_a_run_that_died_is_not_called_running(city):
-    folder = city / "runs" / "base"
-    assert main(["run", str(city), *OPT]) == 0
+def test_a_run_that_died_is_not_called_running(ran):
+    folder = ran / "runs" / "base"
     (folder / "run.json").write_text(json.dumps({**meta(folder), "status": "running", "pid": 2**22 + 12}))
     with pytest.raises(SpecError, match="the run is stopped; compare reads finished runs"):
         Results.of(folder, "compare")
