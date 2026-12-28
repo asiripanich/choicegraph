@@ -367,6 +367,7 @@ def test_formulas_are_edited_added_and_taken_out_with_the_names_that_fit(app, pa
     page.keyboard.type("distance + 1")
     page.get_by_role("button", name="Add anyway").click()
     sees(page, "nothing was written", "main .notice")  # and what was typed is still there to be mended
+    page.wait_for_function("document.activeElement.matches('.fline input')")  # a moment later it has the keyboard again
     page.keyboard.press("Control+a")
     page.keyboard.type("od.dist + 1 # A long way")
     page.keyboard.press("Enter")
