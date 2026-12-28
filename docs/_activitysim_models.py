@@ -12,7 +12,7 @@ from typing import Any
 from _svg import WIDE, bar, figure, rule, svg, text  # beside this file
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples" / "activitysim"))
-from build import MODELS
+from build import LARGER, MODELS
 
 KINDS = {  # the class of its colour, its name
     "car": ("cg-f1", "by car"),
@@ -32,6 +32,12 @@ def draw(docs: Path, out: Path) -> None:
     for name, said in facts.items():
         figure(out, f"asim-model-{name}", _one(name, said))
     (out / "asim-models.md").write_text(_table(docs, facts), encoding="utf-8")
+    kept = {name: docs / "activitysim_models_output" / f"{name}-larger.json" for name in MODELS}
+    larger = {name: json.loads(p.read_text(encoding="utf-8")) for name, p in kept.items() if p.exists()}
+    figure(out, "asim-models-larger", _larger(larger))
+    (out / "asim-models-larger.md").write_text(_larger_table(larger), encoding="utf-8")
+    for name, said in larger.items():
+        (out / f"asim-model-{name}-larger.md").write_text(_larger_words(name, said), encoding="utf-8")
 
 
 def _shares(said: dict[str, Any]) -> dict[str, float]:
@@ -61,6 +67,74 @@ def _table(docs: Path, facts: dict[str, dict[str, Any]]) -> str:
     if menu:
         rows += ["", "```{toctree}", ":hidden:", "", *menu, "```"]
     return "\n".join(rows) + "\n"
+
+
+def _time(seconds: float) -> str:
+    return f"{seconds:.0f} seconds" if seconds < 100 else f"{seconds / 60:.0f} minutes"
+
+
+def _larger(facts: dict[str, dict[str, Any]]) -> str:
+    """The time and the memory of a run of 100,000 households, side by side."""
+    columns = (
+        (170.0, 250.0, "Minutes for 100,000 households", lambda said: said["seconds"] / 60),
+        (520.0, 180.0, "Memory at most, GB", lambda said: said["peak_gb"]),
+    )
+    body, y, told = [], 44.0, []
+    for x, wide, title, value in columns:
+        body.append(text(x, 20, title, "cg-title"))
+        most = max(value(said) for said in facts.values())
+        for i, said in enumerate(facts.values()):
+            end = x + value(said) / most * wide
+            body += [
+                bar(x, end, y + i * 30, "cg-f1", 16),
+                text(end + 8, y + 13 + i * 30, f"{value(said):.1f}", "cg-value"),
+            ]
+    for name, said in facts.items():
+        body.append(text(160, y + 13, MODELS[name].title, "cg-name", "end"))
+        told.append(f"{MODELS[name].title}: {said['seconds'] / 60:.1f} minutes, {said['peak_gb']:.1f} GB")
+        y += 30
+    return svg(y, "Runs of 100,000 households. " + ". ".join(told) + ".", body)
+
+
+def _larger_table(facts: dict[str, dict[str, Any]]) -> str:
+    rows = [
+        "| `NAME` | The data covers | Zones | Households | Download | Minutes | Memory |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for name, said in facts.items():
+        more = LARGER[name]
+        rows.append(
+            f"| `{name}` | {more['place']} | {_zones(said)} | {said['households']:,} | {more['download']} "
+            f"| {said['seconds'] / 60:.1f} | {said['peak_gb']:.1f} GB |"
+        )
+    [on] = {
+        f"{m['processor']}, {m['cores']} cores, {m['memory_gb']} GB of memory, {m['system']}, Python {m['python']}. A run leaves a tenth of the memory free"
+        for m in (said["machine"] for said in facts.values())
+    }
+    return "\n".join(rows) + f"\n\nThe machine: {on}.\n"
+
+
+def _larger_words(name: str, said: dict[str, Any]) -> str:
+    more = LARGER[name]
+    zones = (
+        f"{said['zones']:,} small zones in {said['large_zones']:,} large"
+        if said["large_zones"]
+        else f"{said['zones']:,} zones"
+    )
+    left_out = (
+        f" {said['skipped']} of them were left out, since someone in them had nothing to choose."
+        if said["skipped"]
+        else ""
+    )
+    return (
+        f"ActivitySim's `{more['called']}` covers {more['place']}: {said['households']:,} households and {zones}, "
+        f"{more['download']} to download. A run of 100,000 households took {_time(said['seconds'])} and "
+        f"{said['peak_gb']:.1f} GB of memory, on [this machine](/activitysim-models.md#with-100000-households).{left_out}\n\n"
+        "```console\n"
+        f"$ uv run python examples/activitysim/build.py {name} WORK --larger\n"
+        f"$ uv run choicegraph run WORK/{name}-larger --sample 100000\n"
+        "```\n"
+    )
 
 
 def _all(facts: dict[str, dict[str, Any]]) -> str:

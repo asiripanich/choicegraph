@@ -537,6 +537,7 @@ class ModelStep(StepDecl):
                 detail.append(f"draws from {Path(prep.lookup.table).name} by " + ", ".join(prep.lookup.keys))
             prepared = checks.check_prepare(model)
         checks.check_logsums(checks.where, model, detail)
+        checks.check_benefits(model)
         checks.check_sample(model, detail)
         if model.sequence is not None:
             self._describe_rounds(checks, model, detail)

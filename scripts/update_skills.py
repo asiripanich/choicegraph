@@ -66,6 +66,7 @@ PAGES: dict[str, dict[str, str]] = {
         "future-years.md": "future-years.md",
         "segments.md": "segments.md",
         "how-sure.md": "how-sure.md",
+        "find-a-value.md": "find-a-value.md",
         "studies.md": "studies.md",
         "loops.md": "models/loops.md",
         "workers-memory-chunks.md": "workers-memory-chunks.md",
@@ -87,6 +88,7 @@ PAGES: dict[str, dict[str, str]] = {
         "ui-whole-model.md": "ui-whole-model.md",
         "ui-summaries.md": "ui-summaries.md",
         "ui-map.md": "ui-map.md",
+        "who-gains.md": "who-gains.md",
         "ui-roads.md": "ui-roads.md",
     },
     "choicegraph-own-step": {

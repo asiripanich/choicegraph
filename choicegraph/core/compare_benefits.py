@@ -1,0 +1,174 @@
+"""`choicegraph compare SCENARIO --benefits`: who gains from a scenario, in money and in minutes a day.
+
+    runs/SCENARIO/compare/benefits.csv             a line for everyone, and one for each group
+    runs/SCENARIO/compare/SEGMENT/benefits.csv     the same of the people of a segment
+
+The numbers are those of the Results screen (core.dashboard.gains).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+import polars as pl
+
+from ..errors import SpecError
+from .compare import FOLDER
+from .dashboard.board import Board
+from .reporting.colour import bare, mark
+from .reporting.words import left, note, right
+from .settings import extends, segments
+
+FILE = "benefits.csv"
+LEFT_OUT = (
+    "Not in these numbers: what the scenario costs to build and run, what tolls, fares and fuel tax bring in, crashes and "
+    "emissions. More on this: https://cg.amarin.dev/stable/who-gains.html"
+)
+MEASURES = ("money", "minutes")
+
+
+def compare_benefits(
+    board: Board,
+    base: str,
+    names: Sequence[str],
+    segment: str | None = None,
+    by: str | None = None,
+    anyway: bool = False,
+) -> list[str]:
+    """What each of the runs is worth to the base's people, in lines with marks, and written to each run's folder. by:
+    TABLE.COLUMN, what the groups are of."""
+    asked = segments.one(extends.chain_of(board.root)[0], segment) if segment is not None else None
+    out: list[str] = []
+    for name in names:
+        said = board.gains(
+            base, names, asked.filters if asked else {}, names if anyway else (), name, _column(by) if by else None
+        )
+        assert said is not None  # nobody gives it up here
+        if said["why"]:
+            raise SpecError(f"{name}: {said['why']}")
+        folder = board.folder(name) / FOLDER / (segment or "")
+        folder.mkdir(parents=True, exist_ok=True)
+        _table(said).write_csv(folder / FILE)
+        out += [*([""] if out else []), *lines(said, segment), f"wrote {mark('next', str(_short(folder / FILE)))}"]
+    return out
+
+
+def _column(by: str) -> tuple[str, str]:
+    table, _, column = by.partition(".")
+    if not table or not column:
+        raise SpecError(f"--by is a table and its column, such as households.income, not {by!r}")
+    return table, column
+
+
+def _short(path: Path) -> Path:
+    return path.relative_to(Path.cwd()) if path.is_relative_to(Path.cwd()) else path
+
+
+# --------------------------------------------------------------------------- in words
+def lines(said: Mapping, segment: str | None = None) -> list[str]:
+    total, money = said["total"], said["in_money"]
+    unit = "people" if said["unit"] == "persons" else said["unit"]
+    measure = "money" if money else "minutes"
+    one, all_ = total[measure], total["rows"]
+    prices = f", {said['prices']}" if money and said["prices"] else ""
+    out = [f"{mark('strong', said['run'])} beside {said['base']}: what a day is worth to people{prices}", ""]
+    if segment:
+        out[0] += f", of the segment {segment}"
+    head = f"{unit.capitalize()} {_does(one['value'])} {_amount(said, measure, abs(one['value']))} a day on average"
+    if money and total["minutes"]["value"] is not None:
+        head += f", worth {_amount(said, 'minutes', abs(total['minutes']['value']))} minutes"
+    out.append(f"{mark('strong', head)}.")
+    if one["low"] is not None:
+        between = " and ".join(_amount(said, measure, v) for v in (one["low"], one["high"]))
+        out.append(f"Chance leaves it between {between}, 95 times in 100.")
+    out.append(
+        f"{_share(total['lose']).capitalize()} of the {all_:,.0f} {unit} lose, and {_share(total['gain'])} gain. Everyone together: "
+        f"{_amount(said, measure, total['sum'], whole=True)} a day."
+    )
+    if said["groups"]:
+        out += ["", *_groups(said)]
+    before, now = (_amount(said, measure, total[k]["value"]) for k in ("as_before", "as_now"))
+    out += [
+        "",
+        f"If everybody had gone on travelling as before it would be {before}, and on the trips they make in {said['run']} "
+        f"alone it is {now}.",
+    ]
+    if said["value_of_time"] is not None:
+        vot = said["value_of_time"]
+        out.append(f"An hour is {said['currency']}{vot['value']:g} for everyone: {vot['source']}.")
+    read, there = said["homes"]
+    if read < there:
+        out.append(f"Worked out for {read:,} of the {there:,} households, evenly spread.")
+    return [*out, *(note(text) for text in said["notes"]), mark("quiet", LEFT_OUT)]
+
+
+def _groups(said: Mapping) -> list[str]:
+    measures = [m for m in MEASURES if (m != "money" or said["in_money"]) and said["total"][m]["value"] is not None]
+    share = any(g["of_income"] is not None for g in said["groups"])
+    by = said["by"]
+    heads = [f"{by['table']}.{by['column']}", said["unit"], *("a day" if m == "money" else "minutes" for m in measures)]
+    rows = []
+    for line in [*said["groups"], {**said["total"], "all": True}]:
+        cells = [_label(line, by), f"{line['rows']:,.0f}"]
+        for m in measures:
+            text = _amount(said, m, line[m]["value"])
+            cells.append(mark("more" if line[m]["value"] > 0 else "less", text) if line[m]["clear"] else f"{text}?")
+        rows.append([*cells, *([_percent(line["of_income"], signed=True)] if share else [])])
+    table = [[*heads, *(["of a day's income"] if share else [])], *rows]
+    wide = [max(len(bare(row[k])) for row in table) for k in range(len(table[0]))]
+    out = [
+        "  " + "   ".join([left(r[0], wide[0]), *(right(c, w) for c, w in zip(r[1:], wide[1:]))]).rstrip()
+        for r in table
+    ]
+    unclear = any("?" in bare(line) for line in out[1:])
+    return [mark("quiet", out[0]), *out[1:], *([mark("quiet", "  ? may be chance")] if unclear else [])]
+
+
+def _does(value: float) -> str:
+    return "gain" if value > 0 else "lose"
+
+
+def _amount(said: Mapping, measure: str, value: float | None, whole: bool = False) -> str:
+    if value is None:
+        return "-"
+    sign = "-" if value < 0 else ""
+    if measure == "money":
+        return f"{sign}{said['currency']}{abs(value):,.{0 if whole else 2}f}"
+    return f"{sign}{abs(value):,.{0 if whole or abs(value) >= 10 else 1}f}{'' if not whole else ' minutes'}"
+
+
+def _share(of: float) -> str:
+    return "none" if of < 0.0005 else "almost none" if of < 0.005 else f"{100 * of:.0f}%"
+
+
+def _percent(share: float | None, signed: bool = False) -> str:
+    if share is None:
+        return "-"
+    return f"{100 * share:.1f}%" if signed else f"{100 * share:.0f}%"
+
+
+def _label(line: Mapping, by: Mapping) -> str:
+    if line.get("all"):
+        return "everyone"
+    if line.get("empty"):
+        return "not known"
+    if line.get("others"):
+        return f"{line['others']} others"
+    if "low" in line:
+        low, high = (
+            None if v is None else f"{v:,.6g}" if abs(v) < 1000 else f"{v:,.0f}" for v in (line["low"], line["high"])
+        )
+        return f"below {high}" if low is None else f"{low} and more" if high is None else f"{low} to {high}"
+    return str(line["label"])
+
+
+# --------------------------------------------------------------------------- as a table
+def _table(said: Mapping) -> pl.DataFrame:
+    by, out = said["by"], []
+    for line in [{**said["total"], "all": True}, *said["groups"]]:
+        row = {"group": _label(line, by or {}), said["unit"]: line["rows"]}
+        for m in (*MEASURES, "as_before", "as_now"):
+            row |= {m: line[m]["value"], f"{m}_low": line[m]["low"], f"{m}_high": line[m]["high"]}
+        out.append({**row, "of_a_days_income": line["of_income"]})
+    return pl.DataFrame(out, infer_schema_length=None)
