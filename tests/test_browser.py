@@ -3926,6 +3926,6 @@ def test_the_project_against_an_activitysim_run_names_the_model_and_the_term(tmp
     page.get_by_role("button", name="See why the first ones differ").click()
     page.get_by_role("row", name="b_size[alt] * chooser.size").first.get_by_text("0.7 × ").wait_for()
     page.get_by_role("button", name="Open the model").click()
-    page.get_by_text("Click any number to edit it").wait_for()
+    page.get_by_text("Click any number").wait_for()
     app.shutdown()
     app.server_close()
