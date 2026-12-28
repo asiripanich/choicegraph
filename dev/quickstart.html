@@ -502,8 +502,8 @@ to run all 5,000.</p>
 <span id="4-read-the-results"></span><h2>4. Read the results<a class="headerlink" href="#read-the-results" title="Link to this heading">¶</a></h2>
 <p>The run is saved in <code class="docutils literal notranslate"><span class="pre">runs/base/</span></code>. What you open is in <code class="docutils literal notranslate"><span class="pre">runs/base/outputs/</span></code>, one folder for each package that
 writes some: ActivitySim's final tables (<code class="docutils literal notranslate"><span class="pre">final_trips</span></code> and the rest, as Parquet) and the trip matrices in
-<code class="docutils literal notranslate"><span class="pre">outputs/activitysim/</span></code>, its summaries as CSV files in <code class="docutils literal notranslate"><span class="pre">outputs/activitysim/summaries/</span></code>. Beside <code class="docutils literal notranslate"><span class="pre">outputs/</span></code> are a
-<code class="docutils literal notranslate"><span class="pre">graph.html</span></code> of the steps and the time and memory of each step. Look inside the folder for the file names.</p>
+<code class="docutils literal notranslate"><span class="pre">outputs/activitysim/</span></code>, its summaries as CSV files in <code class="docutils literal notranslate"><span class="pre">outputs/activitysim/summaries/</span></code>. Beside <code class="docutils literal notranslate"><span class="pre">outputs/</span></code>,
+<code class="docutils literal notranslate"><span class="pre">steps.csv</span></code> has the time and memory of each step. Look inside the folder for the file names.</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">list</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">explain</span> runs/base tour_mode_choice <span class="na">--shares</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">explain</span> runs/base tour_mode_choice <span class="na">--where</span> option=WALK

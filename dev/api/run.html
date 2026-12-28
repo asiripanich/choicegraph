@@ -840,9 +840,8 @@ later steps see them, nothing is stored in the world.</p>
 <span class="sig-name descname"><span class="pre">save</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reuse</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">final</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/project.html#Project.save"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.project.Project.save" title="Link to this definition">¶</a></dt>
 <dd><p>The world, the choice log and the view columns, so a run can be
 queried later (choicegraph explain) without running it again, the run's
-summaries as outputs/&lt;package&gt;/summaries/&lt;name&gt;.csv, each step's time and memory as steps.csv,
-and graph.html. With save: {state: false}, a finished run has
-nothing in state/ but the shadow prices, which always go in
+summaries as outputs/&lt;package&gt;/summaries/&lt;name&gt;.csv and each step's time and memory as steps.csv.
+With save: {state: false}, a finished run has nothing in state/ but the shadow prices, which always go in
 state/shadow_prices/&lt;model&gt;.parquet, for a later run to start from.
 reuse: what core.saved.checkpoints keeps of the checkpoint before, so tables a step did not
 change are linked to its files and not written again.

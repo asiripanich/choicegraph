@@ -1164,7 +1164,8 @@ stale too. When the code does not name the model outright, as with <code class="
 </div>
 <p>A model writes its choices to the chooser table's column of its name. A step that reads all of a table, or adds rows to it, is marked
 <code class="docutils literal notranslate"><span class="pre">(the</span> <span class="pre">whole</span> <span class="pre">table)</span></code>. One that reads a column worked out from it is marked with that column, such as <code class="docutils literal notranslate"><span class="pre">(through</span> <span class="pre">households.income_group)</span></code>. To see
-the same in the <a class="reference internal" href="#the-interactive-page">interactive page</a>, open <code class="docutils literal notranslate"><span class="pre">graph.html#trace=tours.tour_mode</span></code>.</p>
+the same in the <a class="reference internal" href="#the-interactive-page">interactive page</a>, make it with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">graph</span> <span class="pre">PROJECT</span> <span class="pre">-o</span> <span class="pre">graph.html</span></code>
+and open <code class="docutils literal notranslate"><span class="pre">graph.html#trace=tours.tour_mode</span></code>.</p>
 </section>
 <section id="graph">
 <h2>graph<a class="headerlink" href="#graph" title="Link to this heading">¶</a></h2>
@@ -1200,7 +1201,7 @@ the same in the <a class="reference internal" href="#the-interactive-page">inter
 <h3>The interactive page<a class="headerlink" href="#the-interactive-page" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">-o</span> <span class="pre">page.html</span></code> writes one file that opens in any browser, with no network.
 <a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>. The <a class="reference internal" href="ui-run.html#the-graph"><span class="std std-ref">Run tab</span></a> of
-<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> has the same drawing, always up to date, and each finished run has one as <code class="docutils literal notranslate"><span class="pre">graph.html</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> has the same drawing, always up to date.</p>
 <p><img alt="the graph of the MTC example with the households table picked: the steps that write it in blue, the steps that only read it in orange" src="_images/ui-graph-table.png" /></p>
 <p>Each card is a <a class="reference internal" href="models/steps.html#stages"><span class="std std-ref">stage</span></a>; read down the columns for the order they run in. The colour before a step is the table
 that it writes. Click a step for what feeds it (blue) and what it feeds (orange), or a table for the steps that write it and those that only
