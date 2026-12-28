@@ -124,7 +124,8 @@ $ choicegraph lint myproject
 $ choicegraph compare activitysim output myproject
 ```
 
-[Import your ActivitySim configs](import-activitysim.md) says what is converted and how the comparison works.
+[Import your ActivitySim configs](import-activitysim.md) says what is converted, and [Check that it chooses the
+same](import-check.md) how the comparison works.
 
 </details>
 
@@ -146,7 +147,7 @@ version:
 
 ```console
 $ choicegraph lint .
-warning: the agent skills in .claude/skills are from choicegraph 0.3.0, this is 0.3.1:
+warning: the agent skills in .claude/skills are from choicegraph 0.3.1, this is 0.4.0:
          run `choicegraph skills install .`
 ```
 

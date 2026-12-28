@@ -1,0 +1,56 @@
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 316" role="img" aria-label="The way from ActivitySim to choicegraph. One command reads the configs folder and writes a project: the settings, the run order, the models and the constants. Then you read the report, finish what it names, run a sample on your data, and compare each model with a finished ActivitySim run.">
+  <defs><marker id="cg-aihead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-sub" x="10" y="18">what you have</text>
+  <rect class="cg-box" x="10" y="28" width="210" height="124" rx="10"/>
+  <text class="cg-name" x="24" y="52">ActivitySim configs</text>
+  <text class="cg-sub" x="24" y="76">settings.yaml</text>
+  <text class="cg-sub" x="24" y="96">specs and coefficients (CSV)</text>
+  <text class="cg-sub" x="24" y="116">annotate files, preprocessors</text>
+  <text class="cg-sub" x="24" y="136">CONSTANTS</text>
+  <path class="cg-arrow" d="M220,90 L246,90" marker-end="url(#cg-aihead)"/>
+  <text class="cg-sub" x="250" y="18">1 one command, in seconds</text>
+  <rect class="cg-cmd" x="250" y="28" width="200" height="124" rx="10"/>
+  <text class="cg-mono" x="264" y="52">choicegraph import</text>
+  <text class="cg-mono" x="264" y="72">activitysim</text>
+  <text class="cg-sub" x="264" y="100">rewrites each row and</text>
+  <text class="cg-sub" x="264" y="117">writes down each one</text>
+  <text class="cg-sub" x="264" y="134">that it could not</text>
+  <path class="cg-arrow" d="M450,90 L476,90" marker-end="url(#cg-aihead)"/>
+  <text class="cg-sub" x="480" y="18">what you get</text>
+  <rect class="cg-box" x="480" y="28" width="390" height="124" rx="10"/>
+  <text class="cg-name" x="494" y="52">A choicegraph project</text>
+  <text class="cg-code" x="494" y="76">project.yaml</text>
+  <text class="cg-sub" x="650" y="76">the input files and the settings</text>
+  <text class="cg-code" x="494" y="96">package.yaml</text>
+  <text class="cg-sub" x="650" y="96">the run order</text>
+  <text class="cg-code" x="494" y="116">models/*.yaml, *.csv</text>
+  <text class="cg-sub" x="650" y="116">each spec with its coefficients</text>
+  <text class="cg-code" x="494" y="136">constants.yaml</text>
+  <text class="cg-sub" x="650" y="136">the numbers, each by its name</text>
+  <path class="cg-arrow" d="M675,152 L675,174 L110,174 L110,198" marker-end="url(#cg-aihead)"/>
+  <rect class="cg-box" x="10" y="200" width="200" height="98" rx="10"/>
+  <text class="cg-name" x="24" y="224">2 Read the report</text>
+  <text class="cg-sub" x="24" y="246">import_report.md names each</text>
+  <text class="cg-sub" x="24" y="263">row, setting and model that</text>
+  <text class="cg-sub" x="24" y="280">did not convert, and why</text>
+  <rect class="cg-box" x="230" y="200" width="200" height="98" rx="10"/>
+  <text class="cg-name" x="244" y="224">3 Finish what is left</text>
+  <text class="cg-sub" x="244" y="246">lint and run fail until</text>
+  <text class="cg-sub" x="244" y="263">nothing is: so no row is</text>
+  <text class="cg-sub" x="244" y="280">forgotten</text>
+  <path class="cg-arrow" d="M210,249 L226,249" marker-end="url(#cg-aihead)"/>
+  <rect class="cg-box" x="450" y="200" width="200" height="98" rx="10"/>
+  <text class="cg-name" x="464" y="224">4, 5 Run it small</text>
+  <text class="cg-sub" x="464" y="246">your own input files,</text>
+  <text class="cg-sub" x="464" y="263">a sample of 5,000</text>
+  <text class="cg-sub" x="464" y="280">households</text>
+  <path class="cg-arrow" d="M430,249 L446,249" marker-end="url(#cg-aihead)"/>
+  <rect class="cg-cmd" x="670" y="200" width="200" height="98" rx="10"/>
+  <text class="cg-name" x="684" y="224">6 Compare</text>
+  <text class="cg-sub" x="684" y="246">each model beside a</text>
+  <text class="cg-sub" x="684" y="263">finished ActivitySim run,</text>
+  <text class="cg-sub" x="684" y="280">choice by choice</text>
+  <path class="cg-arrow" d="M650,249 L666,249" marker-end="url(#cg-aihead)"/>
+</svg>
+</div>

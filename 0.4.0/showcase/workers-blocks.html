@@ -1,0 +1,65 @@
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-label="How a run is split. Phase 1, shared: one process with every household runs the steps where households meet. Phase 2, blocks: households are split into B blocks, each a process, and N run at a time. Phase 3, combine: the blocks' files are merged and trip matrices added up. Inside a block, each step works through its choosers one chunk at a time, each chunk kept within chunk_mb. A run that fits the memory budget is one block, one process.">
+  <defs><marker id="cg-wmchead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="24" y="40" width="168" height="136" rx="10"/>
+  <text class="cg-name" x="38" y="66" text-anchor="start">1  Shared</text>
+  <text class="cg-sub" x="38" y="88" text-anchor="start">one process,</text>
+  <text class="cg-sub" x="38" y="104" text-anchor="start">every household</text>
+  <text class="cg-sub" x="38" y="128" text-anchor="start">steps where households</text>
+  <text class="cg-sub" x="38" y="144" text-anchor="start">meet: shadow prices,</text>
+  <text class="cg-sub" x="38" y="160" text-anchor="start">capacity, match</text>
+  <path class="cg-arrow" d="M194,108 L214,108" marker-end="url(#cg-wmchead)"/>
+  <rect class="cg-zone" x="216" y="24" width="330" height="216" rx="14"/>
+  <text class="cg-name" x="232" y="50" text-anchor="start">2  Blocks</text>
+  <text class="cg-sub" x="530" y="50" text-anchor="end">each block is a process</text>
+  <rect class="cg-cmd" x="226" y="98" width="56" height="64" rx="8"/>
+  <text class="cg-sub cg-strong" x="254.0" y="126" text-anchor="middle">block 0</text>
+  <text class="cg-sub" x="254.0" y="144" text-anchor="middle">runs</text>
+  <rect class="cg-cmd" x="290" y="98" width="56" height="64" rx="8"/>
+  <text class="cg-sub cg-strong" x="318.0" y="126" text-anchor="middle">block 1</text>
+  <text class="cg-sub" x="318.0" y="144" text-anchor="middle">runs</text>
+  <rect class="cg-cmd" x="354" y="98" width="56" height="64" rx="8"/>
+  <text class="cg-sub cg-strong" x="382.0" y="126" text-anchor="middle">block 2</text>
+  <text class="cg-sub" x="382.0" y="144" text-anchor="middle">runs</text>
+  <rect class="cg-wait" x="418" y="98" width="56" height="64" rx="8"/>
+  <text class="cg-sub cg-strong" x="446.0" y="126" text-anchor="middle">block 3</text>
+  <text class="cg-sub" x="446.0" y="144" text-anchor="middle">waits</text>
+  <rect class="cg-wait" x="482" y="98" width="56" height="64" rx="8"/>
+  <text class="cg-sub cg-strong" x="510.0" y="126" text-anchor="middle">block 4</text>
+  <text class="cg-sub" x="510.0" y="144" text-anchor="middle">waits</text>
+  <path class="cg-bracket" d="M226,88 L226,80 L410,80 L410,88"/>
+  <text class="cg-sub" x="318.0" y="74" text-anchor="middle">N at a time: --workers</text>
+  <text class="cg-sub" x="232" y="228" text-anchor="start">B blocks in all: --memory picks B</text>
+  <path class="cg-arrow" d="M548,108 L566,108" marker-end="url(#cg-wmchead)"/>
+  <rect class="cg-box" x="568" y="40" width="168" height="136" rx="10"/>
+  <text class="cg-name" x="582" y="66" text-anchor="start">3  Combine</text>
+  <text class="cg-sub" x="582" y="88" text-anchor="start">one process</text>
+  <text class="cg-sub" x="582" y="112" text-anchor="start">merge the blocks' files,</text>
+  <text class="cg-sub" x="582" y="128" text-anchor="start">add up trip matrices,</text>
+  <text class="cg-sub" x="582" y="144" text-anchor="start">run steps that run once,</text>
+  <text class="cg-sub" x="582" y="160" text-anchor="start">such as road assignment</text>
+  <path class="cg-zoomline" d="M226,162 L24,272"/>
+  <path class="cg-zoomline" d="M282,162 L736,272"/>
+  <rect class="cg-zone" x="24" y="272" width="712" height="150" rx="14"/>
+  <text class="cg-name" x="40" y="298" text-anchor="start">Inside a block: each step works through its choosers a chunk at a time</text>
+  <rect class="cg-done" x="40" y="330" width="80" height="46" rx="6"/>
+  <text class="cg-sub" x="80.0" y="358" text-anchor="middle">done</text>
+  <rect class="cg-done" x="124" y="330" width="80" height="46" rx="6"/>
+  <text class="cg-sub" x="164.0" y="358" text-anchor="middle">done</text>
+  <rect class="cg-done" x="208" y="330" width="80" height="46" rx="6"/>
+  <text class="cg-sub" x="248.0" y="358" text-anchor="middle">done</text>
+  <rect class="cg-cmd" x="292" y="330" width="80" height="46" rx="6"/>
+  <text class="cg-sub" x="332.0" y="358" text-anchor="middle">now</text>
+  <rect class="cg-box" x="376" y="330" width="80" height="46" rx="6"/>
+  <text class="cg-sub" x="416.0" y="358" text-anchor="middle">next</text>
+  <rect class="cg-box" x="460" y="330" width="80" height="46" rx="6"/>
+  <text class="cg-sub" x="500.0" y="358" text-anchor="middle">next</text>
+  <rect class="cg-box" x="544" y="330" width="80" height="46" rx="6"/>
+  <text class="cg-sub" x="584.0" y="358" text-anchor="middle">next</text>
+  <rect class="cg-box" x="628" y="330" width="80" height="46" rx="6"/>
+  <text class="cg-sub" x="668.0" y="358" text-anchor="middle">next</text>
+  <path class="cg-bracket" d="M292,384 L292,390 L372,390 L372,384"/>
+  <text class="cg-sub" x="332.0" y="406" text-anchor="middle">one chunk: its arrays stay within chunk_mb (256 MB)</text>
+  <text class="cg-sub" x="40" y="316" text-anchor="start">the choosers of one step, such as every tour for tour mode choice</text>
+</svg>
+</div>

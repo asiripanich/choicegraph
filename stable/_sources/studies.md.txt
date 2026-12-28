@@ -66,7 +66,7 @@ off stays as it is. A plain number would undo what the scenario changes, so the 
 | --- | --- |
 | `constants:` | a [constant](models/inputs.md#constants), `costPerMile`; all numbers of a table, `fare_factor`, or one, `fare_factor[bus]` |
 | `skims:` | skims by name without the period, `*` for any text and `a\|b` for either. Always a percent; the skim store stays shared, as when a scenario [scales skims](scenarios.md#scale-skims) |
-| `coefficients:` | by model: a coefficient with all its rows, `coef_ivt`, or some, `coef_ivt[work]` and `asc[*/walk]` (the last key is the alternative), as [`coefficients:` of a project](concepts/packages.md#changing-a-few-coefficients) names them |
+| `coefficients:` | by model: a coefficient with all its rows, `coef_ivt`, or some, `coef_ivt[work]` and `asc[*/walk]` (the last key is the alternative), as [`coefficients:` of a project](concepts/changing-a-project.md#changing-a-few-coefficients) names them |
 | `options:` | an option of the project, with `values:` |
 
 Every cell of a skim is scaled, also one that stands for "no path", such as 999: with a rule such as `ivt < 999`, a draw
@@ -173,9 +173,9 @@ commuters:
   tours: tour_type == 'work'
 ```
 
-As each run of the study ends, it works out its tables for everyone and for every segment. The [Compare screen](ui.md#compare)
+As each run of the study ends, it works out its tables for everyone and for every segment. The [Compare screen](ui-results.md#compare)
 then shows the study as one entry: the project's own value in every table, its range, and what moves it most. It also puts
-[several studies side by side](ui.md#how-sure-the-numbers-are), and draws every run behind a number.
+[several studies side by side](ui-results.md#how-sure-the-numbers-are), and draws every run behind a number.
 `choicegraph compare NAME --segment low_income` prints it.
 
 - **Saved or changed a segment since?** The study goes on, and says how many of its runs have no tables for it.
@@ -201,7 +201,7 @@ then shows the study as one entry: the project's own value in every table, its r
 | `mean`, `sd` | the mean and the standard deviation of the drawn runs |
 | `moved_by`, `share` | the input that moves it most, and its share of the ups and downs (0 to 1); empty when no one input can be said to |
 | `explained` | the share that all inputs explain one by one, less what chance would give; under 0.5 is the `?` |
-| `runs` | how many drawn runs the figures are of: all of them for a count, a sum or a share, where a run without the row counts as 0; for a mean, those that have the row, and for the shares of a table, those in which it counts anyone |
+| `runs` | how many drawn runs the figures are of: all of them for a count, a sum or a share, where a run without the row counts as 0; for a mean, those that have the row, and for the shares of a table, or within a group of it (`within:`), those in which it counts anyone there |
 
 In `effects.csv`, `effect` is what the result changes by, in its own unit, when the input goes from its 5th percentile
 to its 95th and the others stay. `share` is that input's part of the ups and downs, and `chance` the share that an

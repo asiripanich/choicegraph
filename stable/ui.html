@@ -3,13 +3,13 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Command line" href="cli.html"><link rel="prev" title="Estimation" href="estimation.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Run and calibrate in the app" href="ui-run.html"><link rel="prev" title="Fit destinations, schedules and vehicles" href="estimation-models.html">
         <link rel="canonical" href="https://cg.amarin.dev/stable/ui.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>The browser app - choicegraph 0.3.1</title>
+        <title>The browser app - choicegraph 0.4.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.3.1</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.4.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.3.1</p>
+</a><p class="cg-version">Version 0.4.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -202,21 +202,14 @@
 <div id="searchbox"></div><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="demo.html">Try the app</a></li>
-<li class="toctree-l1"><a class="reference internal" href="install.html">Install</a></li>
-<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
-<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
-<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
-<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
-<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="quickstart.html">Quickstart</a><input aria-label="Toggle navigation of Quickstart" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="install.html">Install</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="roadmap.html">Roadmap</a></li>
+<li class="toctree-l1"><a class="reference internal" href="in-your-browser.html">Run a model in your browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -240,10 +233,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a></li>
-<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a><input aria-label="Toggle navigation of Import your ActivitySim configs" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="import-check.html">Check that it chooses the same</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/changing-a-project.html">Change a project without editing its models</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
@@ -258,19 +257,30 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="estimation.html">Fit a model to a survey</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="estimation.html">Fit a model to a survey</a><input aria-label="Toggle navigation of Fit a model to a survey" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="estimation-models.html">Fit destinations, schedules and vehicles</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul class="current">
-<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">The browser app</a></li>
-<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1 current has-children current-page"><a class="current reference internal" href="#">The browser app</a><input aria-label="Toggle navigation of The browser app" checked="" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results, compare and households</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="run-output.html">What a run writes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
 <li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="calibration.html">Match observed targets</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -278,22 +288,10 @@
 <li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: how sure is it?</a></li>
 </ul>
-<p class="caption" role="heading"><span class="caption-text">How it works</span></p>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
-<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
-<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
-</ul>
-</li>
-<li class="toctree-l1"><a class="reference internal" href="skims.html">The skim store</a></li>
-<li class="toctree-l1"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
-<li class="toctree-l1"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
-<li class="toctree-l1"><a class="reference internal" href="performance.html">Performance and parity</a></li>
-</ul>
-<p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
-<ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
@@ -307,7 +305,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
@@ -316,13 +314,42 @@
 <li class="toctree-l2"><a class="reference internal" href="api/engine.html">Engine</a></li>
 </ul>
 </li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="skims.html">The skim store</a><input aria-label="Toggle navigation of The skim store" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="performance.html">Speed and memory</a><input aria-label="Toggle navigation of Speed and memory" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="parity.html">Match with ActivitySim</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="develop/index.html">Developer guide</a></li>
 <li class="toctree-l1"><a class="reference internal" href="develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/skims.html">How skims are stored and read</a></li>
 <li class="toctree-l1"><a class="reference internal" href="develop/workflow.html">Making a change</a></li>
 <li class="toctree-l1"><a class="reference internal" href="develop/extensions.html">Writing an extension</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="roadmap.html">Roadmap</a></li>
 </ul>
 
 </div>
@@ -366,13 +393,16 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="the-browser-app">
 <h1>The browser app<a class="headerlink" href="#the-browser-app" title="Link to this heading">¶</a></h1>
-<p>Read a model, change it, run the project, compare the results and follow one household through its day, all in the browser.
-The app works on the project's own files, so you can go back and forth between it, an editor and the command line:</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> opens a project in your browser, where you read its models, change them, run it and compare the results.</strong>
+This page shows how to find your way, change a model, and what the app writes to your files.</p>
+<p><strong>Coming from ActivitySim:</strong> a model looks like its spec CSV, a row for each term and a column for each option, but each cell shows the
+coefficient's value and not its name.</p>
+<p><strong><a class="reference internal" href="in-your-browser.html"><span class="std std-doc">Try it in your browser</span></a></strong>, without installing anything: the app itself, inside a page. The app is experimental: its screens and what they write may still change.</p>
 <div class="cg-figure">
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 268" role="img" aria-label="The app's four screens over the files they work on. Models reads and changes the project's files. Run starts choicegraph run, which reads the project and saves a folder in runs. Results reads one of those folders, and Compare puts several beside a base, for everyone or for a segment. What you learn there is the next change to a model.">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 268" role="img" aria-label="Four of the app's tabs over the files they work on. Models reads and changes the project's files. Run starts choicegraph run, which reads the project and saves a folder in runs. Results reads one of those folders, and Compare puts several beside a base, for everyone or for a segment. What you learn there is the next change to a model.">
   <defs><marker id="cg-uihead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 
-  <text class="cg-sub" x="10" y="16">The app's four screens</text>
+  <text class="cg-sub" x="10" y="16">Four of the app's tabs</text>
   <rect class="cg-cmd" x="10" y="26" width="200" height="72" rx="10"/>
   <text class="cg-name" x="110" y="54" text-anchor="middle">1. Models</text>
   <text class="cg-sub" x="110" y="76" text-anchor="middle">read a model, change a number</text>
@@ -412,16 +442,47 @@ The app works on the project's own files, so you can go back and forth between i
   <path class="cg-arrow" d="M430,202 L448,202" marker-end="url(#cg-uihead)"/>
 </svg>
 </div>
-<p><strong><a class="reference internal" href="demo.html"><span class="std std-doc">Try it in this browser</span></a></strong>, without installing anything: a demo with prepared results.</p>
-<p>The app is experimental: its screens and what they write may still change.</p>
+<section id="open-it">
+<h2>Open it<a class="headerlink" href="#open-it" title="Link to this heading">¶</a></h2>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">ui</span> examples/mtc_small
 <span class="go">choicegraph ui: /home/you/choicegraph/examples/mtc_small</span>
 <span class="go">open http://127.0.0.1:52817/?token=...</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> opens the project in your browser: every step in run order on the left, and the open step on the
-rest of the page.</p>
 <p><img alt="choicegraph ui with tour_mode_choice open: a row for each term, a column for each mode, and one term open" src="_images/ui.png" /></p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Tab</p></th>
+<th class="head"><p>What it is for</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Models</strong></p></td>
+<td><p><a class="reference internal" href="#reading-a-model">read</a> and <a class="reference internal" href="#editing-a-model">change</a> a model, its <a class="reference internal" href="#settings-and-run-order">settings and the run order</a></p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Graph</strong></p></td>
+<td><p><a class="reference internal" href="#the-graph">the whole model as a drawing</a></p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Run</strong></p></td>
+<td><p><a class="reference internal" href="ui-run.html"><span class="std std-doc">start a run or a calibration</span></a> and follow it</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Results</strong></p></td>
+<td><p><a class="reference internal" href="ui-results.html#results"><span class="std std-ref">one saved run</span></a>, and the <a class="reference internal" href="ui-results.html#the-report-of-a-calibration"><span class="std std-ref">report of a calibration</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Compare</strong></p></td>
+<td><p><a class="reference internal" href="ui-results.html#compare"><span class="std std-ref">runs side by side</span></a>, and <a class="reference internal" href="ui-results.html#what-people-could-choose"><span class="std std-ref">what people could choose</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Households</strong></p></td>
+<td><p><a class="reference internal" href="ui-results.html#households"><span class="std std-ref">the day of one household</span></a>, and why its people chose what they did</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>On other pages:</p>
+<p id="the-limits-of-a-loop"><span id="a-calibration"></span><span id="while-it-runs"></span><span id="before-a-run"></span><span id="running"></span><strong><a class="reference internal" href="ui-run.html"><span class="std std-doc">Run and calibrate in the app</span></a></strong>: start and follow a run, a scenario or a calibration, and set the limits of a loop.</p>
+<p id="what-a-run-must-have"><span id="what-a-project-can-tell-the-page"></span><span id="keys"></span><span id="find-a-household"></span><span id="one-choice"></span><span id="one-person"></span><span id="households"></span><span id="what-people-could-choose"></span><span id="how-sure-the-numbers-are"></span><span id="compare"></span><span id="the-report-of-a-calibration"></span><span id="results"></span><strong><a class="reference internal" href="ui-results.html"><span class="std std-doc">Results, compare and households</span></a></strong>: read a saved run, put runs side by side, and follow one household.</p>
+</section>
 <section id="reading-a-model">
 <h2>Reading a model<a class="headerlink" href="#reading-a-model" title="Link to this heading">¶</a></h2>
 <figure class="cg-video">
@@ -430,27 +491,22 @@ rest of the page.</p>
 <figcaption><strong>Video, 1:02.</strong> One table shows every term, option and coefficient, with what each name means. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
+<p>Pick a step on the left. One table is its model:</p>
 <ul class="simple">
-<li><p><strong>One table is the model.</strong> A row is a term of the utility, a column is an option, and a cell is the coefficient:
-blue makes the option more likely, orange less. Click a number to change it.</p></li>
-<li><p><strong>The colour is what the term does</strong>, not the sign of the number: a coefficient that the term takes away, or that
-multiplies a cost, has the colour of its effect. It gets stronger up to the number at the end of the scale above
-the table, and stays the same beyond it. A pale cell multiplies an amount, such as minutes or dollars, so its size
-does not say how much it matters. A number that makes nothing more or less likely, such as a divisor, has no colour.</p></li>
-<li><p><strong>Click a term</strong> to read its whole expression, with what each name in it means. <strong>Find</strong> keeps the rows with a word.</p></li>
-<li><p><strong>A key of the coefficients is a row of buttons</strong> over the table (Work, School, University): the table shows the
-numbers of the one you pick.</p></li>
-<li><p><strong>A nest is one column</strong> until you open it with ▸, and a row that holds one number for every column shows it once.
-Where the term is 0 for some options, the row says which ones its number is for. <strong>1 of 5</strong> under a number says that
-only one option of the closed nest has one.</p></li>
-<li><p><strong>Fits</strong> or <strong>Does not fit</strong> is what <a class="reference internal" href="cli.html#lint"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code></span></a> says about the step; click it to see why. A step
-that only takes a logsum from a spec with a problem says <strong>Reads a step that does not fit</strong>, with a link to where to mend it.
-<strong>Reads 14 steps, read by 7</strong> opens the links to them.</p></li>
-<li><p><strong>2 problems found</strong>, at the top right of every screen, lists each problem of the project once, with a link to its step.</p></li>
-<li><p><strong>The address is where you are</strong>: the step and its tab, the Run screen, the runs you compare, or a household's choice. Back, Forward, a reload
-and a bookmark work. A step you come back to has the tab, the open term and the Find you left it with.</p></li>
+<li><p><strong>A row</strong> is a term of the utility, <strong>a column</strong> is an option, and <strong>a cell</strong> is the coefficient. Blue makes the option more likely, orange less.</p></li>
+<li><p><strong>The colour is what the term does</strong>, not the sign of the number. It gets stronger up to the end of the scale above the table. A pale cell
+multiplies an amount, such as minutes or dollars, so its size does not say how much it matters. A number that makes nothing more or
+less likely, such as a divisor, has no colour.</p></li>
+<li><p><strong>Click a term</strong> to read its whole expression. <strong>Find</strong> keeps the rows with a word.</p></li>
+<li><p><strong>Buttons over the table</strong> (Work, School, University) are the values of a coefficient key: pick the one to see.</p></li>
+<li><p><strong>A nest is one column</strong> until you open it with ▸. <strong>1 of 5</strong> under a number says that only one option of the closed nest has one.
+A row with one number for every column shows it once, and says so when it is only for some.</p></li>
+<li><p><strong>Fits</strong> or <strong>Does not fit</strong> is what <a class="reference internal" href="cli.html#lint"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code></span></a> says about the step. Click it to see why. <strong>2 problems found</strong>, at the top
+right, lists all problems of the project. <strong>Reads a step that does not fit</strong> links to the spec to mend.</p></li>
+<li><p><strong>Reads 14 steps, read by 7</strong> links to them.</p></li>
+<li><p><strong>The address is where you are</strong>, so Back, a reload and a bookmark work.</p></li>
 </ul>
-<p>What the columns are depends on the model:</p>
+<p>The columns depend on the model:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -477,17 +533,20 @@ and a bookmark work. A step you come back to has the tab, the open term and the 
 </tbody>
 </table>
 </div>
+<p>A step without a table, such as the trip matrices or your own Python, shows the columns it <strong>reads</strong> and <strong>writes</strong>, and its <strong>settings</strong>.</p>
+<section id="schedules">
+<h3>Schedules<a class="headerlink" href="#schedules" title="Link to this heading">¶</a></h3>
 <p><img alt="A work tour's schedule: a column for each hour, with the chance that the terms for everyone give on their own" src="_images/ui-hours.png" /></p>
-<p>In a schedule, a term such as <em>for each hour before 9</em> has one number, and each hour is coloured by what the term adds
-there: point at an hour for the sum. The bars show how likely each hour would be if only the terms that hold for everyone counted.
-They leave out the terms of some travellers only, those that multiply an amount, such as a number of trips, and those that
-no single hour decides, such as travel time. Where the hours of a term differ by a key, such as the tour type, the table and the
-bars are those of the value you pick, and the terms that are always 0 for it stand at the end.</p>
+<p>A term such as <em>for each hour before 9</em> has one number, and each hour is coloured by what the term adds there. Point at an hour for the sum.
+The bars show how likely each hour would be from the terms that hold for everyone. They leave out the terms of some travellers only, those that
+multiply an amount, and those that no single hour decides, such as travel time. Where the hours of a term differ by a key, such as the tour
+type, you see those of the value you pick.</p>
+</section>
 <section id="match-by">
 <h3>Match by<a class="headerlink" href="#match-by" title="Link to this heading">¶</a></h3>
-<p>A table of shares, such as <code class="docutils literal notranslate"><span class="pre">trip_purpose</span></code>, is looked up by keys. The <strong>Match by</strong> strip has one item for each key.
-Click one to see what it is, the steps that write it, and to take its value from another column. That writes one line under
-<code class="docutils literal notranslate"><span class="pre">prepare:</span> <span class="pre">derived:</span></code> of the model, such as <code class="docutils literal notranslate"><span class="pre">primary_purpose:</span> <span class="pre">tour.tour_type</span></code>.</p>
+<p>A table of shares, such as <code class="docutils literal notranslate"><span class="pre">trip_purpose</span></code>, is looked up by keys. The <strong>Match by</strong> strip has one item for each. Click one to see what it is and
+which steps write it, or to take its value from another column. That writes one line under <code class="docutils literal notranslate"><span class="pre">prepare:</span> <span class="pre">derived:</span></code> of the model, such as
+<code class="docutils literal notranslate"><span class="pre">primary_purpose:</span> <span class="pre">tour.tour_type</span></code>.</p>
 <p><img alt="trip_purpose with depart_range_start open in the Match by strip" src="_images/ui-match.png" /></p>
 </section>
 <section id="nests">
@@ -498,15 +557,12 @@ A nest makes no difference when its scale equals its parent's, or 1 for a nest t
 </section>
 <section id="the-rest-of-the-spec">
 <h3>The rest of the spec<a class="headerlink" href="#the-rest-of-the-spec" title="Link to this heading">¶</a></h3>
-<p><strong>Availability</strong>, <strong>Prepared columns</strong> and <strong>Attributes</strong> show those parts of the spec as written, with their lines. They are to
-read: change them in the spec, and the page follows. A step that reads another step's spec for its logsums links to
-it at the right of the tabs.</p>
-<p>A step without a table, such as the trip matrices or your own Python, shows what it <strong>reads</strong> and <strong>writes</strong>, column by
-column, with the step that makes each, and its <strong>settings</strong>.</p>
+<p><strong>Availability</strong>, <strong>Prepared columns</strong> and <strong>Attributes</strong> show those parts of the spec as written. You can only read them here: change them in
+the file, and the page follows. A step that takes its logsums from another step's spec links to it at the right of the tabs.</p>
 </section>
 <section id="what-a-name-is">
 <h3>What a name is<a class="headerlink" href="#what-a-name-is" title="Link to this heading">¶</a></h3>
-<p>Click a name in an open term, or in one of the tabs:</p>
+<p>Click a name in an open term, or in one of the tabs. A name inside its definition opens too, and the trail at the top leads back.</p>
 <p><img alt="Tour mode choice's ivt clicked: its definition for each mode under the term" src="_images/ui-names.png" /></p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -534,26 +590,33 @@ column, with the step that makes each, and its <strong>settings</strong>.</p>
 </tbody>
 </table>
 </div>
-<p>A name inside a definition opens too, and the trail at the top (<code class="docutils literal notranslate"><span class="pre">ivt</span> <span class="pre">/</span> <span class="pre">ivot</span> <span class="pre">/</span> <span class="pre">chooser.value_of_time</span></code>) leads back.</p>
 </section>
 <section id="plain-names">
 <h3>Plain names<a class="headerlink" href="#plain-names" title="Link to this heading">¶</a></h3>
-<p><em>Lives alone</em> and <em>Each tour chooses how to travel</em> come from <code class="docutils literal notranslate"><span class="pre">words.yaml</span></code> in the extension's folder: plain words for
-its steps, alternatives, codes, coefficients and columns. What a code means may differ by region, so a project's own words come
-first: the <code class="docutils literal notranslate"><span class="pre">codes:</span></code> of a column in <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>, then a <code class="docutils literal notranslate"><span class="pre">words.yaml</span></code> in a package folder of the project, then the
-one of the starter it extends, and the extension's last. A name that is in none of them shows as words made from the name
-(<code class="docutils literal notranslate"><span class="pre">coef_age_16_plus</span></code> as <em>Age 16 plus</em>). To name a term of your own, put a comment at the end of its line; that comes first:</p>
+<p><em>Lives alone</em> and <em>Each tour chooses how to travel</em> are plain words for names in the files. To name a term of your own, put a comment at the end of
+its line:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">utilities</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.b_rain[alt] * dest.rain_days</span><span class="w">   </span><span class="c1"># Rainy days at the destination</span>
 </pre></div>
 </div>
-<p>The extension's words name no unit of distance, as skims may be in miles or kilometres; those of the MTC and SANDAG starters
-say miles. Say yours in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/words.yaml</span></code> of the project, and the panels of the Compare tab name it too:</p>
+<p>The others come from a <code class="docutils literal notranslate"><span class="pre">words.yaml</span></code> in the extension's folder. A name without words is shown as words made from it: <code class="docutils literal notranslate"><span class="pre">coef_age_16_plus</span></code> as <em>Age 16
+plus</em>. Nothing in a run reads these words.</p>
+<details>
+<summary>Change these words, or the unit of distance</summary>
+<p>The first of these that has the name counts:</p>
+<ol class="arabic simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">codes:</span></code> of a column in <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>, for what a code means,</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">words.yaml</span></code> in a package folder of the project,</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">words.yaml</span></code> of the starter it extends,</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">words.yaml</span></code> of the extension.</p></li>
+</ol>
+<p>The words of the MTC and SANDAG starters say miles, and the extension's name no unit. Say yours in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/words.yaml</span></code>, and
+the Compare tab names it too:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">data</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">od.DIST</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Kilometres to the zone</span>
 </pre></div>
 </div>
-<p>Nothing in a run reads these words.</p>
+</details>
 </section>
 </section>
 <section id="the-graph">
@@ -565,17 +628,20 @@ say miles. Say yours in <code class="docutils literal notranslate"><span class="
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <p><img alt="the Graph tab with tour_mode_choice picked: 16 steps that feed it in blue, 7 that it feeds in orange, and a wire from each" src="_images/ui-graph.png" /></p>
-<p>The <strong>Graph</strong> tab shows the whole model on one page: every step by name, a card for each stage, read down the columns in the order
-they run. The colour before a step is the table that it writes.</p>
+<p>The <strong>Graph</strong> tab shows every step by name, a card for each stage, in the order they run. The colour before a step is the table that it writes.</p>
 <ul class="simple">
 <li><p><strong>Click a step</strong>: what feeds it turns blue, what it feeds turns orange, and the panel names the columns that pass between them.
-<strong>Open the step</strong> goes to its page to edit it. The way back is <strong>Show in the graph</strong> in the step's <strong>⋯</strong> menu.</p></li>
-<li><p><strong>All the way</strong> adds the steps that are linked through others: everything a change to this step can reach.</p></li>
+<strong>Open the step</strong> goes to its page. <strong>Show in the graph</strong>, in the step's <strong>⋯</strong> menu, comes back.</p></li>
+<li><p><strong>All the way</strong> adds the steps that are linked through others: everything that a change to this step can reach.</p></li>
 <li><p><strong>Click a table</strong> above the drawing: blue steps write it, orange ones only read it.</p></li>
 <li><p><strong>!</strong> marks a step that does not fit.</p></li>
 </ul>
-<p>The drawing follows your files as the other screens do, and the address keeps what is picked.
-<a class="reference internal" href="cli.html#the-interactive-page"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">graph</span> <span class="pre">-o</span> <span class="pre">page.html</span></code></span></a> saves the same drawing as a page to send to someone.</p>
+<p><a class="reference internal" href="cli.html#the-interactive-page"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">graph</span> <span class="pre">-o</span> <span class="pre">page.html</span></code></span></a> saves the same drawing as a page to send to someone.</p>
+</section>
+<section id="on-a-phone">
+<h2>On a phone<a class="headerlink" href="#on-a-phone" title="Link to this heading">¶</a></h2>
+<p>The list at the left folds into a bar: <strong>Steps</strong> on Models, <strong>Runs and decisions</strong> on Compare. Tap it to open the list.</p>
+<p><img alt="Three phone screens: a model, its steps opened, and Compare" src="_images/ui-phone.png" /></p>
 </section>
 <section id="editing-a-model">
 <h2>Editing a model<a class="headerlink" href="#editing-a-model" title="Link to this heading">¶</a></h2>
@@ -585,54 +651,81 @@ they run. The colour before a step is the table that it writes.</p>
 <figcaption><strong>Video, 0:55.</strong> Type a new number, add a term, and undo what you did not mean. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p><img alt="Four numbers changed in two models: the changed cells are outlined, and the list at the bottom has the old and new value of each with Undo" src="_images/ui-edit.png" /></p>
 <ul class="simple">
-<li><p><strong>Change a number</strong>: click it, type, and press Enter to go to the one below. Leave it empty for a blank cell, or press
-Esc to leave it as it was. You can type over a number that is still being saved: the last one you entered is kept, and Esc drops only
-what you typed since. When the file got another number while you typed, yours is not written and the app says so.</p></li>
-<li><p><strong>Add a term</strong>, or <strong>Edit</strong>, <strong>Copy</strong> or <strong>Delete</strong> an open one. While you type, the coefficients and columns that fit show under the box,
-and brackets are checked. A comment after the term, such as <code class="docutils literal notranslate"><span class="pre">#</span> <span class="pre">Big</span> <span class="pre">household</span></code>, becomes its name. A term that names a coefficient without a
-number has <strong>Add it</strong>: <strong>Save</strong> then writes its rows too, at 0 for each option, and <strong>Cancel</strong> writes nothing. The app asks before a click
-elsewhere, also in the <strong>⋯</strong> menu, loses a term you are writing.</p></li>
+<li><p><strong>Change a number</strong>: click it, type, and press Enter to go to the one below. Empty makes a blank cell, and Esc leaves it as it was.</p></li>
+<li><p><strong>Add a term</strong>, or <strong>Edit</strong>, <strong>Copy</strong> or <strong>Delete</strong> an open one. The coefficients and columns that fit show as you type. A comment after
+the term, such as <code class="docutils literal notranslate"><span class="pre">#</span> <span class="pre">Big</span> <span class="pre">household</span></code>, becomes its name.</p></li>
+<li><p><strong>Add it</strong> gives a coefficient that has no number yet its rows, at 0 for each option. <strong>Save</strong> writes them with the term, and <strong>Cancel</strong> writes nothing.</p></li>
 <li><p>A number that several terms or models use says so, because an edit changes them all.</p></li>
 </ul>
-<p>The bar at the bottom counts what the project changes, and so does the badge of each step. <strong>Show changes</strong> lists each one,
-the old value and the new, with:</p>
+<p>An edit is saved at once, and lint checks the project again when you pause. An edit that the project would not load with, that does not read
+back as meant, or that is of a read-only file is refused with the reason, and nothing is written. So is a number that changed in the file while you typed.</p>
+<section id="undo-and-revert">
+<h3>Undo and revert<a class="headerlink" href="#undo-and-revert" title="Link to this heading">¶</a></h3>
+<p><img alt="Four numbers changed in two models: the changed cells are outlined, and the list at the bottom has the old and new value of each with Undo" src="_images/ui-edit.png" /></p>
+<p>The bar at the bottom counts what the project changes. <strong>Show changes</strong> lists each one, the old value and the new:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Button</p></th>
+<th class="head"><p>Takes back</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Undo</strong></p></td>
+<td><p>one change</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Revert this model</strong></p></td>
+<td><p>all changes of a step</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Revert all</strong></p></td>
+<td><p>every change</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Bring my changes back</strong>, or <strong>Undo the last revert</strong></p></td>
+<td><p>the revert itself</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>In a project that <a class="reference internal" href="concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">extends</span></a> a starter, a change is any difference from the starter, also one made by
+hand. In a project that owns its files, it is any difference from what the file held before the app first wrote it, for as long as the app runs.</p>
+<details>
+<summary>What a revert takes back, and what it leaves</summary>
 <ul class="simple">
-<li><p><strong>Undo</strong> for one change,</p></li>
-<li><p><strong>Revert this model</strong> for all of a step's,</p></li>
-<li><p><strong>Revert all</strong> for every model's,</p></li>
-<li><p><strong>Bring my changes back</strong> (or <strong>Undo the last revert</strong>), if that was not what you meant.</p></li>
+<li><p><strong>Changes from before the app started, or made by hand</strong>: a revert asks first. <strong>Revert only what changed since</strong> keeps them.</p></li>
+<li><p><strong>The order of the terms</strong> does not change the utility, so it is no change.</p></li>
+<li><p><strong>The order of the steps</strong> in a package.yaml of your own is one change, under <strong>Run order</strong>. <strong>Revert the order</strong> changes only which steps run and
+where: their settings, and the steps you added by hand, stay.</p></li>
+<li><p><strong>A step that you added</strong> by hand under <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml is no change. What you then change of it in the app is one.</p></li>
+<li><p><strong>A step moved by hand</strong> in the lists of a project that owns its files is listed while a move made in the app is, and goes back too.</p></li>
+<li><p><strong>Comments</strong> on a step's lines, and right above them, go and come back with the step.</p></li>
+<li><p>A revert that cannot be done exactly, or that would leave a project that does not load, is refused with the reason.</p></li>
 </ul>
-<p>In a project that <a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref">extends</span></a> a starter, a change is any difference from the
-starter, also one made by hand or before the app started. In
-a project that owns its files, it is any difference from what the file held before the app first wrote it, for as long as the app runs.
-That is so too for a step that <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml adds, with <code class="docutils literal notranslate"><span class="pre">use:</span></code>, <code class="docutils literal notranslate"><span class="pre">python:</span></code> or <code class="docutils literal notranslate"><span class="pre">model:</span></code> or by its place alone (<code class="docutils literal notranslate"><span class="pre">{after:</span> <span class="pre">cdap}</span></code>): that the step is there is no change, and a setting,
-a move or a take out of it that you make in the app is one. So is a move that changes only the order of the lines of <code class="docutils literal notranslate"><span class="pre">steps:</span></code>,
-as of two steps that both go <code class="docutils literal notranslate"><span class="pre">after:</span> <span class="pre">free_parking</span></code>: it is listed at the step that was moved, whoever moved the others. In a
-project that owns its files, a line of <code class="docutils literal notranslate"><span class="pre">steps:</span></code> moved by hand is listed too while a move made in the app is, and goes back to where it stood. Of the steps that a
-package.yaml of the project's own lists, the list has their order as one change under <strong>Run order</strong>, each step taken out there too, and what
-a step written out there says, such as a setting, under that step. <strong>Undo</strong> or <strong>Revert the order</strong> changes only which steps run and where: a step
-that runs keeps its settings, and a step you added by hand stays. A step taken out is written in
-package.yaml again as it was before you changed it in the app; <strong>Put back</strong> keeps what you set in it. When you put a step in another stage by
-hand on or beside the lines that the app moved, or anywhere in a list by stage once the app has written it, the stages and the order are listed as one change, and go back together. The order of the terms does not change the utility, so a
-term deleted and typed again elsewhere is no change. <strong>Revert this model</strong> and <strong>Revert all</strong> put what the list leaves out back as well:
-the term where it stood, with the comment that names it, and what you had changed in a step before you took it out. <strong>Revert this model</strong>
-leaves the lines of other steps in project.yaml as they are.</p>
-<p>A revert asks before it takes back what was changed by hand or before the app started. <strong>Revert only what changed since</strong> leaves those, and a
-number that was changed before and again since goes back to what it was when the app started. A step taken out that had changed settings
-before goes back with them or without. What you had already put back as the starter has it is in no list, and stays so. A revert does what it says or nothing:
-one it cannot do exactly, or that would leave a project that does not load, is refused with the reason.</p>
-<p>Each edit changes only its own lines: a term is the lines from its <code class="docutils literal notranslate"><span class="pre">-</span> </code> to the next item, a coefficient row is
-one line of the CSV, and line ends and every other line, comments too, stay as they were. An edit that would not read back as
-meant, a term that is two terms, a value that is not a number, or a change the project would not load with is refused with the
-reason, and nothing is written. So is a change of a file that is read only. An edit shows at once, and lint checks
-the project again when you pause.</p>
+</details>
+</section>
+</section>
+<section id="settings-and-run-order">
+<h2>Settings and run order<a class="headerlink" href="#settings-and-run-order" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-steps.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/app-steps.mp4" aria-label="Video: Settings and run order, 0:50"></video>
+<figcaption><strong>Video, 0:50.</strong> Change a setting, drag a step to another place, and see at once when it does not fit there. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="school_location with its shadow pricing changed and its menu open; free_parking, moved before the step it needs, has a mark in the run order" src="_images/ui-steps.png" /></p>
+<ul class="simple">
+<li><p><strong>Settings</strong> are the step's <code class="docutils literal notranslate"><span class="pre">with:</span></code>, and <code class="docutils literal notranslate"><span class="pre">shadow_pricing</span></code> for a step that finds shadow prices. Change a value (written as YAML: <code class="docutils literal notranslate"><span class="pre">10</span></code>, <code class="docutils literal notranslate"><span class="pre">[1,</span> <span class="pre">2]</span></code>),
+empty it to take it out, or <strong>Add a setting</strong>. One that the extension fills in says <strong>standard value</strong>. A misspelt setting, or one the step does
+not take, shows under <strong>Does not fit</strong>.</p></li>
+<li><p><strong>Move a step</strong>: drag it to another place in its package, or use <strong>Move up</strong> and <strong>Move down</strong> in its <strong>⋯</strong> menu. The steps it cannot go beside
+fade. A step that then reads a column before it is written does not fit.</p></li>
+<li><p><strong>Take out</strong>, in the same menu, takes a step out of the run. It is then listed under the run order, with <strong>Put back</strong>, which also brings its
+settings back. A step that <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml adds comes back with <strong>Undo</strong>.</p></li>
+</ul>
+<p>In a package of your own, the list of steps to put back also has the starter's steps that you left out, and your own models that <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code> does not name.</p>
+</section>
 <section id="which-file-an-edit-goes-to">
-<h3>Which file an edit goes to<a class="headerlink" href="#which-file-an-edit-goes-to" title="Link to this heading">¶</a></h3>
-<p>In a project with models of its own, as <a class="reference internal" href="cli.html#new"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span></code></span></a> makes it, an edit changes the number, the term or the
-setting in the file where it stands. In a project that <a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref">extends</span></a> a starter, the
-starter's files are never written:</p>
+<h2>Which file an edit goes to<a class="headerlink" href="#which-file-an-edit-goes-to" title="Link to this heading">¶</a></h2>
 <div class="cg-figure">
 <svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 292" role="img" aria-label="Where an edit goes in a project that extends a starter. A number goes to the project's own copy of the model's CSV. A term or a Match by source goes to its own copy of the model's YAML file. A setting, or a step moved or taken out, is a line in project.yaml. The starter's files are never changed.">
   <defs><marker id="cg-uwhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -674,497 +767,77 @@ starter's files are never written:</p>
   <text class="cg-sub" x="611" y="112" text-anchor="middle">copied</text>
 </svg>
 </div>
-<p>The first edit copies the one file it needs into the project's own package folder, at the same
-place, where the run finds it first: a number copies only the CSV, a term only the spec. The foot of the
-table then says <strong>this project's own copy</strong>, and the starter's later changes to that file no longer reach the
-project. When a revert leaves the copy the same as the starter's file, the copy is taken away.
-(<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">copy</span> <span class="pre">STEP</span></code> makes both copies from the command line.)</p>
-</section>
-</section>
-<section id="settings-and-run-order">
-<h2>Settings and run order<a class="headerlink" href="#settings-and-run-order" title="Link to this heading">¶</a></h2>
-<figure class="cg-video">
-<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-steps.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/app-steps.mp4" aria-label="Video: Settings and run order, 0:50"></video>
-<figcaption><strong>Video, 0:50.</strong> Change a setting, drag a step to another place, and see at once when it does not fit there. Recorded with the development version, December 2026; the voice is computer-generated,
-and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
-</figure>
-<p><img alt="school_location with its shadow pricing changed and its menu open; free_parking, moved before the step it needs, has a mark in the run order" src="_images/ui-steps.png" /></p>
-<ul class="simple">
-<li><p><strong>Settings</strong> are the step's <code class="docutils literal notranslate"><span class="pre">with:</span></code>, and <code class="docutils literal notranslate"><span class="pre">shadow_pricing</span></code> for a step that finds shadow prices. Change a value (written as YAML: <code class="docutils literal notranslate"><span class="pre">10</span></code>, <code class="docutils literal notranslate"><span class="pre">[1,</span> <span class="pre">2]</span></code>),
-empty it to take it out, or <strong>Add a setting</strong>. As with a number, you can type over one that is still being saved. One the extension fills in says <strong>standard value</strong>. A setting the step does not
-take, or a misspelt one, shows under <strong>Does not fit</strong>, as in <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>.</p></li>
-<li><p><strong>Drag a step</strong> to another place in its package, or use <strong>Move up</strong>, <strong>Move down</strong> and <strong>Take out</strong> in its <strong>⋯</strong> menu.
-A line shows where it lands, and the steps it cannot go beside fade.
-The steps the project took out are listed under the run order, each with <strong>Put back</strong>. A step that you took out since the app
-started comes back with the settings and the place that <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml gave it, or at the starter's place when
-that place was beside a step that is out of the run too. In a package the project owns
-these are the steps taken out since the app started, those of the starter it is a copy of, and models of your own that its list does not name.
-A step that <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml adds comes back with <strong>Undo</strong>, where it was.
-A step that now reads a column before it is written does not fit.</p></li>
-</ul>
-<p>Where it writes, <a class="reference internal" href="#which-file-an-edit-goes-to">in a picture</a>:</p>
-<ul class="simple">
-<li><p>A setting of a starter's step goes to <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml, as the smallest change that gives the value
-you asked for (the starter's file is not copied). How shadow prices are found always goes there.</p></li>
-<li><p>A setting of a step whose <code class="docutils literal notranslate"><span class="pre">models/&lt;step&gt;.yaml</span></code> the project owns is changed in that file: the lines of its
-<code class="docutils literal notranslate"><span class="pre">with:</span></code> that differ, and the comments beside them stay. The same goes for a step written out in the project's own package.yaml.</p></li>
-<li><p>A move or a take out in a starter's package is one line of <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml
-(<a class="reference internal" href="concepts/packages.html#id1"><span class="std std-ref">changing one step</span></a>): <code class="docutils literal notranslate"><span class="pre">after:</span></code> the step before it, <code class="docutils literal notranslate"><span class="pre">first_in:</span></code> its stage when it is
-first, or <code class="docutils literal notranslate"><span class="pre">null</span></code> to take it out. The starter's <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code> is not copied, so its later changes still reach
-the project. A step moved back to where the starter has it loses its line. A line that has to apply after the others goes below them.
-A move that would need the line of another step is refused, and says which step to move instead.</p></li>
-<li><p>In a package.yaml the project owns (and whose steps project.yaml does not move), a move or take out edits
-that file in place: the step's name moves in its stage's list. Such moves stay inside a stage.</p></li>
-</ul>
-<p>In both files a step's comments are those on its lines and those right above it. They go where the step's lines go: along with a move, out when
-the lines go, and back with <strong>Put back</strong>, <strong>Undo</strong> and <strong>Bring my changes back</strong>. The app remembers those of a line that went, for as long as it runs: a step that you
-move past the starter's place, where it needs no line, has them again on its next line. A comment that a blank line sets apart stays where it is, as does one right above a <code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">stage:</span></code> line.</p>
-</section>
-<section id="the-limits-of-a-loop">
-<h2>The limits of a loop<a class="headerlink" href="#the-limits-of-a-loop" title="Link to this heading">¶</a></h2>
-<figure class="cg-video">
-<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/loop-limits.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/9ddffa5216f01ea6d42580885ed95be1021dc56b/videos/loop-limits.mp4" aria-label="Video: How long a loop runs, 0:45"></video>
-<figcaption><strong>Video, 0:45.</strong> Set the most passes of a demand and supply loop, and when it stops early, on the loop&#x27;s page. Recorded with the development version, December 2026; the voice is computer-generated,
-and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
-</figure>
-<p><img alt="The loop demand_supply open: its head in the run order says at most 6 passes, or under 1%, and its page has a box for each of the two limits" src="_images/ui-loop.png" /></p>
-<p>A <a class="reference internal" href="models/loops.html"><span class="std std-doc">demand and supply loop</span></a> has its own page. Click the loop in the run order to open it. The loop ends at the first of
-its two limits, and each has a box on that page. Type a number and press Enter. You can type over one that is still being saved.</p>
+<p>A starter's files are never written. Each edit changes only its own lines, and every other line and comment stays.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>box</p></th>
-<th class="head"><p>in project.yaml</p></th>
-<th class="head"><p>what it does</p></th>
+<tr class="row-odd"><th class="head"><p>You change</p></th>
+<th class="head"><p>In a file of your own</p></th>
+<th class="head"><p>Of a starter that you extend</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><strong>At most … passes</strong></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">max_iterations:</span> <span class="pre">10</span></code></p></td>
-<td><p>the loop never runs more passes than this</p></td>
+<tr class="row-even"><td><p>a number</p></td>
+<td><p>its row of the CSV</p></td>
+<td><p>a copy of the CSV in your package folder</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Once demand moves under … %</strong></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">until:</span> <span class="pre">{demand_change:</span> <span class="pre">0.01}</span></code></p></td>
-<td><p>it ends sooner, when a pass moves less demand than this; <code class="docutils literal notranslate"><span class="pre">1</span></code> is <code class="docutils literal notranslate"><span class="pre">0.01</span></code></p></td>
+<tr class="row-odd"><td><p>a term, or <strong>Match by</strong></p></td>
+<td><p>the lines of the spec</p></td>
+<td><p>a copy of the spec in your package folder</p></td>
+</tr>
+<tr class="row-even"><td><p>a setting</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">with:</span></code> in <code class="docutils literal notranslate"><span class="pre">models/&lt;step&gt;.yaml</span></code>, or in the step's entry in <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code></p></td>
+<td><p>the smallest change under <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml</p></td>
+</tr>
+<tr class="row-odd"><td><p>how shadow prices are found</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml</p></td>
+</tr>
+<tr class="row-even"><td><p>the place of a step</p></td>
+<td><p>the list in <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code>, inside its stage</p></td>
+<td><p>one line of <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml: <code class="docutils literal notranslate"><span class="pre">after:</span></code>, <code class="docutils literal notranslate"><span class="pre">first_in:</span></code>, or <code class="docutils literal notranslate"><span class="pre">null</span></code> to take it out</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="ui-run.html#the-limits-of-a-loop"><span class="std std-ref">the limits of a loop</span></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">run:</span></code> in project.yaml</p></td>
+<td><p>a copy of <code class="docutils literal notranslate"><span class="pre">run:</span></code> in your project.yaml</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>Leave the second box empty to run every pass: the file then says <code class="docutils literal notranslate"><span class="pre">until:</span> <span class="pre">{}</span></code>, and a comment on that line stays. A change is listed
-with the others, under <strong>Loop</strong> and its name, with <strong>Undo</strong> and <strong>Revert this loop</strong>.</p>
-<p>Only the number changes where it stands in <code class="docutils literal notranslate"><span class="pre">run:</span></code>. A project that runs the loop of one it
-<a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref">extends</span></a> has no <code class="docutils literal notranslate"><span class="pre">run:</span></code> of its own, and a project's <code class="docutils literal notranslate"><span class="pre">run:</span></code> replaces its parent's whole. So the
-first change copies the parent's <code class="docutils literal notranslate"><span class="pre">run:</span></code> into your project.yaml, and later changes to the parent's run order no longer reach it. Undo the
-change, or type the parent's numbers again, while the app that copied it still runs, and the copy goes. The app edits no other part of a loop: its steps and new loops are written in
-project.yaml.</p>
-</section>
-<section id="running">
-<h2>Running<a class="headerlink" href="#running" title="Link to this heading">¶</a></h2>
-<figure class="cg-video">
-<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-run.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/app-run.mp4" aria-label="Video: Start a run and follow it, 0:47"></video>
-<figcaption><strong>Video, 0:47.</strong> Pick a scenario, watch each step, and open the results. Recorded with the development version, December 2026; the voice is computer-generated,
-and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
-</figure>
-<p><img alt="the Run screen while non_mandatory_tour_frequency runs: steps done and running, and what the run prints" src="_images/ui-run.png" /></p>
-<p>The <strong>Run</strong> tab starts <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span></code> with a name, and a flow, scenario, memory budget and number of workers
-when you give them. It shows the command it runs, the same as you would type. A run saves to <code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code> like any
-other, and lint's check before it starts is the same, so the button waits until every step fits. In a project with
-several flows, the form starts at the one the app shows (<code class="docutils literal notranslate"><span class="pre">--flow</span></code>), and the run order and the check on this screen follow
-the flow you choose.</p>
-<p>The name offered is a free one (<code class="docutils literal notranslate"><span class="pre">base</span></code>, then <code class="docutils literal notranslate"><span class="pre">run-2</span></code>, or the scenario's), so a run you have is never replaced by
-default. Type the name of a saved run to replace it: the button then asks once more, by name. The saved run is kept
-beside the new one as <code class="docutils literal notranslate"><span class="pre">NAME.before</span></code> until the new one finishes, and stays when the new one fails.</p>
-<section id="before-a-run">
-<h3>Before a run<a class="headerlink" href="#before-a-run" title="Link to this heading">¶</a></h3>
-<p>A run needs its data on this machine, and some steps a Python package. When one is not there, the Run tab says so before you
-start, with the command that brings it:</p>
-<p><img alt="the Run screen of a new project: its data files are missing, with the command that downloads them and a Copy button, and Start the run is greyed out" src="_images/ui-to-get.png" /></p>
-<p>Copy the command and run it in a terminal. The note goes away by itself when the files are there, and the button works again.
-The command for the files is the project's own, under <a class="reference internal" href="models/inputs.html#say-where-the-files-come-from"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">fetch:</span></code></span></a> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>.</p>
-</section>
-<section id="while-it-runs">
-<h3>While it runs<a class="headerlink" href="#while-it-runs" title="Link to this heading">¶</a></h3>
-<p>While it runs, the run order marks each step done, running or stopped, and a table gives each step's seconds,
-rows and peak memory, with the memory the run holds now. All of it comes from the run folder's
-<code class="docutils literal notranslate"><span class="pre">progress.jsonl</span></code>, which every process of the run writes to, so steps that run in blocks show which blocks are in
-them; the peak of such a step is that of its processes added up, as in <code class="docutils literal notranslate"><span class="pre">steps.csv</span></code>. <strong>Stop</strong> at the top of the run stops
-it as Ctrl-C would, and its run.json says stopped. A run that goes on all the same
-is asked again, and ended after 20 seconds. A run goes on if you stop the
-app, and the app follows a run that is going when it opens, whether an earlier app or a shell started it. Of a run of
-several seeds it shows the seed that started last, and <strong>Stop</strong> stops them all.</p>
-<p>A finished run has <strong>See the results</strong>. One that failed says why in a red box at its top, with a link to the step it
-failed in. On the right are the project's saved runs, as <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">list</span></code> lists them; click one to see its results.
-A <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a> made by <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">study</span></code> is listed too; it opens on the <a class="reference internal" href="#compare">Compare</a> tab, as Results opens single runs.</p>
-</section>
-<section id="a-calibration">
-<h3>A calibration<a class="headerlink" href="#a-calibration" title="Link to this heading">¶</a></h3>
-<figure class="cg-video">
-<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-calibrate.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/cc1527bb361d230e121e01560784c593e929a47b/videos/app-calibrate.mp4" aria-label="Video: Calibrate in the browser, 1:08"></video>
-<figcaption><strong>Video, 1:08.</strong> See what a calibration will do, start it, stop it, carry it on, and open its report. Recorded with the development version, December 2026, with made-up targets; the voice is computer-generated,
-and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
-</figure>
-<p><strong>Calibrate it</strong>, beside <strong>Run the model</strong>, starts a <a class="reference internal" href="calibration.html"><span class="std std-doc">calibration</span></a>. You write its file and its targets first
-(<a class="reference internal" href="calibration.html#write-the-calibration"><span class="std std-ref">how to</span></a>); the app lists what it finds in <code class="docutils literal notranslate"><span class="pre">calibrations/</span></code>. The targets in these pictures are made up.</p>
-<p><img alt="the calibrations of a project, one picked, and what it will do: move 31 numbers of tour_mode_choice, run 31 of 45 steps, compare 27 target rows, again until every row is met" src="_images/ui-calibrate-plan.png" /></p>
-<p><strong>Before it starts</strong>, pick one to see what it will do, in three boxes: the numbers it may <strong>move</strong>, the steps it then <strong>runs</strong> again
-(marked in the run order), and the target rows it <strong>compares</strong> with. Open a line under them for each target with its sample, how far
-each number may move, and the warnings about targets that rest on few observations. When something in the file is wrong, it says what, and the
-button waits. For a quick try, type a number of households.
-Targets <a class="reference internal" href="calibration.html#targets-from-a-survey"><span class="std std-ref">from a survey</span></a> show as they were worked out last. They are worked out as you pick the calibration when there are none yet, or when their summary has other columns since.</p>
-<p><img alt="a calibration while it runs: a bar for each pass, with 16, 24 and 25 of 27 target rows met, and pass 4 running" src="_images/ui-calibrate.png" /></p>
-<p><strong>While it runs</strong>, each pass has a bar with how many target rows it met. The pass that it keeps at the end is marked. <strong>See the report</strong>
-opens <a class="reference internal" href="#the-report-of-a-calibration">its report</a> once it is done. Your project does not change until you accept the result, with the command that the report shows.</p>
-<p><img alt="a stopped calibration: its two passes, the last result put back, and a button that carries on from pass 2" src="_images/ui-calibrate-stopped.png" /></p>
-<p><strong>When it stopped</strong>, by <strong>Stop</strong> or a failure, the last result is back as it was, and the passes are kept: <strong>Carry on from pass 2</strong> goes on
-from there (<a class="reference internal" href="calibration.html#carry-on-a-calibration-that-stopped"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">--resume</span></code></span></a>). One that used up its passes can have more in the same way.
-If its targets changed since, the box says so, and it starts over from the best numbers so far. The app offers this for a calibration
-saved under its own name; for one with another name, use the command line.</p>
-<p>A finished calibration is a run and a scenario of its name, so the Compare tab puts it beside other runs. <strong>Calibrate again</strong>, on its results, comes back here.
-A calibration started from a shell shows here too.</p>
-<p>After <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--accept</span></code>, a model shows its calibrated numbers. In a project that extends a starter they
-are rows of <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code>, which <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in project.yaml names. The app does not change the numbers of such a model
-yet, nor of one that <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> gives values itself: a line over the table says which file to edit.</p>
-</section>
-</section>
-<section id="results">
-<h2>Results<a class="headerlink" href="#results" title="Link to this heading">¶</a></h2>
-<p><img alt="a saved run: how long it took, what an edit since would recompute, and its summaries" src="_images/ui-results.png" /></p>
-<p>The <strong>Results</strong> tab opens a saved run, <code class="docutils literal notranslate"><span class="pre">base</span></code> until you click another in the list: its summaries as tables, its time per
-step, and which steps an edit made since would recompute (what <a class="reference internal" href="cli.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code></span></a> says), each a link to the
-step. A run that failed or was stopped opens too, with the message and the steps it got through. One that is still going
-has the steps so far, and its summaries once it has ended. A run of several seeds (<code class="docutils literal notranslate"><span class="pre">--seeds</span></code>) is listed with a run for each seed.
-<strong>Compare with</strong> on an open run puts it beside others on the next tab: a scenario beside the project as it is, and
-any other run as the base.</p>
-<section id="the-report-of-a-calibration">
-<h3>The report of a calibration<a class="headerlink" href="#the-report-of-a-calibration" title="Link to this heading">¶</a></h3>
-<figure class="cg-video">
-<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-calibration.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/348226607b6499b7eed6957ffa1957970b05cc5b/videos/app-calibration.mp4" aria-label="Video: Read a calibration in the browser, 1:12"></video>
-<figcaption><strong>Video, 1:12.</strong> How many targets are met, which are still off and why, and what the calibration changed. Recorded with the development version, December 2026, with made-up targets; the voice is computer-generated,
-and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
-</figure>
-<p><img alt="the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, the command that keeps the new numbers, and every row before and after beside its target" src="_images/ui-calibration.png" /></p>
-<p>A run that <a class="reference internal" href="calibration.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span></code></span></a> made opens on its report, and the list of runs says how many target rows each
-one met. The targets in these pictures are made up.</p>
 <ul class="simple">
-<li><p><strong>The answer first</strong>: how many rows are met, the rows still off, by how much, and why the calibration ended.</p></li>
-<li><p><strong>What to do next</strong>: a calibration does not change your project. The box says where the new numbers are, with a link that
-compares them with the base, and the command that makes them the project's own.</p></li>
-<li><p><strong>Before and after</strong>: a line for each target row, from where it was (hollow) to where it is (filled). The green band is the
-tolerance. In a target of more than 12 rows, those that were met all along are folded.</p></li>
-<li><p><strong>How sure each target is</strong>: <strong>sample</strong> is how many observations the row itself has, such as the 7 tours by taxi of the 2,124 in a survey;
-hold the mouse over it for the whole. Yellow marks a
-target that <a class="reference internal" href="calibration.html#how-sure-is-a-target"><span class="std std-ref">few observations</span></a> make unsure, and a frame one that rests on far too few.</p></li>
+<li><p><strong>A copy</strong> is made by the first edit. The foot of the table then says <strong>this project's own copy</strong>, and the starter's later changes to that file
+do not reach the project. The copy goes away when a revert leaves it the same as the starter's.
+<a class="reference internal" href="cli.html#copy"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">copy</span> <span class="pre">STEP</span></code></span></a> copies both files of a step from the command line.</p></li>
+<li><p><strong>A line under <code class="docutils literal notranslate"><span class="pre">steps:</span></code></strong> copies nothing, so the starter's later changes still arrive
+(<a class="reference internal" href="concepts/changing-a-project.html#changing-one-step"><span class="std std-ref">changing one step</span></a>). A step moved back to the starter's place loses its line. A move that would need
+the line of another step is refused, and says which step to move instead.</p></li>
+<li><p><strong>When <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml already moves steps</strong> of a package of your own, the app writes further moves there too.</p></li>
 </ul>
-<p>Click a row to see which changes moved it, by about how much, and what its sample did to its tolerance. When nothing that the calibration may change moves a row that is
-still off, it says so:</p>
-<p><img alt="one row opened: from 3.1% to 0.9% against a target of 1.2%, a target that rests on 2 of 190 observations, which makes the tolerance wider, and the shifts that moved it, each with a bar" src="_images/ui-calibration-row.png" /></p>
-<p><strong>What it changed</strong> lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after,
-with a link to the model. <strong>could be off</strong> says <a class="reference internal" href="calibration.html#does-anything-hold-this-shift"><span class="std std-ref">how far the shift could go</span></a> before the targets showed it. A shift that
-hardly any target holds, or that rests on few observations, is named under the table:</p>
-<p><img alt="the shifts of the calibration as bars, one opened to its two coefficients, before and after" src="_images/ui-calibration-changed.png" /></p>
-<p>Below are the targets that were only reported, the watched summaries, and the passes. <strong>Summaries and steps</strong> has the rest of the run,
-as for any other.</p>
-</section>
-</section>
-<section id="compare">
-<h2>Compare<a class="headerlink" href="#compare" title="Link to this heading">¶</a></h2>
-<figure class="cg-video">
-<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-compare.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/app-compare.mp4" aria-label="Video: Compare runs in the browser, 1:06"></video>
-<figcaption><strong>Video, 1:06.</strong> Free transit beside the base, for everyone and for the poorer households. Recorded with the development version, December 2026; the voice is computer-generated,
-and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
-</figure>
-<p><img alt="a scenario beside its base for poorer households of two counties: the runs and the decisions on the left, what is counted at each level, and the headline figures" src="_images/ui-compare.png" /></p>
-<p>The <strong>Compare</strong> tab puts saved runs beside a base, for everyone or for one part of the population. Each run that you
-tick on the left gets a colour, which it keeps on every chart. From the fifth run on, the colours come again with
-squares in place of dots. A <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a>'s own run of the project as it is can be the base too.</p>
-<p><strong>Who and what to count</strong> has a box for each level: households, people, tours and trips. A filter keeps the rows
-you ask for on its own level and what belongs to them on the levels after it, never what they belong to: a filter on
-trips leaves the households whole. <strong>+ Filter</strong> opens the columns of that table: from the inputs, of the areas (the
-columns of a zone, such as the county a household lives in), and those that a model made, where each run uses its own. <strong>Show more</strong> also lists the ones a person seldom needs. Tick
-values, give a from and a to, or write the expression yourself, as in the <code class="docutils literal notranslate"><span class="pre">where:</span></code> of a summary:</p>
-<p><img alt="the filter on the counties that households live in: a tick for each county, with how many households live there" src="_images/ui-compare-filter.png" /></p>
-<p><strong>Save as segment</strong> gives the filters a <a class="reference internal" href="segments.html"><span class="std std-doc">name</span></a>. It shows the lines it adds to <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>, and writes them when you press
-<strong>Save segment</strong>. A named segment also works on the command line: the line under the title prints the same numbers
-with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code>, and <strong>Save these tables</strong> writes the tables that the command writes. A study
-can show everyone, and the segments that were saved before its runs.</p>
-<p>Below stand the headline figures and a panel for each decision, in run order or the biggest change first, and for each
-summary of the project. Those with a row for each zone are folded at the end.</p>
-<p><img alt="the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range over seeds or over the runs of a study" src="_images/ui-compare-panels.png" /></p>
-<ul class="simple">
-<li><p><strong>Change</strong> draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. With several
-seeds a line shows the range. A filled dot is a change whose range leaves out zero, and a hollow dot could be chance, as
-every change of a single run could. With a 95% range, about 1 change in 20 looks clear by chance.</p></li>
-<li><p><strong>Values</strong> draws the base and each run as bars, with a dark line for the range of the value, and <strong>Table</strong> gives the numbers.</p></li>
-<li><p><strong>Open</strong>, or a click in the list of decisions, shows one decision at full width with all its options and numbers.</p></li>
-<li><p>A model with nests shows the nests first. A long list shows the rows that changed most.</p></li>
-<li><p>Changes of fewer than 500 rows are faded, in the headline figures too, and a panel says so when a filter does not narrow it.</p></li>
-</ul>
-<section id="how-sure-the-numbers-are">
-<h3>How sure the numbers are<a class="headerlink" href="#how-sure-the-numbers-are" title="Link to this heading">¶</a></h3>
-<figure class="cg-video">
-<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/compare-studies.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/8da7f47e26dc631c1f09a803b7f7bf6153754966/videos/compare-studies.mp4" aria-label="Video: Compare uncertainty studies in the browser, 1:25"></video>
-<figcaption><strong>Video, 1:25.</strong> Two studies side by side: what each takes as uncertain, the range of a result, and every run behind it. Recorded with the development version, December 2026; the voice is computer-generated,
-and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
-</figure>
-<p>Tick a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a>, or several. <strong>What is uncertain</strong> says what each one takes as unsure, and how far its runs went from the
-project's own value. Read it before the ranges: a study that varies less has narrower ranges, and is no surer for it.</p>
-<p><img alt="two studies side by side: one varies the cost of driving, the fares and the weight of travel time, the other only the cost of driving" src="_images/ui-compare-uncertain.png" /></p>
-<p>In the panels, the line of a study is how far the uncertain inputs move a number, and under the
-range stands the input that moves it most. The line says nothing about chance, as all runs of a study have the same households and
-the same random draws. A filled dot goes the same way in every draw (in nearly every one, where there are 20 or more), and a
-hollow one up in some and down in others.</p>
-<p><img alt="tour_mode_choice, open, with two studies: the range of the project as it is and of free transit in each, and the input that moves each mode most" src="_images/ui-compare-study.png" /></p>
-<p>Click a row of an open decision to see <strong>every run</strong> behind it, a dot for each draw of a study or each seed. The shade is the range,
-and the upright line the number in the table. <strong>What moves it</strong> has a bar for each input of a study: how far the
-result goes when that input goes from low to high, and its share of the ups and downs. In a scenario both are of its change, and under
-<strong>Values</strong> of its value.</p>
-<p><img alt="the transit row, open: a dot for each draw of two studies, with and without free transit, and bars for the inputs that move it" src="_images/ui-compare-runs.png" /></p>
-<p>A run of other households or another seed than the base is not shown until you press <strong>Compare anyway</strong>, and then a warning stays.
-What no filter reaches (roads, transit, the trips in the matrices, time and memory) is at the foot of the page, for
-everyone. A run that is made again under its name shows its new numbers here a few seconds after it has finished.
-The page's address holds all you picked, so a reload and the back button show the same, and so does a
-copy of the address while this app runs. Its token is new at each start.</p>
-</section>
-<section id="what-people-could-choose">
-<h3>What people could choose<a class="headerlink" href="#what-people-could-choose" title="Link to this heading">¶</a></h3>
-<figure class="cg-video">
-<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-could.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/065d6cfc2a306c3b535cc7c0fa862a812573d005/videos/app-could.mp4" aria-label="Video: What people could choose, 1:29"></video>
-<figcaption><strong>Video, 1:29.</strong> Few take the bus: could they not, or did they prefer something else? For each option, who had it beside who chose it. Recorded with the development version, December 2026; the voice is computer-generated,
-and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
-</figure>
-<p>Few people take the bus. Is there none for them, or do they prefer something else? The switch <strong>What they could choose</strong>, at the top of
-the Compare tab, puts the two side by side. The light bar is how many an option was <strong>available</strong> to, by the rules of the model, and the
-dark bar on it is how many <strong>chose</strong> it.</p>
-<p><img alt="tour_mode_choice by the kind of person: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group" src="_images/ui-could.png" /></p>
-<ul class="simple">
-<li><p><strong>A short light bar</strong> means that the option was not there for most of them. Look at its <code class="docutils literal notranslate"><span class="pre">availability:</span></code> in the model, or at the times
-and distances it reads.</p></li>
-<li><p><strong>A long light bar with a short dark one</strong> means that they could, and chose something else. Look at the coefficients.</p></li>
-<li><p><strong>Chosen when available</strong>, the last column, is the share of those with the option who took it.</p></li>
-</ul>
-<p><strong>Count an option when it</strong> has a stricter way to look. An option can be available and still so slow or dear that next to nobody would
-take it. <strong>Had a 5% chance or more</strong> counts only the options that the model itself gave a real chance:</p>
-<p><img alt="the same tours, with only the options counted that had a 5% chance or more: the light bars of cycling and transit are much shorter" src="_images/ui-could-likely.png" /></p>
-<p><strong>Group by</strong> splits the choosers by any column of their own table, or of their person or household. It starts with the column whose groups differ
-most in what they could choose. Many numbers, such as ages, fall into five groups of about the same size. The filters of <strong>Who
-and what to count</strong> work here too. With several runs ticked, buttons above the table pick the run.</p>
-<p>Pick another decision on the left. A decision with nests shows the nests first, and one that picks hours shows the hour it
-starts. Choices of a zone are grey, as every zone has its own answer there: follow them for one household on the <a class="reference internal" href="#households">Households</a> tab.
-A decision with more than 64 options says so instead of a table.</p>
-<p>A run keeps what was chosen, not what else there was. So the app works the options out again from the run's own tables, skims and
-coefficients. That takes a few seconds for each decision. In a run of more than 100,000 households it reads 100,000 of them, evenly picked, and says so.
-If a later step changed what a choice had read, such as the hours a person has left, a line under the table counts the choices that
-no longer fit. A fractional run, and one saved without its tables, can't be shown here.</p>
-</section>
-</section>
-<section id="households">
-<h2>Households<a class="headerlink" href="#households" title="Link to this heading">¶</a></h2>
-<p><img alt="The day of a household of four: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely" src="_images/ui-household.png" /></p>
-<p>The <strong>Households</strong> tab follows one household of a saved run through its day, and says why each of its people goes where they go. Look
-at a few before you trust the totals of a run, when you look for a fault in a model, or when you explain a result to someone who is
-no modeller. All these people are simulated.</p>
-<figure class="cg-video">
-<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/households.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/ebdedee83a9df23195578d6fd577073ba7cd82d5/videos/households.mp4" aria-label="Video: Follow a household through its day, 1:44"></video>
-<figcaption><strong>Video, 1:44.</strong> One family of a run on a map: where each of them goes, how likely each choice was, and why a boy has his school so far away. Recorded with the development version, December 2026; the voice is computer-generated,
-and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
-</figure>
-<p>There is nothing to switch on: the tab reads the tables of the run and its <a class="reference internal" href="concepts/choice-log.html"><span class="std std-doc">choice log</span></a>.
-<a class="reference internal" href="demo.html"><span class="std std-doc">The demo</span></a> has nine households to click through. The family in these pictures lives in The Gap, a suburb in the west of
-Brisbane. It is from an earlier run of <a class="reference internal" href="brisbane.html"><span class="std std-doc">our example</span></a>, so yours has other people.</p>
-<ul class="simple">
-<li><p><strong>The map</strong> has a line for each trip in the colour of the person who makes it, and a label at each place for what they do there.</p></li>
-<li><p><strong>The timeline</strong> has a row for each person. A dark block is a trip and a pale one a stay, and an upright line joins those who
-go out together. <strong>Play the day</strong> moves everybody through it, and you can drag the time yourself.</p></li>
-<li><p><strong>The panel</strong> says what each person does at that time, which choices of the day were the least likely, and what the household
-chose together.</p></li>
-<li><p><strong>Click a person</strong> to see their day alone, and a place or a trip to see why it was chosen.</p></li>
-</ul>
-<p><strong>The minutes and the lines are only drawn.</strong> A run knows the zones of each trip and the hour in which it begins, and nothing
-finer. The page puts the trips of a person one after the other inside their hours, by how long each one takes. The
-lines are straight, as the run does not say which streets a trip takes.</p>
-<p><strong>2 cars out, owns 1.</strong> The last row counts the household's cars that are away from home, in orange where there are more than it owns.
-Here the man drives to work, and the woman takes a car too. That is how such models work, and no mistake of the page: each person
-chooses how to travel without asking who else has the car. The row counts only the trips that take a car of the household for
-certain, as when someone drives alone or a family goes out together by car. A person who shares a car on a trip of their own may ride
-with a friend.</p>
-<section id="one-person">
-<h3>One person<a class="headerlink" href="#one-person" title="Link to this heading">¶</a></h3>
-<p><img alt="The boy's day: his way to school on the map, a row each for when, where and how, and his 11 choices in the order they were made" src="_images/ui-household-person.png" /></p>
-<p>The timeline of one person has a row each for <strong>when</strong>, <strong>where</strong> and <strong>how</strong>. The panel lists all the choices of this person in the
-order in which the run made them, each with its chance.</p>
-<p>An orange diamond marks a choice in the least likely 1% of its kind. This boy has one: he goes to school in Bundamba, 24 km from home.
-Is something wrong with the model? Click the choice to find out.</p>
-</section>
-<section id="one-choice">
-<h3>One choice<a class="headerlink" href="#one-choice" title="Link to this heading">¶</a></h3>
-<p><img alt="Where the boy goes to school: the map with the chance of every zone, dark around his home, and the school far outside of it; the panel with the zone he took and the likeliest others" src="_images/ui-household-choice.png" /></p>
-<ul class="simple">
-<li><p><strong>The box at the top</strong> says how likely the choice was. Of 2,121 zones 784 were likelier than Bundamba, and its chance was less than
-0.01%. A run does not look at every zone for each choice: it <a class="reference internal" href="models/spec.html#sampling-alternatives"><span class="std std-ref">draws some</span></a>, here 31, and
-chooses among these. There the chance was 0.88%, still lower than for 99.2% of all choices of a school in this run.</p></li>
-<li><p><strong>What was available</strong> lists the likeliest zones, and on the map a darker zone has a higher chance. The buttons over the map show
-the zones that the run looked at, or what the others who live in the same zone chose. Click a zone, on the map or in the list, to
-set it beside the one that was taken.</p></li>
-</ul>
-<p><img alt="Why Bundamba and not South Brisbane: a bar for each part of the utility and one for the random draw, then what would have changed the choice, and small maps of what the chance is made of, with distance on the large map" src="_images/ui-household-why.png" /></p>
-<ul class="simple">
-<li><p><strong>Why this and not</strong> another one: each bar is a part of the utility, and how far it speaks for one side. Distance speaks for South
-Brisbane, and the random draw for Bundamba. The draw stands for all that the model does not know about the boy, and without it South
-Brisbane would have been ahead. So this is no fault of the model, which speaks against such a long way: the boy had a rare draw. The
-sample correction makes up for zones that the run looks at more often than others.</p></li>
-<li><p><strong>What would have changed it</strong> says how much more or less one part must count for another choice. If distance counted 10% more, the
-boy would go to school in Taringa.</p></li>
-<li><p><strong>What the chance is made of</strong> has a small map for each part, and at the end the chance that they give together. Click one
-to see it on the large map, as distance is here.</p></li>
-</ul>
-<p>Every other choice opens in the same way. For one of <strong>when</strong> there is a table of hours, with the hour to leave down the side and
-the hour to come back across. For one of <strong>how</strong>, or of how many cars to own, there is a bar for each option, and small maps show what the
-model knows of the place of home, such as how much there is in reach by car. Where a later step of the run changed what was
-chosen, as when a parent leaves at another hour to take a child to school, the panel says what it became.</p>
-</section>
-<section id="find-a-household">
-<h3>Find a household<a class="headerlink" href="#find-a-household" title="Link to this heading">¶</a></h3>
-<p><img alt="The list of households, the least likely choices first: each row has the people, the place they live in, the choice it is listed for with its chance, the trips and the cars" src="_images/ui-household-find.png" /></p>
-<p><strong>Find a household</strong> takes a number, or a part of the name of the place they live in, and Enter opens the first one it finds. The
-arrows at the top left step through the list, which has three orders:</p>
-<ul class="simple">
-<li><p><strong>Least likely</strong>: the household with the least likely choice of each kind, then the one with the second of each, and so on.</p></li>
-<li><p><strong>Most trips</strong>, and <strong>Number</strong>.</p></li>
-</ul>
-<p><strong>Rare means rare for its kind.</strong> A chance of 3% is a high one for a zone out of two thousand, and a low one for one car or two. So a choice
-is set beside all others that the same model made in the run. One choice in 100 is always among the least likely 1%, so a
-single one says little. When many of one kind look odd in the same way, look at that model.</p>
-</section>
-<section id="keys">
-<h3>Keys<a class="headerlink" href="#keys" title="Link to this heading">¶</a></h3>
-<p>Tab goes to everything that you can click, with a way past the timeline to the panel, and to these:</p>
-<div class="table-wrapper colwidths-auto docutils container">
-<table class="docutils align-default">
-<thead>
-<tr class="row-odd"><th class="head"><p>On</p></th>
-<th class="head"><p>Keys</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>the time</p></td>
-<td><p>left and right arrow for five minutes, Page Up and Page Down for an hour, Home and End for the ends of the day</p></td>
-</tr>
-<tr class="row-odd"><td><p>the map</p></td>
-<td><p>the arrows move it, <code class="docutils literal notranslate"><span class="pre">+</span></code> and <code class="docutils literal notranslate"><span class="pre">-</span></code> zoom, and <code class="docutils literal notranslate"><span class="pre">0</span></code> goes back to the whole day</p></td>
-</tr>
-<tr class="row-even"><td><p>a list of what was available</p></td>
-<td><p>the arrows, Page Up and Page Down for ten rows, Home and End, and Enter to set a row beside what was taken</p></td>
-</tr>
-<tr class="row-odd"><td><p>the table of hours</p></td>
-<td><p>the arrows</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-</section>
-<section id="what-a-project-can-tell-the-page">
-<h3>What a project can tell the page<a class="headerlink" href="#what-a-project-can-tell-the-page" title="Link to this heading">¶</a></h3>
-<p>The page needs none of these, and says more with them:</p>
-<div class="table-wrapper colwidths-auto docutils container">
-<table class="docutils align-default">
-<thead>
-<tr class="row-odd"><th class="head"><p>Where</p></th>
-<th class="head"><p>What it says</p></th>
-<th class="head"><p>Without it</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">map:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code></p></td>
-<td><p>the <a class="reference internal" href="models/inputs.html#the-shapes-of-the-zones"><span class="std std-ref">shapes of the zones</span></a></p></td>
-<td><p>each zone is a dot, at its <code class="docutils literal notranslate"><span class="pre">x</span></code> and <code class="docutils literal notranslate"><span class="pre">y</span></code> or <code class="docutils literal notranslate"><span class="pre">lon</span></code> and <code class="docutils literal notranslate"><span class="pre">lat</span></code> in the zones table. With neither there is no map, and the page says what to add</p></td>
-</tr>
-<tr class="row-odd"><td><p>a column of text among the <code class="docutils literal notranslate"><span class="pre">attrs:</span></code> of the zones table</p></td>
-<td><p>the name of each place; the first such column counts</p></td>
-<td><p><em>zone 614</em></p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">asks:</span></code> in a <a class="reference internal" href="#plain-names"><code class="docutils literal notranslate"><span class="pre">words.yaml</span></code></a></p></td>
-<td><p>what a step decides, such as <em>Where to go to school</em></p></td>
-<td><p>the <a class="reference internal" href="#plain-names">plain name</a> of the step</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">labels:</span></code> in a model</p></td>
-<td><p>the <a class="reference internal" href="models/spec.html#labels"><span class="std std-ref">parts of its utility</span></a>, for the bars and the small maps</p></td>
-<td><p>a part for each coefficient, with its plain name</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">minutes</span></code>, a derived column of the trips</p></td>
-<td><p>how long each trip takes</p></td>
-<td><p>every trip is drawn ten minutes long</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">uses_car</span></code>, a derived column of the trips</p></td>
-<td><p>whether a trip takes a car of the household for certain</p></td>
-<td><p>no row for the cars</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">clock</span></code>, a derived column of the trips</p></td>
-<td><p>the hour at which a period begins, where the periods are not hours</p></td>
-<td><p>no times and no timeline: the trips are a list</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>The steps of ActivitySim have their words already. For a step of your own, say what it decides in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/words.yaml</span></code>:</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">asks</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">bike_parking</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Where to leave the bike</span>
-</pre></div>
-</div>
-<p>The three columns stand in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/entities.yaml</span></code>, and no model reads them:</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">entities</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">trips</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">trip_id</span>
-<span class="w">    </span><span class="nt">derived</span><span class="p">:</span>
-<span class="w">      </span><span class="c1"># by car in the middle of the day</span>
-<span class="w">      </span><span class="nt">minutes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">skim('SOV_TIME', 'MD', origin, destination)</span>
-<span class="w">      </span><span class="nt">uses_car</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">trip_mode in ['DRIVEALONEFREE', 'DRIVEALONEPAY']</span>
-<span class="w">      </span><span class="c1"># half hours, the first of them at 3 in the morning</span>
-<span class="w">      </span><span class="nt">clock</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3 + (depart - 1) / 2</span>
-</pre></div>
-</div>
-<p>The MTC starter has <code class="docutils literal notranslate"><span class="pre">minutes</span></code> and <code class="docutils literal notranslate"><span class="pre">uses_car</span></code>, the SANDAG starter has <code class="docutils literal notranslate"><span class="pre">uses_car</span></code> and <code class="docutils literal notranslate"><span class="pre">clock</span></code>, and a project that extends one has them too.</p>
-<p>A change of <code class="docutils literal notranslate"><span class="pre">map:</span></code> or <code class="docutils literal notranslate"><span class="pre">asks:</span></code> shows at once, also for the runs that you have. The others are read from the run's own copy of the
-project, so run it again after you change one.</p>
-</section>
-<section id="what-a-run-must-have">
-<h3>What a run must have<a class="headerlink" href="#what-a-run-must-have" title="Link to this heading">¶</a></h3>
-<p>The tab lists the runs that kept their tables, as every run does without <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{state:</span> <span class="pre">false}</span></code>. It needs the <a class="reference internal" href="models/inputs.html"><span class="std std-doc">skims</span></a> as well to say
-why, and shows the day without them. A run with <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">fractional</span></code> has no single day to show. With <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">monte_carlo</span></code>, as in the MTC and
-SANDAG starters, a run draws one random number for each choice and not one for each option: then there is no bar for
-the random draw, and nothing on what would have changed the choice. The demo has <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>, and shows both.</p>
-</section>
+<p>After <a class="reference internal" href="calibration.html#keep-it"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--accept</span></code></span></a>, a model shows its calibrated numbers, but the app does not change the numbers of such a
+model yet, nor of one that <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in project.yaml gives values itself. A line over the table says which file to edit.</p>
+<p>A run that is made again under its name shows what its households do now a few seconds after it has finished.</p>
 </section>
 <section id="the-files-stay-the-truth">
 <h2>The files stay the truth<a class="headerlink" href="#the-files-stay-the-truth" title="Link to this heading">¶</a></h2>
-<p>The app keeps nothing of its own: every edit is a change to a file you could make by hand. It reads <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, the packages and the specs, and reads them again when
-one changes, so an edit made by hand or by an agent shows within a few seconds. A file that does not read, halfway
-through an edit by hand, is named with its line, and the page goes on once it reads again. When the app itself stops, the
-page says so and its numbers can only be read, until you start it again and open the new address. All it shows, but for the
-maps and the day of a household, is also on the command line: <code class="docutils literal notranslate"><span class="pre">lint</span></code>, <code class="docutils literal notranslate"><span class="pre">graph</span></code>, <code class="docutils literal notranslate"><span class="pre">spec</span> <span class="pre">show</span></code>, <code class="docutils literal notranslate"><span class="pre">coefficients</span></code>, <code class="docutils literal notranslate"><span class="pre">run</span></code>, <code class="docutils literal notranslate"><span class="pre">status</span></code>, <code class="docutils literal notranslate"><span class="pre">compare</span></code> and <code class="docutils literal notranslate"><span class="pre">explain</span></code>.</p>
+<p>The app keeps nothing of its own: every edit is a change to a file that you could make by hand. An edit made by hand or by an agent shows in the app
+within a few seconds. A file that does not read is named with its line, and the page goes on once it reads again.</p>
+<p>When the app stops, the page says so and its numbers can only be read. Start it again and open the new address. All it shows is also on the
+<a class="reference internal" href="cli.html"><span class="std std-doc">command line</span></a>, but for the maps, the day of a household and what people could choose.</p>
 </section>
 <section id="safety">
 <h2>Safety<a class="headerlink" href="#safety" title="Link to this heading">¶</a></h2>
-<p>The server listens on 127.0.0.1 only, and every request carries the token in the address it prints, so other
-pages in your browser and other people on your network cannot reach it. To use it on another machine, run it
-there and forward the port over SSH:</p>
+<p>Nothing goes to the internet, unless you turn on <a class="reference internal" href="models/inputs.html#streets-under-the-map"><span class="std std-ref">Streets</span></a> on a map.</p>
+<p>The server listens on 127.0.0.1 only, and every request carries the token in the address it prints, so other pages in your browser and other people on
+your network cannot reach it. To use it on another machine, run it there and forward the port over SSH:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">ssh</span> <span class="na">-L</span> 8765:127.0.0.1:8765 big-machine choicegraph ui project <span class="na">--port</span> <span class="m">8765</span> <span class="na">--no-open</span>
 </pre></div>
 </div>
-<p>then open the address it prints on your own machine.</p>
+<p>Then open the address it prints on your own machine.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>option</p></th>
-<th class="head"><p>does</p></th>
+<tr class="row-odd"><th class="head"><p>Option</p></th>
+<th class="head"><p>Does</p></th>
 </tr>
 </thead>
 <tbody>
@@ -1180,6 +853,8 @@ there and forward the port over SSH:</p>
 </tbody>
 </table>
 </div>
+<div class="toctree-wrapper compound">
+</div>
 </section>
 </section>
 
@@ -1188,23 +863,23 @@ there and forward the port over SSH:</p>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="cli.html">
+          <a class="next-page" href="ui-run.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Command line</div>
+                <div class="title">Run and calibrate in the app</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="estimation.html">
+          <a class="prev-page" href="estimation-models.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Estimation</div>
+                <div class="title">Fit destinations, schedules and vehicles</div>
                 
               </div>
             </a>
@@ -1239,7 +914,9 @@ there and forward the port over SSH:</p>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">The browser app</a><ul>
+<li><a class="reference internal" href="#open-it">Open it</a></li>
 <li><a class="reference internal" href="#reading-a-model">Reading a model</a><ul>
+<li><a class="reference internal" href="#schedules">Schedules</a></li>
 <li><a class="reference internal" href="#match-by">Match by</a></li>
 <li><a class="reference internal" href="#nests">Nests</a></li>
 <li><a class="reference internal" href="#the-rest-of-the-spec">The rest of the spec</a></li>
@@ -1248,36 +925,13 @@ there and forward the port over SSH:</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#the-graph">The graph</a></li>
+<li><a class="reference internal" href="#on-a-phone">On a phone</a></li>
 <li><a class="reference internal" href="#editing-a-model">Editing a model</a><ul>
-<li><a class="reference internal" href="#which-file-an-edit-goes-to">Which file an edit goes to</a></li>
+<li><a class="reference internal" href="#undo-and-revert">Undo and revert</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#settings-and-run-order">Settings and run order</a></li>
-<li><a class="reference internal" href="#the-limits-of-a-loop">The limits of a loop</a></li>
-<li><a class="reference internal" href="#running">Running</a><ul>
-<li><a class="reference internal" href="#before-a-run">Before a run</a></li>
-<li><a class="reference internal" href="#while-it-runs">While it runs</a></li>
-<li><a class="reference internal" href="#a-calibration">A calibration</a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#results">Results</a><ul>
-<li><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#compare">Compare</a><ul>
-<li><a class="reference internal" href="#how-sure-the-numbers-are">How sure the numbers are</a></li>
-<li><a class="reference internal" href="#what-people-could-choose">What people could choose</a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#households">Households</a><ul>
-<li><a class="reference internal" href="#one-person">One person</a></li>
-<li><a class="reference internal" href="#one-choice">One choice</a></li>
-<li><a class="reference internal" href="#find-a-household">Find a household</a></li>
-<li><a class="reference internal" href="#keys">Keys</a></li>
-<li><a class="reference internal" href="#what-a-project-can-tell-the-page">What a project can tell the page</a></li>
-<li><a class="reference internal" href="#what-a-run-must-have">What a run must have</a></li>
-</ul>
-</li>
+<li><a class="reference internal" href="#which-file-an-edit-goes-to">Which file an edit goes to</a></li>
 <li><a class="reference internal" href="#the-files-stay-the-truth">The files stay the truth</a></li>
 <li><a class="reference internal" href="#safety">Safety</a></li>
 </ul>
@@ -1291,7 +945,7 @@ there and forward the port over SSH:</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=4621528c"></script>
+</div><script src="_static/documentation_options.js?v=6c02275b"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

@@ -3,13 +3,13 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Examples" href="examples.html"><link rel="prev" title="Roadmap" href="roadmap.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Examples" href="examples.html"><link rel="prev" title="Agent skills" href="agent-skills.html">
         <link rel="canonical" href="https://cg.amarin.dev/stable/mtc-loop.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Run the MTC loop example - choicegraph 0.3.1</title>
+        <title>Run the MTC loop example - choicegraph 0.4.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.3.1</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.4.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.3.1</p>
+</a><p class="cg-version">Version 0.4.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -202,21 +202,14 @@
 <div id="searchbox"></div><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="demo.html">Try the app</a></li>
-<li class="toctree-l1"><a class="reference internal" href="install.html">Install</a></li>
-<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
-<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
-<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
-<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
-<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="quickstart.html">Quickstart</a><input aria-label="Toggle navigation of Quickstart" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="install.html">Install</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="roadmap.html">Roadmap</a></li>
+<li class="toctree-l1"><a class="reference internal" href="in-your-browser.html">Run a model in your browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul class="current">
@@ -240,10 +233,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a></li>
-<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a><input aria-label="Toggle navigation of Import your ActivitySim configs" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="import-check.html">Check that it chooses the same</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/changing-a-project.html">Change a project without editing its models</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
@@ -258,19 +257,30 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="estimation.html">Fit a model to a survey</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="estimation.html">Fit a model to a survey</a><input aria-label="Toggle navigation of Fit a model to a survey" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="estimation-models.html">Fit destinations, schedules and vehicles</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
-<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results, compare and households</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="run-output.html">What a run writes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
 <li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="calibration.html">Match observed targets</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -278,22 +288,10 @@
 <li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: how sure is it?</a></li>
 </ul>
-<p class="caption" role="heading"><span class="caption-text">How it works</span></p>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
-<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
-<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
-</ul>
-</li>
-<li class="toctree-l1"><a class="reference internal" href="skims.html">The skim store</a></li>
-<li class="toctree-l1"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
-<li class="toctree-l1"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
-<li class="toctree-l1"><a class="reference internal" href="performance.html">Performance and parity</a></li>
-</ul>
-<p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
-<ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
@@ -307,7 +305,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
@@ -316,13 +314,42 @@
 <li class="toctree-l2"><a class="reference internal" href="api/engine.html">Engine</a></li>
 </ul>
 </li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="skims.html">The skim store</a><input aria-label="Toggle navigation of The skim store" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="performance.html">Speed and memory</a><input aria-label="Toggle navigation of Speed and memory" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="parity.html">Match with ActivitySim</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="develop/index.html">Developer guide</a></li>
 <li class="toctree-l1"><a class="reference internal" href="develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/skims.html">How skims are stored and read</a></li>
 <li class="toctree-l1"><a class="reference internal" href="develop/workflow.html">Making a change</a></li>
 <li class="toctree-l1"><a class="reference internal" href="develop/extensions.html">Writing an extension</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="roadmap.html">Roadmap</a></li>
 </ul>
 
 </div>
@@ -368,21 +395,18 @@
 <h1>Run the MTC loop example<a class="headerlink" href="#run-the-mtc-loop-example" title="Link to this heading">¶</a></h1>
 <p><strong>This walkthrough runs the MTC models on the whole Bay Area, with demand and supply repeated until they
 agree.</strong> The models make the day's trips, AequilibraE assigns the car trips to MTC's own 2015 road network, and
-the congested times go back to the models, until under 1% of the car trips move. The run below simulates 50,000
-households and settled in four passes: <strong>6 minutes 45 seconds, with a peak of 1.5 GB</strong> for the run itself, on a cloud machine with
-4 cores and 16 GB.</p>
+the congested times go back to the models, until under 1% of the car trips move. The run took four passes:
+<strong>6 minutes 45 seconds and 1.5 GB at its peak</strong>, on a cloud machine with 4 cores and 16 GB.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/loop.jpg"
  src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/loop.mp4" aria-label="Video: Demand and roads in a loop, 1:49"></video>
 <figcaption><strong>Video, 1:49.</strong> The models and the roads take turns until they agree. Recorded on a cloud machine with 4 cores, December 2026, so it takes longer there than in the figures on this page; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p><code class="docutils literal notranslate"><span class="pre">examples/mtc_region</span></code> is ActivitySim's prototype_mtc_full example (1,454 zones) on choicegraph's models. Where
-people work and study and how many cars they own are chosen again in every pass, on the latest skims. The
-50,000 households (131,787 people) are a random 1.7% of the region's 2.88 million.</p>
-<p>It runs from a clone of the repository (<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">clone</span></code>, then <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span> <span class="pre">--extra</span> <span class="pre">aequilibrae</span></code>), because the example
-folders are not in the pip package. To run the MTC models alone, from <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">choicegraph</span></code>, use the
-<a class="reference internal" href="quickstart.html"><span class="std std-doc">quickstart</span></a>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">examples/mtc_region</span></code> is ActivitySim's prototype_mtc_full example (1,454 zones) on choicegraph's models. The run simulates 50,000
+households (131,787 people), a random 1.7% of the region's 2.88 million.</p>
+<p>It runs from a clone of the repository, because the example folders are not in the pip package. To run the MTC models alone, from
+<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">choicegraph</span></code>, use the <a class="reference internal" href="quickstart.html"><span class="std std-doc">quickstart</span></a>.</p>
 <div class="cg-figure">
 <svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 238" role="img" aria-label="Where 405 seconds went: Set-up 18 s; Pass 1 93 s; Pass 2 110 s; Pass 3 93 s; Pass 4 86 s; Outputs 4 s">
 <text class="cg-title" x="0" y="16">Where 405 seconds went</text>
@@ -432,17 +456,16 @@ folders are not in the pip package. To run the MTC models alone, from <code clas
 <td><p>4: 4.49%, 1.13% and 0.66% of the car trips moved after passes 2, 3 and 4, under the 1% that stops the loop</p></td>
 </tr>
 <tr class="row-odd"><td><p>road assignment</p></td>
-<td><p>settled in every pass (gap under 1e-4; under 1e-3 in the first, whose trips the second replaces), in 20, 45, 17 and 8 AequilibraE iterations of the busiest period: <a class="reference internal" href="extensions/aequilibrae.html#in-a-loop"><span class="std std-ref">a pass goes on from the last one's roads</span></a></p></td>
+<td><p>settled in every pass, in 20, 45, 17 and 8 AequilibraE iterations of the busiest period: <a class="reference internal" href="extensions/aequilibrae.html#in-a-loop"><span class="std std-ref">a pass goes on from the last one's roads</span></a></p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <details>
 <summary>How it was measured</summary>
-<p>Measured on 2026-12-25 on a cloud machine with 4 cores and 16 GB (Linux, Python 3.13), with warm kernels and a warm skim store.
-The first run on a machine also compiles the kernels and turns the 734 MB skims file into the 3.0 GB store, which adds a minute or
-two. The machine's own figure for memory is higher, because it counts the operating system's file cache for the skims and the
-tables.</p>
+<p>On 2026-12-25, on Linux with Python 3.13, with the kernels compiled and the skim store made. The first run on a machine does
+both, which adds a minute or two: it turns the 734 MB skims file into the 3.0 GB store. The machine's own figure for memory is
+higher, because it counts the operating system's file cache.</p>
 </details>
 <p>Four commands take you from the project folder to an answer.</p>
 <div class="cg-figure">
@@ -496,38 +519,32 @@ tables.</p>
   <path class="cg-arrow" d="M640,213 L698,213" marker-end="url(#cg-arrowhead)"/>
 </svg>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> and <code class="docutils literal notranslate"><span class="pre">graph</span></code> read only the YAML, so they answer at once. <code class="docutils literal notranslate"><span class="pre">explain</span></code> reads only the
-saved run, so you can ask as many questions as you like without running again.</p>
+<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> and <code class="docutils literal notranslate"><span class="pre">graph</span></code> read only the YAML, and <code class="docutils literal notranslate"><span class="pre">explain</span></code> only the saved run, so you can ask as many questions as you like without
+running again.</p>
 <section id="before-you-start">
 <h2>Before you start<a class="headerlink" href="#before-you-start" title="Link to this heading">¶</a></h2>
 <p>You need Python 3.11 or newer, a clone of the repository and AequilibraE (on a Mac, first <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">libomp</span></code>, see
-<a class="reference internal" href="install.html#road-assignment"><span class="std std-ref">install</span></a>). One script then downloads ActivitySim's data (1.0 GB, checked against
-ActivitySim's own fingerprints, and once only) and MTC's road network (11 MB; it is not in this repository because its
-source states no licence), draws the households and writes the project:</p>
+<a class="reference internal" href="install.html#road-assignment"><span class="std std-ref">install</span></a>). One script then downloads the data, once only, draws the households and writes the project:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">sync</span> <span class="na">--extra</span> aequilibrae
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc_region/build.py WORK <span class="na">--households</span> <span class="m">50000</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">--households</span></code> is the sample's size (<code class="docutils literal notranslate"><span class="pre">all</span></code> for the 2.88 million) and <code class="docutils literal notranslate"><span class="pre">--passes</span></code> the loop's most passes (10 by
-default; this run stopped at the fourth).</p>
+default). The downloads are ActivitySim's data (1.0 GB), MTC's road and transit networks (14 MB) and the shapes of its zones (3 MB). MTC's
+files are not in this repository, because their source states no licence.</p>
 <div class="admonition important">
 <p class="admonition-title">Important</p>
 <p><strong>The sample stands for the whole region.</strong> The assignment step takes <code class="docutils literal notranslate"><span class="pre">scale:</span> <span class="pre">57.5</span></code>, which is every household of the
-region (2,875,192) over the sample's 50,000, so the roads carry the region's households and nothing is invented. Trucks,
-commercial vehicles and trips from outside the region are not in the models, so the roads are lighter than the real
-ones (<code class="docutils literal notranslate"><span class="pre">benchmarks/aequilibrae/README.md</span></code> has the checks of the network against ActivitySim's skims). The 25-zone
-example, <a class="reference internal" href="#the-small-version">below</a>, scales its traffic by 120 more to load its roads; this one does not.</p>
+region over the sample's 50,000. Trucks, commercial vehicles and trips from outside the region are not in the models, so the
+roads are lighter than the real ones (<code class="docutils literal notranslate"><span class="pre">benchmarks/aequilibrae/README.md</span></code> checks the network against ActivitySim's skims).</p>
 </div>
-<p>The output on this page was captured from a run of this project (<code class="docutils literal notranslate"><span class="pre">docs/capture_mtc_loop.py</span></code> makes it again). The docs
-build can't run it, because it needs the data, the download and about ten minutes.</p>
+<p>The output on this page is from a run of this project (<code class="docutils literal notranslate"><span class="pre">docs/capture_mtc_loop.py</span></code> makes it again).</p>
 </section>
 <section id="the-setting-files">
 <span id="1-the-setting-files"></span><h2>1. The setting files<a class="headerlink" href="#the-setting-files" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">build.py</span></code> writes <code class="docutils literal notranslate"><span class="pre">WORK/project</span></code>, a project that <code class="docutils literal notranslate"><span class="pre">extends:</span></code> <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> and holds only what the region
-changes. The models, the loop and the road assignment are the loop
-example's, which in turn is the <a class="reference internal" href="extensions/activitysim/index.html"><span class="std std-doc">MTC starter project</span></a> (33 models, with their specs and
-coefficients) plus a few files. Everything that makes it a loop is in plain YAML, with one small Python file for the
-assignment.</p>
+<p><code class="docutils literal notranslate"><span class="pre">build.py</span></code> writes <code class="docutils literal notranslate"><span class="pre">WORK/project</span></code>, which <a class="reference internal" href="concepts/changing-a-project.html#extending-another-project"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">extends:</span></code></span></a> <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> and holds
+only what the region changes. That one extends the <a class="reference internal" href="extensions/activitysim/index.html"><span class="std std-doc">MTC starter project</span></a> (33 models, with
+their specs and coefficients) and adds the loop and the road assignment.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">WORK/project/local.yaml</span></code></strong> says where this machine has the data and the skim store:</p>
 <div class="literal-block-wrapper docutils container" id="id1">
 <div class="code-block-caption"><span class="caption-text">WORK/project/local.yaml</span><a class="headerlink" href="#id1" title="Link to this code">¶</a></div>
@@ -536,9 +553,9 @@ assignment.</p>
 </pre></div>
 </div>
 </div>
-<p><strong><code class="docutils literal notranslate"><span class="pre">WORK/project/project.yaml</span></code></strong> points at the road network, keeps the reasons of one
-household (the first of 3 or more people with a worker, <code class="docutils literal notranslate"><span class="pre">--explain</span></code> picks another) for <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code>, and gives
-the loop its limit of passes. Its <code class="docutils literal notranslate"><span class="pre">run:</span></code> is the loop example's:</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">WORK/project/project.yaml</span></code></strong> points at the road network, sets the loop's limit of passes and the assignment's <code class="docutils literal notranslate"><span class="pre">scale:</span></code>, and takes the
+transit lines out (<code class="docutils literal notranslate"><span class="pre">build.py</span> <span class="pre">--transit</span></code> keeps them). It keeps the reasons of one household for <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code>: the first of 3
+or more people with a worker, unless <code class="docutils literal notranslate"><span class="pre">--explain</span></code> picks another.</p>
 <div class="literal-block-wrapper docutils container" id="id2">
 <div class="code-block-caption"><span class="caption-text">WORK/project/project.yaml</span><a class="headerlink" href="#id2" title="Link to this code">¶</a></div>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mtc_region</span>
@@ -579,8 +596,8 @@ the loop its limit of passes. Its <code class="docutils literal notranslate"><sp
 </pre></div>
 </div>
 </div>
-<p><strong><code class="docutils literal notranslate"><span class="pre">examples/mtc_small/project.yaml</span></code></strong> is what it extends: the packages (<code class="docutils literal notranslate"><span class="pre">aequilibrae</span></code> is the road assignment's
-extension), the road network's files under <code class="docutils literal notranslate"><span class="pre">inputs:</span></code>, beside the starter's tables, and the order of the run:</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">examples/mtc_small/project.yaml</span></code></strong> is what it extends. It adds the road network's files to the starter's <code class="docutils literal notranslate"><span class="pre">inputs:</span></code>, and gives the
+order of the run:</p>
 <div class="literal-block-wrapper docutils container" id="id3">
 <div class="code-block-caption"><span class="caption-text">examples/mtc_small/project.yaml</span><a class="headerlink" href="#id3" title="Link to this code">¶</a></div>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># The MTC starter project with a road assignment loop (see README.md).</span>
@@ -614,11 +631,10 @@ extension), the road network's files under <code class="docutils literal notrans
 </pre></div>
 </div>
 </div>
-<p><strong><code class="docutils literal notranslate"><span class="pre">packages/aequilibrae/entities.yaml</span></code></strong> adds to the extension's <code class="docutils literal notranslate"><span class="pre">links</span></code> table (a row
-for each direction of a road) the columns of the road network: its free-flow time, capacity, the delay curve's
-<code class="docutils literal notranslate"><span class="pre">alpha</span></code>, and for each class and period its toll cost and whether it may use the link.
-The <code class="docutils literal notranslate"><span class="pre">links</span></code> entry under <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> fills it from the network file. The one Python function it
-names cuts the network to the zones the run has (all 1,454 here, so it keeps all 33,815 links):</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">packages/aequilibrae/entities.yaml</span></code></strong> adds the columns of the road network to the extension's <code class="docutils literal notranslate"><span class="pre">links</span></code> table, which has a row
+for each direction of a road: its free-flow time, its capacity, the delay curve's <code class="docutils literal notranslate"><span class="pre">alpha</span></code>, and for each class and period its toll and
+whether it may use the link. The <code class="docutils literal notranslate"><span class="pre">links</span></code> entry under <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> fills the table, and the one Python function it names cuts the
+network to the zones the run has (all 1,454 here, so it keeps all 33,815 links):</p>
 <div class="literal-block-wrapper docutils container" id="id4">
 <div class="code-block-caption"><span class="caption-text">examples/mtc_small/adapters.py</span><a class="headerlink" href="#id4" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">region_links</span><span class="p">(</span><span class="n">world</span><span class="p">,</span> <span class="n">table</span><span class="p">):</span>
@@ -627,20 +643,16 @@ names cuts the network to the zones the run has (all 1,454 here, so it keeps all
 </pre></div>
 </div>
 </div>
-<p><strong>The demand models</strong> are the <code class="docutils literal notranslate"><span class="pre">activitysim</span></code> package of the starter project <code class="docutils literal notranslate"><span class="pre">activitysim/mtc</span></code>, which <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code>
-extends, so this example has no file of its own for them: 41 steps from accessibility to trip mode choice, the long-term
-choices among them (where people work and study, how many cars they own and what type), and 4 that write the outputs.
-<code class="docutils literal notranslate"><span class="pre">steps:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> takes the shadow pricing out of the two location models (see the end of this page). The
-package knows nothing of roads.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">packages/aequilibrae/package.yaml</span></code></strong> is the supply side, a package of its own. Its first step
-puts the empty roads' times and distances into the skims, so that every model reads skims of
-one network (its stage, <code class="docutils literal notranslate"><span class="pre">free_flow</span></code>). Its file has the assignment's settings, from which the loop's
-assignment step starts (<code class="docutils literal notranslate"><span class="pre">like:</span> <span class="pre">free_flow</span></code>): the periods and how many hours each lasts, which links columns
-are the time and the capacity, the delay curve, the six classes of driver, and when AequilibraE
-stops. The steps are the extension's own (the package has its name), so they
-need no reads, writes or Python: the step reads <code class="docutils literal notranslate"><span class="pre">links</span></code> and the road trips, and
-writes one skim for each name a class gives. Between the two, in the <code class="docutils literal notranslate"><span class="pre">assign</span></code> stage, an
-<code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> step (<code class="docutils literal notranslate"><span class="pre">road_trips</span></code>) sums the drivers' trips:</p>
+<p><strong>The demand models</strong> are the starter's <code class="docutils literal notranslate"><span class="pre">activitysim</span></code> package, so this example has no file of its own for them: 41 steps from
+accessibility to trip mode choice, and 4 that write the outputs. The package knows nothing of roads.</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">packages/aequilibrae/package.yaml</span></code></strong> is the supply side, a package of its own, with the
+<a class="reference internal" href="extensions/aequilibrae.html#the-assignment-step"><span class="std std-ref">extension's steps</span></a>:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">free_flow</span></code> puts the empty roads' times and distances into the skims before the loop, so that every model reads skims of
+one network. Its file has the settings of the roads.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">road_trips</span></code> sums the drivers' trips into matrices.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">assign</span></code> assigns them. It takes the settings of <code class="docutils literal notranslate"><span class="pre">free_flow</span></code> (<code class="docutils literal notranslate"><span class="pre">like:</span> <span class="pre">free_flow</span></code>) and writes one skim for each name a class gives.</p></li>
+</ul>
 <div class="literal-block-wrapper docutils container" id="id5">
 <div class="code-block-caption"><span class="caption-text">examples/mtc_small/packages/aequilibrae/package.yaml</span><a class="headerlink" href="#id5" title="Link to this code">¶</a></div>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># AequilibraE assigns the car trips to MTC's 2015 road network, and riders to its transit lines. The demand package</span>
@@ -696,16 +708,12 @@ writes one skim for each name a class gives. Between the two, in the <code class
 </pre></div>
 </div>
 </div>
-<p>The region differs from this in two settings, which its project.yaml sets under <code class="docutils literal notranslate"><span class="pre">steps:</span></code>: the assignment's <code class="docutils literal notranslate"><span class="pre">scale:</span></code>, and no
-<code class="docutils literal notranslate"><span class="pre">transit:</span></code>, as <code class="docutils literal notranslate"><span class="pre">build.py</span></code> puts the transit lines in only with <code class="docutils literal notranslate"><span class="pre">--transit</span></code>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">classes.yaml</span></code> is the one file of classes. Each class names the modes it sums (the six that
-drive, so that the loop stops when the <em>car</em> trips settle; walking and transit trips are left out) and what the
-assignment does with it: its cost, the links closed to it and the skims it writes.</p>
+<p><code class="docutils literal notranslate"><span class="pre">classes.yaml</span></code> beside them has the six classes of driver: the modes each sums, its cost, the links closed to it and the skims it
+writes. The loop sums no other trips, so it stops when the <em>car</em> trips settle.</p>
 </section>
 <section id="check-it">
 <span id="2-check-it"></span><h2>2. Check it<a class="headerlink" href="#check-it" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> reads the project's YAML and checks names, links, models and measures
-without loading any data:</p>
+<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> checks names, links, models and measures without loading any data:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> WORK/project
 <span class=" -Cg -Cg-Quiet">local.yaml sets inputs_dir=WORK/data, skims_dir=WORK</span>
 <span class=" -Cg -Cg-Quiet">extends examples/mtc_small -&gt; activitysim/mtc</span>
@@ -713,27 +721,23 @@ without loading any data:</p>
 <span class=" -Cg -Cg-Strong">mtc_region:</span><span class="go"> </span><span class=" -Cg -Cg-Good">no problems</span><span class="go"> in 2 packages and 33 models </span><span class=" -Cg -Cg-Quiet">(names and links checked; data is not loaded)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> may also print notes, which are information and not problems, such as a skim store that is not there yet.
-Input files that are missing come last, each with <a class="reference internal" href="cli.html#what-a-run-needs"><span class="std std-ref">the command that brings it</span></a>.
-<code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--verbose</span></code> adds what the project replaces and what the compiled kernels are given: <code class="docutils literal notranslate"><span class="pre">its</span> <span class="pre">kernel</span> <span class="pre">is</span> <span class="pre">given</span> <span class="pre">from</span> <span class="pre">NumPy:</span> <span class="pre">logsum.tour_mode_choice</span></code> means that one term of the model's utilities, here the logsum of another model, or a
-timetable term such as <code class="docutils literal notranslate"><span class="pre">tt.fits</span></code> in scheduling, is computed in NumPy a block of choosers at a time and handed to the
-compiled kernel. Everything around that term stays in the kernel.</p>
-<p>When something is wrong it lists each problem with its file and line, as the
-<a class="reference internal" href="cli.html#lint"><span class="std std-ref">command line page</span></a> shows.</p>
+<p>When something is wrong it lists each problem with its file and line. Notes are information, not problems, such as a skim store that
+is not there yet. Input files that are missing come last, each with <a class="reference internal" href="cli.html#what-a-run-needs"><span class="std std-ref">the command that brings it</span></a>.
+<a class="reference internal" href="cli.html#lint"><span class="std std-ref">The command line page</span></a> has the rest.</p>
+<p><code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--verbose</span></code> also says what the compiled kernels are given: <code class="docutils literal notranslate"><span class="pre">its</span> <span class="pre">kernel</span> <span class="pre">is</span> <span class="pre">given</span> <span class="pre">from</span> <span class="pre">NumPy:</span> <span class="pre">logsum.tour_mode_choice</span></code> means that NumPy
+computes that one term of the utilities, and the kernel everything around it.</p>
 </section>
 <section id="draw-it">
 <span id="3-draw-it"></span><h2>3. Draw it<a class="headerlink" href="#draw-it" title="Link to this heading">¶</a></h2>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">graph</span> examples/mtc_small <span class="na">-o</span> mtc_small.html
 </pre></div>
 </div>
-<p>Open the page in a browser. An arrow says the second step reads what the first
-writes: click a step to see what feeds it and what it feeds. With 33 models it is too big
-for a picture; <a href="graphs/mtc-loop.html">open this example's page</a> (the region's project
-is the same graph).</p>
+<p>Open the page in a browser, and click a step to see what feeds it and what it feeds.
+<a href="graphs/mtc-loop.html">Here is this example's page</a>; the region's project is the same graph.</p>
 </section>
 <section id="one-pass-of-the-loop">
 <span id="4-one-pass-of-the-loop"></span><h2>4. One pass of the loop<a class="headerlink" href="#one-pass-of-the-loop" title="Link to this heading">¶</a></h2>
-<p>Each pass goes round four stops. A pass takes about a minute and a half for 50,000 households, a little under half of it the assignment.</p>
+<p>A pass takes about a minute and a half, a little under half of it the assignment.</p>
 <div class="cg-figure">
 <svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 200" role="img" aria-label="One pass of the MTC loop: the MTC models run on the skims and make the day's trips; od_matrices.road_trips sums the drivers' trips into a matrix for each class and period; the assign step has AequilibraE load them onto the roads; the congested times become new skims, which the models read in the next pass.">
   <defs><marker id="cg-mtchead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -767,22 +771,16 @@ is the same graph).</p>
 </svg>
 </div>
 <ol class="arabic simple">
-<li><p><strong>The MTC models run</strong> on the skims they have: the empty roads' in the first pass, the
-last assignment's after that. First the long-term choices (the zones' accessibilities,
-where each person works or studies, how many cars each household owns and which
-vehicles), then the day's tours and trips for the 50,000 households, the last of them
-<code class="docutils literal notranslate"><span class="pre">trip_mode_choice</span></code>. Every pass chooses all of them again, as MTC's own Travel Model One
-does in each feedback pass, so that people can react to congestion.</p></li>
-<li><p><strong>They produce the trip matrices.</strong> <code class="docutils literal notranslate"><span class="pre">od_matrices.road_trips</span></code> sums the trips whose mode
-drives into a matrix for each class and period (EA, AM, MD, PM, EV), counting people, or
-vehicles where occupancy is given. The loop averages them with the earlier passes' (the first pass, on empty
-roads, is left out of the average) and <code class="docutils literal notranslate"><span class="pre">scale</span></code> scales them up to the region's households.</p></li>
-<li><p><strong>They pass to AequilibraE.</strong> <code class="docutils literal notranslate"><span class="pre">aequilibrae.assign</span></code> loads each period's matrices onto the
-roads with the Frank-Wolfe variant <code class="docutils literal notranslate"><span class="pre">bfw</span></code>, until the gap is under 1e-4. It starts from the roads of the pass before, so
-the last pass takes 8 of its own iterations in the busiest period where empty roads would take 48.</p></li>
-<li><p><strong>AequilibraE feeds the skims back.</strong> The congested times and distances between the
-zones become a new version of the skims (<code class="docutils literal notranslate"><span class="pre">SOV_TIME</span></code>, <code class="docutils literal notranslate"><span class="pre">HOV2_TIME</span></code> and the rest), and
-the next pass's models read them.</p></li>
+<li><p><strong>The MTC models run</strong> on the skims they have: the empty roads' in the first pass, the last assignment's after that. Every pass
+chooses everything again, from where people work and study and how many cars they own to the mode of each trip, as MTC's own
+Travel Model One does.</p></li>
+<li><p><strong>They produce the trip matrices.</strong> <code class="docutils literal notranslate"><span class="pre">od_matrices.road_trips</span></code> sums the trips whose mode drives, for each class and period (EA, AM,
+MD, PM, EV). It counts vehicles where occupancy is given, else people. The loop <a class="reference internal" href="models/loops.html#averaging"><span class="std std-ref">averages</span></a> them with the earlier
+passes', leaving out the first.</p></li>
+<li><p><strong>AequilibraE assigns them.</strong> <code class="docutils literal notranslate"><span class="pre">aequilibrae.assign</span></code> scales the matrices up to the region's households and loads them onto the
+roads with the Frank-Wolfe variant <code class="docutils literal notranslate"><span class="pre">bfw</span></code>, until the gap is under 1e-4.</p></li>
+<li><p><strong>The skims go back.</strong> The congested times and distances between the zones become a new version of the skims (<code class="docutils literal notranslate"><span class="pre">SOV_TIME</span></code>,
+<code class="docutils literal notranslate"><span class="pre">HOV2_TIME</span></code> and the rest), which the next pass's models read.</p></li>
 </ol>
 </section>
 <section id="run-it">
@@ -911,13 +909,10 @@ the next pass's models read them.</p></li>
 <span class="go">saved the world and the choice log and 10 tables, with steps.csv, to </span><span class=" -Cg -Cg-Next">run</span>
 </pre></div>
 </div>
-<p>This is what a file or a pipe gets: each step's time and memory as it ends (the middle passes are left out
-here). On a terminal you see <a class="reference internal" href="cli.html#run"><span class="std std-ref">one screen</span></a> instead, and these rows go to <code class="docutils literal notranslate"><span class="pre">run.log</span></code>. <code class="docutils literal notranslate"><span class="pre">run</span></code> lints first and stops if lint finds a problem. <code class="docutils literal notranslate"><span class="pre">--out</span></code> saves the run
-to that folder (<code class="docutils literal notranslate"><span class="pre">--name</span></code> saves it to <code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code> in the project instead, <code class="docutils literal notranslate"><span class="pre">--no-save</span></code> keeps nothing): the world, the
-choice log and the project's <a class="reference internal" href="models/summaries.html"><span class="std std-doc">summaries</span></a>, so you can query them later.</p>
-<p>The time chart above is made from the run's <code class="docutils literal notranslate"><span class="pre">steps.csv</span></code>. The models cost the same in every pass. The assignment costs the most in
-the second: the first pass's trips are made on empty roads and don't count, so the second works its roads out afresh, and the third
-and fourth go on from the last ones.</p>
+<p>This is what a file or a pipe gets, without the middle passes; <a class="reference internal" href="run-output.html#the-time-and-memory-of-each-step"><span class="std std-ref">What a run writes</span></a> explains the
+columns. On a terminal you see <a class="reference internal" href="cli.html#run"><span class="std std-ref">one screen</span></a> instead. <code class="docutils literal notranslate"><span class="pre">run</span></code> lints first and stops if lint finds a problem.</p>
+<p>The <a class="reference internal" href="#run-the-mtc-loop-example">time chart</a> is made from the run's <code class="docutils literal notranslate"><span class="pre">steps.csv</span></code>. The models cost the same in every pass. The assignment costs
+the most in the second, which works its roads out afresh; the third and fourth go on from the last ones.</p>
 </section>
 <section id="see-the-loop-settle">
 <span id="6-see-the-loop-settle"></span><h2>6. See the loop settle<a class="headerlink" href="#see-the-loop-settle" title="Link to this heading">¶</a></h2>
@@ -937,13 +932,29 @@ and fourth go on from the last ones.</p>
 <span class="go">└───────────┴───────────────┴───────────────┴─────────────┴──────────┴───────────┘</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">demand_change</span></code> is the share of car trips that moved since the average of the passes
-before. The loop stops when it falls under the <code class="docutils literal notranslate"><span class="pre">until:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>'s <code class="docutils literal notranslate"><span class="pre">run:</span></code>: here it takes
-four passes: 4.5% of the car trips move after the second, 1.1% after the third and 0.66% after the fourth.
-<code class="docutils literal notranslate"><span class="pre">skim_change</span></code> is the most minutes any skim cell moved (one of the 1,454 by 1,454 origin and destination pairs in one
-of the five periods, so a single route that flips counts), and <code class="docutils literal notranslate"><span class="pre">gap</span></code> is AequilibraE's own gap in the last
-assignment (the target is 1e-4). <code class="docutils literal notranslate"><span class="pre">trips</span></code> counts the sample's car trips a day, before the scaling: about 259,000, so a
-single trip is 0.0004% of them.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>column</p></th>
+<th class="head"><p>here</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">demand_change</span></code></p></td>
+<td><p>the share of car trips that moved since the average of the passes before. The loop stops when it falls under the <code class="docutils literal notranslate"><span class="pre">until:</span></code> of <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, 1%</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">trips</span></code></p></td>
+<td><p>the sample's car trips a day, before the scaling</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">skim_change</span></code></p></td>
+<td><p>the most minutes any skim cell moved. A cell is one pair of zones in one period, so a single route that flips counts</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">gap</span></code></p></td>
+<td><p>AequilibraE's own gap in the last assignment; the target is 1e-4, and 1e-3 in the first pass</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <div class="cg-figure">
 <svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 262" role="img" aria-label="Two charts by iteration. Car trips that moved: none for iteration 1, which has no earlier pass, then 4.5% in iteration 2, 1.1% in iteration 3, 0.7% in iteration 4; the loop stops under 1%. Most a skim cell moved: 40.09 minutes in iteration 1, 26.12 minutes in iteration 2, 23.85 minutes in iteration 3, 19.18 minutes in iteration 4.">
 <text class="cg-title" x="0" y="16">How the loop settles, by iteration</text>
@@ -1002,13 +1013,10 @@ single trip is 0.0004% of them.</p>
 <text class="cg-value" x="616.0" y="185.6" text-anchor="end">19.18</text>
 </svg>
 </div>
-<p>The roads show the same thing. The maps are the PM peak, on the region's whole network
-(33,815 links, 26,979 of which carry cars in some pass). The first three show how much each link's time moved: from
-empty roads to the first pass, from the first pass to the second, and from the third to the fourth. Each map has its
-own colour scale, given under it, and a link that moved by less than a sixth of the scale keeps its grey: the biggest
-move is 8.2 minutes on one link in the first, 3.6 in the second and 0.25 in the last, with a mean of 0.0004 minutes. The
-last map shows where the roads end up, in the last pass: each link's width is its flow and its colour how full it is
-(volume over capacity). The busiest link carries 41,903 vehicles in the PM period (four hours), and 84 are over
+<p>The roads show the same thing, here in the PM peak on the region's 33,815 links. The first three maps show how much each link's time
+moved, each on its own colour scale. The biggest move is 8.2 minutes on one link from empty roads to the first pass, 3.6 from the first
+to the second and 0.25 from the third to the fourth. The last map shows the roads after the last pass: a link's width is its flow
+and its colour how full it is (volume over capacity). The busiest link carries 41,903 vehicles in the four hours, and 84 are over
 capacity.</p>
 <div class="cg-figure">
 <svg role="img" aria-label="Four maps of the Bay Area&#x27;s roads. The first three colour the change in each link&#x27;s PM time: from empty roads to pass 1, from pass 1 to pass 2 and from pass 3 to pass 4, each on its own scale, shrinking from nearly half a minute to a hundredth of a minute. The last colours the roads by volume over capacity in the PM peak after pass 4, with the width of each link showing its flow, and shows the freeways and bridges carrying the most." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 812 1286" font-family="Inter, system-ui, sans-serif">
@@ -1186,17 +1194,12 @@ capacity.</p>
 </g>
 </svg>
 </div>
-<p>The roads are those of the Metropolitan Transportation Commission's
-<a class="reference external" href="https://github.com/BayAreaMetro/TM1_2015_Base_Network">2015 base network</a> for Travel Model One; the volumes and times
-are this run's.</p>
+<p>The roads are the Metropolitan Transportation Commission's
+<a class="reference external" href="https://github.com/BayAreaMetro/TM1_2015_Base_Network">2015 base network</a>; the volumes and times are this run's.</p>
 <section id="do-the-long-term-choices-move">
 <h3>Do the long-term choices move?<a class="headerlink" href="#do-the-long-term-choices-move" title="Link to this heading">¶</a></h3>
-<p>Each pass chooses where people work and study and how many cars they own again, on the
-skims of the pass before. Draws are keyed by model and person, not by pass, so a person's
-choice changes only when the roads move another option's utility, plus that person's own
-error term for it, past the one they chose.
-This is how many changed, comparing each pass with the one before (the final tables of
-runs stopped after one, two, three and four passes):</p>
+<p>A little, and less in every pass. Draws are keyed by model and person, not by pass, so a person's choice changes only when the
+roads make another option better for them. This is how many changed from one pass to the next:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -1229,18 +1232,14 @@ runs stopped after one, two, three and four passes):</p>
 </tbody>
 </table>
 </div>
-<p>Most people stay where they are, but some people's best option changes with the roads, and fewer do in every pass as the
-roads settle. Choosing them again costs about 7 seconds of a
-pass of about a minute and a half (8%), with the same peak memory. A project that keeps them fixed puts their stages before the
-loop.</p>
-<p><a class="reference internal" href="models/loops.html"><span class="std std-doc">Demand and supply loops</span></a> has the details.</p>
+<p>Choosing them again costs about 7 seconds of a pass (8%), with the same peak memory. A project that keeps them fixed puts their
+stages before the loop: <a class="reference internal" href="models/loops.html#in-project-yaml"><span class="std std-ref">Demand and supply loops</span></a> has the details.</p>
 </section>
 </section>
 <section id="read-the-results">
 <span id="7-read-the-results"></span><h2>7. Read the results<a class="headerlink" href="#read-the-results" title="Link to this heading">¶</a></h2>
-<p>What you open is in <code class="docutils literal notranslate"><span class="pre">WORK/run/outputs/</span></code>: a folder for each package (ActivitySim's
-final tables, trip matrices and summaries; AequilibraE's loaded links) and <code class="docutils literal notranslate"><span class="pre">loop.parquet</span></code>,
-the loop's record. <code class="docutils literal notranslate"><span class="pre">state/</span></code> beside it is what choicegraph reads back, such as the choice log.</p>
+<p>What you open is in <code class="docutils literal notranslate"><span class="pre">WORK/run/outputs/</span></code>: ActivitySim's final tables, trip matrices and summaries, AequilibraE's loaded links, and
+<code class="docutils literal notranslate"><span class="pre">loop.parquet</span></code>, the loop's record.</p>
 <details>
 <summary>The whole run folder</summary>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>WORK/run/
@@ -1267,10 +1266,9 @@ the loop's record. <code class="docutils literal notranslate"><span class="pre">
   steps.csv
 </pre></div>
 </div>
-<p><a class="reference internal" href="cli.html#run"><span class="std std-ref">The run's folder</span></a> says what each part holds.</p>
+<p><a class="reference internal" href="run-output.html#the-folder"><span class="std std-ref">What a run writes</span></a> says what each part holds.</p>
 </details>
-<p>Summaries are CSV files, ready for a spreadsheet. These are ActivitySim's own
-summaries, under its names:</p>
+<p>Summaries are CSV files. These are ActivitySim's own, under its names:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">cat</span> WORK/run/outputs/activitysim/summaries/trips_by_mode_count.csv
 <span class="go">trip_mode,count,sum</span>
 <span class="go">BIKE,6206.0,6250.0</span>
@@ -1391,7 +1389,7 @@ summaries, under its names:</p>
 </section>
 <section id="ask-why">
 <span id="8-ask-why"></span><h2>8. Ask why<a class="headerlink" href="#ask-why" title="Link to this heading">¶</a></h2>
-<p>Every choice is in the log, so <code class="docutils literal notranslate"><span class="pre">explain</span></code> can say why any of them was made. The choices of one household:</p>
+<p><code class="docutils literal notranslate"><span class="pre">explain</span></code> says why any choice was made. The choices of one household:</p>
 <div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">explain</span> WORK/run tour_mode_choice <span class="na">--where</span> household=332073
 4 tours
   tour 480412317 took <span class="cg-t-taken">DRIVEALONEFREE</span> (70%); next <span class="cg-t-other">SHARED2FREE</span> (14%)
@@ -1424,16 +1422,13 @@ Compared with <span class="cg-t-other">DRIVEALONEFREE</span>:
 <span class="n">modes</span> <span class="o">=</span> <span class="n">project</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="s2">"tour_mode_choice"</span><span class="p">)</span>  <span class="c1"># key, tour_mode_choice, prob</span>
 </pre></div>
 </div>
-<p>The tests use a small synthetic city instead, <code class="docutils literal notranslate"><span class="pre">tests/data/city</span></code> (no downloads, a few
-seconds); the pages of the guide that show its YAML say so.</p>
 </section>
 <section id="what-it-needs-and-what-it-leaves-out">
 <h2>What it needs and what it leaves out<a class="headerlink" href="#what-it-needs-and-what-it-leaves-out" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><strong>Memory grows with the households</strong>, unless the run takes them in blocks. All 2.9 million households took 76 minutes and 6.5 GB on 4
-cores with <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">4</span> <span class="pre">--blocks</span> <span class="pre">12</span></code>
-(<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region">figures</a>); <code class="docutils literal notranslate"><span class="pre">--memory</span></code> picks the blocks
-for a budget. Scenarios on one machine read the one skim store, so each adds only its own few GB.</p></li>
+<li><p><strong>Memory grows with the households</strong>, unless <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">the run takes them in blocks</span></a>. All 2.9 million households took
+76 minutes and 6.5 GB on 4 cores with <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">4</span> <span class="pre">--blocks</span> <span class="pre">12</span></code>
+(<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region">figures</a>).</p></li>
 <li><p><strong>School and workplace location run without shadow pricing</strong> unless <code class="docutils literal notranslate"><span class="pre">build.py</span></code> is given <code class="docutils literal notranslate"><span class="pre">--shadow-pricing</span></code>. With it the
 loop still settles in four passes, and zones get the workers and pupils they have room for. ActivitySim's methods can be
 named instead, but on a sample the loop does not settle with them
@@ -1446,27 +1441,21 @@ network with one <code class="docutils literal notranslate"><span class="pre">bp
 <section id="the-small-version">
 <h2>The small version<a class="headerlink" href="#the-small-version" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> is the same project on ActivitySim's prototype_mtc example: 25 zones of downtown San Francisco and
-5,000 households, with the traffic scaled up by 120 to load its roads. It downloads ActivitySim's own
-4.7 MB of data and 14 MB for the roads and transit lines, takes a little over a minute on 4 cores once its kernels are
-compiled, peaks near 1 GB, and settles in three passes. Unlike the region's run it also assigns transit riders. It
-shows that the parts fit and that times and trips answer each other; it says nothing about San Francisco. Its
-<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_small">README</a> has the commands, and
-<a class="reference internal" href="examples.html#mtc-small"><span class="std std-ref">Examples</span></a> its expected output. <code class="docutils literal notranslate"><span class="pre">examples/mtc_region</span></code> extends it, so a change to the loop
-example is a change to this one.</p>
+5,000 households. It downloads 22 MB, takes a little over a minute on 4 cores once its kernels are compiled, peaks near 1 GB, and
+settles in three passes. Unlike the region's run it also assigns transit riders. Its traffic is scaled up by 120 more to load the
+roads, so it shows that the parts fit together and says nothing about San Francisco. <a class="reference internal" href="examples.html#mtc-small"><span class="std std-ref">Examples</span></a> has the commands and the
+expected output. <code class="docutils literal notranslate"><span class="pre">examples/mtc_region</span></code> extends it, so a change to it is a change to this one.</p>
 </section>
 <section id="other-ways-to-run">
 <h2>Other ways to run<a class="headerlink" href="#other-ways-to-run" title="Link to this heading">¶</a></h2>
 <section id="population-segments">
 <h3>Population segments<a class="headerlink" href="#population-segments" title="Link to this heading">¶</a></h3>
-<p>The same specs run on weighted population segments: <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">segment_size=50</span></code> groups
-households into weighted rows, and each row receives choice shares. A project whose steps
-make a column from a choice (<code class="docutils literal notranslate"><span class="pre">as:</span></code>) needs micro simulation; the travel package of the
-test city, <code class="docutils literal notranslate"><span class="pre">tests/data/city</span></code>, has none:</p>
+<p>The same specs run on <a class="reference internal" href="concepts/micro-fractional.html"><span class="std std-doc">weighted population segments</span></a>: <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">segment_size=50</span></code> groups households into
+weighted rows, and each row receives choice shares. A project whose steps make a column from a choice (<code class="docutils literal notranslate"><span class="pre">as:</span></code>) needs micro
+simulation, as this one does. The travel package of the small test city, <code class="docutils literal notranslate"><span class="pre">tests/data/city</span></code>, has none:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> tests/data/city <span class="na">--packages</span> travel <span class="na">--mode</span> fractional <span class="na">--option</span> segment_size=50
 </pre></div>
 </div>
-<p>Read how a <a class="reference internal" href="concepts/entities.html#one-state"><span class="std std-ref">run holds one state</span></a>, and open
-<a href="graphs/mtc-loop.html">this example's graph</a>.</p>
 <p>Next: the <a class="reference internal" href="concepts/index.html"><span class="std std-doc">concepts</span></a> behind entities, links and the choice log.</p>
 </section>
 </section>
@@ -1486,14 +1475,14 @@ test city, <code class="docutils literal notranslate"><span class="pre">tests/da
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="roadmap.html">
+          <a class="prev-page" href="agent-skills.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Roadmap</div>
+                <div class="title">Agent skills</div>
                 
               </div>
             </a>
@@ -1558,7 +1547,7 @@ test city, <code class="docutils literal notranslate"><span class="pre">tests/da
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=4621528c"></script>
+</div><script src="_static/documentation_options.js?v=6c02275b"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

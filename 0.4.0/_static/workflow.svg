@@ -1,0 +1,49 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 250" role="img" aria-label="A project folder feeds lint, graph and run. Lint gives a verdict, graph gives a diagram, and run reads the input data and writes a saved run, which explain reads.">
+  <defs><marker id="cg-arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+
+  <rect class="cg-box" x="10" y="85" width="170" height="80" rx="10"/>
+  <text class="cg-name" x="95" y="112" text-anchor="middle">Project folder</text>
+  <text class="cg-sub" x="95" y="132" text-anchor="middle">project.yaml, packages/</text>
+  <text class="cg-sub" x="95" y="148" text-anchor="middle">model specs, coefficient CSVs</text>
+
+  <rect class="cg-box" x="10" y="186" width="170" height="54" rx="10"/>
+  <text class="cg-name" x="95" y="209" text-anchor="middle">Input data</text>
+  <text class="cg-sub" x="95" y="227" text-anchor="middle">households, zones, skims</text>
+
+  <rect class="cg-cmd" x="260" y="10" width="150" height="54" rx="10"/>
+  <text class="cg-mono" x="335" y="33" text-anchor="middle">lint</text>
+  <text class="cg-sub" x="335" y="51" text-anchor="middle">is it consistent?</text>
+
+  <rect class="cg-cmd" x="260" y="98" width="150" height="54" rx="10"/>
+  <text class="cg-mono" x="335" y="121" text-anchor="middle">graph</text>
+  <text class="cg-sub" x="335" y="139" text-anchor="middle">what runs, in what order?</text>
+
+  <rect class="cg-cmd" x="260" y="186" width="150" height="54" rx="10"/>
+  <text class="cg-mono" x="335" y="209" text-anchor="middle">run</text>
+  <text class="cg-sub" x="335" y="227" text-anchor="middle">simulate every choice</text>
+
+  <rect class="cg-box" x="470" y="10" width="170" height="54" rx="10"/>
+  <text class="cg-name" x="555" y="33" text-anchor="middle">Verdict</text>
+  <text class="cg-sub" x="555" y="51" text-anchor="middle">problems by file and line</text>
+
+  <rect class="cg-box" x="470" y="98" width="170" height="54" rx="10"/>
+  <text class="cg-name" x="555" y="121" text-anchor="middle">Diagram</text>
+  <text class="cg-sub" x="555" y="139" text-anchor="middle">.html .svg .mmd .dot .json</text>
+
+  <rect class="cg-box" x="470" y="186" width="170" height="54" rx="10"/>
+  <text class="cg-name" x="555" y="209" text-anchor="middle">Saved run</text>
+  <text class="cg-sub" x="555" y="227" text-anchor="middle">world, choice log, summaries</text>
+
+  <rect class="cg-cmd" x="700" y="186" width="150" height="54" rx="10"/>
+  <text class="cg-mono" x="775" y="209" text-anchor="middle">explain</text>
+  <text class="cg-sub" x="775" y="227" text-anchor="middle">why did they choose it?</text>
+
+  <path class="cg-arrow" d="M180,108 C220,90 225,50 258,40" marker-end="url(#cg-arrowhead)"/>
+  <path class="cg-arrow" d="M180,125 L258,125" marker-end="url(#cg-arrowhead)"/>
+  <path class="cg-arrow" d="M180,142 C215,150 225,185 258,200" marker-end="url(#cg-arrowhead)"/>
+  <path class="cg-arrow" d="M180,222 L258,222" marker-end="url(#cg-arrowhead)"/>
+  <path class="cg-arrow" d="M410,37 L468,37" marker-end="url(#cg-arrowhead)"/>
+  <path class="cg-arrow" d="M410,125 L468,125" marker-end="url(#cg-arrowhead)"/>
+  <path class="cg-arrow" d="M410,213 L468,213" marker-end="url(#cg-arrowhead)"/>
+  <path class="cg-arrow" d="M640,213 L698,213" marker-end="url(#cg-arrowhead)"/>
+</svg>

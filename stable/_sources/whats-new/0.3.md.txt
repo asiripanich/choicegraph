@@ -38,8 +38,8 @@ the totals.
 ```{clips} households
 ```
 
-**Try it:** click through [the demo](../demo.md), with nothing to install. For a run of your own, open the project with `choicegraph ui`
-and choose the tab **Households** ([how to read it](../ui.md#households)).
+**Try it:** click through the households of [the model in your browser](../in-your-browser.md), with nothing to install. For a run of your own, open the project with `choicegraph ui`
+and choose the tab **Households** ([how to read it](../ui-results.md#households)).
 
 ## See what people could choose
 
@@ -49,8 +49,8 @@ people, how many it was available to beside how many chose it.
 ```{clips} app-could
 ```
 
-**Try it:** open a run on the Compare tab and press **What they could choose** ([how to read it](../ui.md#what-people-could-choose)). The
-[demo](../demo.md) has it too, with nothing to install.
+**Try it:** open a run on the Compare tab and press **What they could choose** ([how to read it](../ui-results.md#what-people-could-choose)). The
+[model in your browser](../in-your-browser.md) has it too, with nothing to install.
 
 ## Calibrate to your survey
 
@@ -71,7 +71,7 @@ targets:
     tolerance: 0.01
 ```
 
-[Targets from a survey](../calibration.md#targets-from-a-survey) says what the survey project needs.
+[Targets from a survey](../calibration-targets.md#targets-from-a-survey) says what the survey project needs.
 
 ## Calibrate to any number
 
@@ -82,7 +82,7 @@ targets too. choicegraph runs the models again in each pass, counts the number, 
 ```
 
 **Try it:** count the number in a summary, and name the shift that moves it with `link:`
-([how](../calibration.md#any-number-a-run-gives)).
+([how](../calibration-targets.md#any-number-a-run-gives)).
 
 ## See how far to trust a calibration
 
@@ -96,7 +96,7 @@ A calibration can meet every target and still end in a wrong number. Two checks 
 ```
 
 **Try it:** the second needs nothing from you. For the first, add `n` to the target's CSV
-([how](../calibration.md#how-sure-is-a-target)).
+([how](../calibration-targets.md#how-sure-is-a-target)).
 
 ## Carry on a calibration that stopped
 
@@ -123,7 +123,7 @@ and after. Click a target to see which changes moved it.
 ```{clips} app-calibrate app-calibration
 ```
 
-**Try it:** open the project with `choicegraph ui`, and choose **Calibrate it** on the Run tab ([how](../ui.md#a-calibration)).
+**Try it:** open the project with `choicegraph ui`, and choose **Calibrate it** on the Run tab ([how](../ui-run.md#a-calibration)).
 
 ## Compare studies in the browser
 
@@ -132,7 +132,7 @@ Put two uncertainty studies side by side: what each takes as uncertain, the rang
 ```{clips} compare-studies
 ```
 
-**Try it:** pick the studies on the Compare tab ([how](../ui.md#how-sure-the-numbers-are)).
+**Try it:** pick the studies on the Compare tab ([how](../ui-results.md#how-sure-the-numbers-are)).
 
 ## Set how long a loop runs
 
@@ -142,7 +142,7 @@ when it stops early.
 ```{clips} loop-limits
 ```
 
-**Try it:** click the loop in the run order ([how](../ui.md#the-limits-of-a-loop)).
+**Try it:** click the loop in the run order ([how](../ui-run.md#the-limits-of-a-loop)).
 
 ## Ask why about choices that hang together
 

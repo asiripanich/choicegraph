@@ -3,13 +3,13 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Performance and parity" href="performance.html"><link rel="prev" title="Two zone levels" href="two-zone.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Match with ActivitySim" href="parity.html"><link rel="prev" title="Speed and memory" href="performance.html">
         <link rel="canonical" href="https://cg.amarin.dev/stable/why-faster.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Why choicegraph is faster - choicegraph 0.3.1</title>
+        <title>Why choicegraph is faster - choicegraph 0.4.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.3.1</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.4.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.3.1</p>
+</a><p class="cg-version">Version 0.4.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -202,21 +202,14 @@
 <div id="searchbox"></div><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="demo.html">Try the app</a></li>
-<li class="toctree-l1"><a class="reference internal" href="install.html">Install</a></li>
-<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
-<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
-<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
-<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
-<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="quickstart.html">Quickstart</a><input aria-label="Toggle navigation of Quickstart" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="install.html">Install</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="roadmap.html">Roadmap</a></li>
+<li class="toctree-l1"><a class="reference internal" href="in-your-browser.html">Run a model in your browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -240,10 +233,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a></li>
-<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a><input aria-label="Toggle navigation of Import your ActivitySim configs" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="import-check.html">Check that it chooses the same</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/changing-a-project.html">Change a project without editing its models</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
@@ -258,19 +257,30 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="estimation.html">Fit a model to a survey</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="estimation.html">Fit a model to a survey</a><input aria-label="Toggle navigation of Fit a model to a survey" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="estimation-models.html">Fit destinations, schedules and vehicles</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
-<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results, compare and households</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="run-output.html">What a run writes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
 <li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="calibration.html">Match observed targets</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -278,22 +288,10 @@
 <li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: how sure is it?</a></li>
 </ul>
-<p class="caption" role="heading"><span class="caption-text">How it works</span></p>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul class="current">
-<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
-<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
-<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
-</ul>
-</li>
-<li class="toctree-l1"><a class="reference internal" href="skims.html">The skim store</a></li>
-<li class="toctree-l1"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
-<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Why choicegraph is faster</a></li>
-<li class="toctree-l1"><a class="reference internal" href="performance.html">Performance and parity</a></li>
-</ul>
-<p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
-<ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
@@ -307,7 +305,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
@@ -316,13 +314,42 @@
 <li class="toctree-l2"><a class="reference internal" href="api/engine.html">Engine</a></li>
 </ul>
 </li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="skims.html">The skim store</a><input aria-label="Toggle navigation of The skim store" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
+</ul>
+</li>
+<li class="toctree-l1 current has-children"><a class="reference internal" href="performance.html">Speed and memory</a><input aria-label="Toggle navigation of Speed and memory" checked="" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Why choicegraph is faster</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="parity.html">Match with ActivitySim</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="develop/index.html">Developer guide</a></li>
 <li class="toctree-l1"><a class="reference internal" href="develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/skims.html">How skims are stored and read</a></li>
 <li class="toctree-l1"><a class="reference internal" href="develop/workflow.html">Making a change</a></li>
 <li class="toctree-l1"><a class="reference internal" href="develop/extensions.html">Writing an extension</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="roadmap.html">Roadmap</a></li>
 </ul>
 
 </div>
@@ -375,67 +402,35 @@ holds tens of millions of trips, and the skims alone run to gigabytes. At that s
 two things, time and memory, and a model system that wastes either one stops fitting on an
 ordinary machine, let alone several scenarios on one. choicegraph is built around those
 two costs. The figures below are all from runs at that scale.</p>
-<div class="table-wrapper colwidths-auto docutils container">
-<table class="docutils align-default">
-<thead>
-<tr class="row-odd"><th class="head"><p>Run (v0.1.0 benchmark)</p></th>
-<th class="head"><p>choicegraph</p></th>
-<th class="head"><p>ActivitySim</p></th>
-<th class="head"><p>choicegraph is</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>MTC, 100,000 households, 1 core</p></td>
-<td><p>65 s, 5.1 GB</p></td>
-<td><p>437 s, 13.6 GB</p></td>
-<td><p>6.7 times faster</p></td>
-</tr>
-<tr class="row-odd"><td><p>MTC, 100,000 households, 4 cores</p></td>
-<td><p>32 s, 7.1 GB</p></td>
-<td><p>222 s, 14.3 GB</p></td>
-<td><p>6.9 times faster</p></td>
-</tr>
-<tr class="row-even"><td><p>SANDAG ABM3, 50,000 households, 1 core</p></td>
-<td><p>122 s, 2.5 GB</p></td>
-<td><p>375 s, 11.8 GB</p></td>
-<td><p>3.1 times faster, 5 times less memory</p></td>
-</tr>
-<tr class="row-odd"><td><p>MTC whole region, 2.9 million households, 8 cores, no shadow pricing</p></td>
-<td><p>6.3 min, 23 to 24 GB</p></td>
-<td><p>2 hours, in ten runs of a tenth, 18 to 19 GB each</p></td>
-<td><p>19 times faster, 9 times less CPU time</p></td>
-</tr>
-<tr class="row-even"><td><p>MTC whole region, 1 core, shadow pricing on</p></td>
-<td><p>31 min, 19.4 GB</p></td>
-<td><p>not run</p></td>
-<td><p></p></td>
-</tr>
-<tr class="row-odd"><td><p>MTC whole region, 8 cores, shadow pricing on</p></td>
-<td><p>6.3 min, 25 GB</p></td>
-<td><p>not run</p></td>
-<td><p></p></td>
-</tr>
-</tbody>
-</table>
+<div class="cg-figure">
+<svg role="img" aria-label="Run time. MTC 100,000 households on 1 core: choicegraph 65 s, ActivitySim 437 s. On 4 cores: 32 s and 222 s. SANDAG 50,000 on 1 core: 122 s and 375 s." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 246" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="246" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Run time, middle of three runs (shorter is faster)</text>
+<text x="252" y="53" text-anchor="end">MTC 100,000 households, 1 core</text>
+<rect x="260" y="40" width="44.6" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="310.6" y="54">65 s · choicegraph</text>
+<text x="252" y="79" text-anchor="end"></text>
+<rect x="260" y="66" width="300.0" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="566.0" y="80">437 s · ActivitySim</text>
+<text x="252" y="119" text-anchor="end">MTC 100,000 households, 4 cores</text>
+<rect x="260" y="106" width="22.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="288.0" y="120">32 s · choicegraph</text>
+<text x="252" y="145" text-anchor="end"></text>
+<rect x="260" y="132" width="152.4" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="418.4" y="146">222 s · ActivitySim</text>
+<text x="252" y="185" text-anchor="end">SANDAG 50,000 households, 1 core</text>
+<rect x="260" y="172" width="83.8" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="349.8" y="186">122 s · choicegraph</text>
+<text x="252" y="211" text-anchor="end"></text>
+<rect x="260" y="198" width="257.4" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="523.4" y="212">375 s · ActivitySim</text>
+</svg>
 </div>
-<p>Times are the middle of three runs and memory is the peak of the whole run, including the
-skim files. Everything ran on one Apple M3 Pro in Docker (8 cores, 31 GB, a 32 GB limit for
-every run), choicegraph at commit <code class="docutils literal notranslate"><span class="pre">bd2cfa4d</span></code> (the whole region without shadow pricing: <code class="docutils literal notranslate"><span class="pre">9c59d103</span></code>, with the memory fix #579) and ActivitySim 1.6.0 with sharrow, one run at a
-time, and both tools got the same households, models and cores. choicegraph ran on 23 December 2026, on mains power with Low Power Mode off, and ActivitySim on 17 and 18 December 2026.</p>
-<p>The whole-region ActivitySim run could not be done in one go (location choice alone held 23.6 GB at a
-fifth of the households), so ActivitySim ran ten slices one after another on 8 threads, and its peak memory is per
-slice. choicegraph's peak with files is the higher of the two there. ActivitySim did not write trip matrices;
-choicegraph did.</p>
-<p>choicegraph is not faster because it does less. Fed ActivitySim's own random draws, it makes the same
-choices in 20 of 24 steps on 10,000 households, and the 4 others differ in 7 to 55 choices, all because of
-ActivitySim.
-On the whole region, 10 choicegraph runs against one ActivitySim run, about 3,780 figures agree to within chance once four
-known causes are removed (three are ActivitySim's, one is a school pick-up bug in both, since fixed in choicegraph).
-At 100,000 households the counts agree within 0.5%
-(<a class="reference internal" href="performance.html#parity-with-activitysim"><span class="std std-ref">parity</span></a>). ActivitySim's memory limit (its &quot;chunking&quot;) was off, so it
-could be made to use less. The SANDAG run skipped 12 of 50,000 households because of a parking bug that is
-fixed since. Detail is on <a class="reference internal" href="performance.html#v0-1-0-benchmark"><span class="std std-ref">Performance</span></a>. Nothing here is an estimate, and where
-a number is missing the page says so.</p>
+<p>Against ActivitySim 1.6.0 with sharrow, choicegraph is 3 to 7 times faster on these tests with a half to a fifth of the memory, and
+about 19 times faster on the whole MTC region. <a class="reference internal" href="performance.html#v0-1-0-benchmark"><span class="std std-ref">Performance</span></a> has every run and how it was measured.</p>
+<p>choicegraph is not faster because it does less. Fed ActivitySim's own random draws, it makes the same choices in 20 of 24 steps on
+10,000 households, and the few that differ in the other 4 are due to ActivitySim
+(<a class="reference internal" href="parity.html"><span class="std std-doc">parity</span></a>). ActivitySim's memory limit (its &quot;chunking&quot;) was off, so it could be made to use less.</p>
 <section id="the-nine-choices-in-one-picture">
 <h2>The nine choices, in one picture<a class="headerlink" href="#the-nine-choices-in-one-picture" title="Link to this heading">¶</a></h2>
 <div class="cg-figure">
@@ -508,7 +503,7 @@ computed with NumPy, with the same result.</p>
 <li><p>Where the logsum kernel took over work scheduling at 50,000 households, that step fell from
 7.1 s to 3.0 s, with no choice changed.</p></li>
 <li><p>Sharrow also compiles ActivitySim's expressions. The MTC models took it about 11 minutes
-to compile; <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compile</span></code> took 28 s for its 28 kernels on four cores. Sharrow
+to compile, and choicegraph <a class="reference internal" href="performance.html#compiled-kernels"><span class="std std-ref">about 55 s</span></a> on four cores. Sharrow
 compiles one function per spec row, and choicegraph one per alternative
 (<a class="reference internal" href="develop/kernels.html"><span class="std std-doc">why</span></a>).</p></li>
 </ul>
@@ -593,34 +588,10 @@ the run uses what the machine has free less a margin. choicegraph estimates what
 of the run needs. If the whole run fits, it runs in one piece. If it does not, it splits the
 households into blocks, runs a few at a time, and puts the results together at the end. So
 the peak depends on the size of a block and not on the size of the region.</p>
-<p><strong>What it was worth.</strong> On the whole MTC region (2,875,192 households), the same results came
-out on one core and on eight:</p>
-<div class="table-wrapper colwidths-auto docutils container">
-<table class="docutils align-default">
-<thead>
-<tr class="row-odd"><th class="head"><p>how it ran</p></th>
-<th class="head"><p>time</p></th>
-<th class="head"><p>peak memory (with skim files)</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>1 core</p></td>
-<td><p>31 min</p></td>
-<td><p>19.1 to 19.4 GB (12.7 to 14.3 GB of its own)</p></td>
-</tr>
-<tr class="row-odd"><td><p>8 cores</p></td>
-<td><p>6.3 min</p></td>
-<td><p>25.4 to 25.9 GB (18.8 to 19.3 GB of its own)</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>Both ran inside the 32 GB limit. The extra memory is the cost of the extra cores: every block
-alive at once holds its own households. An earlier measurement on an 11-core Mac (before the
-memory work, summed over every process) showed the same trade: one piece 15.6 GB and 1,212 s,
-16 blocks 4 at once 8.9 GB and 602 s. On a 4-core 16 GB cloud machine <code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">10</span></code> chose 24
-blocks and ran in 22.4 min with a 9.64 GB peak, set by the final step that puts the blocks
-together.</p>
+<p><strong>What it was worth.</strong> The whole MTC region (2,875,192 households) took 15.6 GB in one piece and 8.9 GB in 16 blocks, four at
+once, in half the time and with the same choices (<a class="reference internal" href="performance.html#less-memory-say-how-much-you-have"><span class="std std-ref">every row</span></a>). On a 4-core
+16 GB cloud machine <code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">10</span></code> chose 24 blocks and ran in 22.4 min with a 9.64 GB peak, set by the final step that puts the
+blocks together.</p>
 <p>Blocks do not help below about 6 GB: one stage has to hold every household at once. Details
 are on <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">Workers, memory and chunks</span></a>.</p>
 </details>
@@ -689,8 +660,8 @@ settle. Nothing is held for earlier states. This has not been measured on its ow
 skims, and it takes ActivitySim's specs unchanged, which is its strength. choicegraph
 designed its specs and kernels together, which is why it can compile faster, and it pays for
 that by being a new format. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">import</span> <span class="pre">activitysim</span></code> converts a spec folder.</p></li>
-<li><p><strong>Not measured yet:</strong> ActivitySim on the whole region with
-shadow pricing on, or with a road assignment loop, and how much of each gain belongs to which choice (the rows above measure one change against the
+<li><p><strong>Not measured yet:</strong> ActivitySim on the whole region with shadow pricing on (we only have its published figure), or with a road
+assignment loop, and how much of each gain belongs to which choice (the rows above measure one change against the
 version before it, and the totals come from all of them together).</p></li>
 </ul>
 </section>
@@ -701,23 +672,23 @@ version before it, and the totals come from all of them together).</p></li>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="performance.html">
+          <a class="next-page" href="parity.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Performance and parity</div>
+                <div class="title">Match with ActivitySim</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="two-zone.html">
+          <a class="prev-page" href="performance.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Two zone levels</div>
+                <div class="title">Speed and memory</div>
                 
               </div>
             </a>
@@ -769,7 +740,7 @@ version before it, and the totals come from all of them together).</p></li>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=4621528c"></script>
+</div><script src="_static/documentation_options.js?v=6c02275b"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

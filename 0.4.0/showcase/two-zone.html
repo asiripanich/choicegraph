@@ -1,0 +1,38 @@
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 270" role="img" aria-label="Two large zones, each holding six small zones. A near pair of small zones that is listed reads its own walk value. A pair that is not listed reads the value between the two large zones they are in. A pair with neither reads 0.">
+  <rect class="cg-zone" x="20" y="30" width="250" height="170" rx="14"/>
+  <text class="cg-name" x="145" y="22" text-anchor="middle">Large zone 7 (TAZ)</text>
+  <rect class="cg-zone" x="440" y="30" width="250" height="170" rx="14"/>
+  <text class="cg-name" x="565" y="22" text-anchor="middle">Large zone 8 (TAZ)</text>
+
+  <g>
+    <rect class="cg-cell" x="40" y="50" width="62" height="60" rx="4"/><rect class="cg-cell" x="114" y="50" width="62" height="60" rx="4"/><rect class="cg-cell" x="188" y="50" width="62" height="60" rx="4"/>
+    <rect class="cg-cell" x="40" y="122" width="62" height="60" rx="4"/><rect class="cg-cell" x="114" y="122" width="62" height="60" rx="4"/><rect class="cg-cell" x="188" y="122" width="62" height="60" rx="4"/>
+    <rect class="cg-cell" x="460" y="50" width="62" height="60" rx="4"/><rect class="cg-cell" x="534" y="50" width="62" height="60" rx="4"/><rect class="cg-cell" x="608" y="50" width="62" height="60" rx="4"/>
+    <rect class="cg-cell" x="460" y="122" width="62" height="60" rx="4"/><rect class="cg-cell" x="534" y="122" width="62" height="60" rx="4"/><rect class="cg-cell" x="608" y="122" width="62" height="60" rx="4"/>
+  </g>
+  <text class="cg-sub" x="71" y="84" text-anchor="middle">101</text>
+  <text class="cg-sub" x="145" y="84" text-anchor="middle">102</text>
+  <text class="cg-sub" x="219" y="156" text-anchor="middle">106</text>
+  <text class="cg-sub" x="491" y="156" text-anchor="middle">110</text>
+
+  <circle class="cg-c1" cx="71" cy="96" r="5"/><circle class="cg-c1" cx="145" cy="96" r="5"/>
+  <path class="cg-path1" d="M76,96 L140,96"/>
+  <text class="cg-sub" x="108" y="236" text-anchor="middle"><tspan class="cg-strong">1</tspan> 101 to 102: a listed near pair</text>
+  <text class="cg-sub" x="108" y="252" text-anchor="middle">reads its own walk value</text>
+
+  <circle class="cg-c2" cx="219" cy="168" r="5"/><circle class="cg-c2" cx="491" cy="168" r="5"/>
+  <path class="cg-path2" d="M224,168 C300,230 410,230 486,168" stroke-dasharray="6 4"/>
+  <text class="cg-sub" x="355" y="236" text-anchor="middle"><tspan class="cg-strong">2</tspan> 106 to 110: not listed, reads the</text>
+  <text class="cg-sub" x="355" y="252" text-anchor="middle">value between large zones 7 and 8</text>
+
+  <rect class="cg-box" x="715" y="30" width="135" height="170" rx="10"/>
+  <text class="cg-name" x="728" y="54">Which value</text>
+  <text class="cg-sub" x="728" y="78">1 the pair's own,</text>
+  <text class="cg-sub" x="740" y="94">if it is listed</text>
+  <text class="cg-sub" x="728" y="118">2 else the large</text>
+  <text class="cg-sub" x="740" y="134">zones' value</text>
+  <text class="cg-sub" x="728" y="158">3 else 0</text>
+  <text class="cg-sub" x="728" y="184">ActivitySim's rule</text>
+</svg>
+</div>

@@ -3,13 +3,13 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Why choicegraph is faster" href="why-faster.html"><link rel="prev" title="The skim store" href="skims.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Speed and memory" href="performance.html"><link rel="prev" title="The skim store" href="skims.html">
         <link rel="canonical" href="https://cg.amarin.dev/stable/two-zone.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Two zone levels - choicegraph 0.3.1</title>
+        <title>Two zone levels - choicegraph 0.4.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.3.1</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.4.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.3.1</p>
+</a><p class="cg-version">Version 0.4.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -202,21 +202,14 @@
 <div id="searchbox"></div><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="demo.html">Try the app</a></li>
-<li class="toctree-l1"><a class="reference internal" href="install.html">Install</a></li>
-<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
-<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
-<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
-<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
-<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="quickstart.html">Quickstart</a><input aria-label="Toggle navigation of Quickstart" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="install.html">Install</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="roadmap.html">Roadmap</a></li>
+<li class="toctree-l1"><a class="reference internal" href="in-your-browser.html">Run a model in your browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -240,10 +233,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a></li>
-<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a><input aria-label="Toggle navigation of Import your ActivitySim configs" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="import-check.html">Check that it chooses the same</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/changing-a-project.html">Change a project without editing its models</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
@@ -258,19 +257,30 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="estimation.html">Fit a model to a survey</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="estimation.html">Fit a model to a survey</a><input aria-label="Toggle navigation of Fit a model to a survey" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="estimation-models.html">Fit destinations, schedules and vehicles</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
-<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results, compare and households</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="run-output.html">What a run writes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
 <li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="calibration.html">Match observed targets</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -278,22 +288,10 @@
 <li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: how sure is it?</a></li>
 </ul>
-<p class="caption" role="heading"><span class="caption-text">How it works</span></p>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul class="current">
-<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
-<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
-<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
-</ul>
-</li>
-<li class="toctree-l1"><a class="reference internal" href="skims.html">The skim store</a></li>
-<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Two zone levels</a></li>
-<li class="toctree-l1"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
-<li class="toctree-l1"><a class="reference internal" href="performance.html">Performance and parity</a></li>
-</ul>
-<p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
-<ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
@@ -307,7 +305,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
@@ -316,13 +314,42 @@
 <li class="toctree-l2"><a class="reference internal" href="api/engine.html">Engine</a></li>
 </ul>
 </li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1 current has-children"><a class="reference internal" href="skims.html">The skim store</a><input aria-label="Toggle navigation of The skim store" checked="" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Two zone levels</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="performance.html">Speed and memory</a><input aria-label="Toggle navigation of Speed and memory" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="parity.html">Match with ActivitySim</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="develop/index.html">Developer guide</a></li>
 <li class="toctree-l1"><a class="reference internal" href="develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/skims.html">How skims are stored and read</a></li>
 <li class="toctree-l1"><a class="reference internal" href="develop/workflow.html">Making a change</a></li>
 <li class="toctree-l1"><a class="reference internal" href="develop/extensions.html">Writing an extension</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="roadmap.html">Roadmap</a></li>
 </ul>
 
 </div>
@@ -368,8 +395,7 @@
 <h1>Two zone levels<a class="headerlink" href="#two-zone-levels" title="Link to this heading">¶</a></h1>
 <p>Some models choose among <strong>small zones</strong> (SANDAG and ARC call them MAZs) while most of
 their skims are between <strong>large zones</strong> (TAZs), each holding several small ones. Walk and
-bike skims are between small zones, but only for pairs near each other. This page says how
-choicegraph reads such skims, and why it does it this way.</p>
+bike skims are between small zones, but only for pairs near each other. <strong>Name both kinds under <code class="docutils literal notranslate"><span class="pre">skims:</span></code>, and the specs stay as they are.</strong></p>
 <div class="cg-figure">
 <svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 270" role="img" aria-label="Two large zones, each holding six small zones. A near pair of small zones that is listed reads its own walk value. A pair that is not listed reads the value between the two large zones they are in. A pair with neither reads 0.">
   <rect class="cg-zone" x="20" y="30" width="250" height="170" rx="14"/>
@@ -446,6 +472,7 @@ the skims):</p>
 <span class="p">)</span>
 </pre></div>
 </div>
+<p>Called again, it writes only when a file, the zones, <code class="docutils literal notranslate"><span class="pre">pairs</span></code>, <code class="docutils literal notranslate"><span class="pre">ignore</span></code> or <code class="docutils literal notranslate"><span class="pre">mapping</span></code> changed.</p>
 <section id="which-value-a-pair-of-small-zones-gets">
 <h3>Which value a pair of small zones gets<a class="headerlink" href="#which-value-a-pair-of-small-zones-gets" title="Link to this heading">¶</a></h3>
 <ol class="arabic simple">
@@ -498,51 +525,15 @@ A step reading 60 matrices touches at most 6 GB. Copied out it would be 150 GB.<
 <p>Pairs take 4 bytes for the destination and 4 for each skim, plus 8 bytes per small zone.
 The row numbers left in the sample's CSV files show that the region has at least 10.1
 million walk pairs and 4.9 million bike pairs, so two skims each take about 0.18 GB.</p>
-</section>
-<section id="how-it-works">
-<h2>How it works<a class="headerlink" href="#how-it-works" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims</span></code> (<code class="docutils literal notranslate"><span class="pre">choicegraph/twozone.py</span></code>) stands where a <code class="docutils literal notranslate"><span class="pre">SkimStore</span></code> would. It turns small
-zones into positions of large ones, reads the store, and lays the pairs over the answer.
-Pairs are rows sorted by origin and destination: where each origin starts, the
-destinations, and one array per skim. A lookup is a binary search in one origin's row.</p>
-<p>Both evaluation paths go through it. The NumPy engine calls <code class="docutils literal notranslate"><span class="pre">lookup()</span></code>. The compiled kernel
-reads a few origins at a time with <code class="docutils literal notranslate"><span class="pre">block()</span></code>.</p>
+<p id="alternatives-rejected"><span id="how-it-works"></span><a class="reference internal" href="develop/skims.html#two-zone-levels"><span class="std std-ref">How skims are stored and read</span></a> has the design.</p>
 </section>
 <section id="sampling-destinations">
 <h2>Sampling destinations<a class="headerlink" href="#sampling-destinations" title="Link to this heading">¶</a></h2>
-<p>Drawing a sample computes utilities for every alternative for every chooser. Among 25,000 small zones that
-is 25,000 numbers a chooser, most of them the same: zones in one large zone have the same
-large-zone skims.</p>
-<p>ActivitySim draws a large zone from a model with summed sizes, then a small zone inside it
-in proportion to size. That is a different model from the sample model applied to small
-zones whenever the size enters as anything but <code class="docutils literal notranslate"><span class="pre">log(size)</span></code>; SANDAG's is <code class="docutils literal notranslate"><span class="pre">log(1</span> <span class="pre">+</span> <span class="pre">size)</span></code>.
-The sampling correction uses the probability it really drew with, so it remains valid.</p>
-<p>choicegraph draws from the sample model itself. When every term reads either large-zone
-skims or columns of the destination, never both, the utility of small zone <span class="math notranslate nohighlight">\(j\)</span> in large
-zone <span class="math notranslate nohighlight">\(T\)</span> is <span class="math notranslate nohighlight">\(A(\text{chooser}, T) + B(\text{group}, j)\)</span>. <span class="math notranslate nohighlight">\(B\)</span> varies only with the few chooser values its
-terms read (a purpose, a shadow price segment). Then</p>
-<div class="math-wrapper docutils container">
-<div class="math notranslate nohighlight">
-\[\begin{split}\begin{aligned}
-P(T) &amp;\propto e^{A(\text{chooser},\,T)}\, S(\text{group},\,T),
-  \qquad S(\text{group},\,T) = \sum_{j \in T} e^{B(\text{group},\,j)} \\
-P(j \mid T) &amp;= \frac{e^{B(\text{group},\,j)}}{S(\text{group},\,T)} \\
-P(j) &amp;= P(T)\, P(j \mid T)
-\end{aligned}\end{split}\]</div>
-</div>
-<p>which is exactly the probability the sample model gives <span class="math notranslate nohighlight">\(j\)</span>, found from 5,000 numbers a
-chooser in place of 25,000. One uniform number makes each draw: it picks the large zone, and
-what is left of it picks the small zone.</p>
-<p>The main model then computes utilities for only the zones drawn: 30 numbers a chooser and term, not 25,000.</p>
-<p>A sample model that doesn't split this way (a pair skim, or a term that multiplies a
-destination column by a skim) has its utilities computed in full, as with one zone level, and says so in a
-warning. At a region's size that is too slow, so the spec should be changed.</p>
-<p>Where each large zone's small zones are next to each other in the zones table, the draws are
-also the same ones, number for number, as computing utilities for every small zone gives. Otherwise each zone
-is drawn as often, by other random numbers.</p>
-<p>Computing utilities for the large zones for a block of choosers keeps within about 64 MB, plus one row of
-25,000 for each group in the block. A result by zone (<code class="docutils literal notranslate"><span class="pre">attractions()</span></code>, <code class="docutils literal notranslate"><span class="pre">branch()</span></code>) is spread
-back over every zone, so it holds one number for each chooser and zone.</p>
+<p>A destination model with a sample computes utilities for the large zones and draws a small zone inside one, in place of computing
+utilities for 25,000 small zones for every chooser. Each zone is drawn with exactly the probability that the sample model gives it.</p>
+<p>This works when every term of the sample model reads either skims between large zones or columns of the destination, never both. A model
+that doesn't split this way (a pair skim, or a term that multiplies a destination column by a skim) computes utilities for every small zone and says so
+in a warning. At a region's size that is too slow, so change the spec (<a class="reference internal" href="develop/skims.html#sampling-among-small-zones"><span class="std std-ref">the maths</span></a>).</p>
 </section>
 <section id="not-covered-yet">
 <h2>Not covered yet<a class="headerlink" href="#not-covered-yet" title="Link to this heading">¶</a></h2>
@@ -559,19 +550,6 @@ zones in 5,000 large ones and one skim, drew 30 zones for 2,000 choosers in unde
 seconds and stayed below 0.4 GB.</p></li>
 </ul>
 </section>
-<section id="alternatives-rejected">
-<h2>Alternatives rejected<a class="headerlink" href="#alternatives-rejected" title="Link to this heading">¶</a></h2>
-<ul class="simple">
-<li><p><strong>Copy the large skims out to small zones.</strong> 25 times the memory, above.</p></li>
-<li><p><strong>Give every skim a level in the spec</strong> (<code class="docutils literal notranslate"><span class="pre">maz.DISTWALK</span></code>). Specs would have to know how
-skims are stored, and could not be shared with a one-zone model.</p></li>
-<li><p><strong>A dense small-zone matrix for walk and bike only.</strong> 2.5 GB each, over 97% of it empty.</p></li>
-<li><p><strong>One 8-byte key per pair</strong> in place of rows by origin. Twice the index, and a search over
-millions of keys where a row holds hundreds.</p></li>
-<li><p><strong>ActivitySim's presample.</strong> It is a valid sample, but of another model, and needs the size
-terms named apart from the spec.</p></li>
-</ul>
-</section>
 </section>
 
         </article>
@@ -579,12 +557,12 @@ terms named apart from the spec.</p></li>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="why-faster.html">
+          <a class="next-page" href="performance.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Why choicegraph is faster</div>
+                <div class="title">Speed and memory</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -636,10 +614,8 @@ terms named apart from the spec.</p></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#memory">Memory</a></li>
-<li><a class="reference internal" href="#how-it-works">How it works</a></li>
 <li><a class="reference internal" href="#sampling-destinations">Sampling destinations</a></li>
 <li><a class="reference internal" href="#not-covered-yet">Not covered yet</a></li>
-<li><a class="reference internal" href="#alternatives-rejected">Alternatives rejected</a></li>
 </ul>
 </li>
 </ul>
@@ -651,15 +627,13 @@ terms named apart from the spec.</p></li>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=4621528c"></script>
+</div><script src="_static/documentation_options.js?v=6c02275b"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="_static/copybutton.js?v=a5fa425f"></script>
     <script src="_static/clips.js?v=9508b7da"></script>
-    <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
-    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script src="_static/versions.js?v=312e0c1a"></script>
     </body>
 </html>

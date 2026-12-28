@@ -24,7 +24,7 @@ The left column is what you write today. The right column is where the same thin
 | `annotate_*.csv` and preprocessors | derived columns in `entities.yaml`, or a model's `prepare:` block | [Preparing data for a model](models/prepare.md) |
 | `CONSTANTS:` in a model's YAML | `constants.yaml` at the top of the project, read as `c.name` | [Constants](models/inputs.md#constants) |
 | `shadow_pricing.yaml` | a `shadow_pricing:` block in the location model's spec | [Shadow pricing](models/shadow-pricing.md) |
-| several `-c` configs folders laid over each other | a project that `extends:` another and holds only the files that differ | [Extending another project](concepts/packages.md#extending-another-project) |
+| several `-c` configs folders laid over each other | a project that `extends:` another and holds only the files that differ | [Extending another project](concepts/changing-a-project.md#extending-another-project) |
 | a copy of the configs for each scenario | `scenarios/NAME.yaml` with only the changes, run with `--scenario NAME` | [Scenarios](scenarios.md) |
 | many runs by hand to see how sure a result is | `studies/NAME.yaml` with the ranges of the uncertain numbers, run with `choicegraph study NAME` | [Studies](studies.md) |
 | Python in `extensions/` with `@workflow.step` | a Python step in a package, which says what it reads and writes | [Write your own step](models/write-your-own-step.md) |
@@ -49,20 +49,20 @@ The left column is what you write today. The right column is where the same thin
 | `output_tables` (the `final_*` tables) | the `write_tables` step, with the same table names | [Final tables](extensions/activitysim/final-tables.md) |
 | `summarize.csv` | `models/summaries.yaml` | [Summaries](models/summaries.md) |
 | `write_trip_matrices` | the same step, with the same OMX matrix names | [Coverage](extensions/activitysim/coverage.md) |
-| the `output/` folder and the pipeline file | `runs/NAME/outputs/` to open in other tools, `runs/NAME/state/` for choicegraph | [What a run keeps](concepts/packages.md#what-a-run-keeps) |
+| the `output/` folder and the pipeline file | `runs/NAME/outputs/` to open in other tools, `runs/NAME/state/` for choicegraph | [What a run keeps](run-output.md#what-a-run-keeps) |
 
 You don't have to make these files by hand. [`choicegraph import activitysim`](import-activitysim.md) turns a
 configs folder into a project and lists what it could not convert.
 
 ## What is the same
 
-- **The models.** Every ActivitySim 1.6 model of prototype_mtc runs. On its 5,000 households, 336 of 377
+- **The models.** Every ActivitySim 1.6 model of prototype_mtc runs. On its 5,000 households, 342 of 377
   summaries are within two standard errors of ActivitySim's over 40 seeds
-  ([parity](performance.md#parity-with-activitysim)). The MTC and SANDAG starters
+  ([parity](parity.md)). The MTC and SANDAG starters
   use ActivitySim's own specs and coefficients.
 - **The choices, which you can check.** `choicegraph compare activitysim` runs each model of your project from an
   ActivitySim run's own tables, with ActivitySim's random numbers, and lists every choice that differs
-  ([check that it chooses the same](import-activitysim.md#6-check-that-it-chooses-the-same)).
+  ([check that it chooses the same](import-check.md#check-that-it-chooses-the-same)).
 - **The inputs.** The same households, persons and land use files, and the same `skims.omx`.
 - **The outputs.** The same `final_households`, `final_persons`, `final_tours` and `final_trips` tables, and the
   same trip matrices.

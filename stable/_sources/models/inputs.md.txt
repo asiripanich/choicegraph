@@ -59,7 +59,7 @@ fetch:
     command: curl -fsSL --create-dirs --output-dir {inputs} --remote-name-all "https://example.org/{land_use.csv,...}"
 ```
 
-While one of the files is not there, `choicegraph lint`, a run and [the browser app](../ui.md#before-a-run) name it with this
+While one of the files is not there, `choicegraph lint`, a run and [the browser app](../ui-run.md#when-the-button-is-grey) name it with this
 command. choicegraph only shows the command and never runs it.
 
 In the command, `{inputs}` is the folder that the run reads its inputs from, `{here}` the folder of this `project.yaml`
@@ -70,7 +70,7 @@ other's `inputs/`, and `NAME: null` takes one out.
 (over-another-project)=
 ### Over another project's inputs
 
-A [scenario](../scenarios.md), and a project that [extends](../concepts/packages.md#extending-another-project) another, write
+A [scenario](../scenarios.md), and a project that [extends](../concepts/changing-a-project.md#extending-another-project) another, write
 only what differs from the entry below. The keys they do not name stay:
 
 ```yaml
@@ -80,6 +80,8 @@ inputs:
   households: {python: null}               # null takes a key out: no adapter here
   links: null                              # or the whole entry
 ```
+
+A `null` that takes nothing out is refused.
 
 The other file may have other column names. A `rename:` for a column that it does not have is left out when the file has the
 table's own name for it, or when another `rename:` gives it. Otherwise `lint` says so, with the closest column of the file or
@@ -140,9 +142,18 @@ or `project`, and gets that folder. With no `file:`, `table` is `None` and the f
 makes the table. The project's [`data:`](../concepts/packages.md#projects) function, if it
 has one, runs after `inputs:`. It may add rows for every household of a file: those of a household that
 the run's `sample:`, or a process of `--workers`, does not hold are left out, as the rows of a file are.
+
+<details>
+<summary>A <code>data:</code> function with <code>--workers</code></summary>
+
+Its tables may hold a part of the households, so work out a mean over all of them in the `python:` function of their file, which always
+gets the whole table.
+
 A row that it makes for some households only, such as the lodger of a household, takes its key from the row it is for, above
 every key of the file: `10**9 + household_id`. With `world.new_keys`, which counts on from the file's last key, two processes
 of `--workers` that each number the lodgers of their own households would give one key twice, and the run stops.
+
+</details>
 
 (random-inputs)=
 Some inputs are random draws, such as ActivitySim's value of time, drawn per
@@ -190,24 +201,57 @@ have their shapes, with a river between them and an island](zone-shapes.svg)
 
 ```yaml
 map:
-  zones: inputs/zones.geojson      # a file with one shape for each zone
-  id: TAZ                          # the property that holds the zone's number
+  zones: inputs/zones.shp          # a file with one shape for each zone
+  id: TAZ                          # the property, or column, that holds the zone's number
   credit: "Zones: MTC"             # whose shapes they are, for the corner of the map
 ```
 
-- **The file is GeoJSON.** Zones often come as a shapefile: QGIS saves one as GeoJSON, and so does
-  `ogr2ogr -t_srs EPSG:4326 zones.geojson zones.shp`.
-- **It may be large.** The app leaves out the points that one would not see, the same ones on both sides of a border.
+```{raw} html
+:file: ../_generated/showcase/video-zone-map.html
+```
+
+Name the file you have. Choicegraph reads four kinds itself, with nothing more to install, such as GDAL:
+
+![Four files, a GeoJSON file, a shapefile, a GeoPackage and a GeoParquet file, each give the same map of the zones](zone-files.svg)
+
+| Kind | File | Good to know |
+| --- | --- | --- |
+| GeoJSON | `.geojson`, `.json` | in degrees; one in metres or feet shows without a scale |
+| Shapefile | `.shp` | keep `.dbf`, with the zones' numbers, and `.prj`, with the coordinate system, beside it; unpack a `.zip` first |
+| GeoPackage | `.gpkg` | `layer: NAME` under `map:` says which layer has the zones, when the file has several |
+| GeoParquet | `.parquet`, `.geoparquet` | shapes as WKB, which GeoPandas and GDAL write unless told otherwise |
+
+For any other kind, `choicegraph lint` and the app say which ones they read. GeoPandas writes any of the four, and QGIS the first three.
+
+- **Any coordinate system will do**: degrees, or a flat map in metres or feet, such as UTM or State Plane. The file says which, and the map has the
+  right scale. When it does not, as a shapefile without its `.prj`, the zones still show: with their scale if they are in degrees, without one if
+  not. Lint says so.
+- **The file may be large.** The app leaves out the points that one would not see, the same ones on both sides of a border.
 - **No run reads it.** Add it at any time: the runs that you have show the shapes too, and none becomes stale.
 - **Nothing stops without it.** The zones are dots then, and `choicegraph lint` says which file is missing, with the command under
   [`fetch:`](#say-where-the-files-come-from) that brings it.
 
 A zone's dot, and one that has no shape in the file, stands where the zones table says: in its columns `x` and `y`, or `lon` and `lat`.
 
-The path starts at the project folder. `id:` can be left out when the property has the name of the zones table's key, or the number is the
-shape's own `id`. Coordinates are in degrees, as GeoJSON has them. Those of a flat map, in metres or feet, are drawn as they are, without a
-scale. A project that extends another writes only the keys that change, and shows the shapes of the other while it has no file of its own at
-that path.
+<details>
+<summary>Where the path starts, and when <code>id:</code> can be left out</summary>
+
+The path starts at the project folder. `id:` can be left out when the property has the name of the zones table's key, or when the number is the
+shape's own `id` in a GeoJSON file (not where these only count the shapes from 0, as `to_json` of GeoPandas writes them). A project that extends another writes only the keys that change, and shows the shapes of the other while it
+has no file of its own at that path. The [MTC starter](../quickstart.md) has a `map:` for MTC's zones.
+
+</details>
+
+### Streets under the map
+
+![Where an eleven-year-old goes to school, with the streets on: the map of San Francisco in pale colours, and over it the zones in violet, darker where the chance is higher, with his way from home to school](../ui-household-streets.png)
+
+**Streets** draws the map of OpenStreetMap in pale colours under the zones. It is off until you turn it on, and your browser remembers it.
+
+- **It needs the internet.** While it is on, your browser asks openstreetmap.org for pictures of the place that you look at, and sends nothing of your model.
+  Without a connection the map is as before, and its corner says so.
+- **It needs to know where the zones are**: a file in degrees, or in the coordinates of web maps, says that by itself. For other flat maps, such as UTM or
+  State Plane, install pyproj beside choicegraph: `pip install pyproj`. If the zones can't be placed, the corner of the map says why.
 
 ## Input checks
 
@@ -259,9 +303,9 @@ A constant is not an estimate. Calibration changes coefficients, never a constan
 name of a number to calibrate. A constant is read at run time from the same array as the coefficients, so a
 model with a new value does not compile its kernels again.
 
-A project that [extends](../concepts/packages.md) another uses every `constants.yaml` of the chain, and for a name
+A project that [extends](../concepts/changing-a-project.md#extending-another-project) another uses every `constants.yaml` of the chain, and for a name
 given twice the nearest project wins; of a table, for a key. A project that holds only `costPerMile: 25` is a variant of
-its parent.
+its parent. A new key is added to the table, with a note from `choicegraph lint` when it looks misspelt.
 
 `choicegraph config` lists every constant with the file it came from, and a saved run keeps the resolved
 `constants.yaml` in its `config/`. A Python step reads one as `step.declarations.constants.values["costPerMile"]`. `choicegraph lint` reports a `c.name` that doesn't exist, with the

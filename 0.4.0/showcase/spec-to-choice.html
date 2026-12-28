@@ -1,0 +1,61 @@
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 250" role="img" aria-label="How a spec turns into a choice for one chooser. attributes give each alternative its values; availability drops the alternatives the chooser cannot take; utilities add up terms times coefficients from the CSV for the rest; probabilities come from a logit or nested logit; the choice is drawn and written to the choice log.">
+  <defs><marker id="cg-sphead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+
+  <text class="cg-code" x="85" y="16" text-anchor="middle">attributes:</text>
+  <text class="cg-code" x="439" y="16" text-anchor="middle">utilities: + CSV</text>
+  <text class="cg-code" x="262" y="16" text-anchor="middle">availability:</text>
+  <text class="cg-code" x="616" y="16" text-anchor="middle">type:, nests:</text>
+  <text class="cg-code" x="793" y="16" text-anchor="middle">method:</text>
+
+  <rect class="cg-box" x="10" y="26" width="150" height="62" rx="10"/>
+  <text class="cg-name" x="85" y="50" text-anchor="middle">Attributes</text>
+  <text class="cg-sub" x="85" y="68" text-anchor="middle">each alternative's values,</text>
+  <text class="cg-sub" x="85" y="82" text-anchor="middle">from skims and tables</text>
+  <rect class="cg-box" x="364" y="26" width="150" height="62" rx="10"/>
+  <text class="cg-name" x="439" y="50" text-anchor="middle">Utilities</text>
+  <text class="cg-sub" x="439" y="68" text-anchor="middle">each term times its</text>
+  <text class="cg-sub" x="439" y="82" text-anchor="middle">coefficient, added up</text>
+  <rect class="cg-box" x="187" y="26" width="150" height="62" rx="10"/>
+  <text class="cg-name" x="262" y="50" text-anchor="middle">Availability</text>
+  <text class="cg-sub" x="262" y="68" text-anchor="middle">drop what this chooser</text>
+  <text class="cg-sub" x="262" y="82" text-anchor="middle">cannot take</text>
+  <rect class="cg-box" x="541" y="26" width="150" height="62" rx="10"/>
+  <text class="cg-name" x="616" y="50" text-anchor="middle">Probabilities</text>
+  <text class="cg-sub" x="616" y="68" text-anchor="middle">logit, or nested logit</text>
+  <text class="cg-sub" x="616" y="82" text-anchor="middle">with a logsum</text>
+  <rect class="cg-cmd" x="718" y="26" width="150" height="62" rx="10"/>
+  <text class="cg-name" x="793" y="50" text-anchor="middle">Choice</text>
+  <text class="cg-sub" x="793" y="68" text-anchor="middle">drawn, then written</text>
+  <text class="cg-sub" x="793" y="82" text-anchor="middle">to the choice log</text>
+
+  <path class="cg-arrow" d="M160,57 L185,57" marker-end="url(#cg-sphead)"/>
+  <path class="cg-arrow" d="M337,57 L362,57" marker-end="url(#cg-sphead)"/>
+  <path class="cg-arrow" d="M514,57 L539,57" marker-end="url(#cg-sphead)"/>
+  <path class="cg-arrow" d="M691,57 L716,57" marker-end="url(#cg-sphead)"/>
+
+  <text class="cg-sub" x="10" y="122">One chooser, three alternatives:</text>
+  <rect class="cg-cell" x="10" y="132" width="150" height="96" rx="6"/>
+  <text class="cg-code" x="20" y="154">car   time 20</text>
+  <text class="cg-code" x="20" y="176">bus   time 35</text>
+  <text class="cg-code" x="20" y="198">walk  dist 4.0</text>
+  <text class="cg-sub" x="20" y="219">(miles)</text>
+  <rect class="cg-cell" x="364" y="132" width="150" height="96" rx="6"/>
+  <text class="cg-code" x="374" y="154">car   -1.2</text>
+  <text class="cg-code" x="374" y="176">bus   -1.8</text>
+  <text class="cg-code cg-dim" x="374" y="198">walk  not computed</text>
+  <rect class="cg-cell" x="187" y="132" width="150" height="96" rx="6"/>
+  <text class="cg-code" x="197" y="154">car   yes</text>
+  <text class="cg-code" x="197" y="176">bus   yes</text>
+  <text class="cg-code cg-dim" x="197" y="198">walk  no</text>
+  <text class="cg-sub" x="197" y="219">walk: od.dist &lt;= 3</text>
+  <rect class="cg-cell" x="541" y="132" width="150" height="96" rx="6"/>
+  <text class="cg-code" x="551" y="154">car   0.65</text>
+  <text class="cg-code" x="551" y="176">bus   0.35</text>
+  <text class="cg-code cg-dim" x="551" y="198">walk  0</text>
+  <rect class="cg-cell" x="718" y="132" width="150" height="96" rx="6"/>
+  <text class="cg-code" x="728" y="154">car</text>
+  <text class="cg-sub" x="728" y="176">one row in the log,</text>
+  <text class="cg-sub" x="728" y="192">with its prob and logsum</text>
+</svg>
+</div>

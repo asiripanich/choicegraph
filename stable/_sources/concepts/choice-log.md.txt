@@ -162,7 +162,7 @@ save:
 `explain` works without it. The one difference is in [`--what-if`](../explain.md#what-would-have-changed-it), for a model that reads
 what a later step changed: without the margins it can make fewer of those choices again, and its note says how many it left as they were.
 
-A run that will be neither explained nor carried on from can [drop its log when it ends](packages.md#what-a-run-keeps), with
+A run that will be neither explained nor carried on from can [drop its log when it ends](../run-output.md#what-a-run-keeps), with
 `save: {state: false}`.
 
 ## Planned

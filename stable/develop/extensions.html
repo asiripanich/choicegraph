@@ -3,13 +3,13 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="prev" title="Making a change" href="workflow.html">
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Status" href="../status.html"><link rel="prev" title="Making a change" href="workflow.html">
         <link rel="canonical" href="https://cg.amarin.dev/stable/develop/extensions.html">
         <link rel="prefetch" href="../_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Writing an extension - choicegraph 0.3.1</title>
+        <title>Writing an extension - choicegraph 0.4.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.3.1</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.4.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.3.1</p>
+</a><p class="cg-version">Version 0.4.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -202,21 +202,14 @@
 <div id="searchbox"></div><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../demo.html">Try the app</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../install.html">Install</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../agent-skills.html">Agent skills</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.3.html">0.3</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.2.html">0.2</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.1.html">0.1</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../whats-new/changelog.html">Every change</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../quickstart.html">Quickstart</a><input aria-label="Toggle navigation of Quickstart" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../install.html">Install</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="../roadmap.html">Roadmap</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../in-your-browser.html">Run a model in your browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../agent-skills.html">Agent skills</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -240,10 +233,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../import-activitysim.html">Import your ActivitySim configs</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../import-activitysim.html">Import your ActivitySim configs</a><input aria-label="Toggle navigation of Import your ActivitySim configs" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../import-check.html">Check that it chooses the same</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/changing-a-project.html">Change a project without editing its models</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="../models/inputs.html">Inputs and constants</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../models/spec.html">Choice model specs</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../models/coefficients.html">Coefficients</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../models/prepare.html">Preparing data for a model</a></li>
@@ -258,19 +257,30 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../estimation.html">Fit a model to a survey</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../estimation.html">Fit a model to a survey</a><input aria-label="Toggle navigation of Fit a model to a survey" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../estimation-models.html">Fit destinations, schedules and vehicles</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../ui.html">The browser app</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../ui-run.html">Run and calibrate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results, compare and households</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../run-output.html">What a run writes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../workers-memory-chunks.html">Workers, memory and chunks</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../explain.html">Explain a choice</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../calibration.html">Match observed targets</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../calibration-file.html">The calibration file</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -278,22 +288,10 @@
 <li class="toctree-l1"><a class="reference internal" href="../segments.html">Segments: who is affected?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies: how sure is it?</a></li>
 </ul>
-<p class="caption" role="heading"><span class="caption-text">How it works</span></p>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l2"><a class="reference internal" href="../concepts/entities.html">Entities and links</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../concepts/choice-log.html">The choice log</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../concepts/micro-fractional.html">Micro and fractional runs</a></li>
-</ul>
-</li>
-<li class="toctree-l1"><a class="reference internal" href="../skims.html">The skim store</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../two-zone.html">Two zone levels</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../why-faster.html">Why choicegraph is faster</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../performance.html">Performance and parity</a></li>
-</ul>
-<p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
-<ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1"><a class="reference internal" href="../cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/vehicles.html">Vehicles</a></li>
@@ -307,7 +305,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../api/run.html">Run and read a project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/step.html">Write your own step</a></li>
@@ -316,13 +314,42 @@
 <li class="toctree-l2"><a class="reference internal" href="../api/engine.html">Engine</a></li>
 </ul>
 </li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../skims.html">The skim store</a><input aria-label="Toggle navigation of The skim store" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../two-zone.html">Two zone levels</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../performance.html">Speed and memory</a><input aria-label="Toggle navigation of Speed and memory" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../why-faster.html">Why choicegraph is faster</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../parity.html">Match with ActivitySim</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="index.html">Developer guide</a></li>
 <li class="toctree-l1"><a class="reference internal" href="kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="skims.html">How skims are stored and read</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workflow.html">Making a change</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Writing an extension</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.4.html">0.4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.3.html">0.3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.2.html">0.2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.1.html">0.1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/changelog.html">Every change</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../roadmap.html">Roadmap</a></li>
 </ul>
 
 </div>
@@ -454,10 +481,10 @@ extension ships, with its own <code class="docutils literal notranslate"><span c
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> when the kind makes one plain choice for each chooser, so <code class="docutils literal notranslate"><span class="pre">cg.model</span></code> can compute utilities for it alone</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">meets(model,</span> <span class="pre">options)</span></code></p></td>
-<td><p>required: the reason households meet inside the step (<code class="docutils literal notranslate"><span class="pre">&quot;a</span> <span class="pre">target</span> <span class="pre">share</span> <span class="pre">of</span> <span class="pre">all</span> <span class="pre">households&quot;</span></code>), or <code class="docutils literal notranslate"><span class="pre">None</span></code>; <code class="docutils literal notranslate"><span class="pre">meets=never</span></code> (from the same module) for a kind where they never do. A run in blocks runs such a step in the shared phase, on every household together, and everything before it</p></td>
+<td><p>required: the reason households meet inside the step (<code class="docutils literal notranslate"><span class="pre">&quot;a</span> <span class="pre">target</span> <span class="pre">share</span> <span class="pre">of</span> <span class="pre">all</span> <span class="pre">households&quot;</span></code>), or <code class="docutils literal notranslate"><span class="pre">None</span></code>; <code class="docutils literal notranslate"><span class="pre">meets=never</span></code> (from the same module) for a kind where they never do. A run in blocks runs such a step on every household together: in the shared phase, with everything before it, or by itself between blocks once there are tours</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">summed</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> when <code class="docutils literal notranslate"><span class="pre">run</span></code> adds up what the households meet over with <code class="docutils literal notranslate"><span class="pre">step.team</span></code> (a sum, a count for each zone), so that with <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> the shared phase runs on N processes, each with a share of the households. Without it that phase stays one process</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> when <code class="docutils literal notranslate"><span class="pre">run</span></code> adds up what the households meet over with <code class="docutils literal notranslate"><span class="pre">step.team</span></code> (a sum, a count for each zone), so that with <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> the step runs on N processes, each with a share of the households. Without it the phase that it is in stays one process</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">micro</span></code></p></td>
 <td><p>why the kind needs one choice for each chooser (<code class="docutils literal notranslate"><span class="pre">&quot;each</span> <span class="pre">stop</span> <span class="pre">starts</span> <span class="pre">where</span> <span class="pre">the</span> <span class="pre">one</span> <span class="pre">before</span> <span class="pre">ended&quot;</span></code>), or <code class="docutils literal notranslate"><span class="pre">(model,</span> <span class="pre">options)</span></code> to it, <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> when it doesn't. <code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--mode</span> <span class="pre">fractional</span></code> then refuses the step before anything runs</p></td>
@@ -568,7 +595,7 @@ road assignment. It runs as a Python step:</p>
 <td><p>what it lists under <code class="docutils literal notranslate"><span class="pre">skims:</span></code>, the skims it reads through <code class="docutils literal notranslate"><span class="pre">step.skims</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">meets(options)</span></code></p></td>
-<td><p>the reason households meet inside the step (<code class="docutils literal notranslate"><span class="pre">&quot;a</span> <span class="pre">mean</span> <span class="pre">of</span> <span class="pre">all</span> <span class="pre">vehicles&quot;</span></code>), or <code class="docutils literal notranslate"><span class="pre">None</span></code>, as a kind's <code class="docutils literal notranslate"><span class="pre">meets</span></code> does. Give it when the step works out a mean, a share or a total over households, persons, tours or trips: a run in blocks runs a step without it once in every block, on that block's households alone, and nothing says that the answer is another one</p></td>
+<td><p>the reason households meet inside the step (<code class="docutils literal notranslate"><span class="pre">&quot;a</span> <span class="pre">mean</span> <span class="pre">of</span> <span class="pre">all</span> <span class="pre">vehicles&quot;</span></code>), or <code class="docutils literal notranslate"><span class="pre">None</span></code>, as a kind's <code class="docutils literal notranslate"><span class="pre">meets</span></code> does. Give it when the step works out a mean, a share or a total over households, persons, tours or trips: a run in blocks runs a step without it once in every block, on that block's households alone, and nothing says that the answer is another one (unless the project gives the step <code class="docutils literal notranslate"><span class="pre">blocks:</span> <span class="pre">1</span></code>)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">libraries</span></code></p></td>
 <td><p>the Python packages the step needs that choicegraph does not install, each a <code class="docutils literal notranslate"><span class="pre">Library(module,</span> <span class="pre">name,</span> <span class="pre">requirement)</span></code>, such as <code class="docutils literal notranslate"><span class="pre">Library(&quot;aequilibrae&quot;,</span> <span class="pre">&quot;AequilibraE&quot;,</span> <span class="pre">&quot;choicegraph[aequilibrae]&quot;)</span></code>: the module to import, its name in a message, and what <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span></code> takes. When one is not installed, lint, a run and the browser app say so <a class="reference internal" href="../cli.html#what-a-run-needs"><span class="std std-ref">before the first step</span></a>, with the command that installs it</p></td>
@@ -641,7 +668,7 @@ example, in <code class="docutils literal notranslate"><span class="pre">choiceg
 <p>An extension that ships models, as ActivitySim's does, has the folder of a package beside its <code class="docutils literal notranslate"><span class="pre">__init__.py</span></code>:
 <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">models.yaml</span></code> (what each model is, who chooses and which kind runs it) and the
 default specs. A project that names the package uses them and overlays any file with one of the same
-name under its own <code class="docutils literal notranslate"><span class="pre">packages/&lt;name&gt;/</span></code>. <a class="reference internal" href="../concepts/packages.html"><span class="std std-doc">Packages</span></a> has the search order.</p>
+name under its own <code class="docutils literal notranslate"><span class="pre">packages/&lt;name&gt;/</span></code>. <a class="reference internal" href="../concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">Extending another project</span></a> has the search order.</p>
 </section>
 <section id="test-it">
 <h2>Test it<a class="headerlink" href="#test-it" title="Link to this heading">¶</a></h2>
@@ -658,7 +685,15 @@ development dependency (a path source in <code class="docutils literal notransla
       <footer>
         
         <div class="related-pages">
-          
+          <a class="next-page" href="../status.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Status</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
           <a class="prev-page" href="workflow.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
@@ -718,7 +753,7 @@ development dependency (a path source in <code class="docutils literal notransla
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=4621528c"></script>
+</div><script src="../_static/documentation_options.js?v=6c02275b"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

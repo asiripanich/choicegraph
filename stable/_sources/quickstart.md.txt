@@ -12,7 +12,8 @@ compiling the models' kernels.
 :file: _generated/showcase/video-getting-started.html
 ```
 
-You need Python 3.11 or newer (see [Install](install.md)).
+You need Python 3.11 or newer (see [Install](install.md)). To try choicegraph before you install it,
+**[run a model in your browser](in-your-browser.md)**.
 
 ## 1. Install and make a project
 
@@ -59,7 +60,7 @@ project without loading data, and says which files and columns are missing. For 
 $ choicegraph run . --sample 1000
 ```
 
-The terminal shows which step the run is in, and its memory ([more](cli.md#run)). The time and
+The terminal shows which step the run is in, and its memory ([more](run-output.md#the-time-and-memory-of-each-step)). The time and
 memory of every step are in `run.log`. The first run takes longer: it makes a
 float32 skim store from `skims.omx` and compiles the models' kernels, which are cached for
 later runs ([more](performance.md#compiled-kernels)). Leave `--sample 1000` out
@@ -87,6 +88,22 @@ print(trips.group_by("trip_mode").len().sort("len", descending=True))
 
 A rerun replaces `runs/base` once it finishes; `--name other` keeps both.
 
+### See it on a map
+
+[The browser app](ui.md) draws the day of each household on MTC's zones. Bring their shapes (3 MB), which no run needs, and open it:
+
+```console
+$ cd inputs
+$ curl -fsSL --remote-name-all "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities/geographies/bayarea_rtaz1454_rev1_WGS84.{shp,dbf,prj}"
+$ cd ..
+$ choicegraph ui .
+```
+
+Its **Households** tab has a map, the times of the day, and the reasons for each choice:
+
+![Three adults of zone 11 in San Francisco, in the browser app: a map of the zones with a line for each of their 12 trips, to work, for leisure and on
+errands; the timeline of their day below it; and beside it who they are and their least likely choices](ui-household-starter.png)
+
 ## 5. Make it yours
 
 Edit the files, and run `choicegraph lint` after each change: it checks them all in a few seconds, and names the file and the
@@ -101,12 +118,30 @@ line of a mistake. Put the project in Git first, and `git diff` shows what you c
 | the input files, and how a run goes | [`project.yaml`](concepts/packages.md#projects) |
 
 To try something and leave the models as they are, write it in `project.yaml`:
-[`steps:`](concepts/packages.md#changing-one-step) changes one step, and
-[`coefficients:`](concepts/packages.md#changing-a-few-coefficients) a few values. The comments at the end of the file show both.
+[`steps:`](concepts/changing-a-project.md#changing-one-step) changes one step, and
+[`coefficients:`](concepts/changing-a-project.md#changing-a-few-coefficients) a few values. The comments at the end of the file show both.
 Take the `# ` off a line to use it, and `choicegraph lint` says what it goes over.
 
 `choicegraph new myregion --extends mtc` makes the other kind of project: it holds only what you change and reads the rest from
 the starter each time, with its later fixes ([which one to use](cli.md#hold-only-what-you-change)).
+
+### Ask what if
+
+To see what a change does, keep it in a [scenario](scenarios.md): a small file with only what differs from the base. This one, `scenarios/slower_walking.yaml`,
+makes people walk more slowly:
+
+```yaml
+description: people walk at 2.5 miles an hour, not 3
+constants:
+  walkSpeed: 2.5
+```
+
+Run it, and compare it with the base run:
+
+```console
+$ choicegraph run . --sample 1000 --scenario slower_walking
+$ choicegraph compare slower_walking
+```
 
 ## Bigger runs
 
@@ -118,3 +153,9 @@ runs four blocks at once. See [Workers, memory and chunks](workers-memory-chunks
 - [Agent skills](agent-skills.md): ask an AI agent for the change you want, and it knows how choicegraph works.
 - [Run the MTC loop example](mtc-loop.md): demand and a road assignment repeating until trips settle.
 - [Writing a model](models/index.md) and the [concepts](concepts/index.md) behind them.
+
+```{toctree}
+:hidden:
+
+install
+```

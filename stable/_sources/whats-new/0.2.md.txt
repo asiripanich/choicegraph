@@ -73,10 +73,10 @@ $ choicegraph study fares_and_fuel
 `choicegraph ui` shows each model as one table that you can edit in place, starts and follows runs, and puts runs side by side. You can also
 save a part of the population as a [segment](../segments.md), and see whom a policy helps. This is experimental.
 
-```{clips} try-the-app app-read app-edit app-steps app-run app-compare
+```{clips} app-read app-edit app-steps app-run app-compare
 ```
 
-**Try it:** [click through the demo](../demo.md) with nothing installed, or open your own project:
+**Try it:** [open it in your browser](../in-your-browser.md) with nothing installed, or open your own project:
 
 ```console
 $ choicegraph ui myregion
@@ -125,7 +125,7 @@ Both use the same random numbers, so no difference is chance.
 $ choicegraph compare activitysim ASIM_OUTPUT PROJECT
 ```
 
-[Check that it chooses the same](../import-activitysim.md#6-check-that-it-chooses-the-same) explains the answer.
+[Check that it chooses the same](../import-check.md#check-that-it-chooses-the-same) explains the answer.
 
 ## Shadow prices and telework from ActivitySim
 
