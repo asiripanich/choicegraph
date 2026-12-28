@@ -272,8 +272,8 @@ function About({ c, first, why, runs, send, run, report, children }) {
       ${children}
       ${c.from ? html`<p class="scn-from">From the ${c.from.kind} ${soft(c.from.name)}${c.from.run ? html`. <button class="link" onClick=${() => report(c.from.run)}>${c.from.kind === "calibration" ? "See it, and accept" : "See it"}</button>` : ""}</p>` : null}
       ${why ? html`<${Why} text=${why.replace(/^project\.yaml: /, "").replace(`${c.file}: `, "")} />` : null}
-      <div class="scn-state">${study ? html`<${Saved} c=${c} report=${report} />` : html`<${Runs} c=${c} runs=${runs} />`}
-        <button class="link sm" aria-label=${`Run ${c.name}`} onClick=${() => run(c)}>${study && c.saved && c.saved.done < c.saved.of ? "Carry on" : "Run it"}</button>
+      <div class="scn-state"><button class="link sm" aria-label=${`Run ${c.name}`} onClick=${() => run(c)}>${study && c.saved && c.saved.done < c.saved.of ? "Carry on" : "Run it"}</button>
+        ${study ? html`<${Saved} c=${c} report=${report} />` : html`<${Runs} c=${c} runs=${runs} />`}
         ${ofAnother(c) ? html`<span class="mut sm" title="It is copied into this project once you change it">of the starter</span>` : null}</div>`}</div>`;
 }
 
