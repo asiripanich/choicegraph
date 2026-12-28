@@ -36,12 +36,12 @@ Leave `--sample 2000` out to run every household. `choicegraph ui WORK/NAME` ope
 
 | You want to see | Look at |
 | --- | --- |
-| the plain chain, from where people work to how each trip is made | MTC |
-| a type for each vehicle, and who takes the children to school | MTC extended, SANDAG |
-| a day in half hours | ARC, MWCOG, SEMCOG, SANDAG |
-| working from home and transit passes | MWCOG, SEMCOG, SANDAG |
-| [small zones within large ones](two-zone.md) | PSRC, SEMCOG, SANDAG |
-| travel out of the region, and self-driving cars | SANDAG |
+| the plain chain, from where people work to how each trip is made | [MTC](activitysim-models/mtc.md) |
+| a type for each vehicle, and who takes the children to school | [MTC extended](activitysim-models/mtc-extended.md), [SANDAG](activitysim-models/sandag.md) |
+| a day in half hours | [ARC](activitysim-models/arc.md), [MWCOG](activitysim-models/mwcog.md), [SEMCOG](activitysim-models/semcog.md), [SANDAG](activitysim-models/sandag.md) |
+| working from home and transit passes | [MWCOG](activitysim-models/mwcog.md), [SEMCOG](activitysim-models/semcog.md), [SANDAG](activitysim-models/sandag.md) |
+| [small zones within large ones](two-zone.md) | [PSRC](activitysim-models/psrc.md), [SEMCOG](activitysim-models/semcog.md), [SANDAG](activitysim-models/sandag.md) |
+| travel out of the region, and self-driving cars | [SANDAG](activitysim-models/sandag.md) |
 
 ## What the numbers are, and are not
 

@@ -1,0 +1,5 @@
+# scenarios/more_home_working.yaml
+description: more workers work at home
+coefficients:
+  work_from_home:
+    coef_work_from_home_constant: 1.5 # 0.44 in the model

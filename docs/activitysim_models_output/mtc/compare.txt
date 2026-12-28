@@ -1,0 +1,43 @@
+$ choicegraph compare dearer_driving WORK/mtc
+dearer_driving beside base
+
+                         base  dearer_driving           change             range
+seconds                  6.85            7.12   +0.275 (+4.0%)    -0.8% to +8.8%  
+peak memory (GB)        0.355           0.354  -0.0005 (-0.1%)    -1.3% to +1.0%  
+trips in the matrices  22,987          22,986  -0.603 (-0.00%)  -0.05% to +0.04% ?
+tours                   9,731           9,730   -1.25 (-0.01%)  -0.05% to +0.02% ?
+trips                  23,198          23,182      -16 (-0.1%)   -0.1% to -0.02%  
+person_tours            9,904           9,903   -1.25 (-0.01%)  -0.05% to +0.02% ?
+person_trips           23,602          23,586    -16.2 (-0.1%)   -0.1% to -0.02%  
+
+trips_by_mode_count (sum)
+  BIKE                  694.8           697.2     +2.5 (+0.4%)    -2.3% to +3.0% ?
+  DRIVEALONEFREE        244.8           228.5    -16.2 (-6.6%)    -9.1% to -4.2%  
+  SHARED2FREE             177           165.2    -11.8 (-6.6%)   -11.5% to -1.8%  
+  SHARED3FREE           111.2           100.5    -10.8 (-9.7%)   -16.5% to -2.8%  
+  TNC_SHARED               93            90.2    -2.75 (-3.0%)   -15.0% to +9.1% ?
+  WALK                 15,466          15,463   -2.75 (-0.02%)    -0.1% to +0.1% ?
+  WALK_LOC              4,250           4,266      +16 (+0.4%)    +0.3% to +0.5%  
+  WALK_LRF              2,136           2,146     +9.5 (+0.4%)    +0.3% to +0.6%  
+  and 4 rows that changed less
+
+trips_by_purpose_count (sum)
+  atwork                1,660           1,659    -1.25 (-0.1%)    -0.3% to +0.2% ?
+  eatout                1,346           1,344    -2.25 (-0.2%)    -0.5% to +0.2% ?
+  escort                930.5           929.2    -1.25 (-0.1%)    -0.7% to +0.4% ?
+  othdiscr              2,611           2,609     -2.5 (-0.1%)    -0.4% to +0.2% ?
+  othmaint              1,826           1,820    -5.25 (-0.3%)    -0.9% to +0.4% ?
+  shopping              3,443           3,438    -4.25 (-0.1%)   -0.2% to -0.00%  
+  univ                  869.2           870.2       +1 (+0.1%)    -0.2% to +0.4% ?
+  work                  8,464           8,463      -1 (-0.01%)  -0.05% to +0.03% ?
+  and 2 rows that changed less
+
+changes are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts
+means over 4 seeds; ? marks a change that may be chance: the range that holds it 95 times in 100 has
+  0 in it
+chance is all that these ranges hold, and not how sure the coefficients and the inputs are:
+  choicegraph study makes the range of those
+3 more tables changed, and 1 did not
+every table is in runs/dearer_driving/compare
+
+what every model chose too: add --models

@@ -1,0 +1,30 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 176" role="img" aria-label="Four steps in a row. Initialize vehicles makes one row for each car a household owns. Vehicle type choice gives each car a body, a fuel and an age. Vehicle allocation picks the car each tour would take. Tour mode choice then uses that car&#x27;s cost per mile.">
+  <defs><marker id="cg-veh-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="8" y="40" width="170" height="110" rx="10" fill="var(--cg-box, #f4f3f8)" stroke="var(--cg-edge, #c9c5d6)" stroke-width="1.5"/>
+  <text class="cg-name" x="20" y="66" text-anchor="start" fill="var(--cg-ink, #1d1b26)">1. Make the cars</text>
+  <text class="cg-sub" x="20" y="90" text-anchor="start" fill="var(--cg-mid, #6b6778)">one row for each car</text>
+  <text class="cg-sub" x="20" y="107" text-anchor="start" fill="var(--cg-mid, #6b6778)">a household owns:</text>
+  <text class="cg-sub" x="20" y="124" text-anchor="start" fill="var(--cg-mid, #6b6778)">750 cars here</text>
+  <path class="cg-arrow" d="M178,95 L196,95" stroke="var(--cg-mid, #6b6778)" stroke-width="1.5" fill="none" marker-end="url(#cg-veh-head)"/>
+  <rect class="cg-cmd" x="198" y="40" width="170" height="110" rx="10" fill="var(--cg-wash, #efeafd)" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5"/>
+  <text class="cg-name" x="210" y="66" text-anchor="start" fill="var(--cg-ink, #1d1b26)">2. Give it a type</text>
+  <text class="cg-sub" x="210" y="90" text-anchor="start" fill="var(--cg-mid, #6b6778)">one of 500: a body,</text>
+  <text class="cg-sub" x="210" y="107" text-anchor="start" fill="var(--cg-mid, #6b6778)">a fuel and an age,</text>
+  <text class="cg-sub" x="210" y="124" text-anchor="start" fill="var(--cg-mid, #6b6778)">with its cost per mile</text>
+  <path class="cg-arrow" d="M368,95 L386,95" stroke="var(--cg-mid, #6b6778)" stroke-width="1.5" fill="none" marker-end="url(#cg-veh-head)"/>
+  <rect class="cg-box" x="388" y="40" width="170" height="110" rx="10" fill="var(--cg-box, #f4f3f8)" stroke="var(--cg-edge, #c9c5d6)" stroke-width="1.5"/>
+  <text class="cg-name" x="400" y="66" text-anchor="start" fill="var(--cg-ink, #1d1b26)">3. Give it to a tour</text>
+  <text class="cg-sub" x="400" y="90" text-anchor="start" fill="var(--cg-mid, #6b6778)">which car the tour</text>
+  <text class="cg-sub" x="400" y="107" text-anchor="start" fill="var(--cg-mid, #6b6778)">would take, or one</text>
+  <text class="cg-sub" x="400" y="124" text-anchor="start" fill="var(--cg-mid, #6b6778)">from outside</text>
+  <path class="cg-arrow" d="M558,95 L576,95" stroke="var(--cg-mid, #6b6778)" stroke-width="1.5" fill="none" marker-end="url(#cg-veh-head)"/>
+  <rect class="cg-box" x="578" y="40" width="170" height="110" rx="10" fill="var(--cg-box, #f4f3f8)" stroke="var(--cg-edge, #c9c5d6)" stroke-width="1.5"/>
+  <text class="cg-name" x="590" y="66" text-anchor="start" fill="var(--cg-ink, #1d1b26)">4. Choose the mode</text>
+  <text class="cg-sub" x="590" y="90" text-anchor="start" fill="var(--cg-mid, #6b6778)">driving costs what</text>
+  <text class="cg-sub" x="590" y="107" text-anchor="start" fill="var(--cg-mid, #6b6778)">that car costs</text>
+  <text class="cg-sub" x="590" y="124" text-anchor="start" fill="var(--cg-mid, #6b6778)">per mile</text>
+  <text class="cg-code" x="93" y="26" text-anchor="middle" fill="var(--cg-ink, #1d1b26)">initialize_vehicles</text>
+  <text class="cg-code" x="283" y="26" text-anchor="middle" fill="var(--cg-ink, #1d1b26)">vehicle_type_choice</text>
+  <text class="cg-code" x="473" y="26" text-anchor="middle" fill="var(--cg-ink, #1d1b26)">vehicle_allocation</text>
+  <text class="cg-code" x="663" y="26" text-anchor="middle" fill="var(--cg-ink, #1d1b26)">tour_mode_choice</text>
+</svg>
