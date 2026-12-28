@@ -52,7 +52,7 @@ can change between releases, and no compatibility shims are kept.
 - **The SANDAG starter has the summaries of the MTC starter**, among them the distance driven per person, and its trips have their length. Its final tables
   hold every column of the project, so they have new ones: 13 of trips, and one each of tours and persons.
 - **Seventeen projects and policies to try on the whole Bay Area**: `examples/mtc_region/policies.py` writes them as scenarios (tolls, fares, a rail line, a closed bridge, more
-  and fewer jobs), and `check_policies.py` sets each result beside what a planner would expect ([the cases](examples/mtc_region/POLICIES.md)).
+  and fewer jobs), and `check_policies.py` sets each result beside what a planner would expect ([the cases](docs/bay-area.md#try-projects-and-policies-on-it)).
 - **`run --scenario` takes a list of any length.** Names of more than 255 letters in all stopped with `File name too long`.
 
 ### A range on every forecast
