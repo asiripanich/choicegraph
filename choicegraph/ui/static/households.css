@@ -253,6 +253,37 @@ button.hh-b:hover { filter: brightness(.94); }
 .hh-swatches i { width: 16px; height: 9px; }
 
 /* small windows */
+/* a whole model (whole-model.js) */
+.wm-halves { flex: none; }
+.wm-model select { max-width: 340px; padding: 6px 8px; }
+.wm .wm-of { font-size: var(--t-body); font-weight: 400; color: var(--mut); }
+.wm-of b { color: var(--ink); }
+.wm-page { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px 28px; display: flex; flex-direction: column; gap: 14px; }
+.wm-asks { display: flex; flex-direction: column; gap: 9px; }
+.wm-asks h2 { font-size: var(--t-title); }
+.wm-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; max-width: 1280px; }
+.wm-card { display: flex; flex-direction: column; gap: 10px; }
+.wm-card p, .wm-card h3 { margin: 0 0 9px; }
+.wm-card h3 { font-size: var(--t-small); font-weight: 400; color: var(--mut); }
+.wm-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; min-height: 32px; }
+.wm-pick { display: flex; align-items: center; gap: 8px; color: var(--mut); min-width: 0; }
+.wm-pick select, .wm-ask select { color: var(--ink); max-width: 230px; padding: 6px 8px; }
+.wm-parts { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.wm-parts i { display: block; height: 11px; margin-top: 3px; background: #7d44ea; border-radius: 0 3px 3px 0; }
+.wm-parts small { display: block; margin-top: 3px; font-size: var(--t-small); }
+.wm-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.wm-slide { flex: 1 1 160px; display: flex; align-items: center; gap: 10px; }
+.wm-slide input { flex: 1; min-width: 90px; accent-color: #6420d8; }
+.wm-ask output { flex: 0 0 84px; }
+.wm-change { list-style: none; margin: 0 0 12px; padding: 0; }
+.wm-change li { display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr) 56px; gap: 10px; align-items: center; padding: 3px 0; }
+.wm-change li > span:last-child { text-align: right; }
+.wm-change .hh-two i { border-radius: 0 3px 3px 0; }
+.wm-change .less .hh-two i { background: #e07a2c; border-radius: 3px 0 0 3px; }
+.cline { display: flex; flex-direction: column; gap: 9px; align-items: flex-start; }
+.cline-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cline .ceditor { align-self: stretch; max-width: 1000px; }
+
 @media (max-height: 840px) { .hh { --hh-row: 28px; } .hh-bar { min-height: 46px; padding: 6px 16px; } .hh-pop { top: 42px; } }
 @media (max-width: 1200px) { .hh-word { display: none; } }
 /* a tablet or a phone: the panel goes under the timeline, and the page scrolls */
@@ -279,6 +310,11 @@ button.hh-b:hover { filter: brightness(.94); }
   .hh { --hh-lab: 134px; --hh-row: 32px; }
   .hh-bar h1 { font-size: var(--t-body); line-height: 1.25; white-space: normal; max-height: 2.5em; }
   .hh-right { gap: 8px; }
+  .wm-halves { flex: 1 0 100%; }
+  .wm-halves button { flex: 1; }
+  .wm-page { padding: 14px 14px 24px; }
+  .wm-change li { grid-template-columns: minmax(0, 120px) minmax(0, 1fr) 52px; }
+  .cline .cviews { flex-wrap: wrap; }
   .hh-word { display: none; }
   .hh-right select { max-width: 92px; }
   .hh-single { --hh-lab: 70px; }

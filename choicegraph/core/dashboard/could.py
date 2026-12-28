@@ -4,6 +4,7 @@ panel, table       the model, and what its choosers are: tours
 panels             every decision of the run -> why this can't be told of it; "" where it may
 why                why it can't be told of this one; the rest is not there then
 homes              the households that were read, and those that the run has
+model              its name in the choice log
 notes              what is not as the run had it
 by                 what the groups are of: {table, column, unit}; None: everyone alone
 can_by             what else they can be of: {table, column, says} of each table that the choosers belong to, theirs first
@@ -12,7 +13,8 @@ groups             everyone, then each group: its choosers (`rows`), and what it
                    or `empty`
 options, nests     each option, and each nest of a nested logit: its `value` and `label`, and for each group the shares of its
                    choosers for whom it was `available`, who had `chosen` it, and `took`, those who chose it of those for whom
-                   it was available (None: nobody). `holds` of a nest: the places of its options
+                   it was available (None: nobody). `option`: as the choice log has it (None: it is several there). `holds` of a
+                   nest: the places of its options
 clock              each option that is a period of the day -> the hour at which it begins
 """
 
@@ -63,7 +65,10 @@ def could(
 def _said(index: Index, about: About, found: CouldChoose) -> dict:
     panel, sets, column = found.panel, found.sets, str(found.panel.summary.share_of)
     text = panel.text
-    options = [{"value": v, "label": text.get(v, str(v)), **_shares(found.lines, k)} for k, v in enumerate(sets.lines)]
+    options = [
+        {"value": v, "label": text.get(v, str(v)), "option": option, **_shares(found.lines, k)}
+        for k, (v, option) in enumerate(zip(sets.lines, sets.options, strict=True))
+    ]
     nests = [
         {"value": name, "label": name, "holds": holds, **_shares(found.nests, k)}
         for k, (name, holds) in enumerate(sets.nests.items())
@@ -76,6 +81,7 @@ def _said(index: Index, about: About, found: CouldChoose) -> dict:
         groups += [{**_group(g, says), "rows": c.rows} for g, c in zip(found.groups, found.lines[1:], strict=True)]
     return {
         "homes": list(sets.homes),
+        "model": sets.model,
         "notes": sets.notes,
         "by": by,
         "can_by": [
