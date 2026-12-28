@@ -21,6 +21,7 @@ What the form sends (POST run):
     memory, workers, at_once, cores, checkpoint  the machine; checkpoint: all, or as the project says
     again        make every run again of a study that changed since its runs were made
     calibration, name, sample, passes, resume    `choicegraph calibrate` instead
+    split        {run, base, again}: `choicegraph compare RUN --parts` instead, asked for in Results
 """
 
 from __future__ import annotations
@@ -134,6 +135,8 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
     a browser tab has one, so there each run is a command of its own."""
     if _text(args, "calibration"):
         return [_calibration(root, args)]
+    if args.get("split"):
+        return [_split(root, dict(args["split"]), several)]
     things = [BASE] if args.get("things") is None else list(dict.fromkeys(args["things"]))
     if not things:
         raise SpecError("Tick what to run")
@@ -252,6 +255,33 @@ def _calibration(root: Path, args: dict) -> Command:
         {name: f"calibration/{calibration}"},
         _typed(["calibrate", calibration, *words]),
         way=way,
+    )
+
+
+def _split(root: Path, args: dict, several: bool) -> Command:
+    """`choicegraph compare RUN --parts`, which makes the runs that tell the changes of its scenario apart."""
+    from ..core.split import KIND, Split
+
+    if not several:
+        raise SpecError("a browser tab has one process, which this can't share out. choicegraph on your own computer can")
+    run, base = _value(args, "run"), _value(args, "base")
+    meta = runs.read(runs.run_folder(root, run))
+    if not meta.get("scenario"):
+        raise SpecError(f"{run} is a run of no scenario")
+    split = Split.of(root, meta["scenario"], meta.get("flow"))
+    if split.parts.wrong:
+        raise SpecError(split.parts.wrong)
+    there, changed = split.standing(runs.run_folder(root, base))
+    kept = 0 if changed or args.get("again") else sum(folder is not None for folder in there.values())
+    words = ["--parts", "--base", base, *(["--again"] if changed or args.get("again") else [])]
+    return Command(
+        ("compare", run, str(root), *words),
+        {split.name: f"{KIND}/{split.parts.scenario.name}"},
+        _typed(["compare", run, *words]),
+        count=len(there) - kept,
+        kept=kept,
+        changed=changed,
+        again="--again" in words,
     )
 
 

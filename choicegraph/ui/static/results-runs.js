@@ -9,14 +9,16 @@ import { chipOf, fmtSeconds } from "./runs.js";
 const nameIn = (runs, name) => runs.some((r) => r.name === name);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// {runs, saved, error, look}: those that have numbers to show (api/dashboard/runs), every folder of runs/, also of a run that failed,
-// stopped or still goes (api/runs), and look() to read them now. runs is null until both are there. shown: a ref to the names of
+// {runs, saved, active, error, look}: those that have numbers to show (api/dashboard/runs), every folder of runs/, also of a run that failed,
+// stopped or still goes (api/runs), and look() to read them now. active:
+// what the app was asked to run (Runner.status). runs is null until both are there. shown: a ref to the names of
 // the runs that are asked for
 export function useSavedRuns(shown) {
   const [runs, setRuns] = useState(null);
   const [saved, setSaved] = useState(null);
+  const [active, setActive] = useState(null);
   const [error, setError] = useState(null);
-  const folders = () => api("runs").then((d) => setSaved((old) => same(old, d.runs) ? old : d.runs), () => setSaved((old) => old || []));
+  const folders = () => api("runs").then((d) => { setSaved((old) => same(old, d.runs) ? old : d.runs); setActive((old) => same(old, d.active) ? old : d.active); }, () => setSaved((old) => old || []));
   const look = () => {
     folders();
     api("dashboard/runs").then((d) => { setRuns(d.runs); setError(null); }, (e) => { setRuns((old) => old || []); setError(String(e.message || e)); });
@@ -30,7 +32,7 @@ export function useSavedRuns(shown) {
     document.addEventListener("visibilitychange", on);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", on); };
   }, []);
-  return { runs: saved && runs, saved: saved || [], error, look };
+  return { runs: saved && runs, saved: saved || [], active, error, look };
 }
 
 // the box of a run, for the keyboard to go on at
