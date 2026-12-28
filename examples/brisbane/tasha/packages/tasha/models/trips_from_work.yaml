@@ -1,0 +1,4 @@
+python: steps.trips_from_work
+description: the trips of the tours from work
+reads: [tours]
+writes: [trips]

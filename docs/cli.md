@@ -10,6 +10,7 @@ prints the same options.
 |---|---|
 | [What a run writes](run-output.md) | the run's folder, the time and memory of each step, a run that fails, and how to keep less |
 | [The browser app](ui.md) | everything about `choicegraph ui` |
+| [Ask from an AI chat](ai-chat.md) | what to ask with `choicegraph mcp`, and what the AI sees |
 
 | command | reads | does |
 |---|---|---|
@@ -38,6 +39,7 @@ prints the same options.
 | [`tables`](#tables) | YAML only | describes every table: its columns, units, ranges, codes and links |
 | [`schema`](#schema) | nothing | writes JSON Schemas so editors check and complete the YAML |
 | [`skills`](#skills) | nothing | puts the agent skills choicegraph ships into a folder an AI agent reads |
+| [`mcp`](#mcp) | everything | lets an AI program on this computer read totals, write scenarios and run them |
 
 ```{raw} html
 :file: _generated/showcase/workflow.html
@@ -859,6 +861,34 @@ $ choicegraph skills list my_city
 `skills list` shows which skills the folder holds, and of which version. Installing again replaces the older copies and leaves
 other skills alone; a link of the same name is refused. `lint` and `run` print a warning when a project's skills are another version's:
 [install them again after an upgrade](agent-skills.md#install-them-again-after-an-upgrade).
+
+## mcp
+
+Lets an AI program on the same computer use a project, over the [Model Context Protocol](https://modelcontextprotocol.io). It needs
+`pip install "choicegraph[mcp]"`.
+
+```console
+$ choicegraph mcp my_city
+```
+
+Typed in a terminal, it prints how to connect the Claude desktop app, Claude Code or another program, and ends. The program then starts the
+same command by itself and talks to it over standard input and output. Nothing listens on a port until the chat opens the app.
+
+| tool | what it answers |
+|---|---|
+| `about_project` | the constants, skims and models that a scenario can change, the scenarios and the runs |
+| `coefficients` | the coefficients of one model, with their values and what each is of |
+| `write_scenario` | writes a new file of `scenarios/`, checked first, and says each number before and after |
+| `run_scenario` | runs it, and the project as it is first where that has no run yet |
+| `run_status`, `stop_run` | how far a run is; stops one that the chat started |
+| `open_app` | opens [the browser app](ui.md) on this computer, on the results of a run |
+| `results` | totals and shares beside the run without the scenario, with ranges, and a chart where the program can show one |
+
+| option | meaning |
+|---|---|
+| `--flow NAME` | another [flow of `run:`](concepts/packages.md#the-order-of-the-run) than the first |
+
+[Ask from an AI chat](ai-chat.md) shows what to ask, and what the AI gets to see.
 
 ## Planned commands
 

@@ -236,6 +236,15 @@ VIDEOS = (
         commit="57e32c20cb17498fc9b869b0ae952dfbd9ef7369",
     ),
     Video(
+        "brisbane-tasha",
+        "Brisbane, the TASHA way",
+        "6:42",
+        "brisbane-tasha",
+        "A home plans its day together: what they do, who has the car, and who drives whom. How it works, step by step, and how close it comes.",
+        "Made on a cloud machine with 4 cores and 16 GB, December 2026",
+        commit="fdaf21c6d8e5e2d53c3d2da03c64c48e5cbbb13d",
+    ),
+    Video(
         "how-sure-is-a-target",
         "How sure is a calibration target?",
         "1:41",
@@ -307,6 +316,14 @@ VIDEOS = (
         commit="6ef9ace79234972fed42b4c8808ab40113480f6f",
     ),
     Video(
+        "household-cars",
+        "Cars of a household",
+        "1:29",
+        "extensions/activitysim/household-cars",
+        "One car, two adults: who gets it, what the other one does, and a home from Brisbane in the browser app.",
+        commit="94b859c02a663f1985fc70653a1eb4c6d3150263",
+    ),
+    Video(
         "estimate-day",
         "Fit a whole day to your survey",
         "1:48",
@@ -351,6 +368,16 @@ VIDEOS = (
         "Every name is a pill in plain words, and a list shows what fits as you type.",
         commit="88c0a7c2e845b94c12ebd80956197511bf883579",
         section="#write-a-formula",
+        group="videos-app",
+    ),
+    Video(
+        "many-numbers",
+        "Change many numbers at once",
+        "1:05",
+        "ui-model",
+        "Drag over them and multiply, fill, or paste them back from a spreadsheet, and take it back whole.",
+        commit="7890169e0d1aee148332ac84b61bbfafbbb87ca1",
+        section="#change-many-numbers-at-once",
         group="videos-app",
     ),
     Video(
@@ -719,6 +746,15 @@ VIDEOS = (
         "find-a-value",
         "What must driving cost, so that there are 5% fewer car trips? The model runs until it is there, and the value is kept as a scenario.",
         commit="b074bfbac301b76dd88d0ab06bcab876f2723c02",
+        group="videos-app",
+    ),
+    Video(
+        "ask-from-an-ai-chat",
+        "Ask your model from an AI chat",
+        "1:40",
+        "ai-chat",
+        "What if transit cost half as much? An AI chat writes the scenario, runs the model on your computer and shows the chart.",
+        commit="3d893f14e05591dd1a80427cdf008bfe859ba953",
         group="videos-app",
     ),
     Video(

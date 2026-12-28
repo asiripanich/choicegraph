@@ -300,8 +300,8 @@ next run should start.
 
 ## mode
 
-Tour mode choice: a plain choice, and with `with: {pnr: ...}` the tours at a full park and ride lot choose again
-([when a lot is full](park-and-ride.md#when-a-lot-is-full)).
+Tour mode choice: a plain choice. With `with: {pnr: ...}` the tours at a [full park and ride lot](park-and-ride.md#when-a-lot-is-full) choose
+again, and with `with: {cars: ...}` a household [shares its cars](household-cars.md).
 
 ## od
 

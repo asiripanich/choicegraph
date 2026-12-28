@@ -83,6 +83,8 @@ entities:
       composition:              {description: "a joint tour's party: adults, children or mixed"}
       number_of_participants:   {unit: persons, description: how many go on the tour}
       tour_mode:                {description: "the main mode, as tour_mode_choice picked it"}
+      car_available:            {description: "whether its home has a car left for it, where tour_mode_choice shares them (cars:)"}
+      car:                      {description: "which car of its home it takes: 1, 2, ..., and 0 for none"}
       atwork_subtour_frequency: {description: "a work tour's subtours, such as no_subtours or eat"}
       stop_frequency:           {description: "the stops out and back, such as 1out_0in"}
       school_esc_outbound:      {description: "how it takes children to school: ride_share or pure_escort, empty for none"}

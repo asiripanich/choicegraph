@@ -5,6 +5,26 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **A household shares its cars, so that none is in two places at once.** `with: {cars: {modes: [...]}}` on the tour mode choice of the ActivitySim extension says which modes take a car. Every
+  tour first chooses as if one were there. Where a home has too few, the cars go to the tours that together gain the most by them, error terms included, and the others choose again without one.
+  `tours.car_available` and `tours.car` say who had which. It needs `method: eet`. `choicegraph estimate` works out whether a car was left for a tour, so the survey need not say it
+  ([Cars of a household](docs/extensions/activitysim/household-cars.md)).
+- **`choicegraph lint` names each model that reads the logsum of a later one, where that one reads a column that only its own step fills.** The run stopped at them one by one, as the column is blank until
+  then.
+- **The day of a household in the browser app draws a car once when one person hands it to another within the hour.** The minutes of a trip are the page's own, and they could put the car in two places.
+- **The browser app offers every setting inside `pnr:`** of a tour mode choice step, each with what holds without it. It showed only those that the step already gave.
+- **A package can take `atwork_subtour_mode_choice` without `tour_mode_choice`**, whose spec it shares, when that file has `with:` too. It did not load, as nothing read those settings.
+- **`Kind.fills` of an extension's kind** names the columns that its `on_survey` works out from what everybody took, and `on_survey` is given the columns that hold it, as a third argument
+  ([A kind](docs/develop/extensions.md#a-kind-kinds)).
+- **Ask from an AI chat, with `choicegraph mcp`.** The Claude desktop app, Claude Code or another program that speaks the Model Context Protocol can read a project on the same
+  computer, write a scenario, with a constant, skims or coefficients changed, run it and read the results beside the project's own run. A program that supports MCP Apps shows them as a chart in
+  the chat, and "open it in the app" opens the browser app on that run. The chat never changes the project itself, and its answers hold totals only: no household, no person, no zone. It needs `pip install "choicegraph[mcp]"`
+  ([Ask from an AI chat](docs/ai-chat.md)).
+- **An example of a home that plans its day together**, `examples/brisbane/tasha`: the people of the Brisbane example, modelled the way of TASHA, the model of Toronto. They choose what to do, the
+  activities are put into the day one after another, the cars go to the tours for which the utility of the whole home is largest, and who has none may get a lift from someone who really
+  drives ([Brisbane, the TASHA way](docs/brisbane-tasha.md)).
+- **A calibration moves the coefficients of a model that only the code of another step runs** (`step.other_step`). It said that the run has no such model
+  ([All limitations](docs/calibration-file.md#all-limitations)).
 - **How much each change of a scenario did.** When a scenario changes several things at once, `choicegraph compare NAME --parts` and **What did what** on the Results tab of the browser app
   make the few runs that tell the changes apart, and give each its share of the result with the range that chance leaves it. `parts:` in the scenario's file names the changes and
   puts some together ([What did what?](docs/what-did-what.md)).
@@ -34,6 +54,10 @@ can change between releases, and no compatibility shims are kept.
   save 1. The page now leaves the keyboard alone, on every tab, when somebody is in a box.
 - **A scenario's `skims: {times: ...}` goes over the project's own one skim at a time.** It took the place of all of it, so a scenario with faster transit lost what the project scales. A scenario that names its own skims still leaves the project's
   `times:` out.
+- **Models of a project with two zone levels run in compiled code.** Those that read skims, such as mode choice and the zones of trips, were computed with NumPy. With 10,000 of PSRC's households the zones of
+  trips take 4 s in place of 69, and every choice is the same. `choicegraph compile` makes the code for them ahead ([Two zone levels](docs/develop/skims.md#two-zone-levels)).
+- **Accessibility with two zone levels takes a tenth of the time.** What is between large zones is worked out once for each pair of them, not of small zones, with the same numbers. SEMCOG's, with 28,637 small zones, took
+  16 minutes and takes 1 ([Two zone levels](docs/develop/skims.md#two-zone-levels)).
 - **`choicegraph status` no longer calls a run stale when a setting says the same in other words**: the patterns of `times:` or the keys of `rename:` in another order, or a skim times 1. A run
   saved before this is called stale once.
 - **`choicegraph lint` reads the file of every scenario**, also without `--scenario`, and reports one that can't be read or that starts from a scenario that is not there.
@@ -55,6 +79,10 @@ can change between releases, and no compatibility shims are kept.
   numbers of the model with their values, `hh.` what is known of the household, and a word every name that has it. A new term gets a number of its own at 0, and a misspelt name is
   underlined, with what it may be. Rules, attributes and prepared columns are written the same way. A project gives its own short words in `words.yaml`, under `pills:` and `whose:`
   ([Write a formula](docs/ui-model.md#write-a-formula)).
+- **Many numbers of a model change at once in the browser app.** They are chosen by dragging, with Shift, or by a row's number or a column's name, and then multiplied, added to, set
+  or filled, in the bar under the table or by typing `×0.9`. What is copied goes to a spreadsheet, and comes back to the rows and columns of its names. Ctrl+Z takes back the
+  last edit of a page as a whole. A phone has number keys with a minus
+  ([Change many numbers at once](docs/ui-model.md#change-many-numbers-at-once)).
 - **A new name for a term whose formula takes several lines was not saved** in the browser app.
 - **The order of the run is arranged in the browser app.** Its stages are one list, moved by arrows or dragged, and a loop is a box around those it repeats: a stage goes in
   or out over its edge. Loops and flows are added and taken out there too. All of it is written to `run:` in project.yaml, each comment staying with its line

@@ -1,0 +1,79 @@
+# How a trip is made: with the home's car, or in one of the ways that need none. A run uses it in two places. activity_place reads how
+# easy each place is to reach by all of them together. And on a tour that takes nothing from home, each trip picks one that needs no
+# car (`travel`).
+type: mnl
+unit: trips
+od: {orig: chooser.origin, dest: chooser.destination, period: chooser.period}
+prepare:
+  derived:
+    period: where(leaves < 360, 'EA', where(leaves < 540, 'AM', where(leaves < 900, 'MD', where(leaves < 1140, 'PM', 'EV'))))
+    purpose: where(tour.primary_purpose == 'business', 'work', tour.primary_purpose)
+    may_drive: tour.may_drive
+    joint: tour.is_joint
+    age: person.age
+    female: person.female
+    no_cars: person.household.no_cars
+    hhsize: person.household.hhsize
+    after_covid: person.household.after_covid
+    cheap_fares: person.household.cheap_fares
+    lift: not isnull(extra)
+    asked: "True"
+    home: person.home_zone_id
+keys:
+  purpose: {from: chooser.purpose, values: [work, school, univ, escort, shopping, eatout, othmaint, social, othdiscr]}
+alternatives: [CAR, LIFT, RIDE, WALK, WALK_TRANSIT, KISS_RIDE, SCHOOL_BUS, RIDEHAIL]
+sets:
+  in_car: [CAR, LIFT, RIDE]
+  by_line: [WALK_TRANSIT, KISS_RIDE]
+attributes:
+  from_home: orig.zone_id == chooser.home
+  for_study: chooser.purpose == 'school' or chooser.purpose == 'univ'
+  for alt in in_car: {ride: od.CAR_TIME}
+  CAR: {km: od.CAR_DIST}
+  LIFT: {extra: "where(chooser.asked, chooser.extra, 2 * od.CAR_TIME)", special: chooser.special}   # before anyone was asked: someone drives there and back
+  WALK: {walk: od.WALK_DIST * 60 / c.walk_kmh}
+  WALK_TRANSIT: {ride: od.TRANSIT_RIDE, outside: od.TRANSIT_WAIT + od.TRANSIT_WALK}
+  KISS_RIDE:
+    ride: where(from_home, od.PARK_OUT_RIDE, od.PARK_BACK_RIDE)
+    outside: where(from_home, od.PARK_OUT_WAIT + od.PARK_OUT_WALK + od.PARK_OUT_DRIVE, od.PARK_BACK_WAIT + od.PARK_BACK_WALK + od.PARK_BACK_DRIVE)
+  for alt in by_line: {line: 1, short_km: "max(5 - od.CAR_DIST, 0)"}
+  SCHOOL_BUS: {ride: od.CAR_TIME}
+  RIDEHAIL: {ride: od.CAR_TIME, hired_km: od.CAR_DIST}
+utilities:
+- p.asc[purpose, alt]
+- p.ride * ride
+- p.extra * extra                      # the driver's minutes
+- p.log_extra * log(1 + extra)
+- p.special * special                  # the driver leaves home only for this
+- p.special_for_study * (special * for_study)
+- p.km * km
+- p.hired_km * hired_km
+- p.walk * walk
+- p.walk_for_study * (walk * for_study)
+- p.outside * outside
+- p.short_line * short_km
+- p.under_12[alt] * (chooser.age < 12)
+- p.age_12_to_17[alt] * (12 <= chooser.age < 18)
+- p.age_18_to_24[alt] * (18 <= chooser.age < 25)
+- p.age_65_up[alt] * (chooser.age >= 65)
+- p.female[alt] * (chooser.age >= 18 and chooser.female)
+- p.joint[alt] * chooser.joint
+- p.no_cars[alt] * chooser.no_cars
+- p.to_city[alt] * (dest.in_city or orig.in_city)
+- p.evening[alt] * (chooser.leaves >= 1140 or chooser.leaves < 360)
+- p.after_covid[alt] * chooser.after_covid
+- p.cheap_fares * (line * chooser.cheap_fares)
+labels:
+  the driver's minutes: [extra]
+  walking and waiting: [outside]
+  travel time: [ride, walk]
+  distance: [km, hired_km, short_km]
+  age: [age]
+availability:
+  CAR: chooser.may_drive
+  LIFT: chooser.lift
+  WALK: od.WALK_DIST < 10
+  WALK_TRANSIT: od.TRANSIT_BOARDS > 0
+  KISS_RIDE: (from_home or dest.zone_id == chooser.home) and where(from_home, od.PARK_OUT_BOARDS, od.PARK_BACK_BOARDS) > 0 and chooser.age >= 12
+  SCHOOL_BUS: chooser.purpose == 'school' and chooser.age < 18
+  RIDEHAIL: chooser.age >= 12

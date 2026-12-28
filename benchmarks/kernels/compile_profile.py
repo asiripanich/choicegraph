@@ -24,7 +24,7 @@ PASSES = (
 
 
 def main(folder: str, model: str) -> None:
-    from choicegraph.core.compile_kernels import Helper, compile_all, compiled_models, find, store_coding
+    from choicegraph.core.compile_kernels import Helper, compile_all, compiled_models, find, store_types
     from choicegraph.core.project import Project
     from choicegraph.core.settings.project_decl import ProjectDecl
 
@@ -34,12 +34,12 @@ def main(folder: str, model: str) -> None:
     if not wanted:
         why = refused.get(model) or f"the kernels are of {', '.join(k.label for k in kernels)}"
         raise SystemExit(f"{model} has no kernel: {why}")
-    coding, _ = store_coding(project)
+    types, _ = store_types(project)
     list(compile_all([Helper("gather")]))  # a small kernel first: the profile leaves out Numba's own start
     for kernel in wanted:
         profile = cProfile.Profile()
         profile.enable()
-        (done,) = compile_all([kernel], coding=coding)  # one kernel compiles in this process
+        (done,) = compile_all([kernel], types=types)  # one kernel compiles in this process
         profile.disable()
         print(f"{kernel.label}: {kernel.what}, {len(kernel.plan.legs)} skims")
         print(f"compiles in {done.seconds:.1f} s under the profiler (slower; read the shares):")

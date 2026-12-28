@@ -556,6 +556,7 @@ class Workspace:
             "list": self._list_json(loaded, package, index, step) if step.file else None,
             "model": None,
             "files": [],
+            **self._turns(step_id, ""),
         }
         if not _is_model(step):
             out["io"] = io_tables(step, loaded.declarations, loaded.words, feeds, loaded.writers())
@@ -571,6 +572,7 @@ class Workspace:
             }
             for name, f in files.items()
         ]  # fmt: skip
+        out |= self._turns(step_id, next(f["file"] for f in out["files"] if f["open"]))
         words, folders = loaded.words, tuple(pkg.roots)
 
         def beside(name: str) -> Path | None:
@@ -715,6 +717,12 @@ class Workspace:
     def edit(self, step_id: str, file: str | None, op: str, args: dict) -> dict:
         """Make one edit (edits.py, numbers.py, formulas.py), write it, and answer with the step as it now reads and every change so
         far."""
+        if not step_id:
+            return self._edit(step_id, file, op, args)
+        with self._at_once(), self.session.edit_of(self._page(step_id, file)):  # which `undo` can take back whole
+            return self._edit(step_id, file, op, args)
+
+    def _edit(self, step_id: str, file: str | None, op: str, args: dict) -> dict:
         from . import add_step, arrange, formulas, numbers
         from .step_edits import LIST_OPS, SETTING_OPS
 
@@ -741,6 +749,16 @@ class Workspace:
             plan = formulas.plan if op in formulas.OPS else numbers.plan
             self._write(plan(self, self._loaded(), step_id.partition(".")[2], found, op, args))
             return {"step": self.step(step_id, file), "changes": self.changes()}
+
+    def _page(self, step_id: str, file: str | None) -> tuple[str, str]:
+        """A step, and the spec that its page shows: the one that it opens with when none is named, "" where there is none."""
+        loaded = None if file else self.state().loaded
+        opened = None if loaded is None else self.opened(loaded, step_id, None)
+        return step_id, file or (next(n for n, f in opened.files.items() if f == opened.file) if opened else "")
+
+    def _turns(self, step_id: str, file: str) -> dict:
+        """Whether the last edit of a step's page can be taken back, and one that was, made again."""
+        return {k: bool(self.session.last((step_id, file), again)) for k, again in (("undo", False), ("redo", True))}
 
     def _loaded(self) -> _Loaded:
         loaded = self.state().loaded
@@ -1394,11 +1412,16 @@ class Workspace:
     def undo(self, args: dict) -> dict:
         """Take changes back: {items: [ids]}, {step: the changes of one step}, {all: true}; made_here: only those the
         app made. {bring_back: true} undoes the last revert. open: {step, file}: the step the page shows, to answer with
-        as it now reads."""
+        as it now reads; {last: true} takes back the last edit made on it, whole, and again: true makes it again."""
         from . import history
 
         with self._at_once():
-            if args.get("bring_back"):
+            if args.get("last"):
+                here, again = args.get("open") or {}, bool(args.get("again"))
+                page = self._page(str(here.get("step", "")), here.get("file") or None)
+                if changes := self.session.last(page, again):
+                    self._write_if_it_loads(changes, partial(self.session.turn, page, again))
+            elif args.get("bring_back"):
                 self._write_if_it_loads(self.session.brought_back(), self.session.bring_back)
             else:
                 ids, step = args.get("items"), None if args.get("all") else args.get("step")

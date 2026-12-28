@@ -64,8 +64,9 @@ first page, which opens and makes projects, has answers of its own (start.py).
     POST own            save a scenario as a project of its own, beside this one: {name, as, along: with those that start from
                              it, inputs: with a copy of the input files} (own_project.py)
     POST against        start `choicegraph compare activitysim` ({output, base_seed, model}); {stop: true} stops it
-    POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
-                             open: {step, file}: answers that step again too; {turned: true}: the scenario that was made the project
+    POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true}; open: {step, file}:
+                             answers that step again too; {last: true, open}: the last edit of it, again: make that again;
+                             {turned: true}: the scenario that was made the project
     POST run            start what the Run form asks for (commands.py): `choicegraph run` and `choicegraph study`, one after the
                              other, `choicegraph calibrate`, or `choicegraph find` ({find: {...}}); replace: the saved runs that they may replace. dry: only say the
                              commands, how many runs they make and which saved runs make way

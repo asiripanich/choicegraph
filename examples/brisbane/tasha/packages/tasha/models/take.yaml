@@ -1,0 +1,54 @@
+# What a tour takes from home: the home's car, that car to a station, a bicycle, or nothing. With nothing, each trip is made in its own
+# way (trip_way), and `ways` says how good those are, for all trips together. Those who can have the car choose without counting on
+# lifts. The home shares its cars by what they are worth here (`travel`), and who gets none counts on lifts too.
+type: mnl
+unit: tours
+od: {orig: chooser.home, dest: chooser.destination, period: chooser.out_period, back_period: chooser.in_period}
+prepare:
+  derived:
+    purpose: where(primary_purpose == 'business', 'work', primary_purpose)
+    home: person.home_zone_id
+    out_period: where(start < 6, 'EA', where(start < 9, 'AM', where(start < 15, 'MD', where(start < 19, 'PM', 'EV'))))
+    in_period: where(end < 6, 'EA', where(end < 9, 'AM', where(end < 15, 'MD', where(end < 19, 'PM', 'EV'))))
+    has_car: may_drive and car_free
+    age: person.age
+    female: person.female
+    few_cars: person.household.few_cars
+    after_covid: person.household.after_covid
+keys:
+  purpose: {from: chooser.purpose, values: [work, school, univ, escort, shopping, eatout, othmaint, social, othdiscr]}
+alternatives: [CAR, PARK_RIDE, BIKE, NOTHING]
+attributes:
+  CAR: {ride: chooser.car_minutes, km: chooser.car_km}
+  PARK_RIDE:
+    ride: od.PARK_OUT_RIDE + do.PARK_BACK_RIDE + od.PARK_OUT_DRIVE + do.PARK_BACK_DRIVE
+    outside: od.PARK_OUT_WAIT + do.PARK_BACK_WAIT + od.PARK_OUT_WALK + do.PARK_BACK_WALK
+  BIKE: {bike: chooser.foot_km * 60 / c.bike_kmh}
+  NOTHING: {ways: "where(chooser.has_car, chooser.ways, chooser.ways_lift)"}
+utilities:
+- p.asc[purpose, alt]
+- p.ride * ride
+- p.km * km
+- p.outside * outside
+- p.bike * bike
+- p.ways * ways
+- p.more_stops[alt] * (chooser.stops - 1)
+- p.few_cars[alt] * chooser.few_cars
+- p.to_city[alt] * dest.in_city
+- p.joint[alt] * chooser.is_joint
+- p.under_12[alt] * (chooser.age < 12)
+- p.age_12_to_17[alt] * (12 <= chooser.age < 18)
+- p.age_18_to_24[alt] * (18 <= chooser.age < 25)
+- p.age_65_up[alt] * (chooser.age >= 65)
+- p.female[alt] * (chooser.age >= 18 and chooser.female)
+- p.after_covid[alt] * chooser.after_covid
+labels:
+  travel time: [ride, bike]
+  walking and waiting: [outside]
+  distance: [km]
+  the ways without a car: [ways]
+  age: [age]
+availability:
+  CAR: chooser.has_car
+  PARK_RIDE: chooser.has_car and chooser.age >= 18 and not chooser.is_joint and od.PARK_OUT_BOARDS > 0 and do.PARK_BACK_BOARDS > 0
+  BIKE: chooser.longest_foot_km < 30
