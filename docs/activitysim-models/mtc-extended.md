@@ -10,8 +10,8 @@ It is the example to open for questions about which cars people own, or who take
 ## Get it and run it
 
 ```console
-$ uv run python examples/activitysim/get.py mtc-extended FOLDER
-$ uv run choicegraph run FOLDER --sample 2000
+$ uv run python examples/activitysim/build.py mtc-extended WORK
+$ uv run choicegraph run WORK/mtc-extended --sample 2000
 ```
 
 ```{literalinclude} ../activitysim_models_output/mtc-extended/run.txt
@@ -75,7 +75,7 @@ No model of this example reads these columns: they are there for your own analys
 ## Try a change: more public chargers
 
 `vehicle_type_choice` reads the chargers per person, `c.CHARGERS_PER_CAP`, so this is a question only this example can answer.
-Double it in `FOLDER/scenarios/more_chargers.yaml`:
+Double it in `WORK/mtc-extended/scenarios/more_chargers.yaml`:
 
 ```yaml
 description: twice as many public chargers per person
@@ -84,16 +84,16 @@ constants:
 ```
 
 To count the cars by fuel, add one [summary](../models/summaries.md) under `summaries:` in
-`FOLDER/packages/activitysim/models/summaries.yaml`:
+`WORK/mtc-extended/packages/activitysim/models/summaries.yaml`:
 
 ```yaml
   vehicles_by_fuel: {from: vehicles, stat: count, by: fuel_type}
 ```
 
 ```console
-$ uv run choicegraph run FOLDER --sample 2000
-$ uv run choicegraph run FOLDER --sample 2000 --scenario more_chargers
-$ uv run choicegraph compare more_chargers FOLDER
+$ uv run choicegraph run WORK/mtc-extended --sample 2000
+$ uv run choicegraph run WORK/mtc-extended --sample 2000 --scenario more_chargers
+$ uv run choicegraph compare more_chargers WORK/mtc-extended
 ```
 
 ```{literalinclude} ../activitysim_models_output/mtc-extended/compare.txt
