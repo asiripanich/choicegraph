@@ -81,7 +81,7 @@ class Session:
     changes, and the files of the last revert, so that it can be taken back."""
 
     files: dict[Path, _File] = field(default_factory=dict)
-    reverted: list[tuple[Path, str, str | None]] = field(default_factory=list)  # (file, before, after)
+    reverted: list[tuple[Path, str | None, str | None]] = field(default_factory=list)  # (file, before, after)
     known_then: dict[Path, _File] = field(default_factory=dict)  # what was known of the files before that revert
     taken_out: dict[str, str] = field(default_factory=dict)  # a step -> its package.yaml just before it was taken out
     nulled: dict[str, Change] = field(default_factory=dict)  # a step -> the edit of project.yaml that took it out
@@ -136,7 +136,7 @@ class Session:
         known = {c.path: replace(self.files[c.path]) for c in changes if c.path in self.files}
         self._put(changes, back=True)
         self.known_then = known
-        self.reverted = [(c.path, c.before, c.after) for c in changes if c.before is not None]
+        self.reverted = [(c.path, c.before, c.after) for c in changes]
 
     def brought_back(self) -> list[Change]:
         """The changes that undo the last revert."""
@@ -419,6 +419,16 @@ def _key(cells: dict[str, str]) -> str:
     return f"{name}/{index}" if index else name
 
 
+def still_shown(key: str, now: str, was: str | None, value: str) -> None:
+    """Refuse a new value for a number that is no longer what the page showed when it was typed (was; None: not said)."""
+    if was is not None and now.strip() != str(was).strip():
+        raise EditError(
+            f"{key} was changed in the file while you typed: it is {now.strip() or 'blank'} now, not "
+            f"{str(was).strip() or 'blank'}. {value.strip() or 'The blank'} was not written; type it again "
+            f"to replace it"
+        )
+
+
 def edit_rows(
     text: str, op: str, line: int | None, expect: str | None, values: dict[str, str], was: str | None = None
 ) -> str:
@@ -436,14 +446,8 @@ def edit_rows(
         got = dict(zip(header, cells))
         if expect is not None and _key(got) != expect:
             raise EditError("the CSV changed since the page read it; it has been read again")
-        for column, value in values.items() if was is not None else ():
-            now = got.get(column, "").strip()
-            if now != str(was).strip():
-                raise EditError(
-                    f"{_key(got)} was changed in the file while you typed: it is {now or 'blank'} now, not "
-                    f"{str(was).strip() or 'blank'}. {value.strip() or 'The blank'} was not written; type it again "
-                    f"to replace it"
-                )
+        for column, value in values.items():
+            still_shown(_key(got), got.get(column, ""), was, value)
         end = "\n" if lines[line - 1].endswith("\n") else ""
     if op == "delete_row":
         assert line is not None

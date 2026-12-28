@@ -87,6 +87,8 @@ coef_age010_trn_multiplier,eatout,0.1
 ```
 
 - To give a CSV and values for one model, name the CSV with `file:`: `workplace_location: {file: coefficients/work.csv, mode_logsum: 0.4}`.
+- You need not write it by hand: the [browser app](ui.md#which-file-an-edit-goes-to) puts the numbers you change there, and
+  [`choicegraph calibrate --accept`](calibration.md#5-keep-it) those it moved.
 - A row for several keys (`work|school`) is one row, and takes those keys out of the rows that had them.
 
 **Every step that reads the model's CSV gets the changes**, so tour mode choice and the logsum that work location takes from it stay the

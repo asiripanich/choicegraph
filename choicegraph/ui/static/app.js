@@ -49,7 +49,6 @@ function idleWords(step, tab, loop) {
   if (!step || step.error) return "No changes.";
   if (!model || tab === "settings") return step.settings && step.settings.groups.length ? "No changes. Click any setting to edit it." : "No changes.";
   if (tab !== "table" && tab !== "nests" || sheet && sheet.shape === "fixed") return `No changes. This part is read only here: it is written in ${model.file}.`;
-  if (model.coefficients_changed) return "No changes. These numbers are read only here.";
   if (tab === "nests") return "No changes. Click any scale to edit it.";
   return sheet && sheet.shape === "shares" ? "No changes. Click a Match by item to change it." : "No changes. Click any number to edit it.";
 }
