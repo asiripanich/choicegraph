@@ -349,7 +349,8 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
     if estimated is not None:
         for t in g.touched:
             undeclared = [(e, c) for e, c in t.reads if e in decl.entities and c not in (ALL, *known(decl, made, e))]
-            g.lacking += [(Need(e, c, first=g.nodes[t.step].label), "") for e, c in sorted(undeclared)]
+            here = g.nodes[t.step].label
+            g.lacking += [(Need(e, c, first=here, readers=1), "") for e, c in sorted(undeclared)]
     _check_loops(g)
     _check_order(g, decl, checks)
     g.to_get = to_get(g, decl, pdecl, all_options)
@@ -367,7 +368,7 @@ def _project_files(pdecl: ProjectDecl) -> list[Path]:
 
 def _load(g: SystemGraph, pdecl: ProjectDecl, names: list[str]) -> tuple[Declarations, list[str]]:
     """What the packages declare, and the packages that do not load. Reports what is wrong with their files."""
-    decl = Declarations(constants=pdecl.constants)
+    decl = Declarations(constants=pdecl.constants, method=pdecl.method)
     failed: dict[str, str] = {}  # the packages that do not load, and why
     for name in names:
         try:

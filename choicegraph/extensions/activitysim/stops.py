@@ -188,7 +188,7 @@ def stops(step, model, compiled):
     return combine(out.parts, model, alternatives=p.entity)
 
 
-def on_survey(step, model) -> None:
+def on_survey(step, model, observed=()) -> None:
     """Point each trip at the end of its leg, where a run has it going until its stop is chosen: the logsum of the way
     on from a zone is to there. A leg ends where its last trip does."""
     chooser, opts, link = model.choosers, step.options, step.step.options["link"]

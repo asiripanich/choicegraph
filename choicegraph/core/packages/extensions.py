@@ -167,10 +167,12 @@ class Kind:
     and key numbering use them. Lint reports a column in `reads` that a setting names and no table has. `plain` says the
     kind makes one plain choice per chooser, so `cg.model` may compute utilities for it alone.
 
-    `on_survey(step, model)` is for a kind that chooses in rounds only because a choice settles what the next row reads
-    (where a stop ends, the next one starts). A survey holds all of that, so each row is one plain choice and `choicegraph
-    estimate` computes its utilities alone. The hook writes to the world what a row held before its choice, where the
-    survey has the choice in its place; what it writes is undone after the model.
+    `on_survey(step, model, observed)` is for a kind that chooses in rounds only because a choice settles what the next
+    row reads (where a stop ends, the next one starts). A survey holds all of that, so each row is one plain choice and
+    `choicegraph estimate` computes its utilities alone. The hook writes to the world what a row held before its choice,
+    where the survey has the choice in its place; what it writes is undone after the model. observed: the columns of the
+    choosers with what each took. `fills(model, options)` lists, as `writes` does, what the hook works out from what
+    everybody took (whether a car was left for a tour): a survey need not hold it for this model.
 
     `together(step, model, compiled, observed)` is for a kind whose rows choose as one (a household's members): it
     yields, for a survey, the groups of each size with the combinations of what their members can take, as `Party`s, and
@@ -236,6 +238,7 @@ class Kind:
     chooses: bool = True
     plain: bool = False
     on_survey: Callable[..., None] | None = None
+    fills: Touches | None = None
     together: Callable[..., Any] | None = None
     group: Callable[..., str] | None = None
     seen: Callable[..., Any] | None = None
@@ -297,7 +300,7 @@ class Kind:
         return self.micro if isinstance(self.micro, str) else str(self._ask("micro", model, options) or "")
 
     def touches(self, side: str, model: Any, options: dict[str, Any]) -> list[str]:
-        """What the kind says it `reads` or `writes` for this model and these settings, [] when it says nothing."""
+        """What the kind says it `reads`, `writes` or `fills` for this model and these settings, [] when it says nothing."""
         if getattr(self, side) is None:
             return []
         found = self._ask(side, model, options)

@@ -1,105 +1,90 @@
-"""Who gets the household's cars: the tours that make the most of them together, with no car in two places at once.
+"""Which tours get their home's cars, with no car in two places at once.
 
-It knows nothing of modes, people or files, only of tours and what a car is worth to each."""
+It knows nothing of modes or of people: only when each tour takes a car and brings it back, and how much more it is worth
+with one. Every home is worked out at the same time, its tours one after the other. So the arrays hold the tours home by
+home, those of a home in the order in which they leave, and of those that leave together the soonest back first. A car that
+is back in an hour can leave again in that hour.
+"""
 
 from __future__ import annotations
 
 import numpy as np
-from numba import njit
-
-STATES = 2048  # how many ways of having shared the cars so far are kept in mind
 
 
-@njit(cache=True, nogil=True)
-def share_cars(first: np.ndarray, cars: np.ndarray, leave: np.ndarray, back: np.ndarray, gain: np.ndarray):
-    """(which car each tour gets, from 1, or 0 for none; in how many homes STATES was too few to be sure of the best).
+def number_cars(home: np.ndarray, cars: np.ndarray, leave: np.ndarray, back: np.ndarray) -> np.ndarray:
+    """Which car each tour takes, from 1: the first that is there when it leaves, and 0 where none is. A home where a tour
+    gets 0 has too few cars for all of them, however they are shared.
 
-    first: where each home's tours start in the other arrays, and the end of the last.
-    cars: how many cars each home has.
-    leave, back: when each tour takes its car and brings it back. A car is free again for a tour that leaves at that moment.
-    gain: how much more the tour is worth with a car than without. One column when a home's cars are alike, else a column for
-        each car. A tour gets no car that it gains 0 or less by. One that can't be made without a car has a very large gain.
-
-    The tours that get a car have the largest total gain that the home can have. When there is a car for every tour that gains by
-    one, that is all of them. Otherwise it goes through the tours in order of leaving and keeps, for each set of times at which
-    the cars are back, the best total so far."""
-    got, unsure = np.zeros(leave.size, np.int8), 0
-    alike = gain.shape[1] == 1
-    for h in range(first.size - 1):
-        a, b, n = first[h], first[h + 1], cars[h]
-        if n > 0 and b > a:
-            order = a + np.argsort(back[a:b], kind="mergesort")
-            order = order[
-                np.argsort(leave[order], kind="mergesort")
-            ]  # of tours that leave together, the soonest back first
-            if not (alike and _enough(n, order, leave, back, gain, got)):
-                unsure += not _best(n, alike, order, leave, back, gain, got)
-    return got, unsure
+    home: the home of each tour. cars: how many cars that home has. leave, back: when the tour takes one and brings it back."""
+    first, size = _homes(home)
+    most, got = int(size.max(initial=0)), np.zeros(home.size, np.int64)
+    until = _all_there(cars[first], most)
+    for t in range(most):
+        of = np.flatnonzero(size > t)  # the homes that have one more tour
+        tour = first[of] + t
+        there = until[of] <= leave[tour, None]
+        car = there.argmax(axis=1)
+        has = there[np.arange(of.size), car]
+        got[tour[has]] = car[has] + 1
+        until[of[has], car[has]] = back[tour[has]]
+    return got
 
 
-@njit(cache=True, nogil=True)
-def _enough(n, order, leave, back, gain, got) -> bool:
-    """Give each tour that gains by a car the first free one. False, and nothing given, when one of them finds none."""
-    until = np.full(n, -np.inf)
-    for i in order:
-        if gain[i, 0] > 0:
-            for c in range(n):
-                if until[c] <= leave[i]:
-                    until[c], got[i] = back[i], c + 1
-                    break
-            else:
-                got[order] = 0
-                return False
-    return True
+def share_cars(home: np.ndarray, cars: np.ndarray, leave: np.ndarray, back: np.ndarray, gain: np.ndarray) -> np.ndarray:
+    """Which tours get a car: those that together gain the most that the home can.
+
+    gain: how much more each tour is worth with a car than without. One that gains nothing by it gets none."""
+    first, size = _homes(home)
+    got = np.zeros(home.size, bool)
+    for tours in np.unique(size):  # the homes with as many tours together
+        of = first[size == tours]
+        at = of[:, None] + np.arange(tours)
+        got[at] = _share(cars[of], leave[at], back[at], gain[at])
+    return got
 
 
-@njit(cache=True, nogil=True)
-def _best(n, alike, order, leave, back, gain, got) -> bool:
-    """Dynamic programming over the tours: a state is when each car is back, and only those still out when a tour leaves count.
-    False when there were more states than are kept."""
-    until, total, here, sure = np.full((STATES, n), -np.inf), np.zeros(STATES), 1, True
-    next_until, next_total = np.empty((STATES, n)), np.empty(STATES)
-    came, took = np.empty((order.size, STATES), np.int32), np.empty((order.size, STATES), np.int8)
-    row = np.empty(n)
-    for t, i in enumerate(order):
-        there = 0
-        for s in range(here):
-            for c in range(-1, n):
-                worth = gain[i, 0 if alike else c] if c >= 0 else 0.0
-                if c >= 0 and (until[s, c] > leave[i] or not worth > 0):
-                    continue
-                for k in range(n):
-                    row[k] = until[s, k] if until[s, k] > leave[i] else -np.inf
-                if c >= 0:
-                    row[c] = back[i]
-                if alike:
-                    row.sort()
-                at = 0
-                while at < there and not _same(next_until[at], row):
-                    at += 1
-                if at == STATES:
-                    sure = False
-                elif at == there or next_total[at] < total[s] + worth:
-                    next_until[at], next_total[at], came[t, at], took[t, at] = row, total[s] + worth, s, c + 1
-                    there = max(there, at + 1)
-                if alike and c >= 0:
-                    break  # the free cars are all the same
-        until, next_until, total, next_total, here = next_until, until, next_total, total, there
-    s = int(np.argmax(total[:here]))
-    for t in range(order.size - 1, -1, -1):
-        got[order[t]], s = took[t, s], came[t, s]
-    if alike:  # the states were sorted, so the numbers of the cars say nothing yet
-        out = np.full(n, -np.inf)
-        for i in order:
-            if got[i] > 0:
-                got[i] = 1 + np.argmax(out <= leave[i])
-                out[got[i] - 1] = back[i]
-    return sure
+def _share(cars: np.ndarray, leave: np.ndarray, back: np.ndarray, gain: np.ndarray) -> np.ndarray:
+    """share_cars() for homes with as many tours: a row for each home, a column for each tour.
+
+    What a home can still do depends only on when each of its cars is back. So it goes from tour to tour, with a car and
+    without one, and of the ways that leave the cars the same it keeps the one that gained the most: few, as a home has few
+    cars."""
+    homes, tours = leave.shape
+    home, until, total = np.arange(homes), _all_there(cars, tours), np.zeros(homes)  # of each way
+    steps = []
+    for t in range(tours):
+        until[until <= leave[home, t, None]] = -np.inf  # there is no telling apart the cars that are at home
+        can = np.flatnonzero((until == -np.inf).any(axis=1) & (gain[home, t] > 0))
+        came = np.append(np.arange(home.size), can)  # each way goes on without a car for the tour, and these with one
+        took = np.arange(came.size) >= home.size
+        home, until, total = home[came], until[came], total[came]
+        until[took, until[took].argmin(axis=1)] = back[home[took], t]
+        until.sort(axis=1)
+        total[took] += gain[home[took], t]
+        keep = _most(total, *until.T, home)
+        home, until, total = home[keep], until[keep], total[keep]
+        steps.append((came[keep], took[keep]))
+    way, got = _most(total, home), np.zeros((homes, tours), bool)
+    for t in reversed(range(tours)):
+        came, took = steps[t]
+        got[:, t], way = took[way], came[way]
+    return got
 
 
-@njit(cache=True, nogil=True)
-def _same(a, b) -> bool:
-    for k in range(a.size):
-        if a[k] != b[k]:
-            return False
-    return True
+def _most(total: np.ndarray, *same: np.ndarray) -> np.ndarray:
+    """Where the largest total is among the rows that are the same in these columns, in the order of the last column."""
+    order = np.lexsort((-total, *same))
+    return order[np.append(True, np.any([c[order[1:]] != c[order[:-1]] for c in same], axis=0))]
+
+
+def _homes(home: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Where the tours of each home start, and how many it has."""
+    first = np.flatnonzero(np.append(True, home[1:] != home[:-1])[: home.size])
+    return first, np.diff(np.append(first, home.size))
+
+
+def _all_there(cars: np.ndarray, tours: int) -> np.ndarray:
+    """When each car of these homes is back: all of them are there, and one that a home doesn't have never is. Nobody needs
+    more cars than tours."""
+    most = max(1, min(tours, int(cars.max(initial=0))))
+    return np.where(np.arange(most) < cars[:, None], -np.inf, np.inf)

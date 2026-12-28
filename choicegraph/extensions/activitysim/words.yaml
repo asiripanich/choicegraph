@@ -115,6 +115,8 @@ asks:
 # Alternatives, nests and the values of keys, in the order they are listed; then columns and the stages of a run.
 names:
   pnr_zone: Park-and-ride lot
+  car_available: Car left for the tour
+  car: Car of the home
   work: Work
   school: School
   univ: University
@@ -701,6 +703,7 @@ tables:
 # What the settings of a step do, by the step's name or by its kind of model (activitysim.location). A setting is its
 # sentence, or: name, says, standard (what holds without it), takes (what it is, where no value says so: text, number,
 # names, yes or no), of (the table whose columns it can name), unit, empty (what an empty box says).
+# One in a mapping may have words of its own under both names, as pnr.modes.
 settings:
   activitysim.location:
     logsum_as: {name: Column for its logsum, says: "How good the zones on offer are to each one, kept in this column.", takes: text}
@@ -736,13 +739,16 @@ settings:
     force: {name: Take everyone after the last try, says: "A tour that still has no fitting party takes all who could go. Off, the run stops.", standard: false}
   activitysim.mode:
     pnr: {says: "Lots that fill up: tours at a full lot choose a lot and a mode again."}
-    modes: {name: Modes that park, says: "Tours by one of them fill a lot."}
-    spaces: {name: Spaces of a lot, says: "The column of zones that says how many there are.", of: zones}
-    full: {name: Column for a full lot, says: "It is 1 at a full lot when tours choose again.", of: zones}
-    max_iterations: {name: Rounds at most, says: "The first choice is one of them.", standard: 5}
-    tolerance: {name: Full from, says: "The share of its spaces from which a lot is full.", standard: 0.95}
-    resample: {name: Who chooses again, says: "latest: those who start last; random: by chance.", standard: latest}
-    sample_rate: {name: Share of households in the run, says: "Empty uses the run's own.", takes: number}
+    pnr.modes: {name: Modes that park, says: "Tours by one of them fill a lot."}
+    pnr.spaces: {name: Spaces of a lot, says: "The column of zones that says how many there are.", of: zones}
+    pnr.full: {name: Column for a full lot, says: "It is 1 at a full lot when tours choose again.", of: zones}
+    pnr.max_iterations: {name: Rounds at most, says: "The first choice is one of them.", standard: 5}
+    pnr.tolerance: {name: Full from, says: "The share of its spaces from which a lot is full.", standard: 0.95}
+    pnr.resample: {name: Who chooses again, says: "latest: those who start last; random: by chance.", standard: latest}
+    pnr.sample_rate: {name: Share of households in the run, says: "Empty uses the run's own.", takes: number}
+    cars: {says: "A household shares its cars. Where it has too few, the tours that gain the most by one have them."}
+    cars.modes: {name: Modes that take a car, says: "A tour by one of them has a car of its home from its start to its end."}
+    cars.owned: {name: Cars of the home, says: "The column of households that says how many there are.", of: households, standard: auto_ownership}
   activitysim.generation:
     counts: {name: Table of the counts, says: "The table that says how many of each type an option makes.", takes: text, empty: the one table of the model}
     order: {name: Order of the types, says: "The order in which new rows are numbered.", takes: names}

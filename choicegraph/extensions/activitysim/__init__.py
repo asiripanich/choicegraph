@@ -21,9 +21,9 @@ from .generation import KIND as generation
 from .joint import JointModel
 from .leg_departures import KIND as leg_departures
 from .location import KIND as location
+from .mode import KIND as mode
 from .od import KIND as od
 from .participation import KIND as participation
-from .pnr import KIND as mode
 from .start_end import KIND as start_end
 from .steps import STEPS
 from .stops import KIND as stops

@@ -87,8 +87,9 @@ class Turns:
         return [s for place, s in self.schedulers.items() if place < turn]
 
     @contextlib.contextmanager
-    def at(self, package: str, step: ModelStep, model: Any) -> Iterator[None]:
-        """Inside, the survey project has the tables, windows and chains of this model's turn."""
+    def at(self, package: str, step: ModelStep, model: Any, observed: tuple[str, ...] = ()) -> Iterator[None]:
+        """Inside, the survey project has the tables, windows and chains of this model's turn. observed: the columns with
+        what its choosers took."""
         name = (package, step.label)
         turn = self.order.index(name) if name in self.order else len(self.order)
         later = [s for place, s in self.schedulers.items() if place >= turn]
@@ -103,7 +104,9 @@ class Turns:
                 rounds.rewind(ctx, model, [s.model for s in before.values()], lambda m: self._scheduled(before[m.name]))
             hook = find_kind(step.options["kind"]).on_survey if "kind" in step.options else None
             if hook is not None:
-                hook(StepContext(self.survey, self.survey.declarations.packages[package], step, "micro"), model)
+                hook(
+                    StepContext(self.survey, self.survey.declarations.packages[package], step, "micro"), model, observed
+                )
             yield
 
     def _whose(self, model: ChoiceModel) -> None:

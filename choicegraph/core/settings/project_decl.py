@@ -285,7 +285,7 @@ class ProjectDecl:
         return [*self.changed_rows, *(self.scenario.rows if self.scenario is not None else [])]
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
-        decl = Declarations(constants=self.constants)
+        decl = Declarations(constants=self.constants, method=self.method)
         for name in packages or self.packages:
             decl.add(self.load_package(name))
         if set(decl.packages) == set(self.packages):

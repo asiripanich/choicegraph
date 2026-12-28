@@ -424,10 +424,14 @@ def _lacking(found: Survey) -> list[Problem]:
 
 def _follows(ours: Project, maker: Any, need: Need, survey: ProjectDecl) -> bool:
     """Whether a column that the survey lacks follows from those that say which alternative a row is
-    (turns.fill_kept)."""
+    (turns.fill_kept), or is one that the kind of the step works out for its own model (Kind.fills)."""
     steps = ours.declarations.packages[maker.package].steps
     step = next(s for i, s in enumerate(steps) if node_id(maker.package, i) == maker.step)
     model = ours._compiled(step)[0] if isinstance(step, ModelStep) else None
+    if need.readers == 1 and need.first == step.label and "kind" in step.options:
+        fills = find_kind(step.options["kind"]).touches("fills", model, step.own_options(ours.declarations))
+        if need.name in fills:
+            return True
     if not in_turn(model) or model.choosers != need.entity or need.entity not in survey.inputs:
         return False
     told, have = telling(ours, model), surveys.columns(survey, need.entity)
@@ -924,7 +928,7 @@ def _write(
     seen = _seen(project, m) if m.several else None
     observed = _observed(project, m, seen)  # before `at` empties the hours it chooses
     held = _held(project, model) if in_turn(model) else None
-    with turns.at(m.package, m.step, model):
+    with turns.at(m.package, m.step, model, m.observed):
         if m.members is not None:
             say(f"{mark('strong', m.model)}: writing the bundle")
             step = StepContext(project, project.declarations.packages[m.package], m.step, "micro")
