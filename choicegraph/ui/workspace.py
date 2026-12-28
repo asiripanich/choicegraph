@@ -172,12 +172,14 @@ class Workspace:
         self.session = Session()  # what the app has written, to show as lines and to undo
         from .against import Against
         from .estimating import Estimating
+        from .getting import Getting
         from .runner import Runner
 
         self.runner = Runner(self.root)  # the run the app started, if any
         self.beside: list[Child] = []  # what the app starts that is no run, one of them at a time
         self.estimating = Estimating(self.root, self.runner, self.beside)
         self.against = Against(self.root, self.runner, self.beside)  # the comparison with an ActivitySim run
+        self.getting = Getting(self.root, self.runner, self.beside)  # a command of fetch: that brings files
 
     # ------------------------------------------------------------------ reading
     def signature(self) -> str:
@@ -204,11 +206,13 @@ class Workspace:
                     return True
         return False
 
-    @staticmethod
-    def _lacks(loaded: _Loaded | None) -> "list[ToGet]":
-        """What a run needs and does not find now, whenever the project was read."""
+    def _lacks(self, loaded: _Loaded | None) -> "list[ToGet]":
+        """What a run needs and does not find now, whenever the project was read. While the app brings some of it, what it lacked
+        before: a file that is there by then may not be whole yet."""
         from ..core.lint.ready import to_get
 
+        if self.getting.running():
+            return self.getting.lacks
         return [] if loaded is None else to_get(loaded.graph, loaded.declarations, loaded.decl, loaded.decl.options)
 
     def _watched(self) -> Iterator[Path]:
@@ -392,6 +396,8 @@ class Workspace:
 
     # ------------------------------------------------------------------ answers
     def project(self) -> dict:
+        from . import getting
+
         s = self.state()
         out: dict = {
             "root": str(self.root),
@@ -408,12 +414,13 @@ class Workspace:
                 flows=list(decl.flows),
                 order=graph.order_text,
                 problems=[{"text": f.text, "steps": f.steps} for f in self._faults(s.loaded)],
-                to_get=[{"text": t.text, "how": t.how, "command": t.command} for t in s.lacks],
+                to_get=[getting.said(self, t) for t in s.lacks],
             )
         return out
 
     def steps(self) -> dict:
         """The run order: every step in the order it runs, with its stage and loop."""
+
         from . import loops
         from .left_out import left_out
 

@@ -26,7 +26,7 @@ from ..core.world.catalog import held_skims, inputs_folder, parse_catalog, skims
 from ..core.world.inputs import InputDecl, needs_by_table, table_file
 from ..core.world.model_files import model_files
 from ..errors import DataError, SpecError
-from . import matching
+from . import getting, matching
 from .edits import EditError, still_shown
 from .files import plain, read
 from .matching import as_entry
@@ -57,8 +57,8 @@ def page(ws: "Workspace", loaded: "_Loaded") -> dict:
         "says": "Which file fills which table, and which of its columns is which.",
         "file": FILE,
         "folder": ws._shown(inputs_folder(loaded.decl.root, loaded.decl.options)),
-        "lacks": [_to_get(t) for t in ws._lacks(loaded)],
-        "for_maps": _for_the_map(loaded),
+        "lacks": [getting.said(ws, t) for t in ws._lacks(loaded)],
+        "for_maps": _for_the_map(ws, loaded),
         "files": [f for f in there if f.endswith(TABLES)],
         "tables": list(_tables(ws, loaded, project)),
         "more": _others(loaded),
@@ -83,10 +83,6 @@ def _fetches(project: "_File") -> list[dict]:
             project.row(*at, "files", name="Its files", key="", control={"kind": "names"}, says="", first=False),
         ]
     return rows
-
-
-def _to_get(t: ready.ToGet) -> dict:
-    return {"text": t.text, "how": t.how, "command": t.command}
 
 
 def _files_in(folder: Path) -> list[str]:
@@ -475,11 +471,13 @@ def _number(said: object) -> float | int:
 
 
 # ---------------------------------------------------------------------- the maps, and code
-def _for_the_map(loaded: "_Loaded") -> list[dict]:
+def _for_the_map(ws: "Workspace", loaded: "_Loaded") -> list[dict]:
     """The files of the maps that are not there and that a command brings."""
     given, (zones, nodes) = loaded.decl.zone_map, ready.map_says(loaded.decl, loaded.decl.options)
     files = [(t, given.file) for t in zones] + [(t, given.nodes) for t in nodes] if given is not None else []
-    return [{**_to_get(t), "text": f"missing: {_shown(loaded, file)}"} for t, file in files if file and t.command]
+    return [
+        {**getting.said(ws, t), "text": f"missing: {_shown(loaded, file)}"} for t, file in files if file and t.command
+    ]
 
 
 def _shown(loaded: "_Loaded", file: Path) -> str:
