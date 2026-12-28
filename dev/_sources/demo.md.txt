@@ -62,3 +62,9 @@ answers as files. The pages are the app's own, so the demo changes with the app.
 six minutes. A test holds the demo's answers to those of the running app.
 
 </details>
+
+```{toctree}
+:hidden:
+
+in-your-browser
+```
