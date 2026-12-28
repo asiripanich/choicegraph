@@ -240,6 +240,8 @@ The other models and summaries follow, and every alternative is in `runs/<scenar
 any of the runs skipped are left out of all of them. A run that can't stand beside the base is named with the reason, and the
 command then ends with 1.
 
+For one scenario, `--parts` says [which of its changes did what](https://cg.amarin.dev/stable/what-did-what.html).
+
 `--segment low_income` compares the runs for a [part of the population](segments.md). The
 [Results screen](ui-results.md#compare) of the browser app draws the same numbers.
 
@@ -302,7 +304,7 @@ shadow prices: start from those of runs/base; --cold starts afresh
 
 **A [loop](loops.md)** between demand and supply starts from the base's final road times, which saves passes when the scenario leaves
 the roads much as they were. On `examples/mtc_small` (5,000 households) the base takes 3 passes and a scenario that changes nothing 2.
-`dearer_driving` takes 4 with or without this start, as the example has only about 350 car trips and a handful of them can add a pass.
+`dearer_driving` takes 4 with or without this start, as a handful of its about 350 car trips can add a pass.
 The two `dearer_driving` runs ended 1.3% apart in vehicle hours.
 
 - Only the loop starts there. The steps before it read the skims that the base's read.
@@ -314,7 +316,7 @@ because the scenario moves jobs or school places, starts afresh. So does every z
 the scenario leaves alone fits in its first round and makes the base's choices.
 
 Without a base to start from, the run says why and starts cold, as the base did. `--cold` does so anyway. `--base RUN` names another
-base run, by its name or its folder:
+base run, by name or folder:
 
 ```console
 $ choicegraph run . --name base_2000 --option households=2000
