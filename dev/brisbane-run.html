@@ -485,16 +485,15 @@ many jobs each suburb has is known only for the City of Brisbane. The census's c
 <section id="run-it">
 <h2>Run it<a class="headerlink" href="#run-it" title="Link to this heading">¶</a></h2>
 <p>After the <a class="reference internal" href="brisbane-reproduce.html"><span class="std std-doc">build</span></a>, from the repository's folder:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/brisbane/project <span class="na">--name</span> try <span class="na">--sample</span> <span class="m">100000</span>   <span class="c"># 35 seconds</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/brisbane/project <span class="na">--name</span> try <span class="na">--sample</span> <span class="m">100000</span>   <span class="c"># 30 seconds</span>
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/brisbane/project <span class="na">--name</span> base                    <span class="c"># everyone</span>
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="na">--extra</span> <span class="k">aequilibrae</span> python examples/brisbane/check.py examples/brisbane/project/runs/base
 </pre></div>
 </div>
-<p><strong>Everyone took 7 minutes and 4.4 GB of memory</strong> on a machine with 4 cores: 3,780,582 people, 3.79 million tours and 8.83 million
+<p><strong>Everyone took 3 minutes and 3.4 GB of memory</strong> on a machine with 4 cores: 3,780,582 people, 3.79 million tours and 8.83 million
 trips. The last command compares the run with what no model was fitted on, and writes every number to <code class="docutils literal notranslate"><span class="pre">check.csv</span></code> in the run's folder.</p>
-<p><strong>In blocks it is faster and smaller, and the same.</strong> With <code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">4</span> <span class="pre">--workers</span> <span class="pre">2</span></code>, everyone took 5.4 minutes and 2.6 GB on that machine (the
-calibrated models, against 8.5 minutes and 4.1 GB in one piece). We compared all of them: every person, tour and trip came out the
-same. On a machine with less memory a run <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">splits itself</span></a>.</p>
+<p><strong>A run <a class="reference internal" href="workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">uses every core</span></a>.</strong> It put the 1.47 million households in 8 blocks, 4 at once. In one piece they take 6.6
+minutes and 4.4 GB. We compared the two: every person, tour and trip came out the same.</p>
 </section>
 <section id="is-it-any-good">
 <h2>Is it any good?<a class="headerlink" href="#is-it-any-good" title="Link to this heading">¶</a></h2>

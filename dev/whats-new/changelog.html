@@ -401,6 +401,17 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>A run uses every core with nothing set.</strong> It counts the households, the cores and the free memory, and picks one number of blocks for the whole run: as many at once as
+the cores (up to 8) and the memory allow. 500,000 households of the MTC starter take 139 s on 4 cores, where one piece takes 294 s, and 4.3 GB of memory, where one piece takes 2.9 GB. The choices
+are the same. The first lines of the run say what it picked and why (<a class="reference internal" href="../workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">What a run picks</span></a>).</p>
+<ul>
+<li><p>It is in one piece when blocks would save little time (under about 34,000 households on 4 cores), and when they could change a result: a mean or a rank that the project's own Python works out
+from every row, rows of an input that link two households, or <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{checkpoints:</span> <span class="pre">...}</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--workers</span></code>, <code class="docutils literal notranslate"><span class="pre">--blocks</span></code>, <code class="docutils literal notranslate"><span class="pre">--memory</span></code> and <code class="docutils literal notranslate"><span class="pre">--cores</span></code> still overrule it. <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">1</span></code> runs one block at a time.</p></li>
+</ul>
+</li>
+<li><p><strong>The memory that a run in blocks is expected to take is higher on macOS</strong>, where a process keeps large blocks of memory that it has freed. The whole MTC region took 23% more
+than was expected there.</p></li>
 <li><p><strong>The Run tab of the browser app is the graph of the model, and each step on it has its time</strong>, while a run goes and after it. A step that runs is yellow, one in a
 run in blocks says how many of them have done it (<code class="docutils literal notranslate"><span class="pre">2/4</span></code>), and a failed one is red, with the reason beside it. Each pass of a loop has a button with its time and how much of the
 demand it moved. Several runs at once have a button each, and any saved run can be picked, also from the Results tab. The Graph tab is part of it
