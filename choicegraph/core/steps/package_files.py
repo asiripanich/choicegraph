@@ -39,7 +39,7 @@ and the file and line of whatever is wrong.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -50,11 +50,11 @@ from ...yaml_lines import at_file, key_lines, placed, shown
 from ..packages import step_changes
 from ..packages.decl import MeasureDecl, PackageDecl, StepDecl, blocks, chunk_mb
 from ..packages.entity_files import read_entities
-from ..packages.extensions import ask, extension_model, find_step, installed, offers
+from ..packages.extensions import ask, extension_model, find_step, installed, offers, package_roots
 from ..packages.runplan import STAGE_ID, check_labels
 from ..tables import matrices
 from ..tables.matrices import OD_MATRICES
-from ..tables.summaries import merge_files as merge_summaries, parse_summaries
+from ..tables.summaries import Summary, merge_files as merge_summaries, parse_summaries
 from ..tables.targets import parse_targets
 from .steps import MatricesStep, ModelStep, PythonStep, ShippedStep
 
@@ -110,13 +110,12 @@ def _load_package(
     stray = pkg.find("summaries.yaml")
     if stray is not None:  # it would be read by nothing
         raise SpecError(f"{stray}: summaries.yaml belongs in the package's models/: move it to models/summaries.yaml")
-    files = [r / "models" / "summaries.yaml" for r in roots if (r / "models" / "summaries.yaml").exists()]
-    origins: dict = {}
-    if files:  # every folder's file, merged by name: a project adds a summary or a target to the extension's
+    if files := summary_files(roots):
         with at_file(*files):
-            merged = merge_summaries([(f, read_yaml(f, kind="summaries") or {}) for f in files], origins)
-            pkg.summaries = parse_summaries(merged, f"{name}/models/summaries.yaml")
+            pkg.summaries, merged, origins = read_summaries(files, name)
             pkg.targets = parse_targets(merged["targets"], pkg.summaries, pkg.find, f"{name}/models/summaries.yaml")
+    else:
+        origins = {}
 
     def mine(path: Path) -> bool:
         return own_folder is None or path.resolve().is_relative_to(own_folder.resolve())
@@ -129,6 +128,35 @@ def _load_package(
     pkg.reads = _as_list(raw.get("reads"))
     pkg.description = raw.get("description", "")
     return pkg
+
+
+def own_summaries(folders: Sequence[Path], packages: Iterable[str]) -> dict[tuple[str, str], Summary]:
+    """(package, name) -> the summaries that a project's own files say, not those of the projects it extends. folders: the project,
+    then those. A file that does not read has none: `lint` says what is wrong with it."""
+    out: dict[tuple[str, str], Summary] = {}
+    for package in packages:
+        own = Path(folders[0]) / "packages" / package / "models" / "summaries.yaml"
+        if own.is_file():
+            try:
+                files = summary_files(package_roots(folders, package))
+                found, _, origins = read_summaries(files, package)
+            except (SpecError, OSError):
+                continue
+            out |= {(package, n): s for n, s in found.items() if origins["summaries", n][-1] == own}
+    return out
+
+
+def summary_files(roots: Sequence[Path]) -> list[Path]:
+    """The models/summaries.yaml of every folder of a package that has one, nearest first."""
+    return [f for r in roots if (f := r / "models" / "summaries.yaml").exists()]
+
+
+def read_summaries(files: Sequence[Path], package: str) -> tuple[dict[str, Summary], dict, dict]:
+    """The summaries of a package by name, its files merged (a project adds a summary or a target to the extension's), what the
+    files hold together, and (key, name) -> the files that have the entry, the one that counts last."""
+    origins: dict = {}
+    merged = merge_summaries([(f, read_yaml(f, kind="summaries") or {}) for f in files], origins)
+    return parse_summaries(merged, f"{package}/models/summaries.yaml"), merged, origins
 
 
 def _steps(

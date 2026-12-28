@@ -101,6 +101,13 @@ can change between releases, and no compatibility shims are kept.
   The numbers that stay are listed too, those that an import from ActivitySim holds (`constrain` T) among them, and **Fit it** lets one go
   ([Estimate in the app](docs/ui-estimate.md)).
 - **`choicegraph estimate` writes `shares.csv`**, the share of each option in the survey, in the model as it was and in the model as fitted ([its files](docs/estimation.md)).
+- **A summary is made in the browser app.** **+ New summary** on the Results tab asks which rows to count and what to show of them, shows the table while you choose, and writes a
+  line of `models/summaries.yaml`. **Change** on a summary's table changes it or takes it away
+  ([Your own summaries and groups](docs/ui-summaries.md)).
+- **Runs that are already made have a new or a changed summary at once**, in the browser app and in `choicegraph compare`: it is counted from the tables that the run kept,
+  and nothing runs again.
+- **A saved segment can be changed, renamed and taken out in the browser app**, and the comments of `segments.yaml` stay.
+- A summary's `description:` is shown on its table on the Results tab.
 - **The browser app shows any ActivitySim region as it shows the Bay Area**, as the next five lines say. No model chooses otherwise.
 - **A project says how each mode is drawn**: `looks:` in its `words.yaml` has `walk`, `bike`, `car`, `taxi` or `transit` for a mode
   ([What a project can tell the page](docs/ui-results.md#what-a-project-can-tell-the-page)). A mode without words goes by the nest that it is in, and the transit modes of

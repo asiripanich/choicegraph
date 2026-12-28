@@ -11,6 +11,7 @@
     GET calibrations    the calibrations the project can run, for the Run screen
     GET calibration?name=   what one would do: its targets, what it may move, the steps it runs again (calibrations.py)
     GET calibration/...     start, target, numbers, picked, setup: what the page that sets one up asks (calibration_setup.py)
+    GET summary/...          start, shown: a summary, from what it can count to what it says of a run (summary_edit.py)
     GET estimation/...      start, survey, numbers, picked, setup, plan, report, listed: an estimation, from setting it up to what it
                              found (estimation_setup.py), and going: the one that the app started (estimating.py)
     GET settings?page=  one page of the project's own settings: constants (pages.py)
@@ -40,6 +41,7 @@
                              file of the project: {file, op: set_key, path, value, was}, {file, op: set_text, text, was}
                              (settings.py); page: answers that page of settings again
     POST calibration    one edit of a calibration's files: {op, name, ...} (calibration_edit.py)
+    POST summary        one edit of the project's summaries: {op, name, summary} (summary_edit.py)
     POST estimation     one edit of an estimation's files: {op, name, ...} (estimation_edit.py)
     POST estimate       start `choicegraph estimate` ({name}); {stop: true} stops it
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
@@ -72,6 +74,7 @@ from . import (
     network,
     pages,
     scenario_sheet,
+    summary_edit,
 )
 from .workspace import Workspace
 
@@ -158,6 +161,8 @@ class Answers:
             return calibration_setup.ask(ws, self.dashboard.board, rest, query)
         if first == "estimation":
             return estimation_setup.ask(ws, rest, query)
+        if first == "summary":
+            return summary_edit.ask(ws, self.dashboard.board, rest, query)
         if first == "network":
             return network.ask(self.roads, route, query)
         return households.ask(self.households, route, query)
@@ -172,6 +177,8 @@ class Answers:
                 return calibration_edit.edit(ws, body)
             case "estimation":
                 return estimation_edit.edit(ws, body)
+            case "summary":
+                return summary_edit.edit(ws, body)
             case "estimate":
                 return ws.estimating.stop() if body.get("stop") else ws.estimating.start(str(body.get("name") or ""))
             case "undo":

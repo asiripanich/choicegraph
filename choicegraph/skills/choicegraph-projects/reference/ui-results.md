@@ -57,8 +57,8 @@ uses its own.
 
 A filter keeps the rows on its own level and what belongs to them on the levels after it. A filter on trips leaves the households whole.
 
-**Save as segment** gives the filters a [name](segments.md), which also works on the command line. It shows the lines that it adds to `segments.yaml`, and
-**Save segment** writes them. A study can show everyone, and the segments that were saved before its runs.
+**Save as segment** gives the filters a [name](segments.md) for the command line too, and [**Change**](ui-summaries.md#save-a-group) renames or deletes it.
+A study can show everyone, and the segments saved before its runs.
 
 ### The panels
 
@@ -71,6 +71,7 @@ A filter keeps the rows on its own level and what belongs to them on the levels 
 - **Faded** changes are of fewer than 500 rows.
 - **Values** draws the base and each run as bars, and **Table** gives the numbers.
 - **Open** shows one decision with all its options.
+- **+ New summary** at the left [adds a table of your own](ui-summaries.md).
 
 At the foot are the roads, transit and the matrices, and the summary tables with every column. They are for
 everyone: no filter reaches them. Only [several seeds](how-sure.md#when-to-run-several-seeds) give the first three a range. A run of other households or another seed than the
