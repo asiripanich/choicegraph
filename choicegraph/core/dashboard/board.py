@@ -3,7 +3,7 @@
 `Board.view` answers one question at a time, as plain values for JSON:
 
     base, columns         what is beside each other: the base's name, and each run beside it, in the order they were asked for;
-                          `range` of a column says what the ranges of its changes hold, None where they have none
+                          `range` of a column says what the ranges of its changes are worked out from, None where it has none
     refused, cannot       run -> why it is not there: it is of other people (ask for it `anyway`), or it can't be shown at all
     warned                run -> what to know of one that is there all the same
     filters, segment      the filters it is under, table -> expression, and the saved segment they are, if they are one
@@ -35,6 +35,7 @@ from functools import partial
 from pathlib import Path
 from typing import TypeVar
 
+import numpy as np
 import polars as pl
 
 from ...errors import DataError, SpecError
@@ -61,6 +62,7 @@ OPEN = 24  # runs that stay open for the next question
 KEPT = 96  # answers of single runs (their tables under some filters) kept for the next question
 RUN, SEEDS, STUDY = "run", "seeds", "study"  # the kinds
 ONE_RUN = "run its scenario on its own to see where it changes something"
+HOUSEHOLDS = "its households"  # what the ranges of a run are worked out from that has too few seeds to tell
 WRONG = (SpecError, DataError, OSError, pl.exceptions.PolarsError)  # what reading a run that is not whole raises
 
 T = TypeVar("T")
@@ -91,6 +93,9 @@ class _Seen:
     folder: Path
     tree: dict[str, Level]
     rows: Counts = field(default_factory=dict)  # {}: not known, of a run that keeps no tables
+    lots: Mapping[str, np.ndarray] = field(
+        default_factory=dict
+    )  # table -> how many of them each lot adds (core.panels.lots)
     no_skims: str = ""  # why panels that read skims are missing (Index.no_skims): asked again, they may be there
 
     @property
@@ -131,8 +136,7 @@ class Board:
     ask at once.
 
     folders: runs that are not in the project's runs folder, by the name they are asked for. models: whether what each model
-    chose is looked at. Without it the project's summaries are as the runs wrote them, and no run's rows are read unless
-    some are left out."""
+    chose is shown, beside the project's summaries."""
 
     def __init__(self, root: str | Path, folders: Mapping[str, Path] | None = None, models: bool = True) -> None:
         self.root = Path(root)
@@ -402,7 +406,8 @@ class Board:
             own = [count(a) for a, _ in pairs]
             found = None
             if b is not None:
-                found = where.change(list(zip(own, map(count, (r for _, r in pairs)))), asked.n, not b.anyway)
+                homes = [tuple(self._ask(one, lambda index: index.homes) for one in pair) for pair in pairs]
+                found = where.change(list(zip(own, map(count, (r for _, r in pairs)))), homes, asked.n)
             return {"run": run, "base": base, "why": "", **where.said(asked, whys, where.alone(own, asked.n), found)}
 
     def _of_table(self, run: str, table: str, question: Callable[[Index], T]) -> T:
@@ -571,15 +576,28 @@ class Board:
             return found
 
     def _look(self, run: Results, asked: Mapping[str, str], without: frozenset[int]) -> _Seen:
-        if self.models:
-            return self._look_at_all(run, asked, without)
-        if asked or without:
+        if self.models or asked or without:
             seen = self._look_at_all(run, asked, without)
         else:
-            shown, decl = _declared(run, of_models=False)
-            seen = _Seen(shown, decl, kept.from_summaries(run.folder), run.folder, levels(decl))
+            seen = self._look_at_written(run)
+        if self.models:
+            return seen
         summaries = {name: p for name, p in seen.panels.shown.items() if p.step is None}
         return replace(seen, panels=replace(seen.panels, shown=summaries))
+
+    def _look_at_written(self, run: Results) -> _Seen:
+        """The project's summaries as the run wrote them, with what its lots of households say of their ranges where its rows
+        can be counted."""
+        shown, decl = _declared(run, of_models=False)
+        written = kept.from_summaries(run.folder)
+        try:
+            seen = self._look_at_all(run, {}, frozenset())
+        except FolderGone:
+            raise
+        except Exception:  # Python code of the project may stop for any reason, and what the run wrote is there
+            return _Seen(shown, decl, written, run.folder, levels(decl))
+        its = {name: replace(t, lots=_lots_for(t.frame, seen.tables.get(name))) for name, t in written.items()}
+        return replace(seen, panels=shown, tables=its)
 
     def _look_at_all(self, run: Results, asked: Mapping[str, str], without: frozenset[int]) -> _Seen:
         if _stateless(run):
@@ -588,7 +606,8 @@ class Board:
         def seen(index: Index) -> _Seen:
             masks = index.masks(asked, without)
             tables, rows = index.tables(masks), index.rows(masks)
-            return _Seen(index.shown, index.decl, tables, run.folder, index.tree, rows, no_skims=index.no_skims)
+            lots = index.in_lots(masks)
+            return _Seen(index.shown, index.decl, tables, run.folder, index.tree, rows, lots, index.no_skims)
 
         return self._ask(run, seen)
 
@@ -645,10 +664,12 @@ class Board:
             if b.run.kind != STUDY:
                 seen = [(own[str(a.folder)], self._see(r, asked, without)) for a, r in b.pairs]
                 n = len(b.pairs)
-                columns.append({"name": name, **said, "n": n, "range": f"its {n} seeds" if n >= seeds.FEWEST else None})
+                known = all(s.lots for pair in seen for s in pair)
+                held = f"its {n} seeds" if n >= seeds.FEWEST else HOUSEHOLDS if known else None
+                columns.append({"name": name, **said, "n": n, "range": held})
                 tables, rows = [(a.tables, r.tables) for a, r in seen], [(a.rows, r.rows) for a, r in seen]
-                one = seen[0][1]
-                sides.append(_Side(name, name, one.panels, one.decl, tables, rows, note=one.note))
+                one, lots = seen[0][1], [(a.lots, r.lots) for a, r in seen]
+                sides.append(_Side(name, name, one.panels, one.decl, tables, rows, lots, note=one.note))
                 continue
             shown, decl = _declared(b.run.first)
             found = self._sides(b.run, asked)
@@ -659,7 +680,7 @@ class Board:
                 pair = [(before, side.tables)]
                 changed = side is not found[0]
                 sides.append(
-                    _Side(side.name, name, shown, decl, pair, [], side.ranges, changed, side.of_value, side.note)
+                    _Side(side.name, name, shown, decl, pair, [], [], side.ranges, changed, side.of_value, side.note)
                 )
         return columns, sides
 
@@ -676,6 +697,9 @@ class _Side:
         tuple[Mapping[str, Table], Mapping[str, Table]]
     ]  # what the change is from, and its own: name -> table
     rows: Sequence[tuple[Counts, Counts]]  # table -> its rows, as _Seen has them
+    lots: Sequence[
+        tuple[Mapping[str, np.ndarray], Mapping[str, np.ndarray]]
+    ]  # and what each lot of households adds to them
     ranges: Mapping[str, pl.DataFrame] = field(default_factory=dict)  # of a study, also of a model's nests
     of_change: bool = False
     of_value: Mapping[str, pl.DataFrame] = field(default_factory=dict)
@@ -842,6 +866,7 @@ def _levels(own: list[_Seen], sides: list[_Side], asked: Mapping[str, str]) -> l
     top, out = own[0], []
     for table, level in top.tree.items():
         each = {side.name: [(a[table][0], b[table][0]) for a, b in side.rows] for side in sides if side.counted(table)}
+        lots = {side.name: [(a[table], b[table]) for a, b in side.lots] for side in sides if side.name in each}
         kept = [seen.rows[table][0] for seen in own]
         out.append(
             {
@@ -851,7 +876,7 @@ def _levels(own: list[_Seen], sides: list[_Side], asked: Mapping[str, str]) -> l
                 "rows": round(sum(seen.rows[table][1] for seen in own) / len(own)),
                 "filter": asked.get(table),
                 "narrowed_by": [t for t in above(top.tree, table)[1:] if t in asked],
-                **one_row(kept, each),
+                **one_row(kept, each, lots),
             }
         )
     return out
@@ -872,6 +897,19 @@ def written(folder: Path, panel: Panel) -> pl.DataFrame | None:
     """The table for everyone of one of the project's summaries, as the run in `folder` wrote it. None for a model."""
     path = Layout(folder).summaries(panel.package) / f"{panel.summary.name}.csv"
     return pl.read_csv(path, infer_schema_length=None) if panel.step is None and path.is_file() else None
+
+
+def _lots_for(frame: pl.DataFrame, counted: Table | None) -> np.ndarray | None:
+    """What the lots add to the rows of a table as the run wrote it, when it holds the numbers that are counted now."""
+    if counted is None or counted.lots is None or counted.frame.shape != frame.shape:
+        return None
+    for column, at in counted.frame.schema.items():
+        if at.is_float():
+            wrote = frame[column].cast(pl.Float64, strict=False) if column in frame.columns else pl.Series([None])
+            ours, theirs = (x.cast(pl.Float64).fill_null(np.nan).to_numpy() for x in (counted.frame[column], wrote))
+            if not np.allclose(ours, theirs, rtol=1e-6, equal_nan=True):
+                return None
+    return counted.lots
 
 
 def _keep(held: "OrderedDict[tuple, T]", key: tuple, most: int, make: Callable[[], T]) -> T:

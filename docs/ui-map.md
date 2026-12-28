@@ -46,8 +46,8 @@ In the example above:
 
 | Shown by | Areas with a change | Clear ones |
 |---|---|---|
-| zone | 1,421 | 9 |
-| suburb | 316 | 206 |
+| zone | 1,421 | 6 |
+| suburb | 316 | 187 |
 | council | 8 | 8 |
 
 So a map of more than 100 zones starts with larger areas, when the zones have a column that puts them together. A line under the map says when most changes could be
@@ -60,7 +60,7 @@ Any column of the zones that is a name, a code or a whole number can do this, su
 
 Two runs with the same households and seed draw the same random numbers, so most households do in both what they did before. A change is what the few others add up to.
 
-- **One run beside one:** the range comes from the households that changed, and from how much each of them changed. Six households that all
+- **One run beside one:** the range comes from how differently the households changed, as [everywhere else](how-sure.md#chance-shown-by-itself). Six households that all
   change the same way are not enough for a clear change, and seven are.
 - **Three [seeds](scenarios.md#is-the-change-real-or-chance) or more on each side:** the range comes from the seeds, as in [the panels](ui-results.md#the-panels).
 

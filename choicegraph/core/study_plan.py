@@ -36,7 +36,7 @@ from .settings.drawn import Changes, Draws
 from .settings.project_decl import ProjectDecl
 from .settings.ranges import uniforms
 from .settings.segments import Segment
-from .settings.studies import BASE, Study
+from .settings.studies import BASE, ESTIMATED, Study
 from .steps.steps import ModelStep
 from .tables import constants
 from .world.catalog import SKIMS_OPTION, SkimCatalog, build_catalog, held_skims, store_folders
@@ -100,7 +100,8 @@ class Plan:
             changes[scenario] = Changes.of(study, of, names)
         u = uniforms(study.runs, len(study.inputs), decl.seed)
         columns = [r.drawn(u[:, j]) for j, r in enumerate(study.inputs.values())]
-        draws = [dict(zip(study.inputs, row)) for row in zip(*columns)]
+        estimated = [{ESTIMATED: k} if study.estimations else {} for k in range(1, study.runs + 1)]
+        draws = [{**{i: c[k] for i, c in zip(study.inputs, columns)}, **of} for k, of in enumerate(estimated)]
         files = [decl.load_package(package).find(file) for package, file in set(changes[BASE].places.values())]
         tables = {f: sha256_of(f) for f in files if f is not None}
         return cls(
@@ -126,6 +127,12 @@ class Plan:
         return out
 
     @property
+    def varies(self) -> dict[str, str]:
+        """How all that varies does, in words."""
+        together = {ESTIMATED: "drawn together, by the errors of their fit"} if self.study.estimations else {}
+        return {i: r.said for i, r in self.study.inputs.items()} | together
+
+    @property
     def settings(self) -> dict:
         """What study.json says of the study: with the runs' digests, all that decides its results but the project."""
         base = self.changes[BASE]
@@ -134,7 +141,7 @@ class Plan:
             "description": self.study.description,
             "wanted": [run.name for run in self.runs],
             "scenarios": list(self.study.scenarios),
-            "vary": {i: f"{base.said(i)}, {r.said}" for i, r in self.study.inputs.items()},
+            "vary": {i: f"{base.said(i)}, {how}" for i, how in self.varies.items()},
             "keep": self.study.keep,
             "seed": self.decl.seed,
             "flow": self.decl.flow,
@@ -179,12 +186,12 @@ class Plan:
         """The study in words."""
         study, base = self.study, self.changes[BASE]
         rows = [("varies", "in the project", "drawn")]
-        rows += [(name, base.said(name), range_.said) for name, range_ in study.inputs.items()]
+        rows += [(name, base.said(name), how) for name, how in self.varies.items()]
         width = [max(len(row[i]) for row in rows) for i in range(2)]
         with_ = f", for the project and for {', '.join(study.scenarios)}" if study.scenarios else ""
         draws = f"{study.runs} draw{'s' if study.runs > 1 else ''}"
         notes = [n for of in self.changes.values() for n in of.notes(self.draws)]
-        need = runs_needed({i: np.asarray([draw[i] for draw in self.draws]) for i in study.inputs})
+        need = runs_needed({i: np.asarray([draw[i] for draw in self.draws]) for i in study.movers})
         if study.runs < need:
             notes.append(f"it takes {need} draws or more to say which input moves a result most")
         return [

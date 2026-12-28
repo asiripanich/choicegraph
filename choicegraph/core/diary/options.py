@@ -17,8 +17,7 @@ import polars as pl
 
 from ...data import key_text, key_texts
 from ...errors import ChoicegraphError
-from ..dashboard.about import HOURS
-from ..panels.meaning import Meanings
+from ..panels.meaning import HOURS, Meanings
 from ..steps.steps import ModelStep
 from .opened import OpenRun
 
@@ -87,6 +86,23 @@ class Options:
                 continue
             if name != label:
                 out[name] = label
+        return out
+
+    @cached_property
+    def nests(self) -> dict[str, list[str]]:
+        """An alternative of a nested logit -> the nests it is in, the nearest first."""
+        out: dict[str, list[str]] = {}
+        for step in self._every:
+            try:
+                nests = getattr(step.load(), "nests", ())
+            except ChoicegraphError:
+                continue
+            above = {member: nest.name for nest in nests for member in nest.members}
+            for name in above:
+                if name not in out:
+                    at, out[name] = name, []
+                    while (at := above.get(at, "")) and at not in out[name]:
+                        out[name].append(at)
         return out
 
     # ------------------------------------------------------------------ how a model's options are read

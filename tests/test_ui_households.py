@@ -8,6 +8,7 @@ import urllib.request
 from collections import Counter
 from collections.abc import Mapping
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import urlencode
 
 import polars as pl
@@ -15,9 +16,9 @@ import pytest
 
 import choicegraph
 import day_project
-from choicegraph.ui.day import asks, clock, look_of, number
+from choicegraph.ui.day import DayInWords, asks, clock, look, look_of, number
 from choicegraph.ui.server import App
-from choicegraph.ui.words import words_for
+from choicegraph.ui.words import Words, words_for
 from choicegraph.ui.workspace import Workspace
 from day_project import AT_HOME, FAMILY, MADE_UP, NO_HOUR, NO_ZONE, ONE_HOUR, TWO_TOURS
 
@@ -312,7 +313,7 @@ def test_a_route_that_is_not_there(app):
 
 # --------------------------------------------------------------------------- words
 def test_how_a_mode_is_drawn():
-    for says, look in (
+    for says, drawn in (
         *(
             ("On foot", "walk"),
             ("Walk to bus", "transit"),
@@ -322,7 +323,39 @@ def test_how_a_mode_is_drawn():
         *(("Drive alone", "car"), ("Share, 3+", "car"), ("Taxi or ride-hail", "taxi"), ("Shared ride-hail", "taxi")),
         *(("E-bike", "bike"), ("E-scooter", "bike"), ("School bus", "transit"), ("Teleport", ""), ("Scarf", "")),
     ):
-        assert look_of(says) == look, says
+        assert look_of(says) == drawn, says
+
+
+def test_a_mode_is_drawn_as_the_project_says_or_as_the_nest_it_is_in():
+    options = SimpleNamespace(nests={"WALK_NEWLINE": ["WALKACCESS", "TRANSIT"], "WALK": ["NONMOTORIZED"]})
+
+    def drawn(mode: str, **said: dict) -> str:
+        words = Words(**said)
+        return look(words, options, mode, words.name(mode))
+
+    pier = {"WALK_NEWLINE": "Walk to the pier"}
+    assert drawn("WALK_NEWLINE") == "transit"  # the name alone says that one walks
+    assert drawn("WALK_NEWLINE", names=pier) == "walk"  # the project's words come first, and before them its `looks:`
+    assert drawn("WALK_NEWLINE", names=pier, looks={"WALK_NEWLINE": "transit"}) == "transit"
+    assert drawn("WALK", looks={"WALK": "zeppelin"}) == "walk"  # there is no such icon
+    assert drawn("DRONE") == ""
+
+
+def test_transit_that_one_walks_to_is_drawn_as_transit():
+    words = words_for([Path(choicegraph.__file__).parent / "extensions" / "activitysim"])
+    lines = "LOC PRM MIX COM ALLTRN PRMTRN AB BM MR CR".split()  # of MTC, SANDAG, ARC and MWCOG
+    walks = [f"WALK_{line}" for line in lines]
+    looks = {mode: look_of(words.name(mode)) for mode in (*walks, "SCHOOLBUS", "SCHOOL_BUS", "SCH_BUS", "WALK", "BIKE")}
+    assert (looks.pop("WALK"), looks.pop("BIKE")) == ("walk", "bike") and {*looks.values()} == {"transit"}, looks
+
+
+def test_people_are_named_by_the_codes_of_activitysim_where_the_project_has_none():
+    its = DayInWords.__new__(DayInWords)
+    its.words = words_for([Path(choicegraph.__file__).parent / "extensions" / "activitysim"])
+    its.r = SimpleNamespace(run=SimpleNamespace(decl=SimpleNamespace(entities={})))
+    man, girl = {"age": 36, "SEX": 1, "ptype": 1}, {"age": 9, "sex": 2, "ptype": 7}
+    assert [its._name("persons", row, 1) for row in (man, girl)] == ["Man, 36", "Girl, 9"]
+    assert its._about("persons", man) == "Full-time worker" and its._about("persons", {"age": 9}) == ""
 
 
 def test_hours_and_numbers_as_the_page_writes_them():

@@ -5,6 +5,12 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The Run tab of the browser app is the graph of the model, and each step on it has its time**, while a run goes and after it. A step that runs is yellow, one in a
+  run in blocks says how many of them have done it (`2/4`), and a failed one is red, with the reason beside it. Each pass of a loop has a button with its time and how much of the
+  demand it moved. Several runs at once have a button each, and any saved run can be picked, also from the Results tab. The Graph tab is part of it
+  ([Run in the app](docs/ui-run.md)).
+- **`progress.jsonl` has a line for each pass of a loop that ended**: its seconds, how much demand moved, and whether that settled the loop. The lines of a run in blocks say
+  how many blocks there are.
 - **One Results tab in the browser app for one run and for several.** Tick one saved run to see its results, or more to put them side by side; the name of a run shows that run
   only. How long each step took, its memory and its engine stand side by side too, a run of several seeds shows the average of its seeds, and a study stands beside its own run of
   the project ([Results and households](docs/ui-results.md)). The Compare tab is gone, and its addresses `#compare` with it: use `#results?base=NAME&runs=NAME,NAME`.
@@ -13,6 +19,34 @@ can change between releases, and no compatibility shims are kept.
   start or end of a tour or trip. A change that could be chance is pale: the seeds say so, or with one run beside one the households that changed. It follows
   the filters and segments, needs shapes or coordinates of the zones, has the **Streets** button of the Households map, and shows a run's own numbers when nothing stands beside it
   ([Where it changes, on a map](docs/ui-map.md)).
+- **Every trip in a person's day shows its mode.** On the Households tab, **How** has a line for each mode that the person uses, with its icon at the left and its name on the
+  line, so that a trip of a few minutes is as clear as a long one. The hours of one person's day are wider, by a tenth on a laptop and by a quarter on a phone, as they
+  no longer share their width with names ([One person](docs/ui-results.md#one-person)).
+- **A taxi has an icon of its own** in the browser app: it had the one of a car.
+- **The browser app shows any ActivitySim region as it shows the Bay Area**, as the next five lines say. No model chooses otherwise.
+- **A project says how each mode is drawn**: `looks:` in its `words.yaml` has `walk`, `bike`, `car`, `taxi` or `transit` for a mode
+  ([What a project can tell the page](docs/ui-results.md#what-a-project-can-tell-the-page)). A mode without words goes by the nest that it is in, and the transit modes of
+  ARC and MWCOG have their names, so that a walk to a train is no longer drawn as a walk.
+- **A project imported from ActivitySim shows a household's day**: the import gives its trips the hour at which they leave, how long they take and whether they take a car of the
+  household (`clock`, `minutes`, `uses_car`), and its report says what they assume. Import a project again to have them.
+- **People have their names** (*Woman, 43*, *Full-time worker*) where the project has ActivitySim's codes and does not say what they mean.
+- **The Results tab shows half hours as times**, *7:30 am* where it had the number 10, in a project whose trips have a `clock`. The hours in which ARC's trips leave no longer have
+  the labels of how long a stop lasts.
+- **The SANDAG starter has the summaries of the MTC starter**, among them the distance driven per person, and its trips have their length. Its final tables
+  hold every column of the project, so they have new ones: 13 of trips, and one each of tours and persons.
+
+### A range on every forecast
+
+- **`choicegraph compare` gives every change its range from one run of each side.** Other random numbers, and other households like these, would leave the change in it
+  95 times in 100. `?` marks a change that may be chance, and `*` a number that the households alone can't tell, such as traffic: run both sides with `--seeds 4` for its
+  range. The range is in the Results tab of the browser app and in the CSVs too, as `<value>_low` and `<value>_high`, and `compare.json` says under `ranges` what it is worked out from. On 5,000 households
+  93 to 95 of 100 changes lay in it, also with a road loop and with shadow prices ([How sure is a forecast?](docs/how-sure.md)).
+- **`choicegraph estimate` writes `covariance.csv`**: how far each coefficient may be from its estimate, and which of them go together. `--accept` keeps it in the project, in
+  `estimations/NAME/`.
+- **A study can draw the coefficients that an estimation fitted**, all together and by the errors of the fit: `vary: {estimations: [modes, destinations]}`
+  ([more](docs/studies.md#coefficients-that-you-estimated)). Its results have them as one input, *estimated coefficients*.
+- **Brisbane has a study ready to run**, `how_sure`: how sure is what faster transit changes, with the errors of every model that it fitted and travel times up to 10% off, which is our guess
+  ([its forecast with its range](docs/how-sure.md#brisbane-a-forecast-with-its-range)).
 
 ## 0.4.0 (2026-12-28)
 

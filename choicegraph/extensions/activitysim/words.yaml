@@ -154,6 +154,9 @@ names:
   SHARED2: Shared car, 2
   SHARED3: Shared car, 3+
   SCH_BUS: School bus
+  SCHOOLBUS: School bus
+  SCHOOL_BUS: School bus
+  SCHOOL: School bus                 # a nest of its own
   EBIKE: E-bike
   ESCOOTER: E-scooter
   MICROMOBILITY: E-bike, e-scooter
@@ -168,6 +171,24 @@ names:
   KNR_LOC: Dropped off at bus
   KNR_PRM: Dropped off at premium
   KNR_MIX: Dropped off at bus and premium
+  WALK_ALLTRN: Walk to any transit
+  WALK_PRMTRN: Walk to premium transit
+  PNR_ALLTRN: Park and ride, any transit
+  PNR_PRMTRN: Park and ride, premium transit
+  KNR_ALLTRN: Dropped off, any transit
+  KNR_PRMTRN: Dropped off, premium transit
+  WALK_AB: Walk to bus
+  WALK_BM: Walk to bus and metro
+  WALK_MR: Walk to metro
+  WALK_CR: Walk to commuter rail
+  PNR_AB: Park and ride to bus
+  PNR_BM: Park and ride to bus and metro
+  PNR_MR: Park and ride to metro
+  PNR_CR: Park and ride to commuter rail
+  KNR_AB: Dropped off at bus
+  KNR_BM: Dropped off at bus and metro
+  KNR_MR: Dropped off at metro
+  KNR_CR: Dropped off at commuter rail
   TNC_LOC: Ride-hail to bus
   TNC_PRM: Ride-hail to premium
   TNC_MIX: Ride-hail to bus and premium
@@ -228,6 +249,12 @@ codes:
     6: Driving-age pupil
     7: Younger pupil
     8: Preschooler
+  sex:
+    1: Man
+    2: Woman
+  SEX:
+    1: Man
+    2: Woman
   income_segment:
     1: Low income
     2: Medium income
@@ -267,6 +294,7 @@ codes:
     Transit: Transit
     Non-Motorized: Walk or bike
     Ride Hail: Taxi, ride-hail
+    School Bus: School bus
   party:
     indiv: Alone
     joint: Together
@@ -291,6 +319,24 @@ short:
   TNC_LOC: Bus
   TNC_PRM: Premium
   TNC_MIX: Bus and premium
+  WALK_ALLTRN: Any
+  WALK_PRMTRN: Premium
+  PNR_ALLTRN: Any
+  PNR_PRMTRN: Premium
+  KNR_ALLTRN: Any
+  KNR_PRMTRN: Premium
+  WALK_AB: Bus
+  WALK_BM: Bus and metro
+  WALK_MR: Metro
+  WALK_CR: Commuter rail
+  PNR_AB: Bus
+  PNR_BM: Bus and metro
+  PNR_MR: Metro
+  PNR_CR: Commuter rail
+  KNR_AB: Bus
+  KNR_BM: Bus and metro
+  KNR_MR: Metro
+  KNR_CR: Commuter rail
   WALK_LRF: Light rail
   WALK_EXP: Express
   WALK_HVY: Heavy rail

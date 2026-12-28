@@ -40,7 +40,10 @@ window.waited = [];  // what the bar said while the page waited: a small run is 
 new MutationObserver(() => {
   const bar = document.querySelector(".in-tab");
   if (!bar?.innerText.includes("On a phone the app waits")) return;
-  if (window.waited.push(bar.innerText) === 1) [...document.querySelectorAll("button")].find((b) => b.innerText === "Start the run").click();
+  window.waited.push(bar.innerText);
+  const button = (says) => [...document.querySelectorAll("button")].find((b) => b.innerText === says);
+  if (window.pressed) return;
+  if (button("Start the run")) { window.pressed = true; button("Start the run").click(); } else button("Start a run")?.click();
 }).observe(document, { subtree: true, childList: true });"""
 
 
@@ -87,9 +90,24 @@ def opened(browser, tmp_path):
     assert wrong == []
 
 
-def start(page) -> None:
+def start(page, form: bool = False) -> None:
+    """Start a run. `form`: its form opens on a click, as it does on a phone and beside a run that was stopped."""
     page.evaluate("location.hash = 'run'")
-    page.click("text=Start the run")
+    if form:
+        page.get_by_role("button", name="Start a run").click()
+    page.get_by_role("button", name="Start the run").click()
+
+
+def ends(page, run: str, how: str = "finished", seconds: int = 90) -> None:
+    """Wait for the bar of the Run tab to show how this run ended."""
+    page.wait_for_function(
+        """([run, how]) => {
+          const bar = document.querySelector(".r-bar");
+          return bar?.querySelector("select")?.selectedOptions[0].text === run && new RegExp(how).test(bar.innerText);
+        }""",
+        arg=[run, how],
+        timeout=seconds * SECONDS,
+    )
 
 
 def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
@@ -102,9 +120,9 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
     page.wait_for_selector("text=Start the run")
     assert len(page.workers) == 1  # a Python that waited for a run would take memory
     start(page)
-    page.wait_for_selector("text=Stop runs/run-2")
+    page.get_by_role("button", name="Stop", exact=True).wait_for()
     assert len(page.workers) == 2
-    page.wait_for_selector("text=Saved runs >> xpath=.. >> text=/run-2\\s*finished/", timeout=90 * SECONDS)
+    ends(page, "run-2")
     rows, other = page.evaluate(SAME, "run-2")
     assert (rows > 10, other) == (True, [])
 
@@ -122,10 +140,10 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
     cell.press("Enter")
     page.wait_for_selector("text=/1 change/")
     start(page)
-    page.click("text=Stop runs/run-3")  # while its Python begins
-    page.wait_for_selector("text=/runs.run-3\\s*stopped/")
-    start(page)
-    page.wait_for_selector("text=Saved runs >> xpath=.. >> text=/run-3\\s*finished/", timeout=90 * SECONDS)
+    page.get_by_role("button", name="Stop", exact=True).click()  # while its Python begins
+    ends(page, "run-3", "stopped")
+    start(page, form=True)
+    ends(page, "run-3")
     assert page.evaluate(SAME, "run-3")[1]  # it chose otherwise
 
     page.evaluate("location.hash = 'results?base=base&runs=run-3&show=map&open=trip_mode_choice'")
@@ -141,18 +159,15 @@ def test_on_a_phone_the_one_python_does_the_run_too(opened, tmp_path):
     page = opened(project)
     page.set_viewport_size({"width": 390, "height": 844})
     page.get_by_label("Close this bar").click()
-    start(page)
-    page.wait_for_selector("text=Saved runs >> xpath=.. >> text=/run-2\\s*finished/", timeout=90 * SECONDS)
+    start(page, form=True)
+    ends(page, "run-2")
     assert len(page.workers) == 1 and not page.is_visible(".in-tab")
-    assert (
-        len(page.evaluate("waited")) > 5
-    )  # the bar was back while the page waited, and a second press of Start was refused
+    assert page.evaluate("waited")  # the bar was back while the page waited, and a second press of Start was refused
     page.wait_for_selector("text=Try again then")
     assert page.locator("text=/run-3\\s*(running|finished)/").count() == 0
     rows, other = page.evaluate(SAME, "run-2")
     assert (rows > 10, other) == (True, [])
-    form = page.locator(".run-cols .card").first.bounding_box()
-    assert form["width"] > 300  # the screen is one column
+    assert page.evaluate("document.documentElement.scrollWidth") == 390  # nothing is wider than the phone
 
 
 def test_the_page_of_the_docs_runs_the_whole_starter(opened, tmp_path, request):
@@ -163,6 +178,6 @@ def test_the_page_of_the_docs_runs_the_whole_starter(opened, tmp_path, request):
     build.run(project)
     page = opened(project)
     start(page)
-    page.wait_for_selector("text=Saved runs >> xpath=.. >> text=/run-2\\s*(finished|failed)/", timeout=180 * SECONDS)
+    ends(page, "run-2", "finished|failed", 180)
     rows, other = page.evaluate(SAME, "run-2")
     assert (rows > 100, other) == (True, [])

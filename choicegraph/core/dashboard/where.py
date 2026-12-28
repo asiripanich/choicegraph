@@ -16,11 +16,8 @@ total, nowhere     the same of all of them together, and of the rows whose zone 
 ranged             what the ranges are from: `seeds`, or `households`
 
 **Is it chance?** Runs of three seeds or more are paired seed by seed, and a zone's range is that of a panel's row
-(core.saved.seeds). With fewer, the households say it. Two runs of the same people draw the same random numbers, so most
-households do in both what they did before, and the change of a zone is the sum of a few households that changed. Had each of them
-gone the other way as easily, that sum would lie within t times the root of their squared changes, 95 times in 100: with m households
-that changed, t is Student's with m - 1 degrees of freedom. So a zone where six households changed, all in one direction, says nothing yet,
-and one with seven does.
+(core.saved.seeds). With fewer, the households say it, as they do in every table of `view`: how much each hundredth of them changed
+the zone (core.panels.lots). A zone where six households changed, all in one direction, says nothing yet, and one with seven does.
 """
 
 from __future__ import annotations
@@ -33,7 +30,7 @@ import numpy as np
 import polars as pl
 
 from ...errors import SpecError
-from ..panels import by_zone
+from ..panels import by_zone, lots
 from ..panels.by_zone import NOWHERE, Areas, Place
 from ..panels.index import Index
 from ..panels.panels import Panel
@@ -43,8 +40,7 @@ from .rows import plain
 
 EVERY = "all"  # the option that is every row
 FULL = 100  # zones: with more, a map starts with larger areas
-SMALL = 1e-9  # a change of a household below this is the rounding of its weights
-MANY = 1000  # households: with more, Student's t is that of so many
+SMALL = 5e-5  # a smaller change is shown as 0, and may be the rounding of the weights
 
 Pick = Callable[[tuple], bool]
 
@@ -191,18 +187,20 @@ class Change:
 
     @property
     def clear(self) -> np.ndarray:
-        return (self.low > 0) | (self.high < 0)
+        return ((self.low > 0) | (self.high < 0)) & (np.abs(self.change) > SMALL)
 
 
-def change(pairs: Sequence[tuple[pl.DataFrame, pl.DataFrame]], n: int, same_people: bool = True) -> Change:
-    """The change from the first of each pair to the second, in each of n places. The pairs are of the runs' seeds."""
+def change(pairs: Sequence[tuple[pl.DataFrame, pl.DataFrame]], homes: Sequence[Sequence[np.ndarray]], n: int) -> Change:
+    """The change from the first of each pair to the second, in each of n places. The pairs are of the runs' seeds. homes: how many
+    households each lot has, of the runs of each pair."""
     sides = [np.array([_added(pair[k], n) for pair in pairs]) for k in (0, 1)]
     was, now = (side.mean(axis=0) for side in sides)
     if len(pairs) >= seeds.FEWEST:
         low, high = seeds.spread(sides[1] - sides[0])
         return Change(was, now, low, high, "seeds")
-    half = _half(pairs, n, same_people)
-    return Change(was, now, now - was - half, now - was + half, "households")
+    before, after = (np.mean([_in_lots(p[k], h[k], n) for p, h in zip(pairs, homes)], axis=0) for k in (0, 1))
+    low, high = seeds.from_lots(now - was, after - before)
+    return Change(was, now, low, high, "households")
 
 
 def alone(tables: Sequence[pl.DataFrame], n: int) -> np.ndarray:
@@ -216,22 +214,13 @@ def _added(table: pl.DataFrame, n: int) -> np.ndarray:
     return np.append(sums, sums.sum())
 
 
-def _half(pairs: Sequence[tuple[pl.DataFrame, pl.DataFrame]], n: int, same_people: bool) -> np.ndarray:
-    """Half the width of the range that the households give the change of each place. same_people: whether a number is the same
-    household in both runs; else each run has households of its own."""
-    each = []
-    for was, now in pairs:
-        sign = pl.col("n") / len(pairs)
-        own = pl.lit(0) if same_people else pl.lit(1)
-        each += [was.with_columns(side=pl.lit(0), n=-sign), now.with_columns(side=own, n=sign)]
-    moved = pl.concat(each).group_by("side", "household", "place").agg(pl.col("n").sum())
-    whole = moved.group_by("side", "household").agg(pl.col("n").sum()).with_columns(place=pl.lit(n + 1, pl.Int32))
-    moved = moved.with_columns(place=pl.when(pl.col("place") == NOWHERE).then(n).otherwise("place").cast(pl.Int32))
-    moved = pl.concat([moved, whole.select(moved.columns)]).filter(pl.col("n").abs() > SMALL)
-    at, d = moved["place"].to_numpy(), moved["n"].to_numpy()
-    households = np.bincount(at, minlength=n + 2)
-    t = np.array([seeds.t_value(m) if m > 1 else np.nan for m in range(MANY + 1)])
-    return t[np.minimum(households, MANY)] * np.sqrt(np.bincount(at, d * d, n + 2))
+def _in_lots(table: pl.DataFrame, homes: np.ndarray, n: int) -> np.ndarray:
+    """What each lot of households adds to each place, a line each, as an array of a Change."""
+    at = table["place"].to_numpy()
+    places = np.where(at == NOWHERE, n, at)
+    lot = lots.lots_of(table["household"].to_numpy()).astype(np.int64)
+    rows = np.bincount(lot * (n + 1) + places, table["n"].to_numpy(), lots.LOTS * (n + 1)).reshape(lots.LOTS, n + 1)
+    return lots.beyond(np.column_stack([rows, rows.sum(axis=1)]), homes)
 
 
 # --------------------------------------------------------------------------- the answer

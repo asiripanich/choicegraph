@@ -110,3 +110,16 @@ def test_the_hours_of_the_half_hours_are_those_of_the_skims_periods():
     said = {name: cexpr.to_polars(cexpr.parse(trips[name])).alias(name) for name in ("clock", "depart_period")}
     first = half_hours.select(**said).group_by("depart_period", maintain_order=True).agg(pl.col("clock").first())
     assert dict(first.iter_rows()) == {"EA": 3, "AM": 6, "MD": 9, "PM": 15.5, "EV": 19}
+
+
+def test_the_starter_has_the_summaries_of_mtc_and_the_modes_that_they_count():
+    ours, theirs = (ProjectDecl.load(root).declarations() for root in (SANDAG, SANDAG.parent / "mtc"))
+    names = {name for p in theirs.packages.values() for name in p.summaries}
+    assert names - {name for p in ours.packages.values() for name in p.summaries} == {
+        "taz_population_density_quintiles"
+    }
+    trips = ours.entities["trips"].derived
+    modes = ["DRIVEALONE", "SHARED3", "WALK", "EBIKE", "TNC_SHARED", "SCH_BUS", "WALK_LOC", "TNC_PRM"]
+    how = cexpr.to_polars(cexpr.parse(trips["major_trip_mode"])).alias("how")
+    said = pl.DataFrame({"trip_mode": modes}).select(how)["how"].to_list()
+    assert said == ["SOV", "HOV", *["Non-Motorized"] * 2, "Ride Hail", "School Bus", *["Transit"] * 2]

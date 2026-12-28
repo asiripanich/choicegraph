@@ -82,6 +82,7 @@ def main(data: Path, docs: Path, study: bool) -> None:
             return
         command("run")
         command("run", "--scenario", names)
+        (compared / "one.txt").write_text(command("compare", "dearer_driving"), encoding="utf-8")
         (compared / "runs.txt").write_text(command("compare", names), encoding="utf-8")
         (compared / "segment.txt").write_text(
             command("compare", names, "--segment", "low_income_east_bay"), encoding="utf-8"
@@ -94,8 +95,8 @@ def main(data: Path, docs: Path, study: bool) -> None:
         command("run", "--scenario", "dearer_driving", "--sample", "200", "--seeds", "4", "--name", "dearer_200")
         few = command("compare", "dearer_200", "--base", "base_200").splitlines()
         totals, modes, more = (
-            next(i for i, line in enumerate(few) if text in line)
-            for text in ("tours_count", "trips_by_mode_count", "that changed less")
+            next(i for i, line in enumerate(few) if re.search(text, line))
+            for text in ("^trips in the matrices", "trips_by_mode_count", "that changed less")
         )
         chance = next(i for i, line in enumerate(few) if "means over 4 seeds" in line)
         kept = [*few[:4], *few[totals : more + 1], "", *few[chance : chance + 2]]
