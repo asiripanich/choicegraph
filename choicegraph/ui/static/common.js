@@ -1,6 +1,6 @@
 // What every screen uses: the calls to the server, the text that is being written, a box to write in, what the page
 // remembers of a step, and how a number shows.
-import { createContext, html, useContext, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { createContext, html, useContext, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 
 const TOKEN = new URLSearchParams(location.search).get("token") || "";
 
@@ -55,8 +55,18 @@ export function Box({ value, save, begins, tag = "input", ...more }) {
     await save(text.trim());
     if (saves.current === mine) setSent(null);
   };
-  return html`<${tag} ref=${own} spellcheck="false" readonly=${locked} value=${text === null ? now : text} onInput=${type} onBlur=${put}
+  return html`<${tag} ref=${own} readonly=${locked} value=${text === null ? now : text} onInput=${type} onBlur=${put}
     onKeyDown=${(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { setText(null); requestAnimationFrame(() => own.current && own.current.blur()); } }} ...${more} />`;
+}
+
+// a box of several lines is as tall as its text, which a phone shows larger while it is typed in
+export function useTall(box, text) {
+  const fit = ({ target }) => {
+    target.style.height = "auto";
+    target.style.height = `${target.scrollHeight + target.offsetHeight - target.clientHeight}px`;
+  };
+  useLayoutEffect(() => { fit({ target: box.current }); }, [text]);
+  useEffect(() => { for (const what of ["focus", "blur"]) box.current.addEventListener(what, fit); }, []);
 }
 
 // state that is still there when the page of the step is opened again: its tab, the row that is open, ...

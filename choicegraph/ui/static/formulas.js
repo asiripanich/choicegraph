@@ -98,7 +98,7 @@ function NewFormula({ model, section, held, edit, close, nameOf }) {
     return done;
   };
   return html`<div class="det new"><${TermEditor} model=${model} words=${formulaWords(model, section)} held=${held} title="Formula" what="formula" save=${save} close=${close} ready=${named} placeholder=${HINT[section]} label="Add">
-    <div class="newset">${section === "availability" ? null : html`<label class="sm">Name <input class="txt" ref=${first} value=${name} spellcheck="false" onInput=${(e) => { held.name = e.target.value; setName(e.target.value); }} /></label>`}
+    <div class="newset">${section === "availability" ? null : html`<label class="sm">Name <input class="txt" ref=${first} value=${name} onInput=${(e) => { held.name = e.target.value; setName(e.target.value); }} /></label>`}
       ${section === "prepare" || table ? null : html`<label class="sm">${section === "availability" ? "Option" : "Holds for"} <select value=${under} onChange=${(e) => { held.under = e.target.value; setUnder(e.target.value); }}>
         ${section === "attributes" ? html`<option value="">every option</option>` : null}
         ${open.map((o) => html`<option value=${o.code}>${o.name}${o.name === o.code ? "" : ` (${o.code})`}</option>`)}
@@ -141,7 +141,7 @@ function NewOption({ model, edit, close }) {
     close();
     focusOn(() => document.querySelector(`.kv[data-id="${CSS.escape(code)}"] button`));  // it stands beside the one it is like
   };
-  return html`<div class="det new" onKeyDown=${(e) => { if (e.key === "Escape") close(); }}><div class="newset"><label class="sm">Name <input class="txt" ref=${first} value=${name} spellcheck="false" placeholder=${inCase(model, "e_bike")} onInput=${(e) => setName(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") add(); }} /></label>
+  return html`<div class="det new" onKeyDown=${(e) => { if (e.key === "Escape") close(); }}><div class="newset"><label class="sm">Name <input class="txt" ref=${first} value=${name} placeholder=${inCase(model, "e_bike")} onInput=${(e) => setName(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") add(); }} /></label>
     <label class="sm">Start from <select value=${like} onChange=${(e) => setLike(e.target.value)}><option value="">nothing</option>${model.options.map((o) => html`<option value=${o.code}>${o.name}${o.name === o.code ? "" : ` (${o.code})`}</option>`)}</select></label></div>
     <p class="mut sm">${like ? "It gets the same numbers, rule, attributes, groups and nest. Change them after." : "It starts with no numbers: a utility of 0 where no term gives it one."}</p>
     <div class="row-gap"><button class="btn strong" disabled=${!name.trim()} onClick=${add}>Add</button><button class="btn" onClick=${close}>Cancel</button></div></div>`;
@@ -157,7 +157,7 @@ function Group({ model, group, edit, close }) {
   const save = async () => { if (await edit("set_group", { name: name.trim(), members, was: group.name === null ? null : group.members })) close(); };
   const remove = async () => { if (await edit("delete_group", { name: group.name })) close(); };
   return html`<div class="det new" onKeyDown=${(e) => { if (e.key === "Escape") close(); }}>
-    ${group.name === null ? html`<div class="newset"><label class="sm">Name <input class="txt" ref=${first} value=${name} spellcheck="false" placeholder=${inCase(model, "active")} onInput=${(e) => setName(e.target.value)} /></label></div>` : html`<b class="mono sm">${group.name}</b>`}
+    ${group.name === null ? html`<div class="newset"><label class="sm">Name <input class="txt" ref=${first} value=${name} placeholder=${inCase(model, "active")} onInput=${(e) => setName(e.target.value)} /></label></div>` : html`<b class="mono sm">${group.name}</b>`}
     <div class="ticks" role="group" aria-label="Options of the group">${model.options.map((o) => html`<label class="sm"><input type="checkbox" checked=${members.includes(o.code)} onChange=${() => flip(o.code)} /> ${o.name}</label>`)}</div>
     <div class="row-gap"><button class="btn strong" disabled=${!name.trim() || !members.length || !changed} onClick=${save}>${group.name === null ? "Add" : "Save"}</button><button class="btn" onClick=${close}>Cancel</button>
       <span class="mut sm">${plural(members.length, "option")}</span>${group.name === null ? null : html`<button class="link right" onClick=${remove}>Delete</button>`}</div></div>`;

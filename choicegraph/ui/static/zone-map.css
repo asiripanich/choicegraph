@@ -10,7 +10,7 @@
 .zm-side { position: absolute; right: 14px; top: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
 .zm-side > * { pointer-events: auto; background: #fff; border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 1px 3px rgba(23, 23, 28, .06); }
 .zm-zoom { display: flex; flex-direction: column; }
-.zm-streets { min-height: 28px; padding: 0 8px; font-size: 12px; color: var(--mut); touch-action: manipulation; }
+.zm-streets { min-height: 28px; padding: 0 8px; font-size: var(--t-small); color: var(--mut); touch-action: manipulation; }
 .zm-streets:hover { background: var(--soft); color: var(--ink); }
 .zm-streets[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .zm-zoom button { display: grid; place-items: center; width: 32px; height: 32px; border: 0; padding: 0; border-radius: 7px; background: transparent; color: var(--mut); touch-action: manipulation; }
@@ -21,16 +21,16 @@
 .zm-zoom svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 /* the credit on the left and the scale on the right, which never cover each other */
 .zm-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 14px; pointer-events: none; }
-.zm-credit { font-size: 11px; line-height: 16px; color: var(--mut); background: rgba(255, 255, 255, .85); padding: 1px 7px; border-top-right-radius: 6px; }
+.zm-credit { font-size: var(--t-small); line-height: 16px; color: var(--mut); background: rgba(255, 255, 255, .85); padding: 1px 7px; border-top-right-radius: 6px; }
 .zm-credit a { color: inherit; pointer-events: auto; }
-.zm-scale { flex: none; box-sizing: border-box; margin: 0 16px 10px auto; border: solid var(--mut); border-width: 0 1.5px 1.5px; height: 8px; display: flex; align-items: flex-end; justify-content: center; font-size: 11px; font-weight: 500; line-height: 16px; color: var(--mut); white-space: nowrap; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff, 0 0 4px #fff; }
-.zm-tip { position: absolute; z-index: 5; pointer-events: none; width: max-content; max-width: min(260px, calc(100% - 12px)); white-space: pre-line; background: var(--ink); color: #fff; border-radius: 7px; padding: 6px 9px; font-size: 12px; line-height: 1.4; }
+.zm-scale { flex: none; box-sizing: border-box; margin: 0 16px 10px auto; border: solid var(--mut); border-width: 0 1.5px 1.5px; height: 8px; display: flex; align-items: flex-end; justify-content: center; font-size: var(--t-small); font-weight: 500; line-height: 16px; color: var(--mut); white-space: nowrap; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff, 0 0 4px #fff; }
+.zm-tip { position: absolute; z-index: 5; pointer-events: none; width: max-content; max-width: min(260px, calc(100% - 12px)); white-space: pre-line; background: var(--ink); color: #fff; border-radius: 7px; padding: 6px 9px; font-size: var(--t-small); line-height: 1.4; }
 .zm-tip[hidden], .zm-scale[hidden] { display: none; }
 .zm-mini { display: block; }
 @container (max-width: 480px) {
   .zm-over { left: 8px; top: 8px; max-width: calc(100% - 58px); }
   .zm-side { right: 8px; top: 8px; }
-  .zm-credit { font-size: 10px; line-height: 13px; }
+  .zm-credit { font-size: var(--t-small); line-height: 13px; }
 }
 @media (pointer: coarse) {
   .zm-zoom button { width: 40px; height: 40px; }

@@ -154,7 +154,7 @@ function Made({ name, signature, go, run, toRuns, saved }) {
     ${going ? html`<div class="notice" role="alert"><span>The files of <span class="mono">calibrations/${name}</span> are deleted. Its saved runs stay, and so do numbers that were accepted.</span>
       <button class="btn" onClick=${async () => { if (await send("delete")) go(null); }}>Delete it</button><button class="btn" onClick=${() => setGoing(false)}>Keep it</button></div>` : null}
     ${it.error ? html`<div class="fit bad" role="alert"><b>The file does not read.</b> ${it.error}</div>` : html`
-      <${Box} class="cs-say" aria-label="What it is for" placeholder="What it is for, in one line" value=${it.description} save=${(v) => send("key", { path: ["description"], value: v })} />
+      <${Box} data-words class="cs-say" aria-label="What it is for" placeholder="What it is for, in one line" value=${it.description} save=${(v) => send("key", { path: ["description"], value: v })} />
       <${Ready} what=${what} error=${plan.error} late=${plan.late} />
       ${error ? html`<div class="fit bad" role="alert"><b>Not written.</b> ${error} <button class="slink" onClick=${() => setError(null)}>Close</button></div>` : null}
       <${Parts} it=${shown} got=${it.parameters} ops=${ops} start=${start.said || { offers: [], run: "" }} signature=${key} draft=${false} />

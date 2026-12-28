@@ -149,8 +149,12 @@ def pack_code(file: Path) -> None:
         for path in sorted(package.rglob("*")):
             if path.is_file() and "__pycache__" not in path.parts:
                 z.write(path, path.relative_to(package.parent))
-        for name in ("METADATA", "entry_points.txt"):
-            z.writestr(f"choicegraph-{about.version}.dist-info/{name}", about.read_text(name) or "")
+        said = {  # setuptools calls the first one PKG-INFO, in the folder of the code
+            "METADATA": about.read_text("METADATA") or about.read_text("PKG-INFO"),
+            "entry_points.txt": about.read_text("entry_points.txt"),
+        }
+        for name, text in said.items():
+            z.writestr(f"choicegraph-{about.version}.dist-info/{name}", text or "")
         for name in ("tab.py", "lacks.py"):
             z.write(HERE / name, name)
 
