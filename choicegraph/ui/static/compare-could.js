@@ -1,4 +1,4 @@
-// The other side of the Compare screen: what the people of one run could choose, beside what they chose. A row for each option of a
+// The other side of the Results screen's numbers: what the people of one run could choose, beside what they chose. A row for each option of a
 // decision and a column for each group of its choosers; in each cell the light bar is how many the option was available to, and
 // the dark one on it how many chose it. The filters above it hold here too.
 import { html, useState } from "./vendor/preact-htm.js";

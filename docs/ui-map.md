@@ -1,9 +1,9 @@
 # Where it changes, on a map
 
-**Press On a map, at the top of the Compare tab, to see in which zones a scenario changes something.** This page shows how to read that map in
+**Press On a map, at the top of the Results tab, to see in which zones a scenario changes something.** This page shows how to read that map in
 [the browser app](ui.md).
 
-![The Compare tab on its map: tours by bike when bikes are faster, by the suburb of the home. Darker blue suburbs gained more, pale ones could be chance, and a list beside the map names the largest changes with their ranges](ui-map.png)
+![The Results tab on its map: tours by bike when bikes are faster, by the suburb of the home. Darker blue suburbs gained more, pale ones could be chance, and a list beside the map names the largest changes with their ranges](ui-map.png)
 
 Here bikes go at 25 km/h in place of 15, as electric ones do, and 100,000 households of [Brisbane](brisbane.md) make 2,935 more tours by bike. The map says where
 they live.

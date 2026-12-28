@@ -9,5 +9,5 @@
     about.py     what a panel's rows are, for whoever puts them in words: zones, hours, or bins and their unit
     studies.py   a study as one entry: the project as it is and each scenario, with the ranges over its draws
 
-`choicegraph ui` shows it (its Compare screen), and `choicegraph compare A,B --segment NAME` prints and saves it.
+`choicegraph ui` shows it (its Results screen), and `choicegraph compare A,B --segment NAME` prints and saves it.
 """

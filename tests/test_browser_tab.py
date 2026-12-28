@@ -128,7 +128,7 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
     page.wait_for_selector("text=Saved runs >> xpath=.. >> text=/run-3\\s*finished/", timeout=90 * SECONDS)
     assert page.evaluate(SAME, "run-3")[1]  # it chose otherwise
 
-    page.evaluate("location.hash = 'compare?base=base&runs=run-3&show=map&open=trip_mode_choice'")
+    page.evaluate("location.hash = 'results?base=base&runs=run-3&show=map&open=trip_mode_choice'")
     card = page.get_by_role("article", name="Map")
     card.get_by_role("listitem").first.wait_for()  # where it did, counted zone by zone
     assert card.locator("canvas").count()

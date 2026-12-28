@@ -123,13 +123,13 @@ def test_every_screen_opens_and_the_address_keeps_the_place(app, page):
     sees(page, "Every step fits", "header")
     assert words(page, "main h1") == "tour_mode"  # the first model, when the address names no step
     screens = page.get_by_role("navigation", name="Screens")
-    for name, shows in (("Run", "Run order"), ("Results", "Time per step"), ("Compare", "Who and what to count")):
+    for name, shows in (("Run", "Run order"), ("Results", "Who and what to count")):
         screens.get_by_role("button", name=name).click()
         page.get_by_role("heading", name=shows).wait_for()
     page.reload()
     page.get_by_role("heading", name="Who and what to count").wait_for()
     page.go_back()
-    page.get_by_role("heading", name="Time per step").wait_for()
+    page.get_by_role("heading", name="Run order").wait_for()
 
 
 def test_a_click_as_the_page_opens_is_not_lost(app, page):
@@ -473,13 +473,14 @@ def test_a_run_is_started_followed_and_opened(app, page, city):
     sees(page, "choicegraph run . --name from_the_app")
     page.get_by_role("button", name="Start the run").click()
     page.get_by_role("button", name="See the results").click(timeout=90 * SECONDS)
-    page.get_by_role("heading", name="runs/from_the_app").wait_for()
-    sees(page, "Nothing changed since")
+    page.get_by_role("heading", name="from_the_app").wait_for()
     count = pl.read_csv(city / "runs/from_the_app/outputs/travel/summaries/tour_count.csv")["count"].item()
-    table = page.locator("details", has=page.get_by_text("tour_count", exact=True))
-    if not table.evaluate("e => e.open"):
-        table.locator("summary").click()
+    page.get_by_text("The summary tables as they were written").click()
+    table = page.locator("details.summary", has=page.get_by_text("tour_count", exact=True))
+    table.locator("summary").click()
     assert table.locator("td").inner_text() == f"{count:,.0f}"
+    page.get_by_role("button", name="How it ran").click()
+    sees(page, "Nothing changed since")
     assert json.loads((city / "runs/from_the_app/run.json").read_text(encoding="utf-8"))["status"] == "finished"
 
 
@@ -511,7 +512,7 @@ def test_a_file_that_is_not_there_is_said_before_a_run_until_it_comes(lacking, p
 
 
 def test_two_runs_are_compared_for_everyone_and_for_a_part(app, page, city):
-    go(page, app, "compare?base=base&runs=short_walks")
+    go(page, app, "results?base=base&runs=short_walks")
     page.get_by_role("heading", name="short_walks beside base").wait_for()
     sees(page, "Only tables of fewer than 500 rows changed")
 
@@ -529,9 +530,69 @@ def test_two_runs_are_compared_for_everyone_and_for_a_part(app, page, city):
     assert "f.households=income" in page.url
 
 
+def test_a_run_is_ticked_alone_or_beside_others(app, page, city):
+    """The project as it is becomes the base, whichever was ticked first; a run alone shows its values, not a change."""
+    half = shutil.copytree(city / "runs/short_walks", city / "runs/half")
+    dashboard_city.edit_meta(half, status="stopped")
+    (half / "steps.csv").unlink()
+    title, runs = page.locator(".ctitle h1"), page.get_by_role("region", name="Saved runs")
+
+    def shows(name: str, ticked: list[str]) -> None:
+        title.get_by_text(name, exact=True).wait_for()
+        assert [box.get_attribute("value") for box in runs.get_by_role("checkbox", checked=True).all()] == ticked
+
+    go(page, app, "results")
+    page.wait_for_function("document.querySelector('.ctitle h1')?.innerText === 'short_walks beside base'")
+    runs.get_by_label("Tick base").uncheck()
+    shows("short_walks", ["short_walks"])
+    page.get_by_role("group", name="What the charts show").get_by_role("button", name="Values").wait_for()
+    assert not page.get_by_role("button", name="Change", exact=True).count()
+    runs.get_by_label("Tick base").check()
+    page.wait_for_function("document.querySelector('.ctitle h1')?.innerText === 'short_walks beside base'")
+    page.get_by_role("button", name="Change", exact=True).wait_for()
+    runs.get_by_role("button", name=re.compile("^base")).click()  # its name: that run only
+    shows("base", ["base"])
+    runs.get_by_label("Tick base").uncheck()
+    page.get_by_role("heading", name="No run is ticked").wait_for()
+    page.go_back()
+    shows("base", ["base"])
+    # one that did not finish can't be ticked, and shows how far it got
+    assert runs.get_by_label("Tick half").is_disabled()
+    runs.get_by_role("button", name=re.compile("^half")).click()
+    sees(page, "This run did not finish")
+    page.get_by_role("cell", name="make_tours").wait_for()
+    assert page.get_by_role("button", name="What they chose").is_disabled()
+
+
+def test_how_two_runs_went_stands_side_by_side(app, page, city):
+    steps = pl.read_csv(city / "runs/base/steps.csv")
+    go(page, app, "results?base=base&runs=short_walks&show=how")
+    each = page.locator("section", has=page.get_by_role("heading", name="Every step"))
+    each.get_by_role("columnheader", name="short_walks").wait_for()
+    each.get_by_role("button", name="Rows").click()
+    rows = steps.filter(pl.col("name") == "tour_mode")["rows"].item()
+    assert each.get_by_role("row", name=re.compile("^tour_mode")).inner_text().split()[1:3] == [f"{rows:,}"] * 2
+    csv = city / CSV
+    csv.write_bytes(csv.read_bytes().replace(b"asc,low,,,-1.5,", b"asc,low,,,-1.25,"))
+    page.get_by_role("row", name=re.compile("^Out of date")).get_by_text("step").first.click()
+    sees(page, "tour_mode coefficients changed")
+
+
+def test_a_study_alone_stands_beside_its_own_run_of_the_project(app, page, city):
+    dashboard_city.drawn(city)
+    go(page, app, "results?base=limits")
+    page.wait_for_function("document.querySelector('.ctitle h1')?.innerText === 'limits'")
+    page.get_by_role("heading", name="What is uncertain").wait_for()
+    runs = page.get_by_role("region", name="Saved runs")
+    runs.get_by_label("Tick base").check()
+    page.wait_for_function("document.querySelector('.ctitle h1')?.innerText === 'limits beside base'")
+    runs.get_by_label("Tick base").uncheck()
+    page.wait_for_function("document.querySelector('.ctitle h1')?.innerText === 'limits'")
+
+
 def test_a_limit_added_to_a_filter_leaves_its_other_end_as_it_was(app, page):
     """The segment has income < 60000, which 60000 itself is not in."""
-    go(page, app, "compare?base=base&runs=short_walks")
+    go(page, app, "results?base=base&runs=short_walks")
     page.get_by_label("Saved segment").select_option("low_income")
     page.get_by_role("heading", name="short_walks beside base for low_income").wait_for()  # the page is drawn again
     page.get_by_role("button", name="Change the filter income < 60000").click()
@@ -544,7 +605,7 @@ def test_a_limit_added_to_a_filter_leaves_its_other_end_as_it_was(app, page):
 
 def test_what_people_could_choose_beside_what_they_chose(app, page, city):
     """The shares are those of the server, which tests/test_choice_sets.py counts; here: that they are in the right cells."""
-    go(page, app, "compare?base=base&runs=short_walks")
+    go(page, app, "results?base=base&runs=short_walks")
     page.get_by_role("heading", name="short_walks beside base").wait_for()
     page.get_by_role("button", name="What they could choose").click()
     card = page.get_by_role("article", name="tour_mode")
@@ -552,7 +613,7 @@ def test_what_people_could_choose_beside_what_they_chose(app, page, city):
     card.get_by_role(
         "row", name=re.compile("^Auto")
     ).wait_for()  # a nest, with its options under it once they are asked for
-    assert "show=could" in page.url and not page.get_by_role("heading", name="short_walks beside base").count()
+    assert "show=could" in page.url and not page.get_by_role("button", name="Save these tables").count()
     card.get_by_role("button", name="Show all").click()
 
     def expected(run: str, where: str = "true") -> tuple[str, ...]:
@@ -593,7 +654,7 @@ def test_the_last_click_is_the_one_that_is_answered(app, page):
     )
     late: list = []
     page.route(re.compile("dashboard/could.*likely=1"), lambda route: late.append(route))
-    go(page, app, "compare?base=base&show=could")
+    go(page, app, "results?base=base&show=could")
     card = page.get_by_role("article", name="tour_mode")
     card.get_by_role("columnheader", name="Chosen when available").wait_for()
     numbers = card.locator("tbody").inner_text()
@@ -610,16 +671,15 @@ def test_the_last_click_is_the_one_that_is_answered(app, page):
 
 
 def test_a_summary_that_is_open_makes_way_for_a_decision(app, page):
-    go(page, app, "compare?base=base&show=could&open=tour_periods")
+    go(page, app, "results?base=base&show=could&open=tour_periods")
     page.get_by_role("article", name="tour_mode").wait_for()
 
 
 def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
     """The numbers are those of the server, which tests/test_dashboard_where.py counts; here: that they are in the right places."""
-    go(page, app, "compare?base=base&runs=short_walks")
+    go(page, app, "results?base=base&runs=short_walks")
     page.get_by_role("heading", name="short_walks beside base").wait_for()
     page.get_by_role("button", name="On a map").click()
-    page.get_by_role("heading", name="Where short_walks differs from base").wait_for()
     card = page.get_by_role("article", name="Map")
     page.get_by_role("combobox", name=re.compile("^Count")).select_option('["walk"]')
     card.get_by_role("heading", name="Tours: Walk").wait_for()
@@ -660,13 +720,13 @@ def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
     page.reload()
     card.get_by_text("by zone of work zone").wait_for()  # the address has it all
     page.get_by_role("checkbox", name="short_walks").uncheck()
-    page.get_by_role("heading", name="base on a map").wait_for()  # a run alone has its own numbers
+    page.get_by_role("heading", name="base", exact=True).wait_for()  # a run alone has its own numbers
     card.get_by_role("heading", name="The most").wait_for()
 
 
 def test_zones_put_together_have_one_outline_and_the_point_of_the_zone_in_their_middle(app, page):
     """Three squares in a row, of which the first two are one area; the third is in none."""
-    go(page, app, "compare")
+    go(page, app, "results")
     made = page.evaluate(
         """async () => {
           const { joined } = await import("/static/zone-areas.js"), square = (x) => [[x, 0, x + 10, 0, x + 10, 10, x, 10]];
@@ -701,12 +761,12 @@ def test_a_run_made_again_under_its_name_is_compared_again(app, page, city):
         a, b = (dashboard_city.shares(dashboard_city.tours(city / "runs" / r), "mode") for r in ("base", "short_walks"))
         return f"{100 * (b.get('walk', 0) - a['walk']):+.1f}".replace("-", "\u2212")
 
-    go(page, app, "compare?base=base&runs=short_walks")
+    go(page, app, "results?base=base&runs=short_walks")
     walk = page.locator("#panel-tour_mode").get_by_role("row", name=re.compile("^Walk"))
     was = change()
     walk.get_by_text(was).first.wait_for()
-    page.get_by_text("Roads, transit, time and memory").click()
-    page.get_by_text("peak memory (GB)").wait_for()
+    page.get_by_text("Roads, transit and the trips in the matrices").click()
+    page.get_by_text("These runs have none of these.").wait_for()
     (city / "scenarios/short_walks.yaml").write_text("constants: {walk_limit: 4}\n")
     answers.clear()
     answered("dashboard")
@@ -719,11 +779,11 @@ def test_a_run_made_again_under_its_name_is_compared_again(app, page, city):
     assert change() != was
     walk.get_by_text(change()).first.wait_for()
     answered("dashboard/beside")  # and so are the tables below, which stay open
-    page.get_by_text("peak memory (GB)").wait_for()
+    page.get_by_text("These runs have none of these.").wait_for()
 
 
 def test_an_edit_that_makes_a_run_stale_shows_on_the_open_results(app, page, city):
-    go(page, app, "results/base")
+    go(page, app, "results?base=base&show=how")
     sees(page, "Nothing changed since")
     csv = city / CSV
     csv.write_bytes(csv.read_bytes().replace(b"asc,low,,,-1.5,", b"asc,low,,,-1.25,"))
@@ -732,7 +792,7 @@ def test_an_edit_that_makes_a_run_stale_shows_on_the_open_results(app, page, cit
 
 def test_a_row_of_a_study_opens_on_every_run_behind_it(app, page, city):
     dashboard_city.drawn(city)
-    go(page, app, "compare?base=base&runs=limits")
+    go(page, app, "results?base=base&runs=limits")
     card = page.locator("details", has=page.get_by_role("heading", name="What is uncertain"))
     limit = card.get_by_role("row", name=re.compile("^walk_limit"))
     assert "9, from 4 to 12" in limit.inner_text()
@@ -785,8 +845,8 @@ def test_a_calibration_is_read_from_the_answer_down_to_what_moved_a_row(calibrat
     targets = pl.read_csv(city / "runs/tight/calibration/targets.csv").filter(pl.col("objective"))
     met = targets["inside"].sum()
     go(page, app, "results")
-    page.get_by_role("button", name=re.compile("^tight")).click()
-    page.get_by_role("heading", name="runs/tight").wait_for()
+    page.get_by_role("complementary").get_by_role("button", name=re.compile("^tight")).click()
+    page.get_by_role("heading", name="tight").wait_for()
     assert words(page, ".vbig").startswith(f"{met} of 7 target rows met")
     sees(page, "Still off")
     sees(page, "choicegraph calibrate tight --accept")
@@ -801,7 +861,7 @@ def test_a_calibration_is_read_from_the_answer_down_to_what_moved_a_row(calibrat
     changed.get_by_role("button", name="tour_mode").click()
     page.get_by_role("heading", name="tour_mode").wait_for()
     assert words(page, "main h1") == "tour_mode"
-    go(page, app, "results/tight/steps")
+    go(page, app, "results?base=tight&show=how")
     sees(page, "Time per step")
     page.get_by_role("button", name="Calibration").click()
     sees(page, "Before and after")
@@ -1346,7 +1406,7 @@ def test_on_a_phone_the_steps_fold_away_until_they_are_asked_for(app, page):
     assert page.is_visible(".head h1") and not steps.first.is_visible()
     sees(page, f"2 of {steps.count()}", ".fold")
 
-    go(page, app, "compare")
+    go(page, app, "results")
     page.wait_for_selector(".fold")
     page.wait_for_selector(".cdecisions .step", state="attached")
     assert not page.is_visible(".cdecisions")
@@ -1491,7 +1551,7 @@ def test_the_filter_editor_counts_in_the_run_that_is_compared_with(app, page, ci
     modes = {run: dashboard_city.tours(city / "runs" / run)["mode"].to_list() for run in ("base", "short_walks")}
     walks = {run: all.count("walk") for run, all in modes.items()}
     assert walks["base"] != walks["short_walks"]
-    go(page, app, "compare?base=base&runs=short_walks")
+    go(page, app, "results?base=base&runs=short_walks")
     page.get_by_role("button", name="Add a filter on tours").click()
     editor = page.get_by_role("group", name="Filter tours")
     editor.get_by_role("button", name="mode", exact=True).click()
@@ -1507,7 +1567,7 @@ def test_the_filter_editor_counts_in_the_run_that_is_compared_with(app, page, ci
 
 def test_going_back_closes_the_filter_editor(app, page):
     """It was written beside the filters that the address no longer has."""
-    go(page, app, "compare?base=base&runs=short_walks")
+    go(page, app, "results?base=base&runs=short_walks")
     page.get_by_label("Saved segment").select_option("low_income")
     page.get_by_role("heading", name="short_walks beside base for low_income").wait_for()
     page.get_by_role("button", name="Change the filter income < 60000").click()
@@ -1522,7 +1582,7 @@ def test_every_run_of_a_row_waits_for_a_run_made_again(app, page, city):
     """The dots of the run as it was are not shown under the numbers of the run as it is."""
     dashboard_city.drawn(city)
     asked: list = []
-    go(page, app, "compare?base=base&runs=limits")
+    go(page, app, "results?base=base&runs=limits")
     page.get_by_role("button", name="Open tour_mode").click()
     page.locator("#panel-tour_mode").get_by_role("button", name="Walk").first.click()
     runs = page.get_by_role("region", name=re.compile("^Walk in every run"))
@@ -1544,7 +1604,7 @@ def test_where_tables_were_saved_is_not_said_of_other_tables(app, page):
     """The answer comes after another segment was picked."""
     late: list = []
     page.route(re.compile("dashboard/save"), lambda route: late.append(route))
-    go(page, app, "compare?base=base&runs=short_walks")
+    go(page, app, "results?base=base&runs=short_walks")
     page.get_by_role("heading", name="short_walks beside base").wait_for()
     page.get_by_role("button", name="Save these tables").click()
     page.get_by_text("Saving…").wait_for()
@@ -1593,6 +1653,6 @@ def test_a_change_that_is_too_small_to_name_is_not_said_to_be_none(app, page):
     page.route(re.compile(r"/api/dashboard\?"), tiny)
     said = page.get_by_role("navigation", name="Decisions").locator("p").first
     for size, says in ((1e-5, "No change is large enough to name."), (0, "None of these changed.")):
-        go(page, app, "compare?base=base&runs=short_walks")
+        go(page, app, "results?base=base&runs=short_walks")
         page.reload()
         said.get_by_text(says).wait_for()

@@ -12,7 +12,7 @@
     GET runs            the saved runs, the scenarios, and the run the app started (runner.py)
     GET run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py), and
                              the report of a calibration (calibration.py)
-    GET dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Compare screen
+    GET dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Results screen
     GET dashboard/...   runs, reading, columns, values, rows, spread, could, map, beside: what else that screen asks (dashboard.py)
     GET households?run=&sort=&page=   the households of a saved run, a page of them, for the Households screen (households.py)
     GET household?run=&id=   one of them: its people, their trips and stays, its cars, and every choice behind them

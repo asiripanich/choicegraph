@@ -1,19 +1,10 @@
-// What the sides of the Compare screen share: the switch between them, a question to the server, and what is said while it is worked out.
+// What the looks of the Results screen that ask a question of their own share (compare-could.js, compare-map.js): the question to the server,
+// and what is said while it is worked out.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api } from "./common.js";
 
 let asked = 0;  // the questions so far, which goes on when the screen is left and opened again
 
-// ---------------------------------------------------------------------- the sides
-// What they chose, what they could choose, and where: the values of `show` in the address (compare-state.js)
-const SIDES = { "": "What they chose", could: "What they could choose", map: "On a map" };
-
-export function Which({ show, go }) {
-  return html`<div class="cviews" role="group" aria-label="What the screen shows">
-    ${Object.entries(SIDES).map(([side, name]) => html`<button key=${side} aria-pressed=${show === side} onClick=${() => go({ show: side, ...(side ? { row: "" } : {}) })}>${name}</button>`)}</div>`;
-}
-
-// ---------------------------------------------------------------------- the questions
 // The last answer to a route, and an error. key: the question, with when its runs were made; null while there is nothing to ask.
 // fresh: whether the answer is the one to this question
 export function useAsked(route, key, query) {

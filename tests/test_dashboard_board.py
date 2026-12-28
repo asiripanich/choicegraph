@@ -1,4 +1,4 @@
-"""What stands beside what on the Compare screen: core.dashboard.board, and the rows of a panel (core.dashboard.rows)."""
+"""What stands beside what on the Results screen: core.dashboard.board, and the rows of a panel (core.dashboard.rows)."""
 
 import json
 import math

@@ -1,4 +1,4 @@
-"""The Compare screen of `choicegraph ui`: its routes, the words they add to the board's answer, and the files they write."""
+"""The numbers of the Results screen of `choicegraph ui`: its routes, the words they add to the board's answer, and the files they write."""
 
 import json
 import shutil

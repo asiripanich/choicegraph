@@ -1,30 +1,32 @@
-// What the Compare screen shows, as it stands in the address: a link or a reload shows the same, and the back button undoes a
+// What the Results screen shows, as it stands in the address: a link or a reload shows the same, and the back button undoes a
 // click.
 //
-// #compare?base=base&runs=a,,b&f.households=income < 50000&anyway=b&view=values&order=moved&open=tour_mode_choice&row=nest:["TRANSIT"]
-// #compare?base=base&show=could&open=tour_mode_choice&by=households.cars&likely=1&of=a
+// #results?base=base&runs=a,,b&f.households=income < 50000&anyway=b&view=values&order=moved&open=tour_mode_choice&row=nest:["TRANSIT"]
+// #results?base=base&show=could&open=tour_mode_choice&by=households.cars&likely=1&of=a
 // what the people of one run (`of`; without it the base) could choose, beside what they chose (compare-could.js).
-// #compare?base=base&runs=a&show=map&open=trip_mode_choice&pick=nest:["TRANSIT"]&at=households.home_zone_id&area=county&unit=percent
+// #results?base=base&runs=a&show=map&open=trip_mode_choice&pick=nest:["TRANSIT"]&at=households.home_zone_id&area=county&unit=percent
 // where a run (`of`; without it the first that is beside the base) differs from the base (compare-map.js). area=zones: every zone.
 // A run's place in runs is its colour, so one that is taken out leaves its place empty.
 export const VIEWS = { change: "Change", values: "Values", table: "Table" };
 
-const SHOWS = ["could", "map"];  // what the screen shows in place of what they chose
+// what the screen shows of the runs that are ticked; the address names none till one is picked: then it is the report of a calibration
+// that is looked at alone, and else what they chose
+export const LOOKS = { calibration: "Calibration", chose: "What they chose", could: "What they could choose", map: "On a map", how: "How it ran" };
 
 export function readHash(hash) {
-  const p = new URLSearchParams(hash.replace(/^#compare\??/, ""));
+  const p = new URLSearchParams(hash.replace(/^#results\??/, ""));
   const filters = {};
   for (const [k, v] of p) if (k.startsWith("f.") && v.trim()) filters[k.slice(2)] = v;
   const names = (k) => (p.get(k) || "").split(",");
   return {
     base: p.get("base") || "", places: names("runs"), anyway: names("anyway").filter(Boolean), filters,
     view: VIEWS[p.get("view")] ? p.get("view") : "change", order: p.get("order") === "moved" ? "moved" : "run", open: p.get("open") || "", row: p.get("open") && p.get("row") || "",
-    show: SHOWS.includes(p.get("show")) ? p.get("show") : "", of: p.get("of") || "", by: p.get("by") || "", likely: p.get("likely") === "1",
+    look: LOOKS[p.get("show")] ? p.get("show") : "", none: p.get("none") === "1", by: p.get("by") || "", likely: p.get("likely") === "1", of: p.get("of") || "",
     pick: p.get("pick") || "", at: p.get("at") || "", area: p.get("area") || "", unit: p.get("unit") === "percent" ? "percent" : "",
   };
 }
 
-export function writeHash({ base = "", places = [], anyway = [], filters = {}, view = "change", order = "run", open = "", row = "", show = "", of = "", by = "", likely = false, pick = "", at = "", area = "", unit = "" }) {
+export function writeHash({ base = "", places = [], anyway = [], filters = {}, view = "change", order = "run", open = "", row = "", look = "", none = false, by = "", likely = false, of = "", pick = "", at = "", area = "", unit = "" }) {
   const p = new URLSearchParams();
   if (base) p.set("base", base);
   const last = places.reduce((n, r, i) => r ? i + 1 : n, 0);
@@ -36,12 +38,12 @@ export function writeHash({ base = "", places = [], anyway = [], filters = {}, v
   if (order !== "run") p.set("order", order);
   if (open) p.set("open", open);
   if (open && row) p.set("row", row);
-  if (show) p.set("show", show);
-  if (show && of) p.set("of", of);
-  const own = { could: { by, likely: likely ? "1" : "" }, map: { pick, at, area, unit } }[show] || {};
+  if (none) p.set("none", "1");
+  if (look) p.set("show", look);
+  const own = { could: { of, by, likely: likely ? "1" : "" }, map: { of, pick, at, area, unit } }[look] || {};
   for (const [k, v] of Object.entries(own)) if (v) p.set(k, v);
   const said = p.toString().replace(/%2C/g, ",").replace(/%27/g, "'");
-  return `#compare${said ? `?${said}` : ""}`;
+  return `#results${said ? `?${said}` : ""}`;
 }
 
 // the row of the open panel that shows every run behind it, as the address has it
@@ -67,22 +69,46 @@ export function likely(runs, base) {
   return [...runs.filter((r) => r.name === base.study), ...same.filter((r) => !r.scenario && base.scenario), ...same.filter((r) => r.scenario)].slice(0, 3);
 }
 
-// what to show first
+// what to show first: the project as it is beside one other run, which a click takes away
 export function start(runs) {
   const base = bases(runs)[0];
-  return { base: base ? base.name : "", places: base ? likely(runs, base).map((r) => r.name) : [] };
+  return { base: base ? base.name : "", places: base ? likely(runs, base).slice(0, 1).map((r) => r.name) : [] };
 }
 
-// What stands beside a saved run when it is compared: a scenario beside the project as it is, and any other run as the base
-// of those that most likely stand beside it. with: what it is compared with, in words. Seeds are compared as a whole:
-// base/seed_1 is a part of base. null: nothing can stand beside it
+// Whose numbers a click on a name shows: that run's. A study is many runs, so it stands beside its own run of the project as it is.
+export function alone(runs, name) {
+  const run = runs.find((r) => r.name === name);
+  if (!run || run.kind !== "study") return { base: name, places: [] };
+  const own = runs.find((r) => r.study === name) || bases(runs)[0];
+  return { base: own ? own.name : "", places: [name] };
+}
+
+// What stands beside what once the box of a run is clicked. The base is a run that is ticked, or the own run of a study that is:
+// the project as it is, if it is among them, whichever was ticked first.
+export function tick(runs, { base, places }, name, taken) {
+  const named = (n) => runs.find((r) => r.name === n);
+  const now = named(base);
+  if (name !== base && !places.includes(name)) {
+    if (!now) return alone(runs, name);  // none was ticked, or one that nothing can stand beside
+    const before = bases([now, named(name)])[0].name === name;
+    if (before && now.study) return { base: name, places };
+    if (before && !places.some(Boolean)) return { base: name, places: [base] };
+    return { base, places: put(places, name, taken) };
+  }
+  const left = take(places, name);
+  if (name !== base && !(now && now.study && !left.includes(now.study))) return { base, places: left };
+  const rest = runs.filter((r) => left.includes(r.name));
+  const next = bases(rest)[0];
+  if (next) return { base: next.name, places: take(left, next.name) };
+  return rest.length ? { base: alone(runs, rest[0].name).base, places: left } : { base: "", places: [], none: true };
+}
+
+// what a calibration's run is compared with: the project as it is, else what most likely stands beside it; null: nothing
 export function beside(runs, name) {
-  const run = runs.find((r) => r.name === name.split("/")[0]);
+  const run = runs.find((r) => r.name === name);
   const others = run ? likely(runs, run) : [];
-  if (!others.length) return null;
-  const base = run.scenario && bases(others).find((r) => !r.scenario);
-  if (base) return { base: base.name, places: [run.name], with: called(base) };
-  return { base: run.name, places: others.map((r) => r.name), with: others.length === 1 ? others[0].name : `${others.length} other runs` };
+  const base = bases(others).find((r) => !r.scenario) || others[0];
+  return base ? { base: base.name, places: [name] } : null;
 }
 
 // what a run is called: that of a study is the project as it is, whatever its folder

@@ -1,4 +1,4 @@
-// The third side of the Compare screen: where a run differs from the base. Each zone, or each larger area, has the colour of its change:
+// The map of the Results screen: where a run differs from the base. Each zone, or each larger area, has the colour of its change:
 // blue for more, orange for less, pale where the change could be chance. With no run beside the base, the map shows the base's own
 // numbers. The filters above it hold here too.
 import { html, useMemo, useState } from "./vendor/preact-htm.js";
