@@ -1597,6 +1597,54 @@ def test_a_scenario_is_copied_renamed_and_deleted_from_its_menu(app, page, city)
     assert [p.name for p in folder.iterdir()] == ["short_walks.yaml"]
 
 
+def test_a_study_is_made_in_the_sheet_run_and_read_with_no_file_opened(app, page, city):
+    file = city / "studies/walking.yaml"
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="New study").click()
+    page.get_by_label("Name of the study").fill("walking")
+    page.get_by_role("button", name="Make it").click()
+    page.wait_for_function("() => document.activeElement.ariaLabel === 'walk_limit in walking'")
+    assert not file.exists()  # a study without a range is no study
+    types(page, cell(page, "walk_limit", "walking"), "20% to 50%")
+    sees(page, "give its sign", ".notice")  # refused with the reason, and still no file
+    assert not file.exists()
+    types(page, cell(page, "walk_limit", "walking"), "-20% to +50% called walks")
+    sees(page, "called walks")
+    types(page, page.get_by_label("Runs of walking", exact=True), "2")
+    page.get_by_role("button", name="What walking runs").click()
+    page.get_by_label("Add to Scenarios", exact=True).select_option("short_walks")
+    sees(page, "runs of the project, and of short_walks.")
+    assert yaml.safe_load(file.read_text(encoding="utf-8")) == {
+        "runs": 2, "vary": {"constants": {"walk_limit": {"from": "-20%", "to": "+50%", "name": "walks"}}}, "scenarios": ["short_walks"],
+    }  # fmt: skip
+    page.get_by_role("button", name="Run walking").click()
+    sees(page, "from -20% to +50%", ".rs-varies")
+    page.get_by_role("button", name=re.compile(r"^Start \d+ runs$")).click()
+    page.get_by_role("heading", name="walking finished").wait_for(timeout=120_000)
+    done = page.locator(".rs-count").inner_text()
+    assert re.fullmatch(r"(\d) of \1 runs done", done)
+    page.locator(".r-home").get_by_role("button", name="See the results").click()
+    sees(page, "What is uncertain")
+    page.get_by_role("button", name="Scenarios").click()
+    page.get_by_role("button", name="See the results of walking").wait_for()
+
+
+def test_a_study_is_changed_and_started_on_a_phone(app, page, city):
+    file = city / "studies/fares.yaml"
+    file.parent.mkdir(exist_ok=True)
+    file.write_text("runs: 3\nvary: {constants: {walk_limit: {sd: 10%}}}\n", encoding="utf-8")
+    page.set_viewport_size({"width": 390, "height": 844})
+    go(page, app, "scenarios")
+    types(page, cell(page, "walk_limit", "fares"), "2 to 6")
+    page.get_by_role("button", name="Undo walk_limit in fares").click()
+    page.wait_for_function("() => document.querySelector('[aria-label=\"walk_limit in fares\"]').value === 'sd 10%'")
+    page.get_by_role("button", name="Run fares").click()
+    assert (
+        page.get_by_role("button", name=re.compile(r"^Start \d+ runs$")).bounding_box()["width"] <= 390
+    )  # the form is there at once
+    assert page.evaluate("() => document.documentElement.scrollWidth") == 390
+
+
 def test_a_calibration_is_a_scenario_that_leads_to_its_report(calibrated, page):
     go(page, calibrated, "scenarios")
     sees(page, "From the calibration modes")

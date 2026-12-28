@@ -5,10 +5,11 @@ import { api, soft, useKept } from "./common.js";
 const MOST = 60;  // of a long list; the search finds the others
 const row = (part, name, more = {}) => ({ id: `${part}/${more.model ? `${more.model}/` : ""}${name}`, part, model: "", name, says: "", base: "", unit: "", control: { kind: "number" }, there: true, cells: {}, ...more });
 
-// offers: what the server says a row can be of; there: the ids of the rows that are in the sheet; add(row): put one there
-export function SomethingElse({ offers, there, add, close }) {
+// offers: what the server says a row can be of; there: the ids of the rows that are in the sheet; add(row): put one there;
+// ranges: every column is a study, which can't vary a file
+export function SomethingElse({ offers, ranges, there, add, close }) {
   const kinds = [["constants", "A constant", offers.constants.length], ["coefficients", "A coefficient", offers.coefficients.length], ["skims", "A skim", offers.scales],
-    ["inputs", "A table", offers.inputs.length], ["skim files", "The skim files", offers["skim files"].length], ["options", "An option", offers.options.length]].filter(([, , some]) => some);
+    ["inputs", "A table", offers.inputs.length], ["skim files", "The skim files", offers["skim files"].length], ["options", "An option", offers.options.length]].filter(([k, , some]) => some && !(ranges && (k === "inputs" || k === "skim files")));
   const [picked, setKind] = useKept("scenarios kind", kinds.length ? kinds[0][0] : "");
   const kind = kinds.some(([k]) => k === picked) ? picked : kinds.length ? kinds[0][0] : "";
   const [model, setModel] = useKept("scenarios model", "");
