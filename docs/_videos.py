@@ -340,7 +340,7 @@ VIDEOS = (
         "0:44",
         "ui-project",
         "Pick a household file whose columns have other names, match them, and run it.",
-        commit="d42021f6e5f09a08b6194c2598db8299230a7f62",
+        commit="bdcdc2aad5e85f3ea2fc5043889d98353e8a91f6",
         section="#data",
         group="videos-app",
     ),
