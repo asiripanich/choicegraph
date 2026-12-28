@@ -380,7 +380,7 @@ VIDEOS = (
         "ui-model",
         "Sample more zones, change how shadow prices are found, and give a step memory of its own, each with a control.",
         section="#settings-of-a-step",
-        commit="0000000000000000000000000000000000000000",
+        commit="5f5b458aec3dc0a3a17f1d804cd8adbd35f0cdf4",
         group="videos-app",
     ),
     Video(
@@ -400,7 +400,7 @@ VIDEOS = (
         "ui-model",
         "Add a new yes or no model, give it a term and a rule, and run it, with no file opened.",
         section="#add-a-step",
-        commit="3fd7a6343a78841a68cdbe04aa3b90676ebedd17",
+        commit="325aebaf41b376840b2f17a46f4e2e7b37a3d361",
         group="videos-app",
     ),
     Video(
