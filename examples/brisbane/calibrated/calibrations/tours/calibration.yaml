@@ -1,6 +1,7 @@
 # How far people go and by what. After `hours`:
 #   choicegraph calibrate tours examples/brisbane/calibrated --sample 100000
 description: how far tours go and how people travel, to the survey of 2025 and 2026
+run: {flow: models}    # on the times by car that there are: a loop would change them while the constants move
 targets:
   km_of_tours: {file: km_of_tours.csv, tolerance: 0.02}
   modes: {file: modes.csv, tolerance: 0.01}

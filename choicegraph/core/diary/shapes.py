@@ -22,7 +22,7 @@ from ...errors import ChoicegraphError, DataError
 from ..settings import zone_files
 from ..settings.zone_files import System, ZoneFile
 from ..settings.zone_map import KEY, ZoneMap, lacks, unnamed
-from .places import A_DEGREE, METRES, Globe, Places
+from .places import A_DEGREE, METRES, Globe, Places, Way
 
 # How far a line may move: the width of the region over WIDE, half a pixel when all of it is in a large window, and near a small
 # zone its width over NARROW. When more than MOST points are left (1.4 MB of JSON), all lines may move further.
@@ -39,13 +39,14 @@ class Shapes:
     y: np.ndarray
     unit: str  # metres; "": the file is flat, and does not say
     globe: Globe | str  # where on the earth 0, 0 is, or why that is not known
+    way: Way
 
 
 def onto(places: Places, given: ZoneMap | None, key: str) -> Places:
     """The zones with their shapes, each with its point inside its own shape. One that the file does not have keeps the point
     it has. When the file is not there or does not fit, the zones come back as they are, and `why` says it. key: of the
     zones table."""
-    if given is None or not places.ids:
+    if given is None or not given.places or not places.ids:
         return places
     try:
         if not given.file.is_file():
@@ -65,6 +66,7 @@ def onto(places: Places, given: ZoneMap | None, key: str) -> Places:
         credit=given.credit,
         why=why if gone else "",
         globe=found.globe,
+        way=found.way,
     )
 
 
@@ -107,7 +109,7 @@ def _read(
         points = np.empty(0)
     if points.ndim != 2 or points.shape[1] != 2 or not np.isfinite(points).all():
         raise DataError(f"{file} is no {given.kind} of zones: the coordinates of a shape are not pairs of numbers")
-    x, y, unit, globe = _flat(points[:, 0], points[:, 1], given.system)
+    x, y, unit, globe, way = _flat(points[:, 0], points[:, 1], given.system)
     ends = np.cumsum([0, *map(len, lines)])
     rings = _Rings(np.rint(x).astype(np.int64), np.rint(y).astype(np.int64), ends, np.array(zone), np.array(sign))
     # a zone too small for the grid has no shape, and is where its points are
@@ -120,7 +122,8 @@ def _read(
     middle = round(np.nanmean(x)), round(np.nanmean(y))
     if isinstance(globe, Globe):
         globe = replace(globe, lon=middle[0] / globe.east, lat=middle[1] / globe.north)
-    return Shapes(_lists(rings, middle, len(ids)), np.rint(x) - middle[0], np.rint(y) - middle[1], unit, globe)
+    way = replace(way, x=middle[0], y=middle[1])
+    return Shapes(_lists(rings, middle, len(ids)), np.rint(x) - middle[0], np.rint(y) - middle[1], unit, globe, way)
 
 
 def _points(line: Any) -> np.ndarray:
@@ -184,21 +187,22 @@ def _some(values: list) -> str:
     return ", ".join(map(str, values[:3])) + (", ..." if len(values) > 3 else "")
 
 
-def _flat(x: np.ndarray, y: np.ndarray, system: System | None) -> tuple[np.ndarray, np.ndarray, str, Globe | str]:
+def _flat(x: np.ndarray, y: np.ndarray, system: System | None) -> tuple[np.ndarray, np.ndarray, str, Globe | str, Way]:
     """The points in metres, when the file says how long its unit is, or when they are in degrees, as GeoJSON has them; else as
-    they are, or times 10, 100, ..., and the unit. Where the points can be found on the earth they are drawn from their degrees,
-    so that all maps lie on the streets in one way."""
+    they are, or times 10, 100, ...; with the unit, and the way from the file's coordinates to these. Where the points can be
+    found on the earth they are drawn from their degrees, so that all maps lie on the streets in one way."""
+    by = None
     if system is not None and not system.degrees:
         round_ = zone_files.to_degrees(system, x, y)
         if isinstance(round_, str):
-            return x * system.metres, y * system.metres, METRES, round_
-        x, y = round_
+            return x * system.metres, y * system.metres, METRES, round_, Way(system.metres, system.metres)
+        (x, y), by = round_, system
     if np.abs(x).max() <= 180 and np.abs(y).max() <= 90:
         east = A_DEGREE * math.cos(math.radians((y.min() + y.max()) / 2))
-        return x * east, y * A_DEGREE, METRES, Globe(0, 0, east, A_DEGREE)
+        return x * east, y * A_DEGREE, METRES, Globe(0, 0, east, A_DEGREE), Way(east, A_DEGREE, system=by)
     wide = max(np.ptp(x), np.ptp(y))
     times = 10 ** max(0, math.ceil(math.log10(FINE / wide))) if wide else 1
-    return x * times, y * times, "", Places.globe
+    return x * times, y * times, "", Places.globe, Way(times, times)
 
 
 # ---------------------------------------------------------------------- the rings

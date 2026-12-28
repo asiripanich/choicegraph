@@ -10,6 +10,7 @@ This page shows how to read these two tabs of [the browser app](ui.md).
 | what a run gave | [Results](#results) |
 | what a scenario changes, and for whom | [What they chose](#compare) |
 | where it changes something | [On a map](ui-map.md) |
+| which roads are full | [Roads and transit](ui-roads.md) |
 | why few people take the bus | [What people could choose](#what-people-could-choose) |
 | how long each step took, and what an edit makes out of date | [How it ran](#how-it-ran) |
 | whether a calibration met its targets | [The report of a calibration](#the-report-of-a-calibration) |
@@ -69,9 +70,9 @@ A filter keeps the rows on its own level and what belongs to them on the levels 
   About 1 change in 20 looks clear by chance.
 - **Faded** changes are of fewer than 500 rows.
 - **Values** draws the base and each run as bars, and **Table** gives the numbers.
-- **Open** shows one decision at full width, with all its options.
+- **Open** shows one decision with all its options.
 
-At the foot of the page are the roads, transit and the trips in the matrices, and the summary tables with every column. They are for
+At the foot are the roads, transit and the matrices, and the summary tables with every column. They are for
 everyone: no filter reaches them. Only [several seeds](how-sure.md#when-to-run-several-seeds) give the first three a range. A run of other households or another seed than the
 base is shown only after you press **Compare anyway**, with a warning.
 
@@ -140,13 +141,13 @@ A line under the title says when an edit has made a run out of date, whichever p
 ## The report of a calibration
 
 
-![the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, the command that keeps the new numbers, and every row before and after beside its target](https://cg.amarin.dev/stable/_images/ui-calibration.png)
+![the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, a button that accepts the new numbers, and every row before and after beside its target](https://cg.amarin.dev/stable/_images/ui-calibration.png)
 
 A run made by a [calibration](calibration.md) opens on its report. The targets shown are made up.
 
 - **The answer first**: how many target rows are met, which are still off, by how much, and why the calibration ended.
-- **What to do next**: where the new numbers are, a link that compares them with the base, and the command that makes them your project's own. Until
-  you run it, your project does not change.
+- **What to do next**: where the new numbers are, a link that compares them with the base, and a button that makes them your project's own. Your
+  project does not change until then.
 - **Before and after**: a line for each row, from where it was (hollow) to where it is (filled). The green band is the tolerance.
 - **Sample**: how many observations the row itself has, such as the 7 tours by taxi of the 2,124 in a survey. Yellow marks a target that
   [few observations](calibration-targets.md#how-sure-is-a-target) make unsure, and a frame one that rests on far too few.
@@ -156,13 +157,29 @@ change moves a row that is still off:
 
 ![one row opened: from 3.1% to 0.9% against a target of 1.2%, a target that rests on 2 of 190 observations, which makes the tolerance wider, and the shifts that moved it, each with a bar](https://cg.amarin.dev/stable/_images/ui-calibration-row.png)
 
+<details>
+<summary>What it changed: each shift, and how sure it is</summary>
+
 **What it changed** lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after.
 **could be off** says [how far the shift could go](calibration-targets.md#does-anything-hold-this-shift) before the targets showed it. A shift that hardly any target holds, or
 that rests on few observations, is named under the table:
 
 ![the shifts of the calibration as bars, one opened to its two coefficients, before and after](https://cg.amarin.dev/stable/_images/ui-calibration-changed.png)
 
-Below are the targets that were only reported, the watched summaries and the passes. **Calibrate again** goes back to [the Run tab](ui-run.md#a-calibration).
+Below it are the targets that were only reported, the watched summaries and the passes.
+
+</details>
+
+**Calibrate again** goes back to [the Run tab](ui-run.md#a-calibration).
+
+### Accept its numbers
+
+**Accept these numbers** writes them in your project, as [`--accept`](calibration.md#5-keep-it) does. Each one is then in the changes list of the **Models** tab, with **Undo**,
+and you can still change it there like any other number:
+
+![the changes list after a calibration was accepted: each number before and after, with Undo, and Revert all](https://cg.amarin.dev/stable/_images/ui-calibrate-accepted.png)
+
+When a number is no longer what the calibration started from, the page says which, and writes nothing.
 
 ## Households
 

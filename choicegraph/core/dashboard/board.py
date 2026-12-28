@@ -52,8 +52,9 @@ from ..saved.study_ranges import FEW as FEW_DRAWS
 from ..settings import extends, segments
 from ..settings.local import runs_folder
 from ..settings.project_decl import ProjectDecl
+from ..tables.summaries import Summary
 from ..world.layout import Layout
-from . import could, spread, studies, where
+from . import could, network, spread, studies, where
 from .about import About, ratio
 from .opened import opened
 from .rows import FEW, Column, Shown, alike, each_table, keys_for, made, one_row, usable
@@ -361,6 +362,16 @@ class Board:
             still()
             return {"run": run, **found}
 
+    def everyone(self, run: str) -> list[tuple[Panel, Table]]:
+        """Each panel of the run (of several seeds, the first) with its table under no filter: `Index.tables`."""
+        with self._lock:
+            return self._ask(self._run(run).first, lambda i: [(i.shown.shown[n], t) for n, t in i.tables({}).items()])
+
+    def worked_out(self, run: str, summary: Summary) -> pl.DataFrame:
+        """The table of any summary, one of the project or not, of the run's every row: `Index.worked_out`."""
+        with self._lock:
+            return self._ask(self._run(run).first, lambda index: index.worked_out(summary))
+
     def where(
         self,
         base: str,
@@ -409,6 +420,17 @@ class Board:
                 homes = [tuple(self._ask(one, lambda index: index.homes) for one in pair) for pair in pairs]
                 found = where.change(list(zip(own, map(count, (r for _, r in pairs)))), homes, asked.n)
             return {"run": run, "base": base, "why": "", **where.said(asked, whys, where.alone(own, asked.n), found)}
+
+    def on_network(self, base: str, run: str = "", anyway: bool = False) -> network.Runs:
+        """The base, and the run beside it, for what they put on roads and lines: of several seeds those that both have. run: ""
+        for the base on its own."""
+        if not run:
+            return {base: list(self._run(base).each.values())}
+        first, b = self.pair(base, run, anyway)
+        for one in (first, b.run):
+            if one.kind == STUDY:
+                raise SpecError(f"{one.name} is a study, whose runs keep no roads or lines; {ONE_RUN}")
+        return {base: [a for a, _ in b.pairs], run: [r for _, r in b.pairs]}
 
     def _of_table(self, run: str, table: str, question: Callable[[Index], T]) -> T:
         """What the run (of several seeds, the first) answers about a table that filters reach."""
@@ -465,6 +487,7 @@ class Board:
             "scenario": meta.get("scenario"),
             "ended": meta.get("ended"),
             "about": f"{whole}, {luck}",
+            "network": run.kind != STUDY and network.has(run.first),  # whether it put its trips on roads or lines
             "filters": reached,  # whether any filter reaches it; else only the segments worked out as it ended
         }
 

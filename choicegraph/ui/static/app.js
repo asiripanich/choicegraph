@@ -4,6 +4,7 @@
 // run-screen.js, the Results screen in results.js, the Households screen in households.js. The address says which screen is open and
 // what is picked on it, so that Back, Forward and a reload work.
 import { html, render, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { CalibrationPage } from "./calibrate-setup.js";
 import { ChangeBar } from "./changes.js";
 import { api, focusOn, GONE, labelOf, leave, plural, Stopped } from "./common.js";
 import { HouseholdsScreen } from "./households.js";
@@ -16,7 +17,7 @@ import { StepPage } from "./step.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
 
-// #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP; #results?... (compare-state.js),
+// #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP; #calibration/NAME, which sets one up, a new one with no name; #results?... (compare-state.js),
 // #households/RUN/HOUSEHOLD/N/CHOICE (households.js: N is a person's number, 0 for everyone; each part may be left out with those after it),
 // or a step: #package.step or #package.step|its file
 function placeFromHash() {
@@ -30,6 +31,7 @@ function placeFromHash() {
   const [head, run, part, n, choice] = parts;
   if (head === "run" && run === "calibrate") return { screen: "run", calibrates: true, calibration: part || "", picked: n || "", of };
   if (head === "run") return { screen: "run", calibrates: false, calibration: "", picked: run || "", of };
+  if (head === "calibration") return { screen: "calibration", name: run || "" };
   if (head === "households") return { screen: "households", run: run || "", id: part || "", n: Number(n) || 0, choice: choice || "" };
   const [id, file] = parts.join("/").split("|");
   return { screen: "models", id: id || null, file: file || null };
@@ -38,6 +40,7 @@ const stepAddress = (id, file) => encodeURIComponent(file ? `${id}|${file}` : id
 // step: the picked one; of: the saved run whose times show; calibration: null, or the name of one whose form shows
 const runAddress = (step = "", of = "", calibration = null) =>
   ["run", ...(calibration === null ? [] : ["calibrate", calibration]), step].filter(Boolean).map(encodeURIComponent).join("/") + (of ? `?of=${encodeURIComponent(of)}` : "");
+const calibrationAddress = (name) => ["calibration", name].filter(Boolean).map(encodeURIComponent).join("/");  // no name: a new one
 const resultsAddress = (run) => `results?base=${encodeURIComponent(run)}`;  // that run alone
 const householdsAddress = ({ run, id, n, choice }) => ["households", run, id, n || choice && "0", choice].filter(Boolean).map(encodeURIComponent).join("/");
 
@@ -48,8 +51,10 @@ function idleWords(step, tab, loop) {
   const sheet = model && model.sheet;
   if (!step || step.error) return "No changes.";
   if (!model || tab === "settings") return step.settings && step.settings.groups.length ? "No changes. Click any setting to edit it." : "No changes.";
-  if (tab !== "table" && tab !== "nests" || sheet && sheet.shape === "fixed") return `No changes. This part is read only here: it is written in ${model.file}.`;
-  if (tab === "nests") return "No changes. Click any scale to edit it.";
+  if (tab === "alternatives") return "No changes. Take an option out here, or add one.";
+  if (tab !== "table" && tab !== "nests") return "No changes. Press Edit beside a formula to change it.";
+  if (sheet && sheet.shape === "fixed") return `No changes. This part is read only here: it is written in ${model.file}.`;
+  if (tab === "nests") return "No changes. Click a scale to edit it, or a nest to move it.";
   return sheet && sheet.shape === "shares" ? "No changes. Click a Match by item to change it." : "No changes. Click any number to edit it.";
 }
 
@@ -97,10 +102,13 @@ function App() {
   };
   const setScreen = (s) => { if (s !== place.screen) visit(last.current[s]); };
 
+  const reading = useRef(0);  // the last time the project was asked for: an answer to one before may be from before an edit
   const loadAll = useCallback(async () => {
     later.current = null;
+    const mine = reading.current += 1;
     try {
       const [p, o, c] = await Promise.all([api("project"), api("steps"), api("changes")]);
+      if (mine !== reading.current) return;
       setProject(p);
       setOrder(o);
       setChanges(c.changes);
@@ -248,10 +256,12 @@ function App() {
     ${stopped ? html`<div class="notice" role="alert"><span>${GONE}</span></div>` : null}
     ${body}</div><//>`;
   if (place.screen === "results") return frame(html`<${ResultsScreen} hash=${place.hash} visit=${(to, replace) => visit(to.slice(1), replace)} signature=${signature}
-    openStep=${open} calibrate=${(name) => visit(runAddress("", "", name))} toRun=${() => visit("run")} seeTimes=${(run) => visit(runAddress("", run))} />`);
+    openStep=${open} calibrate=${(name) => visit(runAddress("", "", name))} accepted=${(made) => { setChanges(made); loadAll(); }} toRun=${() => visit("run")} seeTimes=${(run) => visit(runAddress("", run))} />`);
   if (place.screen === "households") return frame(html`<${HouseholdsScreen} place=${place} visit=${(to, replace) => visit(householdsAddress(to), replace)} toRun=${() => visit("run")} signature=${signature} />`);
   if (place.screen === "run") return frame(html`<${RunScreen} project=${project} order=${order} reads=${reads} picked=${place.picked} of=${place.of} see=${(...to) => visit(runAddress(...to))}
-    calibrates=${place.calibrates} calibration=${place.calibration} form=${form} setForm=${setForm} seeResults=${(run) => visit(resultsAddress(run))} open=${open} />`);
+    calibrates=${place.calibrates} calibration=${place.calibration} form=${form} setForm=${setForm} setUp=${(name) => visit(calibrationAddress(name))} seeResults=${(run) => visit(resultsAddress(run))} open=${open} />`);
+  if (place.screen === "calibration") return frame(html`<${CalibrationPage} name=${place.name} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
+    go=${(name) => visit(name === null ? runAddress("", "", "") : calibrationAddress(name))} run=${(name) => visit(runAddress("", "", name))} toRuns=${() => visit("run")} />`);
   const unread = project.error;
   const loop = isLoop(where.id) ? (order.loops || []).find((l) => `loop:${l.name}` === where.id) : null;
   return frame(html`<div class="cols">
@@ -271,7 +281,8 @@ function App() {
 }
 
 function Top({ project, problems, screen, setScreen, open, stopped }) {
-  const tab = (id, name) => html`<button class="tab" aria-current=${screen === id ? "page" : "false"} onClick=${() => setScreen(id)}>${name}</button>`;
+  const under = screen === "calibration" ? "run" : screen;  // its way in is the Run screen's
+  const tab = (id, name) => html`<button class="tab" aria-current=${under === id ? "page" : "false"} onClick=${() => setScreen(id)}>${name}</button>`;
   return html`<header class="top">
     <span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span>
     <span class="proj">${project.name}</span>${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}

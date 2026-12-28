@@ -1,0 +1,60 @@
+"""A small network for the tests of Roads and transit: what an assignment writes into a run's folder, made up here, and the files that say
+where the nodes are and what the roads and lines are called.
+
+    zone 1 ... 11 === 12 ==> 13 ... 14, which the file of nodes does not have
+"""
+
+from pathlib import Path
+
+import polars as pl
+
+PERIODS = ("AM", "PM")
+# link: from, to, the volume in the morning and in the evening, how full it is then
+LINKS = {
+    1: (11, 12, (900.0, 300.0), (0.95, 0.3)),
+    2: (12, 11, (200.0, 800.0), (0.2, 1.1)),
+    3: (12, 13, (500.0, 400.0), (0.75, 0.6)),
+    4: (13, 14, (50.0, 50.0), (0.1, 0.1)),
+    9: (1, 11, (70.0, 70.0), (0.0, 0.0)),  # joins a zone to the roads
+}
+# segment: line, type, from, to, who gets on and who is on it in the morning; in the evening half as many
+SEGMENTS = {
+    1: ("b1", "bus", 11, 12, 30.0, 30.0),
+    2: ("b1", "bus", 12, 13, 10.0, 25.0),
+    3: ("b2", "bus", 11, 12, 8.0, 8.0),
+    4: ("r", "rail", 12, 13, 100.0, 100.0),
+}
+NODES = {1: (0.00, 0.00), 11: (0.01, 0.01), 12: (0.02, 0.01), 13: (0.03, 0.02)}  # in degrees
+NAMES = {1: "Main Street east", 2: "Main Street west", 3: "Main Street east"}
+
+
+def assigned(run: Path, scale: float = 1.0, transit: bool = True) -> None:
+    """Put the network into the folder of a run, its volumes and riders times this."""
+    folder = run / "outputs" / "roads"
+    folder.mkdir(parents=True, exist_ok=True)
+    links = [
+        (link, a, b, period, 2.0 + at, volume[at] * scale, full[at] * scale, 1.5)
+        for link, (a, b, volume, full) in LINKS.items()
+        for at, period in enumerate(PERIODS)
+    ]
+    columns = ["link_id", "from_node", "to_node", "period", "time", "volume", "volume_to_capacity", "distance"]
+    pl.DataFrame(links, schema=columns, orient="row").write_parquet(folder / "links.parquet")
+    if not transit:
+        return
+    pieces = [
+        (segment, line, kind, period, a, b, 3.0, 1.0, on * scale / (1 + at), load * scale / (1 + at))
+        for segment, (line, kind, a, b, on, load) in SEGMENTS.items()
+        for at, period in enumerate(PERIODS)
+    ]
+    columns = ["segment_id", "line", "type", "period", "from_node", "to_node", "minutes", "distance"]
+    schema = [*columns, "boardings", "load"]
+    pl.DataFrame(pieces, schema=schema, orient="row").write_parquet(folder / "transit.parquet")
+
+
+def places(root: Path, more: str = "") -> None:
+    """Give the project the places of the nodes. more: what else `map:` says."""
+    (root / "inputs").mkdir(exist_ok=True)
+    rows = [(node, lon, lat) for node, (lon, lat) in NODES.items()]
+    pl.DataFrame(rows, schema=["node", "lon", "lat"], orient="row").write_csv(root / "inputs" / "nodes.csv")
+    with (root / "project.yaml").open("a", encoding="utf-8") as project:
+        project.write(f"map: {{nodes: inputs/nodes.csv{more}}}\n")

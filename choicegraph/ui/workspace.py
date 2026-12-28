@@ -451,7 +451,7 @@ class Workspace:
         from . import numbers
         from .model import read_model, tokens
         from .page import io_tables, sentence
-        from .parts import Names, choosers, given_by
+        from .parts import Names, choosers, given_by, sets_of
         from .sheet import lay_out, nests_of
 
         state = self.state()
@@ -553,6 +553,9 @@ class Workspace:
         needs = loaded.graph.needs  # what the inputs have, also of a column that a later step writes again
         later = {c for c, by in loaded.writers().items() if not set(by) & set(before)} - {n.name for n in needs}
         model["offered"] = names_in.offered(later, {*loaded.decl.inputs, *(n.entity for n in needs)})
+        model["reads"] = self._readable(loaded)
+        model["options"] = [{"code": a, "name": words.name(a, step.label)} for a in view.alternatives]
+        model["sets"] = sets_of(view.raw)
         model["brief"] = {k: self._brief(loaded, view.parts, k, v) for k, v in names_in.found.items()}
         model["tree"] = nests_of(view, words)
         csv = Path(view.coefficients_path).resolve() if view.coefficients_path else None
@@ -571,6 +574,21 @@ class Workspace:
                 model["numbers_go_to"] = numbers.goes_to(self, loaded, pkg, csv, step.label)
         out["model"] = model
         return out
+
+    def _readable(self, loaded: _Loaded) -> dict[str, list[str]]:
+        """The names that a formula of any model can read: skims, columns of zones, constants and functions."""
+        from ..core.world.catalog import held_skims, store_folders
+        from ..spec_tree import FUNCTIONS
+
+        decl, zones = loaded.decl, loaded.declarations.entities.get("zones")
+        stores = store_folders(decl.skims, decl.root, decl.options)
+        there = [s for s in stores if (s / "manifest.json").exists()]
+        return {
+            "skims": sorted(held_skims(there)),
+            "zones": sorted({*zones.columns, *zones.derived}) if zones else [],
+            "constants": sorted(map(str, decl.constants.values)),
+            "functions": sorted(FUNCTIONS),
+        }
 
     @staticmethod
     def _brief(loaded: _Loaded, parts: "list[Part]", name: str, meaning: "Meaning") -> str:
@@ -628,9 +646,9 @@ class Workspace:
         return pkg, spec, (_coefficients(pkg, spec, name) if isinstance(name, str) else None)
 
     def edit(self, step_id: str, file: str | None, op: str, args: dict) -> dict:
-        """Make one edit (edits.py, numbers.py), write it, and answer with the step as it now reads and every change so
+        """Make one edit (edits.py, numbers.py, formulas.py), write it, and answer with the step as it now reads and every change so
         far."""
-        from . import numbers
+        from . import formulas, numbers
         from .step_edits import LIST_OPS, SETTING_OPS
 
         if op in SETTING_OPS or op in LIST_OPS:
@@ -641,7 +659,8 @@ class Workspace:
             return self._set_loop(args)
         with self._at_once():  # held from reading the files to writing them, so two edits at once are both kept
             found = self._spec_of(step_id, file)
-            self._write(numbers.plan(self, self._loaded(), step_id.partition(".")[2], found, op, args))
+            plan = formulas.plan if op in formulas.OPS else numbers.plan
+            self._write(plan(self, self._loaded(), step_id.partition(".")[2], found, op, args))
             return {"step": self.step(step_id, file), "changes": self.changes()}
 
     def _loaded(self) -> _Loaded:
