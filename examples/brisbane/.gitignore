@@ -2,7 +2,8 @@
 /project/inputs/
 /survey/inputs/
 /project/scenarios/
-/calibrated/scenarios/
+/calibrated/scenarios/*
+!/calibrated/scenarios/faster_transit.yaml
 /calibrated/calibrations/*/*.csv
 /survey/calibrate/
 /survey/test/

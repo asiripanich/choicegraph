@@ -35,7 +35,9 @@ function learn(key, v) {
 
 // ---------------------------------------------------------------------- the segment and its levels
 // run: the base, and made: when it was made, which tells one from the run that had its name before
-export function Who({ run, made, levels, columns, filters, segments, fresh, wrong, setFilters, saving, setSaving, onSaved }) {
+// short: the levels stay folded until they are asked for, and the filters are said in one line
+export function Who({ run, made, levels, columns, filters, segments, fresh, wrong, setFilters, saving, setSaving, onSaved, short }) {
+  const [unfolded, unfold] = useState(false);
   const [edit, setEdit] = useState(null);  // {table, at}: the filter being written; at -1 for a new one
   const [more, setMore] = useState(false);
   const back = useRef(null);  // where the focus goes when the editor closes
@@ -57,6 +59,7 @@ export function Who({ run, made, levels, columns, filters, segments, fresh, wron
   useEffect(() => { if (edit && !levels.some((l) => l.table === edit.table)) setEdit(null); }, [levels]);
   useEffect(() => { if (saving) setEdit(null); }, [saving]);
   useEffect(() => setEdit(null), [JSON.stringify(filters)]);  // the back button too: the filter that is written was one of the old ones
+  const folded = short && !unfolded && !Object.keys(wrong).length;
   const { main, others } = line(levels);
   const hidden = others.filter((l) => !filters[l.table]);
   const rest = more ? others : others.filter((l) => filters[l.table]);
@@ -72,11 +75,12 @@ export function Who({ run, made, levels, columns, filters, segments, fresh, wron
         ${segments.map((s) => html`<option value=${s.name}>${s.name}</option>`)}</select></label>
       ${some && !named ? html`<button class="btn strong" aria-expanded=${saving} onClick=${() => setSaving(!saving)}>Save as segment</button>` : null}
       ${some ? html`<button class="link" onClick=${(e) => { e.currentTarget.closest(".cwho-head").querySelector("select").focus(); change({}); }}>Clear filters</button>` : null}
-      <span class="mut sm right">A filter narrows its own level and the ones after it.</span>
+      ${short ? html`<button class="btn" aria-expanded=${!folded} onClick=${() => { setEdit(null); unfold(folded); }}>${folded ? "Change the filters" : "Fold the filters"}</button>` : null}
+      ${folded ? null : html`<span class="mut sm right">A filter narrows its own level and the ones after it.</span>`}
     </div>
-    <div class=${`clevels${longest > 24 ? " long" : ""}`} style=${{ "--n": main.length }}>${main.map(box)}</div>
-    ${rest.length ? html`<div class="clevels small" aria-label="More tables">${rest.map((l) => box(l, 0))}</div>` : null}
-    ${hidden.length ? html`<button class="link sm cmoretables" aria-expanded=${more} onClick=${() => setMore(!more)}>${more ? "Fewer tables" : `More tables: ${hidden.map((l) => rowsOf(l.table)).join(", ")}`}</button>` : null}
+    ${folded ? some ? html`<p class="sm mono">${Object.entries(filters).map(([table, text]) => html`<span key=${table}>${table}: ${soft(text)}</span>`)}</p>` : null : html`<div class=${`clevels${longest > 24 ? " long" : ""}`} style=${{ "--n": main.length }}>${main.map(box)}</div>`}
+    ${folded ? null : rest.length ? html`<div class="clevels small" aria-label="More tables">${rest.map((l) => box(l, 0))}</div>` : null}
+    ${folded ? null : hidden.length ? html`<button class="link sm cmoretables" aria-expanded=${more} onClick=${() => setMore(!more)}>${more ? "Fewer tables" : `More tables: ${hidden.map((l) => rowsOf(l.table)).join(", ")}`}</button>` : null}
     ${edit ? html`<${Editor} key=${`${edit.table}|${edit.at}`} run=${run} made=${made} table=${edit.table} at=${edit.at} filters=${filters} wrong=${wrong} set=${written} close=${close} />` : null}
     ${saving && some ? html`<${SaveSegment} filters=${filters} close=${() => setSaving(false)} onSaved=${(name) => { setSaving(false); onSaved(name); }} />` : null}
   </section>`;

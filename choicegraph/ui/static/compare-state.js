@@ -4,12 +4,14 @@
 // #results?base=base&runs=a,,b&f.households=income < 50000&anyway=b&view=values&order=moved&open=tour_mode_choice&row=nest:["TRANSIT"]
 // #results?base=base&show=could&open=tour_mode_choice&by=households.cars&likely=1&of=a
 // what the people of one run (`of`; without it the base) could choose, beside what they chose (compare-could.js).
+// #results?base=base&runs=a&show=map&open=trip_mode_choice&pick=nest:["TRANSIT"]&at=households.home_zone_id&area=county&unit=percent
+// where a run (`of`; without it the first that is beside the base) differs from the base (compare-map.js). area=zones: every zone.
 // A run's place in runs is its colour, so one that is taken out leaves its place empty.
 export const VIEWS = { change: "Change", values: "Values", table: "Table" };
 
 // what the screen shows of the runs that are ticked; the address names none till one is picked: then it is the report of a calibration
 // that is looked at alone, and else what they chose
-export const LOOKS = { calibration: "Calibration", chose: "What they chose", could: "What they could choose", how: "How it ran" };
+export const LOOKS = { calibration: "Calibration", chose: "What they chose", could: "What they could choose", map: "On a map", how: "How it ran" };
 
 export function readHash(hash) {
   const p = new URLSearchParams(hash.replace(/^#results\??/, ""));
@@ -20,10 +22,11 @@ export function readHash(hash) {
     base: p.get("base") || "", places: names("runs"), anyway: names("anyway").filter(Boolean), filters,
     view: VIEWS[p.get("view")] ? p.get("view") : "change", order: p.get("order") === "moved" ? "moved" : "run", open: p.get("open") || "", row: p.get("open") && p.get("row") || "",
     look: LOOKS[p.get("show")] ? p.get("show") : "", none: p.get("none") === "1", by: p.get("by") || "", likely: p.get("likely") === "1", of: p.get("of") || "",
+    pick: p.get("pick") || "", at: p.get("at") || "", area: p.get("area") || "", unit: p.get("unit") === "percent" ? "percent" : "",
   };
 }
 
-export function writeHash({ base = "", places = [], anyway = [], filters = {}, view = "change", order = "run", open = "", row = "", look = "", none = false, by = "", likely = false, of = "" }) {
+export function writeHash({ base = "", places = [], anyway = [], filters = {}, view = "change", order = "run", open = "", row = "", look = "", none = false, by = "", likely = false, of = "", pick = "", at = "", area = "", unit = "" }) {
   const p = new URLSearchParams();
   if (base) p.set("base", base);
   const last = places.reduce((n, r, i) => r ? i + 1 : n, 0);
@@ -37,17 +40,15 @@ export function writeHash({ base = "", places = [], anyway = [], filters = {}, v
   if (open && row) p.set("row", row);
   if (none) p.set("none", "1");
   if (look) p.set("show", look);
-  if (look === "could") {
-    if (by) p.set("by", by);
-    if (likely) p.set("likely", "1");
-    if (of) p.set("of", of);
-  }
+  const own = { could: { of, by, likely: likely ? "1" : "" }, map: { of, pick, at, area, unit } }[look] || {};
+  for (const [k, v] of Object.entries(own)) if (v) p.set(k, v);
   const said = p.toString().replace(/%2C/g, ",").replace(/%27/g, "'");
   return `#results${said ? `?${said}` : ""}`;
 }
 
 // the row of the open panel that shows every run behind it, as the address has it
 export const rowId = (row, nest) => `${nest ? "nest:" : ""}${JSON.stringify(row.key)}`;
+export const rowOf = (id) => ({ key: id.replace(/^nest:/, ""), nest: id.startsWith("nest:") });
 
 // a run put in the first free place, or taken out of its own
 const free = (places, taken) => { let i = 0; while (places[i] || taken.has(i)) i++; return i; };

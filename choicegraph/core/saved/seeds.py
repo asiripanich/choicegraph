@@ -58,6 +58,22 @@ def spread(changes: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return mean - half, mean + half
 
 
+def from_lots(numbers: np.ndarray, lots: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The range that chance leaves each of the numbers in 95 times in 100, from runs of one seed: other random numbers, and
+    other households like these. lots: what each lot of households adds to each number (core.panels.lots), of a change what
+    it changed. Where a few lots make up a number their count tells how sure the range is, not that of all: 6 households that
+    changed the same way could be chance, and 7 are not. A NaN has no range."""
+    n = len(lots)
+    apart = np.square(lots - lots.mean(axis=0))
+    total = apart.sum(axis=0)
+    few = np.divide(total**2, np.square(apart).sum(axis=0), out=np.full(len(total), float(n)), where=total > 0)
+    t = np.array(
+        [t_value(max(int(k), 2)) for k in few.tolist()]
+    )  # as many lots as there would be if all moved it alike
+    half = t * np.sqrt(n / (n - 1) * total)
+    return numbers - half, numbers + half
+
+
 def is_seeds(folder: str | Path) -> bool:
     return (Path(folder) / FILE).is_file()
 

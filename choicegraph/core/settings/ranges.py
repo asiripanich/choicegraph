@@ -60,22 +60,22 @@ class Range:
         if self.shape == "bell":
             mean, sd = self.at
             bell = NormalDist()
-            return [_short(mean + sd * bell.inv_cdf(float(x))) for x in u]
+            return [short(mean + sd * bell.inv_cdf(float(x))) for x in u]
         low, high = self.at[0], self.at[-1]
         if self.shape == "between":
-            return [_short(x) for x in low + (high - low) * u]
+            return [short(x) for x in low + (high - low) * u]
         likely = self.at[1]
         rise = (likely - low) / (high - low)
         up = low + np.sqrt(u * (high - low) * (likely - low))
         down = high - np.sqrt((1 - u) * (high - low) * (high - likely))
-        return [_short(x) for x in np.where(u < rise, up, down)]
+        return [short(x) for x in np.where(u < rise, up, down)]
 
     def value(self, own: Value, drawn: Value) -> Value:
         """The value in a run that drew `drawn`, where the project has `own`."""
         if not self.percent and not self.around:
             return drawn
         assert _is_number(own) and _is_number(drawn)
-        return _short(float(own) * (1 + float(drawn)) if self.percent else float(own) + float(drawn))
+        return short(float(own) * (1 + float(drawn)) if self.percent else float(own) + float(drawn))
 
     @property
     def said(self) -> str:
@@ -103,7 +103,7 @@ def _is_finite(value: object) -> bool:
     return isinstance(value, int | float) and math.isfinite(value)
 
 
-def _short(x: float) -> float:
+def short(x: float) -> float:
     """A drawn number without the digits nobody needs, so that a run's scenario file can be read."""
     return float(f"{x:.8g}")
 

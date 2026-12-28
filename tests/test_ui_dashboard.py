@@ -14,7 +14,7 @@ import pytest
 from choicegraph.cli import main
 from choicegraph.core.dashboard.board import Board
 from choicegraph.omx import write_omx
-from choicegraph.ui.dashboard import SUPERSEDED, Dashboard, _bins, _group, _name_rows
+from choicegraph.ui.dashboard import SUPERSEDED, Dashboard, _area, _bins, _group, _name_rows, _place
 from choicegraph.ui.server import App
 from choicegraph.ui.words import Words
 from choicegraph.ui.workspace import Workspace
@@ -123,6 +123,35 @@ def test_what_they_could_choose_has_plain_words_for_its_options_and_groups(app, 
     assert poor["groups"][0]["rows"] < got["groups"][0]["rows"]
     assert ask(app, "/could", run="base", panel="fly")[0] == 409
     assert ask(app, "/could", run="base", filters={"households": "cost < 3"})[0] == 409
+
+
+def test_a_change_on_a_map_has_plain_words_for_its_places(app, city):
+    asks = {"base": "base", "runs": "dearer", "run": "dearer", "filters": POOR}
+    status, got = ask(app, "/map", **asks, zones=1)
+    own = Board(city).where("base", ["dearer"], POOR, run="dearer", by="")
+    assert status == 200 and got["why"] == ""
+    assert {k: v for k, v in got.items() if k != "places"} == {k: v for k, v in own.items() if k != "places"}
+    assert [p["name"] for p in got["places"]] == [p["name"] for p in own["places"]]
+    assert {p["said"] for p in got["places"]} >= {"Home zone", "Work zone"} and got["areas"] == []
+    assert ask(app, "/map", **asks, panel="fly")[1]["why"] and ask(app, "/map", **asks, at="fly")[0] == 409
+
+
+def test_places_and_areas_in_words():
+    words = Words(names={"pnr_zone": "Park-and-ride lot"}, codes={"ring": {"1": "Inner"}})
+    says = {
+        ("households", "home_zone_id"): "Home",
+        ("persons", "workplace_zone_id"): "Workplace",
+        ("tours", "destination"): "Tour destination",
+        ("trips", "origin"): "Trip origin",
+        ("tours", "pnr_zone"): "Tour park-and-ride lot",
+    }
+    assert {at: _place(words, *at) for at in says} == says
+    assert [_area(words, 1, "1", "ring"), _area(words, 2, "2", "ring"), _area(words, "McDowall", "McDowall", "x")] == [
+        "Inner",
+        "2",
+        "McDowall",
+    ]
+    assert _area(words, 1, "North", "county") == "North"  # as the project says of its code
 
 
 def test_groups_in_words():
@@ -252,9 +281,9 @@ def test_a_row_is_said_in_words():
     names = {"SHARED2FREE": "Share, 2", "othdiscr": "Leisure", "shopping": "Shopping"}
     words = Words(names=names, codes={"ptype": {"1": "full-time worker"}})
 
-    def said(by, *rows, kind="share_of", clock=()):
+    def said(by, *rows, kind="share_of", clock=None):
         made = [{"key": key, "parts": parts} for key, *parts in rows]
-        panel = {"alternatives": made, "groups": [], "by": by, "step": None, "kind": kind, "clock": clock}
+        panel = {"alternatives": made, "groups": [], "by": by, "step": None, "kind": kind, "clock": clock or {}}
         _name_rows(words, panel)
         return [row["said"] for row in made]
 
@@ -268,13 +297,20 @@ def test_a_row_is_said_in_words():
     assert said(["zone", "purpose"], ([-1, "othdiscr"], "no workplace", "othdiscr")) == ["no workplace, Leisure"]
     # hours, where the server says that they are
     hours = [([h, "shopping"], str(h), "shopping") for h in (0, 7, 12, 23)]
-    assert said(["start", "purpose"], *hours, clock=[0]) == [
+    assert said(["start", "purpose"], *hours, clock={0: {h: h for h in (0, 7, 12, 23)}}) == [
         "midnight, Shopping",
         "7 am, Shopping",
         "noon, Shopping",
         "11 pm, Shopping",
     ]
     assert said(["start", "purpose"], hours[1]) == ["7, Shopping"]
+    halves = {9: 7.0, 10: 7.5, 20: 12.5, 44: 24.5}
+    assert said(["depart"], *(([h], str(h)) for h in halves), clock={0: halves}) == [
+        "7 am",
+        "7:30 am",
+        "12:30 pm",
+        "12:30 am",
+    ]
     # how many of each thing
     assert said(["tours"], ([17], "shopping 1, othdiscr 2"), ([3], "zone 1")) == ["1 shopping, 2 leisure", "zone 1"]
 

@@ -205,8 +205,9 @@ A run looks before each step whether the folder is still its own. When another r
 | `beat` | every 5 seconds while it runs | `memory_gb`, and `chunk` of `chunks` |
 | `end` | it ended | `seconds`, `rows`, `chunks`, `engine`, `memory_gb`, `peak_gb` |
 | `stopped` | it failed | `seconds` |
+| `pass` | a pass of a loop ended | `seconds`, `demand_change`, `converged`; no step |
 
-`where` is the block or phase in a run in blocks. `run.json` says when the whole run has ended.
+`where` is the block or phase in a run in blocks, and `blocks` how many blocks there are. `run.json` says when the whole run has ended.
 
 A project that Python opened and runs (`project.simulate()`) prints nothing by default. Turn on Python's logging to see the rows of the
 steps. `project.progress.frame()` holds them as a table either way:

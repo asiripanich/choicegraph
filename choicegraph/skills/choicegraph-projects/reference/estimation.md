@@ -212,6 +212,9 @@ $ choicegraph estimate modes my_project --accept
 `--accept` does not fit again. It writes each number where the value it replaces stands, and leaves the rest of the file as it
 was. When you changed a value in the scenario's CSV by hand, that one is written, and `--accept` says so.
 
+It also puts `covariance.csv` into `estimations/modes/`: how far each number may be from its estimate, and which of them go together. A
+[study](studies.md#coefficients-that-you-estimated) reads it, and gives a forecast [the range that the survey's errors leave](how-sure.md).
+
 <details>
 <summary>Which file it writes to, and when it refuses</summary>
 
@@ -345,6 +348,7 @@ entities:
 | `report.md` | | the fit, to read |
 | `estimates.csv` | number | the value before and after, its standard error, or why it is held. For one number of several cells, `before` is their mean; `before_lowest` and `before_highest` say how far they differ |
 | `cells.csv` | cell of a coefficients file | the value before and after |
+| `covariance.csv` | number with a standard error | how it goes with the others of its fit, for a [study](studies.md#coefficients-that-you-estimated) |
 | `fit.json` | | log-likelihoods, steps, whether each fit settled, and what the models were, for `--accept` |
 | `<model>/` | | the bundle it was fitted to |
 

@@ -18,7 +18,7 @@ import json
 from collections import OrderedDict
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cached_property, partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -35,7 +35,7 @@ from ..settings.segments import compared_with, filter_tree
 from ..tables import expr as cexpr
 from ..tables.summaries import compute, merged
 from ..world.layout import Layout
-from . import arrays, choice_sets, coded, columns, counting, meaning, offered, source
+from . import arrays, by_zone, choice_sets, coded, columns, counting, lots, meaning, offered, source
 from .arrays import Arrays, InFolder, InMemory
 from .choice_sets import Group, Sets
 from .coded import Coded
@@ -52,6 +52,7 @@ ASKED = 48  # questions whose tables are kept
 LONG = 200  # the letters of a filter that a message about it repeats
 LOOKED = 20  # the values that a filter names for a column that are looked up in the run, for a note
 SAID = 3  # of those that no row has
+STEP = 1e-4  # how far a number is moved, as a share of it, to see what moves with it
 _CANNOT = (DataError, SpecError, pl.exceptions.PolarsError)  # why a run has no table for a panel
 
 
@@ -69,6 +70,7 @@ class Table:
     rows: int | None = None  # how many rows it counts, whatever their weight; None for a Python summary
     narrowed: bool = True  # False: the filters do not reach it, so it is that of everyone
     why: str = ""  # why there is none for the rows that the filters keep; the frame is empty then
+    lots: np.ndarray | None = field(default=None, repr=False, compare=False)  # of its value shown (core.panels.lots)
 
 
 @dataclass(frozen=True)
@@ -94,6 +96,8 @@ class _Made:
     heights: dict[str, int] = field(default_factory=dict)  # table -> its rows
     weights: dict[str, str] = field(default_factory=dict)  # table -> the weight of each row, where they differ
     hangs: dict[str, dict[str, str]] = field(default_factory=dict)  # level -> parent, row and other of its Hung
+    lots: dict[str, str] = field(default_factory=dict)  # level -> the lot of each row's household
+    apart: dict[str, str] = field(default_factory=dict)  # panel -> what each lot adds to its table under no filter
     offered: dict[str, list[dict]] = field(default_factory=dict)  # level -> what its filters can be on, once asked for
     no_skims: str = ""  # why the panels that read skims are left out, where some are and that is why
 
@@ -184,7 +188,7 @@ class Index:
         code that makes them."""
         derived = {e.name: e.derived for e in self.decl.entities.values()}
         links = [dataclasses.astuple(level) for level in self.tree.values()]
-        code = [Path(m.__file__ or "").read_text(encoding="utf-8") for m in (arrays, coded, columns, source)]
+        code = [Path(m.__file__ or "").read_text(encoding="utf-8") for m in (arrays, coded, columns, lots, source)]
         return _digest([derived, links, repr(self.decl.constants), code])
 
     @cached_property
@@ -246,8 +250,12 @@ class Index:
             for each, t in self.partial({}).items():
                 made.everyone[each] = merged(self._asked_for.shown[each].summary, [t.frame])
                 made.counts[each] = t.rows or 0
+            apart = self._apart({name: made.everyone[name] for name in made.panels}, {})
+            made.apart = {each: self._arrays.put(a) for each, a in apart.items()}
         if name not in made.everyone:
             made.everyone[name] = self._python_of_everyone(panel)
+            if (own := self._python_apart(panel, made.everyone[name], self._under_none)) is not None:
+                made.apart[name] = self._arrays.put(own)
         return made.everyone[name]
 
     def _python_of_everyone(self, panel: Panel) -> pl.DataFrame:
@@ -332,10 +340,10 @@ class Index:
     def columns(self, table: str) -> list[dict]:
         """The columns a filter on this table can be on (core.panels.offered), and `cannot`: why it can't be on this one now."""
         if table not in self._made.offered:
-            writers, zones = offered.writers_of(self.decl, self.project.graph.touched), str(self.project.world.zones)
+            zones = str(self.project.world.zones)
             for each in self.tree:
                 self._made.offered[each] = offered.of_table(
-                    self._meanings, writers, self._asked_for, self._columns.source, each, zones
+                    self._meanings, self._writers, self._asked_for, self._columns.source, each, zones
                 )
         why = self._why_no_skims()
         return [
@@ -399,6 +407,8 @@ class Index:
         if filtered:
             for name, t in self.partial(masks).items():
                 out[name] = Table(merged(self._asked_for.shown[name].summary, [t.frame]), t.rows, t.narrowed)
+            for name, a in self._apart({name: t.frame for name, t in out.items()}, masks).items():
+                out[name] = dataclasses.replace(out[name], lots=a)
         for name, panel in self._asked_for.shown.items():
             if name not in out and name not in self._made.left_out:
                 try:
@@ -413,8 +423,11 @@ class Index:
         return dict(found)
 
     def _under_none(self, panel: Panel) -> Table:
-        frame = self._of_everyone(panel)
-        return Table(frame, self._made.counts.get(panel.name))
+        frame, made = self._of_everyone(panel), self._made
+        apart = made.apart.get(panel.name)
+        return Table(
+            frame, made.counts.get(panel.name), lots=None if apart is None else np.array(self._arrays.get(apart))
+        )
 
     def _python_under(self, panel: Panel, under: Mapping[str, Table]) -> Table:
         """A Python summary under filters. under: the panels that are not Python."""
@@ -425,7 +438,9 @@ class Index:
         if not self.reached(panel):
             return Table(self._of_everyone(panel), narrowed=False)
         try:
-            return Table(one(panel))
+            frame = one(panel)
+            its = self._python_apart(panel, frame, lambda p: under.get(p.name) or self._python_under(p, under))
+            return Table(frame, lots=its)
         except Exception as exc:  # code that cannot do with so few rows, or none
             return none_of(exc)
 
@@ -461,6 +476,107 @@ class Index:
             out[panel.name] = Table(coded.share(s, c.groups, counts), int(counts.rows.sum()), self.reached(panel))
         return out
 
+    def _apart(
+        self, frames: Mapping[str, pl.DataFrame], masks: Mapping[str, np.ndarray | None]
+    ) -> dict[str, np.ndarray]:
+        """What each lot of households adds to the tables of these panels under the masks (core.panels.lots), of those that
+        it can be told of."""
+        made, get, out, homes = self._made, self._arrays.get, dict[str, np.ndarray](), self.homes
+        for table in self.tree:
+            its = [self._asked_for.shown[name] for name in frames if self._asked_for.shown[name].entity == table]
+            its = [p for p in its if lots.has(p.summary) and len(made.panels[p.name].groups) <= lots.MOST]
+            out.update({p.name: np.zeros((lots.LOTS, frames[p.name].height)) for p in its if not self._by_chance(p)})
+            its = [p for p in its if p.name not in out]
+            if not its:
+                continue
+            asked: dict[tuple, counting.Asked] = {}
+            for c in (made.panels[p.name] for p in its):
+                codes = np.ones(made.heights[table], np.uint8) if c.codes is None else get(c.codes)
+                values = None if c.values is None else get(c.values)
+                asked[c.codes, c.values] = counting.Asked(codes, len(c.groups), values)
+            weight = get(made.weights[table]) if table in made.weights else None
+            counted = counting.counted(list(asked.values()), masks.get(table), weight, self._lots(table))
+            found = dict(zip(asked, counted, strict=True))
+            for p in its:
+                c = made.panels[p.name]
+                if (a := lots.apart(p.summary, c, frames[p.name], found[c.codes, c.values], homes)) is not None:
+                    out[p.name] = a
+        return out
+
+    def _python_apart(self, panel: Panel, frame: pl.DataFrame, of: Callable[[Panel], Table]) -> np.ndarray | None:
+        """What each lot adds to a number that Python code works out of other single numbers, such as the miles per person: how
+        fast it goes with each of them, times what the lot adds to that one. None for any other. of: the tables it takes."""
+        s = panel.summary
+        if (
+            s.kind != "python"
+            or s.reads
+            or not s.summaries
+            or frame.shape != (1, 1)
+            or not frame.dtypes[0].is_numeric()
+        ):
+            return None
+        parts = {name: of(self._summaries[panel.package, name]) for name in s.summaries}
+        if any(t.frame.height != 1 or t.lots is None for t in parts.values()):
+            return None
+        first, out = float(frame.item()), np.zeros((lots.LOTS, 1))
+        for name, t in parts.items():
+            shown = lots.value_shown(t.frame.columns, self._summaries[panel.package, name].summary.stat)
+            for column in t.frame.columns:
+                moved = t.frame.with_columns(pl.col(column) * (1 + STEP))
+                given = {n: moved if n == name else p.frame for n, p in parts.items()}
+                try:
+                    found = self._python(panel, partial(_given, given), self.project).item()
+                    by = (float(found) - first) / (STEP * float(t.frame[column][0]))
+                except Exception:  # Python code of the project may stop for any reason
+                    return None
+                if not np.isfinite(by) or (by and column != shown):  # the lots say nothing of its other columns
+                    return None
+                if column == shown:
+                    out += by * np.asarray(t.lots, float)
+        return out.astype(np.float32)
+
+    def _by_chance(self, panel: Panel) -> bool:
+        """Whether a step of the run made what the panel counts. The rest was read from files, where no chance is: how many
+        persons there are, and their ages."""
+        s, table = panel.summary, str(panel.entity)
+        read = set().union(*(read_by(self.decl, table, cexpr.parse(name)) for name in s.columns()))
+        made = self._writers
+        return (table, offered.ALL) in made or any(at[0] == "skims" or at in made for at in stored(self.decl, read))
+
+    @cached_property
+    def _writers(self) -> dict[tuple[str, str], list[str]]:
+        return offered.writers_of(self.decl, self.project.graph.touched)
+
+    def in_lots(self, masks: Mapping[str, np.ndarray | None]) -> dict[str, np.ndarray]:
+        """table -> how much each lot of households adds to the number of its rows that the masks keep."""
+        out = {}
+        for table in self.tree:
+            if (table, offered.ALL) not in self._writers and not any(m is not None for m in masks.values()):
+                out[table] = np.zeros(lots.LOTS)
+                continue
+            every = counting.Asked(np.ones(self._made.heights[table], np.uint8), 1)
+            out[table] = counting.counted([every], masks.get(table), None, self._lots(table))[0].rows
+            out[table] = lots.beyond(out[table][:, None], self.homes)[:, 0]
+        return out
+
+    @cached_property
+    def homes(self) -> np.ndarray:
+        """How many households each lot has."""
+        return np.bincount(self._lots(HOUSEHOLDS), minlength=lots.LOTS) if self.tree else np.zeros(lots.LOTS)
+
+    def _lots(self, table: str) -> np.ndarray:
+        """The lot of each row's household."""
+        made, level = self._made, self.tree[table]
+        if table not in made.lots:
+            if level.parent is None:
+                keys = self._columns.source.stored(table, self.decl.entities[table].key)
+                assert keys is not None
+                its = lots.lots_of(keys.to_numpy())
+            else:
+                its = lots.under(self._lots(level.parent), self._hung(table).parent)
+            made.lots[table] = self._arrays.put(its)
+        return self._arrays.get(made.lots[table])
+
     def reached(self, panel: Panel) -> bool:
         """Whether filters narrow the panel: it counts rows of a table that belongs to households, or is worked out in
         Python from such tables only. Python code that reads tables itself may do anything with them."""
@@ -468,6 +584,60 @@ class Index:
         if s.kind != "python":
             return s.table in self.tree
         return not s.reads and all(self.reached(self._summaries[panel.package, name]) for name in s.summaries)
+
+    # ---------------------------------------------------------------- where the rows are (core.panels.by_zone)
+    @property
+    def zones(self) -> str:
+        """The table of the zones."""
+        return str(self.project.world.zones)
+
+    def keys(self, table: str) -> pl.Series:
+        """The key of each row of a table."""
+        found = self._columns.source.stored(table, self.decl.entities[table].key)
+        return pl.Series([], dtype=pl.Int64) if found is None else found
+
+    def stored(self, table: str, column: str) -> pl.Series | None:
+        """A column of a table as the run saved it."""
+        return self._columns.source.stored(table, column)
+
+    @property
+    def heights(self) -> Mapping[str, int]:
+        return self._made.heights
+
+    def weights(self, table: str) -> np.ndarray | None:
+        """The weight of each row; None where all count 1."""
+        name = self._made.weights.get(table)
+        return None if name is None else self._arrays.get(name)
+
+    def coded_rows(self, name: str) -> tuple[np.ndarray | None, pl.DataFrame, np.ndarray | None]:
+        """The rows of a panel's table as it counts them (core.panels.coded): the code of each (None: all are of the one group),
+        the groups that the codes from 1 stand for, and the value of each row where it has one of its own."""
+        c = self._made.panels.get(name)
+        if c is None:
+            raise SpecError(
+                f"there is no {name!r} in this run: {self._made.left_out.get(name, 'its project has none')}"
+            )
+        codes, values = (None if array is None else self._arrays.get(array) for array in (c.codes, c.values))
+        return codes, c.groups, values
+
+    def numbered(self, table: str, path: str, numbers: Mapping[object, int], none: int) -> np.ndarray:
+        """For each row, the number that `numbers` has for what it holds in a column; `none` where it has none."""
+        column = self._columns.of(table, path)
+        if column is None:
+            raise SpecError(self._columns.none(table, path))
+        if column.values is not None:
+            each = np.array([none, *(numbers.get(v, none) for v in column.values.to_list())], np.int32)
+            out = each[self._arrays.get(column.array)]
+        else:
+            held = self._columns.some(column, 0, self._made.heights[table])
+            out = held.replace_strict(dict(numbers), default=none, return_dtype=pl.Int32).fill_null(none).to_numpy()
+        self._columns.rest()
+        return out
+
+    def households_of(self, table: str) -> np.ndarray:
+        """The row of the household that each row of a table belongs to."""
+        up = [self._hung(each).parent for each in above(self.tree, table)[:-1]]
+        return by_zone.led_up(up) if up else np.arange(self._made.heights[table], dtype=np.int32)
 
     # ---------------------------------------------------------------- what they could choose
     def choice_sets(
@@ -561,14 +731,15 @@ class Index:
 def _said(made: _Made) -> dict[str, Any]:
     """All of it but the tables, as plain values."""
     codes = {name: [c.codes, c.values] for name, c in made.panels.items()}
-    plain = ("left_out", "counts", "heights", "weights", "hangs", "offered", "no_skims")
+    plain = ("left_out", "counts", "heights", "weights", "hangs", "lots", "apart", "offered", "no_skims")
     return {"panels": codes, **{name: getattr(made, name) for name in plain}}
 
 
 def _arrays(made: _Made) -> set[str]:
     """The names of its arrays."""
     codes = {name for c in made.panels.values() for name in (c.codes, c.values) if name is not None}
-    return codes | {*made.weights.values()} | {name for sides in made.hangs.values() for name in sides.values()}
+    own = {*made.weights.values(), *made.lots.values(), *made.apart.values()}
+    return codes | own | {name for sides in made.hangs.values() for name in sides.values()}
 
 
 def _tables(made: _Made) -> dict[str, pl.DataFrame]:
@@ -581,6 +752,10 @@ def _read(said: Mapping[str, Any], tables: Mapping[str, pl.DataFrame]) -> _Made:
     codes = {name: Coded(tables[f"groups/{name}"], *names) for name, names in said["panels"].items()}
     rest = {f.name: said[f.name] for f in dataclasses.fields(_Made) if f.name not in ("panels", "everyone")}
     return _Made(codes, everyone, **rest)
+
+
+def _given(tables: Mapping[str, pl.DataFrame], panel: Panel) -> pl.DataFrame:
+    return tables[panel.summary.name]
 
 
 def none_of(exc: Exception) -> Table:
