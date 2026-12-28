@@ -1,0 +1,10 @@
+# The steps in the order of a day. Those of `called` are models that the steps of the others call.
+package: tasha
+steps:
+  schools: [siblings]
+  bound: [work_and_school]
+  together: [together]
+  alone: [own_activities, alone]
+  travel: [travel]
+  from_work: [trips_from_work]
+  called: [trip_way, take, activity_place]

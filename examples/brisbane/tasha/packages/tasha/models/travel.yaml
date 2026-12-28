@@ -1,0 +1,14 @@
+python: steps.travel
+description: shares out the cars of the home, and finds out who takes whom along and how everyone else gets around
+with:
+  shares: ../../../inputs
+  school_bus: 2.5    # times as long as by car, by what 128 children of the survey said
+  own_luck: {study: 0.56, work: 0.52, together: 0.30, other: 0.32}    # how much of a trip's luck it doesn't share with the others of the outing: same_way.py
+reads:
+- households.auto_ownership
+- persons.licence
+- joint_tour_participants
+- tours
+- activities
+writes: [tours, trips, activities.begins, activities.lasts]
+skims: [CAR_TIME, CAR_DIST, WALK_DIST, TRANSIT_RIDE, TRANSIT_WAIT, TRANSIT_WALK, PARK_OUT_DRIVE, PARK_OUT_RIDE, PARK_OUT_WAIT, PARK_OUT_WALK, PARK_BACK_DRIVE, PARK_BACK_RIDE, PARK_BACK_WAIT, PARK_BACK_WALK]

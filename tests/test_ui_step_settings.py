@@ -153,6 +153,18 @@ def test_a_household_choice_shows_what_all_choose_at_once_and_what_each_can_do(t
     assert not (tmp_path / spec).exists() and whole["spec", "group_option", "requires"]["from"] == "activitysim/sandag"
 
 
+def test_a_setting_inside_another_has_words_of_its_own_there(tmp_path):
+    """Lots that fill up and cars that a home shares both ask for modes. What nobody gave is offered beside them."""
+    asked = {"pnr": ["Modes that park", "Full from"], "cars": ["Modes that take a car", "Cars of the home"]}
+    for key, names in asked.items():
+        (tmp_path / "project.yaml").write_text(
+            f"{TOP}steps:\n  tour_mode_choice: {{with: {{{key}: {{modes: [WALK]}}}}}}\n"
+        )
+        said = rows(Workspace(tmp_path).step("activitysim.tour_mode_choice"))
+        found = {r["name"]: r["from"] for at, r in said.items() if at[:2] == ("with", key)}
+        assert [found[name] for name in names] == ["this project", "standard value"]
+
+
 def test_the_shares_of_a_table_hold_for_a_range_of_a_column(ws):
     between = rows(ws.step("activitysim.trip_purpose"))["spec", "probabilities", "between"]
     assert between["value"] == {"start": ["depart_range_start", "depart_range_end"]} and not between["rare"]

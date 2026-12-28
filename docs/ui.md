@@ -110,14 +110,14 @@ which steps write it, or to take its value from another column. That writes one 
 ### Nests
 
 **Nests** draws the tree, with the scale of each nest in its box. A scale of 0 or less, or above its parent's, says so.
-A nest makes no difference when its scale equals its parent's, or 1 for a nest that is in no other. You can [move options between nests](ui-model.md#options-and-nests) here too.
+A nest makes no difference when its scale equals its parent's, or 1 for a nest that is in no other. Options [move between nests](ui-model.md#options-and-nests) here.
 
 ![The nests of tour_mode_choice as a tree, a scale in each nest](ui-nests.png)
 
 ### The rest of the spec
 
-**Availability** says when each option can be chosen, **Prepared columns** and **Attributes** list the values made for the terms, and **Alternatives** has
-the options and the groups of them. [All of them can be changed](ui-model.md) where they stand. A step that takes its logsums from another step's spec links to it at the right of the tabs.
+**Availability** says when each option can be chosen, **Prepared columns** and **Attributes** list the values made for the terms, and **Alternatives**
+the options and their groups. [All can be changed](ui-model.md) where they stand. A step that takes its logsums from another step's spec links to it at the right of the tabs.
 
 ### What a name is
 
@@ -189,6 +189,7 @@ The list at the left folds into a bar: **Steps** on Models, **Runs and decisions
 ```
 
 - **Change a number**: click it, type, and press Enter to go to the one below. Empty makes a blank cell, and Esc leaves it as it was.
+- **Change many**: [drag over them](ui-model.md#change-many-numbers-at-once) to multiply, fill or paste.
 - **Change a formula**: click it and [type](ui-model.md#write-a-formula), with a list of what fits. **Add a term** is at the foot of the table, **Copy** and
   **Delete** are in an open term.
 - **Rules, attributes, options and nests** have [a page of their own](ui-model.md).
@@ -205,7 +206,8 @@ The bar at the bottom counts what the project changes. **Show changes** lists ea
 
 | Button | Takes back |
 |---|---|
-| **Undo** | one change |
+| **Undo**, in the bar | your last edit of this page, whole. **Redo** makes it again |
+| **Undo**, beside a change | that one |
 | **Revert this model** | all changes of a step |
 | **Revert all** | every change |
 | **Bring my changes back**, or **Undo the last revert** | the revert itself |

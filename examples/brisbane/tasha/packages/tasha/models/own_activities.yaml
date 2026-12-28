@@ -1,0 +1,68 @@
+# What someone who goes out does alone besides work and school: each alternative is a row of the alternatives file, such as one shopping
+# trip and one visit. They are put into the day afterwards (`alone`), where some of them don't fit.
+type: mnl
+as: own_activities
+unit: persons
+filter: chooser.cdap_activity == 'M' or chooser.cdap_activity == 'N'
+alternatives_from: own_alts
+files: {own_alts: own_activities_alternatives.csv}
+prepare:
+  derived:
+    hours_away: away / 60    # between seven and nine at night, for work, school and what several do together
+    bound: num_mand > 0
+    together: outings_together > 0
+    parent: adult and household.num_school_children > 0
+    parent_of_young: adult and household.num_young_children > 0
+    no_cars: household.no_cars
+    few_cars: household.few_cars
+    friday: household.weekday == 5
+    after_covid: household.after_covid
+    reach_on_foot: household.home_zone_id.reach_on_foot
+    # someone who may go out only to drive a member of the home somewhere, or because they are taken along
+    may_have_none: num_mand > 0 or outings_together > 0 or household.hhsize > 1
+availability: (chooser.may_have_none or alt.total > 0) and (alt.business == 0 or (chooser.is_worker and chooser.bound))    # on the way to or from work
+keys:
+  ptype: {from: chooser.ptype, values: [1, 2, 3, 4, 5, 6, 7, 8]}
+utilities:
+- p.business[ptype] * alt.business
+- p.escort[ptype] * alt.escort
+- p.shopping[ptype] * alt.shopping
+- p.maint[ptype] * alt.othmaint
+- p.discr[ptype] * alt.othdiscr
+- p.eatout[ptype] * alt.eatout
+- p.social[ptype] * alt.social
+- p.second[ptype] * (alt.total >= 2)
+- p.third * (alt.total >= 3)
+- p.fourth * (alt.total >= 4)
+- p.second_business * (alt.business >= 2)
+- p.second_escort * (alt.escort >= 2)
+- p.second_shopping * (alt.shopping >= 2)
+- p.second_maint * (alt.othmaint >= 2)
+- p.second_discr * (alt.othdiscr >= 2)
+- p.second_eatout * (alt.eatout >= 2)
+- p.second_social * (alt.social >= 2)
+- p.bound[ptype] * (chooser.bound * (alt.total - alt.business))
+- p.bound_discr * (chooser.bound * (alt.othdiscr + alt.social))
+- p.together * ((chooser.together and not chooser.bound) * alt.total)
+- p.bound_together * ((chooser.together and chooser.bound) * alt.total)
+- p.hours_away * (chooser.hours_away * alt.total)
+- p.parent_escort * (chooser.parent * alt.escort)
+- p.parent_of_young_escort * (chooser.parent_of_young * alt.escort)
+- p.parent_other * ((chooser.parent or chooser.parent_of_young) * (alt.total - alt.escort))
+- p.female_escort * ((chooser.adult and chooser.female) * alt.escort)
+- p.female_shopping * ((chooser.adult and chooser.female) * alt.shopping)
+- p.female_maint * ((chooser.adult and chooser.female) * alt.othmaint)
+- p.female_discr * ((chooser.adult and chooser.female) * alt.othdiscr)
+- p.home_worker * (chooser.home_worker * alt.total)
+- p.home_days * (where(chooser.home_worker, 0, chooser.home_days) * alt.total)
+- p.no_cars * (chooser.no_cars * alt.total)
+- p.few_cars * (chooser.few_cars * alt.total)
+- p.age_80_up * ((chooser.age >= 80) * alt.total)
+- p.friday * (chooser.friday * alt.total)
+- p.after_covid * (chooser.after_covid * alt.total)
+- p.reach_on_foot * (chooser.reach_on_foot * (alt.eatout + alt.shopping))
+labels:
+  time left in the day: [hours_away]
+  cars owned: [no_cars, few_cars]
+  parents: [parent, parent_of_young]
+  working at home: [home_worker, home_days]
