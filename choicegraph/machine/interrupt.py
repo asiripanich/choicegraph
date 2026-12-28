@@ -92,6 +92,29 @@ def noted() -> Iterator[None]:
         _asked, _note = False, around
 
 
+@contextmanager
+def held() -> Iterator[None]:
+    """Ctrl-C that is pressed in the block does what it does once the block is over, so that nothing is left half done:
+    for a few quick steps, such as putting files back. An error or a Ctrl-C that leaves the block already says enough."""
+    before = answer()
+    if not callable(before) or threading.current_thread() is not threading.main_thread():
+        yield  # as in `noted`
+        return
+    pressed = False
+
+    def later(number: int, frame: FrameType | None) -> None:
+        nonlocal pressed
+        pressed = True
+
+    signal.signal(signal.SIGINT, later)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGINT, before)
+    if pressed:
+        signal.raise_signal(signal.SIGINT)
+
+
 class Ended(KeyboardInterrupt):
     """The process was told to end (`kill`, a closed terminal), which its child processes may not know."""
 
