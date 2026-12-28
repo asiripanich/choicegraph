@@ -1230,7 +1230,7 @@ and open <code class="docutils literal notranslate"><span class="pre">graph.html
 <h3>The interactive page<a class="headerlink" href="#the-interactive-page" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">-o</span> <span class="pre">page.html</span></code> writes one file that opens in any browser, with no network.
 <a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>. The <a class="reference internal" href="ui-run.html#the-graph"><span class="std std-ref">Run tab</span></a> of
-<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> has the same drawing, always up to date.</p>
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> has the same drawing, always up to date, and <strong>Save as a page</strong> there writes this file.</p>
 <p><img alt="the graph of the MTC example with the households table picked: the steps that write it in blue, the steps that only read it in orange" src="_images/ui-graph-table.png" /></p>
 <p>Each card is a <a class="reference internal" href="models/steps.html#stages"><span class="std std-ref">stage</span></a>; read down the columns for the order they run in. The colour before a step is the table
 that it writes. Click a step for what feeds it (blue) and what it feeds (orange), or a table for the steps that write it and those that only
@@ -1809,8 +1809,9 @@ term with no coefficient.</p></li>
 </section>
 <section id="tables">
 <h2>tables<a class="headerlink" href="#tables" title="Link to this heading">¶</a></h2>
-<p>Describes every table of the project as Markdown, from what <a class="reference internal" href="concepts/entities.html#what-a-column-holds"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> says each column holds</span></a>.</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">tables</span> examples/mtc_small <span class="na">--out</span> tables.md
+<p>Describes every table of the project, as a page or as Markdown, from what <a class="reference internal" href="concepts/entities.html#what-a-column-holds"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> says each column holds</span></a>.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">tables</span> examples/mtc_small <span class="na">-o</span> tables.html
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">tables</span> examples/mtc_small <span class="na">-o</span> tables.md
 </pre></div>
 </div>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -1821,8 +1822,8 @@ term with no coefficient.</p></li>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--out</span> <span class="pre">FILE</span></code></p></td>
-<td><p>the file to write; without it the text is printed</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--out</span> <span class="pre">FILE</span></code>, <code class="docutils literal notranslate"><span class="pre">-o</span></code></p></td>
+<td><p>the file to write: <code class="docutils literal notranslate"><span class="pre">.html</span></code> for <a class="reference internal" href="ui-model.html#save-as-a-page"><span class="std std-ref">a page to send to someone</span></a>, any other name for Markdown. Without it, the Markdown is printed</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--packages</span> <span class="pre">a,b</span></code></p></td>
 <td><p>only the tables of these packages</p></td>
