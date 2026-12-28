@@ -1,0 +1,3 @@
+description: twice as many public chargers per person
+constants:
+  CHARGERS_PER_CAP: 0.00144241

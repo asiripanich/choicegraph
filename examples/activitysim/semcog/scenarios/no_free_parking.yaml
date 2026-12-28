@@ -1,0 +1,4 @@
+description: nobody parks free at work
+coefficients:
+  free_parking:
+    calib_constant[free]: -30

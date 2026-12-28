@@ -1,0 +1,3 @@
+description: driving costs twice as much a mile
+constants:
+  costPerMile: 36.58   # cents; 18.29 in the base
