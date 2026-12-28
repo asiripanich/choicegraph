@@ -1437,7 +1437,7 @@ def test_how_two_runs_went_stands_side_by_side(app, page, city):
 
 
 def test_a_study_alone_stands_beside_its_own_run_of_the_project(app, page, city):
-    dashboard_city.drawn(city)
+    dashboard_city.drawn(city, draws=2)
     go(page, app, "results?base=limits")
     page.wait_for_function("document.querySelector('.ctitle h1')?.innerText === 'limits'")
     page.get_by_role("heading", name="What is uncertain").wait_for()
@@ -1945,6 +1945,7 @@ def test_a_row_of_a_study_opens_on_every_run_behind_it(app, page, city):
     dashboard_city.drawn(city)
     go(page, app, "results?base=base&runs=limits")
     card = page.locator("details", has=page.get_by_role("heading", name="What is uncertain"))
+    card.wait_for(timeout=60 * SECONDS)  # each of its 16 runs is compared first, over 10 s on a slow machine
     limit = card.get_by_role("row", name=re.compile("^walk_limit"))
     assert "9, from 4 to 12" in limit.inner_text()
     page.get_by_role("button", name="Open tour_mode").click()
@@ -1972,7 +1973,7 @@ def test_a_row_of_a_study_opens_on_every_run_behind_it(app, page, city):
 
 def test_the_page_keeps_still_while_a_study_is_read(app, page, city):
     """It takes seconds, and a click on what is below it would miss, or tick another run."""
-    dashboard_city.drawn(city)
+    dashboard_city.drawn(city, draws=2)
     go(page, app, "results?base=base")
     page.locator(".cresult").wait_for()
     tops = """() => ["[aria-label='Tick short_walks']", ".rlooks", ".cwho"]
@@ -3863,7 +3864,7 @@ def test_going_back_closes_the_filter_editor(app, page):
 
 def test_every_run_of_a_row_waits_for_a_run_made_again(app, page, city):
     """The dots of the run as it was are not shown under the numbers of the run as it is."""
-    dashboard_city.drawn(city)
+    dashboard_city.drawn(city, draws=2)
     asked: list = []
     go(page, app, "results?base=base&runs=limits")
     page.get_by_role("button", name="Open tour_mode").click()
