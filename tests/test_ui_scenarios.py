@@ -1,5 +1,6 @@
 """The Scenarios sheet (ui/scenario_sheet.py): what every scenario changes side by side, a cell of it, and whole scenarios."""
 
+import threading
 from functools import lru_cache
 from pathlib import Path
 
@@ -8,7 +9,7 @@ import pytest
 from choicegraph.core.settings import coefficient_rows, extends
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import ChoicegraphError
-from choicegraph.ui import scenario_sheet
+from choicegraph.ui import pages, scenario_sheet
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
 
@@ -481,3 +482,31 @@ def test_a_scenario_that_a_run_would_not_read_is_shown_with_the_reason(city):
     sheet = scenario_sheet.sheet(Workspace(city))
     row = next(r for r in sheet["rows"] if r["id"] == "constants/petrol")
     assert not row["there"] and "petrol" in scenario_sheet.problems(Workspace(city))["scenario/broken"]
+
+
+def test_the_sheet_is_read_while_an_edit_makes_its_answer(city, monkeypatch):
+    """The page asks for the sheet, and an edit begins before it is made: neither waits for the other for ever."""
+    ws, page = Workspace(city), pages.page
+    ws.state()
+    asked, edits = threading.Event(), threading.Event()
+
+    def slow(*args):
+        if threading.current_thread() is reads:
+            asked.set()
+            edits.wait(5)
+        return page(*args)
+
+    def edit():
+        with ws._at_once():  # as every edit answers
+            edits.set()
+            scenario_sheet.sheet(ws)
+
+    monkeypatch.setattr(pages, "page", slow)
+    reads = threading.Thread(target=scenario_sheet.sheet, args=[ws], daemon=True)
+    writes = threading.Thread(target=edit, daemon=True)
+    reads.start()
+    assert asked.wait(5)
+    writes.start()
+    for thread in (reads, writes):
+        thread.join(5)
+        assert not thread.is_alive()
