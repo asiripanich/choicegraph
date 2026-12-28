@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="The Bay Area, step by step" href="bay-area.html"><link rel="prev" title="Run the MTC loop example" href="mtc-loop.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="The Bay Area, step by step" href="bay-area.html"><link rel="prev" title="ActivitySim&#39;s models" href="activitysim-models.html">
         <link rel="canonical" href="https://cg.amarin.dev/dev/examples.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
@@ -214,6 +214,7 @@
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">MTC loop</a></li>
+<li class="toctree-l1"><a class="reference internal" href="activitysim-models.html">ActivitySim's models</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">All examples</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="bay-area.html">The Bay Area</a><input aria-label="Toggle navigation of The Bay Area" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="bay-area-counts.html">Traffic counts</a></li>
@@ -422,19 +423,23 @@ repository (<code class="docutils literal notranslate"><span class="pre">git</sp
 <td><p>the same loop, small: 25 zones of San Francisco, 5,000 households</p></td>
 <td><p><a class="reference internal" href="mtc-loop.html#the-small-version"><span class="std std-ref">The small version</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mtc-segments"><code class="docutils literal notranslate"><span class="pre">mtc_segments</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#activitysim"><code class="docutils literal notranslate"><span class="pre">activitysim</span></code></a></p></td>
+<td><p>ActivitySim's own examples, from San Francisco to Washington, each from its source to a run</p></td>
+<td><p><a class="reference internal" href="activitysim-models.html"><span class="std std-doc">ActivitySim's models</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mtc-segments"><code class="docutils literal notranslate"><span class="pre">mtc_segments</span></code></a></p></td>
 <td><p>car ownership on weighted segments of households, in a fractional run</p></td>
 <td><p><a class="reference internal" href="concepts/micro-fractional.html"><span class="std std-doc">Micro and fractional runs</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mtc-estimation"><code class="docutils literal notranslate"><span class="pre">mtc_estimation</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mtc-estimation"><code class="docutils literal notranslate"><span class="pre">mtc_estimation</span></code></a></p></td>
 <td><p>the coefficients of the MTC models fitted to a survey, ActivitySim's own estimation example</p></td>
 <td><p><a class="reference internal" href="estimation.html"><span class="std std-doc">Estimation</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#brisbane"><code class="docutils literal notranslate"><span class="pre">brisbane</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#brisbane"><code class="docutils literal notranslate"><span class="pre">brisbane</span></code></a></p></td>
 <td><p>a new city from open data: survey, map and timetable to fitted and calibrated models and a run of the whole region</p></td>
 <td><p><a class="reference internal" href="brisbane.html"><span class="std std-doc">Brisbane, step by step</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#own-code"><code class="docutils literal notranslate"><span class="pre">own_code</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#own-code"><code class="docutils literal notranslate"><span class="pre">own_code</span></code></a></p></td>
 <td><p>the MTC models plus a Python step, a summary and an extension kind of the project's own</p></td>
 <td><p><a class="reference internal" href="models/write-your-own-step.html"><span class="std std-doc">Write your own step</span></a>, <a class="reference internal" href="develop/extensions.html"><span class="std std-doc">Writing an extension</span></a></p></td>
 </tr>
@@ -479,6 +484,18 @@ extends <code class="docutils literal notranslate"><span class="pre">examples/mt
 <p><strong>Expected output.</strong> Four passes in 405 seconds on 4 cores, with a 1.5 GB peak. <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#readme">Its README</a> has the options:
 transit in every pass, shadow prices, the traffic that households don't make, and
 <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region">the whole region</a>.</p>
+</section>
+<section id="activitysim">
+<h2>activitysim<a class="headerlink" href="#activitysim" title="Link to this heading">¶</a></h2>
+<p><strong>What it shows.</strong> The models of MTC, ARC, MWCOG, PSRC, SEMCOG and SANDAG, each on the small sample of its region that ActivitySim ships.
+<a class="reference internal" href="activitysim-models.html"><span class="std std-doc">ActivitySim's models</span></a> shows them side by side.</p>
+<p><strong>What to look at.</strong> <code class="docutils literal notranslate"><span class="pre">WORK/NAME</span></code>, the project that <code class="docutils literal notranslate"><span class="pre">build.py</span></code> makes: its <code class="docutils literal notranslate"><span class="pre">import_report.md</span></code>, and the specs in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/models/</span></code>.</p>
+<p><strong>How to run it.</strong> <code class="docutils literal notranslate"><span class="pre">NAME</span></code> is <code class="docutils literal notranslate"><span class="pre">mtc</span></code>, <code class="docutils literal notranslate"><span class="pre">mtc-extended</span></code>, <code class="docutils literal notranslate"><span class="pre">arc</span></code>, <code class="docutils literal notranslate"><span class="pre">mwcog</span></code>, <code class="docutils literal notranslate"><span class="pre">psrc</span></code>, <code class="docutils literal notranslate"><span class="pre">semcog</span></code> or <code class="docutils literal notranslate"><span class="pre">sandag</span></code>:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/activitysim/build.py arc WORK
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/arc <span class="na">--sample</span> <span class="m">2000</span>
+</pre></div>
+</div>
+<p><strong>Expected output.</strong> 4 to 35 seconds on 4 cores and under 1 GB, once the kernels are compiled. ARC's 2,000 households make 17,729 trips.</p>
 </section>
 <section id="mtc-segments">
 <span id="mtc_segments"></span><h2>mtc_segments<a class="headerlink" href="#mtc-segments" title="Link to this heading">¶</a></h2>
@@ -572,14 +589,14 @@ step</span></a> builds the first way and <a class="reference internal" href="dev
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="mtc-loop.html">
+          <a class="prev-page" href="activitysim-models.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Run the MTC loop example</div>
+                <div class="title">ActivitySim's models</div>
                 
               </div>
             </a>
@@ -616,6 +633,7 @@ step</span></a> builds the first way and <a class="reference internal" href="dev
 <li><a class="reference internal" href="#">Examples</a><ul>
 <li><a class="reference internal" href="#mtc-small">mtc_small</a></li>
 <li><a class="reference internal" href="#mtc-region">mtc_region</a></li>
+<li><a class="reference internal" href="#activitysim">activitysim</a></li>
 <li><a class="reference internal" href="#mtc-segments">mtc_segments</a></li>
 <li><a class="reference internal" href="#mtc-estimation">mtc_estimation</a></li>
 <li><a class="reference internal" href="#brisbane">brisbane</a></li>

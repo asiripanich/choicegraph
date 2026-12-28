@@ -214,6 +214,7 @@
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../mtc-loop.html">MTC loop</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../activitysim-models.html">ActivitySim's models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../examples.html">All examples</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../bay-area.html">The Bay Area</a><input aria-label="Toggle navigation of The Bay Area" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../bay-area-counts.html">Traffic counts</a></li>
@@ -418,6 +419,8 @@ from nest to nest, and a new nest starts at a scale that changes no choice (<a c
 <li><p><strong>The order of the run is arranged in the browser app.</strong> Its stages are one list, moved by arrows or dragged, and a loop is a box around those it repeats: a stage goes in
 or out over its edge. Loops and flows are added and taken out there too. All of it is written to <code class="docutils literal notranslate"><span class="pre">run:</span></code> in project.yaml, each comment staying with its line
 (<a class="reference internal" href="../ui-model.html#the-order-of-the-run"><span class="std std-ref">The order of the run</span></a>).</p></li>
+<li><p><strong>ActivitySim's models of six regions as an example</strong>, <code class="docutils literal notranslate"><span class="pre">examples/activitysim</span></code>: MTC, MTC extended, ARC, MWCOG, PSRC, SEMCOG and SANDAG. One command downloads a model and its
+data from the source and makes a project that runs with no edit (<a class="reference internal" href="../activitysim-models.html"><span class="std std-doc">ActivitySim's models</span></a>).</p></li>
 <li><p><strong>Every setting of a step has a control in the browser app</strong>, with a sentence on what it does and where its value comes from: how many zones are sampled, how shadow prices
 are found, time windows, blocks and memory of its own, and what each kind of step takes. They were boxes of YAML for <code class="docutils literal notranslate"><span class="pre">with:</span></code> and <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> alone. The bar of changes
 lists <code class="docutils literal notranslate"><span class="pre">blocks:</span></code>, <code class="docutils literal notranslate"><span class="pre">chunk_mb:</span></code> and the other keys of <code class="docutils literal notranslate"><span class="pre">steps:</span></code> too (<a class="reference internal" href="../ui-model.html#settings-of-a-step"><span class="std std-ref">Settings of a step</span></a>).</p></li>
