@@ -62,7 +62,7 @@ def explain(
         if what_if:
             raise SpecError(f"{model}: a fractional run draws no choices, so --what-if has none to make again")
         return _parts_of_each(project, query, top)
-    asked = Asked(project, model, _names(project, model), choices, _options(query, of_option), detail)
+    asked = Asked(project, model, names_of(project, model), choices, _options(query, of_option), detail)
     if asked.inside is not None and choices.height == 1 and choices["option"][0] not in asked.inside:
         who, took = asked.names.chooser(choices["key"][0]), asked.names.option(choices["option"][0])
         raise DataError(f"{model}: {who} took {took}; leave out {_said(of_option)} to see why")
@@ -131,7 +131,7 @@ def _options(query: LogQuery, of_option: dict) -> np.ndarray | None:
     return functools.reduce(np.intersect1d, found, np.asarray(found[0]))
 
 
-def _names(project: Project, model: str) -> Names:
+def names_of(project: Project, model: str) -> Names:
     """What to call the model's choosers and options: a time window of a schedule also by its start and end."""
     names = project.log._names(model)
     try:
@@ -201,6 +201,15 @@ def _overall(asked: Asked) -> Explanation:
 def _group(asked: Asked, option: str, top: int) -> Explanation:
     """How the choosers that took an option differ from those that could have and did not."""
     assert asked.inside is not None
+    group, notes = apart(asked, option)
+    text = why_words.group_table(group) if asked.detail else why_words.group(group, top)
+    took = asked.choices.filter(pl.col("option").is_in(asked.inside))
+    return explanation([text], "\n", notes, group.terms, took)
+
+
+def apart(asked: Asked, option: str) -> tuple[why_words.Group, list[str]]:
+    """The numbers behind `_group`, and what to say of them. option: what the options asked about are called."""
+    assert asked.inside is not None
     is_in = pl.col("option").is_in(asked.inside)
     sides = [asked.choices.filter(is_in), asked.choices.filter(~is_in)]
     some = [even(side, MOST) for side in sides]
@@ -209,11 +218,9 @@ def _group(asked: Asked, option: str, top: int) -> Explanation:
         part.select("key", "weight", side=pl.lit(i), scale=pl.lit(weight(side) / (weight(part) or 1.0)))
         for i, (side, part) in enumerate(zip(sides, some))
     ).with_columns(pl.col("weight") * pl.col("scale"))
-    group = why_words.Group.of(asked.names, option, found, weights)
     if any(part.height < side.height for side, part in zip(sides, some)):
         notes = [sampled(pl.concat(some), asked.choices), *notes]
-    text = why_words.group_table(group) if asked.detail else why_words.group(group, top)
-    return explanation([text], "\n", notes, group.terms, sides[0])
+    return why_words.Group.of(asked.names, option, found, weights), notes
 
 
 def _kept(query: LogQuery, top: int, why: str) -> Explanation:

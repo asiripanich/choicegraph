@@ -211,6 +211,11 @@ def folder_of(decl: ProjectDecl, study: str) -> Path:
     return runs.run_folder(decl.root, study if runs.default_name(decl) == runs.DEFAULT_NAME else f"{study}.{decl.flow}")
 
 
+def held(decl: ProjectDecl) -> set[str] | None:
+    """The names of the skims that a run of the project reads; None when their store is not made yet."""
+    return _skims(decl, {}, make=False)[0]
+
+
 def _skims(decl: ProjectDecl, given: dict, make: bool) -> tuple[set[str] | None, str | None]:
     """The names of the skims that the runs read, and the digest of their store; None for a store that is not made."""
     given = {**decl.options, **given}

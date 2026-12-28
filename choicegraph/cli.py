@@ -69,7 +69,7 @@ from .core.parallel.block_plan import make_plan
 from .core.project import Project
 from .core.reporting.colour import mark, show
 from .core.reporting.progress import FILE as EVENTS, working
-from .core.reporting.words import note, problem, said, signed, ticked
+from .core.reporting.words import note, problem, said, signed, ticked, warnings_as_notes
 from .core.saved import runs, seeds, study_runs, why, why_words
 from .core.saved.warm import bases
 from .core.settings import calibration, extends, scenarios
@@ -472,15 +472,16 @@ def cmd_calibrate(args) -> int:
         saved.end("finished", peak=memory().peak)
         previous.drop()
     except BaseException as exc:
-        try:
-            saved.over(exc)
-        finally:
-            saved.close()
-            kept = previous.kept
-            previous.restore()
-            if kept:
-                print(f"the last result of calibration {cal.name} is put back as it was", flush=True)
-            _say_resume(folder, cal, name, began, args.passes)
+        with interrupt.held():  # pressed twice, or asked again by the app: the last result would be left half put back
+            try:
+                saved.over(exc)
+            finally:
+                saved.close()
+                kept = previous.kept
+                previous.restore()
+                if kept:
+                    print(f"the last result of calibration {cal.name} is put back as it was", flush=True)
+                _say_resume(folder, cal, name, began, args.passes)
         return 1
     finally:
         saved.close()
@@ -1373,8 +1374,6 @@ def cmd_explain(args) -> int:
             table = call.check(by=args.by)
         except (ChoicegraphError, KeyError) as exc:
             raise SpecError(f"cannot compare: {str(exc.args[0] if exc.args else exc).splitlines()[0]}") from exc
-        for warning in call.warnings:
-            show(note(warning), sys.stderr)
         show(why_words.against_the_model(table))
         return 0
     if args.shares:
@@ -1624,7 +1623,7 @@ def main(argv: list[str] | None = None) -> int:
                 return code
             if more:
                 show(said(more))
-        with interrupt.noted():
+        with interrupt.noted(), warnings_as_notes():
             code = args.fn(args)
         print(end="", flush=True)  # what is still to be written: a reader that is gone is said here, not as Python ends
         return code

@@ -408,6 +408,18 @@ def parent(tmp_path) -> Path:
     return copy_city(tmp_path / "parent")
 
 
+# On Windows, Chrome and Edge ask for a random port for each new connection (TcpPortRandomizationWin), and now and then
+# Windows refuses one: a file of the page is not loaded, with ERR_NO_BUFFER_SPACE. The browser heeds only the last list of
+# features to turn off, so all that Playwright turns off is here too (`disabledFeatures` in its driver).
+WITHOUT_RANDOM_PORTS = "--disable-features=" + ",".join(
+    """
+    TcpPortRandomizationWin AvoidUnnecessaryBeforeUnloadCheckSync DestroyProfileOnBrowserClose DialMediaRouteProvider
+    GlobalMediaControls HttpsUpgrades LensOverlay MediaRouter PaintHolding ThirdPartyStoragePartitioning
+    BlockOriginHeaderModificationOnRedirect Translate AutoDeElevate OptimizationHints msForceBrowserSignIn
+    """.split()
+)
+
+
 @pytest.fixture(scope="module")
 def browser(request):
     """The browser that --browser names, opened once."""
@@ -418,6 +430,7 @@ def browser(request):
         if name in ("firefox", "webkit"):
             opened = getattr(p, name).launch()
         else:
-            opened = p.chromium.launch(channel=name)  # chrome and msedge as this machine has them, or Playwright's own
+            # chrome and msedge as this machine has them, or Playwright's own
+            opened = p.chromium.launch(channel=name, args=[WITHOUT_RANDOM_PORTS] if sys.platform == "win32" else [])
         yield opened
         opened.close()

@@ -15,7 +15,9 @@ would have changed in the steps after it is a question for another run.
 from __future__ import annotations
 
 import textwrap
+from collections.abc import Sequence
 from math import ceil
+from typing import TYPE_CHECKING
 
 import polars as pl
 
@@ -28,6 +30,9 @@ from ..world.log import EACH, Explanation
 from .asked import MOST, Asked, even, explanation, labels, sampled, weight
 from .why_words import LISTED, Case, titles
 
+if TYPE_CHECKING:
+    from ..project import Project
+
 AFTER = mark("quiet", "Only this model is made again, not the steps after it.")
 HEADS = titles("for nothing", "half", "double")  # the columns of TIMES
 WIDE = 100  # characters of a line that lists labels
@@ -36,8 +41,6 @@ WIDE = 100  # characters of a line that lists labels
 def what_if(asked: Asked, change: dict[str, float] | None, option: str) -> Explanation:
     """change: label -> how many times as much it counts, all at once; None: each label by itself. option: what the
     options asked about are called."""
-    if asked.project.decl.method != "eet":
-        raise SpecError(f"{asked.model}: --what-if makes the draws of a run again, which needs one with method: eet")
     for label, times in (change or {}).items():
         if isinstance(times, bool) or not isinstance(times, int | float) or not 0 <= times < float("inf"):
             raise SpecError(f"--what-if {label}={times}: give how many times as much it counts, 0 or more")
@@ -46,11 +49,26 @@ def what_if(asked: Asked, change: dict[str, float] | None, option: str) -> Expla
     return _overall(asked, change) if asked.choices.height > EACH else _each(asked, change)
 
 
+def draws_again(project: Project) -> bool:
+    """Whether the random draws of a run can be made again: only explicit error terms belong to a chooser and an option."""
+    return project.decl.method == "eet"
+
+
+def moves(asked: Asked, stops: Sequence[float]) -> tuple[list[str], pl.DataFrame, list[str]]:
+    """The labels that have an amount; label, times, before, option and count: how many take another option when a label by itself
+    counts so many times as much, at each of `stops`; and what to say of these numbers."""
+    found, choices, notes = _made_again(asked, None, stops=stops)
+    moved = found.moved.join(choices.select("key", "weight", before="option"), on="key")
+    return found.labels, moved.group_by("label", "times", "before", "option").agg(count=pl.col("weight").sum()), notes
+
+
 def _made_again(
-    asked: Asked, change: dict[str, float] | None, turns: bool = False
+    asked: Asked, change: dict[str, float] | None, turns: bool = False, stops: Sequence[float] = TIMES
 ) -> tuple[Switches, pl.DataFrame, list[str]]:
     """The choices made again, those choices (key, option, and a weight that stands for all of them), and what to say
     where they are not all of them."""
+    if not draws_again(asked.project):
+        raise SpecError(f"{asked.model}: --what-if makes the draws of a run again, which needs one with method: eet")
     sides = [asked.choices]
     if asked.inside is not None:
         took = pl.col("option").is_in(asked.inside)
@@ -60,7 +78,7 @@ def _made_again(
         part.with_columns(pl.col("weight") * (weight(side) / (weight(part) or 1.0))) for side, part in zip(sides, some)
     ]
     choices = pl.concat(parts)
-    found, hangs = asked.switches(choices, change, turns)
+    found, hangs = asked.switches(choices, change, turns, stops)
     for label in change or {}:
         if label not in found.labels:
             has = f"its amounts: {', '.join(found.labels)}" if found.labels else "it has none"

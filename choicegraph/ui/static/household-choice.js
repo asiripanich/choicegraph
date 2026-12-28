@@ -7,6 +7,7 @@ import {
   amongSays, beside, classesOf, count, countsSays, half, halfSays, hourSays, levelsOf, nth, oddsSay, placeSays, REST, rivalOf, shortly, spaceOf, turnsOf, zoneSays,
 } from "./choice-space.js";
 import { chanceSays, ended, goesHome, Icon, iconOf, lower, notDrawn, RARE, timeSays, whoseSays } from "./day-timeline.js";
+import { wholeAddress } from "./whole-model.js";
 import { MiniMap, VIOLET } from "./zone-map.js";
 
 const FEW = 6, SHORT = 10;  // options that are shown at first, and as many as are shown all
@@ -237,6 +238,7 @@ export function HouseholdChoice({ h, choice: c, n, open, seen }) {
       <${Beside} ...${its} /><${Turns} ...${its} /><${Parts} ...${its} />` : null}
     ${known ? html`<${Known} ...${its} />` : null}
     ${known && known.notes.length ? html`<div class="hh-notes">${known.notes.map((text) => html`<p>${ended(text)}</p>`)}</div>` : null}
+    <p><a class="link" href=${`#${wholeAddress({ run: h.run, model: c.model, option: c.option })}`}>Who else took this, and who did not</a></p>
     <p class=${`hh-foot${seen.wait ? " hh-unseen" : ""}`}>From the choice log: <span class="mono">${c.model}</span>, key ${c.key}</p>
     <div class="hh-turn">${turn(list[at - 1], "‹ Earlier")}${turn(list[at + 1], "Next ›")}</div>`;
 }
