@@ -43,6 +43,8 @@ const runAddress = (step = "", of = "", calibration = null) =>
 const resultsAddress = (run) => `results?base=${encodeURIComponent(run)}`;  // that run alone
 const householdsAddress = ({ run, id, n, choice }) => ["households", run, id, n || choice && "0", choice].filter(Boolean).map(encodeURIComponent).join("/");
 
+const isStep = (id) => ![isLoop, isRun, isAdd].some((is) => is(id));  // and not another page of the Models tab
+
 // what the bar says when nothing is changed: what can be edited in the open tab
 function idleWords(step, tab, loop, run, add) {
   if (add) return "No changes.";
@@ -142,7 +144,7 @@ function App() {
     }
   }, [order, place]);
   useEffect(() => {
-    if (!where.id || isLoop(where.id) || isRun(where.id) || isAdd(where.id)) return;
+    if (!where.id || !isStep(where.id)) return;
     let stop = false;  // a slow answer about the step before must not replace this one
     const q = `step?id=${encodeURIComponent(where.id)}` + (where.file ? `&file=${encodeURIComponent(where.file)}` : "");
     // while a file does not read (it is being edited by hand) the step stays as it was, with any term being written
@@ -231,7 +233,7 @@ function App() {
       setChanges(out.changes);
       if (out.step && here.current === from) {
         if (!out.step.error) setStep(out.step);  // not only once lint has looked
-        else if (!out.step.unread) location.hash = ADD;  // a step that was added is out of the run again
+        else if (!out.step.unread && isStep(from.id)) location.hash = ADD;  // a step that was added is out of the run again
       }
       setNotice(null);
       await loadAll();
@@ -251,7 +253,7 @@ function App() {
     step && step.checked === false ? "Checking" : problems.length ? `${plural(problems.length, "problem")} found` : "Every step fits"].filter(Boolean).join(". ");
   const skip = () => focusOn(() => { const to = document.querySelector(".page .sheet") || document.querySelector("main"); if (to) to.tabIndex = -1; return to; });
   const frame = (body) => html`<${Stopped.Provider} value=${stopped}><div class="app">
-    <button class="skip" onClick=${skip}>Skip to the ${place.screen === "models" && ![isLoop, isRun, isAdd].some((is) => is(where.id)) ? "table" : "page"}</button>
+    <button class="skip" onClick=${skip}>Skip to the ${place.screen === "models" && isStep(where.id) ? "table" : "page"}</button>
     <${Top} project=${project} problems=${problems} screen=${place.screen} setScreen=${setScreen} open=${open} stopped=${stopped} />
     <p class="unseen" role="status">${stopped ? "" : status}</p>
     ${stopped ? html`<div class="notice" role="alert"><span>${GONE}</span></div>` : null}
