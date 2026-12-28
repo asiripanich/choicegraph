@@ -48,7 +48,7 @@ export function TablePage({ page, changes, post, shown, undo, open, visit }) {
     ${nothing ? html`<p class="mut sfile">Nothing matches.</p>` : null}
     ${section("Columns", "That the inputs have, or a model fills in.", things("attrs", columns), html`<${NewThing} what="column" names=${names} fields=${COLUMN} save=${(f) => add("attrs", f.name, { type: f.type === "none" ? null : f.type, unit: f.unit, description: f.description })} />`)}
     ${section("Worked out by a formula", "Every model that reads this table can use them.", formulas.map((x) => html`<${Formula} key=${x.name} x=${x} drop=${() => send(x.row.file, x.row.at, null)} ...${more} />`), html`<${NewThing} what="formula" names=${names} fields=${FORMULA} save=${(f) => add("derived", f.name, f.formula)} />`)}
-    ${section("Links", "A row of another table that each row belongs to.", things("links", linked), html`<${NewThing} what="link" names=${names} fields=${linkFields(page.tables)} save=${(f) => add("links", f.name, { to: f.to, missing: f.missing === "ok" ? "ok" : null })} />`)}
+    ${section("Links", "A row of another table that each row belongs to.", things("links", linked), html`<${NewThing} what="link" names=${names} fields=${linkFields(page.tables)} save=${(f) => add("links", f.name, { to: f.to, missing: f.has === "ok" ? "ok" : null, many: f.has === "many" ? true : null })} />`)}
     ${section("Checks", "What holds for every row of the inputs.", things("checks", checked), html`<${NewThing} what="check" names=${[]} fields=${CHECK} save=${(f) => add("checks", f.name, { level: f.level === "error" ? null : f.level, says: f.says })} />`)}
     ${words ? null : html`<section><div class="shead"><h2>The table</h2></div><${Rows} rows=${page.rows} ...${more} /></section>
       <${NewThing} what="table" names=${page.tables.map((t) => t.name)} fields=${TABLE} save=${async (f) => { if (await send(page.add, [f.name], { key: f.key }, { new: true })) { visit(`tables/${f.name}`); return true; } return false; }} />`}
@@ -81,7 +81,7 @@ const COLUMN = [["name", "Name"], ["type", "What it holds", KINDS], ["unit", "Un
 const FORMULA = [["name", "Name"], ["formula", "Formula", null, "age >= 65"]];
 const CHECK = [["name", "Every row", null, "age >= 0"], ["level", "When a row does not", LEVELS], ["says", "In words", null, "nobody is younger than 0"]];
 const TABLE = [["name", "Name"], ["key", "Key column", null, "firm_id"]];
-const linkFields = (tables) => [["name", "Name"], ["to", "Points to", tables.map((t) => [t.name, t.name])], ["missing", "May be empty", [["", "No"], ["ok", "Yes"]]]];
+const linkFields = (tables) => [["name", "Name"], ["to", "Points to", tables.map((t) => [t.name, t.name])], ["has", "Each row has", [["", "one, always"], ["ok", "one or none"], ["many", "several"]]]];
 const SENTENCES = ["description", "says"];
 const NEEDED = ["name", "formula", "key"];  // without which there is nothing to add
 

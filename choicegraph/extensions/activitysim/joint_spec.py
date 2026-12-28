@@ -350,11 +350,25 @@ SCHEMA = obj(
         ),
         "group_option": obj(
             {
-                "label": STR,
-                "requires": STR,
-                "member_model": STR,
-                "terms": {"type": "array", "items": obj({"when": STR, "coef": STR}, ("when", "coef"))},
-                "skip_all_members": BOOL,
+                "label": described(STR, "what the option is called where the choices are written", "Its name"),
+                "requires": described(
+                    STR,
+                    "a formula of the counts of each choice: the option is there where it is true",
+                    "Where it is there",
+                ),
+                "member_model": described(
+                    STR, "the spec file whose utility each member adds to it", "The model of what each one adds"
+                ),
+                "terms": described(
+                    {"type": "array", "items": obj({"when": STR, "coef": STR}, ("when", "coef"))},
+                    "what the whole group adds: a number (coef) where a formula of the counts (when) is true",
+                    "What the group adds",
+                ),
+                "skip_all_members": described(
+                    {**BOOL, "default": False},
+                    "the interactions of all members are left out where the option is taken, as in ActivitySim",
+                    "Leave out what a whole group gains",
+                ),
             },
             ("label",),
             "one thing more that the whole group chooses, such as a joint tour",
