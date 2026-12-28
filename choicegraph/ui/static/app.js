@@ -7,7 +7,7 @@
 import { html, render, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { CalibrationPage } from "./calibrate-setup.js";
 import { ChangeBar } from "./changes.js";
-import { api, focusOn, GONE, labelOf, leave, plural, Stopped } from "./common.js";
+import { api, focusOn, GONE, labelOf, OTHERS, leave, plural, Stopped } from "./common.js";
 import { writeHash } from "./compare-state.js";
 import { ADD, AddPage, isAdd } from "./add.js";
 import { ArrangePage, isRun } from "./arrange.js";
@@ -23,18 +23,22 @@ import { RunScreen } from "./run-screen.js";
 import { ScenariosScreen } from "./scenarios-screen.js";
 import { StepPage } from "./step.js";
 import { SummaryPage } from "./summary-page.js";
+import "./typed.js";
+import { readWhole, WHOLE, wholeAddress, WholeModel } from "./whole-model.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
 
 // #project/PAGE (project-screen.js), #project/tables/NAME (tables.js), #project/files/FILE; #scenarios (scenarios-screen.js); #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP; #run/estimate;
 // #calibration/NAME, #estimation/NAME and #summary/NAME, which set one up, a new one with no name; #results?... (compare-state.js),
 // #explain/RUN/HOUSEHOLD/N/CHOICE (households.js: N is a person's number, 0 for everyone; each part may be left out with those after it),
+// #explain/RUN/model/MODEL/OPTION (whole-model.js),
 // or a step: #package.step or #package.step|its file
 function placeFromHash() {
   if (/^#results(\?|$)/.test(location.hash)) return { screen: "results", hash: location.hash };
-  let parts, of = "";
+  let parts, of = "", query = "";
   try {
-    const [path, query] = location.hash.slice(1).split("?");
+    let path;
+    [path, query] = location.hash.slice(1).split("?");
     parts = path.split("/").map(decodeURIComponent);
     of = new URLSearchParams(query || "").get("of") || "";
   } catch (e) { parts = [""]; }  // cut short
@@ -45,6 +49,7 @@ function placeFromHash() {
   if (head === "run" && run === "estimate") return { screen: "run", calibrates: false, estimates: true, calibration: "", picked: part || "", of };
   if (head === "run") return { screen: "run", calibrates: false, calibration: "", picked: run || "", of };
   if (head === "calibration" || head === "estimation" || head === "summary") return { screen: head, name: run || "" };
+  if (head === "explain" && part === WHOLE) return readWhole(run, n, choice, query);
   if (head === "explain") return { screen: "explain", run: run || "", id: part || "", n: Number(n) || 0, choice: choice || "" };
   const [id, file] = parts.join("/").split("|");
   return { screen: "models", id: id || null, file: file || null };
@@ -55,7 +60,7 @@ const runAddress = (step = "", of = "", calibration = null) =>
   ["run", ...(calibration === null ? [] : ["calibrate", calibration]), step].filter(Boolean).map(encodeURIComponent).join("/") + (of ? `?of=${encodeURIComponent(of)}` : "");
 const setUpAddress = (kind, name) => [kind, name].filter(Boolean).map(encodeURIComponent).join("/");  // no name: a new one
 const resultsAddress = (run) => `results?base=${encodeURIComponent(run)}`;  // that run alone
-const explainAddress = ({ run, id, n, choice }) => ["explain", run, id, n || choice && "0", choice].filter(Boolean).map(encodeURIComponent).join("/");
+const explainAddress = ({ run, id, n, choice, whole, ...more }) => whole ? wholeAddress({ run, ...more }) : ["explain", run, id, n || choice && "0", choice].filter(Boolean).map(encodeURIComponent).join("/");
 
 const isStep = (id) => ![isLoop, isRun, isAdd].some((is) => is(id));  // and not another page of the Models tab
 
@@ -280,6 +285,8 @@ function App() {
     }
   }), []);
 
+  useEffect(() => { if (project) document.title = `${project.name} · choicegraph`; }, [project && project.name]);
+
   if (error) return html`<div class="app"><div class="stopped"><h1>Could not read the project</h1><p class="error">${error}</p></div></div>`;
   if (!project || !order) return html`<p class="loading">Reading the project…</p>`;
   const open = (id, file) => visit(stepAddress(id, file));
@@ -295,7 +302,9 @@ function App() {
     ${stopped ? html`<div class="notice" role="alert"><span>${GONE}</span></div>` : null}
     ${body}</div><//>`;
   if (place.screen === "results") return frame(html`<${ResultsScreen} hash=${place.hash} visit=${(to, replace) => visit(to.slice(1), replace)} signature=${signature} summary=${(name) => visit(setUpAddress("summary", name))}
-    openStep=${open} calibrate=${(name) => visit(runAddress("", "", name))} accepted=${(made) => { setChanges(made); loadAll(); }} toRun=${() => visit("run")} seeTimes=${(run) => visit(runAddress("", run))} carryOn=${(run) => { setForm({ ...form, from: run, name: "", asked: true }); visit("run"); }} />`);
+    openStep=${open} calibrate=${(name) => visit(runAddress("", "", name))} accepted=${(made) => { setChanges(made); loadAll(); }} toRun=${() => visit("run")} seeTimes=${(run) => visit(runAddress("", run))} carryOn=${(run) => { setForm({ ...form, from: run, name: "", asked: true }); visit("run"); }}
+    edits=${{ post: settingEdit }} />`);
+  if (place.screen === "explain" && place.whole) return frame(html`<${WholeModel} place=${place} visit=${(to, replace) => visit(explainAddress(to), replace)} toRun=${() => visit("run")} toMethod=${() => visit("project/run")} signature=${signature} />`);
   if (place.screen === "explain") return frame(html`<${ExplainScreen} place=${place} visit=${(to, replace) => visit(explainAddress(to), replace)} toRun=${() => visit("run")} signature=${signature} />`);
   if (place.screen === "run") return frame(html`<${RunScreen} project=${project} order=${order} reads=${reads} picked=${place.picked} of=${place.of} see=${(...to) => visit(runAddress(...to))}
     calibrates=${place.calibrates} calibration=${place.calibration} form=${form} setForm=${setForm} setUp=${(name) => visit(setUpAddress("calibration", name))} estimates=${place.estimates} estimate=${(name) => visit(name === undefined ? "run/estimate" : setUpAddress("estimation", name))} seeResults=${(run) => visit(resultsAddress(run))} compare=${(runs) => visit(writeHash(runs).slice(1))} toStudy=${() => visit("scenarios")} open=${open} />`);
@@ -336,23 +345,11 @@ function Top({ project, problems, screen, setScreen, open, stopped }) {
   const tab = (id, name) => html`<button class="tab" aria-current=${under === id ? "page" : "false"} onClick=${() => setScreen(id)}>${name}</button>`;
   return html`<header class="top">
     <span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span>
-    <span class="proj">${project.name}</span>${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}
+    ${OTHERS ? html`<a class="others" href=${OTHERS} title="Open another project, or make one">Projects</a>` : null}<span class="proj">${project.name}</span>${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}
     <nav class="tabs" aria-label="Screens">${tab("project", "Project")}${tab("models", "Models")}${tab("scenarios", "Scenarios")}${tab("run", "Run")}${tab("results", "Results")}${tab("explain", "Explain")}</nav>
     <span class="right">${stopped ? null : project.error ? html`<span class="nofit">A file does not read</span>` :
       project.looking ? html`<span class="mut">Checking…</span>` : problems.length ? html`<${ProblemCount} problems=${problems} open=${open} />` : html`<span class="fits">✓ Every step fits</span>`}</span>
   </header>`;
 }
 
-// What is typed in this app is a formula, a name or a number, which no browser should underline or put right; a box for a sentence
-// says data-words. It is done to the element because Preact sets properties: there is a text, and so true
-function asCode(box) {
-  if (!box.matches("input, textarea") || "words" in box.dataset) return;
-  box.spellcheck = false;
-  box.setAttribute("autocorrect", "off");
-  box.setAttribute("autocapitalize", "off");
-}
-new MutationObserver((changes) => {
-  for (const node of changes.flatMap((c) => [...c.addedNodes])) if (node.querySelectorAll) [node, ...node.querySelectorAll("input, textarea")].forEach(asCode);
-}).observe(document.body, { childList: true, subtree: true });
-addEventListener("focusin", (e) => asCode(e.target), true);  // one that gets the keyboard as it is made
 render(html`<${App} />`, document.getElementById("app"));

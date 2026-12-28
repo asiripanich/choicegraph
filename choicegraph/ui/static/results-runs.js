@@ -9,14 +9,16 @@ import { chipOf, fmtSeconds } from "./runs.js";
 const nameIn = (runs, name) => runs.some((r) => r.name === name);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// {runs, saved, error, look}: those that have numbers to show (api/dashboard/runs), every folder of runs/, also of a run that failed,
-// stopped or still goes (api/runs), and look() to read them now. runs is null until both are there. shown: a ref to the names of
+// {runs, saved, active, error, look}: those that have numbers to show (api/dashboard/runs), every folder of runs/, also of a run that failed,
+// stopped or still goes (api/runs), and look() to read them now. active:
+// what the app was asked to run (Runner.status). runs is null until both are there. shown: a ref to the names of
 // the runs that are asked for
 export function useSavedRuns(shown) {
   const [runs, setRuns] = useState(null);
   const [saved, setSaved] = useState(null);
+  const [active, setActive] = useState(null);
   const [error, setError] = useState(null);
-  const folders = () => api("runs").then((d) => setSaved((old) => same(old, d.runs) ? old : d.runs), () => setSaved((old) => old || []));
+  const folders = () => api("runs").then((d) => { setSaved((old) => same(old, d.runs) ? old : d.runs); setActive((old) => same(old, d.active) ? old : d.active); }, () => setSaved((old) => old || []));
   const look = () => {
     folders();
     api("dashboard/runs").then((d) => { setRuns(d.runs); setError(null); }, (e) => { setRuns((old) => old || []); setError(String(e.message || e)); });
@@ -30,7 +32,7 @@ export function useSavedRuns(shown) {
     document.addEventListener("visibilitychange", on);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", on); };
   }, []);
-  return { runs: saved && runs, saved: saved || [], error, look };
+  return { runs: saved && runs, saved: saved || [], active, error, look };
 }
 
 // the box of a run, for the keyboard to go on at
@@ -73,9 +75,9 @@ export function Runs({ runs, saved, ticked, state, view, columns, gone, toggle, 
         <button class="btn" onClick=${() => { focusNow(boxOf(name)); anyway(name); }}>Compare anyway</button></div>` : null}
       ${on && why("cannot", name) ? html`<div class="ccannot" role="note"><p>${coded(sentence(why("cannot", name), [...known.keys()]))}</p></div>` : null}</div>`;
   };
-  // those that have numbers first, and then those that did not finish; the seeds of a run are listed under it when it is the one that is shown
+  // those that have numbers first, and then those that did not finish, without the test runs that a look asks for; the seeds of a run are listed under it when it is the one that is shown
   const alone = ticked.length === 1 ? ticked[0].split("/")[0] : null;
-  const names = [...runs.filter((r) => !r.study).map((r) => r.name), ...saved.filter((r) => !r.name.includes("/") && !known.has(r.name)).map((r) => r.name)]
+  const names = [...runs.filter((r) => !r.study).map((r) => r.name), ...saved.filter((r) => !r.name.includes("/") && !r.batch && !known.has(r.name)).map((r) => r.name)]
     .flatMap((name) => [name, ...(name === alone ? seeds(name) : [])]);
   const count = ticked.filter((n) => names.includes(n)).length;
   // the base is one of those that are ticked: of a study, its own run of the project as it is

@@ -380,12 +380,47 @@ def test_a_base_of_one_run_beside_several_seeds(city):
     assert list(view["refused"]) == ["far"] and "base ran with seed 42 and far with seed 7" in view["refused"]["far"]
 
 
+# --------------------------------------------------------------------------- columns that are sums of the runs' changes
+def test_a_column_may_be_the_changes_of_several_runs_added_up(city):
+    """With the range of the sum: from what each lot of households changed in all of them, as in one run."""
+    trains = shutil.copytree(city / "runs" / "short_walks", city / "runs" / "trains")
+    drivers = tours(trains).filter(pl.col("mode") == "drive_alone")["tour_id"].to_list()
+    set_modes(trains, dict.fromkeys(drivers, "train"))
+    board, runs = Board(city), ["short_walks", "trains"]
+    sums = {
+        "walks": {"short_walks": 1.0},
+        "none": {"short_walks": 1.0, "trains": 0.0},
+        "more": {"short_walks": -1.0, "trains": 1.0},
+    }
+    for filters in ({}, LOW):
+        apart, view = board.view("base", runs, filters), board.look("base", runs, filters, sums=sums).said
+        assert [(c["name"], c["range"]) for c in view["columns"]] == [(name, "its households") for name in sums]
+        for part in ("alternatives", "groups"):
+            for label, row in rows(view, "tour_mode", part).items():
+                was = rows(apart, "tour_mode", part)[label]["changes"]
+                got = row["changes"]
+                assert got["walks"] == pytest.approx(was["short_walks"]) and got["none"] == got["walks"]
+                assert got["more"]["change"] == pytest.approx(was["trains"]["change"] - was["short_walks"]["change"])
+                assert got["more"]["low"] <= got["more"]["change"] <= got["more"]["high"]
+                assert row["values"]["more"] == pytest.approx(row["values"][""] + got["more"]["change"])
+        # the two runs are alike but for the tours that were moved, so the sum is surer than either
+        train = rows(view, "tour_mode")["train"]["changes"]
+        assert train["more"]["clear"] and train["more"]["change"] > 0
+        assert [v["changes"]["walks"] for v in view["levels"]] == [v["changes"]["short_walks"] for v in apart["levels"]]
+    # beside its own run it is what one run beside the other says, range and all
+    beside = rows(board.view("short_walks", ["trains"]), "tour_mode")["train"]["changes"]["trains"]
+    of = rows(board.look("base", runs, sums=sums).said, "tour_mode")["train"]["changes"]["more"]
+    assert of["change"] == pytest.approx(beside["change"]) and of["low"] == pytest.approx(beside["low"])
+    with pytest.raises(SpecError, match="nope: there is no saved run 'nope'"):
+        board.look("base", ["short_walks", "nope"], sums={"walks": {"short_walks": 1.0}})
+
+
 # --------------------------------------------------------------------------- runs that keep no tables, and studies
 def test_a_run_whose_state_is_gone_is_shown_for_what_it_kept(city, monkeypatch):
     short = "short_walks"
     run = city / "runs" / short
-    kept = SimpleNamespace(everyone=tables_of(run, {}), segments={"low": (LOW, tables_of(run, LOW))})
-    monkeypatch.setattr(boards, "kept", SimpleNamespace(read=lambda folder: kept))
+    have = SimpleNamespace(everyone=tables_of(run, {}), segments={"low": (LOW, tables_of(run, LOW))}, reached={})
+    monkeypatch.setattr(boards.kept, "read", lambda folder: have)
     whole = [Board(city).view("base", ["short_walks"], f) for f in ({}, LOW)]
     edit_meta(run, saved_run=False)
     shutil.rmtree(run / "state")

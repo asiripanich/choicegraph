@@ -72,6 +72,10 @@ b, strong { font-weight: 600; }
 .mark { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg, #7b2ff7, #ff2e7e 60%, #ffb21e); }
 .brand { font-weight: 600; font-size: var(--t-head); }
 .proj { font-weight: 600; margin-left: 14px; }
+.others { margin-left: 14px; color: var(--mut); text-decoration: none; }
+.others:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.others + .proj { margin-left: 0; }
+.others + .proj::before { content: "/"; margin-right: 10px; font-weight: 400; color: var(--mut); }
 .ext { color: var(--mut); font-size: var(--t-body); }
 .tabs { display: flex; gap: 2px; margin-left: 18px; }
 .tab { border: 0; background: transparent; border-radius: 7px; padding: 6px 13px; color: var(--mut); }
@@ -959,6 +963,29 @@ details.summary summary { cursor: pointer; }
   .cmap-box { height: min(56vh, 460px); }
 }
 
+/* who gains */
+.cgain { display: flex; flex-direction: column; gap: 12px; }
+.cgain h2 { font-size: var(--t-title); line-height: 1.25; }
+.cgain-one { white-space: nowrap; }
+.cgain-wide { overflow-x: auto; }
+.cgain-table { width: 100%; border-collapse: collapse; font-size: var(--t-body); font-variant-numeric: tabular-nums; }
+.cgain-table th, .cgain-table td { padding: 8px 8px 8px 0; text-align: right; vertical-align: middle; border-bottom: 1px solid var(--thin); }
+.cgain-table thead th { border-color: var(--edge); vertical-align: bottom; color: var(--mut); font-size: var(--t-small); font-weight: 400; }
+.cgain-table tr > :first-child { text-align: left; }
+.cgain-table tbody th { font-weight: 500; overflow-wrap: anywhere; }
+.cgain-table tbody th small { display: block; color: var(--mut); font-size: var(--t-small); font-weight: 400; }
+.cgain-table .cgain-bar { width: 44%; text-align: left; padding-right: 20px; }
+.cgain-bar > span { position: relative; display: block; height: 18px; }
+.cgain-bar i { position: absolute; top: 0; bottom: 0; }
+.cgain-bar .lose { background: #e2812f; border-radius: 3px 0 0 3px; }
+.cgain-bar .gain { background: #5a90dc; border-radius: 0 3px 3px 0; }
+.cgain-bar s { position: absolute; top: -5px; bottom: -5px; width: 1px; background: var(--edge-strong); }
+.cgain-bar b { position: absolute; top: 8px; height: 2px; background: var(--ink); }
+.cgain-pale i { opacity: .35; }
+.cgain-pale td { color: var(--mut); }
+.cgain-note { display: flex; flex-direction: column; gap: 5px; font-size: var(--t-body); max-width: 780px; }
+@media (max-width: 760px) { .cgain-table .cgain-bar { display: none; } }
+
 /* what the roads and the transit lines carry */
 .cnet-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 @media (min-width: 1001px) { .cnet-side { min-height: 640px; } }  /* as long as its list, so that the page stays where it is when a card takes its place */
@@ -1010,7 +1037,7 @@ details.summary summary { cursor: pointer; }
 /* what they could choose, beside what they chose */
 .compare .cviews { flex-wrap: wrap; align-self: flex-start; }
 .cask { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
-.cask-one { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; font-size: var(--t-body); }
+.cask-one { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 6px 9px; font-size: var(--t-body); }
 .cask-one select { max-width: min(420px, 100%); }
 .compare .step:disabled { opacity: .45; cursor: default; background: transparent; }
 .ccould { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
@@ -1028,6 +1055,8 @@ details.summary summary { cursor: pointer; }
 .ccould tbody tr:first-child > * { border-top: 0; }
 .ccould th:first-child { position: sticky; left: 0; z-index: 1; min-width: 112px; background: #fff; vertical-align: middle; }
 .ccould tbody th.cunder { padding-left: 14px; }
+.cwhy { color: inherit; text-decoration: none; }
+.cwhy:hover, .cwhy:focus-visible { color: var(--acc); text-decoration: underline; text-underline-offset: 3px; }
 .ccould tbody tr:hover > * { background: var(--soft); }
 .ccould td.few, .ccould th.few { color: var(--mut); }
 .ccould td.few > * { opacity: .5; }
@@ -1082,6 +1111,7 @@ details.summary summary { cursor: pointer; }
   .rail { width: 190px; }
   .top { height: auto; min-height: 52px; flex-wrap: wrap; padding: 6px 12px; }
   .ext { display: none; }
+  .brand:has(+ .others) { display: none; }  /* else the header takes a row more */
 }
 
 /* the Results screen: the runs, and how they went */
@@ -1109,3 +1139,45 @@ details.summary summary { cursor: pointer; }
 .reach .chip { margin-left: 0; }
 .rapart { font-size: var(--t-small); margin-left: 6px; }
 .rlong { max-height: none; }
+
+/* What did what (compare-parts.js): steps from the base to all the changes together. --a: the lower end of a bar, --h: its height,
+   --to: where the sum stands after it, as shares of the axis, which is --tall high */
+.cparts { display: grid; gap: 12px; }
+.cparts > p { margin: 0; max-width: 860px; }
+.cparts .cpanel-head { flex-wrap: wrap; }
+.cparts .cpanel-head > .cask-one { flex: 0 1 auto; }
+.cparts .cask-one select { max-width: 260px; }
+.cparts-more > summary, .cnames > summary { cursor: pointer; font-size: var(--t-body); font-weight: 500; }
+.cparts-more .ctable { max-width: 620px; margin: 8px 0; }
+.cparts-sum > * { font-weight: 600; }
+.cparts small { font-size: var(--t-small); }
+.cnames input { width: 100%; border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; color: var(--ink); }
+.cstate .ctrack { max-width: 420px; margin: 10px 0; }
+.wf { --tall: 240px; --over: 44px; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); max-width: calc(var(--n) * 170px); margin: 4px 0 0; padding: 0; list-style: none; }
+.wf li { display: grid; grid-template-rows: calc(var(--tall) + var(--over)) auto; min-width: 0; }
+.wf-box { grid-area: 1 / 1; position: relative; border-bottom: 1px solid var(--edge); }
+.wf-box i { position: absolute; left: 18%; right: 18%; bottom: calc(var(--a) * var(--tall)); height: max(2px, calc(var(--h) * var(--tall))); border-radius: 3px; background: #b9bfca; }
+.wf li:not(:last-child) .wf-box::after { content: ""; position: absolute; left: 82%; width: 36%; bottom: calc(var(--to) * var(--tall)); border-top: 1px dashed #8a93a3; }
+.wf-whole .wf-box i { border-radius: 3px 3px 0 0; }
+.wf-less .wf-box i { background: #e2812f; }
+.wf-more .wf-box i { background: #1b54ad; }
+.wf-chance .wf-box i { opacity: 0.4; }
+.wf-says { grid-area: 1 / 1; align-self: end; z-index: 1; padding: 3px 0; text-align: center; line-height: 1.25; font-variant-numeric: tabular-nums; transform: translateY(calc(-1 * (var(--a) + var(--h)) * var(--tall))); }
+.wf-less .wf-says { transform: translateY(calc(100% - var(--a) * var(--tall))); }
+.wf-says small { display: block; font-size: var(--t-small); color: var(--mut); }
+.wf-name { grid-row: 2; padding: 7px 4px 0; text-align: center; overflow-wrap: anywhere; }
+.cnames ul { display: grid; gap: 8px; margin: 10px 0; padding: 0; list-style: none; }
+.cnames li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 260px); align-items: center; gap: 12px; }
+.cnames li > .mono { overflow-wrap: anywhere; }
+@media (max-width: 760px) {  /* a phone: the same steps one under another, from left to right */
+  .wf { grid-template-columns: minmax(0, 1fr); gap: 11px; max-width: none; }
+  .wf li { grid-template: auto 14px / 1fr auto; gap: 3px 10px; align-items: baseline; }
+  .wf .wf-name { grid-area: 1 / 1; padding: 0; text-align: left; }
+  .wf .wf-says { grid-area: 1 / 2; align-self: baseline; padding: 0; transform: none; text-align: right; }
+  .wf .wf-says small { display: inline; }
+  .wf .wf-box { grid-area: 2 / 1 / auto / span 2; height: 14px; border-bottom: 0; background: linear-gradient(var(--edge), var(--edge)) bottom / 100% 1px no-repeat; }
+  .wf .wf-box i { top: 0; bottom: 0; right: auto; left: calc(var(--a) * 100%); width: max(2px, calc(var(--h) * 100%)); height: auto; border-radius: 3px; }
+  .wf li:not(:last-child) .wf-box::after { display: none; }
+  .cparts .cpanel-head > div:first-child { flex-basis: 100%; }
+  .cnames li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}

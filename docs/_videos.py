@@ -21,7 +21,7 @@ from typing import Any
 RAW = "https://raw.githubusercontent.com/asiripanich/choicegraph/"
 DECEMBER = "eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc"  # the commit that holds the videos of December 2026
 CHECKED = "ab5fd6ff8199e1c049457f20a5bf41bc6afd2ddb"  # that holds the ten made again for the docs of 0.6
-REMADE = "8b123a9422e5c7336ec3f9d90b6ec69420333ff7"  # that holds getting-started and read-a-model
+REMADE = "8b123a9422e5c7336ec3f9d90b6ec69420333ff7"  # that holds read-a-model
 
 
 @dataclass(frozen=True)
@@ -55,10 +55,10 @@ VIDEOS = (
     Video(
         "getting-started",
         "Getting started",
-        "3:22",
+        "3:46",
         "quickstart",
-        "Install it, run a model, follow a household through its day on a map, and try a change.",
-        commit=REMADE,
+        "Install it, run a model, tour the browser app, follow a household through its day on a map, and try a change.",
+        commit="6544c5480f2926ea61e0b549f3878102f042317a",
     ),
     Video(
         "import",
@@ -73,6 +73,15 @@ VIDEOS = (
         "2:12",
         "scenarios",
         "Double the transit fares in a small file, compare with the base run, and see how sure the answer is.",
+    ),
+    Video(
+        "future-years",
+        "Future years",
+        "1:08",
+        "future-years",
+        "2050 is a scenario with its own homes, people, land use and roads. A policy starts from it, and is compared with it.",
+        "Recorded with the development version, December 2026, with a made-up 2050",
+        commit="e5c7568ba68fda6e239dc8b9cc843cdcde3ee684",
     ),
     Video(
         "range-on-forecasts",
@@ -198,6 +207,15 @@ VIDEOS = (
         "bay-area",
         "The Bay Area's models meet 182 survey targets, and the traffic counts test the result.",
         "Made with the development version, December 2026",
+    ),
+    Video(
+        "policies",
+        "Test policies on a whole region",
+        "1:52",
+        "bay-area-policies",
+        "Close a bridge, charge cars downtown, build a rail line, move jobs and homes: six answers beside what a planner expected.",
+        "Runs of all 2.9 million households on a laptop with 36 GB of memory, December 2026",
+        commit="15bce1be94c535e5235124888b9fdacd3e34b0f6",
     ),
     Video(
         "brisbane",
@@ -470,6 +488,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "start-without-a-terminal",
+        "Start without a terminal",
+        "0:51",
+        "ui-start",
+        "Open a project, make one from a starter, or import one from ActivitySim: the app's first page does it.",
+        commit="da7d3b0e2719f93a155ab8286df5de913a6f957d",
+        group="videos-app",
+    ),
+    Video(
         "run-only-what-changed",
         "Run only what changed",
         "0:50",
@@ -551,6 +578,24 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "what-did-what",
+        "What did what?",
+        "1:17",
+        "what-did-what",
+        "A scenario changes three things at once: how much of the result did each of them do?",
+        commit="27ea6318b01e6489010b7b77890427b111495df6",
+        group="videos-app",
+    ),
+    Video(
+        "app-gains",
+        "Who gains, and how much",
+        "1:17",
+        "who-gains",
+        "What a scenario is worth to people, in dollars, in minutes and as a share of income, by group and on a map.",
+        commit="f304a1d5a956be46d071b0a48106f3ecb86fe113",
+        group="videos-app",
+    ),
+    Video(
         "app-roads",
         "See what the roads and transit lines carry",
         "1:13",
@@ -600,6 +645,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "explain-a-whole-model",
+        "Explain a whole model",
+        "0:58",
+        "ui-whole-model",
+        "Few tours drive alone: what sets them apart, and how many more would if parking counted half. A slider makes the choices again.",
+        commit="86c4dd343e23ce3bb7dbdc266fd283a4131c69d1",
+        group="videos-app",
+    ),
+    Video(
         "households",
         "Follow a household through its day",
         "1:44",
@@ -626,6 +680,16 @@ VIDEOS = (
         "in-your-browser",
         "One page holds the app, a project and Python: change a number, run the 45 steps and compare, with nothing to install.",
         commit="fe367e586fdb5038b45c4389e983153175f28774",
+        group="videos-app",
+    ),
+    Video(
+        "download-this-project",
+        "Take your model home from the browser",
+        "0:50",
+        "in-your-browser",
+        "What you changed in the browser tab, as a zip that opens on your computer and makes the same choices.",
+        commit="58f8696d5efbaccc39f6a23d4d7d20ce27604795",
+        section="#download-this-project",
         group="videos-app",
     ),
     Video(

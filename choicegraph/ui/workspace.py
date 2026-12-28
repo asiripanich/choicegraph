@@ -57,7 +57,16 @@ OPS = {
     "set_column": "tables",
     **dict.fromkeys(("set_table", "set_skims"), "data_page"),
     **dict.fromkeys(
-        ("set_cell", "new_scenario", "describe_scenario", "rename_scenario", "delete_scenario", "set_study"),
+        (
+            "set_cell",
+            "new_scenario",
+            "describe_scenario",
+            "name_parts",
+            "start_scenario",
+            "rename_scenario",
+            "delete_scenario",
+            "set_study",
+        ),
         "scenario_sheet",
     ),
 }
@@ -1433,20 +1442,22 @@ def _is_model(step: "StepDecl") -> bool:
 def _run_row(name: str, meta: dict, size: int | None) -> dict:
     """A saved run in the list the Run and Results screens show. outcome: its status in one word, also for a run of
     several seeds or a study; opens: whether the Results screen has something to show of it; times: whether it has steps
-    of its own, for the Run screen."""
+    of its own, for the Run screen; batch: the kind of a batch of test runs (core.batch), whose question has a page of its own."""
     from ..core.saved import runs
 
     scenario = meta.get("scenario")
     outcome = meta.get("outcome") or runs.status(meta)
-    several = "seeds" in meta or "wanted" in meta  # run --seeds, or a study: their runs are in the folder
+    several = "seeds" in meta or "wanted" in meta  # run --seeds, a study or a batch: their runs are in the folder
+    batch = meta.get("kind") if "wanted" in meta else None
     return {
         "name": name,
         **{k: meta.get(k) for k in ("started", "seconds", "peak_gb", "message", "flow")},
         "status": meta.get("status") if several else outcome,
         "outcome": outcome,
         # of a study there is nothing to show before it has numbers, and of any other run how far it got
-        "opens": outcome != "unreadable" and ("wanted" not in meta or outcome == "finished"),
+        "opens": outcome != "unreadable" and not batch and ("wanted" not in meta or outcome == "finished"),
         "times": not several and outcome != "unreadable",
+        "batch": batch,
         "scenario": scenario.get("name") if isinstance(scenario, dict) else scenario,
         "mb": None if size is None else round(size / 1e6, 1),
     }

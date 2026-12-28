@@ -6,6 +6,10 @@ panel for everyone, and every panel for each segment of the project's segments.y
     outputs/panels.parquet      the rows of all these tables, one table after another
       its metadata              for everyone and each segment: its filters, and the rows and columns of each panel
 
+A run that a batch makes (core.batch) keeps its rows until the batch has read them. Its tables have
+what each lot of households adds to the value of the row (LOTS_OF, core.panels.lots) and to the count behind a share
+(COUNTS_OF), so its changes have a range of chance too.
+
 A filter that is not one of these segments needs a new run (`choicegraph study NAME --again`), or one that keeps its state.
 
 A run in blocks leaves the same file. Each block adds up its own households (`write_part`), and the combine phase puts the
@@ -19,14 +23,14 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import polars as pl
 
-from ...errors import SpecError
+from ...errors import DataError, SpecError
 from ..packages.decl import Declarations
 from ..reporting import runlog
 from ..saved import runs
@@ -37,6 +41,7 @@ from ..settings.segments import Segment
 from ..tables.summaries import Summary, compute, merged, whole_region
 from ..world.layout import Layout
 from ..world.links import partitioned_entities
+from . import lots
 from .index import Index, Table, none_of
 from .levels import levels
 from .panels import Panel, Panels, panels
@@ -44,8 +49,9 @@ from .panels import Panel, Panels, panels
 if TYPE_CHECKING:
     from ..project import Project
 
-FILE = "panels.parquet"
+FILE = runs.PANELS
 EVERYONE = ""  # the name of the set of tables without filters, as no segment can be called
+LOTS_OF, COUNTS_OF = "lots", "counts"  # the columns of what each lot adds; the others are called by their number
 Filters = Mapping[str, str]  # table -> the rows it keeps, as an expression
 Masks = Mapping[str, "np.ndarray | None"]  # table -> which of its rows the filters keep (None: all of them)
 Parts = Mapping[str, Mapping[str, list[Table]]]  # segment -> panel -> what each block adds to it
@@ -57,6 +63,15 @@ class Kept:
 
     everyone: dict[str, Table]  # panel -> its table
     segments: dict[str, tuple[dict[str, str], dict[str, Table]]]  # segment -> its filters then, and its tables
+    reached: dict[str, Reached] = field(default_factory=dict)  # segment -> the rows it reaches, where the run says
+
+
+@dataclass(frozen=True)
+class Reached:
+    """How many rows of each table the filters keep."""
+
+    rows: dict[str, tuple[int, int]]  # table -> those kept, and all
+    lots: dict[str, np.ndarray]  # table -> what each lot of households adds to those kept
 
 
 # --------------------------------------------------------------------------- before the run
@@ -103,6 +118,23 @@ def write(
         if tables is not None:
             sets.append((name, filters, tables))
     write_sets(Layout(folder).outputs / FILE, sets)
+
+
+def write_with_lots(index: Index, segments: Mapping[str, Segment], folder: str | Path) -> None:
+    """Leave in the folder of a saved run that still has its rows, open as `index`, all that a page of changes asks of them:
+    the tables for everyone and for each segment, and what each lot of households adds to every row."""
+    sets: list[tuple[str, Filters, Mapping[str, Table | None]]] = []
+    reached: dict[str, dict] = {}
+    for name, filters in _sets(segments):
+        try:
+            masks = index.masks(filters)
+        except (SpecError, DataError, pl.exceptions.PolarsError):  # a word for a column of numbers: no such rows
+            continue
+        found = index.tables(masks)
+        sets.append((name, filters, {p: t if t.narrowed or not filters else None for p, t in found.items()}))
+        added = {table: [round(float(x), 6) for x in its] for table, its in index.in_lots(masks).items()}
+        reached[name] = {"rows": index.rows(masks), "lots": added}
+    write_sets(Layout(folder).outputs / FILE, sets, {"reached": reached}, with_lots=True)
 
 
 def _worked_out(
@@ -279,9 +311,14 @@ def read(folder: str | Path) -> Kept:
     path = Layout(folder).outputs / FILE
     if not path.is_file():
         return Kept(from_summaries(folder), {})
-    everyone, *others = read_sets(path)
+    head = read_head(path)
+    everyone, *others = read_sets(path, head)
     tables = everyone.tables()
-    return Kept(tables, {s.name: (s.filters, s.tables(tables)) for s in others})
+    reached = {
+        name: Reached({t: (n, of) for t, (n, of) in r["rows"].items()}, {t: np.array(x) for t, x in r["lots"].items()})
+        for name, r in head.get("reached", {}).items()
+    }
+    return Kept(tables, {s.name: (s.filters, s.tables(tables)) for s in others}, reached)
 
 
 def left(folder: str | Path) -> bool:
@@ -321,10 +358,10 @@ def from_summaries(folder: str | Path) -> dict[str, Table]:
 Sets = Sequence[tuple[str, Filters, Mapping[str, Table | None]]]  # name, filters, tables
 
 
-def write_sets(path: Path, sets: Sets, about: Mapping[str, Any] | None = None) -> None:
+def write_sets(path: Path, sets: Sets, about: Mapping[str, Any] | None = None, with_lots: bool = False) -> None:
     """Every table's rows one after another in one frame of few columns, as a file is read a column at a time: the first
     text column of each table is one of them, its second another, and so on for each type. The head says which of them
-    each column of a table is."""
+    each column of a table is. with_lots: what each lot adds to a row goes with it, in the last column."""
     head: list[dict] = []
     frames: list[pl.DataFrame] = []
     places: dict[tuple[pl.DataType, int], int] = {}  # (type, which one of that type in its table) -> column of the file
@@ -340,11 +377,16 @@ def write_sets(path: Path, sets: Sets, about: Mapping[str, Any] | None = None) -
             types = table.frame.dtypes
             at = [places.setdefault((d, types[:i].count(d)), len(places)) for i, d in enumerate(types)]
             listed.append([panel, table.rows, table.frame.height, dict(zip(table.frame.columns, at, strict=True))])
-            frames.append(pl.DataFrame([c.alias(str(k)) for c, k in zip(table.frame.get_columns(), at, strict=True)]))
+            columns = [c.alias(str(k)) for c, k in zip(table.frame.get_columns(), at, strict=True)]
+            for called, its in ((LOTS_OF, table.lots), (COUNTS_OF, table.count_lots)):
+                if with_lots and its is not None and table.frame.height:
+                    columns.append(pl.Series(called, its.T.astype(np.float32)))
+            frames.append(pl.DataFrame(columns))
         head.append({"name": name, "filters": dict(filters), "tables": listed})
     body = pl.DataFrame()
     if frames:
-        body = pl.concat(frames, how="diagonal").select(str(k) for k in places.values())
+        last = [c for c in (LOTS_OF, COUNTS_OF) if any(c in f.columns for f in frames)]
+        body = pl.concat(frames, how="diagonal").select(*(str(k) for k in places.values()), *last)
     text = json.dumps({"sets": head, **(about or {})}, ensure_ascii=False, separators=(",", ":"))
     path.parent.mkdir(parents=True, exist_ok=True)
     body.write_parquet(path, compression="zstd", compression_level=10, statistics=False, metadata={"tables": text})
@@ -383,6 +425,13 @@ class Set:
             at += height or 0
         return out
 
+    def _lots(self, called: str, place: Place) -> np.ndarray | None:
+        """What each lot adds to the rows of a table, a line for each lot; None where the file does not say."""
+        its = next((c for c in self.columns[-2:] if c.name == called), None)
+        if its is None or not place.height or its[place.at] is None:
+            return None
+        return its.slice(place.at, place.height).to_numpy().reshape(place.height, lots.LOTS).T
+
     def tables(self, everyone: Mapping[str, Table] | None = None) -> dict[str, Table]:
         """panel -> its table. everyone: whose table a panel has that the filters do not reach."""
         out = {}
@@ -391,7 +440,8 @@ class Set:
                 out[panel] = Table(pl.DataFrame(), why=why[0])
             elif place is not None:
                 mine = [self.columns[k].slice(place.at, place.height).alias(c) for c, k in place.columns.items()]
-                out[panel] = Table(pl.DataFrame(mine), rows)
+                its, counts = (self._lots(called, place) for called in (LOTS_OF, COUNTS_OF))
+                out[panel] = Table(pl.DataFrame(mine), rows, lots=its, count_lots=counts)
             elif everyone is not None and panel in everyone:
                 out[panel] = replace(everyone[panel], narrowed=False)
         return out

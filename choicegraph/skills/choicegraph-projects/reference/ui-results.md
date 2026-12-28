@@ -10,11 +10,14 @@ This page shows how to read these two tabs of [the browser app](ui.md).
 | what a run gave | [Results](#results) |
 | what a scenario changes, and for whom | [What they chose](#compare) |
 | where it changes something | [On a map](ui-map.md) |
+| which change did what | [What did what](https://cg.amarin.dev/stable/what-did-what.html) |
+| who gains, in dollars and minutes | [Who gains](who-gains.md) |
 | which roads are full | [Roads and transit](ui-roads.md) |
 | why few people take the bus | [What people could choose](#what-people-could-choose) |
 | how long each step took, and what an edit makes out of date | [How it ran](#how-it-ran) |
 | whether a calibration met its targets | [The report of a calibration](#the-report-of-a-calibration) |
 | why one person chose this | [Explain](#explain) |
+| why few take an option | [A whole model](ui-whole-model.md) |
 
 ## Results
 
@@ -33,7 +36,7 @@ This page shows how to read these two tabs of [the browser app](ui.md).
 - **A run that failed or was stopped has no box to tick.** Click its name to see its message and the steps it got through.
 - **A run of several seeds** is one run in the list. Click its name to have its seeds under it.
 
-The first time, the tab opens with `base` beside one other run. The address holds all you picked, so a reload shows the same.
+The tab opens with `base` beside one other run. The address holds all you picked.
 The row under the title says what to see of these runs.
 
 ## What they chose
@@ -115,7 +118,7 @@ gave a real chance:
 
 **Group by** splits the choosers by any column of their own, or of their person or household. The filters work here too, and buttons above the table pick the run.
 
-The app works the options out again from the run's tables, skims and coefficients, which takes a few seconds for each decision.
+Working the options out takes a few seconds for each decision.
 
 <details>
 <summary>Its limits</summary>
@@ -186,8 +189,8 @@ When a number is no longer what the calibration started from, the page says whic
 
 ![The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely](https://cg.amarin.dev/stable/_images/ui-household.png)
 
-<span id="households"></span>The **Explain** tab follows one simulated household through its day. Look at a few before you trust a run, to find a fault in
-a model, or to explain a result. In a terminal, [`choicegraph explain`](explain.md) says why a choice was made.
+<span id="households"></span>The **Explain** tab follows one simulated household through its day. Look at a few before you trust a run, or to explain a result.
+In a terminal, use [`choicegraph explain`](explain.md).
 
 
 - **The map** has a line for each trip in the colour of the person who makes it, and [streets](inputs.md#streets-under-the-map) below.

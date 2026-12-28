@@ -3,6 +3,7 @@
 
 import json
 import shutil
+import signal
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -719,9 +720,12 @@ def test_calibrate_recovers_known_shifts_keeps_them_as_a_scenario_and_accept_wri
     # accept: the five cells change in the CSV, every other character stays, and the scenario goes
     csv = city / "packages" / "travel" / "models" / "tour_mode.csv"
     before = csv.read_text().splitlines()
+    later = city / "scenarios" / "later.yaml"
+    later.write_text("extends: modes  # as people are\noptions: {households: 40}\n")
     capsys.readouterr()
     assert main(["calibrate", "modes", str(city), "--accept"]) == 0
     assert "tour_mode.csv: 5 cells written" in capsys.readouterr().out
+    assert later.read_text() == "options: {households: 40}\n"  # what it started from is the project now
     after = csv.read_text().splitlines()
     changed = [i for i, (a, b) in enumerate(zip(before, after)) if a != b]
     assert len(before) == len(after) and changed == [1, 2, 3] and after[2].endswith(",mid and high income")
@@ -2277,9 +2281,18 @@ def test_an_interrupted_calibration_puts_the_last_result_back(done, capsys, monk
         write(*args, **kwargs)
         raise KeyboardInterrupt
 
+    put, again = runs.put, []
+
+    def pressed_again(path, what):  # Ctrl-C once more, while the run that stopped is deleted
+        put(path, what)
+        if what == {"status": "deleted"}:
+            again.append(path)
+            signal.raise_signal(signal.SIGINT)
+
+    monkeypatch.setattr(runs, "put", pressed_again)
     monkeypatch.setattr(calibration, "write_scenario", stopped)
     capsys.readouterr()
-    assert main(["calibrate", "modes", str(city), *OPT, "--passes", "3"]) == 130
+    assert main(["calibrate", "modes", str(city), *OPT, "--passes", "3"]) == 130 and again
     assert "the last result of calibration modes is put back as it was" in capsys.readouterr().out
     assert {p.name: p.read_bytes() for p in (city / "scenarios").iterdir()} == scenarios
     assert (city / "runs" / "modes" / "calibration" / "cells.csv").read_bytes() == cells

@@ -54,6 +54,7 @@ ASKED = 48  # questions whose tables are kept
 LONG = 200  # the letters of a filter that a message about it repeats
 LOOKED = 20  # the values that a filter names for a column that are looked up in the run, for a note
 SAID = 3  # of those that no row has
+COUNTS = "#counts"  # after a panel's name: the lots of the counts behind its shares
 STEP = 1e-4  # how far a number is moved, as a share of it, to see what moves with it
 _CANNOT = (DataError, SpecError, pl.exceptions.PolarsError)  # why a run has no table for a panel
 
@@ -73,6 +74,7 @@ class Table:
     narrowed: bool = True  # False: the filters do not reach it, so it is that of everyone
     why: str = ""  # why there is none for the rows that the filters keep; the frame is empty then
     lots: np.ndarray | None = field(default=None, repr=False, compare=False)  # of its value shown (core.panels.lots)
+    count_lots: np.ndarray | None = field(default=None, repr=False, compare=False)  # of the counts behind its shares
 
 
 @dataclass(frozen=True)
@@ -322,7 +324,7 @@ class Index:
             everyone=_without(made.everyone, want),
             counts=_without(made.counts, want),
             left_out=_without(made.left_out, want),
-            apart=_without(made.apart, want),
+            apart=_without(made.apart, {*want, *(name + COUNTS for name in want)}),
         )
         self._answers.clear()
         self.__dict__.pop("_summaries", None)
@@ -460,8 +462,9 @@ class Index:
         if filtered:
             for name, t in self.partial(masks).items():
                 out[name] = Table(merged(self._asked_for.shown[name].summary, [t.frame]), t.rows, t.narrowed)
-            for name, a in self._apart({name: t.frame for name, t in out.items()}, masks).items():
-                out[name] = dataclasses.replace(out[name], lots=a)
+            its = self._apart({name: t.frame for name, t in out.items()}, masks)
+            for name in out:
+                out[name] = dataclasses.replace(out[name], lots=its.get(name), count_lots=its.get(name + COUNTS))
         for name, panel in self._asked_for.shown.items():
             if name not in out and name not in self._made.left_out:
                 try:
@@ -477,10 +480,9 @@ class Index:
 
     def _under_none(self, panel: Panel) -> Table:
         frame, made = self._of_everyone(panel), self._made
-        apart = made.apart.get(panel.name)
-        return Table(
-            frame, made.counts.get(panel.name), lots=None if apart is None else np.array(self._arrays.get(apart))
-        )
+        its = (made.apart.get(name) for name in (panel.name, panel.name + COUNTS))
+        lots_, counts = (None if a is None else np.array(self._arrays.get(a)) for a in its)
+        return Table(frame, made.counts.get(panel.name), lots=lots_, count_lots=counts)
 
     def _python_under(self, panel: Panel, under: Mapping[str, Table]) -> Table:
         """A Python summary under filters. under: the panels that are not Python."""
@@ -533,12 +535,14 @@ class Index:
         self, frames: Mapping[str, pl.DataFrame], masks: Mapping[str, np.ndarray | None]
     ) -> dict[str, np.ndarray]:
         """What each lot of households adds to the tables of these panels under the masks (core.panels.lots), of those that
-        it can be told of."""
+        it can be told of; under the panel's name and COUNTS, to the counts behind its shares."""
         made, get, out, homes = self._made, self._arrays.get, dict[str, np.ndarray](), self.homes
         for table in self.tree:
             its = [self._asked_for.shown[name] for name in frames if self._asked_for.shown[name].entity == table]
             its = [p for p in its if lots.has(p.summary) and len(made.panels[p.name].groups) <= lots.MOST]
             out.update({p.name: np.zeros((lots.LOTS, frames[p.name].height)) for p in its if not self._by_chance(p)})
+            shares = [p.name for p in its if p.name in out and p.summary.kind in ("share_of", "bins")]
+            out.update({name + COUNTS: out[name] for name in shares})
             its = [p for p in its if p.name not in out]
             if not its:
                 continue
@@ -553,7 +557,9 @@ class Index:
             for p in its:
                 c = made.panels[p.name]
                 if (a := lots.apart(p.summary, c, frames[p.name], found[c.codes, c.values], homes)) is not None:
-                    out[p.name] = a
+                    out[p.name], counts = a
+                    if counts is not None:
+                        out[p.name + COUNTS] = counts
         return out
 
     def _python_apart(self, panel: Panel, frame: pl.DataFrame, of: Callable[[Panel], Table]) -> np.ndarray | None:
@@ -610,7 +616,7 @@ class Index:
             every = counting.Asked(np.ones(self._made.heights[table], np.uint8), 1)
             out[table] = counting.counted([every], masks.get(table), None, self._lots(table))[0].rows
             out[table] = lots.beyond(out[table][:, None], self.homes)[:, 0]
-        return out
+        return {table: its.round(6) for table, its in out.items()}
 
     @cached_property
     def homes(self) -> np.ndarray:
@@ -726,7 +732,7 @@ class Index:
         groups: list[Group] = []
         at = np.full(len(rows), choice_sets.NONE)
         if by is not None:
-            groups, at = choice_sets.grouped(self._held_by(table, by, rows), self.meaning(*by))
+            groups, at = choice_sets.grouped(self.held_by(table, by, rows), self.meaning(*by))
         weight = self._arrays.get(self._made.weights[table])[rows] if table in self._made.weights else None
         self._columns.rest()
         lines, nests = (
@@ -753,7 +759,7 @@ class Index:
             )
         return ".".join([*(str(self.tree[each].link) for each in way[: way.index(of)]), column])
 
-    def _held_by(self, table: str, by: tuple[str, str], rows: np.ndarray) -> pl.Series:
+    def held_by(self, table: str, by: tuple[str, str], rows: np.ndarray) -> pl.Series:
         """What these rows hold in a column of their own table or of one that they belong to."""
         path = self.path(table, by)
         column = self._columns.of(table, path)
@@ -779,7 +785,7 @@ class Index:
                     ):
                         continue
                     by = (table, column["name"])
-                    values = self._held_by(str(panel.entity), by, rows)
+                    values = self.held_by(str(panel.entity), by, rows)
                     if 2 <= values.n_unique() <= choice_sets.GROUPS:
                         groups, at = choice_sets.grouped(values)
                         if (far := choice_sets.apart(had, at, len(groups))) > most * 1.001:

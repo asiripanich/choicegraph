@@ -17,6 +17,8 @@ choicegraph ui: /home/you/choicegraph/examples/mtc_small
 open http://127.0.0.1:52817/?token=...
 ```
 
+In a folder without a project, it opens on [a page that opens or makes one](ui-start.md).
+
 ![choicegraph ui with tour_mode_choice open: a row for each term, a column for each mode, and one term open](https://cg.amarin.dev/stable/_images/ui.png)
 
 | Tab | What it is for |
@@ -26,7 +28,7 @@ open http://127.0.0.1:52817/?token=...
 | **Scenarios** | [every scenario side by side](https://cg.amarin.dev/stable/ui-scenarios.html): what each one changes, in a sheet that you type in, and your [studies](ui-studies.md) beside them |
 | **Run** | the whole model as [a graph](ui-run.md#the-graph): [start runs or a calibration](ui-run.md), [fit a model to a survey](ui-estimate.md), and see the time of each step on it |
 | **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), [summaries of your own](ui-summaries.md), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
-| **Explain** | [the day of one household](ui-results.md#explain), and why its people chose what they did |
+| **Explain** | [the day of one household](ui-results.md#explain), and [a whole model](ui-whole-model.md): why people chose what they did |
 
 On other pages:
 
@@ -34,7 +36,7 @@ On other pages:
 **Set up and run**: [project settings](ui-project.md), [scenarios side by side](https://cg.amarin.dev/stable/ui-scenarios.html), [studies](ui-studies.md), [a run or a calibration](ui-run.md), [an estimation](ui-estimate.md).
 
 
-<span id="compare"></span>**Read the results**: [runs and households](ui-results.md), [where a scenario changes something, on a map](ui-map.md),
+<span id="compare"></span>**Read the results**: [runs and households](ui-results.md), [where a scenario changes something, on a map](ui-map.md), [who gains, in dollars](who-gains.md),
 [what the roads and the transit lines carry](ui-roads.md), [your own summaries and groups](ui-summaries.md).
 
 ## Reading a model
@@ -244,7 +246,7 @@ A run that is made again under its name shows what its households do now a few s
 
 Every edit is a change to a file that you could make by hand, and one made by hand or by an agent shows in the app within a few seconds. A file that does not read is named with its line, and can be mended on [Files](ui-project.md#files).
 
-When the app stops, the page says so and its numbers can only be read. Start it again and open the new address. All it shows is also on the
+When the app stops, the page says so. Start it again and open the new address. Everything is also on the
 [command line](https://cg.amarin.dev/stable/cli.html), but for the maps, the day of a household and what people could choose.
 
 ## Safety

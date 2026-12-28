@@ -1,4 +1,5 @@
-"""What the app answers its page, however the question comes: over HTTP (server.py), or inside a browser tab.
+"""What the app answers the page of a project, however the question comes: over HTTP (server.py), or inside a browser tab. The
+first page, which opens and makes projects, has answers of its own (start.py).
 
     GET project         the project: name, parents, flows, lint's problems
     GET steps           the run order
@@ -32,6 +33,9 @@
     GET households?run=&sort=&page=   the households of a saved run, a page of them, for the Explain screen (households.py)
     GET household?run=&id=   one of them: its people, their trips and stays, its cars, and every choice behind them
     GET choice?run=&id=&choice=   one of these choices: all that it was made from, and what would have changed it
+    GET model?run=&model=&option=&filters=   the models of a saved run, and one of them: its options, and who took each (whole_model.py)
+    GET model/apart     what sets those who took an option apart from those who could have
+    GET model/what-if   who would take another option if a part of the utility counted for more, or for less
     GET map?run=        where the run's zones are, and what they are called
     GET network?base=&run=&anyway=   what the roads and the transit lines carry in one run, or in two, by period (network.py)
     GET network/at?what=&of=   one of them: a link, the lines at one place, or a line, and who uses it
@@ -60,8 +64,9 @@ with nothing written and the reason for the page to show.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from http import HTTPStatus
+from typing import Any
 
 from ..errors import ChoicegraphError, SpecError
 from . import (
@@ -87,6 +92,20 @@ def error(status: int, why: str) -> tuple[int, str]:
     return status, json.dumps({"error": why})
 
 
+def said(answer: Callable[[str, Any], object], route: str, given: Any) -> tuple[int, str]:
+    """What `answer` gives to a route, or why it can't."""
+    try:
+        value = answer(route, given)
+        text = json.dumps(value, default=str)
+    except ChoicegraphError as exc:
+        return error(HTTPStatus.CONFLICT, str(exc))
+    except Exception as exc:
+        return error(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")
+    if value is None:
+        return error(HTTPStatus.NOT_FOUND, f"no route {route}")
+    return HTTPStatus.OK, text
+
+
 class Answers:
     def __init__(self, workspace: Workspace) -> None:
         self.workspace = workspace
@@ -96,24 +115,11 @@ class Answers:
 
     def to_question(self, route: str, query: Mapping[str, str]) -> tuple[int, str]:
         """The answer to GET `route`."""
-        return self._said(self._asked, route, query)
+        return said(self._asked, route, query)
 
     def to_order(self, route: str, body: dict) -> tuple[int, str]:
         """The answer to POST `route`, once it is done."""
-        return self._said(self._done, route, body)
-
-    @staticmethod
-    def _said(answer, route: str, given) -> tuple[int, str]:
-        try:
-            value = answer(route, given)
-            text = json.dumps(value, default=str)
-        except ChoicegraphError as exc:
-            return error(HTTPStatus.CONFLICT, str(exc))
-        except Exception as exc:
-            return error(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")
-        if value is None:
-            return error(HTTPStatus.NOT_FOUND, f"no route {route}")
-        return HTTPStatus.OK, text
+        return said(self._done, route, body)
 
     def _asked(self, route: str, query: Mapping[str, str]) -> object:
         ws, name = self.workspace, query.get("name", "")

@@ -1,53 +1,47 @@
 $ choicegraph run WORK/psrc --sample 2000
 memory: 14.2 GB (15.9 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 2,000 households in one piece (about 0.5 GB): with so few, blocks on 4 cores would save little time
-replacing the run in WORK/psrc/runs/base from 2026-12-28 11:16 (finished)
+replacing the run in WORK/psrc/runs/base from 2026-12-28 11:29 (finished)
 running psrc (micro)
 run order: activitysim
 activitysim, 31 steps
     time      step                                   seconds       rows    memory      peak  engine  chunks
-    11:17:31    1  accessibility                         0.7              0.28 GB   0.28 GB  numpy         
-choicegraph/zonesample.py:166: UserWarning: school_location: its sample model school_location_sample computes utilities for all 487 zones for every chooser, not the large zones: od.DIST is a skim between pairs of small zones
-  drawn = sampling.sample()
-    11:17:31    2  school_location                       0.3        896   0.27 GB   0.39 GB  numpy         
-choicegraph/zonesample.py:166: UserWarning: workplace_location: its sample model workplace_location_sample computes utilities for all 487 zones for every chooser, not the large zones: od.DIST is a skim between pairs of small zones
-  drawn = sampling.sample()
-    11:17:32    3  workplace_location                    0.6      2,593   0.28 GB   0.49 GB  numpy         
-    11:17:32    4  auto_ownership                        0.1      2,000   0.28 GB   0.49 GB  numpy         
-    11:17:32    5  free_parking                          0.0      2,593   0.28 GB   0.49 GB  numpy         
-    11:17:32    6  cdap                                  0.1      4,282   0.28 GB   0.49 GB                
-    11:17:32    7  mandatory_tour_frequency              0.1      2,503   0.28 GB   0.49 GB  numpy         
-    11:17:34    8  mandatory_tour_scheduling_work        1.8      1,963   0.30 GB   0.52 GB  mixed         
-    11:17:34    9  mandatory_tour_scheduling_school      0.7        688   0.30 GB   0.52 GB  mixed         
-    11:17:34   10  joint_tour_frequency                  0.1      1,164   0.30 GB   0.52 GB  numpy         
-    11:17:34   11  joint_tour_composition                0.0         85   0.30 GB   0.52 GB  numpy         
-    11:17:34   12  joint_tour_participation              0.1        276   0.29 GB   0.52 GB  numpy         
-choicegraph/zonesample.py:166: UserWarning: joint_tour_destination: its sample model joint_tour_destination_sample computes utilities for all 487 zones for every chooser, not the large zones: od.DIST is a skim between pairs of small zones
-  drawn = sampling.sample()
-    11:17:35   13  joint_tour_destination                0.1         85   0.29 GB   0.52 GB  numpy         
-    11:17:35   14  joint_tour_scheduling                 0.1         85   0.29 GB   0.52 GB  numpy         
-    11:17:35   15  non_mandatory_tour_frequency          0.1      3,834   0.29 GB   0.52 GB  kernel        
-choicegraph/zonesample.py:166: UserWarning: non_mandatory_tour_destination: its sample model non_mandatory_tour_destination_sample computes utilities for all 487 zones for every chooser, not the large zones: od.DIST is a skim between pairs of small zones
-  drawn = sampling.sample()
-    11:17:35   16  non_mandatory_tour_destination        0.6      2,612   0.29 GB   0.52 GB  numpy         
-    11:17:35   17  non_mandatory_tour_scheduling         0.1      2,612   0.30 GB   0.52 GB  kernel        
-    11:17:36   18  tour_mode_choice                      0.1      5,348   0.30 GB   0.52 GB  numpy         
-    11:17:36   19  atwork_subtour_frequency              0.1      1,963   0.30 GB   0.52 GB  numpy         
-choicegraph/zonesample.py:166: UserWarning: atwork_subtour_destination: its sample model atwork_subtour_destination_sample computes utilities for all 487 zones for every chooser, not the large zones: od.DIST is a skim between pairs of small zones
-  drawn = sampling.sample()
-    11:17:36   20  atwork_subtour_destination            0.1        477   0.31 GB   0.52 GB  numpy         
-    11:17:36   21  atwork_subtour_scheduling             0.1        477   0.31 GB   0.52 GB  kernel        
-    11:17:36   22  atwork_subtour_mode_choice            0.1        477   0.31 GB   0.52 GB  numpy         
-    11:17:36   23  stop_frequency                        0.2      5,825   0.32 GB   0.52 GB  numpy         
-    11:17:36   24  trip_purpose                          0.0      2,872   0.32 GB   0.52 GB  numpy         
-choicegraph/zonesample.py:166: UserWarning: trip_destination: its sample model trip_destination_sample computes utilities for all 487 zones for every chooser, not the large zones: od.DIST is a skim between pairs of small zones
-  drawn = sampling.sample()
-    11:17:38   25  trip_destination                      2.0      2,872   0.30 GB   0.52 GB  numpy         
-    11:17:38   26  trip_purpose_and_destination          0.0              0.30 GB   0.52 GB                
-    11:17:38   27  trip_scheduling                       0.2     14,522   0.30 GB   0.52 GB                
-    11:17:39   28  trip_mode_choice                      0.2     14,522   0.29 GB   0.52 GB  numpy         
-    11:17:39   29  od_matrices.trip_matrices             0.0              0.29 GB   0.52 GB                
-    11:17:39   30  write_trip_matrices                   0.0              0.30 GB   0.52 GB                
-    11:17:39   31  write_tables                          0.1              0.30 GB   0.52 GB                
-done in 9.4 s: 77,626 choice rows, 0.52 GB peak
-slowest: trip_destination 2.0 s, mandatory_tour_scheduling_work 1.8 s, accessibility 0.7 s
+    11:30:05    1  accessibility                         0.7              0.28 GB   0.28 GB  numpy         
+note: school_location: its sample model school_location_sample computes utilities for all 487 zones for every chooser, not the large zones: od.DIST is a skim between pairs of small zones
+    11:30:05    2  school_location                       0.3        896   0.28 GB   0.40 GB  numpy         
+note: workplace_location: its sample model workplace_location_sample computes utilities for all 487 zones for every chooser, not the large zones: od.DIST is a skim between pairs of small zones
+    11:30:05    3  workplace_location                    0.6      2,593   0.29 GB   0.50 GB  numpy         
+    11:30:06    4  auto_ownership                        0.1      2,000   0.28 GB   0.50 GB  numpy         
+    11:30:06    5  free_parking                          0.0      2,593   0.28 GB   0.50 GB  numpy         
+    11:30:06    6  cdap                                  0.1      4,282   0.29 GB   0.50 GB                
+    11:30:06    7  mandatory_tour_frequency              0.1      2,503   0.29 GB   0.50 GB  numpy         
+    11:30:07    8  mandatory_tour_scheduling_work        1.7      1,963   0.31 GB   0.52 GB  mixed         
+    11:30:08    9  mandatory_tour_scheduling_school      0.7        688   0.30 GB   0.52 GB  mixed         
+    11:30:08   10  joint_tour_frequency                  0.1      1,164   0.30 GB   0.52 GB  numpy         
+    11:30:08   11  joint_tour_composition                0.0         85   0.30 GB   0.52 GB  numpy         
+    11:30:08   12  joint_tour_participation              0.1        276   0.30 GB   0.52 GB  numpy         
+note: joint_tour_destination: its sample model joint_tour_destination_sample computes utilities for all 487 zones for every chooser, not the large zones: od.DIST is a skim between pairs of small zones
+    11:30:08   13  joint_tour_destination                0.1         85   0.30 GB   0.52 GB  numpy         
+    11:30:08   14  joint_tour_scheduling                 0.1         85   0.29 GB   0.52 GB  numpy         
+    11:30:09   15  non_mandatory_tour_frequency          0.1      3,834   0.29 GB   0.52 GB  kernel        
+note: non_mandatory_tour_destination: its sample model non_mandatory_tour_destination_sample computes utilities for all 487 zones for every chooser, not the large zones: od.DIST is a skim between pairs of small zones
+    11:30:09   16  non_mandatory_tour_destination        0.6      2,612   0.29 GB   0.52 GB  numpy         
+    11:30:09   17  non_mandatory_tour_scheduling         0.1      2,612   0.31 GB   0.52 GB  kernel        
+    11:30:09   18  tour_mode_choice                      0.1      5,348   0.31 GB   0.52 GB  numpy         
+    11:30:09   19  atwork_subtour_frequency              0.1      1,963   0.30 GB   0.52 GB  numpy         
+note: atwork_subtour_destination: its sample model atwork_subtour_destination_sample computes utilities for all 487 zones for every chooser, not the large zones: od.DIST is a skim between pairs of small zones
+    11:30:10   20  atwork_subtour_destination            0.1        477   0.32 GB   0.52 GB  numpy         
+    11:30:10   21  atwork_subtour_scheduling             0.1        477   0.32 GB   0.52 GB  kernel        
+    11:30:10   22  atwork_subtour_mode_choice            0.1        477   0.32 GB   0.52 GB  numpy         
+    11:30:10   23  stop_frequency                        0.2      5,825   0.32 GB   0.52 GB  numpy         
+    11:30:10   24  trip_purpose                          0.0      2,872   0.32 GB   0.52 GB  numpy         
+note: trip_destination: its sample model trip_destination_sample computes utilities for all 487 zones for every chooser, not the large zones: dp.DIST is a skim between pairs of small zones
+    11:30:12   25  trip_destination                      1.9      2,872   0.30 GB   0.52 GB  numpy         
+    11:30:12   26  trip_purpose_and_destination          0.0              0.30 GB   0.52 GB                
+    11:30:12   27  trip_scheduling                       0.2     14,522   0.30 GB   0.52 GB                
+    11:30:12   28  trip_mode_choice                      0.2     14,522   0.29 GB   0.52 GB  numpy         
+    11:30:12   29  od_matrices.trip_matrices             0.0              0.29 GB   0.52 GB                
+    11:30:12   30  write_trip_matrices                   0.0              0.29 GB   0.52 GB                
+    11:30:12   31  write_tables                          0.1              0.30 GB   0.52 GB                
+done in 9.1 s: 77,626 choice rows, 0.52 GB peak
+slowest: trip_destination 1.9 s, mandatory_tour_scheduling_work 1.7 s, accessibility 0.7 s
 saved the world and the choice log and 7 tables, with steps.csv, to WORK/psrc/runs/base
