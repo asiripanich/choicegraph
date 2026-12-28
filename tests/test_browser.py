@@ -37,6 +37,8 @@ pytestmark = pytest.mark.browser
 
 OURS = ("http://127.0.0.1:", "file:")  # what a page may ask for
 SECONDS = 1000  # Playwright counts in milliseconds
+# what WebKit says of a question to our own server that a reload cuts off
+CUT_OFF = re.compile(r"/127\.0\.0\.1:\d+/api/\S+ due to access control checks\.$")
 CSV = "packages/travel/models/tour_mode.csv"
 CHANGED = "coefficients/tour_mode.csv"
 
@@ -49,15 +51,13 @@ def page(browser):
     page = window.new_page()
     page.set_default_timeout(10 * SECONDS)
     wrong: list[str] = []
-    # what WebKit says of a question to our own server that a reload cuts off; one to another machine is seen below
-    cut_off = re.compile(r"/127\.0\.0\.1:\d+/api/\S+ due to access control checks\.$")
 
     def heard(message) -> None:
         # with 409 the app says no, as to a run that it can't read: the page shows why, and the browser writes a line by itself
         if message.type == "error" and "status of 409" not in message.text:
             wrong.append(f"console: {message.text} {message.location}")
 
-    page.on("pageerror", lambda e: None if cut_off.search(str(e)) else wrong.append(f"error: {e}"))
+    page.on("pageerror", lambda e: None if CUT_OFF.search(str(e)) else wrong.append(f"error: {e}"))
     page.on("console", heard)
     page.on("request", lambda r: wrong.append(f"asked {r.url}") if not r.url.startswith(OURS) else None)
     yield page
@@ -1453,7 +1453,7 @@ def test_the_streets_lie_where_the_zones_are_once_they_are_turned_on(shaped, bro
     window.route("https://tile.openstreetmap.org/**", answer)
     page = window.new_page()
     page.set_default_timeout(10 * SECONDS)
-    page.on("pageerror", lambda e: wrong.append(e))
+    page.on("pageerror", lambda e: None if CUT_OFF.search(str(e)) else wrong.append(e))
     go(page, shaped, address("base", WORKERS, 1, workplace(shaped)["id"]))
     button, credit = (
         page.get_by_role("button", name="Streets"),
