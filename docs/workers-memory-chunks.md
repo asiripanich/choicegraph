@@ -1,11 +1,15 @@
 # Workers, memory and chunks
 
-**Most runs need one option: how much memory the run may use.** `choicegraph run PROJECT --memory 16` (or
-`memory: 16` in [local.yaml](cli.md#local-yaml), which is **This machine** [in the browser app](ui-project.md#this-machine)) and choicegraph
-works out the rest. Everything below says what it does, and when you would set something else.
+**A run needs no setting to be fast.** With nothing set, it looks at the cores, the free memory and the number of households, and
+divides the households so that every core has work and the run stays within the memory.
 
-**Coming from ActivitySim:** `--memory` replaces `chunk_size` and chunk training, and `--workers` replaces
-`multiprocess` and `num_processes`. Nothing is trained, and the choices are the same however the run is split.
+```{raw} html
+:file: _generated/showcase/every-core.html
+```
+
+The seconds are of whole runs of the MTC starter, with shadow prices, in the cloud (Intel Xeon, 2.1 GHz).
+
+**Coming from ActivitySim:** there is no `chunk_size` to train and no `num_processes` to choose, and the choices are the same however a run is split.
 
 ```{raw} html
 :file: _generated/showcase/video-whole-region.html
@@ -17,46 +21,65 @@ works out the rest. Everything below says what it does, and when you would set s
 :file: _generated/showcase/workers-blocks.html
 ```
 
-Only as many blocks as fit the memory budget are alive at once, so the peak follows the size of a block, not of the region.
-A run that fits the memory budget has one block and no shared or combine phase of its own: it is one process, one piece.
-The choices are the same whichever way a run is split, and a run that cannot be split so stops and says why.
+The peak follows the size of a block, not of the region. A small run is in one piece: one process, with no shared or combine phase.
 
 ## Which option when
 
 | you want | set | what happens |
 |---|---|---|
-| a run to stay inside some memory | `--memory GB` (or `memory:`) | choicegraph picks the blocks and how many run at once |
-| the run to use more cores | `--workers N` (or `auto`) | N blocks run at the same time |
+| a run to stay inside some memory | `--memory GB` (or `memory:`) | the blocks are picked for that much |
+| another number of blocks at once | `--workers N` | N blocks run at the same time; `1` is one after another |
 | the run to use fewer cores (a shared machine, many scenarios, a fair timing) | `--cores N` (or `cores:`) | every thread and process is held to N |
 | exactly B blocks | `--blocks B` | overrides the number the budget picks |
 | one step on every household together, or in its own blocks | [`blocks:` on the step](#blocks-for-one-step-blocks) | the run is divided again between its steps |
 | a step to use less working memory | `chunk_mb:` | smaller chunks inside a step |
 
-With nothing set, the run is given the memory available when it starts (as the OS reports it) less a margin of 10% of the machine's RAM, and runs in one piece if that fits. In a container both are of its limit. Files that the system only keeps in memory to read them again count as available. The run prints the figure and how it was worked out.
+The [browser app](ui-project.md#this-machine) sets `memory:`, `cores:` and `chunk_mb:` for this computer, under **This machine**.
+
+## What a run picks
+
+```{raw} html
+:file: _generated/showcase/video-every-core.html
+```
+
+One number of blocks for the whole run, before it starts. The first lines say what it picked and why, and
+`choicegraph lint PROJECT --blocks` says it without running:
+
+```text
+memory: 14.2 GB (15.9 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB);
+500,000 households; one piece would take about 4.2 GB; the run is in 4 blocks of about
+125,000 households, 4 at once, to use the 4 cores
+```
+
+- **As many blocks at once as the cores**, up to 8, in the fewest blocks that keep the memory within 85% of the budget. With less memory
+  the blocks get smaller before fewer run at once. Each costs 6 to 9 seconds to start.
+- **One piece, when blocks would save little time**: a run on one core, or one of fewer than about 34,000 households on 4 cores (80,000 on 2).
+- **One piece, when blocks could change a result**: where a Python step of your own [works out one number from every
+  row](models/write-your-own-step.md#5-blocks-and-chunks), where rows of an input link two households, or where project.yaml asks for checkpoints.
+  A run that finds such rows late begins again in one piece, and says so.
+- **It takes more memory than one piece**, within the budget: 4.3 GB and not 2.9 GB in the run above. For less, give `--workers 1`
+  or a smaller `--memory`.
+- **Several runs at once** (`--seeds`, `--scenario a,b`, `study`) [share the cores and the memory](scenarios.md#memory-and-time), and each picks
+  its blocks for its share.
 
 ## Memory: `--memory`
 
-The run's own memory, in GB (`16` or `16GB`) or as a percent of the machine's RAM (`80%`). The skims, which every process maps from the same files, are not counted. If the whole run
-fits, it runs in one piece. If not, the households are divided into blocks, and only as many blocks as fit are alive at
-a time, so the peak depends on the size of a block and not of the region. `choicegraph lint PROJECT --blocks` prints
-the pick without running, and a run in blocks prints each phase's real peak beside its estimate.
+The run's own memory, in GB (`16` or `16GB`) or as a percent of the machine's RAM (`80%`). The skims, which every process maps from the same files,
+are not counted. Without it a run is given the memory available when it starts, as the system reports it, less 10% of the machine's RAM. In a container
+both are of its limit. Files that the system only keeps in memory to read them again count as available.
 [Figures for the MTC region](performance.md#less-memory-say-how-much-you-have).
 
 Below about 6 GB more blocks can't help a region like MTC's: the shared phase holds every household at once while location choice finds
 its shadow prices. The run then says that the shared phase alone is over the budget, and goes on.
 
 <details>
-<summary>How the blocks are picked</summary>
+<summary>How the memory is estimated</summary>
 
-- One piece, when its estimate fits. Otherwise as many blocks at once as the cores (up to 8) and 85% of the budget allow, with at least
-  100,000 households in each, since each block pays a fixed cost to start. If no such pick fits, one block at a time, in the fewest
-  blocks that fit. Every phase is counted.
-- The estimates are lines through measured runs of the MTC region (`FIGURES` in `core/parallel/budget.py`), meant to be a little high.
-  A project whose steps are bigger or smaller sees other real figures, and a run in blocks prints them: each phase's peak beside its
-  estimate, and the memory a household took in the busiest block.
-- Blocks pay off when the households, not the zones, set the peak. At 100,000 households two blocks at once are no better than one piece.
+- The estimates are lines through measured runs of the MTC region (`FIGURES` in `core/parallel/budget.py`), and every phase is counted. They are higher
+  on macOS, where a process keeps the large blocks of memory that it frees.
+- Another project's steps can be bigger or smaller. A run in blocks prints each phase's real peak beside its estimate.
 - The households are counted from the file that `inputs:` names for `households`, and `sample:`. When they come from a python adapter
-  or a `data:` function they can't be counted, so give `--blocks`.
+  or a `data:` function they can't be counted and the run is in one piece, so give `--workers` or `--blocks`.
 - When a loop has tour or trip rows before it, or a step that makes them can't run in blocks, one process holds them all and blocks would not
   bound the peak. The plan names the step, and the run stays in one piece.
 
@@ -64,10 +87,8 @@ its shadow prices. The run then says that the shared phase alone is over the bud
 
 ## Workers: `--workers`
 
-`--workers N` runs N blocks at the same time. It is for speed: a run in one process is held back by the steps that
-use one core, so threads stop near 1.6x. `--workers auto` takes what the memory budget picks (or the number of cores,
-up to 8, when one piece fits). With `--workers` the run goes in blocks even when one piece would fit, and if N blocks
-do not fit the budget, fewer run at once and the run says so. Each extra process costs about 0.5 GB.
+`--workers N` runs N blocks at the same time, or as many as fit the budget, which the run says. `--workers auto` is every core, in
+blocks however small the run is. Threads alone stop near 1.6x, because some of a run uses one core. Each extra process costs about 0.5 GB.
 [Measured speed-up](performance.md#many-cores-workers).
 
 ## What a run in blocks prints: `--verbose`, `--heartbeat`
@@ -100,14 +121,14 @@ works on macOS, which cannot pin a process to cores.
 The command starts itself again once, with the pools sized, because a library fixes its pool when it loads.
 
 With `--workers W` the W processes share the N cores, N//W threads each, and a W above N is cut to N with a note.
-`--workers auto` and the memory budget never pick more blocks at once than N. `--cores 1` is one process on one thread:
+A run never picks more blocks at once than N. `--cores 1` is one process on one thread:
 blocks run one at a time. Without `--cores`, `--workers` is taken as given (up to 60 on Windows with a
 Python before 3.13).
 
 ## Blocks: `--blocks`
 
-The number of blocks. You rarely set it: `--memory` or `--workers` picks it. Give it when choicegraph cannot count the
-households (they come from a python adapter) or to repeat a run with an exact split. `--blocks 4 --workers 2` is four
+The number of blocks. You rarely set it. Give it to repeat a run with an exact split, or when choicegraph cannot count the
+households. `--blocks 4 --workers 2` is four
 blocks, two at a time. Households go to a block by a keyed draw, so the split is the same in every run.
 
 What runs where:

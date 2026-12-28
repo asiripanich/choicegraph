@@ -386,7 +386,7 @@ def _keep(ws: "Workspace", loaded: "_Loaded") -> dict:
             "save",
             "checkpoints",
             control=_checkpoints(project.holds("save", "checkpoints"), _to_carry_on_from(loaded)),
-            says="Lets a run start again from the middle.",
+            says="Lets a run start again from the middle. It is then run in one piece, so a big one takes longer.",
         ),
     ]
     return {
@@ -411,12 +411,12 @@ def _machine(ws: "Workspace", loaded: "_Loaded") -> dict:
         here.row(
             "memory",
             control={"kind": "text", "empty": "automatic", "unit": "GB, or a share such as 80%"},
-            says="Empty: what is free, less 10%. A run that needs more is cut into blocks.",
+            says="Empty: what is free when a run starts, less 10%. The households are run in blocks that fit it.",
         ),
         here.row(
             "cores",
             control={"kind": "number", "empty": f"all {cores.machine()}"},
-            says="Threads and processes together.",
+            says="A run divides the households so that each core has work. Fewer leaves the rest to other programs.",
         ),
         here.row(
             "chunk_mb",

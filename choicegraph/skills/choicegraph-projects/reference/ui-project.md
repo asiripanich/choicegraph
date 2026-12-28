@@ -63,7 +63,7 @@ A run always writes its results. These say what it keeps beside them, in `projec
 | **Whose reasons** | `explain`, for the [few models](explain.md#what-explain-cannot-say) that it cannot ask again. Most need none |
 | **Tables and choices** | the Households tab, `explain`, and to carry the run on. Without them a run takes [a fraction of the disk](run-output.md#keep-the-results-only) |
 | **How close each choice was** | how far ahead of the second best the choice came, with explicit error terms ([more](https://cg.amarin.dev/stable/concepts/choice-log.html#how-big-it-is)) |
-| **Places to carry on from** | [a checkpoint](https://cg.amarin.dev/stable/models/call.html#checkpoints-as-the-run-goes) after the steps you pick, so that a run can start again from the middle |
+| **Places to carry on from** | [a checkpoint](https://cg.amarin.dev/stable/models/call.html#checkpoints-as-the-run-goes) after the steps you pick, so that a run can start again from the middle. Such a run is [in one piece](workers-memory-chunks.md#what-a-run-picks) |
 
 ## This machine
 
@@ -71,6 +71,6 @@ A run always writes its results. These say what it keeps beside them, in `projec
 
 Saved in [`local.yaml`](https://cg.amarin.dev/stable/cli.html#local-yaml), which stays on this computer: Git leaves it out, so nobody else gets your folders.
 
-- **Power**: the memory and the cores that a run may use. Leave them empty, and it uses what is free ([what they do](workers-memory-chunks.md)).
+- **Power**: the memory and the cores that a run may use. Leave them empty, and a run uses every core and the memory that is free ([what they do](workers-memory-chunks.md)).
 - **Folders**: where the input files, the skims and the runs are, when they are not in the project. A folder that is not there says so.
 - **To try things here**: other households, or other values of the project's options, on this computer only.
