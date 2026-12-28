@@ -53,10 +53,7 @@ def merge(
     ChoiceLog._merge(logs, where.log, where.record, partitioned)
     metas = [runs.read(p) for p in saves]
     meta = metas[0]
-    views: dict[tuple[str, str], dict] = {}
-    for view in (v for m in metas for v in m["views"]):
-        views.setdefault((view["entity"], view["column"]), view)
-    meta["views"] = list(views.values())
+    meta["views"] = state.views(metas)
     meta["state"] = state.merge(saves, [m["state"] for m in metas], out, partitioned)
     _shadow(Layout(saves[0], flat=True), where)
     return meta

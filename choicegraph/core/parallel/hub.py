@@ -7,23 +7,24 @@ from __future__ import annotations
 
 import shutil
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ...machine.memory import PeakWatch
 from ..choices.skip import skipped_share
 from ..packages.phases import COMBINE
 from ..reporting.board import Board
+from ..steps.loop import LoopState
 from ..world.layout import block_saves, shared_saves
+from .block_plan import Part
 from .combine import finish
-from .phase_work import PhaseResult, together
+from .phase_work import PhaseResult, Rest, together
 from .processes import Job, Work, run_alone, run_blocks, run_team
 
 if TYPE_CHECKING:
-    from ..steps.loop import LoopState
     from .passes import Looped
 
 
@@ -37,21 +38,46 @@ class Outcome:
     skipped: dict  # households and share
     # the most own memory of each kind of phase, summed over the processes alive together (the hub is one)
     phase_peaks_gb: dict = field(default_factory=dict)
-    block_peaks_gb: list = field(default_factory=list)  # each block's peak, by block
+    block_peaks_gb: list = field(
+        default_factory=list
+    )  # each block's peak, by block, of the part whose blocks took the most
     block_households: list = field(default_factory=list)  # each block's households, by block
     loop_passes: int = 0  # a loop in blocks: how many passes it ran
     shared_procs: int = 1  # the processes the shared phase ran on, each with a keyed share of the households
 
 
+@dataclass(frozen=True)
+class Ran:
+    """A part that ran, and what it left."""
+
+    part: Part
+    done: PhaseResult
+    saves: list[Path]  # each with a share of the households
+    state: LoopState | None = None  # of the pass it is in
+
+
+@dataclass(frozen=True)
+class Start:
+    """What a pass takes over from the one before besides its saves (core.parallel.passes)."""
+
+    prices: Path | None = None  # a save with its shadow prices
+    measures: Path | None = None  # a save with its measures, when what the pass starts from is older
+    kept: dict[tuple[str, str], Any] = field(default_factory=dict)  # what a step keeps for its next pass
+
+
+START = Start()
+
+
 class Hub:
     """Runs the phases of a run in blocks, one after another: each starts with what those before it left."""
 
-    def __init__(self, job: Job, board: Board) -> None:
-        self.job, self.board = job, board
+    def __init__(self, job: Job, board: Board, own: Mapping[int, int] | None = None) -> None:
+        """own: how many blocks run at once of steps that ask for a number of their own, by the number (core.parallel.budget)."""
+        self.job, self.board, self.own = job, board, own or {}
         self.shared_procs = job.plan.shared_processes(job.at_once, job.blocks)
         self.seconds = 0.0  # what the last phase took
         self._peaks: dict[str, int] = {}  # the most memory of the phases of each kind, in bytes
-        self._blocks: list[PhaseResult] = []  # of the last blocks that ran
+        self._blocks: list[PhaseResult] = []  # of the part whose largest block held the most memory
 
     def run(
         self,
@@ -80,19 +106,77 @@ class Hub:
         return done, shared_saves(job.base, processes)
 
     def blocks(
-        self, work: Work, name: str, steps: int, *, place: str = "", within: str = "", loop: LoopState | None = None
+        self, work: Work, part: Part, name: str, *, place: str = "", within: str = "", loop: LoopState | None = None
     ) -> tuple[PhaseResult, list[Path]]:
         """Run a phase of blocks, as `run` does another. place: what comes before `block 2` in what an error calls one."""
         job = self._job(place, within, loop)
-        with self._phase("blocks", name, steps):
-            self._blocks = run_blocks(job, work, self.board)
-        done = together(self._blocks)
+        if part.own is not None:
+            job = replace(job, blocks=part.own, at_once=min(self.own.get(part.own, job.at_once), part.own))
+        with self._phase("blocks", name, len(part.steps), part.note):
+            each = run_blocks(job, work, self.board)
+        largest = lambda results: max((r.peak or 0 for r in results), default=-1)
+        if largest(each) >= largest(self._blocks):
+            self._blocks = each
+        done = together(each)
         self._go_on(done)
         return done, block_saves(job.base, job.blocks)
 
-    def combine(self, before: list[Path], saves: list[Path], looped: Looped | None = None) -> None:
-        """Put the run together (core.parallel.combine.finish), here in the hub."""
+    def parts(
+        self,
+        parts: list[Part],
+        earlier: list[list[Path]],
+        *,
+        name: str = "",
+        within: str = "",
+        state: LoopState | None = None,
+        start: Start = START,
+        sums: bool = True,
+    ) -> list[Ran]:
+        """Run parts one after another, each from what the one before it saved, the first from the last of `earlier`: the
+        saves of the phases so far, whose choices a step may read.
+        name: what comes before a part's in what the board and an error call it. within: the folder they save in. state: of
+        the pass of a loop they are in, which steps that run together count in. start: what the first pass does not have.
+        sums: the last leaves its share of the summaries."""
+        out: list[Ran] = []
+        for k, part in enumerate(parts):
+            before = [*earlier, *(ran.saves for ran in out)]
+            work = Rest(
+                before[-1],
+                part.stop,
+                frozenset(s.label for s in part.steps),
+                part.together,
+                tuple(before),
+                prices=start.prices if part.together else None,
+                measures=start.measures if k == 0 else None,
+                sums=sums and part is parts[-1],
+            )
+            called, folder = f"{name}{part.name}", f"{within}/parts/{k}".lstrip("/") if k or part.together else within
+            if part.together:
+                processes = part.processes(self.job.at_once)
+                if state is not None:
+                    state.kept = {} if processes > 1 else start.kept  # on one of several a step may not read it
+                done, saves = self.run(
+                    work,
+                    called,
+                    len(part.steps),
+                    note=part.note,
+                    within=folder,
+                    loop=state,
+                    processes=processes,
+                    kind="together",
+                )
+                state = done.carried.loop
+            else:
+                loop = None if state is None else LoopState(state.loop, state.iteration, block=True)
+                done, saves = self.blocks(work, part, called, place=name, within=folder, loop=loop)
+            out.append(Ran(part, done, saves, state))
+        return out
+
+    def combine(self, before: list[list[Path]], ran: list[Ran], looped: Looped | None = None) -> None:
+        """Put the run together (core.parallel.combine.finish), here in the hub. before: the saves of each phase before the
+        parts that ran."""
         with self._phase("combine", "combine", len(self.job.plan.in_phase(COMBINE))):
+            saves = [(r.part.steps, r.saves) for r in ran]
             finish(self.job, before, saves, lambda at: self.board.tell("", at), looped)
 
     def outcome(self, rows: int, passes: int = 0) -> Outcome:

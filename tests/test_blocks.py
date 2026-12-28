@@ -31,7 +31,7 @@ from choicegraph.core.packages.decl import Declarations, EntityDecl
 from choicegraph.core.packages.phases import BLOCKS, COMBINE, ONCE, SHARED
 from choicegraph.core.parallel import blocks, combine
 from choicegraph.core.parallel.merge import _each_key_once, _world
-from choicegraph.core.parallel.phase_work import Block
+from choicegraph.core.parallel.phase_work import Rest
 from choicegraph.core.project import load
 from choicegraph.core.saved import state
 from choicegraph.core.saved.state import Held
@@ -115,13 +115,6 @@ def test_a_block_step_after_a_step_that_runs_once_is_refused(tmp_path):
 def test_two_loops_after_part_1_are_refused_naming_both(tmp_path):
     plan = plan_of(two_loops(copy_loop(tmp_path / "city")))
     assert any("'demand_supply' and 'second'" in p and "one loop" in p for p in plan.problems), plan.problems
-
-
-def test_stage_1_making_tours_is_said_plainly(tmp_path):
-    project = shadow_with_tours(tmp_path / "project", "ctramp", late=True)
-    plan = plan_of(project)
-    assert not plan.problems
-    assert any("tours rows" in n and "will not bound the peak" in n and "shadow pricing" in n for n in plan.notes)
 
 
 @pytest.mark.slow
@@ -416,7 +409,7 @@ def test_a_misspelt_part_of_a_job_is_an_error_where_it_is_made_and_not_in_a_proc
     with pytest.raises(TypeError, match="skiped"):
         replace(empty_job(tmp_path), skiped=3)
     with pytest.raises(TypeError, match="keeplog"):
-        Block([tmp_path], keeplog=True)
+        Rest([tmp_path], 1, keeplog=True)
 
 
 @pytest.mark.slow
@@ -618,7 +611,7 @@ def test_the_state_that_only_some_blocks_have_is_put_together_from_those(tmp_pat
     out = tmp_path / "out"
     saved = state.merge(saves, states, out, frozenset({"tours", "persons", "households"}))
     whole = Held(DECL)
-    whole.read(out / "state", saved, {})
+    whole.read([(out / "state", saved)])
     # a column that a block did not make is null in its rows, as in one process for a row that no step gave a value
     tours = whole.onto("tours", pl.DataFrame({"tour_id": [7, 8]}))
     assert tours.rows() == [(7, True, None), (8, False, 2)]

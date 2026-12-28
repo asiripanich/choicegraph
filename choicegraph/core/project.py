@@ -85,7 +85,7 @@ from .steps.loop import LoopState
 from .steps.step_checks import known
 from .steps.step_context import StepContext, handed
 from .steps.steps import ModelStep, PythonStep
-from .steps.team import ALONE, BlockTeam, Carried, Team
+from .steps.team import ALONE, Carried, Team
 from .tables.matrices import OdMatrices
 from .tables.summaries import Summary, compute_all
 from .tables.targets import against, sample_scale
@@ -105,6 +105,7 @@ from .world.layout import Layout
 from .world.links import end_others, households_of, link_path, partitioned_entities
 from .world.log import ChoiceLog
 from .world.model_files import model_files, read_model_files
+from .world.share import overlap
 from .world.store import World
 
 if TYPE_CHECKING:
@@ -204,7 +205,6 @@ class Project:
         self._held = saved_state.Held(self.declarations)  # the columns, windows and chains the steps so far made
         self._saved_from: Path | None = None  # the shadow_prices folder of the run a loaded project was read from
         self._saved_run: Path | None = None  # the folder of the saved run a project was loaded from
-        self._earlier_saves: list[Path] = []  # a block after a loop: the saves before that one, whose choices it lacks
         self._read_back: dict | None = None  # its run.json, when it was loaded to be read, not carried on from
         self._ran: list[str] = []  # the packages run so far, for the summaries
         self._files: dict[str, str] = {}  # table -> the hash of the file that a model's spec names for it
@@ -217,6 +217,9 @@ class Project:
         self._mode = "micro"  # micro or fractional, as the steps run so far ran
         self._checkpoints = checkpoints.Writer(self)  # saves a checkpoint after the steps wanted (checkpoint_to)
         self._carried: Layout | None = None  # the checkpoint this run carries on from
+        self._put_off: frozenset[tuple[str, int]] = (
+            frozenset()
+        )  # steps left to the end of a run in blocks (package, index)
         self._upto: tuple[int, bool] | None = (
             None  # where run_until stopped: (position in the run plan of the next step, in a loop)
         )
@@ -744,7 +747,7 @@ class Project:
         """Run step i of the package, and log its time and memory (core.reporting.progress)."""
         self._still_there()  # the step may write there
         step, plan = pkg.steps[i], self._walking or self.plan
-        if isinstance(self._team, BlockTeam) and step.waits(self):
+        if (pkg.name, i) in self._put_off:
             return None
         self.world._keep_derived(self._step_reads.wanted(step, plan, after=False))
         with (
@@ -943,7 +946,7 @@ class Project:
             "chains": [],
         }  # none is asked for
         part._held = saved_state.Held(self.declarations, self._read_back["views"])
-        part._held.read(here.state, made, part.world._share or {})
+        part._held.read([(here.state, made)], part.world._shares)
         keys = {table: part._keys(table) for table in partitioned_entities(self.declarations)}
         part.log = self.log._of_rows(keys, self.run_id, part.world)
         return part
@@ -1386,7 +1389,6 @@ class Project:
         team: Team = ALONE,
         saves: Sequence[Path] = (),
         shared: bool = False,
-        keep_log: bool = False,
         carried: Carried | None = None,
         cold: bool = False,
         scenario: str | None = None,
@@ -1397,12 +1399,11 @@ class Project:
 
         team: a block of a run in blocks (core.steps.team.BlockTeam): the project then holds the block's share of the
         households only, and its log starts empty (the choices before the checkpoint stay in the checkpoint's log).
-        saves: the saves the blocks go on from, this one and those beside it (World.load).
+        saves: the saves the blocks go on from, when each holds a share of the households: `folder` is then the first of
+        those the team's share is in (World.load).
 
-        shared: the same for a project that holds every household (the shared phase of a pass, core.parallel.passes):
-        its log starts empty. keep_log: a block whose log carries on from the checkpoint's (hard links to its files),
-        for a step that reads the choices of a step the block ran before the checkpoint (the steps after a loop in
-        blocks). carried: what the phases before this one leave besides their saves (core.steps.team).
+        shared: the same for a project that holds every household (steps that run together, core.parallel.phase_work):
+        its log starts empty. carried: what the phases before this one leave besides their saves (core.steps.team).
 
         scenario: carry on under this scenario of the project and not the checkpoint's own (none): a pass of a
         calibration, whose rows change only files that steps after the checkpoint read (core.calibration.calibrate)."""
@@ -1417,7 +1418,6 @@ class Project:
                 team=team,
                 saves=saves,
                 shared=shared,
-                keep_log=keep_log,
                 carried=carried,
                 scenario=scenario,
             )
@@ -1465,7 +1465,6 @@ class Project:
         links: bool = True,
         saves: Sequence[Path] = (),
         shared: bool = False,
-        keep_log: bool = False,
         carried: Carried | None = None,
         scenario: str | None = None,
     ) -> "tuple[Project, dict]":
@@ -1484,6 +1483,9 @@ class Project:
         kept = folder / runs.CONFIG  # a checkpoint is read against the live project, whose edits resume checks
         use = kept if kept.is_dir() and not Layout.of(folder).flat else None
         saved = meta.get("state")  # None: a run saved before state was kept, which can be read but not resumed
+        # the saves that hold its households, when several hold a share each
+        parts = [saves[k] for k in overlap(team.rank, team.size, len(saves))] if saves else [folder]
+        metas = [meta, *(runs.read(save) for save in parts[1:])]
         root = Path(inputs) if inputs else runs.project_of(folder, meta)
         named = (saved or {}).get("packages", meta["packages"])
         project = cls(
@@ -1527,11 +1529,11 @@ class Project:
             project._fill(scratch, LeftOut())
             project.world.skim_catalog, project.world.zones = scratch.skim_catalog, scratch.zones
         project.world.sample_rates = meta["sample_rates"]
-        if (not team.alone or shared) and not keep_log:
+        if not team.alone or shared:
             assert log_to is not None, "a phase's log has a folder to stream to"
-            project.log = ChoiceLog._begin_stream(here.log, log_to, here.record)
+            project.log = ChoiceLog._begin_stream([Layout.of(save).log for save in parts], log_to, here.record)
         elif log_to is not None:
-            project.log = ChoiceLog._carry_on(here.log, log_to, here.record, Layout(run_dir).outputs, link=keep_log)
+            project.log = ChoiceLog._carry_on(here.log, log_to, here.record, Layout(run_dir).outputs)
         else:
             project.log = ChoiceLog.load(here.log, here.record)
         project.log.world = project.world
@@ -1540,10 +1542,11 @@ class Project:
         if log_to is None:  # it is read, and not carried on from
             project._read_back = meta
             project._take(folder)
-        project._held = saved_state.Held(project.declarations, meta["views"])
+        project._held = saved_state.Held(project.declarations, saved_state.views(metas))
         if saved is not None:
             versions = None if carried is None else carried.versions
-            saved_state.read(project, folder, saved, project.world._share, only, versions)
+            states = [(save, m["state"]) for save, m in zip(parts, metas)]
+            saved_state.read(project, folder, saved, project.world._shares, only, versions, states)
         if carried is None:
             project.warm = warm.Warm.recorded(meta)
             project.progress.before = saved_steps(here.steps)

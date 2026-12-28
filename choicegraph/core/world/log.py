@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -40,7 +40,7 @@ from ..reporting.colour import bare, mark
 from ..reporting.words import count, percent, rows_of, table
 from ..tables.matrices import DEMAND_SCHEMA
 from ..tables.stack import link_file, stack_files
-from .links import link_target, linked_keys
+from .links import link_target, linked_keys, partitioned_entities
 
 if TYPE_CHECKING:
     from ..choices.choice import ChoiceResult
@@ -174,6 +174,7 @@ class ChoiceLog:
         self.folder: Path | None = None  # where choices are streamed to (None: in memory)
         self._record_to: Path | None = None  # where loop.parquet goes (None: beside the choices)
         self._still_there: Callable[[], None] = lambda: None  # raises once `folder` is another run's (runs.claim)
+        self._before: list[tuple[Path, bool]] = []  # the logs of the phases before this block's (_read_before)
 
     def _stream_to(self, folder: str | Path, record: str | Path | None = None) -> None:
         """Write choices and reasons to folder as they are logged, from now on (and
@@ -463,8 +464,15 @@ class ChoiceLog:
         scan = self._scan("windows", step, run)
         return None if scan is None else scan.collect().unique(["of", "alternatives", "key"], keep="last")
 
-    def count(self, choosers: Collection[str] | None = None) -> int:
-        """How many choice rows the log holds, without reading them. choosers: the tables whose choices to count
+    def count(self) -> int:
+        """How many choice rows the log holds, without reading them."""
+        if not self._before:
+            return self._own_rows()
+        scan = self._scan("choices", None)
+        return 0 if scan is None else int(scan.select(pl.len()).collect().item())
+
+    def _own_rows(self, choosers: Collection[str] | None = None) -> int:
+        """`count`, without the choices of the phases before this block's. choosers: the tables whose choices to count
         (None: every one)."""
         counted = {m for m, info in self.models.items() if choosers is None or info.chooser in choosers}
         if self.folder is None:
@@ -472,18 +480,44 @@ class ChoiceLog:
         files = [f for m in sorted(counted) for f in self._stored("choices", m)]
         return int(pl.scan_parquet(files).select(pl.len()).collect().item()) if files else 0
 
-    def _scan(self, kind: str, model: str | None, run: str | None = None) -> pl.LazyFrame | None:
+    def _read_before(self, logs: Iterable[tuple[Path, bool]]) -> None:
+        """Read, with the choices of this log, those that this process's households made in the phases before its own. A
+        run in blocks saves the choices of each phase apart: its log begins empty, and these are never written to it.
+        logs: the folders of the logs that hold them, the oldest first, each with whether it holds others' too."""
+        self._before = list(logs)
+
+    def _made_before(self, kind: str, model: str, held: bool) -> Iterator[pl.LazyFrame]:
+        """A model's rows of one of `TABLES` in those logs. held: only of the choosers that the world has."""
+        chooser = self.models[model].chooser
+        divided = self.world is not None and chooser in partitioned_entities(self.world.decl)
+        for folder, others in self._before:
+            if files := _files(folder, kind, model):
+                scan = _wide(pl.scan_parquet(files), kind)
+                if divided and others and held:
+                    assert self.world is not None
+                    keys = self.world._rows[chooser][self.world.decl.entities[chooser].key]
+                    scan = scan.filter(pl.col("key").is_in(keys.implode()))
+                yield scan
+                if not divided:  # the choices of zones are the same in every process
+                    return
+
+    def _scan(self, kind: str, model: str | None, run: str | None = None, held: bool = True) -> pl.LazyFrame | None:
         """The rows of one of `TABLES` of one model in one run (None: all), as a scan of its partitions that reads
-        nothing until collected; None when there are none."""
+        nothing until collected; None when there are none. held: False for a block that looks its rows up by key, which
+        then also gets rows of other blocks' choosers (`_read_before`)."""
         if self.folder is None:
             at = TABLES.index(kind)
-            held = [p[at] for (r, _, m), p in self._parts.items() if model in (None, m) and run in (None, r)]
-            frames = [df for df in held if df is not None and df.height]
+            parts = [p[at] for (r, _, m), p in self._parts.items() if model in (None, m) and run in (None, r)]
+            frames = [df for df in parts if df is not None and df.height]
             return _wide(pl.concat(frames).lazy(), kind) if frames else None
         files = self._stored(kind, model)
-        if not files:
+        scans = [_wide(pl.scan_parquet(files), kind)] if files else []
+        if self._before and kind in ("choices", "reasons"):
+            named = list(self.models) if model is None else [model] if model in self.models else []
+            scans = [*(scan for m in named for scan in self._made_before(kind, m, held)), *scans]
+        if not scans:
             return None
-        scan = _wide(pl.scan_parquet(files), kind)
+        scan = scans[0] if len(scans) == 1 else pl.concat(scans)
         return scan if run is None else scan.filter(pl.col("run") == run)
 
     def _stored(self, kind: str, model: str | None) -> list[Path]:
@@ -595,22 +629,28 @@ class ChoiceLog:
         _write_or_remove(self.loops, record / "loop.parquet")
 
     @classmethod
-    def _begin_stream(cls, whole: str | Path, folder: str | Path, record: str | Path | None = None) -> "ChoiceLog":
-        """The log of a block that carries on from a saved run: the models and skims the saved log records,
-        none of its choices (they stay in `whole`), and what the block logs streamed to `folder`."""
-        log = cls.load(whole, record)
+    def _begin_stream(
+        cls, saved: Sequence[str | Path], folder: str | Path, record: str | Path | None = None
+    ) -> "ChoiceLog":
+        """The log of a block that carries on from saved runs, each with a share of its households: the models and skims
+        the saved logs record, none of their choices (they stay there), and what the block logs streamed to `folder`."""
+        log, *others = [cls.load(one, record) for one in saved]
+        for other in others:
+            for model, info in other.models.items():
+                have = log.models.setdefault(model, info)
+                have.reasons |= info.reasons  # a part with none of its choosers says False
+            log._skims = {**other._skims, **log._skims}
         log.folder = None
         log._stream_to(folder)
         return log
 
     @classmethod
-    def _carry_on(cls, whole: Path, folder: Path, record: Path, outputs: Path, link: bool) -> "ChoiceLog":
+    def _carry_on(cls, whole: Path, folder: Path, record: Path, outputs: Path) -> "ChoiceLog":
         """The log of a run that carries on from a saved one: a copy at `folder`, so that it does not write into the
-        saved run's. record: where the saved run's loop.parquet is; outputs: where this run's goes; link: the copy's
-        partitions are hard links (`_save`)."""
+        saved run's. record: where the saved run's loop.parquet is; outputs: where this run's goes."""
         if folder.exists():
             shutil.rmtree(folder)
-        cls.load(whole, record)._save(folder, link, outputs)
+        cls.load(whole, record)._save(folder, record=outputs)
         return cls.load(folder, outputs)
 
     @staticmethod

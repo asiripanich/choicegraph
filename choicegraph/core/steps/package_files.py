@@ -48,7 +48,7 @@ from ...errors import SpecError
 from ...schema import expect
 from ...yaml_lines import at_file, key_lines, placed, shown
 from ..packages import step_changes
-from ..packages.decl import MeasureDecl, PackageDecl, StepDecl, chunk_mb
+from ..packages.decl import MeasureDecl, PackageDecl, StepDecl, blocks, chunk_mb
 from ..packages.entity_files import read_entities
 from ..packages.extensions import ask, extension_model, find_step, installed, offers
 from ..packages.runplan import STAGE_ID, check_labels
@@ -251,6 +251,11 @@ def _read_step(pkg: PackageDecl, s: object, where: str, folder: str = "", solve:
         s = {"use": s}  # the bare form of a use: step, `- activitysim.school_location`
     if not isinstance(s, dict) or len({"model", "python", "use", OD_MATRICES} & set(s)) != 1:
         raise SpecError(f"{where}: each step needs exactly one of 'model', 'python', 'use', or 'od_matrices'")
+    if "blocks" in s:  # every step takes it, whatever it is
+        asked = blocks(s["blocks"], where)
+        step = _read_step(pkg, {k: v for k, v in s.items() if k != "blocks"}, where, folder, solve)
+        step.options["blocks"] = asked
+        return step
     if "use" in s:
         s = _use_step(s, where, pkg.find, beside)
     if "model" in s:
