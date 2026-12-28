@@ -35,6 +35,7 @@ final one and the one before it).
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import math
@@ -111,12 +112,19 @@ class Scaling:
         return "; ".join(out)
 
     def in_one(self, names: Collection[str] | None) -> dict[str, float]:
-        """times: of one file that says what these layers do together: their patterns, or the skims by name where the
-        patterns of two layers fit one skim. names: the skims there are, None when nobody can say yet: a pattern is then
-        left out where a nearer layer has one that stands for all of it."""
+        """times: of one file that says what these layers do together: their patterns, and for one that fits a skim of a nearer
+        layer's too, the other skims that it fits, by name. names: the skims there are, None when nobody can say yet: a pattern
+        is then left out where a nearer layer has one that stands for all of it."""
         if names is not None:
-            one = Scaling(self.patterns, self.where)
-            return one.factors if not one._twice(names) else by_name(self.given(names))
+            said, free = dict[str, str](), set(names)
+            for layer in reversed(self.layers):
+                for pattern in layer.factors:
+                    its = _fits(pattern, names)
+                    mine = [name for name in its if name in free]
+                    if pattern not in said and (mine or not its):
+                        said[pattern] = pattern if mine == its else "|".join(mine)
+                    free -= set(mine)
+            return {said[pattern]: factor for pattern, factor in self.patterns.items() if pattern in said}
         out: dict[str, float] = {}
         for layer in self.layers:
             left = {_left(pattern, layer.factors): factor for pattern, factor in out.items()}
@@ -181,6 +189,20 @@ def _fits(pattern: str, names: Iterable[str]) -> list[str]:
 def stands_for(patterns: Iterable[str], one: str) -> bool:
     """Whether these patterns fit every skim that another one fits, as far as their texts say: BUS_* all of BUS_*_WAIT."""
     return not _left(one, patterns)
+
+
+def may_meet(one: str, other: str) -> bool:
+    """Whether a skim could be called so that both patterns fit it: *_FAR and BUS_* fit BUS_FAR."""
+
+    @functools.cache
+    def fits(a: str, b: str) -> bool:
+        if a[:1] == "*":
+            return fits(a[1:], b) or b != "" and fits(a, b[1:])
+        if b[:1] == "*":
+            return fits(b, a)
+        return a == b if "" in (a, b) else a[0] == b[0] and fits(a[1:], b[1:])
+
+    return any(fits(x, y) for x in one.split("|") for y in other.split("|"))
 
 
 def _left(pattern: str, others: Iterable[str]) -> str:

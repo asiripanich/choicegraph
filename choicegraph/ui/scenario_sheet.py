@@ -26,7 +26,7 @@ into this project at its first edit.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -53,7 +53,8 @@ FOLDER = scenarios.FOLDER
 PARTS = INPUTS, SKIM_FILES, SKIMS, CONSTANTS, OPTIONS, COEFFICIENTS = (
     "inputs", "skim files", "skims", "constants", "options", "coefficients",
 )  # fmt: skip
-TIMES, EXTENDS = "times", scenarios.EXTENDS
+TIMES, EXTENDS, DESCRIPTION = "times", scenarios.EXTENDS, "description"
+PROJECT_COLUMN = "project"  # the column of the project itself, as an edit names it
 _KEYED = re.compile(r"(.+?)\[(.*)\]")
 _NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 
@@ -212,22 +213,27 @@ def _columns(ws: "Workspace") -> list[Column]:
     return [column_of(ws, name) for name in scenarios.names(ws._loaded().decl.chain)]
 
 
-def _as_a_tree(columns: list[Column]) -> list[tuple[Column, int]]:
-    """The scenarios, each before those that start from it, and how deep each stands: 1 for one that starts from the project,
-    or from what is no scenario, or that a circle leaves without a beginning."""
-    out: dict[str, tuple[Column, int]] = {}
+def in_tree(below: Mapping[str, str]) -> dict[str, int]:
+    """Scenarios, each before those that start from it, and how deep each stands: 1 for one that starts from the project, or
+    from what is no scenario, or that a circle leaves without a beginning. below: a scenario -> the one that it starts from."""
+    out: dict[str, int] = {}
 
-    def add(column: Column, depth: int) -> None:
-        if column.name not in out:
-            out[column.name] = column, depth
-            for child in columns:
-                if child.extends == column.name:
+    def add(name: str, depth: int) -> None:
+        if name not in out:
+            out[name] = depth
+            for child, its in below.items():
+                if its == name:
                     add(child, depth + 1)
 
-    names = {c.name for c in columns}
-    for column in [*(c for c in columns if c.extends not in names), *columns]:
-        add(column, 1)
-    return list(out.values())
+    for name in [*(n for n, its in below.items() if its not in below), *below]:
+        add(name, 1)
+    return out
+
+
+def _as_a_tree(columns: list[Column]) -> list[tuple[Column, int]]:
+    """The scenarios as `in_tree` has them, and how deep each stands."""
+    of = {c.name: c for c in columns}
+    return [(of[name], depth) for name, depth in in_tree({c.name: c.extends for c in columns}).items()]
 
 
 def _starts_from(column: Column, columns: list[Column]) -> list[Column]:
@@ -503,6 +509,7 @@ def sheet(ws: "Workspace") -> dict:
             *varied,
         ],
         "rows": rows,
+        "says": str(extends.resolve(ws.root).raw.get(DESCRIPTION) or ""),  # what the project itself is
         "offers": offers,
         "tells": ws.runner.several,  # whether to ask which runs are out of date: a browser tab answers one question at a time
         "finds": ws.runner.several
@@ -533,7 +540,7 @@ def _head(ws: "Workspace", loaded: "_Loaded", column: Column, columns: list[Colu
         "file": column.rel,
         "files": [column.rel, *(f"{FOLDER}/{f}" for f in _own_csvs(columns, column))],
         "owned": (ws.root / column.rel).is_file(),
-        "says": said if isinstance(said, str) else "",
+        "says": str(said) if isinstance(said, (str, int)) else "",
         "extends": column.extends,
         "starts": []
         if made is not None
@@ -721,23 +728,7 @@ def _csv_with(text: str, cell: Cell, value: str) -> str | None:
         if isinstance(number, bool) or not isinstance(number, (int, float)):
             raise EditError(f"{_keyed(name, index or None)} is a number, not {value!r}")
         return coefficient_rows.edited(text, {(at, "value"): float(number)}, [])
-    lines = coefficient_rows.csv_lines(text)
-    body = [i for i, x in enumerate(lines) if x.strip() and not x.lstrip().startswith("#")]
-    columns = [c.strip() for c in _cells_of(lines[body[0]])]
-    left = []
-    for i in body[1:]:
-        have = dict(zip(columns, _cells_of(lines[i])))
-        if coefficient_rows.row(have.get("name", "").strip(), have.get("index", "").strip()) != at:
-            left.append(i)
-    if not left:
-        return None
-    return "".join(x for i, x in enumerate(lines) if i not in body[1:] or i in left)
-
-
-def _cells_of(line: str) -> list[str]:
-    import csv
-
-    return next(csv.reader([line]))
+    return coefficient_rows.without(text, {at})
 
 
 def _without_csv(text: str, model: str) -> str:
@@ -927,9 +918,11 @@ def _without_mark(text: str) -> list[str]:
 
 
 def describe_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
-    """What a scenario is, in a line: {column, value}."""
+    """What a scenario is, in a line, or a study, or the project itself: {column, value}."""
     words = " ".join(str(args.get("value") or "").split())
     with ws._at_once():
+        if args.get("column") == PROJECT_COLUMN:
+            return _done(ws, [change_of(ws, extends.OWN, lambda t: _project_is(t, words))])
         if study := _study(args.get("column")):
             what = (lambda t: _described(t, words)) if words else (lambda t: without_key(t, ("description",)))
             return _done(ws, [study_cells.change_in(ws, f"studies/{study}.yaml", what)])
@@ -962,7 +955,19 @@ def name_parts(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
 
 
 def _described(text: str, words: str) -> str:
-    return _on_top(text, "description", words)
+    return _on_top(text, DESCRIPTION, words)
+
+
+def _project_is(text: str, words: str) -> str:
+    """project.yaml's text with what the project is, under its name; "" for no such line."""
+    raw = held(text)
+    if not words:
+        return without_key(text, (DESCRIPTION,)) if DESCRIPTION in raw else text
+    if DESCRIPTION in raw or "name" not in raw:
+        return _described(text, words)
+    lines, after = text.splitlines(keepends=True), key_lines(text)["name",]
+    lines[after - 1] = lines[after - 1].rstrip("\n") + "\n"
+    return "".join([*lines[:after], with_key("", (DESCRIPTION,), words), *lines[after:]])
 
 
 def _on_top(text: str, key: str, value: object) -> str:

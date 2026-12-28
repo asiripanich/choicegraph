@@ -20,6 +20,7 @@ the sample model; the rest is a key as above (`logsum.mode.asc[walk]`).
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections import Counter
 from pathlib import Path
@@ -28,8 +29,19 @@ import polars as pl
 
 from ._near import near
 from .data import key_text
-from .engine import ALT_COLUMN, ANY, KEY_SEP, SAMPLE_KEY, CompiledModel, index_patterns
+from .engine import (
+    ALT_COLUMN,
+    ANY,
+    KEY_SEP,
+    SAMPLE_KEY,
+    CompiledModel,
+    _covers,
+    _wildness,
+    index_patterns,
+    load_coefficients,
+)
 from .errors import SpecError
+from .spec_files import reused
 from .viazone import VIA_KEY
 
 _KEY = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
@@ -221,6 +233,39 @@ def changed_names(old: pl.DataFrame, new: pl.DataFrame) -> set[str]:
         pl.col("value").is_null() | pl.col("value_new").is_null() | (pl.col("value") != pl.col("value_new"))
     )
     return set(differ["name"].to_list())
+
+
+def digest(path: str | Path) -> str:
+    """The hash of the numbers of a coefficients CSV: the same for two files that give every key the same number, in
+    whatever rows and order, and whatever their notes say."""
+    return reused("numbers", Path(path), lambda: _digest(load_coefficients(path)))
+
+
+def _digest(table: pl.DataFrame) -> str:
+    said = []
+    for name, its in sorted(numbers_of(table).items()):
+        said += [(name, keys, x) for keys, x in sorted(its.items()) if ANY in keys or nearest(its, keys) != x]
+    return hashlib.sha256(repr(said).encode()).hexdigest()
+
+
+def numbers_of(table: pl.DataFrame) -> dict[str, dict[tuple[str, ...], float]]:
+    """The number of each key that a row of a coefficient table gives, the alternative last, by the coefficient."""
+    out: dict[str, dict[tuple[str, ...], float]] = {}
+    for name, index, value, alt in table.select("name", "index", "value", ALT_COLUMN).iter_rows():
+        out.setdefault(name, {}).update(dict.fromkeys(_keys(index, alt), value))
+    return out
+
+
+def nearest(numbers: dict[tuple[str, ...], float], keys: tuple[str, ...]) -> float | None:
+    """What a coefficient gives a key that has no row of its own: the number of the most specific row for any value (`*`)
+    that covers it, None where there is none, or where two are as specific and differ."""
+    fits: dict[int, set[float]] = {}
+    for row, x in numbers.items():
+        left = _wildness(row, len(keys)) if ANY in row and row != keys and _covers(row, keys) else None
+        if left is not None:
+            fits.setdefault(left, set()).add(x)
+    its = fits[min(fits)] if fits else set()
+    return its.pop() if len(its) == 1 else None
 
 
 def new_keys(old: pl.DataFrame, new: pl.DataFrame) -> list[str]:

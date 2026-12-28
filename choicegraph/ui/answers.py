@@ -20,7 +20,10 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
                              scenarios/numbers?model=   the coefficients that a row can be of; scenarios/folder?name=&from=
                              what one made from a folder of the inputs says (scenario_sheet.py); scenarios/stale?name=   which
-                             of its saved runs an edit put out of date (scenario_runs.py)
+                             of its saved runs an edit put out of date (scenario_runs.py); scenarios/promotion?name=&keep=&others=
+                             the tree and the runs as they would be with this one made the project (promotion.py);
+                             scenarios/own?name=   what is asked before it is saved as a project of its own, and
+                             scenarios/own/files?name=&along=   the input files that would go with it (own_project.py)
     GET find/start      what a search for a value can change and watch; find/search?name=: one, and its runs so far (find.py)
     GET files           every file of the project, and in how many lines each differs (files_page.py)
     GET file?name=      one of them, line by line
@@ -54,8 +57,12 @@ first page, which opens and makes projects, has answers of its own (start.py).
     POST summary        one edit of the project's summaries: {op, name, summary} (summary_edit.py)
     POST estimation     one edit of an estimation's files: {op, name, ...} (estimation_edit.py)
     POST estimate       start `choicegraph estimate` ({name}); {stop: true} stops it
+    POST promote        make a scenario the project: {name, keep: what the project is called as a scenario from then on, others: keep
+                             or follow} (promotion.py)
+    POST own            save a scenario as a project of its own, beside this one: {name, as, along: with those that start from
+                             it, inputs: with a copy of the input files} (own_project.py)
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
-                             open: {step, file}: answers that step again too
+                             open: {step, file}: answers that step again too; {turned: true}: the scenario that was made the project
     POST run            start what the Run form asks for (commands.py): `choicegraph run` and `choicegraph study`, one after the
                              other, `choicegraph calibrate`, or `choicegraph find` ({find: {...}}); replace: the saved runs that they may replace. dry: only say the
                              commands, how many runs they make and which saved runs make way
@@ -67,6 +74,7 @@ with nothing written and the reason for the page to show.
 
 from __future__ import annotations
 
+import gc
 import json
 from collections.abc import Callable, Mapping
 from http import HTTPStatus
@@ -85,7 +93,9 @@ from . import (
     find,
     households,
     network,
+    own_project,
     pages,
+    promotion,
     scenario_runs,
     scenario_sheet,
     studying,
@@ -116,9 +126,22 @@ def said(answer: Callable[[str, Any], object], route: str, given: Any) -> tuple[
 class Answers:
     def __init__(self, workspace: Workspace) -> None:
         self.workspace = workspace
-        self.dashboard = dashboard.Dashboard(workspace)
+        self._read_anew()
+
+    def _read_anew(self) -> None:
+        """With nothing read of any saved run yet."""
+        self.dashboard = dashboard.Dashboard(self.workspace)
         self.households = households.Households(self.dashboard)
         self.roads = network.Roads(self.dashboard, self.households)
+
+    def _with_other_names(self, act: Callable[[], object]) -> object:
+        """Do what gives saved runs other names. On Windows a folder with an open file in it keeps its own."""
+        self._read_anew()
+        gc.collect()  # a run's tables stay mapped for as long as something that nobody asks for any more holds them
+        try:
+            return act()
+        finally:
+            self._read_anew()
 
     def to_question(self, route: str, query: Mapping[str, str]) -> tuple[int, str]:
         """The answer to GET `route`."""
@@ -163,6 +186,12 @@ class Answers:
                 return scenario_sheet.folder(ws, name, query.get("from", ""))
             case "scenarios/stale":
                 return scenario_runs.stale(ws, name)
+            case "scenarios/promotion":
+                return promotion.ahead(ws, query)
+            case "scenarios/own":
+                return own_project.asked(ws.root, name)
+            case "scenarios/own/files":
+                return own_project.counted(ws.root, name, query.get("along") != "no")
             case "files":
                 return files_page.listing(ws)
             case "file":
@@ -210,8 +239,12 @@ class Answers:
                 return summary_edit.edit(ws, body)
             case "estimate":
                 return ws.estimating.stop() if body.get("stop") else ws.estimating.start(str(body.get("name") or ""))
+            case "promote":
+                return self._with_other_names(lambda: promotion.make(ws, body))
+            case "own":
+                return own_project.make(ws.root, body)
             case "undo":
-                return ws.undo(body)
+                return self._with_other_names(lambda: promotion.back(ws)) if body.get("turned") else ws.undo(body)
             case "run":
                 if body.get("dry"):
                     return ws.runner.plan(body)

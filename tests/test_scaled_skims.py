@@ -17,7 +17,7 @@ from choicegraph.core.lint.graph import describe
 from choicegraph.core.project import Project
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
-from choicegraph.core.world.catalog import Scaling
+from choicegraph.core.world.catalog import Scaling, may_meet
 from choicegraph.data import CodedMatrix
 from choicegraph.errors import SpecError
 from choicegraph.machine.files import insist
@@ -264,6 +264,40 @@ def test_patterns_fit_each_skim_once():
     ]
     with pytest.raises(SpecError, match="'HOV3' fits no skim"):  # each side of | fits something
         Scaling({"HOV2_TIME|HOV3": 2.0}, "f").of(names)
+
+
+@pytest.mark.parametrize(
+    ("one", "other", "meet"),
+    [
+        ("*_FAR", "BUS_*", True),  # BUS_FAR
+        ("*_FAR", "BUS_FAR", True),
+        ("*_FAR", "*_WAIT", False),
+        ("*_FAR", "*_WAIT|WLK_*", True),
+        ("A*B*C", "AB*D", False),
+        ("A*B", "AB", True),
+        ("A*A", "A", False),
+        ("SOV", "SOV_TIME", False),
+    ],
+)
+def test_two_patterns_meet_where_a_skim_could_be_called_so_that_both_fit_it(one, other, meet):
+    assert may_meet(one, other) is may_meet(other, one) is meet
+
+
+def test_the_times_of_scenarios_on_each_other_are_those_of_one_file():
+    """With the skims known, and with none that is: what is said twice is said once, as each skim reads it."""
+    names = {"SOV_TIME", "SOV_DIST", "HOV_TIME", "BUS_WAIT"}
+    far = Scaling({"SOV_*": 2.0, "*_WAIT": 3.0}, "far")
+    both = Scaling({"*_TIME": 1.5}, "near", far)
+    one = both.in_one(names)
+    assert one == {"SOV_DIST": 2.0, "*_WAIT": 3.0, "*_TIME": 1.5}
+    assert (
+        Scaling(one, "one").of(names)
+        == both.of(names)
+        == {"SOV_TIME": 1.5, "SOV_DIST": 2.0, "HOV_TIME": 1.5, "BUS_WAIT": 3.0}
+    )
+    assert both.in_one(None) == {"SOV_*": 2.0, "*_WAIT": 3.0, "*_TIME": 1.5}
+    over = Scaling({"*": 1.1}, "near", far)
+    assert over.in_one(None) == over.in_one(names) == {"*": 1.1}
 
 
 def test_lint_finds_a_pattern_that_fits_no_skim_or_one_that_a_step_writes(loop, tmp_path):

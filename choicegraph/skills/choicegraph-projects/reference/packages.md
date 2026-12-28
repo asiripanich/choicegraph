@@ -53,6 +53,7 @@ The other keys are there when you need them. `choicegraph new` writes the most c
 | another skim file | `skims:` ([the skims catalog](https://cg.amarin.dev/stable/skims.html)) |
 | to say where a missing input file comes from | [`fetch:`](inputs.md#say-where-the-files-come-from) |
 | another name for the project than its folder's | `name:` |
+| to say what the project is, over its column of [the Scenarios tab](https://cg.amarin.dev/stable/ui-scenarios.html) | `description: 2023, as counted` |
 | this machine's folders, memory and cores | [local.yaml](https://cg.amarin.dev/stable/cli.html#local-yaml), not project.yaml |
 
 

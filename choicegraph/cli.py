@@ -70,7 +70,7 @@ from .core.parallel.block_plan import make_plan
 from .core.project import Project
 from .core.reporting.colour import mark, show
 from .core.reporting.progress import FILE as EVENTS, working
-from .core.reporting.words import note, problem, said, signed, ticked, warnings_as_notes
+from .core.reporting.words import few, note, problem, said, signed, ticked, warnings_as_notes
 from .core.saved import runs, seeds, study_runs, why, why_words
 from .core.saved.warm import bases
 from .core.settings import calibration, extends, scenarios
@@ -605,10 +605,25 @@ def add_new(commands: argparse._SubParsersAction) -> None:
         metavar="STARTER",
         help="hold only what you change: the rest is read from this starter or project folder, with its later fixes",
     )
+    p.add_argument(
+        "--scenario",
+        metavar="NAME",
+        help="with --from: the project as this scenario of it is, with the scenarios that start from that one",
+    )
+    p.add_argument("--alone", action="store_true", help="with --scenario: without those scenarios")
+    p.add_argument(
+        "--with-inputs",
+        action="store_true",
+        help="with --scenario: copy the input files too (by default the new project reads them where they are)",
+    )
     p.set_defaults(fn=cmd_new)
 
 
 def cmd_new(args) -> int:
+    if args.scenario is not None:
+        return _new_from_scenario(args)
+    if args.alone or args.with_inputs:
+        raise SpecError(f"{'--alone' if args.alone else '--with-inputs'} goes with --from PROJECT --scenario NAME")
     if args.extends is None:
         source = args.source or "mtc"
         folder = new.make(args.name, source)
@@ -626,6 +641,18 @@ def cmd_new(args) -> int:
     return 0
 
 
+def _new_from_scenario(args) -> int:
+    from .ui import own_project  # the settings files are written by the code of the app
+
+    if args.source is None:
+        raise SpecError("--scenario names a scenario of a project: --from . --scenario 2050")
+    root, folder = new.find_starter(args.source)[0], Path(args.name)
+    out = own_project.save(root, args.scenario, folder, along=not args.alone, inputs=args.with_inputs)
+    show("\n".join(own_project.lines(root, out)))
+    show(f"next: {mark('next', f'cd {folder}')} and run {mark('next', 'choicegraph run')}")
+    return 0
+
+
 def add_copy(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser(
         "copy", help="copy one step's files (its spec, coefficients) from the project's parent into it, to edit them"
@@ -640,17 +667,49 @@ def cmd_copy(args) -> int:
         got = own_files.copy(args.project, name)
         for path in got.made:
             others = got.shared.get(path)
-            show(
-                f"{mark('good', 'copied')} {path}" + mark("quiet", f" (also read by {_few(others)})" if others else "")
-            )
+            show(f"{mark('good', 'copied')} {path}" + mark("quiet", f" (also read by {few(others)})" if others else ""))
         for path in got.had:
             show(mark("quiet", f"already here: {path}"))
     return 0
 
 
-def _few(names: list[str], most: int = 3) -> str:
-    """The first few names, and how many more there are."""
-    return ", ".join(names[:most]) + (f" and {len(names) - most} more" if len(names) > most else "")
+def add_promote(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "promote",
+        help="make a scenario the project, and keep what the project is now as a scenario: every one keeps its numbers",
+        description="Make a scenario the project. The project as it is now becomes a scenario, of the name that --keep-as "
+        "gives, and the scenarios that start from the project start from that one. So every scenario keeps its numbers, and "
+        "the saved runs go along under their new names: none has to run again. To make the kept one the project is the way "
+        "back.",
+    )
+    p.add_argument("scenario", metavar="NAME", help="a scenario of the project, such as 2050")
+    p.add_argument("--project", help="the project folder (default: the one this folder is in)")
+    p.add_argument(
+        "--keep-as",
+        metavar="NAME",
+        help="what the project of now is called as a scenario from then on, such as today (default: the description: in "
+        "project.yaml, where that is a name)",
+    )
+    p.add_argument(
+        "--others",
+        choices=("keep", "follow"),
+        default="keep",
+        help="the other scenarios that start from the project: keep their numbers, and start from the one that is kept "
+        "(default), or follow: go on from the project, with its new numbers, and need a new run",
+    )
+    p.set_defaults(fn=cmd_promote)
+
+
+def cmd_promote(args) -> int:
+    from .ui import promote  # the settings files are written by the code of the app
+
+    root = Path(args.project)
+    keep = args.keep_as or promote.default_name(root)
+    if not keep:
+        raise SpecError("say what the project of now is called as a scenario from then on, such as --keep-as today")
+    follow = promote.beside(root, args.scenario) if args.others == "follow" else ()
+    show("\n".join(promote.lines(promote.promote(root, args.scenario, keep, follow))))
+    return 0
 
 
 def add_skills(commands: argparse._SubParsersAction) -> None:
@@ -1729,6 +1788,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_calibrate,
         add_new,
         add_copy,
+        add_promote,
         add_import,
         add_trace,
         add_status,

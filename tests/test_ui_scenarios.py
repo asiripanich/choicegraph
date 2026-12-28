@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from choicegraph.core.settings import coefficient_rows
+from choicegraph.core.settings import coefficient_rows, extends
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import ChoicegraphError
 from choicegraph.ui import scenario_sheet
@@ -225,6 +225,24 @@ def test_what_a_scenario_changes_is_named_and_put_together(city):
     assert text(city, "dearer.yaml") == DEARER
     with pytest.raises(ChoicegraphError, match="the results have a column of that name"):
         do(city, "name_parts", "dearer", parts={"all": ["fuel"]})
+
+
+def test_the_project_is_described_beside_its_scenarios(city):
+    project = city / "project.yaml"
+    was = project.read_text(encoding="utf-8")
+    is_ = lambda words: at(city).edit("", "", "describe_scenario", {"column": "project", "value": words})["sheet"][
+        "says"
+    ]
+    said = lambda line: project.read_text(encoding="utf-8") == was.replace("name: city\n", f"name: city\n{line}")
+    assert is_(" 2023, as\ncounted ") == "2023, as counted" and said("description: 2023, as counted\n")
+    assert (
+        is_("2050") == "2050" and said("description: '2050'\n") and extends.resolve(city).raw["description"] == "2050"
+    )
+    assert is_("") == "" and said("")
+    project.write_text(was.replace("name: city\n", ""), encoding="utf-8")
+    assert is_("today") == "today" and "\ndescription: today\n" in project.read_text(encoding="utf-8")
+    project.write_text(was + "description: 2023\n", encoding="utf-8")  # as somebody writes it by hand
+    assert scenario_sheet.sheet(Workspace(city))["says"] == "2023"
 
 
 def test_a_scenario_is_made_copied_described_renamed_and_deleted(city):

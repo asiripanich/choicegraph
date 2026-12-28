@@ -16,12 +16,28 @@ import difflib
 import os
 import re
 import secrets
+from collections.abc import Collection, Iterator
 from pathlib import Path
 
 from ..errors import SpecError
 from ..machine.files import insist
 
 MARK = "\ufeff"  # what Excel writes in front of "CSV UTF-8"
+# the folders of a project that hold no settings, and the files elsewhere in it that are settings
+SKIP = frozenset({"runs", "inputs", ".git", "__pycache__", ".choicegraph", ".venv", "node_modules"})
+WATCHED = frozenset({".yaml", ".yml", ".csv", ".py"})
+
+
+def settings_files(folder: Path, leave: Collection[Path] = ()) -> Iterator[Path]:
+    """The settings files of the project in a folder, folder by folder. leave: folders with its data or its runs, where they are not
+    those that they usually are."""
+    leave = {path.resolve() for path in leave}
+    for dirpath, dirnames, filenames in os.walk(folder):
+        here = Path(dirpath)
+        dirnames[:] = sorted(
+            d for d in dirnames if d not in SKIP and not d.startswith(".") and (here / d).resolve() not in leave
+        )
+        yield from (here / name for name in sorted(filenames) if Path(name).suffix in WATCHED)
 
 
 def read(path: Path) -> str:
