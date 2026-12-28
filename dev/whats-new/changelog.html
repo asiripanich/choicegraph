@@ -601,6 +601,9 @@ range. The range is in the Results tab of the browser app and in the CSVs too, a
 (<a class="reference internal" href="../studies.html#coefficients-that-you-estimated"><span class="std std-ref">more</span></a>). Its results have them as one input, <em>estimated coefficients</em>.</p></li>
 <li><p><strong>Brisbane has a study ready to run</strong>, <code class="docutils literal notranslate"><span class="pre">how_sure</span></code>: how sure is what faster transit changes, with the errors of every model that it fitted and travel times up to 10% off, which is our guess
 (<a class="reference internal" href="../how-sure.html#brisbane-a-forecast-with-its-range"><span class="std std-ref">its forecast with its range</span></a>).</p></li>
+<li><p><strong>A large run on a Mac no longer stops at its end with &quot;Concurrent access has been detected&quot;.</strong> Every run of the whole Bay Area that we made there did, once its results were written: the figures
+of its dashboard look skims up on several threads at once, in tables of over 200,000 rows, and Numba ended the process. The browser app could stop the same way. Such look-ups wait for each other now.
+Releases 0.3.0 to 0.4.0 have the fault.</p></li>
 </ul>
 </section>
 </section>
