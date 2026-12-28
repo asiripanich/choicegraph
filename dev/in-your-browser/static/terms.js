@@ -1,6 +1,6 @@
 // Writing a term: a box for its expression, the names that fit the word at the caret, and what is wrong with it so far.
 import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { useDraft } from "./common.js";
+import { useDraft, useTall } from "./common.js";
 
 // the names a term can use: coefficients, the data and names the spec uses, then every column it could read
 function vocabulary(model) {
@@ -80,6 +80,7 @@ export function TermEditor({ model, held, title, label, save, close, words, chil
   const setText = (v) => { held.typed = v; setTyped(v); };
   const add = (name, on) => { held.adding = on ? [...adding, name] : adding.filter((n) => n !== name); setAdding(held.adding); };
   useLayoutEffect(() => { if (box.current && !children) { box.current.focus(); box.current.setSelectionRange(text.length, text.length); } }, []);
+  useTall(box, text);
   useDraft(text.trim() && text !== held.text ? text : null, what);
   const term = expression(text);
   const naming = expression(text.slice(0, caret)) !== text.slice(0, caret);  // the caret is in the comment
@@ -110,7 +111,7 @@ export function TermEditor({ model, held, title, label, save, close, words, chil
   };
   return html`<div class="editor" ref=${all}>${children}
     <label class="sm"><b>${title}</b>
-      <textarea ref=${box} class="txt area" rows="2" spellcheck="false" placeholder=${placeholder} value=${text} readonly=${saving}
+      <textarea ref=${box} class="txt area" rows="2" placeholder=${placeholder} value=${text} readonly=${saving}
         onInput=${(e) => { setText(e.target.value); setCaret(e.target.selectionStart); }}
         onKeyUp=${(e) => setCaret(e.target.selectionStart)} onClick=${(e) => setCaret(e.target.selectionStart)} onKeyDown=${key} /></label>
     ${hints.length ? html`<div class="opts"><span class="sm mut">Names that fit</span>${hints.map((h) => html`<button class="opt" onClick=${() => use(h)}>${h}</button>`)}</div>` : null}
@@ -118,7 +119,7 @@ export function TermEditor({ model, held, title, label, save, close, words, chil
     ${missing.map((n) => adding.includes(n) ? html`<p class="sm">Save adds <span class="mono">p.${n}</span> with the term, at 0. <button class="link sm" onClick=${() => add(n, false)}>Leave it out</button></p>` :
       html`<p class="sm"><span class="warn">p.${n} has no number yet.</span> <button class="link sm" onClick=${() => add(n, true)}>Add it</button></p>`)}
     <div class="row-gap"><button class="btn strong" disabled=${!!problem || !term.trim() || saving || !ready} onClick=${submit}>${saving ? "Saving…" : label || "Save"}</button>
-      <button class="btn" disabled=${saving} onClick=${close}>Cancel</button><span class="mut sm">Ctrl+Enter saves, Esc cancels</span>
+      <button class="btn" disabled=${saving} onClick=${close}>Cancel</button><span class="mut sm keys">Ctrl+Enter saves, Esc cancels</span>
       ${remove ? html`<button class="link right" disabled=${saving} onClick=${remove}>Delete</button>` : null}</div>
   </div>`;
 }
