@@ -1347,8 +1347,15 @@ def test_a_flow_is_added_shown_and_taken_out(looped, page):
         page.get_by_role("button", name="Take out loop demand_supply").click()
     text = project.read_text(encoding="utf-8")
     assert "  once:\n" in text and text.count("loop:") == 1
+    held = []  # another flow is picked while an edit of this one is on its way
+    page.route("**/edit*", lambda route: held.append(route))
+    page.get_by_role("button", name=re.compile("^Move .* down$")).first.click()
+    page.locator(".savebar").get_by_text("saving").wait_for()
     page.locator(".vtabs .sht", has_text="default").click()
+    held[0].continue_()
+    page.unroute("**/edit*")
     page.locator(".abox").wait_for()
+    page.locator(".vtabs .sht[aria-current=true]", has_text="default").wait_for()
     page.locator(".vtabs .sht", has_text="once").click()
     page.get_by_role("button", name="Take out flow once").click()
     page.get_by_text("No changes. Move a stage").wait_for()
