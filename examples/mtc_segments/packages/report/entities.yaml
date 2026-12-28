@@ -1,0 +1,8 @@
+entities:
+  zones: {key: zone_id}
+  car_ownership:                 # a row for each zone and number of cars
+    key: car_ownership_id
+    weight: true                 # the expected number of households
+    attrs:
+      cars: {type: int, min: 0, unit: cars, description: 4 stands for 4 or more}
+    links: {zone: {to: zones}}
