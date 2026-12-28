@@ -464,15 +464,16 @@ def cmd_calibrate(args) -> int:
         saved.end("finished", peak=memory().peak)
         previous.drop()
     except BaseException as exc:
-        try:
-            saved.over(exc)
-        finally:
-            saved.close()
-            kept = previous.kept
-            previous.restore()
-            if kept:
-                print(f"the last result of calibration {cal.name} is put back as it was", flush=True)
-            _say_resume(folder, cal, name, began, args.passes)
+        with interrupt.held():  # pressed twice, or asked again by the app: the last result would be left half put back
+            try:
+                saved.over(exc)
+            finally:
+                saved.close()
+                kept = previous.kept
+                previous.restore()
+                if kept:
+                    print(f"the last result of calibration {cal.name} is put back as it was", flush=True)
+                _say_resume(folder, cal, name, began, args.passes)
         return 1
     finally:
         saved.close()

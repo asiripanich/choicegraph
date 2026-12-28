@@ -123,6 +123,21 @@ def test_a_library_that_answers_ctrl_c_itself_keeps_nobody_from_stopping(ctrl_c)
         assert interrupt.asked()
 
 
+def test_ctrl_c_waits_until_what_must_not_be_cut_short_is_done(ctrl_c):
+    done = []
+    with interrupt.noted(), pytest.raises(KeyboardInterrupt):
+        with interrupt.held():
+            with interrupt.held():  # one inside another: the inner one's goes to the outer one
+                signal.raise_signal(signal.SIGINT)
+                done.append("inner")
+            done.append("outer")
+        done.append("after")
+    assert done == ["inner", "outer"]
+    with interrupt.held():
+        pass
+    assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+
+
 def test_a_command_can_run_in_another_one(ctrl_c):
     """Each listens on Windows for another process that asks it to stop, and stops to listen as it ends."""
     with interrupt.noted():

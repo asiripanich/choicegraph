@@ -49,6 +49,7 @@ import yaml
 
 from ..._yaml import read_yaml
 from ...errors import SpecError
+from ...machine import interrupt
 from ...machine.files import insist
 from ...machine.spawn import alive, began_at
 from ...spec_files import named_file, names_in_spec, with_named_specs
@@ -684,8 +685,9 @@ class Replaced:
 
     def put_back(self) -> None:
         if self.kept.exists():  # else someone put it back already, and it is the run in the folder
-            clear(self.folder)
-            insist(lambda: self.kept.rename(self.folder), self.kept)
+            with interrupt.held():  # cut short, it would leave the new run half deleted and the old one beside it
+                clear(self.folder)
+                insist(lambda: self.kept.rename(self.folder), self.kept)
 
     def after_a_failure(self) -> str:
         """Keep the run beside the one that failed, if it had finished, and say where it is."""
