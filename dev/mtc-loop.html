@@ -268,6 +268,7 @@
 <li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results and households</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-map.html">Where it changes, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-roads.html">The roads and the transit lines, on a map</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="run-output.html">What a run writes</a></li>
@@ -622,9 +623,11 @@ order of the run:</p>
 <span class="w">  </span><span class="nt">links</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">network/links</span><span class="p p-Indicator">,</span><span class="nt"> python</span><span class="p">:</span><span class="w"> </span><span class="nv">adapters.py</span><span class="p p-Indicator">:</span><span class="nv">region_links</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="nt">transit_segments</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">network/transit_segments</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="nt">walk_links</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">network/walk_links</span><span class="p p-Indicator">}</span>
+<span class="nt">map</span><span class="p">:</span><span class="w">                             </span><span class="c1"># beside the starter's zones</span>
+<span class="w">  </span><span class="nt">nodes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">inputs/network/nodes.parquet</span><span class="w">   </span><span class="c1"># where the roads are, for the map of Roads and transit in `choicegraph ui`</span>
 <span class="nt">fetch</span><span class="p">:</span><span class="w">                           </span><span class="c1"># shown when a file is not there, beside the starter's for its data</span>
 <span class="w">  </span><span class="nt">the roads</span><span class="p">:</span><span class="w">                     </span><span class="c1"># 11 MB</span>
-<span class="w">    </span><span class="nt">files</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">network/links</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">files</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">network/links</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">network/nodes</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="s">"{python}</span><span class="nv"> </span><span class="s">{here}/../../benchmarks/aequilibrae/network.py</span><span class="nv"> </span><span class="s">{inputs}/network/cache</span><span class="nv"> </span><span class="s">{inputs}/network/links.parquet"</span>
 <span class="w">  </span><span class="nt">the transit lines</span><span class="p">:</span><span class="w">             </span><span class="c1"># 3 MB</span>
 <span class="w">    </span><span class="nt">files</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">network/transit_segments</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">network/walk_links</span><span class="p p-Indicator">]</span>

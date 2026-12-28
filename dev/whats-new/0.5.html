@@ -268,6 +268,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../ui-run.html">Run and calibrate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and households</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-map.html">Where it changes, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-roads.html">The roads and the transit lines, on a map</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../run-output.html">What a run writes</a></li>
@@ -396,7 +397,7 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-5">
 <span id="whats-new-in-05"></span><h1>What's new in 0.5<a class="headerlink" href="#what-s-new-in-0-5" title="Link to this heading">¶</a></h1>
-<p><strong>A forecast says how sure it is. The browser app changes every number of a model, and shows where the time of a run goes, one run or many side by side, where on the map a scenario changes something, and how every trip of a person's day was made, for any ActivitySim region.</strong> Version 0.5 is not released yet: what is on this page is on the main branch,
+<p><strong>A forecast says how sure it is. The browser app changes every number of a model, and shows where the time of a run goes, one run or many side by side, where on the map a scenario changes something, what every road and transit line carries, and how every trip of a person's day was made, for any ActivitySim region.</strong> Version 0.5 is not released yet: what is on this page is on the main branch,
 and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else is on its way.</p>
 <section id="a-range-on-every-forecast">
 <h2>A range on every forecast<a class="headerlink" href="#a-range-on-every-forecast" title="Link to this heading">¶</a></h2>
@@ -476,6 +477,20 @@ or on suburbs, counties or any other areas that a column of the zones makes: blu
 <p>It follows the filters and segments, by the zone of the home, the workplace, or the start or end of a trip, in numbers or in percent.</p>
 <p><strong>Try it:</strong> press <strong>On a map</strong> at the top of the Results tab. <a class="reference internal" href="../ui-map.html"><span class="std std-doc">Where it changes, on a map</span></a> says how to read it, and the page that
 <a class="reference internal" href="../in-your-browser.html"><span class="std std-doc">runs the app in your browser</span></a> has it too.</p>
+</section>
+<section id="the-roads-and-the-transit-lines-on-a-map">
+<h2>The roads and the transit lines on a map<a class="headerlink" href="#the-roads-and-the-transit-lines-on-a-map" title="Link to this heading">¶</a></h2>
+<p>Which roads are full in the evening, and which ones does a scenario empty? The Results tab draws every road as wide as its traffic and as dark as it is full, and every
+transit line as wide as its riders, at any time of day. Click one for its numbers in both runs.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-roads.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/862067098652d5640fe7bd7c4c6a5250099a9e18/videos/app-roads.mp4" aria-label="Play the video: See what the roads and transit lines carry, 1:13">
+<img src="../_static/video/app-roads.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>See what the roads and transit lines carry</strong> <span>1:13</span></figcaption></figure>
+</div>
+<p><img alt="The roads of the Bay Area in the evening peak, with the longest full stretches beside the map" src="../_images/ui-roads.png" /></p>
+<p><strong>Try it:</strong> open a run that assigns its trips, and press <strong>Roads and transit</strong> at the top of the Results tab. <a class="reference internal" href="../ui-roads.html"><span class="std std-doc">The roads and the transit lines, on a map</span></a> says what it
+needs: a file that says where the nodes of your network are.</p>
 </section>
 <section id="the-model-and-its-times-on-one-page">
 <h2>The model and its times on one page<a class="headerlink" href="#the-model-and-its-times-on-one-page" title="Link to this heading">¶</a></h2>
@@ -662,6 +677,7 @@ choices are the same.</p>
 <li><a class="reference internal" href="#a-range-on-every-forecast">A range on every forecast</a></li>
 <li><a class="reference internal" href="#one-place-for-your-results">One place for your results</a></li>
 <li><a class="reference internal" href="#a-change-on-a-map">A change on a map</a></li>
+<li><a class="reference internal" href="#the-roads-and-the-transit-lines-on-a-map">The roads and the transit lines on a map</a></li>
 <li><a class="reference internal" href="#the-model-and-its-times-on-one-page">The model and its times on one page</a></li>
 <li><a class="reference internal" href="#change-every-number-of-a-model">Change every number of a model</a></li>
 <li><a class="reference internal" href="#every-trip-s-mode">Every trip's mode</a></li>
