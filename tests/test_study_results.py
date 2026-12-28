@@ -13,6 +13,7 @@ from choicegraph.cli import main
 from choicegraph.core import study_results
 from choicegraph.core.reporting.colour import bare, mark
 from choicegraph.core.saved.study_ranges import Grid, beside, changes, numbers, ranges, runs_needed
+from choicegraph.core.settings.studies import ESTIMATED
 from choicegraph.core.study_results import report, write
 from choicegraph.errors import SpecError
 from citydata import copy_city
@@ -92,6 +93,22 @@ def test_the_shares_of_results_whose_shares_are_known():
     assert got["together"][2]["explained"] < 0.1  # no input moves it alone
     assert got["product"][0][:2] == pytest.approx([3 / (6 + 1 / 9)] * 2, abs=0.04)  # nearly a sum of the two
     assert got["still"] == ([], [], {**got["still"][2], "share": None, "moved_by": None, "explained": None, "sd": 0.0})
+
+
+def test_the_estimated_coefficients_have_what_the_other_inputs_leave_over():
+    """They are drawn anew in every run, so no fit can follow them: 3 parts in 4 of y are theirs, all of z, none of x."""
+    n = 400
+    a = draws(n, "a")["a"]
+    e = np.random.default_rng(2).normal(size=n)
+    y = a / a.std() + np.sqrt(3) * e
+    got = fitted({"a": a, ESTIMATED: np.arange(n)}, x=a, y=y, z=e)
+    for name, share in {"x": (1, 0), "y": (0.25, 0.75), "z": (0, 1)}.items():
+        shares, effect, r = got[name]
+        assert shares == pytest.approx(share, abs=0.05) and sum(shares) == pytest.approx(1) == r["explained"]
+        assert r["moved_by"] == ("a" if share[0] > share[1] else ESTIMATED)
+        assert effect[1] == pytest.approx(0 if name == "x" else r["high"] - r["low"], rel=0.2, abs=1e-3)
+    (_, r), few = [(s, r) for s, _, r in fitted({ESTIMATED: np.arange(4)}, y=e[:4]).values()][0], runs_needed
+    assert r["moved_by"] == ESTIMATED and r["share"] == 1 and few({ESTIMATED: e, "a": a}) == few({"a": a})
 
 
 @pytest.mark.parametrize(("n", "mean", "largest"), [(12, 0.094, 0.56), (30, 0.034, 0.21), (100, 0.02, 0.09)])

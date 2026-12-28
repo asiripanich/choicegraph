@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 import math
 import shutil
-from collections.abc import Mapping, Sequence
+from collections.abc import Container, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TypedDict
@@ -45,6 +45,7 @@ from .saved.study_ranges import (
     beside,
     is_choice,
 )
+from .settings.studies import ESTIMATED
 
 RANGES, EFFECTS, REPORT = "ranges", "effects.csv", "report.html"
 PASSES = "loop passes: "
@@ -409,7 +410,7 @@ def report(found: dict[str, Found], inputs: dict[str, np.ndarray], about: About,
     shown = {BASE: base, **{k: f for k, f in found.items() if k != BASE and f.runs}}
     body.append(page.section("Every table", "", _every_table(shown)))
     body.append(page.folded("The inputs and their ranges", _inputs_table(inputs, about)))
-    body.append(page.folded("How it was worked out", _how(base)))
+    body.append(page.folded("How it was worked out", _how(base, inputs)))
     path.write_text(page.whole(name, body), encoding="utf-8")
     return path
 
@@ -537,6 +538,11 @@ def _movers(
             if any(is_choice(x) for x in inputs.values())
             else []
         ),
+        *(
+            [('<rect class="among" y="2" width="18" height="8" rx="3"/>', "up or down with the draw")]
+            if ESTIMATED in inputs
+            else []
+        ),
     )
     words = (
         "Each bar is what a result changes by, in percent of the project's own value, when one input goes from near its "
@@ -554,7 +560,7 @@ def _parts(base: Found, r: Mapping, inputs: Mapping[str, np.ndarray]) -> tuple[l
     rows = []
     for name, effect, share in said.select("input", "effect", "share").iter_rows():
         size = 100 * effect / r["whole"]
-        among = is_choice(inputs[name])
+        among = name == ESTIMATED or is_choice(inputs[name])
         kind = "among" if among else "up" if size >= 0 else "down"
         rows.append(
             page.Part(name, page.percent(size).lstrip("+") if among else page.percent(size), f"{share:.0%}", size, kind)
@@ -607,7 +613,9 @@ def _inputs_table(inputs: Mapping[str, np.ndarray], about: About) -> str:
     rows = []
     for name, drawn in inputs.items():
         x, mine = np.asarray(drawn), own.get(name, "")
-        if is_choice(x):
+        if name == ESTIMATED:
+            said = "all of them anew in every run"
+        elif is_choice(x):
             names, runs = np.unique(x.astype(str), return_counts=True)
             said = ", ".join(f"{n} in {k} runs" for n, k in zip(names, runs, strict=True))
         else:
@@ -619,7 +627,14 @@ def _inputs_table(inputs: Mapping[str, np.ndarray], about: About) -> str:
     return page.table(["input", "varies", "as it is", "drawn"], rows, words=(0, 1, 2, 3))
 
 
-def _how(base: Found) -> str:
+_ESTIMATED_SAID = (
+    "The estimated coefficients are drawn together, as the survey tells them: from the errors of their fit and from how "
+    "each goes with the others. They are too many to follow one by one, so their share is what the other inputs do not "
+    "follow. The range says nothing of whether the form of the models is right."
+)
+
+
+def _how(base: Found, names: Container[str]) -> str:
     """How it was worked out, in a few sentences."""
     lies = (
         f"A range goes from the lowest to the highest of all {base.runs} runs"
@@ -639,5 +654,6 @@ def _how(base: Found) -> str:
             "follows. An input is named when that is more than an input that does nothing would get by chance.",
             "When the inputs together follow less than half, beyond what chance gives, the result is marked with a ?: "
             "they act together, or the result bends or jumps, and no one input can be said to move it most.",
+            *([_ESTIMATED_SAID] if ESTIMATED in names else []),
         )
     )
