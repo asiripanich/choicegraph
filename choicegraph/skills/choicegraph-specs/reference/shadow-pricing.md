@@ -152,7 +152,7 @@ that share a supply, add up their `modelled` first: one segment alone is not hel
 The expected, ctramp and daysim methods start from prices already found: inside a
 [loop](https://cg.amarin.dev/stable/models/loops.html) from the iteration before, else from an earlier run named with
 `choicegraph run . --option shadow_prices=runs/base`, else, in a
-[scenario's run](https://cg.amarin.dev/stable/scenarios.html), from its base run's prices, for each zone whose target
+[scenario's run](https://cg.amarin.dev/stable/scenarios.html#starting-from-another-run), from its base run's prices, for each zone whose target
 the scenario leaves the same (`--cold` starts afresh). The simulation method always
 starts afresh. A choice among entities in a loop starts from the prices of the iteration
 before.

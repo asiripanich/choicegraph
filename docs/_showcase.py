@@ -104,6 +104,7 @@ def build(docs: Path, root: Path) -> None:
         "spec-to-choice",
         "cdap",
         "scenario-runs",
+        "scenario-tree",
         "two-zone",
         "tour-trips",
         "asim-stages",

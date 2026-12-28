@@ -1946,6 +1946,25 @@ def test_a_scenario_is_copied_renamed_and_deleted_from_its_menu(app, page, city)
     assert [p.name for p in folder.iterdir()] == ["short_walks.yaml"]
 
 
+def test_a_scenario_that_starts_from_another_has_its_numbers_in_grey(app, page, city):
+    file = city / "scenarios/shorter.yaml"
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="What to do with short_walks").click()
+    page.get_by_role("menuitem", name="New scenario from it").click()
+    page.get_by_label("Name of the scenario").fill("shorter")
+    page.get_by_role("button", name="Make it").click()
+    sees(page, "from short_walks", ".scn-cell.theirs")
+    box = cell(page, "walk_limit", "shorter")
+    assert file.read_text(encoding="utf-8") == "extends: short_walks\n"
+    assert box.get_attribute("placeholder") == "0.5" and box.input_value() == ""
+    page.get_by_role("button", name="What to do with short_walks").click()
+    assert page.get_by_role("menuitem", name="Delete it").is_disabled()  # another starts from it
+    page.keyboard.press("Escape")
+    page.get_by_label("What shorter starts from").select_option("")
+    page.locator(".scn-cell.theirs").wait_for(state="detached")
+    assert file.read_text(encoding="utf-8") == "constants: {}\n"
+
+
 def test_a_study_is_made_in_the_sheet_run_and_read_with_no_file_opened(app, page, city):
     file = city / "studies/walking.yaml"
     go(page, app, "scenarios")

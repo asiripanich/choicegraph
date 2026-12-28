@@ -58,7 +58,15 @@ OPS = {
     "set_column": "tables",
     **dict.fromkeys(("set_table", "set_skims"), "data_page"),
     **dict.fromkeys(
-        ("set_cell", "new_scenario", "describe_scenario", "rename_scenario", "delete_scenario", "set_study"),
+        (
+            "set_cell",
+            "new_scenario",
+            "describe_scenario",
+            "start_scenario",
+            "rename_scenario",
+            "delete_scenario",
+            "set_study",
+        ),
         "scenario_sheet",
     ),
 }
