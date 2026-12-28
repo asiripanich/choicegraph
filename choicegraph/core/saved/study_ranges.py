@@ -21,6 +21,12 @@ An input is said to move a result only when its share is over 5% and over `chanc
 gets in 1 of 20 studies (an F test of its terms). When the inputs explain less than half of a result (`HALF`), more of
 its ups and downs is left over than all inputs share, so no input is said to move it: the inputs act together, or the
 result bends or jumps.
+
+**The estimated coefficients** (settings.studies.ESTIMATED) are thousands of numbers drawn at once, which no fit could tell
+apart. So what the other inputs leave over is theirs, as one input: 1 less R squared, adjusted for the number of terms, and
+the others share out the rest. It holds the little that would be called acting together, bends and jumps in a study
+without them. Their effect is how far a result goes from its 5th percentile to its 95th by their share alone (of a bell curve,
+3.29 standard deviations), which has no sign.
 """
 
 from __future__ import annotations
@@ -36,6 +42,7 @@ from types import MappingProxyType
 import numpy as np
 import polars as pl
 
+from ..settings.studies import ESTIMATED
 from .beside import code
 from .results import (
     ZERO_WHEN_MISSING,
@@ -57,6 +64,7 @@ FEW = 20  # with fewer drawn runs, the range is the lowest to the highest
 RUNS_A_TERM, RUNS_A_TERM_SQUARED = 2, 3  # the fewest runs for a fit, and for squares in it
 HALF = 0.5  # with less than this explained, no input is said to move the result most
 NAMED = 0.05  # an input with a smaller share is not named
+BELL = 3.29  # standard deviations between the 5th and the 95th percentile of a bell curve
 SAME = 1e-9  # a difference this small beside the number itself is the rounding of a sum
 
 SUMS = [*ZERO_WHEN_MISSING, "vehicle_distance", "vehicle_hours", "boardings", "passenger_hours", "passenger_distance"]
@@ -253,19 +261,22 @@ def ranges(runs: Grid | Mapping[int, pl.DataFrame], inputs: Mapping[str, np.ndar
     """The range of every result over the drawn runs, and what moves it (see the module).
 
     runs: run number -> its `numbers`; run 0 is the project as it is, the others are the draws. inputs: input name ->
-    its value in each drawn run present, in the order of their numbers; an array of text is a choice among names."""
+    its value in each drawn run present, in the order of their numbers; an array of text is a choice among names, and
+    of ESTIMATED only that it is there counts."""
     grid = runs if isinstance(runs, Grid) else Grid.of(runs)
     drawn = [k for k in grid.runs if k != 0]
     inputs = {name: np.asarray(x) for name, x in inputs.items()}
     for name, x in inputs.items():
         if len(x) != len(drawn):
             raise ValueError(f"input {name}: {len(x)} values for {len(drawn)} drawn runs")
+    estimated = inputs.pop(ESTIMATED, None) is not None  # what the others leave over
+    movers = [*inputs, *([ESTIMATED] if estimated else [])]
     rows, n = grid.rows.select(KEYS), len(grid.rows)
     y = grid.number[:, len(grid.runs) - len(drawn) :]
     project = grid.number[:, 0] if len(drawn) < len(grid.runs) else np.full(n, np.nan)
     figures = {c: np.full(n, np.nan) for c in ("low", "middle", "high", "mean", "sd", "explained")}
     count, up, down = (np.zeros(n, int) for _ in range(3))
-    share, effect, chance = (np.full((n, len(inputs)), np.nan) for _ in range(3))
+    share, effect, chance = (np.full((n, len(movers)), np.nan) for _ in range(3))
     line, curve = (Terms.of(list(inputs.values()), len(drawn), squares) for squares in (False, True))
     has = ~np.isnan(y)
     alike: dict[bytes, list[int]] = {}  # the rows that the same runs have
@@ -288,11 +299,17 @@ def ranges(runs: Grid | Mapping[int, pl.DataFrame], inputs: Mapping[str, np.ndar
         moves = np.ptp(part, 1) > SAME * np.abs(part).max(1)
         figures["sd"][at[~moves]] = 0
         terms = curve if there.sum() >= RUNS_A_TERM_SQUARED * curve.count else line
-        if moves.any() and there.sum() >= RUNS_A_TERM * terms.count > RUNS_A_TERM:
-            at = at[moves]
-            share[at], effect[at], chance[at], figures["explained"][at] = terms.fit(part[moves], there)
+        if moves.any() and there.sum() >= RUNS_A_TERM * terms.count and movers:
+            at, k = at[moves], len(inputs)
+            share[at, :k], effect[at, :k], chance[at, :k], explained = terms.fit(part[moves], there)
+            if estimated:
+                share[at, :k] *= (explained / share[at, :k].sum(1).clip(SAME))[:, None]
+                share[at, k], chance[at, k] = 1 - explained, 0
+                effect[at, k] = BELL * figures["sd"][at] * np.sqrt(1 - explained)
+                explained = np.ones(len(at))
+            figures["explained"][at] = explained
 
-    names = np.array(list(inputs), object)
+    names = np.array(movers, object)
     fitted = np.flatnonzero(~np.isnan(figures["explained"]))
     named = np.where(share[fitted] >= np.maximum(chance[fitted], NAMED), share[fitted], 0)
     most = np.argmax(named, 1) if len(fitted) else np.zeros(0, int)
@@ -321,7 +338,7 @@ def ranges(runs: Grid | Mapping[int, pl.DataFrame], inputs: Mapping[str, np.ndar
 def runs_needed(inputs: Mapping[str, np.ndarray]) -> int:
     """The drawn runs it takes to say what moves a result. inputs: input name -> its value in each draw, as `ranges`
     takes them."""
-    values = [np.asarray(x) for x in inputs.values()]
+    values = [np.asarray(x) for name, x in inputs.items() if name != ESTIMATED]
     return RUNS_A_TERM * (1 + sum(max(len(np.unique(x)) - 1, 1) if is_choice(x) else 1 for x in values))
 
 
@@ -371,6 +388,9 @@ class Terms:
         """For each result of y (results x the runs that `runs` marks): the share, the effect and the chance share of
         each input, and what they explain together. Inputs that always move together share alike what they move."""
         x, n = self.x[runs], y.shape[1]
+        if not x.shape[1]:  # nothing but the estimated coefficients varies
+            none = np.zeros((len(y), 0))
+            return none, none, none, np.zeros(len(y))
         x = x - x.mean(0)
         y = y - y.mean(1, keepdims=True)
         size, vectors = np.linalg.eigh(x.T @ x)

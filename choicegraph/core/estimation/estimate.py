@@ -29,10 +29,11 @@ estimation.run). When a fit does not settle, the models that read it are not fit
 
 `finish` writes
 
-    runs/<name>/estimation/report.md, estimates.csv, cells.csv, fit.json
+    runs/<name>/estimation/report.md, estimates.csv, cells.csv, covariance.csv, fit.json
     scenarios/<name>_estimated.yaml and a CSV of the changed rows for each model
 
-so the project is run with the new values as any scenario is, and `accept` makes them the project's own.
+so the project is run with the new values as any scenario is, and `accept` makes them the project's own, with
+covariance.csv, which a study draws them from (core.settings.covariance), beside the estimation's file.
 """
 
 from __future__ import annotations
@@ -41,9 +42,10 @@ import hashlib
 import json
 import math
 import re
+import shutil
 import time
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -61,13 +63,13 @@ from ..packages.extensions import package_roots
 from ..project import Project
 from ..reporting.colour import mark
 from ..reporting.words import note
-from ..settings import parameters, scenarios
+from ..settings import covariance, parameters, scenarios
 from ..settings.fitted import NOT_THERE, Edits, Held, check, table_of
 from ..settings.project_decl import ProjectDecl
 from ..steps.package_files import step_names
 from ..steps.steps import ModelStep, StepDecl
 from .bundle import Bundle
-from .fit import Choosers, Data, Fitted, ScaleOrder, Support, dependent, evaluate, fit
+from .fit import LEAST_SCALE, Choosers, Data, Fitted, ScaleOrder, Support, dependent, evaluate, fit
 from .fit_zones import open_data
 
 if TYPE_CHECKING:
@@ -487,6 +489,7 @@ class Lot:
     after: list[str] = field(default_factory=list)  # the models fitted before, whose new values its logsums have
     worth: float = 0.0  # the choosers of equal weight that would say as much
     shares: dict[str, pl.DataFrame] = field(default_factory=dict)  # by model, of its alternatives (`_shares`)
+    errors: list[covariance.Estimate] = field(default_factory=list)  # of those with an error, `fitted.cov` of them
 
     @property
     def converged(self) -> bool:
@@ -650,6 +653,7 @@ def fit_lot(
             if not kinds[g] and row.se:
                 row.t = row.estimate / row.se
         _against_parents(data, done, rows)
+        lot.errors = _errors(data, done, rows, lo, hi)
         lot.warnings = _worse(rows, done, now) + _warnings(rows, done)
     lot.shares = _shares(each, data, start.shares, start.shares if lot.fitted is None else lot.fitted.shares)
     lot.seconds = time.perf_counter() - t0
@@ -783,6 +787,32 @@ def _against_parents(data: list[Choosers], done: Fitted, rows: list[Row]) -> Non
             row.t = float(below / np.sqrt(variance)) if variance > 0 else None
 
 
+def _errors(
+    data: list[Choosers], done: Fitted, rows: list[Row], lo: np.ndarray, hi: np.ndarray
+) -> list[covariance.Estimate]:
+    """The numbers of a fit with an error, for a study to draw. A nest's scale that ended at that of the nest around its
+    own is among them, as it moves with that one."""
+    lowest, highest, within = lo.copy(), hi.copy(), {}
+    for c, _, p, value in (s for d in data for s in d.scales()):
+        if c >= 0:
+            lowest[c] = max(lowest[c], LEAST_SCALE)
+            if p >= 0 and done.cov[p, p] > 0:
+                within[c] = rows[p].group.cells[0].shown
+            else:
+                highest[c] = min(highest[c], value if p < 0 else done.x[p])
+    return [
+        covariance.Estimate(
+            0, rows[g].name, float(done.x[g]), float(np.sqrt(done.cov[g, g])), rows[g].kind == SIZE,
+            float(lowest[g]), float(highest[g]), within.get(g, ""), tuple(c.shown for c in rows[g].group.cells),
+        )
+        for g in _with_errors(done)
+    ]  # fmt: skip
+
+
+def _with_errors(done: Fitted) -> list[int]:
+    return np.flatnonzero(np.diag(done.cov) > 0).tolist()
+
+
 def _parameters_in(formula: str) -> list[str]:
     """`p.mu['auto']` and `p.k` of p.mu['auto'] * p.k."""
     return re.findall(r"\bp\.\w+(?:\[[^\]]*\])?", formula)
@@ -910,6 +940,13 @@ def _write_tables(
         },
         orient="row",
     ).write_csv(folder / "cells.csv")  # fmt: skip
+    (folder / covariance.FILE).unlink(missing_ok=True)
+    if settled := [lot for lot in lots if lot.converged and lot.errors]:
+        covariance.write(
+            folder / covariance.FILE,
+            [replace(e, fit=i) for i, lot in enumerate(settled, 1) for e in lot.errors],
+            [lot.fitted.cov[np.ix_(*2 * [_with_errors(lot.fitted)])] for lot in settled if lot.fitted is not None],
+        )
     says = {
         "estimation": name,
         "settled": all(lot.converged for lot in lots),
@@ -1124,6 +1161,12 @@ def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
         )
     )
     held.clear()
+    to = Path(decl.root) / covariance.FOLDER / name / covariance.FILE
+    to.unlink(missing_ok=True)
+    if (folder / covariance.FILE).is_file():  # an estimation of numbers without an error has none
+        to.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(folder / covariance.FILE, to)
+        edits.lines.append(f"{to.relative_to(decl.root).as_posix()}: how they move together, for a study to draw them")
     return [*edits.lines, f"{held.path} taken away: the project itself has the values now"]
 
 

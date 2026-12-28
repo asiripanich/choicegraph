@@ -139,56 +139,29 @@ $ choicegraph run . --scenario studies/made/high_fuel_007.yaml --out studies/run
 
 ## Compare it with the base
 
-```console
-$ choicegraph compare dearer_driving
-dearer_driving beside base
-
-                               base  dearer_driving            change
-seconds                        74.2            96.1    +21.9 (+29.5%)
-peak memory (GB)              0.942           0.971    +0.029 (+3.1%)
-loop passes: demand_supply        3               4       +1 (+33.3%)
-vehicle distance            497,041         472,057   -24,984 (-5.0%)
-vehicle hours                26,416          24,934    -1,483 (-5.6%)
-transit boardings            72,719          72,715    -3.97 (-0.01%)
-trips in the matrices        23,926          23,928     +2.5 (+0.01%)
-person_trips                 24,514          24,511       -3 (-0.01%)
-total_vmt                     963.9           935.0     -28.9 (-3.0%)
-...
-
-trips_by_mode_count (sum)
-  DRIVEALONEFREE                242             231       -11 (-4.5%)
-  SHARED2FREE                   152             150        -2 (-1.3%)
-  SHARED3FREE                   109             104        -5 (-4.6%)
-  WALK                       16,273          16,281       +8 (+0.05%)
-  WALK_HVY                       90              94        +4 (+4.4%)
-  ...
-  and 4 rows that changed less
-
-non_motorized_trip_distance_bins (share)
-  0 to 0.25                   14.8%           14.8%         +0.01 pts
-  1 to 1.25                   14.9%           14.9%         -0.02 pts
-  ...
-
-changes are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts
-one seed each, so a small change may be chance: run them with --seeds 4 to see which are
-9 more tables changed, and 4 did not
-every table is in runs/dearer_driving/compare
+```{literalinclude} compare_output/one.txt
+:language: console
+:class: cg-wide
+:end-before: school_tours_tod_count
 ```
+
+**Every change has [the range that chance leaves it](#is-the-change-real-or-chance).** A `?` marks a change that may be chance.
 
 The base is the run of the same flow without a scenario (`runs/base`); `--base RUN` names another. `compare` loads no model. It
 writes `runs/<scenario>/compare/`:
 
 | file | what it holds |
 | --- | --- |
-| `summaries/<name>.csv` | every [summary](models/summaries.md) both runs wrote: its group columns, then each value as `<value>_base`, `<value>_scenario` and `<value>_change` |
+| `summaries/<name>.csv` | every [summary](models/summaries.md) both runs wrote: its group columns, then each value as `<value>_base`, `<value>_scenario` and `<value>_change`, and its range as `<value>_low` and `<value>_high` |
 | `trips.csv` | the total of each trip matrix the runs wrote (`.omx`): `file`, `matrix`, `base`, `scenario`, `change` |
 | `roads.csv` | vehicle distance (VMT) and vehicle hours (VHT) by period and over all of them, from the road assignment's `links.parquet` |
 | `transit.csv` | transit boardings, passenger hours and passenger distance by period and line type and over all of them, from the [transit assignment's](extensions/aequilibrae.md#transit-assignment) `transit.parquet` |
 | `runs.csv` | each run's time, peak memory, households skipped and loop passes |
-| `seeds.csv` | with [several seeds](#is-the-change-real-or-chance): each seed's totals |
+| `seeds.csv` | with [several seeds](how-sure.md#when-to-run-several-seeds): each seed's totals |
+| `compare.json` | the runs, and `ranges`: what the ranges are worked out from, what they hold, and which numbers have none, with the command that gives them one |
 
 The printed table starts with the totals. Then come the summaries that changed most, each with the rows that changed most.
-[`--models`](cli.md#compare) adds what every model chose.
+[`--models`](cli.md#compare) adds what every model chose. A loop's run also has its vehicle distance and hours, its transit riders and its passes.
 
 - **A table by zone** is counted, not printed, because one zone holds few trips and moves the most by chance.
 - **Rows are matched** on the summary's group columns (`by:`, `within:`, `share_of:`, or a histogram's `lo` and `hi`). A group that only
@@ -226,34 +199,19 @@ command then ends with 1.
 
 ## Is the change real, or chance?
 
-One run is one set of random draws, and a small change, such as walking up 0.1%, may be only those draws. Run the base
-and the scenario with several seeds, and `compare` gives the range each change lies in:
+One run is one set of random draws, and a small change, such as tours down 0.1%, may be only those draws. So `compare` gives each change a range: other random
+numbers, and other households like these, would leave the change in it 95 times in 100. A change with 0 in its range is marked `?`.
 
-```console
-$ choicegraph run . --seeds 5
-$ choicegraph run . --scenario dearer_driving --seeds 5
-$ choicegraph compare dearer_driving
+**One run of each side is enough.** `compare` sees how differently the households changed, and works the range out from that:
+
+```{raw} html
+:file: _generated/showcase/compare-one.html
 ```
 
-The runs are saved to `runs/base/seed_0` to `seed_4`, and the same under `runs/dearer_driving/`.
-
-Here are 200 households (`--sample 200`) over 4 seeds, in runs named `base_200` and `dearer_200`:
-
-```{literalinclude} compare_output/few.txt
-:language: console
-:class: cg-wide
-```
-
-That is enough to say that dearer driving cuts driving: the range of `total_vmt` stays below zero. It says nothing sure of
-the lines with a `?`. More households, or more seeds, narrow the range.
-
-Seed 3 of the scenario is paired with seed 3 of the base. The change is the mean over the pairs, and the range is that mean plus or
-minus Student's t times the standard error of the pairs' changes. It needs 3 seeds or more. In the CSVs each `<value>_change` then
-has `<value>_low` and `<value>_high` beside it.
-
-`--seeds N` runs the project's `seed:` and the ones after it; `--seed K` sets the first, or the seed of one run. A
-sampled run draws its households again with each seed, so the range covers the sample too. `Project.load("runs/base/seed_3")` opens
-the run of one seed, and `compare dearer_driving/seed_3` compares one pair.
+- **Few households give wide ranges.** For a narrower one, run more of them.
+- **A number marked `*` has no range**, such as traffic on the roads. The households alone can't tell it: run both sides
+  [with several seeds](how-sure.md#when-to-run-several-seeds).
+- **It is the range of chance alone.** How sure the coefficients and the inputs are is [another question](how-sure.md), and `choicegraph study` answers it.
 
 ## Why a change is the scenario's
 
