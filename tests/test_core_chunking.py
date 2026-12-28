@@ -197,8 +197,10 @@ class _FakeBound:
 
         self.n = n
         # a per-chooser term and a constant, both broadcast to n choosers like the engine does
-        self._cache = {f"t{i}": np.arange(n, dtype=float) for i in range(terms)}
-        self._cache["const"] = np.broadcast_to(np.float64(1.0), (n,))
+        self._held = [np.arange(n, dtype=float) for _ in range(terms)] + [np.broadcast_to(np.float64(1.0), (n,))]
+
+    def held(self):
+        return self._held
 
 
 class _FakeCompiled:

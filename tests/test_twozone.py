@@ -1,6 +1,7 @@
 """Two zone levels: skims between large zones, and a few between near pairs of small
 zones, read as if every one had been copied out to all pairs of small zones."""
 
+import weakref
 from types import SimpleNamespace
 
 import numba
@@ -120,6 +121,7 @@ def test_lookups_equal_skims_copied_out_to_every_pair(two, copied):
         every = np.arange(12)
         assert np.array_equal(two.block(name, "PM", slice(3, 8)), copied.block(name, "PM", slice(3, 8)))
         assert np.array_equal(two.block(name, "AM", every[::-1], every[2:5]), copied.matrix(name, "AM")[::-1, 2:5])
+        assert np.array_equal(two.block_back(name, "AM", every[:4], every[::-2]), copied.matrix(name, "AM")[::-2, :4].T)
     assert two.names() == copied.names() and two.periods() == copied.periods()
 
 
@@ -221,6 +223,63 @@ def test_the_return_leg_reads_the_other_direction(two, copied):
     }
     model = compile_model(parse_spec(raw), {"b": -0.1})
     assert np.array_equal(model.bind(context(two)).utilities(), model.bind(context(copied)).utilities())
+
+
+JOBS = "dest.jobs * exp(-0.1 * (od.TIME + do.TIME))"
+
+
+def zones_model(terms, available="1 > 0"):
+    """A model of the zones themselves, each choosing among all of them, as an accessibility is."""
+    raw = {
+        "unit": "zones",
+        "od": {"orig": "chooser.zone_id", "period": "AM", "back_period": "PM"},
+        "alternatives_from": "zones",
+        "alternatives": ["zone"],
+        "availability": {"zone": available},
+        "utilities": terms,
+    }
+    return compile_model(parse_spec({"model": "near", **raw}), {})
+
+
+@pytest.mark.parametrize(
+    "terms",
+    [
+        [JOBS, "exp(od.TIME)"],  # between large zones
+        ["dest.jobs * ((od.DISTWALK + do.DISTWALK <= 3) * exp(-do.DISTWALK))"],  # listed one way or the other
+        ["dest.jobs * exp(-od.BIKE)", "do.MINUTES > od.TIME"],  # pairs of two lists, that large zones do not have
+        ["log(od.DISTWALK + chooser.jobs * orig.jobs)"],  # with values of the chooser
+        ["exp(od.TIME)", "(dest.zone_id == chooser.zone_id) * od.BIKE"],
+    ],
+)
+def test_what_is_worked_out_between_large_zones_is_what_every_small_zone_gives(two, copied, terms, monkeypatch):
+    model = zones_model(terms, "od.DISTWALK + do.TIME < 60")
+    got, there = model.bind(context(two)), model.bind(context(copied))
+    assert got._large_zones is not None and there._large_zones is None
+    assert np.array_equal(got.utilities(), there.utilities())
+    monkeypatch.setattr("choicegraph.evaluator._LargeZones.has", lambda self, node: False)
+    assert np.array_equal(model.bind(context(two)).utilities(), got.utilities())
+
+
+def test_a_bound_model_is_gone_with_its_last_reference(two):
+    """Not only when Python looks for circles, or the chunks of a step pile up."""
+    bound = zones_model([JOBS]).bind(context(two))
+    assert bound._large_zones is not None
+    gone = weakref.ref(bound)
+    del bound
+    assert gone() is None
+
+
+def test_zones_in_one_large_zone_are_like_unless_the_model_tells_them_apart(two, copied):
+    data = context(two)
+    zones = data.tables["zones"]
+    first, like = zones_model([JOBS], "od.DIST < 50").like_origins(data, zones)
+    assert len(first) == 4
+    every = zones_model([JOBS], "od.DIST < 50").bind(data).utilities()
+    assert np.array_equal(every[first][like], every)
+    for term in ("exp(od.DISTWALK)", "od.TIME * chooser.jobs", "od.TIME * orig.jobs", "od.TIME * (dest.zone_id == 5)"):
+        assert (zones_model([term]).like_origins(data, zones) is None) == ("dest" not in term), term
+    assert zones_model([JOBS], "chooser.jobs > 3").like_origins(data, zones) is None
+    assert zones_model([JOBS]).like_origins(context(copied), zones) is None
 
 
 def sampled():
