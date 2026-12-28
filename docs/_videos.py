@@ -320,6 +320,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "project-settings",
+        "Change the settings of your project",
+        "0:58",
+        "ui-project",
+        "A constant and the models that read it, how a run goes, what it keeps, and what this computer gives it.",
+        commit="15be613d6b03f4c8748fb01a30f608834a4ec18f",
+        group="videos-app",
+    ),
+    Video(
         "app-model",
         "Change the rules, nests and options of a model",
         "0:53",

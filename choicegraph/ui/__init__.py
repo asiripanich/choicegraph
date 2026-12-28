@@ -19,10 +19,13 @@ is a face on it, and nothing can be done only in the app.
     given.py      the numbers that coefficients: of project.yaml gives, as values and in CSVs of changed rows, and writing them
     step_edits.py a step's settings and place: a line of steps: in project.yaml, or its own package.yaml in place
     loops.py      a loop's most passes and the share of demand it stops under, in run: of project.yaml
+    settings.py   the settings files of a project: one key set, or a whole file, and a setting as a row of the page
+    pages.py      the pages of settings, each a few groups of rows: Constants
     left_out.py   the steps an owned package.yaml no longer lists, which Put back puts in again
     files.py      files as they are written: line ends, marks, and lines that others changed since
     changes.py    what differs between two versions of a file, one number or entry at a time, and taking it back
-    history.py    what the project changes in each step: undo one, revert a model or all, bring it back
+    settings_changed.py  what differs in the settings files, one key at a time, and taking it back
+    history.py    what the project changes in each step and setting: undo one, revert a model, a page or all, bring it back
     runner.py     starting, watching and stopping `choicegraph run` and `choicegraph calibrate` from the app (progress.jsonl, run.json)
     results.py    one saved run: its steps, its summaries, what is stale
     calibration.py  the report of a calibration: its target rows, what moved each, and what it changed

@@ -36,6 +36,10 @@ can change between releases, and no compatibility shims are kept.
   start or end of a tour or trip. A change that could be chance is pale: the seeds say so, or with one run beside one the households that changed. It follows
   the filters and segments, needs shapes or coordinates of the zones, has the **Streets** button of the Households map, and shows a run's own numbers when nothing stands beside it
   ([Where it changes, on a map](docs/ui-map.md)).
+- **The browser app has a Project tab, for the settings that hold for every run.** Its four pages are the constants, with the models that read each one; how it runs (the method, the
+  seed, the households, what happens to someone with no possible choice, and the options of the project's own code); what a run keeps; and this machine (its memory, its cores and its
+  folders, in `local.yaml`). A row says whether the value is the starter's, the project's own or the standard one. A change is listed with those of the models, and goes back
+  with Undo ([Project settings in the app](docs/ui-project.md)).
 - **Every number of a model can be changed in the browser app, also after a calibration.** A model with numbers that `coefficients:` in project.yaml changes, as
   `choicegraph calibrate --accept` leaves it, could only be read there. A number now changes where it stands: as a value in project.yaml, in the CSV of changed rows that it
   names, or in the project's own CSV.

@@ -645,7 +645,8 @@ that is missing.
 
 ## local.yaml
 
-A file at the project root, not in Git, with this machine's settings. Every key may be left out:
+A file at the project root, not in Git, with this machine's settings. The browser app has them under [This machine](ui-project.md#this-machine).
+Every key may be left out:
 
 ```yaml
 inputs_dir: ~/data/mtc     # the folder of the input files, instead of the project's inputs/

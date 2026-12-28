@@ -52,6 +52,10 @@ class EditError(SpecError):
     """An edit that cannot be made: the page shows the message and nothing is written."""
 
 
+class NotRead(EditError):
+    """A file that would not read with an edit, and that the project loads without: a scenario, a study."""
+
+
 @dataclass
 class Change:
     path: Path
@@ -73,6 +77,8 @@ class _File:
     mine: (
         str  # what the app alone would have left: without a change made outside the app on or beside a line of its own
     )
+    made: bool = False  # there was no such file before the app wrote it
+    taken: bool = False  # the app took it away
 
 
 @dataclass
@@ -100,6 +106,14 @@ class Session:
         app had changed, or one beside it."""
         held = self._look(path)
         return None if held is None else held.mine
+
+    def made(self, path: Path) -> bool:
+        """Whether there was no such file before the app wrote it."""
+        return path in self.files and self.files[path].made
+
+    def taken(self, path: Path) -> bool:
+        """Whether the app took the file away."""
+        return path in self.files and self.files[path].taken and not path.exists()
 
     def _look(self, path: Path) -> _File | None:
         """What is known of the file, with the changes made outside the app since the last look put in what it held
@@ -180,7 +194,7 @@ class Session:
                 held = self._look(c.path)
                 if held is None:
                     start = c.before if c.before is not None else _source(c.copied_from)
-                    held = self.files[c.path] = _File(start, c.before, start)
+                    held = self.files[c.path] = _File(start, c.before, start, c.before is None)
                 _store(c.path, c.after)
                 if c.after is not None and c.before is not None:
                     moves = partial(sent_back, held.original) if back else sent_last
@@ -189,7 +203,7 @@ class Session:
                     held.mine = mine if _reads(c.path, mine) else held.mine
                 if c.after is not None and (c.before is None or c.after == held.original):
                     held.mine = c.after
-                held.after = c.after
+                held.after, held.taken = c.after, c.after is None
 
 
 def _carried(path: Path, other: str, after: str, now: str, moves: Callable | None = None) -> tuple[str, str]:

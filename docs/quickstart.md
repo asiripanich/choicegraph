@@ -106,7 +106,8 @@ errands; the timeline of their day below it; and beside it who they are and thei
 
 ## 5. Make it yours
 
-Edit the files, and run `choicegraph lint` after each change: it checks them all in a few seconds, and names the file and the
+Change it in the browser app, whose [Project tab](ui-project.md) has the settings and [Models tab](ui.md#editing-a-model) the models, or edit the files.
+After an edit by hand, `choicegraph lint` checks them all in a few seconds, and names the file and the
 line of a mistake. Put the project in Git first, and `git diff` shows what you changed.
 
 | to change | edit |

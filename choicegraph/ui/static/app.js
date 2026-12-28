@@ -1,8 +1,9 @@
 // The choicegraph ui page. Everything it shows comes from the server's JSON; it keeps no model of the project.
 // Left: every step in the order it runs (rail.js). Right: the open step (step.js), as one table, or the open loop
-// (loop.js), with the bar of what the project changes under it (changes.js). The Run screen, on the graph of the model, is in
-// run-screen.js, the Results screen in results.js, the Households screen in households.js. The address says which screen is open and
-// what is picked on it, so that Back, Forward and a reload work.
+// (loop.js), with the bar of what the project changes under it (changes.js). The Project screen, with the settings of every run,
+// is in project-screen.js, the Run screen, on the graph of the model, in run-screen.js, the Results screen in results.js, the
+// Households screen in households.js. The address says which screen is open and what is picked on it, so that Back, Forward and a
+// reload work.
 import { html, render, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { CalibrationPage } from "./calibrate-setup.js";
 import { ChangeBar } from "./changes.js";
@@ -10,6 +11,7 @@ import { api, focusOn, GONE, labelOf, leave, plural, Stopped } from "./common.js
 import { HouseholdsScreen } from "./households.js";
 import { isLoop, LoopPage } from "./loop.js";
 import { ProblemCount } from "./problems.js";
+import { PAGES, ProjectScreen } from "./project-screen.js";
 import { RunOrder } from "./rail.js";
 import { ResultsScreen } from "./results.js";
 import { RunScreen } from "./run-screen.js";
@@ -17,7 +19,8 @@ import { StepPage } from "./step.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
 
-// #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP; #calibration/NAME, which sets one up, a new one with no name; #results?... (compare-state.js),
+// #project/PAGE (project-screen.js); #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP;
+// #calibration/NAME, which sets one up, a new one with no name; #results?... (compare-state.js),
 // #households/RUN/HOUSEHOLD/N/CHOICE (households.js: N is a person's number, 0 for everyone; each part may be left out with those after it),
 // or a step: #package.step or #package.step|its file
 function placeFromHash() {
@@ -29,6 +32,7 @@ function placeFromHash() {
     of = new URLSearchParams(query || "").get("of") || "";
   } catch (e) { parts = [""]; }  // cut short
   const [head, run, part, n, choice] = parts;
+  if (head === "project") return { screen: "project", page: PAGES.some(([id]) => id === run) ? run : PAGES[0][0] };
   if (head === "run" && run === "calibrate") return { screen: "run", calibrates: true, calibration: part || "", picked: n || "", of };
   if (head === "run") return { screen: "run", calibrates: false, calibration: "", picked: run || "", of };
   if (head === "calibration") return { screen: "calibration", name: run || "" };
@@ -86,7 +90,7 @@ function App() {
   };
 
   // ---- the address
-  const last = useRef({ models: "", run: "run", results: "results", households: "households" });  // where each screen was
+  const last = useRef({ project: "project", models: "", run: "run", results: "results", households: "households" });  // where each screen was
   const entry = useRef(history.state ? history.state.n : 0);  // the browser's entries are numbered, so that a Back can be refused
   const arrive = () => {
     const p = placeFromHash();
@@ -220,6 +224,24 @@ function App() {
       setSaving((n) => n - 1);
     }
   }), []);
+  // an edit of a settings file: what the server answers, or null when it was refused. The page of settings is in the answer
+  const settingEdit = useCallback((body) => once(JSON.stringify(body), async () => {
+    clearTimeout(later.current);
+    later.current = null;
+    setSaving((n) => n + 1);
+    try {
+      const out = await api("edit", body);
+      setChanges(out.changes);
+      setNotice(null);
+      later.current = setTimeout(loadAll, 600);  // lint looks once the typing rests
+      return out;
+    } catch (e) {
+      failed(e);
+      return null;
+    } finally {
+      setSaving((n) => n - 1);
+    }
+  }), []);
   // of the step that is shown, which is still the one before while the next is read
   const shownFile = ((step && step.files || []).find((f) => f.open) || {}).file || null;
   const edit = useCallback((op, args) => stepEdit(step.id, op, args, shownFile), [step, shownFile]);
@@ -263,11 +285,15 @@ function App() {
   if (place.screen === "calibration") return frame(html`<${CalibrationPage} name=${place.name} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
     go=${(name) => visit(name === null ? runAddress("", "", "") : calibrationAddress(name))} run=${(name) => visit(runAddress("", "", name))} toRuns=${() => visit("run")} />`);
   const unread = project.error;
+  const notices = html`${notice ? html`<div class="notice" role="alert"><span>${notice}</span><button class="link" onClick=${() => setNotice(null)}>Close</button></div>` : null}`;
+  const bar = (group, idle) => html`<${ChangeBar} changes=${unread ? NO_CHANGES : changes} step=${group} saving=${saving > 0} idle=${unread ? "What the project changes shows here once the file reads again." : idle} undo=${undo} />`;
+  if (place.screen === "project") return frame(html`<${ProjectScreen} name=${place.page} visit=${(page) => visit(`project/${page}`)} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open}
+    notices=${notices} bar=${bar(`page:${place.page}`, "No changes. What you change here is saved at once.")} />`);
   const loop = isLoop(where.id) ? (order.loops || []).find((l) => `loop:${l.name}` === where.id) : null;
   return frame(html`<div class="cols">
       <${RunOrder} order=${order} current=${where.id} open=${open} stepEdit=${stepEdit} counts=${changes.counts} />
       <main class="page">
-        ${notice ? html`<div class="notice" role="alert"><span>${notice}</span><button class="link" onClick=${() => setNotice(null)}>Close</button></div>` : null}
+        ${notices}
         ${unread ? html`<div class="notice" role="alert"><span><b>The project could not be read.</b> ${unread}<br />${step && !step.error ? "The step below is as it was before. " : ""}The page follows once the file reads again.</span></div>` : null}
         ${isLoop(where.id) ? loop ? html`<${LoopPage} key=${loop.name} loop=${loop} steps=${order.steps} open=${open} save=${loopEdit} />` :
             unread ? null : html`<div class="stopped"><h1>${where.id.slice(5)}</h1><p class="error">The run has no loop of this name.</p></div>` :
@@ -275,7 +301,7 @@ function App() {
           step.error ? html`<div class="stopped"><h1>${step.label || step.id || "Step"}</h1><p class="error">${step.error}</p></div>` :
           html`<${StepPage} key=${`${step.id}|${shownFile || ""}`} step=${step} open=${open} edit=${edit} stepEdit=${stepEdit} undo=${undo} changes=${changes} showing=${setTab}
             seeGraph=${() => visit(runAddress(step.id))} />`}
-        <${ChangeBar} changes=${unread ? NO_CHANGES : changes} step=${where.id} saving=${saving > 0} idle=${unread ? "What the project changes shows here once the file reads again." : idleWords(step, tab, isLoop(where.id))} undo=${undo} />
+        ${bar(where.id, idleWords(step, tab, isLoop(where.id)))}
       </main>
     </div>`);
 }
@@ -286,7 +312,7 @@ function Top({ project, problems, screen, setScreen, open, stopped }) {
   return html`<header class="top">
     <span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span>
     <span class="proj">${project.name}</span>${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}
-    <nav class="tabs" aria-label="Screens">${tab("models", "Models")}${tab("run", "Run")}${tab("results", "Results")}${tab("households", "Households")}</nav>
+    <nav class="tabs" aria-label="Screens">${tab("project", "Project")}${tab("models", "Models")}${tab("run", "Run")}${tab("results", "Results")}${tab("households", "Households")}</nav>
     <span class="right">${stopped ? null : project.error ? html`<span class="nofit">A file does not read</span>` :
       problems.length ? html`<${ProblemCount} problems=${problems} open=${open} />` : html`<span class="fits">✓ Every step fits</span>`}</span>
   </header>`;
