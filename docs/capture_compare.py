@@ -1,4 +1,4 @@
-"""Take the pictures of saved runs in the browser app: docs/ui-results.png, docs/ui-compare.png and docs/ui-compare-panels.png.
+"""Take the pictures of saved runs in the browser app: docs/ui-results.png, docs/ui-results-how.png, docs/ui-compare.png and docs/ui-compare-panels.png.
 
     uv run --group browser python docs/capture_compare.py DATA OUT_DIR PROJECT [CHROMIUM]
 
@@ -52,14 +52,17 @@ def pictures(page: Page, address: str, out: Path) -> None:
         page.screenshot(path=out / f"{name}.png")
         print(name)
 
-    go("results/dearer_driving")
-    page.get_by_text("non_mandatory_tours_tod_count").first.click()
+    go("results?base=base")
+    page.locator(".cresult:not(.cdim)").first.wait_for()
     shoot("ui-results")
-    go("compare?base=base_seeds&runs=dearer_seeds")
+    go("results?base=base&runs=dearer_driving,fast_transit&show=how")
+    page.get_by_role("heading", name="Every step").wait_for()
+    shoot("ui-results-how")
+    go("results?base=base_seeds&runs=dearer_seeds")
     page.locator(".cwho-head select").select_option("low_income_east_bay")
     page.locator(".cresult:not(.cdim)").first.wait_for()
     shoot("ui-compare")
-    go("compare?base=base_seeds&runs=dearer_seeds,fares_and_fuel")
+    go("results?base=base_seeds&runs=dearer_seeds,fares_and_fuel")
     page.locator(".cbarrow select").select_option("moved")
     page.locator(".cresult:not(.cdim)").first.wait_for()
     page.locator(".cbarrow").evaluate("e => e.scrollIntoView({block: 'start'})")

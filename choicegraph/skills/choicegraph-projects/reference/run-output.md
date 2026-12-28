@@ -217,7 +217,7 @@ in `state/` but the shadow prices goes once the run has finished. You can also d
 `choicegraph list`, `status` and `compare` read such a run as before. What it can't do:
 
 - It can't be loaded, explained or carried on from. The message says so.
-- The [Compare screen](ui-results.md#compare) of `choicegraph ui` shows it for everyone and for the segments that `segments.yaml` had when it ran (kept
+- The [Results screen](ui-results.md#compare) of `choicegraph ui` shows it for everyone and for the segments that `segments.yaml` had when it ran (kept
   in `outputs/panels.parquet`), but under no other filter.
 - A scenario's loop can't [start from its road times](scenarios.md#memory-and-time). Keep the base run whole, and only
   the results of its scenarios.

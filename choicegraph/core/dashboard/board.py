@@ -1,4 +1,4 @@
-"""Several runs beside a base, under one set of filters: what the Compare screen shows and `choicegraph compare A,B` prints.
+"""Several runs beside a base, under one set of filters: what the Results screen shows and `choicegraph compare A,B` prints.
 
 `Board.view` answers one question at a time, as plain values for JSON:
 
