@@ -17,6 +17,7 @@
     GET settings?page=  one page of the project's own settings: constants (pages.py)
     GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
                              scenarios/numbers?model=   the coefficients that a row can be of (scenario_sheet.py)
+    GET find/start      what a search for a value can change and watch; find/search?name=: one, and its runs so far (find.py)
     GET files           every file of the project, and in how many lines each differs (files_page.py)
     GET file?name=      one of them, line by line
     GET signature       changes when a file of the project changes; the page asks every two seconds
@@ -47,7 +48,7 @@
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
                              open: {step, file}: answers that step again too
     POST run            start what the Run form asks for (commands.py): `choicegraph run` and `choicegraph study`, one after the
-                             other, or `choicegraph calibrate`; replace: the saved runs that they may replace. dry: only say the
+                             other, `choicegraph calibrate`, or `choicegraph find` ({find: {...}}); replace: the saved runs that they may replace. dry: only say the
                              commands, how many runs they make and which saved runs make way
     POST stop           stop all that the app was asked to run; {name}: that run alone, and the others go on
 
@@ -70,6 +71,7 @@ from . import (
     estimation_edit,
     estimation_setup,
     files_page,
+    find,
     households,
     network,
     pages,
@@ -161,6 +163,8 @@ class Answers:
             return calibration_setup.ask(ws, self.dashboard.board, rest, query)
         if first == "estimation":
             return estimation_setup.ask(ws, rest, query)
+        if first == "find":
+            return find.ask(ws, self.dashboard.board, rest, query)
         if first == "summary":
             return summary_edit.ask(ws, self.dashboard.board, rest, query)
         if first == "network":

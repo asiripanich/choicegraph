@@ -13,8 +13,9 @@ const partOf = (row) => `${row.part}/${row.model}`;
 const changesOf = (changes, file, path) => changes.groups.flatMap((g) => g.items).filter((c) =>
   c.key && c.file === file && path.every((k, i) => String(c.key[i]) === String(k)));
 
-// post: sends an edit; undo: takes changes back; run(name): the run form with the scenario; report(run): that run's results
-export function ScenariosScreen({ changes, post, undo, reads, open, run, report, notices, bar }) {
+// post: sends an edit; undo: takes changes back; run(name): the run form with the scenario; report(run): that run's results; find: to the page that
+// finds the value a scenario needs
+export function ScenariosScreen({ changes, post, undo, reads, open, run, find, report, notices, bar }) {
   const [sheet, setSheet] = useState(null);  // as it was last read
   const [why, setWhy] = useState({});  // a scenario that a run would not read -> the reason
   const [error, setError] = useState(null);
@@ -95,7 +96,8 @@ export function ScenariosScreen({ changes, post, undo, reads, open, run, report,
         </div>` : html`<div class="scn-none"><p><b>There is no scenario yet.</b> A scenario is a small file of what differs from the project: a price, a skim that is read 20% faster, a table of another year. The project itself stays as it is.</p></div>`}
       <div class="scn-more">${form === "new" || form && form.like ? html`<${NewScenario} key=${form.like ? form.like.id : ""} columns=${columns} like=${form.like} send=${send} done=${made} close=${() => setForm(null)} />` :
         html`<button class=${`btn${form || bare ? "" : " strong"}`} onClick=${() => setForm("new")}>New scenario</button>
-          ${columns.length ? html`<button class=${`btn${bare && !form ? " strong" : ""}`} aria-expanded=${form === "row" ? "true" : "false"} onClick=${() => setForm(form === "row" ? null : "row")}>Change something${bare ? "" : " else"}</button>` : null}`}</div>
+          ${columns.length ? html`<button class=${`btn${bare && !form ? " strong" : ""}`} aria-expanded=${form === "row" ? "true" : "false"} onClick=${() => setForm(form === "row" ? null : "row")}>Change something${bare ? "" : " else"}</button>` : null}
+          <button class="btn" title="The value of one number at which a result is what you want" onClick=${find}>Find a value</button>`}</div>
       ${form === "row" ? html`<${SomethingElse} offers=${sheet.offers} there=${rows.map((r) => r.id)} add=${add} close=${() => setForm(null)} />` : null}
     </div>` : error ? null : html`<p class="loading">Reading the scenarios…</p>`}
     ${bar}

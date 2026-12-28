@@ -16,7 +16,7 @@ export const blocked = (plan) => !plan || Boolean(plan.error) || plan.problems.l
 
 // What Start would do with the form as it stands, asked a moment after the last key. would: what the server said last; wrong: why
 // it can't; sure: whether that is of the form as it is now. reads: changes with the project and its saved runs
-function useWould(ask, reads) {
+export function useWould(ask, reads) {
   const key = ask && JSON.stringify([ask, reads]);
   const [got, setGot] = useState({ key: null, would: null, wrong: null });
   useEffect(() => {

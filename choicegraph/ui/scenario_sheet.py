@@ -26,6 +26,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from ..core.find import MARK as FOUND
 from ..core.saved import runs
 from ..core.settings import coefficient_rows, extends, scenarios
 from ..core.settings.coefficient_rows import FILE
@@ -392,7 +393,7 @@ def _head(ws: "Workspace", loaded: "_Loaded", column: Column, columns: list[Colu
 
 
 def _maker(column: Column) -> dict | None:
-    """The calibration or the estimation that left the scenario: {kind, name, run}."""
+    """The calibration, the estimation or the search that left the scenario: {kind, name, run}."""
     from ..core.estimation import estimate
     from ..core.settings import calibration
     from ..core.settings.fitted import written_by
@@ -401,7 +402,9 @@ def _maker(column: Column) -> dict | None:
         return {"kind": "calibration", "name": column.name, "run": calibration.run_of(column.path)}
     if written_by(column.path, estimate.MARK):
         return {"kind": "estimation", "name": column.name.removesuffix("_estimated"), "run": None}
-    return None
+    from .find import made_by
+
+    return made_by(column.path)
 
 
 def problems(ws: "Workspace") -> dict[str, str]:
@@ -640,13 +643,13 @@ def _as(ws: "Workspace", column: Column, name: str) -> list[Change]:
 
 
 def _without_mark(text: str) -> list[str]:
-    """The lines without the comment on top that says which calibration or estimation keeps the scenario: a copy is the
+    """The lines without the comment on top that says which calibration, estimation or search keeps the scenario: a copy is the
     person's own."""
     from ..core.estimation import estimate
     from ..core.settings import calibration
 
     lines = text.splitlines(keepends=True)
-    if text.startswith((calibration.MARK, estimate.MARK)):
+    if text.startswith((calibration.MARK, estimate.MARK, FOUND)):
         while lines and lines[0].startswith("#"):
             del lines[0]
     return lines
@@ -731,7 +734,7 @@ def _own_csvs(columns: list[Column], column: Column) -> list[str]:
 
 def _mine(ws: "Workspace", column: Column, what: str) -> None:
     made = _maker(column)
-    if made is not None:
+    if made is not None and made["kind"] != "search":  # which a scenario outlives
         raise EditError(
             f"{column.name} holds what the {made['kind']} {made['name']} found, so it can't be {what}; copy it"
         )

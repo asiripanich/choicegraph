@@ -137,7 +137,7 @@ def run_find(args) -> int:
     if end.how != find_search.MET or end.best is None:
         return 1
     if args.keep:
-        path = keep(decl, args.keep, search)
+        path = keep(decl, args.keep, search, name)
         say(f"kept as {path}: {mark('next', f'choicegraph run {args.project} --scenario {args.keep}')}")
     return 0
 
@@ -284,19 +284,25 @@ def _free(decl: ProjectDecl, name: str) -> Path:
     return path
 
 
-def keep(decl: ProjectDecl, name: str, search: Search) -> Path:
-    """Write the answer as scenarios/NAME.yaml."""
+def keep(decl: ProjectDecl, name: str, search: Search, run: str) -> Path:
+    """Write the answer as scenarios/NAME.yaml. run: the search's folder in runs/."""
     path = _free(decl, name)
     assert search.end is not None and search.end.best is not None
-    text = kept_text(search.knob, search.end.best.x, search.watched.said, search.wanted.text)
+    text = kept_text(search.knob, search.end.best.x, search.watched.said, search.wanted.text, run)
     path.parent.mkdir(exist_ok=True)
     path.write_text(text, encoding="utf-8")
     return path
 
 
-def kept_text(knob: Knob, x: float, until: str, is_: str) -> str:
+def kept_text(knob: Knob, x: float, until: str, is_: str, run: str) -> str:
     said = {"description": f"{knob.name} at {x:g}, where {until} is {is_}", **knob.changes(x)}
-    return f"{MARK}\n{yaml.safe_dump(said, sort_keys=False, allow_unicode=True, width=120)}"
+    return f"{MARK}, runs/{run}\n{yaml.safe_dump(said, sort_keys=False, allow_unicode=True, width=120)}"
+
+
+def kept_from(path: Path) -> str | None:
+    """The search, by its folder in runs/, whose answer a scenario keeps; None for a scenario of another kind."""
+    first = path.read_text(encoding="utf-8").partition("\n")[0]
+    return first.removeprefix(f"{MARK}, runs/").strip() if first.startswith(MARK) else None
 
 
 # --------------------------------------------------------------------------- in words

@@ -21,6 +21,7 @@ What the form sends (POST run):
     memory, workers, at_once, cores, checkpoint  the machine; checkpoint: all, or as the project says
     again        make every run again of a study that changed since its runs were made
     calibration, name, sample, passes, resume    `choicegraph calibrate` instead
+    find         `choicegraph find` instead: {what, low, high, until, value, is, within, runs, again}
 """
 
 from __future__ import annotations
@@ -134,6 +135,8 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
     a browser tab has one, so there each run is a command of its own."""
     if _text(args, "calibration"):
         return [_calibration(root, args)]
+    if args.get("find"):
+        return [_find(root, args["find"], several)]
     things = [BASE] if args.get("things") is None else list(dict.fromkeys(args["things"]))
     if not things:
         raise SpecError("Tick what to run")
@@ -252,6 +255,34 @@ def _calibration(root: Path, args: dict) -> Command:
         {name: f"calibration/{calibration}"},
         _typed(["calibrate", calibration, *words]),
         way=way,
+    )
+
+
+def _find(root: Path, args: dict, several: bool) -> Command:
+    """`choicegraph find`: its runs go into one folder, and those that are there are used again."""
+    from ..core import find, find_ask
+
+    if not several:
+        raise SpecError("a browser tab has one process, and a search needs several. choicegraph on your own computer does it")
+    decl = ProjectDecl.load(root)
+    knob = find_ask.knob(decl, _text(args, "what"), find.skims_of(decl))
+    low, high = _text(args, "low"), _text(args, "high")
+    find.limits(knob, (low, high))
+    find_ask.split_watched(_text(args, "until"))
+    value, goal, within = _text(args, "value"), _text(args, "is"), _text(args, "within")
+    wanted = find_ask.wanted(goal, value or "count")
+    if within:
+        wanted.within(within, 1.0, 1.0)
+    most = _whole(args, "runs", "Runs at most", 3)
+    flags = {"--value": value, "--within": within, "--runs": most}
+    asked_for = ["--between", low, high, "--until", _text(args, "until"), "--is", goal]
+    words = [*asked_for, *_flags(flags), *(["--again"] if args.get("again") else [])]
+    name = find.usual_name(knob)
+    return Command(
+        ("find", knob.id, str(root), *words),
+        {name: f"find/{knob.id}"},
+        _typed(["find", knob.id, *words]),
+        count=int(most or find.find_search.MOST),
     )
 
 

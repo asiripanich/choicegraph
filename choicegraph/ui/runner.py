@@ -1,4 +1,4 @@
-"""Starting, watching and stopping what the app runs: `choicegraph run`, `choicegraph study` or `choicegraph calibrate`, each in a
+"""Starting, watching and stopping what the app runs: `choicegraph run`, `study`, `calibrate` or `find`, each in a
 child process, as from a shell.
 
 The app runs exactly the commands the person could type (commands.py), and the page shows them, so a run started here is the same
@@ -211,7 +211,7 @@ def _reason(console: list[str]) -> str | None:
             ("no step ran, so ", "full traceback: ", "Traceback (most recent call last)", "kernels: ")
         )
 
-    refused = tuple(f"choicegraph {verb}: " for verb in ("run", "calibrate", "study"))
+    refused = tuple(f"choicegraph {verb}: " for verb in ("run", "calibrate", "study", "find"))
     for starts in (refused, ("stopped: ", "FAILED: ", "FAILED in ")):
         at = max((k for k, line in enumerate(console) if line.startswith(starts)), default=None)
         if at is not None:
