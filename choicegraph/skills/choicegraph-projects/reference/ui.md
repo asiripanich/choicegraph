@@ -34,7 +34,7 @@ On other pages:
 **[Run and calibrate in the app](ui-run.md)**: start and follow a run, a scenario or a calibration, see what feeds each step, and set the limits of a loop.
 
 
-**[Results and households](ui-results.md)**: read a saved run, put runs side by side, and follow one household.
+<span id="compare"></span>**[Results and households](ui-results.md)**: read a saved run, put runs side by side, and follow one household.
 
 ## Reading a model
 
