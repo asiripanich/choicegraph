@@ -38,7 +38,7 @@ from ..errors import SpecError
 from .effects import Effect, effect_of, is_coefficient, untouched
 from .files import plain, read
 from .hours import BY, Lane, Value, by_hour_of, hours_of, lane, reads_of, shape_of
-from .model import ModelView, Term
+from .model import ModelView, Row, Term
 from .parts import ATTRIBUTES, PREPARE, sets_of
 from .words import Words, plain_name
 
@@ -135,6 +135,13 @@ class _Cells:
         if row is None or column not in self.columns:
             return NO_CELL
         return -(row * self.width + self.columns.index(column)) - 2
+
+
+def value_at(columns: list[str], rows: list[Row], name: str, index: str) -> str | None:
+    """The value a coefficient has at an index, as the rows write it; None when they give none."""
+    held = _Cells(ModelView("", "", None, [], None, None, columns, rows, []))
+    cell = held.at(name, (index,), None)
+    return rows[cell // held.width].values[columns[cell % held.width]].strip() if cell >= 0 else None
 
 
 @dataclass

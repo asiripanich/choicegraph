@@ -122,6 +122,8 @@ export function hourName(h) {
 }
 
 export const stageName = (s) => { const t = (s || "steps").replace(/_/g, " "); return t[0].toUpperCase() + t.slice(1); };
+// an example of a name, in capitals where the model's own options are
+export const inCase = (model, name) => model.options.length && model.options[0].code === model.options[0].code.toUpperCase() ? name.toUpperCase() : name;
 export const labelOf = (id) => id.slice(id.indexOf(".") + 1);
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 // a long name may break after an underscore

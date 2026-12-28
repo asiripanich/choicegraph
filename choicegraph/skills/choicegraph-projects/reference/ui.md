@@ -85,15 +85,21 @@ which steps write it, or to take its value from another column. That writes one 
 
 ### Nests
 
-**Nests** draws the tree, with each scale in its box to change. A scale of 0 or less, or above its parent's, says so.
-A nest makes no difference when its scale equals its parent's, or 1 for a nest that is in no other.
+**Nests** draws the tree, with the scale of each nest in its box. A scale of 0 or less, or above its parent's, says so.
+A nest makes no difference when its scale equals its parent's, or 1 for a nest that is in no other. [Change the nests](#options-and-nests) here too.
 
 ![The nests of tour_mode_choice as a tree, a scale in each nest](https://cg.amarin.dev/stable/_images/ui-nests.png)
 
 ### The rest of the spec
 
-**Availability**, **Prepared columns** and **Attributes** show those parts of the spec as written. You can only read them here: change them in
-the file, and the page follows. A step that takes its logsums from another step's spec links to it at the right of the tabs.
+| Tab | What it lists |
+|---|---|
+| **Availability** | when each option can be chosen, and who makes the choice |
+| **Prepared columns** | the columns made for the choosers before the step runs |
+| **Attributes** | the values that the terms name, for every option or for some |
+| **Alternatives** | the options, and the groups of them that formulas name |
+
+[Every formula can be changed](#formulas) where it stands. A step that takes its logsums from another step's spec links to it at the right of the tabs.
 
 ### What a name is
 
@@ -160,6 +166,28 @@ The list at the left folds into a bar: **Steps** on Models, **Runs and decisions
 An edit is saved at once, and lint checks the project again when you pause. An edit that the project would not load with, that does not read
 back as meant, or that is of a read-only file is refused with the reason, and nothing is written. So is a number that changed in the file while you typed.
 
+### Formulas
+
+![The rule of WALK open in its editor on the Availability tab, with the names that fit what is typed](https://cg.amarin.dev/stable/_images/ui-formula.png)
+
+**Edit**, beside a formula on **Availability**, **Prepared columns** or **Attributes**, opens the editor that terms have. The columns, level of service,
+constants and functions that fit show as you type.
+
+- **Add a rule**, **Add an attribute** or **Add a column** at the top of the tab. Say which options it holds for: one, a group of them, or every option.
+- **Limit who makes this choice** keeps the step to the choosers that a formula is true for.
+- **Delete** is in the editor. A formula that another one still names stays, and the message says which.
+
+### Options and nests
+
+![The nests of two and of three or more in a car, picked on the Nests tab, with the bar that moves them or puts them in a new nest](https://cg.amarin.dev/stable/_images/ui-nests-edit.png)
+
+- **Move an option**: drag it onto a nest, or click it and pick one under **Move to**. A nest moves the same way, with all that is in it.
+- **Make a nest**: click the options it is to hold, type a name and press **Make a nest of them**. It starts at the scale of the nest around it, which
+  changes no choice, so you see what your own number does.
+- **Take out the nest** leaves its options in the nest around it.
+- **Add an option**, on **Alternatives**: give it a name, and an option to **start from**. The new one then has the same coefficients, rules, attributes and
+  nest, and you change what differs. **Take out** removes an option from all of them.
+
 ### Undo and revert
 
 ![Four numbers changed in two models: the changed cells are outlined, and the list at the bottom has the old and new value of each with Undo](https://cg.amarin.dev/stable/_images/ui-edit.png)
@@ -214,7 +242,8 @@ A starter's files are never written. Each edit changes only its own lines, and e
 |---|---|---|
 | a number | its row of the CSV | a row of its own in `coefficients/<model>.csv`, which `coefficients:` in project.yaml names |
 | a blank cell | its row of the CSV | a copy of the CSV in your package folder |
-| a term, or **Match by** | the lines of the spec | a copy of the spec in your package folder |
+| a term, a formula, or **Match by** | the lines of the spec | a copy of the spec in your package folder |
+| an option or a nest | the lines of the spec, and its column or its `mu` row in the CSV | copies of both in your package folder |
 | a setting | `with:` in `models/<step>.yaml`, or in the step's entry in `package.yaml` | the smallest change under `steps:` in project.yaml |
 | how shadow prices are found | `steps:` in project.yaml | `steps:` in project.yaml |
 | the place of a step | the list in `package.yaml`, inside its stage | one line of `steps:` in project.yaml: `after:`, `first_in:`, or `null` to take it out |

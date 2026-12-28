@@ -121,6 +121,24 @@ def edits(camera: Camera) -> None:
     camera.shoot("ui-steps")
 
 
+def formulas(camera: Camera) -> None:
+    """The rest of a spec with its editors open: a rule, and what is picked among the nests."""
+    page = camera.page
+    camera.go("activitysim.tour_mode_choice", height=700)
+    page.get_by_role("button", name=re.compile("^Availability")).click()
+    page.get_by_role("button", name="Edit: When Walk is on offer").click()
+    page.locator(".sheet textarea").press("End")
+    page.keyboard.type(" and person.a")
+    page.locator(".sheet textarea").evaluate(TO_THE_TOP)
+    camera.shoot("ui-formula")
+    camera.go("activitysim.tour_mode_choice", height=850)
+    page.get_by_role("button", name=re.compile("^Nests")).click()
+    for nest in ("SHAREDRIDE2", "SHAREDRIDE3"):
+        page.locator(f'[data-nest="{nest}"] .nn').click()
+    page.get_by_label("New nest").fill("SHARED")
+    camera.shoot("ui-nests-edit")
+
+
 def started(project: Path, run: str, step: str, times: int) -> None:
     """Wait until a run has started a step this many times."""
     progress = project / "runs" / run / "progress.jsonl"
@@ -185,6 +203,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         camera.shoot("ui-to-get")
         kept.rename(project / "inputs")
         models(camera)
+        formulas(camera)
         edits(camera)
         runs(camera, folder / "mtc_small")
         browser.close()

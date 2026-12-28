@@ -286,6 +286,75 @@ def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(app, page, cit
     assert spec.read_bytes() == was
 
 
+def test_formulas_are_edited_added_and_taken_out_with_the_names_that_fit(app, page, city):
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    was = spec.read_text(encoding="utf-8")
+    go(page, app, "travel.tour_mode")
+    parts = page.get_by_role("navigation", name="Parts of the model")
+    parts.get_by_role("button", name="Availability").click()
+    page.get_by_role("button", name="Edit: When Walk is on offer").click()
+    box = page.locator(".sheet textarea")
+    box.fill("od.dist <= 2 and person.lic")
+    page.get_by_role("button", name="person.licensed_adult", exact=True).click()
+    assert box.input_value() == "od.dist <= 2 and person.licensed_adult"
+    page.get_by_role("button", name="Save", exact=True).click()
+    sees(page, "1 thing changed", ".savebar")
+    assert "  walk: od.dist <= 2 and person.licensed_adult\n" in spec.read_text(encoding="utf-8")
+
+    parts.get_by_role("button", name="Attributes").click()
+    page.get_by_role("button", name="Add an attribute").click()
+    page.get_by_label("Name").fill("late")
+    page.get_by_label("Holds for").select_option(label="Train (train)")
+    page.get_by_label("Formula").fill("distance + 1")
+    page.get_by_role("button", name="Add", exact=True).click()
+    sees(page, "nothing was written", "main .notice")  # and what was typed is still there to be mended
+    page.get_by_label("Formula").fill("od.dist + 1  # A long way")
+    page.keyboard.press("Control+Enter")
+    sees(page, "2 things changed", ".savebar")
+    sees(page, "A long way", ".parts")
+    assert "  train:\n    late: od.dist + 1  # A long way\n" in spec.read_text(encoding="utf-8")
+    page.get_by_role("button", name="Edit: late, Train").click()
+    page.get_by_role("button", name="Delete", exact=True).click()
+    sees(page, "1 thing changed", ".savebar")
+    page.get_by_role("button", name="Revert all").click()
+    sees(page, "Everything is back as it was", ".savebar")
+    assert spec.read_text(encoding="utf-8") == was
+
+
+def test_options_and_nests_are_moved_added_and_taken_out(app, page, city):
+    spec, csv = (city / f"packages/travel/models/tour_mode.{ext}" for ext in ("yaml", "csv"))
+    go(page, app, "travel.tour_mode")
+    parts = page.get_by_role("navigation", name="Parts of the model")
+    parts.get_by_role("button", name="Nests").click()
+    page.locator(".lf", has_text="Ferry").drag_to(page.locator('[data-nest="auto"]'))
+    sees(page, "2 things changed", ".savebar")  # the two nests, which were the names of groups
+    text = spec.read_text(encoding="utf-8")
+    assert "  auto: [drive_alone, shared_ride, ferry]\n" in text and "  pt: [train, bus]\n" in text
+    for name in ("Walk", "Bike"):
+        page.locator(".lf", has_text=name).click()
+    page.get_by_label("New nest").fill("active")
+    page.get_by_role("button", name="Make a nest of them").click()
+    page.get_by_label("active, nest scale").wait_for()
+    assert "mu,active,1," in csv.read_text(encoding="utf-8")
+    page.locator(".lf", has_text="Ferry").click()
+    page.get_by_label("Move to").select_option("pt")
+    page.locator('[data-nest="active"] .nn').click()
+    page.get_by_role("button", name="Take out the nest").click()
+    page.locator('[data-nest="active"]').wait_for(state="detached")
+    assert "mu,active" not in csv.read_text(encoding="utf-8")
+
+    parts.get_by_role("button", name="Alternatives").click()
+    page.get_by_role("button", name="Add an option").click()
+    page.get_by_label("Name").fill("e_bike")
+    page.get_by_label("Start from").select_option("bike")
+    page.get_by_role("button", name="Add", exact=True).click()
+    page.get_by_role("button", name="Take out E bike").wait_for()
+    assert "  e_bike: od.dist <= 12\n" in spec.read_text(encoding="utf-8")
+    page.get_by_role("button", name="Take out Ferry").click()
+    page.get_by_role("button", name="Take out Ferry").wait_for(state="detached")
+    sees(page, "Every step fits", "header")
+
+
 def with_settings(city: Path, settings: str) -> Path:
     """Give the step travel.accessibility settings. Returns the file they are in."""
     package = city / "packages/travel/package.yaml"

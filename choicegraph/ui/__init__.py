@@ -14,6 +14,7 @@ is a face on it, and nothing can be done only in the app.
     page.py       a step's sentence, what it reads and writes, its settings
     words.py      plain words for names: words.yaml of an extension, else made from the name
     edits.py      the edits to a spec's terms and a CSV's rows, the copy of a starter's file, what the app wrote
+    formulas.py   the edits to the rest of a spec: its formulas, its options and the groups of them, its nests
     numbers.py    which file a changed number goes to: where it stands, or a row of its own over a starter's
     given.py      the numbers that coefficients: of project.yaml gives, as values and in CSVs of changed rows, and writing them
     step_edits.py a step's settings and place: a line of steps: in project.yaml, or its own package.yaml in place
