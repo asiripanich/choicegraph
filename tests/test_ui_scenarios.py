@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import ChoicegraphError
 from choicegraph.ui import scenario_sheet
 from choicegraph.ui.workspace import Workspace
@@ -20,6 +21,9 @@ coefficients:
     b_cost: -0.5
 """
 TRAINS = "coefficients:\n  tour_mode: trains.csv\n"
+FUTURE = """constants: {fuel: 22, wait_by_area: {1: 4}}
+coefficients: {tour_mode: {'asc[low/train]': 0.4, b_cost: -0.3}}
+"""
 ROWS = 'name,index,value\n# trains are liked\nasc,low/train,-1\n"asc",*/train,-1.2\n'
 
 
@@ -186,8 +190,11 @@ def test_a_scenario_that_scales_a_skim_keeps_what_the_project_scales(region):
     said = project.read_text(encoding="utf-8")
     project.write_text(said.replace("skims.omx", "[skims.omx, {times: {'*_WAIT': 0.9}}]"), encoding="utf-8")
     out = put(region, "dearer_driving", "skims/*_FAR", "1.1")
-    assert cells(out["sheet"])["skims/*_WAIT"] == {"dearer_driving": "0.9"}
-    assert next(r for r in out["sheet"]["rows"] if r["id"] == "skims/*_WAIT")["base"] == "0.9"
+    assert cells(out["sheet"]) == {"skims/*_FAR": {"dearer_driving": "1.1"}}
+    scaling = ProjectDecl.load(region, scenario="dearer_driving").scaling
+    assert scaling is not None and scaling.within(["A_FAR", "A_WAIT", "A_COST"]) == {"A_WAIT": 0.9, "A_FAR": 1.1}
+    out = put(region, "dearer_driving", "skims/BUS_WAIT", "1.2")
+    assert next(r for r in out["sheet"]["rows"] if r["id"] == "skims/BUS_WAIT")["base"] == "0.9"
 
 
 def test_a_scenario_of_the_project_that_this_one_extends_is_copied_at_its_first_edit(city, tmp_path):
@@ -225,6 +232,79 @@ def test_a_scenario_is_made_copied_described_renamed_and_deleted(city):
     out = do(city, "delete_scenario", "more_trains")
     assert not list((city / "scenarios").glob("more_trains*"))
     assert [c["name"] for c in out["sheet"]["columns"]] == ["dearer", "empty", "rail", "both"]
+
+
+@pytest.fixture
+def tree(city):
+    """The test city with 2050, a toll in 2050, and trains that people like on top of that toll."""
+    (city / "scenarios/2050.yaml").write_text(FUTURE, encoding="utf-8")
+    (city / "scenarios/toll.yaml").write_text("extends: 2050\nconstants: {fuel: 30}\n", encoding="utf-8")
+    liked = "extends: toll\ncoefficients: {tour_mode: {'asc[*/train]': 0.5}}\n"
+    (city / "scenarios/liked.yaml").write_text(liked, encoding="utf-8")
+    return city
+
+
+def below(sheet: dict, name: str) -> dict[str, tuple[str, str]]:
+    """What a scenario has from those that it starts from: a row -> the value and whose it is."""
+    its = {r["id"]: r["below"].get(f"scenario/{name}") for r in sheet["rows"]}
+    return {row: (x["text"], x["from"]) for row, x in its.items() if x}
+
+
+def test_a_scenario_has_what_the_ones_that_it_starts_from_say_with_the_name_of_the_nearest(tree):
+    sheet = scenario_sheet.sheet(Workspace(tree))
+    waits, cost = ("constants/wait_by_area[1]", ("4", "2050")), ("coefficients/tour_mode/b_cost", ("-0.3", "2050"))
+    assert below(sheet, "2050") == below(sheet, "dearer") == {}
+    assert below(sheet, "toll") == dict([waits, cost, ("coefficients/tour_mode/asc[low/train]", ("0.4", "2050"))])
+    # its own asc[*/train] leaves nothing of asc[low/train]
+    assert below(sheet, "liked") == dict([waits, cost, ("constants/fuel", ("30", "toll"))])
+    heads = {c["name"]: (c["extends"], c["starts"], c["children"]) for c in sheet["columns"]}
+    assert heads["2050"] == ("", ["dearer", "trains"], ["toll"])
+    assert heads["toll"] == ("2050", ["2050", "dearer", "trains"], ["liked"])
+    assert heads["liked"] == ("toll", ["2050", "dearer", "toll", "trains"], [])
+
+
+def test_a_scenario_is_made_from_another_and_let_go_again(tree):
+    do(tree, "new_scenario", name="rail", extends="2050")
+    assert text(tree, "rail.yaml") == "extends: 2050\n"
+    out = do(tree, "start_scenario", "rail", extends="toll")
+    assert text(tree, "rail.yaml") == "extends: toll\n" and below(out["sheet"], "rail")["constants/fuel"] == (
+        "30",
+        "toll",
+    )
+    do(tree, "start_scenario", "dearer", extends="2050")  # what it is stays the first line
+    assert text(tree, "dearer.yaml") == DEARER.replace("dearer fuel\n", "dearer fuel\nextends: 2050\n")
+    do(tree, "start_scenario", "dearer", extends="")
+    assert text(tree, "dearer.yaml") == DEARER
+    out = do(tree, "start_scenario", "rail", extends="")
+    assert text(tree, "rail.yaml") == "constants: {}\n" and below(out["sheet"], "rail") == {}
+
+
+@pytest.mark.parametrize(
+    ("column", "extends", "why"),
+    [
+        ("2050", "2050", "2050 is this scenario itself"),
+        ("2050", "liked", "liked is a scenario that starts from 2050"),
+        ("toll", "2051", "2051"),
+        ("modes", "2050", "holds what the calibration modes found"),
+    ],
+)
+def test_what_a_scenario_cannot_start_from_is_refused(tree, column, extends, why):
+    (tree / "scenarios/modes.yaml").write_text("# written by choicegraph calibrate\n" + DEARER, encoding="utf-8")
+    with pytest.raises(ChoicegraphError, match=why):
+        do(tree, "start_scenario", column, extends=extends)
+
+
+def test_a_scenario_that_others_start_from_takes_them_to_its_new_name_and_stays(tree):
+    (tree / "studies").mkdir()
+    (tree / "studies/both.yaml").write_text("scenarios: [2050, toll]\nruns: 2\n", encoding="utf-8")
+    do(tree, "rename_scenario", "2050", name="2051")
+    assert text(tree, "toll.yaml") == "extends: 2051\nconstants: {fuel: 30}\n"
+    assert (tree / "studies/both.yaml").read_text(encoding="utf-8") == "scenarios: [2051, toll]\nruns: 2\n"
+    do(tree, "rename_scenario", "2051", name="1e3")  # a number to YAML too, but another one than its text
+    assert text(tree, "toll.yaml").startswith("extends: '1e3'\n")
+    (tree / "studies/both.yaml").unlink()
+    with pytest.raises(ChoicegraphError, match="toll starts from 1e3; let it start from another first"):
+        do(tree, "delete_scenario", "1e3")
 
 
 @pytest.mark.parametrize("name", ["", "a b", "../x", "x.yaml", "dearer"])

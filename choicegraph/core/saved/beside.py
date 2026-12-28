@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import polars as pl
 
+from ..._yaml import read_yaml
 from ...data import key_text
 from ...errors import SpecError
 from ..reporting.words import and_
@@ -23,7 +24,7 @@ from ..settings.extends import Layer
 from ..tables import constants as constants_file
 from . import runs, seeds
 from .results import VALUES, ZERO_WHEN_MISSING, Results, groups_of, value_shown, zero_where_missing
-from .resume import sha256_of
+from .resume import TIMES, sha256_of
 
 if TYPE_CHECKING:
     from ..settings.scenarios import Scenario
@@ -111,13 +112,13 @@ def told_differently(a: Results, b: Results) -> list[str]:
 
 
 def _other_skims(a: Results, b: Results) -> bool:
-    """Whether the runs read other files of skims, though no scenario names its own. A scenario may read them times a number,
-    which the digest of each file ends with."""
+    """Whether the runs read other files of skims, though neither's scenario names its own that the other lacks. A scenario may
+    read them times a number, which the digest of each file ends with."""
     kept = (str((s.meta.get("state") or {}).get("skims") or "") for s in (a, b))
     was, now = (re.sub(r" times \{[^}]*\}", "", digests) for digests in kept)
     if not was or not now or was == now:
         return False
-    return all(s is None or s.skims is None for s in (scenario_ran(a), scenario_ran(b)))
+    return all(s.skims is None for s in _apart(a, b)[0])
 
 
 def _by_name(files: dict[str, str]) -> dict[str, str]:
@@ -133,13 +134,12 @@ def _early(state: dict) -> set[str]:
 
 def edited_between(a: Results, b: Results) -> list[str]:
     """What the two runs read that is not the same and that no scenario changes: files, constants, the settings of a
-    step and those of the whole run, from the record each run keeps (core.saved.resume). The data itself is not in
-    it."""
+    step and those of the whole run, from the record each run keeps (core.saved.resume), and the file of a scenario that both
+    start from, which was edited. The data itself is not in it."""
     was, now = (s.meta.get("state") or {} for s in (a, b))
     if "project" not in was or "project" not in now:
         return []  # a run from before these were kept
-    own = [s for s in (scenario_ran(a), scenario_ran(b)) if s is not None]
-    out: list[str] = []
+    own, out = _apart(a, b)
     read, settings = {}, {}
     for step in [s for s in was["reads"] if s in now["reads"]]:
         sides = [_by_name(side["reads"][step]) for side in (was, now)]
@@ -162,13 +162,36 @@ def edited_between(a: Results, b: Results) -> list[str]:
     mine = {name for s in own for name in s.constants}
     x, y = (_constants(side) for side in (was, now))
     out += [f"c.{n}" for n in unlike(x, y) if n in x and n in y and n not in mine]
-    out += [f"c.{n}" for n in sorted(mine & x.keys() & y.keys()) if _differ(_own_keys(a, n, own), _own_keys(b, n, own))]
+    every = [*_layers(a).values(), *_layers(b).values()]
+    out += [f"c.{n}" for n in sorted(mine & x.keys() & y.keys()) if _differ(*(_own_keys(s, n, every) for s in (a, b)))]
     # an option, the sample and the seed have a line of their own
     said = {"seed", *(k for s in (a, b) for k in s.meta.get("options") or {})}
     said |= {f"inputs: {table}" for s in own for table in s.inputs} | {"skims:" for s in own if s.skims is not None}
-    said |= {"skims: times:" for s in own if s.skims is not None or s.scaling is not None}
+    said |= {TIMES for s in own if s.skims is not None or s.scaling is not None}
     out += [k for k in unlike(was["project"], now["project"]) if k not in said]
     return list(dict.fromkeys(out))
+
+
+def _apart(a: Results, b: Results) -> tuple[list[Scenario], list[str]]:
+    """The files of scenarios that make the two runs differ: those that one run's scenario starts from, or is, and the
+    other's does not, and one of both that was edited between the runs. And the names of the edited ones, as that change is
+    nobody's scenario."""
+    mine, theirs = _layers(a), _layers(b)
+    edited = [name for name in mine if name in theirs and _says(mine[name]) != _says(theirs[name])]
+    both = mine.keys() & theirs.keys() - set(edited)
+    return [layer for of in (mine, theirs) for name, layer in of.items() if name not in both], edited
+
+
+def _layers(side: Results) -> dict[str, Scenario]:
+    """The files of the scenario a run ran, by the names messages give them, the farthest first."""
+    ran = scenario_ran(side)
+    return {} if ran is None else {layer.label: layer for layer in ran.layers}
+
+
+def _says(layer: Scenario) -> tuple:
+    """What the file of a scenario says, with the CSVs that it names, whatever folder it is in."""
+    body = {k: v for k, v in read_yaml(layer.file, kind="scenario").items() if k != "description"}
+    return body, [(name, sha256_of(file)) for file, name in layer.files() if file != layer.file]
 
 
 def _copy(side: Results, file: str) -> str | None:

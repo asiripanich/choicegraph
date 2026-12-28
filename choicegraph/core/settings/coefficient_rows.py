@@ -339,16 +339,6 @@ def tables(rows: Rows, pkg: PackageDecl) -> dict[Path, pl.DataFrame]:
     return out
 
 
-def written(rows: Rows, pkg: PackageDecl, by: str) -> dict[str, dict[tuple[str, str], float]]:
-    """The rows that one settings file gives, as a CSV of changed rows has them: {model: {(name, index): value}}."""
-    out: dict[str, dict[tuple[str, str], float]] = {}
-    for part in _each(rows, pkg, {}):
-        if part.named.by == by:
-            mine = out.setdefault(part.named.model, {})
-            mine |= {(part.there(name), index): value for name, index, value in part.rows.iter_rows()}
-    return out
-
-
 def csv_lines(text: str) -> list[str]:
     """The lines of a CSV with their ends, a row of several (a line break in a quoted cell) as one: a run reads it so."""
     lines, out = list(io.StringIO(text)), []
