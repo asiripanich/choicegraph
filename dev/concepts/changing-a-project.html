@@ -486,6 +486,8 @@ coef_age010_trn_multiplier,eatout,<span class="m">0.1</span>
 </div>
 <ul class="simple">
 <li><p>To give a CSV and values for one model, name the CSV with <code class="docutils literal notranslate"><span class="pre">file:</span></code>: <code class="docutils literal notranslate"><span class="pre">workplace_location:</span> <span class="pre">{file:</span> <span class="pre">coefficients/work.csv,</span> <span class="pre">mode_logsum:</span> <span class="pre">0.4}</span></code>.</p></li>
+<li><p>You need not write it by hand: the <a class="reference internal" href="../ui.html#which-file-an-edit-goes-to"><span class="std std-ref">browser app</span></a> puts the numbers you change there, and
+<a class="reference internal" href="../calibration.html#keep-it"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">--accept</span></code></span></a> those it moved.</p></li>
 <li><p>A row for several keys (<code class="docutils literal notranslate"><span class="pre">work|school</span></code>) is one row, and takes those keys out of the rows that had them.</p></li>
 </ul>
 <p><strong>Every step that reads the model's CSV gets the changes</strong>, so tour mode choice and the logsum that work location takes from it stay the

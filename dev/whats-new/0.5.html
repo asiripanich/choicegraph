@@ -396,7 +396,7 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-5">
 <span id="whats-new-in-05"></span><h1>What's new in 0.5<a class="headerlink" href="#what-s-new-in-0-5" title="Link to this heading">¶</a></h1>
-<p><strong>A forecast says how sure it is. The browser app shows where the time of a run goes, one run or many side by side, where on the map a scenario changes something, and how every trip of a person's day was made, for any ActivitySim region.</strong> Version 0.5 is not released yet: what is on this page is on the main branch,
+<p><strong>A forecast says how sure it is. The browser app changes every number of a model, and shows where the time of a run goes, one run or many side by side, where on the map a scenario changes something, and how every trip of a person's day was made, for any ActivitySim region.</strong> Version 0.5 is not released yet: what is on this page is on the main branch,
 and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else is on its way.</p>
 <section id="a-range-on-every-forecast">
 <h2>A range on every forecast<a class="headerlink" href="#a-range-on-every-forecast" title="Link to this heading">¶</a></h2>
@@ -491,6 +491,20 @@ reason beside it.</p>
 <p><img alt="A finished run: every step of the model has its time, and the panel beside it lists where the time went" src="../_images/ui-run-done.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Run</strong>, and press <strong>Start the run</strong>. <a class="reference internal" href="../ui-run.html"><span class="std std-doc">Run and calibrate in the app</span></a> says what each colour means.</p>
 </section>
+<section id="change-every-number-of-a-model">
+<h2>Change every number of a model<a class="headerlink" href="#change-every-number-of-a-model" title="Link to this heading">¶</a></h2>
+<p>Click a number, type a new one, and it is saved. That goes for every model, also for the numbers that a calibration or an estimation found. A starter's
+files stay as they are: your project keeps only the numbers that you changed, one line each in a small file of its own, so the starter's later
+improvements still reach you.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui.html#editing-a-model" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/4ec216a4f3a0baeea0868cf91806d0a0ea92a66e/videos/app-edit.mp4" aria-label="Play the video: Change a model, and take it back, 1:04">
+<img src="../_static/video/app-edit.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Change a model, and take it back</strong> <span>1:04</span></figcaption></figure>
+</div>
+<p><img alt="The table of the car ownership model with three changed numbers, and under it the list of changes: what each number was, what it is, and Undo" src="../_images/ui-edit.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then open a model. <a class="reference internal" href="../ui.html#which-file-an-edit-goes-to"><span class="std std-ref">The browser app</span></a> says which file each edit goes to.</p>
+</section>
 <section id="every-trip-s-mode">
 <span id="every-trips-mode"></span><h2>Every trip's mode<a class="headerlink" href="#every-trip-s-mode" title="Link to this heading">¶</a></h2>
 <p>Open one person on the <strong>Households</strong> tab. <strong>How</strong> has a line for each mode that they use, with its icon at the left and its name on the line, so a walk of three minutes
@@ -580,6 +594,7 @@ as long as it takes and an icon for each mode. <strong>Results</strong> has time
 <li><a class="reference internal" href="#one-place-for-your-results">One place for your results</a></li>
 <li><a class="reference internal" href="#a-change-on-a-map">A change on a map</a></li>
 <li><a class="reference internal" href="#the-model-and-its-times-on-one-page">The model and its times on one page</a></li>
+<li><a class="reference internal" href="#change-every-number-of-a-model">Change every number of a model</a></li>
 <li><a class="reference internal" href="#every-trip-s-mode">Every trip's mode</a></li>
 <li><a class="reference internal" href="#your-region-in-the-app">Your region in the app</a></li>
 </ul>

@@ -626,8 +626,8 @@ the Results tab names it too:</p>
 <h2>Editing a model<a class="headerlink" href="#editing-a-model" title="Link to this heading">¶</a></h2>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-edit.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/app-edit.mp4" aria-label="Video: Change a model, and take it back, 0:55"></video>
-<figcaption><strong>Video, 0:55.</strong> Type a new number, add a term, and undo what you did not mean. Recorded with the development version, December 2026; the voice is computer-generated,
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/4ec216a4f3a0baeea0868cf91806d0a0ea92a66e/videos/app-edit.mp4" aria-label="Video: Change a model, and take it back, 1:04"></video>
+<figcaption><strong>Video, 1:04.</strong> Type a new number, add a term, and undo what you did not mean. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <ul class="simple">
@@ -706,7 +706,7 @@ settings back. A step that <code class="docutils literal notranslate"><span clas
 <section id="which-file-an-edit-goes-to">
 <h2>Which file an edit goes to<a class="headerlink" href="#which-file-an-edit-goes-to" title="Link to this heading">¶</a></h2>
 <div class="cg-figure">
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 292" role="img" aria-label="Where an edit goes in a project that extends a starter. A number goes to the project's own copy of the model's CSV. A term or a Match by source goes to its own copy of the model's YAML file. A setting, or a step moved or taken out, is a line in project.yaml. The starter's files are never changed.">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 292" role="img" aria-label="Where an edit goes in a project that extends a starter. A number goes to a small CSV of the project that has only the numbers you changed. A term or a Match by source goes to the project's own copy of the model's YAML file. A setting, or a step moved or taken out, is a line in project.yaml. The starter's files are never changed.">
   <defs><marker id="cg-uwhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 
   <text class="cg-sub" x="10" y="16">What you change</text>
@@ -723,8 +723,8 @@ settings back. A step that <code class="docutils literal notranslate"><span clas
   <text class="cg-name" x="24" y="261">A move, or a take out</text>
 
   <rect class="cg-on" x="290" y="26" width="290" height="52" rx="10"/>
-  <text class="cg-code cg-strong" x="304" y="48">models/auto_ownership.csv</text>
-  <text class="cg-sub" x="304" y="66">your own copy</text>
+  <text class="cg-code cg-strong" x="304" y="48">coefficients/auto_ownership.csv</text>
+  <text class="cg-sub" x="304" y="66">only the numbers you changed, nothing is copied</text>
   <rect class="cg-on" x="290" y="94" width="290" height="52" rx="10"/>
   <text class="cg-code cg-strong" x="304" y="116">models/auto_ownership.yaml</text>
   <text class="cg-sub" x="304" y="134">your own copy</text>
@@ -740,9 +740,7 @@ settings back. A step that <code class="docutils literal notranslate"><span clas
   <path class="cg-arrow" d="M230,120 L288,120" marker-end="url(#cg-uwhead)"/>
   <path class="cg-arrow" d="M230,188 L288,188" marker-end="url(#cg-uwhead)"/>
   <path class="cg-arrow" d="M230,256 L288,256" marker-end="url(#cg-uwhead)"/>
-  <path class="cg-arrow" stroke-dasharray="5 4" d="M640,52 L582,52" marker-end="url(#cg-uwhead)"/>
   <path class="cg-arrow" stroke-dasharray="5 4" d="M640,120 L582,120" marker-end="url(#cg-uwhead)"/>
-  <text class="cg-sub" x="611" y="44" text-anchor="middle">copied</text>
   <text class="cg-sub" x="611" y="112" text-anchor="middle">copied</text>
 </svg>
 </div>
@@ -758,25 +756,29 @@ settings back. A step that <code class="docutils literal notranslate"><span clas
 <tbody>
 <tr class="row-even"><td><p>a number</p></td>
 <td><p>its row of the CSV</p></td>
+<td><p>a row of its own in <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code>, which <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in project.yaml names</p></td>
+</tr>
+<tr class="row-odd"><td><p>a blank cell</p></td>
+<td><p>its row of the CSV</p></td>
 <td><p>a copy of the CSV in your package folder</p></td>
 </tr>
-<tr class="row-odd"><td><p>a term, or <strong>Match by</strong></p></td>
+<tr class="row-even"><td><p>a term, or <strong>Match by</strong></p></td>
 <td><p>the lines of the spec</p></td>
 <td><p>a copy of the spec in your package folder</p></td>
 </tr>
-<tr class="row-even"><td><p>a setting</p></td>
+<tr class="row-odd"><td><p>a setting</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">with:</span></code> in <code class="docutils literal notranslate"><span class="pre">models/&lt;step&gt;.yaml</span></code>, or in the step's entry in <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code></p></td>
 <td><p>the smallest change under <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml</p></td>
 </tr>
-<tr class="row-odd"><td><p>how shadow prices are found</p></td>
+<tr class="row-even"><td><p>how shadow prices are found</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml</p></td>
 </tr>
-<tr class="row-even"><td><p>the place of a step</p></td>
+<tr class="row-odd"><td><p>the place of a step</p></td>
 <td><p>the list in <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code>, inside its stage</p></td>
 <td><p>one line of <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml: <code class="docutils literal notranslate"><span class="pre">after:</span></code>, <code class="docutils literal notranslate"><span class="pre">first_in:</span></code>, or <code class="docutils literal notranslate"><span class="pre">null</span></code> to take it out</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ui-run.html#the-limits-of-a-loop"><span class="std std-ref">the limits of a loop</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ui-run.html#the-limits-of-a-loop"><span class="std std-ref">the limits of a loop</span></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">run:</span></code> in project.yaml</p></td>
 <td><p>a copy of <code class="docutils literal notranslate"><span class="pre">run:</span></code> in your project.yaml</p></td>
 </tr>
@@ -784,16 +786,18 @@ settings back. A step that <code class="docutils literal notranslate"><span clas
 </table>
 </div>
 <ul class="simple">
-<li><p><strong>A copy</strong> is made by the first edit. The foot of the table then says <strong>this project's own copy</strong>, and the starter's later changes to that file
-do not reach the project. The copy goes away when a revert leaves it the same as the starter's.
+<li><p><strong>The CSV in <code class="docutils literal notranslate"><span class="pre">coefficients/</span></code></strong> has only the numbers you changed, in rows such as <code class="docutils literal notranslate"><span class="pre">coef_drivers_2,1,5.2</span></code>. The starter's later changes to all others still
+reach your project.</p></li>
+<li><p><strong>A number that project.yaml gives already</strong>, as after <a class="reference internal" href="calibration.html#keep-it"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--accept</span></code></span></a>, changes where it stands. The
+foot of the table names each file.</p></li>
+<li><p><strong>A copy</strong> is made by the first edit, and the starter's later changes to that file do not reach it. It goes away when a revert leaves it the same as
+the starter's.
 <a class="reference internal" href="cli.html#copy"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">copy</span> <span class="pre">STEP</span></code></span></a> copies both files of a step from the command line.</p></li>
 <li><p><strong>A line under <code class="docutils literal notranslate"><span class="pre">steps:</span></code></strong> copies nothing, so the starter's later changes still arrive
 (<a class="reference internal" href="concepts/changing-a-project.html#changing-one-step"><span class="std std-ref">changing one step</span></a>). A step moved back to the starter's place loses its line. A move that would need
 the line of another step is refused, and says which step to move instead.</p></li>
 <li><p><strong>When <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml already moves steps</strong> of a package of your own, the app writes further moves there too.</p></li>
 </ul>
-<p>After <a class="reference internal" href="calibration.html#keep-it"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--accept</span></code></span></a>, a model shows its calibrated numbers, but the app does not change the numbers of such a
-model yet, nor of one that <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in project.yaml gives values itself. A line over the table says which file to edit.</p>
 <p>A run that is made again under its name shows what its households do now a few seconds after it has finished.</p>
 </section>
 <section id="the-files-stay-the-truth">
