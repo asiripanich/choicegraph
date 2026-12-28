@@ -35,13 +35,16 @@ export function Since({ names, views, see }) {
     ${" "}<button class="link" onClick=${see}>See which</button></p>`;
 }
 
-function Stale({ v, open }) {
+// again: runs only these steps again, null for a run that kept no places to carry on from
+function Stale({ v, open, again }) {
   if (v.error) return html`<p class="error">${v.error}</p>`;
   if (!outOfDate(v)) return html`<div class="fit good">Nothing changed since: the files and settings of every step are as they were.</div>`;
   const n = v.stale.length;
   return html`${n ? html`<p>Edits since this run make ${plural(n, "step")} out of date. A rerun computes ${n === 1 ? "it" : "them"} again.</p>` : null}
     <ul class="links">${v.stale.map((s) => html`<li><button onClick=${() => open(s.step)}>${labelOf(s.step)}</button><span class=${s.own ? "" : "mut"}> ${s.reason}</span></li>`)}
-      ${v.gone.map((g) => html`<li class="mut">${g}: no longer in the project</li>`)}</ul>`;
+      ${v.gone.map((g) => html`<li class="mut">${g}: no longer in the project</li>`)}</ul>
+    ${n ? again ? html`<div class="run-tools"><button class="btn strong" onClick=${again}>Run only what changed</button></div>` :
+      html`<p class="mut sm">This run kept no places to carry on from, so a rerun starts at the beginning. The Run form can have the next run keep them.</p>` : null}`;
 }
 
 const when = (m) => m.started ? m.started.replace("T", " ").slice(0, 16) : "";
@@ -71,23 +74,24 @@ function apart(step, base, k) {
 const labelled = (s) => html`<span class="mono">${soft(s.name)}</span>${passOf(s) ? html` <span class="mut">${passOf(s)}</span>` : null}`;
 
 // names: the runs that are ticked, the base first, and studies: those of them that are studies; slot(name): the colour of a run; size(name): its
-// MB on disk; open(id): a step on the Models screen; toRun(): the Run screen; seeTimes(run): its times there, on the graph
-export function HowItRan({ names, studies, views, slot, size, open, toRun, seeTimes }) {
+// MB on disk; open(id): a step on the Models screen; toRun(): the Run screen; seeTimes(run): its times there, on the graph;
+// carryOn(run): what runs only its stale steps again, or null
+export function HowItRan({ names, studies, views, slot, size, open, toRun, seeTimes, carryOn }) {
   const runs = names.filter((n) => !studies.includes(n));
   if (runs.some((n) => !views[n])) return html`<p class="mut">Reading ${runs.length === 1 ? "the run" : "the runs"}…</p>`;
   const read = runs.filter((n) => !views[n].failed);
   return html`${runs.filter((n) => views[n].failed).map((n) => html`<p class="error" key=${n}>${n}: ${views[n].failed}</p>`)}
     ${studies.map((n) => html`<p class="mut" key=${n}><span class="mono">${n}</span> is a study of many runs.${n === (names[0] || "").split("/")[0] ? " Below is its own run of the project as it is." : " They are not listed here."}</p>`)}
-    ${read.length === 1 ? html`<${One} name=${read[0]} seeTimes=${seeTimes} v=${views[read[0]]} open=${open} toRun=${toRun} />` : read.length ? html`<${Several} names=${read} views=${views} slot=${slot} size=${size} open=${open} seeTimes=${seeTimes} />` : null}`;
+    ${read.length === 1 ? html`<${One} name=${read[0]} seeTimes=${seeTimes} v=${views[read[0]]} open=${open} toRun=${toRun} carryOn=${carryOn} />` : read.length ? html`<${Several} names=${read} views=${views} slot=${slot} size=${size} open=${open} seeTimes=${seeTimes} carryOn=${carryOn} />` : null}`;
 }
 
 const Times = ({ run, see }) => html`<button class="link right" onClick=${() => see(run)}>See the times on the graph</button>`;
 
-function One({ name, v, open, toRun, seeTimes }) {
+function One({ name, v, open, toRun, seeTimes, carryOn }) {
   const m = v.meta, finished = m.status === "finished" || m.outcome === "finished", going = m.status === "running";
   return html`
-    ${finished ? html`<section class="ccard"><h2>Since this run</h2><${Stale} v=${v} open=${open} />
-      <p class="mut sm">From <span class="mono">choicegraph status</span>: the specs, coefficients, code, constants and settings each step ran with. The inputs and skims are not checked.</p></section>`
+    ${finished ? html`<section class="ccard"><h2>Since this run</h2><${Stale} v=${v} open=${open} again=${carryOn(name)} />
+      <p class="mut sm rfrom">From <span class="mono">choicegraph status</span>: the specs, coefficients, code, constants and settings each step ran with. The inputs and skims are not checked.</p></section>`
       : going ? html`<p class="mut">This run is still going: what its people chose is here once it has finished. <button class="link" onClick=${toRun}>Follow it on the Run screen</button></p>`
       : html`<p class="mut">This run did not finish, so there are no choices to show. Below is how far it got.</p>`}
     <section class="ccard"><div class="rhead"><h2>Time per step</h2>${v.steps.length ? html`<${Times} run=${name} see=${seeTimes} />` : null}</div>
@@ -98,7 +102,7 @@ function One({ name, v, open, toRun, seeTimes }) {
         : html`<p class="mut">${going ? "No step has begun yet." : "No step ran."}</p>`}</section>`;
 }
 
-function Several({ names, views, slot, size, open, seeTimes }) {
+function Several({ names, views, slot, size, open, seeTimes, carryOn }) {
   const [measure, setMeasure] = useState("seconds");
   const steps = new Map();  // of every run, in the order of the first that has it
   for (const n of names) for (const s of views[n].steps) {
@@ -120,7 +124,7 @@ function Several({ names, views, slot, size, open, seeTimes }) {
       ${row("On disk", (v, n) => size(n) != null && `${size(n)} MB`)}
       ${row("Flow", (v) => flowOf(v.meta))}
       ${row("Random seed", (v) => v.meta.seed != null && String(v.meta.seed))}
-      ${row("Out of date", (v) => v.error || outOfDate(v) ? html`<details><summary>${v.error ? "not checked" : plural(outOfDate(v), "step")}</summary><${Stale} v=${v} open=${open} /></details>` : "nothing")}
+      ${row("Out of date", (v, n) => v.error || outOfDate(v) ? html`<details><summary>${v.error ? "not checked" : plural(outOfDate(v), "step")}</summary><${Stale} v=${v} open=${open} again=${carryOn(n)} /></details>` : "nothing")}
     </tbody></table></div></section>
     <section class="ccard"><div class="rhead"><h2>Every step</h2>
       <div class="cviews" role="group" aria-label="What the table shows">${Object.entries(MEASURES).map(([k, { name }]) => html`<button aria-pressed=${k === measure} onClick=${() => setMeasure(k)}>${name}</button>`)}</div></div>

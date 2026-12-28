@@ -193,7 +193,9 @@ def test_a_run_in_blocks_goes_until_its_combine_phase_has_ended(tmp_path):
                 seen.add(row["status"])
             began.add(row.get("started"))
             if row["status"] in ("checkpoint", "finished"):  # nothing is left to write but how it ended
-                whole.append((folder / "graph.html").exists() and not (folder / "blocks").exists())
+                whole.append(
+                    (folder / "outputs" / "travel" / "summaries").is_dir() and not (folder / "blocks").exists()
+                )
             time.sleep(0.01)
     finally:
         proc.kill()
