@@ -6,27 +6,36 @@ runs/<scenario>-parts: `only_X` has one part alone, `without_X` all the others. 
 is taken as it is where it is there.
 
     split = Split.of(project, "pricing")
-    split.runs                        the names of its runs, which `make` makes, those that are missing
-    split.look(board, folder, ...)    a column for all parts together, and one for the share of each, as a View of the Results screen
+    split.standing()                  what is there of its runs already
+    with split.made() as (board, base):    its runs, those that are missing made first
+        compared(board, base, split)       a column for all parts together, and one for the share of each
 
 A change of what the parts are called makes no run again: a run is known by what it changes.
 """
 
 from __future__ import annotations
 
+import contextlib
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
+from pathlib import Path
+from typing import Any
 
-import polars as pl
-
+from ..errors import SpecError
 from . import compare_table
+from .batch import Asked, Batch, standing
 from .compare_many import Compared, named, not_reached, region
 from .dashboard import shares
 from .dashboard.board import Board, View
 from .dashboard.rows import BASE_SIDE
 from .dashboard.shares import Those, Weights
+from .launch import NotRun
+from .panels import kept
+from .reporting.words import and_
+from .saved import batches, runs
+from .settings import segments
 from .settings.parts import TOGETHER, WHOLE, Parts
 from .settings.project_decl import ProjectDecl
 
@@ -46,13 +55,15 @@ class Split:
     """The parts of a scenario, and the runs that tell them apart."""
 
     parts: Parts
+    root: Path
+    flow: str | None = None
 
     @classmethod
-    def of(cls, project: str, scenario: str, flow: str | None = None) -> Split:
+    def of(cls, project: str | Path, scenario: str, flow: str | None = None) -> Split:
         """`parts.wrong` says why it can't be told apart, where it can't."""
         decl = ProjectDecl.load(project, flow=flow, scenario=scenario)
         assert decl.scenario is not None
-        return cls(Parts.of(decl.scenario, ProjectDecl.load(project, flow=flow)))
+        return cls(Parts.of(decl.scenario, ProjectDecl.load(project, flow=flow)), decl.root, flow)
 
     @property
     def name(self) -> str:
@@ -79,9 +90,48 @@ class Split:
                 out[f"{WITHOUT}_{slugs[next(i for i in every if i not in those)]}"] = those
         return out
 
-    def files(self, run: str) -> dict[str, str]:
-        """The scenario file of a run, and the CSVs beside it."""
-        return self.parts.files(run, shares.named(self.names, self.runs[run]))
+    @cached_property
+    def asked(self) -> list[Asked]:
+        """The runs, as a batch makes them."""
+        return [Asked(run, self.parts.files(run, shares.named(self.names, those))) for run, those in self.runs.items()]
+
+    def standing(self, base: str | Path | None = None) -> tuple[dict[str, Path | None], str]:
+        """What is there of the runs, and what stands in the way (`batch.standing`)."""
+        return standing(self.root, self.asked, kind=KIND, name=self.name, base=base, flow=self.flow)
+
+    @contextlib.contextmanager
+    def made(self, base: str | Path | None = None, **machine: Any) -> Iterator[tuple[Board, str]]:
+        """The runs, on a board that knows them by their names, and what the base is called there. machine: as `Batch.open` takes it."""
+        if self.parts.wrong:
+            raise SpecError(self.parts.wrong)
+        with Batch.open(self.root, kind=KIND, name=self.name, base=base, flow=self.flow, **machine) as b:
+            b.say(scenario=self.parts.scenario.ref)
+            folders = b.make(self.asked)
+            if failed := [name for name, f in folders.items() if f is None]:
+                why = [f"{name}: {b.why(name)}" for name in failed]
+                raise NotRun(f"{and_(failed)} failed, so the parts can't be told apart:", why)
+            yield self.board(b.base, {name: f for name, f in folders.items() if f is not None}, b.start)
+
+    def board(self, base: Path, there: Mapping[str, Path], start: Path | None = None) -> tuple[Board, str]:
+        """`made`, of runs that are all there. start: what the changes are measured from (`Batch.start`)."""
+        folder, called = runs.run_folder(self.root, self.name), runs.called(base)
+        if start is None:
+            start = batches.folders(folder)[batches.START] if batches.is_batch(folder) else base
+        return Board(self.root, {**there, called: start}), called
+
+    def called(self, base: str, segment: str | None = None) -> str:
+        """The command that prints the shares."""
+        flags = [f"--base {base}"] + ([f"--segment {segment}"] if segment else [])
+        return " ".join(["choicegraph compare", self.parts.scenario.given, "--parts", *flags])
+
+
+def out_of_reach(there: Mapping[str, Path], filters: Mapping[str, str]) -> str:
+    """Why the filters can't be asked of the runs; empty where they can. Once a run of a batch was read, it keeps its numbers for everyone
+    and for each segment that was saved then."""
+    thin = [folder for folder in there.values() if kept.left(folder)] if filters else []
+    if all(any(segments.same(f, filters) for f in kept.filters_of(folder).values()) for folder in thin):
+        return ""
+    return "the runs keep their numbers for everyone and for each segment that was saved before they were made, and this filter is none of these"
 
 
 def columns(names: Sequence[str], detail: bool = False) -> dict[str, Weights]:
@@ -105,23 +155,23 @@ def sums(names: Sequence[str], runs: Mapping[Those, str], detail: bool = False) 
     return {name: {runs[those]: x for those, x in of.items()} for name, of in columns(names, detail).items()}
 
 
-def look(
-    board: Board, base: str, names: Sequence[str], runs: Mapping[Those, str], filters: Mapping[str, str] | None = None
-) -> View:
-    """What did what, as the Results screen has it: `columns` in place of runs. runs: what the board calls the run that has these parts."""
-    return board.look(base, list(runs.values()), filters, sums=sums(names, runs, detail=True))
+def look(board: Board, base: str, split: Split, filters: Mapping[str, str] | None = None) -> View:
+    """What did what, as the Results screen has it: `columns` in place of runs, and how many in place of shares."""
+    of = sums(split.names, {those: run for run, those in split.runs.items()}, detail=True)
+    view = board.look(base, list(split.runs), filters, sums=of, counts=True)
+    segment = view.said["segment"]
+    view.said["command"] = split.called(base, segment) if segment or not filters else None
+    return view
 
 
-def compared(
-    board: Board, base: str, names: Sequence[str], runs: Mapping[Those, str], segment: str | None = None
-) -> Compared:
+def compared(board: Board, base: str, split: Split, segment: str | None = None) -> Compared:
     """The columns that `choicegraph compare --parts` prints (core.compare_table), also of what no segment reaches: the roads, the transit
     lines and the trips in the matrices, which have no range."""
-    asked, of = named(board, segment), sums(names, runs)
-    view = board.look(base, list(runs.values()), asked.filters if asked else {}, sums=of)
+    asked, of = named(board, segment), sums(split.names, {those: run for run, those in split.runs.items()})
+    view = board.look(base, list(split.runs), asked.filters if asked else {}, sums=of)
     rows = {}
     if asked is None:
-        each = compare_table.region({run: region(board, base, run) for run in runs.values()})
+        each = compare_table.region({run: region(board, base, run) for run in split.runs})
         rows = {name: _added(row, of) for name, row in each.items()}
     return Compared(view, asked, {}, not_reached(view, asked), region=rows)
 
@@ -139,36 +189,6 @@ def _added(row: Mapping, of: Mapping[str, Mapping[str, float]]) -> dict:
         "values": {BASE_SIDE: was, **values},
         "changes": {name: {"change": x, **none} for name, x in changes.items()},
     }
-
-
-def table(view: View) -> pl.DataFrame:
-    """Every number of `look`, a line for each row of a summary and each part, to work on in other programs."""
-    out = []
-    for panel in [*view.said["heads"], *view.said["panels"]]:
-        for kind in ("groups", "alternatives"):
-            for row in panel[kind]:
-                for column, c in row["changes"].items():
-                    how, _, part = (
-                        column.partition(":") if column.startswith((f"{ALONE}:", f"{LAST}:")) else ("share", "", column)
-                    )
-                    if column != ONE_BY_ONE:
-                        about = {
-                            "summary": panel["name"],
-                            "row": row["label"],
-                            "nest": kind == "groups",
-                            "part": part,
-                            "how": how,
-                        }
-                        out.append(
-                            {
-                                **about,
-                                "base": row["values"][BASE_SIDE],
-                                "change": c["change"],
-                                "low": c["low"],
-                                "high": c["high"],
-                            }
-                        )
-    return pl.DataFrame(out, infer_schema_length=None)
 
 
 def _slugs(names: Sequence[str]) -> list[str]:

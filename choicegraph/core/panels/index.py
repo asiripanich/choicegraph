@@ -615,7 +615,7 @@ class Index:
                 continue
             every = counting.Asked(np.ones(self._made.heights[table], np.uint8), 1)
             out[table] = counting.counted([every], masks.get(table), None, self._lots(table))[0].rows
-            out[table] = lots.beyond(out[table][:, None], self.homes)[:, 0]
+            out[table] = lots.beyond(out[table][:, None], self.homes)[:, 0].round(6)  # as a thin run keeps it
         return out
 
     @cached_property

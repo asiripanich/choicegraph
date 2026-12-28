@@ -17,6 +17,7 @@ import math
 import re
 import threading
 from collections.abc import Collection, Mapping, Sequence
+from functools import cached_property
 from typing import TYPE_CHECKING
 
 import yaml
@@ -31,6 +32,7 @@ from .words import Words, plain_name
 if TYPE_CHECKING:
     from ..core.dashboard.board import Board
     from ..core.packages.decl import Declarations
+    from .did_what import DidWhat
     from .workspace import Workspace
 
 SUPERSEDED = {"superseded": True}
@@ -78,14 +80,14 @@ class Dashboard:
             if asked < self._newest[page]:
                 return SUPERSEDED
             try:
-                return {**self._said(self.board.view(base, runs, filters, anyway=anyway)), "wrong": {}}
+                return {**self.said(self.board.view(base, runs, filters, anyway=anyway)), "wrong": {}}
             except (SpecError, DataError):
                 each = {table: self.rows(base, table, {table: text}) for table, text in filters.items()}
                 wrong = {table: answer["error"] for table, answer in each.items() if "error" in answer}
                 if not wrong:
                     raise
             others = {table: text for table, text in filters.items() if table not in wrong}
-            return {**self._said(self.board.view(base, [], others)), "wrong": wrong}
+            return {**self.said(self.board.view(base, [], others)), "wrong": wrong}
 
     def spread(
         self,
@@ -161,6 +163,17 @@ class Dashboard:
         if out.get("names"):
             out["names"] = [area_said(words, *area, out["by"]) for area in zip(out["ids"], out["names"], strict=True)]
         return out
+
+    def parts(self, base: str, run: str, filters: Mapping[str, str]) -> dict:
+        """How much of what a scenario changes each part of it did (did_what.py)."""
+        with self._asked:
+            return self._did_what.ask(base, run, filters)
+
+    @cached_property
+    def _did_what(self) -> DidWhat:
+        from .did_what import DidWhat
+
+        return DidWhat(self)
 
     def reading(self) -> dict:
         """The run that is being read, as runs/ has it, for a page that waits (None when none is), and the how-manieth it is
@@ -316,7 +329,7 @@ class Dashboard:
                 made.setdefault(table, set()).add(column)
         return state.loaded.declarations, made
 
-    def _said(self, view: dict) -> dict:
+    def said(self, view: dict) -> dict:
         """The view with plain words: `said` of a panel (what its model chooses) and of each of its rows, and the unit of what
         its bins are of."""
         words = self._words()
@@ -501,6 +514,8 @@ def ask(dashboard: Dashboard, route: str, query: Mapping[str, str]) -> dict | No
             query.get("page", ""),
             _count(query.get("asked") or "0"),
         )
+    if route == "parts":
+        return dashboard.parts(query.get("base", ""), run, _filters(query.get("filters", "")))
     if route == "runs":
         return {"runs": dashboard.board.runs()}
     if route == "reading":

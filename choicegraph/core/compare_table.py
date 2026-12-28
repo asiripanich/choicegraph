@@ -413,8 +413,8 @@ def _head(found: Compared) -> list[str]:
     if said["refused"]:
         out.append("(--anyway shows runs of other people; much of the change is then the sample or the random draws)")
     out += [f"note: {name}: {note}" for name, notes in found.view.notes.items() for note in notes]
-    rest = [said_line(line) if line.startswith("note: ") else line for text in out for line in _wrapped(text)]
-    return [*(mark("strong", line) for line in _wrapped(first)), *rest]
+    rest = [said_line(line) if line.startswith("note: ") else line for text in out for line in wrapped(text)]
+    return [*(mark("strong", line) for line in wrapped(first)), *rest]
 
 
 def _foot(
@@ -471,7 +471,7 @@ def _foot(
         out.append(f"a segment does not reach these, so they are not here: {', '.join(whole)}")
     if found.folders:
         out.append(f"every table is in {_places(found)}")
-    return [mark("quiet", line) for text in out for line in _wrapped(text)]
+    return [mark("quiet", line) for text in out for line in wrapped(text)]
 
 
 def _studies(columns: Sequence[Mapping]) -> dict[str, list[str]]:
@@ -492,7 +492,8 @@ def _places(found: Compared) -> str:
     return f"{shown(top[0].parent / 'RUN' / folders[0].relative_to(top[0]))}, for each RUN of these"
 
 
-def _wrapped(text: str) -> list[str]:
+def wrapped(text: str) -> list[str]:
+    """A line of text as lines of the width that is printed."""
     start = " " * (len(text) - len(text.lstrip()))
     return textwrap.wrap(text, WIDTH, subsequent_indent=start + "  ", break_long_words=False, break_on_hyphens=False)
 

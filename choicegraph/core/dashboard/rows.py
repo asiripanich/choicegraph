@@ -283,11 +283,18 @@ class _Grid:
         """What each lot of households adds to each row of each table (core.panels.lots), None where a table does not say."""
         out: list[np.ndarray | None] = []
         for table in tables:
-            if table is None or table.lots is None:
+            own = (
+                None
+                if table is None
+                else table.lots
+                if table.count_lots is None or self.value != "count"
+                else table.count_lots
+            )
+            if own is None:
                 out.append(None)
                 continue
-            its = np.zeros((len(table.lots), len(self._at)))
-            its[:, [self._at[row] for row in self._read[id(table)][0]]] = table.lots
+            its = np.zeros((len(own), len(self._at)))
+            its[:, [self._at[row] for row in self._read[id(table)][0]]] = own
             out.append(its)
         return out
 
