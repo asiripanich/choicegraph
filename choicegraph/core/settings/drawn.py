@@ -385,6 +385,7 @@ def _set_by(entry: Varied, decl: ProjectDecl, key: tuple[str, ...], what: str, n
     """The error for a plain value where the scenario, or one that it starts from, sets the number itself, under `key` of
     its file; named: what gives it, of a coefficient."""
     assert decl.scenario is not None
+    name, at = decl.scenario.name, decl.scenario.label
     for layer in decl.scenario.layers:  # the last one that has it
         line = key_lines(layer.file.read_text(encoding="utf-8")).get(key)
         if layer.label == named.by if named is not None else line is not None:
