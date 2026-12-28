@@ -195,6 +195,15 @@ def test_what_a_run_cannot_answer_is_told_in_the_row(city):
         file.write_text(TESTS)
 
 
+def test_a_project_without_a_model_that_a_starters_test_looks_at_is_right(city, tmp_path):
+    (tmp_path / FILE).write_text("cars: {skims: [car_time], reacts: {tours: {summary: gone}}}\n")
+    decl = ProjectDecl.load(city)
+    starter = replace(decl.chain[0], folder=tmp_path)
+    assert reactions.lint([decl.chain[0], starter], decl.declarations()) == []
+    (wrong,) = reactions.lint([starter, decl.chain[0]], decl.declarations())
+    assert "cars: reacts: tours: no summary or decision 'gone'" in wrong
+
+
 def test_the_starters_tests_are_right():
     for name in ("mtc", "sandag"):
         decl = ProjectDecl.load(Path(react.__file__).parents[1] / "extensions" / "activitysim" / "projects" / name)

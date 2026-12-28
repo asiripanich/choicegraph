@@ -180,9 +180,10 @@ def _result(where: str, name: str, body: Mapping[str, Any]) -> Result:
 
 # --------------------------------------------------------------------------- lint
 def lint(chain: list[Layer], decl: Declarations) -> list[str]:
-    """Everything that is wrong with the tests, each with its file and line. What the file's schema tells is left out."""
+    """Everything that is wrong with the tests, each with its file and line. What the file's schema tells is left out. A project
+    may lack the models that a test of the starter looks at: that is no mistake of the project."""
     try:
-        tests = merged(chain)
+        tests, own = merged(chain), merged(chain[:1])[0]
     except SpecError:
         return []
     out = []
@@ -192,7 +193,8 @@ def lint(chain: list[Layer], decl: Declarations) -> list[str]:
         except SpecError as exc:
             out.append(str(exc))
             continue
-        out += problems(test, decl)
+        if name in own:
+            out += problems(test, decl)
     return out
 
 
