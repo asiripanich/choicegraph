@@ -1,4 +1,4 @@
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 190" role="img" aria-label="Which value of a setting holds, with the number of households as the example. The starter says all. Your project, in project.yaml, says 5000. This machine, in local.yaml, says 1000, and that one holds, because one run says nothing: the last that says something holds. On every other computer the run takes 5,000.">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 190" role="img" aria-label="Which value of a setting holds, with the number of households as the example. The starter says all. Your project, in project.yaml, says 5000. This machine, in local.yaml, says 1000, and that one holds, because the Run tab says nothing for one run: the last that says something holds. On every other computer the run takes 5,000.">
   <defs><marker id="cg-wvhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 
   <rect class="cg-box" x="10" y="10" width="180" height="72" rx="10"/>
@@ -12,7 +12,7 @@
   <text class="cg-code" x="540" y="60" text-anchor="middle">local.yaml</text>
   <rect class="cg-box" x="670" y="10" width="180" height="72" rx="10"/>
   <text class="cg-name" x="760" y="38" text-anchor="middle">One run</text>
-  <text class="cg-code" x="760" y="60" text-anchor="middle">run --sample</text>
+  <text class="cg-sub" x="760" y="60" text-anchor="middle">on the Run tab</text>
 
   <path class="cg-arrow" d="M190,46 L228,46" marker-end="url(#cg-wvhead)"/>
   <path class="cg-arrow" d="M410,46 L448,46" marker-end="url(#cg-wvhead)"/>

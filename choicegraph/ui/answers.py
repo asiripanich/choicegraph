@@ -13,7 +13,7 @@
                              scenarios/numbers?model=   the coefficients that a row can be of (scenario_sheet.py)
     GET signature       changes when a file of the project changes; the page asks every two seconds
     GET changes         what the project changes in its models and steps, one change at a time (history.py)
-    GET runs            the saved runs, the scenarios, and the run the app started (runner.py)
+    GET runs            the saved runs, what the Run form can tick, and what the app was asked to run (runner.py)
     GET progress?name=  how a saved run went, or goes: its steps with their times, the passes of its loops, its log (runner.py)
     GET run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py), and
                              the report of a calibration (calibration.py)
@@ -35,9 +35,10 @@
     POST calibration    one edit of a calibration's files: {op, name, ...} (calibration_edit.py)
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
                              open: {step, file}: answers that step again too
-    POST run            start `choicegraph run` ({name, flow, scenario, memory, workers}; replace: the name of a
-                             saved run it may replace), or `choicegraph calibrate` ({calibration, name, sample, passes}; resume: carry on);
-                             POST stop stops it ({name}: that run)
+    POST run            start what the Run form asks for (commands.py): `choicegraph run` and `choicegraph study`, one after the
+                             other, or `choicegraph calibrate`; replace: the saved runs that they may replace. dry: only say the
+                             commands, how many runs they make and which saved runs make way
+    POST stop           stop all that the app was asked to run; {name}: that run alone, and the others go on
 
 An answer is a status, as HTTP has them, and a text in JSON. 409 is a no: a run that cannot be read or an edit that cannot be made,
 with nothing written and the reason for the page to show.
@@ -141,7 +142,7 @@ class Answers:
             case "undo":
                 return ws.undo(body)
             case "run":
-                return ws.runner.start(body)
+                return ws.runner.plan(body) if body.get("dry") else ws.runner.start(body)
             case "stop":
                 return ws.runner.stop(str(body.get("name") or "") or None)
         first, _, rest = route.partition("/")

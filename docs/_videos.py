@@ -391,6 +391,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "run-in-one-go",
+        "Run the project and its scenarios in one go",
+        "1:05",
+        "ui-run",
+        "Tick the project, two scenarios and a study. They run one after the other, and one click puts them side by side.",
+        commit="0e693c02af3e911a481c8a0ae1c09f1da7fa02af",
+        section="#start-a-run",
+        group="videos-app",
+    ),
+    Video(
         "set-up-a-calibration",
         "Set up a calibration in the browser",
         "1:09",

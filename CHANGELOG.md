@@ -47,6 +47,16 @@ can change between releases, and no compatibility shims are kept.
   there yet with the command that brings it, and sets the skims (files, stores over one another, `times:`), the files of the maps, a `data:` function and the commands of `fetch:`
   ([Data](docs/ui-project.md#data)).
 - **A file over another project's inputs may name the column of a link under `links:` alone.** `lint` and the run asked to take the `rename:` of the project below for that link out first.
+- **The Run tab of the browser app starts several things in one go.** Tick the project as it is, its scenarios and its studies. They go one after the other, the project as it is first,
+  and scenarios several at once where they fit. The panel lists them, each with its time and a Stop of its own, and **Compare them** opens Results on them when all are over
+  ([Start a run](docs/ui-run.md#start-a-run)).
+  - The form has the households, the seed, runs with other seeds, the runs and blocks at once, the cores and the places to carry on from. An empty box shows what the project says.
+  - Before anything starts it says how many runs that makes, which saved ones they replace, and the commands that do the same. A study says how many of its runs are there already,
+    and what changed when they are of an older project.
+- **`--checkpoint all` works with several scenarios or seeds at once.** Each run was also given a share of the memory, which it refuses beside `--checkpoint`, so all of them stopped.
+- In the browser app, a project with no saved run had no button to start one on a phone, and a **Start the run** that waits for something could not be read.
+- On Windows, the browser app no longer shows an empty line after each line that a run prints.
+- When a download of the app in a browser tab fails, the bar at its top says so. It said `app is undefined`.
 - **Every number of a model can be changed in the browser app, also after a calibration.** A model with numbers that `coefficients:` in project.yaml changes, as
   `choicegraph calibrate --accept` leaves it, could only be read there. A number now changes where it stands: as a value in project.yaml, in the CSV of changed rows that it
   names, or in the project's own CSV.

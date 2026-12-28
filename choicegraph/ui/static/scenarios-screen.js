@@ -75,6 +75,7 @@ export function ScenariosScreen({ changes, post, undo, reads, open, run, report,
   const isFolded = (id, its) => its.length > MANY && !unfolded.includes(id);
   const fold = (id) => setUnfolded(unfolded.includes(id) ? unfolded.filter((p) => p !== id) : [...unfolded, id]);
   const columns = sheet ? sheet.columns : [];
+  const bare = columns.length > 0 && !rows.length;  // a first scenario, which changes nothing yet
   const grid = { gridTemplateColumns: `var(--what) var(--base) repeat(${columns.length}, minmax(var(--cell), var(--most)))` };
   return html`<div class="cols"><main class="page">
     ${notices}
@@ -93,8 +94,8 @@ export function ScenariosScreen({ changes, post, undo, reads, open, run, report,
             ${columns.map((c) => html`<${Cell} key=${c.id} r=${r} c=${c} changes=${changes} put=${put} undo=${undo} />`)}</div>`}<//>`)}
         </div>` : html`<div class="scn-none"><p><b>There is no scenario yet.</b> A scenario is a small file of what differs from the project: a price, a skim that is read 20% faster, a table of another year. The project itself stays as it is.</p></div>`}
       <div class="scn-more">${form === "new" || form && form.like ? html`<${NewScenario} key=${form.like ? form.like.id : ""} columns=${columns} like=${form.like} send=${send} done=${made} close=${() => setForm(null)} />` :
-        html`<button class=${`btn${form ? "" : " strong"}`} onClick=${() => setForm("new")}>New scenario</button>
-          ${columns.length ? html`<button class="btn" aria-expanded=${form === "row" ? "true" : "false"} onClick=${() => setForm(form === "row" ? null : "row")}>Change something else</button>` : null}`}</div>
+        html`<button class=${`btn${form || bare ? "" : " strong"}`} onClick=${() => setForm("new")}>New scenario</button>
+          ${columns.length ? html`<button class=${`btn${bare && !form ? " strong" : ""}`} aria-expanded=${form === "row" ? "true" : "false"} onClick=${() => setForm(form === "row" ? null : "row")}>Change something${bare ? "" : " else"}</button>` : null}`}</div>
       ${form === "row" ? html`<${SomethingElse} offers=${sheet.offers} there=${rows.map((r) => r.id)} add=${add} close=${() => setForm(null)} />` : null}
     </div>` : error ? null : html`<p class="loading">Reading the scenarios…</p>`}
     ${bar}
