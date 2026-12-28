@@ -326,6 +326,45 @@ nowhere: the step counts those trips in a warning. Only the zones a class's trip
 so a sample's trips cost less than a full matrix. `benchmarks/aequilibrae/transit.py` makes the two tables from MTC's
 2015 transit network (Travel Model One's line files), with the rules of MTC's own scripts.
 
+## Who uses each road and line
+
+Say what to split the trips by, and the assignment puts each group on the network:
+
+```yaml
+# packages/aequilibrae/package.yaml
+steps:
+  assign: [road_trips, assign]
+  transit: [transit_trips, transit_assign]
+  users: [drivers, road_users]         # after the loop, on its last trips
+```
+
+```yaml
+# packages/aequilibrae/models/drivers.yaml: the trips of road_trips again, and who makes them
+od_matrices:
+  from: trips
+  mode_column: trip_mode
+  origin: origin
+  destination: destination
+  period: depart_period
+  classes: classes.yaml#classes
+  by: {income: person.household.income_segment, purpose: primary_purpose}   # a name for each split, and its column
+```
+
+```yaml
+# packages/aequilibrae/models/road_users.yaml: the roads, classes and periods of the assignment
+like: assign
+with: {matrices: drivers}
+```
+
+- **Roads.** `aequilibrae.road_users` does not assign the traffic again. It puts each group on the paths that the last assignment found, and shares each road's volume out by them.
+  On the whole Bay Area, four income groups and ten purposes take 1.6 minutes for the five periods on 4 cores.
+- **Transit** needs no step of its own: `by:` in the file of `transit_trips` is enough, and `transit_assign` puts each group on the lines as it goes.
+  There it takes 8 minutes in place of 4.
+- **Traffic from a file** (`trips:`) has no group and is left out.
+- **Few trips say little.** `sampled` in the files says about how many trips of the run a number stands for.
+
+[The browser app](../ui-roads.md#who-uses-it) shows them on the map.
+
 ## What a run keeps
 
 - `log.loops` gets the assignment's `gap`, `assignment_iterations` (the worst period's)
@@ -338,6 +377,9 @@ so a sample's trips cost less than a full matrix. `benchmarks/aequilibrae/transi
   in, its minutes (and `distance` when `transit_segments` has one), the riders who board at its first node
   (`boardings`), get off at its last (`alightings`) and ride it (`load`), in all and by class (`load_<class>`).
   `choicegraph compare` sums boardings, passenger hours and passenger distance from it.
+- With `by:`, `road_users.parquet` and `transit_users.parquet` hold who uses them: for each link or piece of a line, period, split (`by`) and group (`value`), the
+  `vehicles`, or the `boardings` and `load`, and `sampled`, about how many trips of the run these are.
+- `paths.npz` holds the times that the paths of the last assignment were found at, which `road_users` reads.
 
 `benchmarks/aequilibrae` runs ActivitySim's MTC example this way on MTC's 2015 roads, and
 `examples/mtc_small` adds MTC's 2015 transit lines.

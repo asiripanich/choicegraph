@@ -84,6 +84,10 @@ can change between releases, and no compatibility shims are kept.
   trips: a road is as wide as its vehicles and as dark as it is full, a transit line as wide as its riders, at each time of day or over the whole day, in one run or as the change from
   the base. Beside the map are the longest full stretches, the busiest lines or the largest changes, and a click on a road or a line gives its numbers in both runs
   ([The roads and the transit lines, on a map](docs/ui-roads.md)).
+- **See who uses each road and each transit line.** With `by: {income: person.household.income_segment}` an `od_matrices` step also keeps its trips split by who makes them,
+  the new step `aequilibrae.road_users` puts each group on the paths of the last road assignment, and `aequilibrae.transit_assign` puts each on the lines. **Who uses it**, in the
+  app's Roads and transit, draws where one group is more or less than its usual share, and the card of a road or a line has a bar for each group. `examples/mtc_small` splits
+  its trips by income and purpose ([Who uses each road and line](docs/extensions/aequilibrae.md#who-uses-each-road-and-line)).
 - **`map:` in `project.yaml` takes `nodes:`**, a CSV or Parquet file with the place of each node of the network, in degrees or in the coordinates of the zones' file. The map of the
   roads needs it, and no run reads it. A column `name` in the files of the links and the transit lines says what the app calls them. The scripts of the Bay Area's
   network write both.

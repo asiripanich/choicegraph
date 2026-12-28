@@ -288,6 +288,8 @@ classes:
 - `period: {outbound: start_period, return: end_period}` adds each row twice:
   origin to destination in the outbound period, and destination to origin in the
   return period. Without `period:`, a class has one period named `all`.
+- `by: {income: person.household.income_segment, purpose: primary_purpose}` also keeps the same trips split by who makes them: a name for each
+  split, and the column of its groups. The assignment then says [who uses each road and line](https://cg.amarin.dev/stable/extensions/aequilibrae.html#who-uses-each-road-and-line).
 - Origins and destinations are zone ids, as columns of the table (a derived
   column such as `person.household.home_zone` counts). A zone that isn't in the
   skims, or a missing one, stops the run with the count of rows affected.

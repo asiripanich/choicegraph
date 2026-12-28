@@ -63,9 +63,9 @@ def test_transit_is_left_out_unless_asked_for(tmp_path):
 
     run, steps = made(False)
     assert "aequilibrae.transit" not in run and "activitysim.outputs" in run
-    assert list(steps) == ["free_flow", "od_matrices.road_trips", "assign"]
+    assert list(steps) == ["free_flow", "od_matrices.road_trips", "assign", "od_matrices.drivers", "road_users"]
     assert not any("transit" in s.options.get("with", {}) for s in steps.values())  # the roads skim no lines
-    assert steps["assign"].options["with"]["scale"] == 57.5
+    assert steps["assign"].options["with"]["scale"] == steps["road_users"].options["with"]["scale"] == 57.5
     run, steps = made(True)
     assert "aequilibrae.transit" in run
     assert [steps[s].options["with"]["scale"] for s in ("assign", "transit_assign")] == [57.5, 57.5]
@@ -225,6 +225,7 @@ def test_other_traffic_joins_the_loops_own_classes(tmp_path):
     package = ProjectDecl.load(project).declarations(["aequilibrae"]).packages["aequilibrae"]
     steps = {s.label: s.options for s in package.steps}
     classes, summed = steps["assign"]["with"]["classes"], steps["od_matrices.road_trips"]["classes"]
+    assert steps["road_users"]["with"]["classes"] == classes and steps["od_matrices.drivers"]["classes"] == summed
     assert sorted(set(classes) - set(summed)) == ["TRUCK", "TRUCK_LARGE"]  # a file's trips alone
     assert steps["assign"]["skims"][:3] == ["OUTSIDE_DA", "OUTSIDE_SR2", "OUTSIDE_SR3"]
     assert {"TAXI", "TNC_SINGLE", "TNC_SHARED"} < set(summed["SHARED2FREE"]["modes"])

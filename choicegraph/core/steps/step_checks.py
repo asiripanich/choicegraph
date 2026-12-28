@@ -665,6 +665,17 @@ class StepChecks:
             if col not in known:
                 self.report(f"{where}: reads {table}.{col}, which {table} does not declare and no earlier step makes")
 
+    def check_split(self, where: str, table: str, by: dict[str, str]) -> None:
+        """The columns and link paths that `by:` of an od_matrices step names."""
+        made = {name: self.known(name) for name in self.decl.entities}
+        for column in by.values():
+            tree = cexpr.parse(column)
+            self.touched.reads |= read_by(self.decl, table, tree)
+            if "." not in column:
+                self.check_columns(where, table, [column])
+            elif self.decl.resolve_path(table, column, made) is None:
+                self.report(f"{where}: by: link path {column!r} does not resolve")
+
     def draw_writes(self, c: Contract) -> list[str]:
         """Edges for what a step says it writes; the names it writes, a table's together, for the step's box."""
         held: dict[str, set[str]] = {ent: set(cols) for ent, cols in c.columns.items()}  # table -> columns and links

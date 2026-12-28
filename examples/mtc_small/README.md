@@ -97,3 +97,7 @@ scales the trips by 9.7486 only (all the households of the 25 zones, no invented
 `outputs/aequilibrae/transit.parquet` has each piece of a line's boardings, alightings and riders by period and
 mode, and `choicegraph compare` adds up boardings and passenger hours. On the 5,000 households, about 73,000
 boardings a day (the busiest lines are Muni's 38R, F, 30 and 45). Drive to transit trips are not assigned yet.
+
+The stage `users` then says who uses each road: `drivers.yaml` sums the last pass's road trips by income and purpose (`by:`), and
+`road_users.yaml` puts each group on the paths of the last assignment (`road_users.parquet`). `transit_trips.yaml` has the same `by:`, so
+`transit_users.parquet` says who rides. `choicegraph ui` shows both under Results, Roads and transit.
