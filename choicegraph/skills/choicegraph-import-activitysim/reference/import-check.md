@@ -71,6 +71,7 @@ comparison also compiles the project's kernels and converts its skims.
 
 ### In the browser app
 
+
 The [app](https://cg.amarin.dev/stable/ui.html) does the same: on the **Results** tab, press **Against ActivitySim**. Name the output folder and press **Check**.
 Here one coefficient of the car ownership model was typed with two digits swapped, and that model alone is marked:
 
