@@ -242,6 +242,8 @@ A starter's files are never written. Each edit changes only its own lines, and e
 After [`choicegraph calibrate NAME --accept`](calibration.md#5-keep-it), a model shows its calibrated numbers, but the app does not change the numbers of such a
 model yet, nor of one that `coefficients:` in project.yaml gives values itself. A line over the table says which file to edit.
 
+A run that is made again under its name shows what its households do now a few seconds after it has finished.
+
 ## The files stay the truth
 
 The app keeps nothing of its own: every edit is a change to a file that you could make by hand. An edit made by hand or by an agent shows in the app

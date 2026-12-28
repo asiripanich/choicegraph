@@ -58,7 +58,7 @@ export function CarryOn({ c, send, lint }) {
   const [typed, setTyped] = useState("");
   if (!s.passes || s.refused) return html`<section class="cgo" aria-label="Carry on"><p><b>It stopped${s.passes ? ` after pass ${s.passes}` : ""}, and cannot be carried on.</b></p><p class="why">${s.refused}</p></section>`;
   const least = s.passes + 1;
-  const upTo = typed.trim() || (s.used_up ? String(Math.max(s.limit, 2 * s.passes)) : "");  // the ones done included
+  const upTo = typed.trim() || (s.used_up || s.passes >= s.limit ? String(Math.max(s.limit, 2 * s.passes)) : "");  // the ones done included
   const wrong = upTo && !(Number(upTo) >= least);
   const over = s.changed.length > 0;
   return html`<section class="cgo" aria-label="Carry on">

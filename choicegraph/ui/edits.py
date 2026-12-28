@@ -34,10 +34,11 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
+from typing import Any, cast
 
 import yaml
 
-from .._yaml import load_yaml
+from .._yaml import compose, load_yaml
 from ..core.settings.coefficient_rows import csv_lines
 from ..errors import SpecError
 from ..machine.files import insist
@@ -309,6 +310,10 @@ def edit_terms(text: str, op: str, index: int | None, new: str | None, expect: s
     key, items = _terms_of(text)
     lines = text.splitlines(keepends=True)
     spans = _term_spans(text, key, len(items))
+    if next(v for k, v in cast(Any, compose(text)).value if k.value == key).flow_style:
+        raise EditError(
+            f"{key}: is written between [ and ]; give each term a line of its own (- term) to change it here"
+        )
     if index is not None and not 0 <= index < len(items):
         raise EditError(f"the spec has no term {index + 1}")
     if expect is not None and index is not None and one_line(items[index]) != expect:

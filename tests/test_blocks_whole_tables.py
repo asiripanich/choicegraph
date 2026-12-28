@@ -5,6 +5,7 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+from polars.testing import assert_frame_equal
 
 from blockdata import ENTITIES, city_project, plan_of, shadow_with_tours, whole_run, workplaces
 from choicegraph.cli import main
@@ -201,6 +202,8 @@ def test_tours_scheduled_in_the_blocks_go_on_from_those_scheduled_together(tmp_p
     assert one.log.choices("other_schedule")["option"].n_unique() > 5
     assert_same_choices(one, many)
     assert many._held.chains == one._held.chains
+    assert many.log.models == one.log.models  # with who was in which round, which explain checks before it answers
+    assert_frame_equal(many.model("work_schedule").shares(), one.model("work_schedule").shares())
 
 
 # ------------------------------------------------------------------ the choices of a whole table

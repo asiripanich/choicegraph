@@ -295,7 +295,13 @@ def _load_spec(path: Path, filter: str | None, name: str | None, folders: tuple[
 
 def load_logsum_spec(model: ChoiceModel, name: str) -> ChoiceModel:
     """The model a spec names under logsums: as `name`. One spec may serve two logsums (to and from a stop)."""
-    return load_spec(_there(model, f"logsums.{name}", model.logsums[name]), name=name, folders=model.folders)
+    sub = load_spec(_there(model, f"logsums.{name}", model.logsums[name]), name=name, folders=model.folders)
+    if sub.sample:
+        raise SpecError(
+            f"{model.name}: logsums: {name}: {Path(model.logsums[name]).name} has a sample:, but a logsum read by "
+            f"another model is worked out over every alternative; name a copy of that spec without its sample:"
+        )
+    return sub
 
 
 def _there(model: ChoiceModel, key: str, path: str | Path) -> str | Path:

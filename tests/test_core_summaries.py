@@ -40,6 +40,10 @@ def test_share_counts_each_row_by_its_weight():
     ]
 
 
+def test_a_column_of_0_and_1_says_which_rows_count():
+    assert _run({"from": "trips", "where": "am", "stat": "count"}) == [{"count": 3.0}]
+
+
 def test_statistics_by_group_and_overall():
     assert _run({"from": "trips", "value": "miles", "stat": "sum", "by": ["mode"]}) == [
         {"mode": "car", "count": 3.0, "sum": 9.0},

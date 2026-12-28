@@ -43,7 +43,7 @@ from ...errors import SpecError
 from ...spec import ChoiceModel
 from ...spec_files import load_logsum_spec, load_sample_spec
 from ...yaml_lines import at_file, key_lines
-from ..choices.models import ExtensionModel, specs_of
+from ..choices.models import ExtensionModel, own_file, specs_of
 from ..packages.decl import PackageDecl
 
 if TYPE_CHECKING:
@@ -176,7 +176,7 @@ def _each(rows: Rows, pkg: PackageDecl, tables: dict[Path, pl.DataFrame]) -> Ite
             was = _over(named, cells(pkg, named.model, tables))
             changes = _as_rows(was, named.value[1])
         for prefix, some in _by_prefix(changes).items():
-            for spec, path, part in _parts(model, step.target, prefix, some, pkg, named.where):
+            for spec, path, part in _parts(model, prefix, some, pkg, named.where):
                 yield _Part(named, prefix, spec, path, part, was)
                 base = tables.get(path)
                 base = load_coefficients(_found(pkg, path)) if base is None else base
@@ -188,14 +188,18 @@ def apply(rows: Rows, pkg: PackageDecl) -> dict[Path, Path]:
     from ...engine import index_patterns
 
     tables: dict[Path, pl.DataFrame] = {}
-    given: dict[tuple, str] = {}  # (file, the project.yaml that changes it, name, key) -> what gave the row
+    given: dict[
+        tuple, tuple[Named, str]
+    ] = {}  # (file, the project.yaml that changes it, name, key) -> what gave the row
     for part in _each(rows, pkg, tables):
         named = part.named
         for name, index in part.rows.select("name", "index").iter_rows():
             me = f"{named.model}: {named.value[0] if named.value else part.there(name)}"
             for keys in index_patterns(index, named.where):
-                first = given.setdefault((part.path, named.by, name, keys), me)
-                if first != me:
+                other, first = given.setdefault((part.path, named.by, name, keys), (named, me))
+                twice = other.value is None and named.value is not None  # by the CSV and by a value beside it
+                if first != me or twice:
+                    first += f" ({other.file.name})" if first == me else ""
                     raise SpecError(
                         f"{named.where}: a row of {part.path.name} is given twice, by {first} and by {me}: "
                         "every model that reads the file gets the row, so give it once"
@@ -513,7 +517,7 @@ def _by_prefix(changes: pl.DataFrame) -> dict[str, pl.DataFrame]:
     return {k: pl.DataFrame(v, schema=changes.schema) for k, v in out.items()}
 
 
-def _parts(model, target, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, where: str):
+def _parts(model, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, where: str):
     """(spec, its coefficients file in the package, its rows) for the rows given under one prefix. An extension's own
     kind of model may read several files: a row goes to the one that has its name."""
     from ...engine import load_coefficients
@@ -525,9 +529,9 @@ def _parts(model, target, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, 
         (spec,) = specs_of(model)
         if not spec.coefficients:
             raise SpecError(f"{where}: the model has no coefficients file to change")
-        yield spec, _place(pkg, target, spec), changes
+        yield spec, _place(pkg, spec), changes
         return
-    specs = _files(model, target, pkg)
+    specs = _files(model, pkg)
     names = {path: set(load_coefficients(_found(pkg, path))["name"]) for path in specs}
     for name in changes["name"].unique(maintain_order=True):
         path = next((p for p in specs if name in names[p]), None)
@@ -538,14 +542,14 @@ def _parts(model, target, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, 
 
 def files(pkg: PackageDecl, model: str) -> set[Path]:
     """The coefficients files, by their paths in the package, that its models of this name read themselves."""
-    named = [(s.target, spec) for s in pkg.models if s.label == model for spec in specs_of(s.load())]
-    return {_place(pkg, target, spec) for target, spec in named if getattr(spec, "coefficients", None)}
+    named = [spec for s in pkg.models if s.label == model for spec in specs_of(s.load())]
+    return {_place(pkg, spec) for spec in named if getattr(spec, "coefficients", None)}
 
 
-def _files(model: ExtensionModel, target, pkg: PackageDecl) -> dict[Path, ChoiceModel]:
+def _files(model: ExtensionModel, pkg: PackageDecl) -> dict[Path, ChoiceModel]:
     """The coefficients files of an extension's own kind of model, each with a spec that reads it, in the order that a
     name is looked up in them."""
-    return {_place(pkg, target, s): s for s in reversed(model.specs()) if getattr(s, "coefficients", None)}
+    return {_place(pkg, s): s for s in reversed(model.specs()) if getattr(s, "coefficients", None)}
 
 
 # --------------------------------------------------------------------------- the coefficients there are
@@ -578,17 +582,17 @@ def cells(pkg: PackageDecl, model: str, tables: Mapping[Path, pl.DataFrame] | No
     loaded = step.load()
     parts: list[tuple[str, ChoiceModel, Path]] = []
     if isinstance(loaded, ExtensionModel):
-        parts += [("", s, path) for path, s in _files(loaded, step.target, pkg).items()]
+        parts += [("", s, path) for path, s in _files(loaded, pkg).items()]
     else:
-        parts += [("", s, _place(pkg, step.target, s)) for s in specs_of(loaded) if s.coefficients]
+        parts += [("", s, _place(pkg, s)) for s in specs_of(loaded) if s.coefficients]
     if isinstance(loaded, ChoiceModel):
         subs = ["sample"] if loaded.sample is not None and loaded.sample.spec else []  # else the rows are its own
         for prefix in [*subs, *(f"logsum.{n}" for n in loaded.logsums)]:
             spec = (
                 load_sample_spec(loaded) if prefix == "sample" else load_logsum_spec(loaded, prefix[len("logsum.") :])
             )
-            if spec.coefficients:
-                parts.append((f"{prefix}.", *_sub(loaded, prefix, pkg, model)))
+            if spec.coefficients and any(own_file(spec).is_relative_to(root.resolve()) for root in pkg.roots):
+                parts.append((f"{prefix}.", *_sub(loaded, prefix, pkg, model)))  # another package's go by its own model
     out: list[Cell] = []
     of: dict[str, Path] = {}  # name -> the file a changed row of that name goes to: the first that has it (`_parts`)
     for prefix, spec, path in parts:
@@ -619,11 +623,9 @@ def _sub(model, prefix: str, pkg: PackageDecl, where: str) -> tuple[ChoiceModel,
     if isinstance(model, ChoiceModel) and prefix == "sample" and model.sample is not None:
         if model.sample.spec is None:
             raise SpecError(f"{where}: {model.name} draws its sample by its own coefficients: leave sample. out")
-        spec, path = load_sample_spec(model), model.sample.spec
+        spec = load_sample_spec(model)
     elif isinstance(model, ChoiceModel) and prefix.removeprefix("logsum.") in model.logsums:
-        name = prefix.removeprefix("logsum.")
-        path = model.logsums[name]
-        spec = load_logsum_spec(model, name)
+        spec = load_logsum_spec(model, prefix.removeprefix("logsum."))
     else:
         have = [f"logsum.{n}" for n in model.logsums] if isinstance(model, ChoiceModel) else []
         have += ["sample"] if isinstance(model, ChoiceModel) and model.sample is not None and model.sample.spec else []
@@ -633,12 +635,12 @@ def _sub(model, prefix: str, pkg: PackageDecl, where: str) -> tuple[ChoiceModel,
         )
     if not spec.coefficients:
         raise SpecError(f"{where}: {prefix} has no coefficients file to change")
-    return spec, _place(pkg, path, spec)
+    return spec, _place(pkg, spec)
 
 
-def _place(pkg: PackageDecl, spec_path: str | Path, spec) -> Path:
+def _place(pkg: PackageDecl, spec) -> Path:
     """A spec's coefficients file, by its path in the package."""
-    return pkg.relative(spec_path).parent / Path(spec.coefficients).name
+    return pkg.relative(own_file(spec))
 
 
 def _found(pkg: PackageDecl, path: Path) -> Path:

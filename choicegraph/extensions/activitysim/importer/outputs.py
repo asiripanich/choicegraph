@@ -327,6 +327,7 @@ def _tables(
         key = decl.entities[entity].key
         if key not in columns:
             columns.insert(0, key)
+        columns += _zones_chosen(entity, decl, columns)
         listed = {c if isinstance(c, str) else next(iter(c)) for c in columns}
         mine = entities.get(entity) or {}
         helpers = {*tables.needed.get(entity, ()), *((PERIOD, *TRIP_COLUMNS) if entity == "trips" else ())}
@@ -352,6 +353,15 @@ def _tables(
         {**({"with": {"format": form}} if form == "csv" else {}), **body},
     )
     return f"write_tables: {', '.join(e['file'] for e in body.values())}, as {form} files", ["write_tables"]
+
+
+def _zones_chosen(entity: str, decl: Declarations, columns: list) -> list[dict[str, str]]:
+    """The zones that the project's models choose for a table's rows and `columns` lacks: a tour's park and ride lot, the
+    zone where a trip parks. -1 where a row has none, as ActivitySim writes it."""
+    have = {column_of(c if isinstance(c, str) else next(iter(c.values()))) for c in columns}
+    links = {str(s.options["link"]) for p in decl.packages.values() for s in p.models if "link" in s.options} - have
+    found = [link for link in decl.one_links(entity) if link.name in links and link.target == ZONES]
+    return [{f"{link.name.removesuffix('_id')}_id": f"fill({link.name}, -1)"} for link in found]
 
 
 def _has(column: str | dict, entity: str, decl, known: set[str], models: set[str]) -> bool:

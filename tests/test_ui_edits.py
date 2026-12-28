@@ -112,6 +112,13 @@ def test_a_term_that_is_not_one_term_is_refused(text, match):
         edit_terms(SPEC, "set_term", 0, text, expect=None)
 
 
+@pytest.mark.parametrize("terms", ["[p.asc, p.b_x * x]", "[\n  p.asc,\n  p.b_x * x\n]"])
+@pytest.mark.parametrize("op", ["set_term", "add_term", "delete_term"])
+def test_terms_between_brackets_are_refused_with_the_way_out(op, terms):
+    with pytest.raises(EditError, match="give each term a line of its own"):
+        edit_terms(f"model: m\nutilities: {terms}\nsample: none\n", op, 1, "p.b_y * y", expect=None)
+
+
 def test_an_edit_to_a_term_that_changed_since_the_page_read_it_is_refused():
     with pytest.raises(EditError, match="changed since"):
         edit_terms(SPEC, "set_term", 0, "p.asc[alt]", expect="something else")

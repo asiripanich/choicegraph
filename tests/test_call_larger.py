@@ -129,6 +129,14 @@ def test_a_member_is_explained_with_the_rest_of_the_household(tmp_path):
         call.with_coefficients({"b_m": 1.0})
 
 
+def test_what_if_says_where_choices_hang_on_each_other(tmp_path):
+    cg = ran(tmp_path, cdap)
+    note = "Note: choices of this model hang on each other, and each is made again here with the others as they were"
+    assert note in cg.explain("cdap", what_if=True).text and note in cg.explain("cdap", option="H", what_if=True).text
+    alone = cg.explain("cdap", key=cg.view("persons")["person_id"][0], what_if=True).text
+    assert "hang on each other" not in alone  # the others are as they were, and nobody else is asked about
+
+
 def test_the_part_of_the_others_is_what_their_best_answer_is_worth(tmp_path):
     """Two people: a pattern's part is the logsum over what the other may do, with what the two get for both staying
     at home."""

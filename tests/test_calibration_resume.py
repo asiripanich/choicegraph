@@ -92,6 +92,15 @@ def test_a_calibration_that_carries_on_ends_where_one_that_never_stopped_does(ci
     assert (_files(city), _passes(city)) == (files, passes)
 
 
+def test_one_stopped_past_the_passes_of_its_file_says_how_many_to_allow(city, capsys, monkeypatch):
+    _tighter(city)
+    file = city / "calibrations" / "modes" / "calibration.yaml"
+    file.write_text(file.read_text() + SHORT["newton"] + "passes: 1\n")
+    _stop_after(monkeypatch, 2)
+    assert main(["calibrate", "modes", str(city), "--passes", "3", *OPT]) == 130
+    assert "choicegraph calibrate modes --resume --passes 3 carries on from there" in capsys.readouterr().out
+
+
 @pytest.fixture()
 def two(city, capsys):
     """A calibration that used up the two passes it was allowed."""
@@ -166,6 +175,21 @@ def test_one_that_starts_over_keeps_its_own_values_before(two):
     of_150 = before()
     assert main([*resume, "2"]) == 0
     assert before() == of_150
+
+
+def test_what_is_watched_since_has_its_values_before(city, capsys):
+    """The first pass stopped after the models that the target needs, so it has none for a summary named only now."""
+    _tighter(city)
+    file = city / "calibrations" / "modes" / "calibration.yaml"
+    file.write_text(file.read_text().replace("watch: [modes_by_income]\n", ""))
+    assert main(["calibrate", "modes", str(city), "--passes", "1", *OPT]) == 0
+    file.write_text(file.read_text() + "watch: [modes_by_income]\n")
+    said = "what is only reported (modes_by_income)"
+    assert _stopped(city).changed == [said]
+    assert main(["calibrate", "modes", str(city), "--resume", "--passes", "2"]) == 0
+    assert f"changed since: {said}" in capsys.readouterr().out
+    watched = pl.read_csv(city / "runs" / "modes" / "calibration" / "watch" / "modes_by_income.csv")
+    assert watched["count_before"].sum() == watched["count_after"].sum() > 0
 
 
 def test_shifts_already_accepted_are_not_added_twice(two, capsys):

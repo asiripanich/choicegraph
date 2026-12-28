@@ -466,3 +466,76 @@ def test_a_row_that_two_files_write_in_two_forms_is_counted_once(tmp_path):
     project = two_models(tmp_path, "coefficients: {go: one.csv}")
     twice = [coefficient_rows.Named("go", project / name, "project.yaml", 1) for name in ("one.csv", "float.csv")]
     assert coefficient_rows.of_csvs(twice) == ("1 row", "one.csv, float.csv")
+
+
+# --------------------------------------------------------------------------- a CSV that is read from other folders
+def costs(project: Path, model: str = "tour_destination") -> list[float]:
+    """b_cost as the models read it whose logsums `model` reads."""
+    opened = choicegraph.open(project)
+    _, compiled = opened._compiled(opened._step(model)[1])
+    return [sub.coefficients.filter(pl.col("name") == "b_cost")["value"][0] for sub in compiled.submodels.values()]
+
+
+@pytest.mark.parametrize("given", ["tour_mode: {b_cost: -0.7}", "tour_destination: {logsum.tour_mode.b_cost: -0.7}"])
+def test_a_spec_in_a_folder_of_its_own_reads_the_changed_rows(tmp_path, capsys, given):
+    """The logsum has a spec of its own, in a folder below, and the CSV of tour_mode."""
+    city = copy_with_destination(tmp_path / "city")
+    models = city / "packages/travel/models"
+    (models / "logsums").mkdir()
+    spec = (models / "tour_mode.yaml").read_text()
+    assert "coefficients: tour_mode.csv" in spec
+    (models / "logsums/modes.yaml").write_text(spec.replace("tour_mode.csv", "../tour_mode.csv"))
+    destination = models / "tour_destination.yaml"
+    destination.write_text(destination.read_text().replace(": tour_mode.yaml", ": logsums/modes.yaml"))
+    assert costs(city) == [-0.35]
+    child = child_of(city, tmp_path / "child", {})
+    (child / "project.yaml").write_text(f"extends: {city}\ncoefficients: {{{given}}}\n")
+    assert describe(child).problems == [] and values(child, "b_cost") == [-0.7]
+    assert costs(child) == [-0.7]
+    with (city / "project.yaml").open("a") as f:
+        f.write(f"coefficients: {{{given}}}\n")
+    capsys.readouterr()
+    assert main(["coefficients", str(models / "logsums/modes.yaml"), "b_cost"]) == 0
+    assert "-0.7" in capsys.readouterr().out
+
+
+def test_the_rows_of_a_csv_in_a_folder_of_its_own_change(tmp_path, parent):
+    models = parent / "packages/travel/models"
+    (models / "numbers").mkdir()
+    (models / "tour_mode.csv").rename(models / "numbers/tour_mode.csv")
+    spec = (models / "tour_mode.yaml").read_text()
+    (models / "tour_mode.yaml").write_text(spec.replace("tour_mode.csv", "numbers/tour_mode.csv"))
+    child = child_of(parent, tmp_path / "child", {"tour_mode": {"b_cost": -0.7}})
+    assert describe(child).problems == []
+    changed = ProjectDecl.load(child).load_package("travel").changed
+    assert list(changed) == [Path("models/numbers/tour_mode.csv")]
+    opened = choicegraph.open(child)
+    _, compiled = opened._compiled(opened._step("tour_mode")[1])
+    assert compiled.coefficients.filter(pl.col("name") == "b_cost")["value"].to_list() == [-0.7]
+
+
+def test_the_logsum_of_another_package_reads_the_changed_rows(tmp_path):
+    """The destination is in a package of its own, and its logsum is of travel's tour_mode."""
+    city = copy_with_destination(tmp_path / "city")
+    travel, places = city / "packages/travel", city / "packages/places"
+    (places / "models").mkdir(parents=True)
+    for name in ("tour_destination.yaml", "tour_destination.csv"):
+        (travel / "models" / name).rename(places / "models" / name)
+    destination = places / "models/tour_destination.yaml"
+    destination.write_text(destination.read_text().replace(": tour_mode.yaml", ": ../../travel/models/tour_mode.yaml"))
+    package = travel / "package.yaml"
+    package.write_text(package.read_text().replace("  - model: models/tour_destination.yaml\n", ""))
+    (places / "package.yaml").write_text("package: places\nsteps:\n  - model: models/tour_destination.yaml\n")
+    project = city / "project.yaml"
+    project.write_text(project.read_text().replace("run: [travel]", "run: [travel, places]"))
+    assert costs(city) == [-0.35]
+    assert costs(child_of(city, tmp_path / "child", {"tour_mode": {"b_cost": -0.7}})) == [-0.7]
+    both = {"tour_mode": {"b_cost": -0.7}, "tour_destination": {"b_ls": 0.5}}
+    assert costs(child_of(city, tmp_path / "both", both)) == [-0.7]
+
+
+def test_a_value_that_the_csv_beside_it_gives_too_is_refused(tmp_path, parent):
+    child = child_of(parent, tmp_path / "child", {"tour_mode": {"file": "more.csv", "b_cost": -0.9}})
+    (child / "more.csv").write_text("name,index,value\nb_cost,,-0.7\n")
+    (problem,) = describe(child).problems
+    assert f"{child / 'project.yaml'}:5: " in problem and "given twice, by tour_mode: b_cost (more.csv)" in problem

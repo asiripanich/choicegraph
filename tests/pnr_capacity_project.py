@@ -12,10 +12,10 @@ entities:
   tours:
     key: tour_id
     attrs: [period, start, tour_category, tour_mode]
-    links: {origin: {to: zones}, destination: {to: zones}, pnr_zone: {to: zones}}
+    links: {person: {to: persons}, origin: {to: zones}, destination: {to: zones}, pnr_zone: {to: zones}}
 """
 
-# lot 1 is near home 3 and holds few cars; lot 2 is far and holds {spaces2}
+# lot 1 is near home 3 and holds {spaces1} cars, few; lot 2 is far and holds {spaces2}
 DATA = """
 import numpy as np
 import polars as pl
@@ -23,7 +23,7 @@ from choicegraph.data import Skims
 
 def build(world, **_):
     zones = [1, 2, 3, 4]
-    world.add("zones", pl.DataFrame({{"zone_id": zones, "pnr_spaces": [20, {spaces2}, 0, 0],
+    world.add("zones", pl.DataFrame({{"zone_id": zones, "pnr_spaces": [{spaces1}, {spaces2}, 0, 0],
         "pnr_lot_full": [0, 0, 0, 0]}}))
     drive, transit = np.full((4, 4), 30.0), np.full((4, 4), 30.0)
     for (o, d), v in {{(3, 1): 2, (3, 2): 6, (3, 4): 20}}.items():
@@ -38,6 +38,7 @@ def build(world, **_):
     world.link("persons.household", tours, tours)
     world.add("tours", pl.DataFrame({{"tour_id": tours, "period": ["AM"] * n,
         "start": [5 + t % 17 for t in tours], "tour_category": ["mandatory"] * n, "tour_mode": [None] * n}}))
+    world.link("tours.person", tours, tours)
     world.link("tours.origin", tours, [3] * n)
     world.link("tours.destination", tours, [4] * n)
 """
@@ -83,14 +84,14 @@ STEPS = """\
 """
 
 
-def make(tmp_path, pnr: str, spaces2: int = 1000, asc: float = -8.0):
+def make(tmp_path, pnr: str, spaces2: int = 1000, asc: float = -8.0, spaces1: int = 20):
     models = {
         "lots.yaml": LOT,
         "lots.csv": "name,index,value\ndrive,,-0.5\ntransit,,-0.5\n",
         "modes.yaml": MODE,
         "modes.csv": f"name,index,value\npnr,,{asc}\ndrive,,-0.5\ntransit,,-0.5\n",
     }
-    data, steps = DATA.format(spaces2=spaces2), STEPS.format(with_=pnr)
+    data, steps = DATA.format(spaces1=spaces1, spaces2=spaces2), STEPS.format(with_=pnr)
     return write_project(tmp_path, data, ENTITIES, steps, models, project="seed: 1\n", package="trips")
 
 

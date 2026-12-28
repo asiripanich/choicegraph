@@ -253,6 +253,21 @@ def test_each_round_sees_the_vehicles_chosen_before(tmp_path, table):
     assert sorted(rec["key"].to_list()) == [10, 11, 20, 30, 31, 32]  # the rounds are one record
 
 
+@pytest.mark.parametrize("table", [False, True])
+def test_rounds_that_nobody_is_in_log_the_same_alternatives(tmp_path, table):
+    """As in a small block: explain reads what the options are called from any block's log."""
+    root = make_vehicles(tmp_path, table=table)
+    some, none = choicegraph.open(root), choicegraph.open(root)
+    none.world.remove("vehicles", [10, 11, 20, 30, 31, 32])
+    some.simulate()
+    none.simulate()
+    a, b = (cg.log.models["vehicle_kind"] for cg in (some, none))
+    assert none.log.count() == 0
+    assert (
+        (a.labels, a.alternatives) == (b.labels, b.alternatives) == ((None, "kinds") if table else (["0", "1"], None))
+    )
+
+
 def test_rounds_without_a_timetable_take_no_window_keys():
     with pytest.raises(SpecError, match="need timetable"):
         parse_spec(

@@ -75,6 +75,9 @@ With no change named, it tries each part by itself:
   listed.
 - **Only this model is made again.** Destinations, tours and road times stay as they were. To see the whole effect, run a
   [scenario](scenarios.md).
+- **[Choices that hang together](#choices-that-hang-together)** are each made again with the others as they were: a person's day with the
+  days of the rest of the household, a tour's hours with those of the person's other tours, a workplace with the shadow prices of the run.
+  When a part changes for everyone, a run gives other numbers, and the answer says so.
 - **It needs `method: eet`** (the default), whose draws belong to a chooser and an option. Choices that the saved
   tables can't make again are left as they were and counted in a note.
 - Repeat `--what-if` to change several parts at once: `--what-if parking=2 --what-if fare=0`.

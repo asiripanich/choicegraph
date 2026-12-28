@@ -21,6 +21,7 @@ import calibration_city
 import dashboard_city
 import day_project
 from choicegraph.cli import main
+from choicegraph.core.calibration import calibrate
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import to_html
 from choicegraph.ui.server import App
@@ -297,6 +298,44 @@ def type_over(page, written, box, typed: list[str], first_saved: str) -> None:
         page.keyboard.press("Enter")
     settles(page, written, typed)
     assert box.input_value() == typed[-1]
+
+
+def types_over(app, page, city, monkeypatch, label: str, was: str, typed: str) -> None:
+    """Type a number in a cell of the table, and -0.7 over it while the first is being saved: -0.7 is the one kept."""
+    go_on, edit = threading.Event(), app.answers.workspace.edit
+    monkeypatch.setattr(app.answers.workspace, "edit", lambda *a: go_on.wait(10) and edit(*a))
+    go(page, app, "travel.tour_mode")
+    cell = page.get_by_label(re.compile(f"^{label}"))
+    cell.click()
+    assert cell.input_value() == was
+    page.keyboard.press("Delete")
+    page.keyboard.type(typed)
+    page.keyboard.press("Enter")
+    cell.click()
+    page.keyboard.type("-0")
+    go_on.set()
+    sees(page, "1 number changed", ".savebar")
+    page.keyboard.type(".7")
+    page.keyboard.press("Enter")
+    for _ in range(100):
+        if ",-0.7," in (city / CSV).read_text(encoding="utf-8"):
+            break
+        page.wait_for_timeout(50)
+    assert ",-0.7," in (city / CSV).read_text(encoding="utf-8") and cell.input_value() == "-0.7"
+
+
+@pytest.mark.parametrize("option, was, typed", [("Walk", "", "5"), ("Bike", "-0.35", "")])
+def test_a_number_typed_while_its_blank_cell_is_filled_or_emptied_is_the_one_kept(
+    app, page, city, monkeypatch, option, was, typed
+):
+    types_over(app, page, city, monkeypatch, f"B bike dist, {option}", was, typed)
+
+
+def test_a_number_typed_while_the_one_before_makes_its_row_all_equal_is_the_one_kept(app, page, city, monkeypatch):
+    csv = city / CSV
+    text = csv.read_text(encoding="utf-8")
+    csv.write_text(text.replace("b_one_car,,,-0.4,,,,,,,", "b_one_car,,,1,1,1,1,1,1,2,"), encoding="utf-8")
+    types_over(app, page, city, monkeypatch, "B one car, Bike", "2", "1")
 
 
 @pytest.mark.parametrize("typed", [["7", "20"], ["7", "5"], ["7", "6", "7"]])
@@ -729,6 +768,26 @@ def test_a_calibration_starts_from_the_app_carries_on_and_shows_each_pass(to_cal
     page.get_by_role("button", name="Start the calibration").click()  # it asks before it replaces the result
     page.get_by_role("button", name="Replace runs/modes").wait_for()
     assert page.url.endswith("#run/calibrate/modes")
+
+
+def test_a_calibration_stopped_past_the_passes_of_its_file_carries_on_with_more(to_calibrate, page, monkeypatch):
+    city = to_calibrate.answers.workspace.root
+    summaries = city / "packages" / "travel" / "models" / "summaries.yaml"
+    summaries.write_text(summaries.read_text().replace("tolerance: 0.005", "tolerance: 0.000001"))
+    with (city / "calibrations" / "modes" / "calibration.yaml").open("a") as f:
+        f.write("method: {use: newton, newton: {max_calls: 5}}\npasses: 1\n")
+    made = calibrate.Pass.__init__
+
+    def init(self, project, at, values, number=1):
+        if number > 2:
+            raise KeyboardInterrupt  # Ctrl-C as the third pass starts
+        made(self, project, at, values, number)
+
+    monkeypatch.setattr(calibrate.Pass, "__init__", init)
+    assert main(["calibrate", "modes", str(city), "--passes", "9"]) == 130
+    go(page, to_calibrate, "run/calibrate/modes")
+    page.get_by_role("button", name="Carry on from pass 2").click()
+    page.get_by_text("calibrate modes --resume --passes 4").first.wait_for()  # without --passes no pass would follow
 
 
 # ------------------------------------------------------------------ the demo of the docs site (scripts/ui_demo)
@@ -1550,3 +1609,115 @@ def test_a_run_that_can_not_be_read_any_more_says_what_to_do(aged, page):
     arrives(page, address("base", first))
     sees(page, f"household {first}", "aside")
     assert page.get_by_role("alert").count() == 0
+
+
+def test_the_filter_editor_counts_in_the_run_that_is_compared_with(app, page, city):
+    """Another base while a filter is written has other rows, and so other numbers beside the values."""
+    modes = {run: dashboard_city.tours(city / "runs" / run)["mode"].to_list() for run in ("base", "short_walks")}
+    walks = {run: all.count("walk") for run, all in modes.items()}
+    assert walks["base"] != walks["short_walks"]
+    go(page, app, "compare?base=base&runs=short_walks")
+    page.get_by_role("button", name="Add a filter on tours").click()
+    editor = page.get_by_role("group", name="Filter tours")
+    editor.get_by_role("button", name="mode", exact=True).click()
+    walk = editor.locator(".cvals-list label", has_text="walk")
+    walk.click()
+    editor.get_by_text(f"Keeps {walks['base']} tours").wait_for()
+    page.get_by_label("Compared with").select_option("short_walks")
+    page.get_by_role("heading", name="base beside short_walks").wait_for()
+    editor.get_by_text(f"Keeps {walks['short_walks']} tours").wait_for()
+    assert walk.locator("input").is_checked()  # what was picked stays
+    assert walk.locator(".cnum").inner_text() == str(walks["short_walks"])
+
+
+def test_going_back_closes_the_filter_editor(app, page):
+    """It was written beside the filters that the address no longer has."""
+    go(page, app, "compare?base=base&runs=short_walks")
+    page.get_by_label("Saved segment").select_option("low_income")
+    page.get_by_role("heading", name="short_walks beside base for low_income").wait_for()
+    page.get_by_role("button", name="Change the filter income < 60000").click()
+    editor = page.locator(".ceditor")
+    editor.wait_for()
+    page.go_back()
+    page.get_by_role("button", name="Change the filter income < 60000").wait_for(state="detached")
+    editor.wait_for(state="detached")
+
+
+def test_every_run_of_a_row_waits_for_a_run_made_again(app, page, city):
+    """The dots of the run as it was are not shown under the numbers of the run as it is."""
+    dashboard_city.drawn(city)
+    asked: list = []
+    go(page, app, "compare?base=base&runs=limits")
+    page.get_by_role("button", name="Open tour_mode").click()
+    page.locator("#panel-tour_mode").get_by_role("button", name="Walk").first.click()
+    runs = page.get_by_role("region", name=re.compile("^Walk in every run"))
+    runs.wait_for()
+    page.route(re.compile("dashboard/spread"), lambda route: asked.append(route))
+    dashboard_city.edit_meta(city / "runs/base", ended="2030-01-01T00:00:00")
+    for _ in range(100):
+        if asked:
+            break
+        page.wait_for_timeout(100)
+    assert asked
+    page.wait_for_timeout(300)  # it is drawn
+    assert not runs.count() and page.get_by_text("Reading every run").count()
+    asked[0].continue_()
+    runs.wait_for()
+
+
+def test_where_tables_were_saved_is_not_said_of_other_tables(app, page):
+    """The answer comes after another segment was picked."""
+    late: list = []
+    page.route(re.compile("dashboard/save"), lambda route: late.append(route))
+    go(page, app, "compare?base=base&runs=short_walks")
+    page.get_by_role("heading", name="short_walks beside base").wait_for()
+    page.get_by_role("button", name="Save these tables").click()
+    page.get_by_text("Saving…").wait_for()
+    page.get_by_label("Saved segment").select_option("low_income")
+    page.get_by_role("heading", name="short_walks beside base for low_income").wait_for()
+    with page.expect_response(re.compile("dashboard/save")):
+        late[0].continue_()
+    page.wait_for_timeout(500)  # it is drawn, if it is
+    assert not page.get_by_text("Saved to").count()
+
+
+def test_a_household_of_a_run_made_again_is_shown_as_it_is_now(app, page, city):
+    """The page stays in sight while the run is made again, as in a terminal beside it, so nobody comes back to it."""
+
+    def choices(run: str) -> dict[tuple, dict]:
+        """What each person of the first households chose alone, by household and choice."""
+        homes = [row["id"] for row in told(app, "households", run, sort="id")["rows"]]
+        each = [(id, c) for id in homes for c in told(app, "household", run, id=id)["choices"] if len(c["who"]) == 1]
+        return {(id, c["id"]): c for id, c in each}
+
+    before, after = choices("base"), choices("short_walks")
+    home, its = next(k for k, c in before.items() if k in after and after[k]["took"] != c["took"])
+    was, now = before[home, its], after[home, its]
+    go(page, app, address("base", home, was["who"][0]))
+    says = lambda c: panel(page, "The person").get_by_role("button", name=re.compile(f"^{c['title']}: {c['took']}"))
+    says(was).first.wait_for()
+    n = says(now).count()
+    assert main(["run", str(city), "--scenario", "short_walks", "--name", "base", *dashboard_city.OPT]) == 0
+    says(now).nth(n).wait_for()
+
+
+def test_a_change_that_is_too_small_to_name_is_not_said_to_be_none(app, page):
+    """One of tens of thousands of tours goes by another mode: the change of the share is 0.0 points on the page."""
+
+    def tiny(asked) -> None:
+        """The app's answer, as if each table had many rows and hardly any of them had changed."""
+        got = asked.fetch()
+        its = got.json()
+        for panel in its["panels"]:
+            panel["few"] = False
+            for row in [*panel["alternatives"], *panel["groups"], *panel["biggest"].values()]:
+                for change in row["changes"].values() if "changes" in row else [row]:
+                    change["change"] = size * (change["change"] or 0)
+        asked.fulfill(response=got, json=its)
+
+    page.route(re.compile(r"/api/dashboard\?"), tiny)
+    said = page.get_by_role("navigation", name="Decisions").locator("p").first
+    for size, says in ((1e-5, "No change is large enough to name."), (0, "None of these changed.")):
+        go(page, app, "compare?base=base&runs=short_walks")
+        page.reload()
+        said.get_by_text(says).wait_for()

@@ -368,6 +368,22 @@ def test_two_zone_skims_are_written_again_only_when_a_file_or_the_zones_changed(
     assert write([3, 7, 3, 5, 3])[0] == 0.75
 
 
+def test_two_zone_skims_are_written_again_when_other_skims_are_asked_for(omx_files):
+    store, bike = omx_files / "skims", omx_files / "bike.csv"
+
+    def write(pairs, ignore):
+        write_two_zone_store(store, MODEL_ZONES, MODEL_LARGE, [omx_files / "road.omx"], pairs, ignore=ignore)
+        skims = TwoZoneSkims(SkimStore(store / "large"), SmallZones.open(store / "small"))
+        return skims.lookup("BIKE", [20], [30], "AM")[0], skims.names()
+
+    bike.write_text("OMAZ,DMAZ,BIKE,WALK\n20,30,-1.5,4\n")
+    assert write({bike: ["BIKE", "WALK"]}, ["BIKE__*"]) == (-1.5, {"BIKE", "WALK", "TIME"})  # the pair's own
+    assert write({bike: ["WALK"]}, ["BIKE__*"]) == (105.0, {"BIKE", "WALK", "TIME"})  # between the large zones
+    assert write({bike: ["BIKE"]}, ["BIKE__*", "TIME*"]) == (-1.5, {"BIKE"})
+    bike.unlink()  # a file put away: what is there is used
+    assert write({bike: ["BIKE"]}, ["BIKE__*", "TIME*"]) == (-1.5, {"BIKE"})
+
+
 def test_a_large_zone_the_skims_lack_is_an_error(omx_files):
     with pytest.raises(DataError, match=r"road.omx: no zone \[8\]"):
         write_two_zone_store(omx_files / "skims", MODEL_ZONES, [3, 7, 3, 5, 8], [omx_files / "road.omx"], {})

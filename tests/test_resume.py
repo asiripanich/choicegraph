@@ -20,6 +20,7 @@ from choicegraph.core.status import status
 from choicegraph.core.world.log import ChoiceLog
 from choicegraph.errors import SpecError
 from citydata import assert_same
+from projects import write_project
 
 ONE_RUN = [m for m in runs.MARKERS if m != runs.STUDY]  # a study's folder has a note of its own (tests/test_study.py)
 
@@ -532,6 +533,94 @@ def test_a_file_only_later_steps_read_may_change(city, tmp_path):
     coefficients.write_text(coefficients.read_text().replace("b_cost,,-0.35", "b_cost,,-0.55"))
     resumed = choicegraph.resume(ck, into=tmp_path / "rest").finish()
     assert resumed.log.count() > 0  # carried on with the edited coefficients
+
+
+CARS = """
+entities:
+  households: {key: household_id, attrs: {income: , luck: {type: float, draw: {normal: luck}}}}
+  cars: {key: car_id, attrs: [price]}
+"""
+CAR = """
+model: car
+unit: households
+alternatives_from: cars
+files: {cars: cars.csv}
+coefficients: car.csv
+utilities: [p.b_price * alt.price * (chooser.luck > 0) / chooser.income]
+"""
+FIRST = 'model: first\nunit: households\nalternatives: [a, b]\ncoefficients: first.csv\nutilities: ["p.asc[alt]"]\n'
+
+
+@pytest.fixture
+def cars(tmp_path):
+    """A project whose second step chooses a row of a file beside its spec, and a checkpoint before that step."""
+    models = {
+        "first.yaml": FIRST,
+        "first.csv": "name,index,value,a,b\nasc,,,0,0.5\n",
+        "car.yaml": CAR,
+        "car.csv": "name,index,value\nb_price,,-1\n",
+        "cars.csv": "price\n10\n20\n30\n",
+    }
+    steps = "  - {model: models/first.yaml, as: first}\n  - {model: models/car.yaml, as: car}\n"
+    root = write_project(tmp_path / "cars", "", CARS, steps, models)
+    (root / "project.yaml").write_text("run: [travel]\nseed: 3\ninputs: {households: households}\n")
+    (root / "inputs").mkdir()
+    people = pl.DataFrame({"household_id": range(1, 201), "income": 9.0, "size": [1, 2] * 100})
+    people.write_csv(root / "inputs" / "households.csv")
+    choicegraph.open(root).run_until("car", save=tmp_path / "ck")
+    return root
+
+
+def test_a_python_step_that_reads_such_a_table_is_stale_too(cars, tmp_path):
+    """It names the table under reads:, and not the file."""
+    travel = cars / "packages" / "travel"
+    look = "def look(households, cars):\n    return households.select('household_id', low=cars['price'].min())\n"
+    (travel / "steps.py").write_text(look)
+    edit(travel / "entities.yaml", "{income: ,", "{income: , low: ,")
+    step = "  - {python: steps.look, reads: [households, cars], writes: [households.low]}\n"
+    edit(travel / "package.yaml", "steps:\n", f"steps:\n{step}")
+    choicegraph.open(cars).run_until("car", save=tmp_path / "ck")
+    choicegraph.resume(tmp_path / "ck").finish().save(tmp_path / "whole")
+    assert status(tmp_path / "whole", cars).stale == []
+    edit(travel / "models" / "cars.csv", "10\n", "5\n")
+    found = {s.step: s.reason for s in status(tmp_path / "whole", cars).stale}
+    assert found == {"look": "coefficients changed: cars.csv", "car": "coefficients changed: cars.csv"}
+    with pytest.raises(SpecError, match=r"models/cars.csv changed, read by travel.look\n"):
+        choicegraph.resume(tmp_path / "ck")
+
+
+def edit(file, old, new):
+    text = file.read_text()
+    assert old in text
+    file.write_text(text.replace(old, new))
+
+
+@pytest.mark.parametrize("rows", ["price\n10\n20\n3\n", "price\n10\n20\n30\n5\n", "price\n10\n"])
+def test_a_table_that_only_later_steps_read_from_a_file_beside_the_spec_may_change(cars, tmp_path, rows):
+    """files: of a spec is read as a run starts, so the checkpoint has the table as the file was."""
+    before = choicegraph.resume(tmp_path / "ck").finish().view("households")
+    (cars / "packages" / "travel" / "models" / "cars.csv").write_text(rows)
+    whole = choicegraph.open(cars)
+    whole.simulate()
+    resumed = choicegraph.resume(tmp_path / "ck").finish()
+    assert_same(resumed, whole)
+    assert not resumed.view("households").equals(before)
+
+
+def test_a_random_draw_that_is_declared_otherwise_is_refused(cars, tmp_path):
+    """The checkpoint has the draws made as the run started."""
+    edit(cars / "packages" / "travel" / "entities.yaml", "{normal: luck}", "{uniform: luck}")
+    with pytest.raises(SpecError, match="the draw: of households.luck changed. A run reads its tables as it starts"):
+        choicegraph.resume(tmp_path / "ck")
+
+
+def test_a_column_of_the_inputs_that_the_checkpoint_did_not_take_in_is_refused(cars, tmp_path):
+    travel = cars / "packages" / "travel"
+    edit(travel / "entities.yaml", "{income: ,", "{income: , size: , other: ,")
+    choicegraph.resume(tmp_path / "ck").finish()  # which no step reads
+    edit(travel / "models" / "car.yaml", "/ chooser.income", "/ chooser.size")
+    with pytest.raises(SpecError, match="it has no households.size, new in the project, which car reads. A run reads"):
+        choicegraph.resume(tmp_path / "ck")
 
 
 def test_steps_that_changed_before_the_checkpoint_are_refused(city, tmp_path):

@@ -259,6 +259,7 @@ def test_one_command_at_a_time(city, capsys):
     assert "runs of a study that was killed are still going" in capsys.readouterr().err
 
 
+@pytest.mark.slow
 def test_a_study_that_was_killed_reads_the_run_that_had_finished(city):
     assert city.study("--runs", "2") == 0
     meta = study_runs.read(city.folder)

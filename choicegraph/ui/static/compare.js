@@ -121,7 +121,7 @@ export function CompareScreen({ hash, visit, signature }) {
       ${state.could ? html`<header class="ctitle"><div><h1>What people could choose <span>in</span> ${called(run(lookedAt)) || lookedAt}${view && fresh && view.segment ? html` <span>for</span> ${view.segment}` : null}</h1></div></header>` : html`<${Title} state=${state} view=${fresh ? view : null} columns=${columns} here=${here} some=${some} question=${key} base=${run(state.base)} wrong=${wrong.length > 0} askSave=${() => setSaving(true)} />`}
       ${fresh && Object.keys(view.warned).length ? html`<div class="cwarned" role="note">${Object.entries(view.warned).map(([name, why]) => html`<p key=${name}><span class="mono">${name}</span>${state.anyway.includes(name) ? " is shown all the same. " : ": "}${ticked(sentence(why, [...known]))}
         ${name === state.base ? null : html` <button class="link" onClick=${() => { focusOn(boxOf(name)); go({ places: take(state.places, name) }); }} aria-label=${`Leave ${name} out`}>Leave it out</button>`}</p>`)}</div>` : null}
-      ${view && ready ? html`<${Who} run=${state.base} levels=${view.levels} columns=${columns} filters=${state.filters} segments=${view.segments} fresh=${fresh} wrong=${fresh ? view.wrong : {}}
+      ${view && ready ? html`<${Who} run=${state.base} made=${(run(state.base) || {}).ended} levels=${view.levels} columns=${columns} filters=${state.filters} segments=${view.segments} fresh=${fresh} wrong=${fresh ? view.wrong : {}}
         setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} />` : null}
       ${!ready ? !bases(runs).length ? html`<${NoBase} />` : state.base ? html`<section class="ccard cstate"><h2>${state.base} is gone</h2><p class="mut">There is no saved run of this name any more. Pick another base on the left.</p></section>` : null : null}
       ${failed ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${sentence(failed, [...known])}</p>
@@ -157,17 +157,20 @@ const ticked = (text) => text.split("`").map((part, i) => i % 2 ? html`<span cla
 function Title({ state, view, columns, here, some, question, base, wrong, askSave }) {
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(null);
+  const now = useRef(null);
+  now.current = question;
   const names = view && !wrong ? [...new Set(columns.map((c) => c.run))] : here;
   useEffect(() => { setSaved(null); setCopied(false); }, [question]);  // it stays while the same tables are shown
   const copy = async () => {
     try { await navigator.clipboard.writeText(view.command); setCopied(true); } catch (e) { setCopied(false); }
   };
   const save = async () => {
+    const say = (what) => { if (now.current === question) setSaved(what); };  // other tables may be shown by the time it is done
     setSaved({ text: "Saving…" });
     try {
       const out = await api("dashboard/save", { base: state.base, runs: [...new Set(columns.map((c) => c.run))], segment: view.segment, anyway: state.anyway });
-      setSaved({ text: `Saved to ${out.saved.join(", ")}` });
-    } catch (e) { setSaved({ text: String(e.message || e), bad: true }); }
+      say({ text: `Saved to ${out.saved.join(", ")}` });
+    } catch (e) { say({ text: String(e.message || e), bad: true }); }
   };
   const unnamed = view && some && !view.segment && !wrong;
   return html`<header class="ctitle">
@@ -217,12 +220,14 @@ function Decisions({ panels, columns, rank, order, current, open, faded }) {
   }
   const says_ = sorted ? "The biggest first" : "In run order";
   const any = columns.length > 0 && panels.some((p) => largest(p, rank));
-  // tables of so few rows that no change in them is named here: each says so itself
-  const small = panels.some((p) => p.few && rank.of.some((c) => (p.biggest[c.name] || {}).change));
+  // the tables that changed though no change in them is named here: each says why itself, but for a change that is too small to say
+  const changed = panels.filter((p) => rank.of.some((c) => (p.biggest[c.name] || {}).change));
+  const unnamed = !changed.length ? "None of these changed." : changed.every((p) => p.few) ? "Only tables of fewer than 500 rows changed."
+    : changed.every((p) => p.few || p.by_zone) ? "Only tables by zone, or of fewer than 500 rows, changed." : "No change is large enough to name.";
   const study = rank.of.length > 0 && rank.of.every((c) => c.kind === "study");
   const says = !columns.length ? "In run order. A click opens one."
     : rank.own ? `${says_}, each with the farthest that the study's inputs move it.`
-    : !rank.ranged ? any ? `${says_}, each with its largest change. A hollow mark could be chance.` : `In run order. ${small ? "Only tables of fewer than 500 rows changed." : "Nothing changed."}`
+    : !rank.ranged ? any ? `${says_}, each with its largest change. A hollow mark could be chance.` : `In run order. ${unnamed}`
     : study ? any ? `${says_}, each with its largest change that goes ${drawnWords(rank.of[0]).same}.` : "In run order. No change goes the same way in every draw."
     : any ? `${says_}, each with its largest clear change.` : "In run order. No change is clear yet.";
   const item = (p) => {

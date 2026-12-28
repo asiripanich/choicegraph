@@ -963,6 +963,7 @@ def _given(name: str, tree: ast.expr, table: str, translator: Annotator, result:
                 "name here and in what reads it after this file"
             )
         write_out(name, old, table, state, result)
+        tree = inlined(tree, name, old)  # of a temporary that an earlier row made of it
         if first:
             state.before[name] = old
     elif first:

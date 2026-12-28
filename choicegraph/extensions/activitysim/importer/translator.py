@@ -562,7 +562,8 @@ class Translator(ast.NodeTransformer):
                 return self._cut(self.visit(x), {str(k.arg): self._literal(k.value) for k in keywords})
             case ast.Call(ast.Attribute(ast.Call(ast.Attribute(ast.Name("pd"), "cut"), [x], keywords), "astype")):
                 options = {str(k.arg): self._literal(k.value) for k in keywords}
-                return _as_type(self._cut(self.visit(x), options, blank=False), node)  # which a blank would stop
+                whole = "int" in ast.unparse(node.args[0])  # which a blank would stop, and a float keeps
+                return _as_type(self._cut(self.visit(x), options, blank=not whole), node)
             case ast.Call(ast.Name("other_than"), [key, cond]):
                 return self.other_than(key, cond)
             case ast.Call(ast.Attribute(ast.Name("pd"), "Series"), [x, *more]):  # a column with the rows' index

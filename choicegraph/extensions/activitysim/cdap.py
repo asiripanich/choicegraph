@@ -178,6 +178,8 @@ def _store_option(step, model, groups, where: str) -> None:
     if link is None or link.target != "households":
         raise SpecError(f"{where}: group_option stores households.{OPTION_COLUMN}, so group: is the household link")
     key = decl.entities["households"].key
+    if groups is None:  # nobody chose, as in a small block
+        groups = pl.DataFrame(schema={model.spec.group: pl.Int64, "option": pl.Int64})
     out = groups.select(
         pl.col(model.spec.group).cast(pl.Int64).alias(key), pl.col("option").cast(pl.Int64).alias(OPTION_COLUMN)
     )

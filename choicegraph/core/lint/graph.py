@@ -73,7 +73,7 @@ from ..world.model_files import model_files
 from ..world.store import parse_sample
 from .problems import Problem
 from .ready import ToGet, map_notes, missing_skims, to_get
-from .unread import packages_never_run, unread_rows, unread_specs
+from .unread import misspelt_folders, packages_never_run, unread_rows, unread_specs
 
 
 @dataclass
@@ -327,6 +327,7 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
                 g.notes += coefficient_rows.notes(rows, pkg)
                 g.said_by_run += coefficient_rows.new_keys(rows, pkg)
             g.notes += g.said_by_run
+        g.notes += misspelt_folders(pdecl.folders, names)
         g.notes += unread_specs(pdecl.folders, decl.packages.values())
         g.notes += unread_rows((model for _, model in _models(decl)), pdecl.root)
         g.notes += [

@@ -63,7 +63,7 @@ such as a CSV that two models share.
 | `model` | the model's name, used in the choice log and by other models' logsums; the file's name when left out |
 | `coefficients` | the CSV of parameter values, beside the spec; the one of the file's name when left out |
 | `od` | which chooser columns hold the origin, destination and periods for skim lookups |
-| `logsums` | the models whose logsums the utilities read, each by its spec file beside this one: `logsums: {tour_mode: tour_mode.yaml}`; one spec may serve under two names (`logsums: {mode_out: trip_mode.yaml, mode_back: trip_mode.yaml}`) |
+| `logsums` | the models whose logsums the utilities read, each by its spec file beside this one: `logsums: {tour_mode: tour_mode.yaml}`; one spec may serve under two names (`logsums: {mode_out: trip_mode.yaml, mode_back: trip_mode.yaml}`). It is worked out over every alternative, so that spec has no `sample:` |
 | `logsum_via` | in a mode choice: the spec that draws the zone on the way (`od: {via: ...}`), such as a park and ride lot, for each row where another model reads this one's logsum ([park and ride](https://cg.amarin.dev/stable/extensions/activitysim/park-and-ride.html#let-destination-choice-see-the-lots)) |
 | `files` | tables the model reads from files beside the spec, each read into its table before the run: `files: {tdd_alts: tour_departure_and_duration_alternatives.csv}`; models that read one table name the same file |
 | `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30}` ([below](#sampling-alternatives)) |
@@ -430,6 +430,8 @@ utilities:
 - A key is a data reference of the chooser (`chooser.x`, or a linked entity's
   `hh.x`). Its name stands for it inside a parameter's `[...]`, in utilities, nest
   scales and `shadow_pricing:`, and nowhere else.
+- So `p.b[dest.area_type]` is refused in a destination model: the zone is what the chooser
+  picks. Write a term per value: `p.b_cbd * (dest.area_type == 'cbd')`.
 - With `values:`, the list of every value the data takes, `choicegraph lint` checks
   the coefficients file before any data is read: each value needs a matching row,
   with a cell for every alternative that has the term, and no row may name another
@@ -558,8 +560,8 @@ match.
 - Compiled once on a machine (about 10 s for a 21-mode nested logit) and kept in
   `~/.cache/choicegraph`, or the folder `CHOICEGRAPH_CACHE` names, for the user alone
   (see [compiled kernels](https://cg.amarin.dev/stable/performance.html#compiled-kernels)).
-- Computed with NumPy instead: a logsum model with `alternatives_from:`, a `sample:` or
-  `logsums:` of its own, the leg to the primary destination (`dp.`),
+- Computed with NumPy instead: a logsum model with `alternatives_from:` or `logsums:`
+  of its own, the leg to the primary destination (`dp.`),
   [two zone levels](https://cg.amarin.dev/stable/two-zone.html), or fewer than 4,096 pairs.
 - To check: each model step's row in `steps.csv` has `engine` (`kernel`, `numpy` or
   `mixed`) and, when a kernel was refused, `kernel_note` with the reason.
@@ -578,7 +580,7 @@ This holds for draws with replacement and for a Poisson sample, with shadow pric
   (`log(1 + p.size_X[purpose] * dest.X + ...)`) is computed once per segment and zone,
   not per chooser.
 - A skim from each zone to the chooser's own (`dp.DIST`) is read along a row of a
-  transposed copy of the matrix, kept next to it as `transposed/<NAME>__<PERIOD>.npy`
+  transposed copy of the matrix, kept next to it as `transposed/<digest>/<NAME>__<PERIOD>.npy`
   and shared by every scenario on the store through the page cache.
 - A model with shadow prices, or one that samples by `method: poisson`, computes its
   sample model the same way.

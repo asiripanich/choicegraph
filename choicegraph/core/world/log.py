@@ -623,17 +623,18 @@ class ChoiceLog:
         drop_choices(folder)
         folder.mkdir(parents=True, exist_ok=True)
         models: dict = {}
+        marks: dict[str, list[int]] = {}  # model -> who was in which round, of each part it chose in
         parts: dict[Path, list[Path]] = {}  # a file of the whole log -> the parts' files of it
         for save in dict.fromkeys(saves):  # listed twice when no step of a loop is left to its blocks
             for model, info in json.loads((save / "models.json").read_bytes()).items():
-                have = models.get(model)
-                if have is not None:
-                    info["reasons"] |= have["reasons"]  # a part with none of its choosers says False
-                    if have["rounds"] is not None:
-                        shared = info["chooser"] in partitioned
-                        info["rounds"] = add_marks((have["rounds"], info["rounds"])) if shared else have["rounds"]
-                models[model] = info
-                for path in (p for kind in TABLES[:-1] for p in _files(save, kind, model)):
+                have = models.setdefault(model, info)
+                have["reasons"] |= info["reasons"]  # a part with none of its choosers says False
+                files = [path for kind in TABLES[:-1] for path in _files(save, kind, model)]
+                if (
+                    files and info["rounds"] is not None
+                ):  # it chose here: a part lists the models of those before it too
+                    marks.setdefault(model, []).append(info["rounds"])
+                for path in files:
                     held = parts.setdefault(path.relative_to(save), [])
                     if not held or info["chooser"] in partitioned:
                         held.append(path)
@@ -647,6 +648,8 @@ class ChoiceLog:
             stack_files(paths, folder / file)
             for path in paths:  # one model at a time, so that the disk never holds the log twice
                 delete(path)
+        for model, each in marks.items():
+            models[model]["rounds"] = add_marks(each) if models[model]["chooser"] in partitioned else each[0]
         (folder / "models.json").write_text(json.dumps(models, indent=1), encoding="utf-8")
         for name, where in (("loop", record), ("demand", folder), ("shadow_rounds", folder)):
             if (saves[0] / f"{name}.parquet").exists():

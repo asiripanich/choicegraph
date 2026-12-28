@@ -44,7 +44,7 @@ from typing import Any, cast
 import yaml
 
 from .. import spec_tree
-from .._yaml import STEP_KEYS, compose, load_yaml, scan
+from .._yaml import EXPONENT, STEP_KEYS, compose, load_yaml, scan
 from ..core.packages import step_changes
 from ..yaml_lines import key_lines
 from .edits import EditError
@@ -55,15 +55,24 @@ LIST_OPS = ("move_step", "take_out_step", "put_back_step")
 TAKE_OUT = object()  # set_step_change's change that takes the step out: `name: null`
 
 
+class _Dumper(yaml.SafeDumper):
+    """Writes the text '1e-3' in quotes: without them load_yaml reads a number."""
+
+
+_Dumper.add_implicit_resolver(*EXPONENT)
+
+
 def flow(value: object) -> str:
     """A value as one line of YAML, the way package.yaml writes settings: `10`, `[1, 2]`, `{a: 1}`."""
-    out = yaml.safe_dump(value, default_flow_style=True, sort_keys=False, width=10**9, allow_unicode=True).strip()
+    out = yaml.dump(
+        value, None, _Dumper, default_flow_style=True, sort_keys=False, width=10**9, allow_unicode=True
+    ).strip()
     return out[: -len("...")].strip() if out.endswith("\n...") or out.endswith("...") else out
 
 
 def parse_value(text: str) -> object:
     try:
-        value = yaml.safe_load(text)
+        value = load_yaml(text)
     except yaml.YAMLError as exc:
         raise EditError(f"{text!r} does not read as YAML: {str(exc).splitlines()[0]}") from None
     if value is None:
@@ -885,7 +894,7 @@ def entry_value(text: str, words: bool) -> object:
         return None
     if words:
         try:
-            value = yaml.safe_load(text)
+            value = load_yaml(text)
         except yaml.YAMLError:
             return text.strip()
         return value if isinstance(value, (bool, int, float)) else spec_tree.one_line(text)

@@ -211,7 +211,8 @@ def test_the_imported_project_runs(tmp_path):
         :-2
     ]  # without the subtours, which get no destination here
     mode = {"run_atwork_pnr_lot_choice": None}
-    out, _ = imported(tmp_path, settings={"models": models}, tour_mode_choice=mode)
+    tables = {"tables": [{"tablename": "tours"}]}
+    out, _ = imported(tmp_path, settings={"models": models, "output_tables": tables}, tour_mode_choice=mode)
     data = tmp_path / "data"
     data.mkdir()
     zones, n = np.arange(1, 7), 400
@@ -240,6 +241,9 @@ def test_the_imported_project_runs(tmp_path):
     assert rides["pnr_zone"].null_count() == 0 and set(rides["pnr_zone"]) == {2, 3}
     at = dict(rides["pnr_zone"].value_counts().iter_rows())
     assert at[2] == 40 < at[3]  # it was full, so the rest went on to the next
+    final = pl.read_parquet(out / "runs/base/outputs/activitysim/final_tours.parquet").sort("tour_id")
+    lots = world.table("tours").sort("tour_id")["pnr_zone"]
+    assert final["pnr_zone_id"].to_list() == lots.fill_null(-1).to_list()  # as ActivitySim's own file has it
     # who has a car sees the lots in the logsums, and works more often where the railway goes
     share = tours.group_by(could.alias("could")).agg((pl.col("destination") == 5).mean()).sort("could")["destination"]
     assert share[1] > share[0] + 0.15
