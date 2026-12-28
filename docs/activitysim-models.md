@@ -45,8 +45,8 @@ Leave `--sample 2000` out to run every household. `choicegraph ui WORK/NAME` ope
 
 ## What the numbers are, and are not
 
-- **The data is a small part of each region**, cut out by ActivitySim to try the model: the middle of San Francisco, or the zones around the National Mall in Washington. So
-  most people in the figure walk, and it says nothing about the whole city.
+- **The data is a small part of each region**, cut out by ActivitySim to try the model: the middle of San Francisco, or the zones around the National Mall in Washington. That
+  is why so many walk in the figure, and it says nothing about a whole city.
 - **The choices are ActivitySim's**, but for faults of ActivitySim's own: [what was compared](import-check.md#what-is-left-in-activitysims-examples).
 - **SEMCOG's four university models are left out.** Its import report names them.
 - To see a whole region run, with roads and transit, go to [the Bay Area](bay-area.md).
