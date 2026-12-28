@@ -49,7 +49,11 @@
 .scn-cell input { width: 100%; border: 1px solid transparent; border-radius: 6px; background: transparent; padding: 6px 8px; font-size: var(--t-body); font-variant-numeric: tabular-nums; }
 .scn-cell input.mono { font: var(--t-code) var(--mono); }
 .scn-cell input::placeholder { color: transparent; }
-.scn-cell input:hover::placeholder, .scn-cell input:focus::placeholder { color: #74757f; opacity: 1; }
+.scn-cell input:hover::placeholder, .scn-cell input:focus::placeholder, .scn-cell.theirs input::placeholder { color: #74757f; opacity: 1; }
+.scn-cell.theirs { background: #faf7ff; }
+.scn-starts { display: flex; align-items: center; gap: 5px; margin: 1px 0 3px; color: var(--mut); white-space: nowrap; }
+.scn-starts select { flex: 0 1 auto; min-width: 0; max-width: 100%; border: 1px solid transparent; border-radius: 5px; background: transparent; padding: 2px 4px; font-size: var(--t-small); color: var(--ink); }
+.scn-starts select:hover, .scn-starts select:focus { border-color: var(--edge); background: #fff; }
 .scn-was { display: flex; gap: 8px; padding: 0 9px 2px; font-size: var(--t-small); color: var(--bad); }
 .scn-was .link { padding: 0; font-size: var(--t-small); }
 /* the studies, whose cells are ranges */
@@ -69,6 +73,7 @@
 .scn-none { padding: 18px 20px 0; }
 .scn-none p { max-width: 66ch; }
 .scn-naming { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.scn-naming .sbox.left { width: 27ch; }  /* 2050_dearer_driving, and room for more */
 .scn-like { display: flex; align-items: center; gap: 7px; font-size: var(--t-body); }
 .scn-else { padding: 4px 20px 0; }
 .scn-kinds, .scn-find { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 10px; }

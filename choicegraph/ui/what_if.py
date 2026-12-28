@@ -355,8 +355,10 @@ def _unused(loaded: "_Loaded", name: str) -> str:
 
 
 def _same(ws: "Workspace", rows: Mapping[str, float]) -> str | None:
-    """A scenario that changes exactly these things to these numbers."""
+    """A scenario that changes exactly these things of the project to these numbers."""
     for column in scenario_sheet._columns(ws):
+        if column.extends:  # it changes what another scenario changes, too
+            continue
         cells = column.cells()
         try:
             if cells.keys() == rows.keys() and all(float(cells[r].text) == x for r, x in rows.items()):

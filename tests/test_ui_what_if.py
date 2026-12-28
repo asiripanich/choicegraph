@@ -139,8 +139,15 @@ def test_two_changes_of_one_thing_are_refused(ws):
     assert "bus_fare" in wrong(ws, ("skims/*_fare", 0), ("skims/bus_fare", 0.5))
 
 
-def test_a_scenario_that_says_the_same_is_named(ws):
+def test_a_scenario_that_says_the_same_is_named(ws, made):
+    free = made / "scenarios" / "free_buses.yaml"
+    was = free.read_text(encoding="utf-8")
     assert what_if.checked(ws, draft(("skims/bus_fare", 0)))["same"] == "free_buses"
+    (made / "scenarios" / "later.yaml").write_text("constants: {fuel: 30}\n", encoding="utf-8")
+    free.write_text(f"extends: later\n{was}", encoding="utf-8")  # now it changes the fuel too
+    assert what_if.checked(Workspace(made), draft(("skims/bus_fare", 0)))["same"] is None
+    free.write_text(was, encoding="utf-8")
+    (made / "scenarios" / "later.yaml").unlink()
 
 
 def test_a_time_of_nothing_is_refused_where_a_formula_takes_it_for_no_service(made, tmp_path):

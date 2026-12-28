@@ -206,7 +206,8 @@ positional arguments:
 options:
   -h, --help      show this help message and exit
   --base RUN      the run to compare it with (default: the one that run --base gave, else the run
-                  of its flow without a scenario, base)
+                  of the scenario that it starts from, else the run of its flow without a
+                  scenario, base)
   --segment NAME  compare a part of the population: a segment of the project's segments.yaml, such
                   as low_income; the tables have every model's choices too, and go to
                   runs/NAME/compare/SEGMENT
@@ -452,8 +453,9 @@ options:
                         afresh, as the base run did, instead of from the base run's final road
                         times and prices
   --base RUN            the base run whose final road times and shadow prices a scenario starts
-                        from: a run's name or its folder (default: the run of its flow without a
-                        scenario, base). compare then puts the run beside that one
+                        from: a run's name or its folder (default: the run of the scenario that it
+                        starts from, else the run of its flow without a scenario, base). compare
+                        then puts the run beside that one
   --mode {micro,fractional}
                         default micro
   --sample N|PERCENT|IDS

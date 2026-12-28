@@ -23,18 +23,21 @@ import { RunScreen } from "./run-screen.js";
 import { ScenariosScreen } from "./scenarios-screen.js";
 import { StepPage } from "./step.js";
 import { SummaryPage } from "./summary-page.js";
+import { readWhole, WHOLE, wholeAddress, WholeModel } from "./whole-model.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
 
 // #project/PAGE (project-screen.js), #project/tables/NAME (tables.js), #project/files/FILE; #scenarios (scenarios-screen.js); #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP; #run/estimate;
 // #calibration/NAME, #estimation/NAME and #summary/NAME, which set one up, a new one with no name; #results?... (compare-state.js),
 // #explain/RUN/HOUSEHOLD/N/CHOICE (households.js: N is a person's number, 0 for everyone; each part may be left out with those after it),
+// #explain/RUN/model/MODEL/OPTION (whole-model.js),
 // or a step: #package.step or #package.step|its file
 function placeFromHash() {
   if (/^#results(\?|$)/.test(location.hash)) return { screen: "results", hash: location.hash };
-  let parts, of = "";
+  let parts, of = "", query = "";
   try {
-    const [path, query] = location.hash.slice(1).split("?");
+    let path;
+    [path, query] = location.hash.slice(1).split("?");
     parts = path.split("/").map(decodeURIComponent);
     of = new URLSearchParams(query || "").get("of") || "";
   } catch (e) { parts = [""]; }  // cut short
@@ -45,6 +48,7 @@ function placeFromHash() {
   if (head === "run" && run === "estimate") return { screen: "run", calibrates: false, estimates: true, calibration: "", picked: part || "", of };
   if (head === "run") return { screen: "run", calibrates: false, calibration: "", picked: run || "", of };
   if (head === "calibration" || head === "estimation" || head === "summary") return { screen: head, name: run || "" };
+  if (head === "explain" && part === WHOLE) return readWhole(run, n, choice, query);
   if (head === "explain") return { screen: "explain", run: run || "", id: part || "", n: Number(n) || 0, choice: choice || "" };
   const [id, file] = parts.join("/").split("|");
   return { screen: "models", id: id || null, file: file || null };
@@ -55,7 +59,7 @@ const runAddress = (step = "", of = "", calibration = null) =>
   ["run", ...(calibration === null ? [] : ["calibrate", calibration]), step].filter(Boolean).map(encodeURIComponent).join("/") + (of ? `?of=${encodeURIComponent(of)}` : "");
 const setUpAddress = (kind, name) => [kind, name].filter(Boolean).map(encodeURIComponent).join("/");  // no name: a new one
 const resultsAddress = (run) => `results?base=${encodeURIComponent(run)}`;  // that run alone
-const explainAddress = ({ run, id, n, choice }) => ["explain", run, id, n || choice && "0", choice].filter(Boolean).map(encodeURIComponent).join("/");
+const explainAddress = ({ run, id, n, choice, whole, ...more }) => whole ? wholeAddress({ run, ...more }) : ["explain", run, id, n || choice && "0", choice].filter(Boolean).map(encodeURIComponent).join("/");
 
 const isStep = (id) => ![isLoop, isRun, isAdd].some((is) => is(id));  // and not another page of the Models tab
 
@@ -296,6 +300,7 @@ function App() {
     ${body}</div><//>`;
   if (place.screen === "results") return frame(html`<${ResultsScreen} hash=${place.hash} visit=${(to, replace) => visit(to.slice(1), replace)} signature=${signature} summary=${(name) => visit(setUpAddress("summary", name))}
     openStep=${open} calibrate=${(name) => visit(runAddress("", "", name))} accepted=${(made) => { setChanges(made); loadAll(); }} toRun=${() => visit("run")} seeTimes=${(run) => visit(runAddress("", run))} carryOn=${(run) => { setForm({ ...form, from: run, name: "", asked: true }); visit("run"); }} />`);
+  if (place.screen === "explain" && place.whole) return frame(html`<${WholeModel} place=${place} visit=${(to, replace) => visit(explainAddress(to), replace)} toRun=${() => visit("run")} toMethod=${() => visit("project/run")} signature=${signature} />`);
   if (place.screen === "explain") return frame(html`<${ExplainScreen} place=${place} visit=${(to, replace) => visit(explainAddress(to), replace)} toRun=${() => visit("run")} signature=${signature} />`);
   if (place.screen === "run") return frame(html`<${RunScreen} project=${project} order=${order} reads=${reads} picked=${place.picked} of=${place.of} see=${(...to) => visit(runAddress(...to))}
     calibrates=${place.calibrates} calibration=${place.calibration} form=${form} setForm=${setForm} setUp=${(name) => visit(setUpAddress("calibration", name))} estimates=${place.estimates} estimate=${(name) => visit(name === undefined ? "run/estimate" : setUpAddress("estimation", name))} seeResults=${(run) => visit(resultsAddress(run))} compare=${(runs) => visit(writeHash(runs).slice(1))} toStudy=${() => visit("scenarios")} open=${open} />`);

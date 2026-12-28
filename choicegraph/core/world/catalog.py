@@ -12,8 +12,8 @@ project.yaml's `skims:` names the run's skim store (a run is one year, so there 
       times: {"*_FAR": 1.2, "SOV_BTOLL|HOV2_BTOLL": 1.1}   # * any text, a|b either; names without their period
 
 times: is mostly a scenario's, where it may stand alone: the store is then the project's own, mapped as it is and
-shared with every other run (`Scaling`). It is for all the stores of a list, where it stands as the last entry:
-[skims.omx, trucks.omx, {times: {"*_FAR": 1.2}}].
+shared with every other run (`Scaling`), and it goes over the project's times: pattern by pattern. It is for all the
+stores of a list, where it stands as the last entry: [skims.omx, trucks.omx, {times: {"*_FAR": 1.2}}].
 
 With zones at two levels (docs/two-zone.md), store: holds the skims between large zones
 and small_zones: the folder with the small zones and the skims between pairs of them.
@@ -35,11 +35,12 @@ final one and the one before it).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
 import warnings
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -57,37 +58,82 @@ if TYPE_CHECKING:
 # settings of local.yaml that a run takes as options, each with a flag of its own (--skims-dir)
 INPUTS_OPTION = "inputs_dir"  # the folder of the input files
 SKIMS_OPTION = "skims_dir"  # the folder of the skim stores
+SAID = 6  # skims that are named of those that are read times one number
 
 
 @dataclass(frozen=True)
 class Scaling:
-    """`times:` of skims:, the numbers that some skims are read times."""
+    """`times:` of skims:, the numbers that some skims are read times. The project, the scenarios that a scenario starts
+    from and the scenario itself may each have one, laid over one another: a skim takes the number of the nearest that has a
+    pattern for it."""
 
     factors: dict[str, float]  # a pattern of skim names -> the number, in the patterns' order
     where: str  # the file that says so, for messages
+    below: Scaling | None = None  # the one that this lies over
 
-    def __str__(self) -> str:
-        return json.dumps(self.factors)
+    @property
+    def layers(self) -> list[Scaling]:
+        """What each file says, the nearest last."""
+        return [*(self.below.layers if self.below is not None else []), self]
+
+    @property
+    def patterns(self) -> dict[str, float]:
+        """The numbers of every layer by their pattern, the nearest's where several have one."""
+        return {pattern: factor for layer in self.layers for pattern, factor in layer.factors.items()}
 
     def of(self, names: Collection[str]) -> dict[str, float]:
-        """{skim: its number}, for those of these skims that a pattern fits."""
+        """`within`, when every pattern fits one of these skims at least."""
         problems = self.problems(names)
         if problems:
             raise SpecError("\n".join(problems))
         return self.within(names)
 
     def within(self, names: Collection[str]) -> dict[str, float]:
-        """`of`, for the skims of one store of several: a pattern may fit none of them."""
-        return {name: factor for pattern, factor in self.factors.items() for name in _fits(pattern, names)}
+        """{skim: its number}, for those of these skims, of one store of several, that are read times another than 1."""
+        return {name: factor for name, factor in self.given(names).items() if factor != 1}
+
+    def given(self, names: Collection[str]) -> dict[str, float]:
+        """`within`, with the skims that a pattern gives a 1."""
+        below = {} if self.below is None else self.below.given(names)
+        return below | {name: factor for pattern, factor in self.factors.items() for name in _fits(pattern, names)}
+
+    def said(self, names: Collection[str]) -> str:
+        """What these skims are read times, in the same words whichever patterns and files say it; "" for nothing. A run
+        keeps it, so that one that reads the same skims is not taken for another."""
+        by: dict[float, list[str]] = {}
+        for name, factor in sorted(self.within(names).items()):
+            by.setdefault(factor, []).append(name)
+        out = []
+        for factor, mine in sorted(by.items()):
+            left = mine[SAID:]
+            more = f" and {len(left)} more ({hashlib.sha256(' '.join(left).encode()).hexdigest()[:8]})" if left else ""
+            out.append(f"{factor!r} for {', '.join(mine[:SAID])}{more}")
+        return "; ".join(out)
+
+    def in_one(self, names: Collection[str] | None) -> dict[str, float]:
+        """times: of one file that says what these layers do together: their patterns, or the skims by name where the
+        patterns of two layers fit one skim. names: the skims there are, None when nobody can say yet."""
+        one = Scaling(self.patterns, self.where)
+        return one.factors if names is None or not one._twice(names) else by_name(self.given(names))
 
     def problems(self, names: Collection[str]) -> list[str]:
         """What is wrong with the patterns, for a store that holds these skims."""
+        return [problem for layer in self.layers for problem in (*layer._idle(names), *layer._twice(names))]
+
+    def _idle(self, names: Collection[str]) -> list[str]:
+        """The patterns of this layer that fit no skim, or a side of | that does not."""
+        some = f"; the store has {', '.join(sorted(names)[:3])}, ..."
+        return [
+            self._about(part, f"fits no skim{closest(part.replace('*', ''), sorted(names), some)}")
+            for pattern in self.factors
+            for part in pattern.split("|")
+            if not _fits(part, names)
+        ]
+
+    def _twice(self, names: Collection[str]) -> list[str]:
+        """The patterns of this layer that fit a skim which another of them fits."""
         out, taken = [], dict[str, str]()  # skim -> the pattern that fits it
         for pattern in self.factors:
-            for part in pattern.split("|"):
-                if not _fits(part, names):
-                    some = f"; the store has {', '.join(sorted(names)[:3])}, ..."
-                    out.append(self._about(part, f"fits no skim{closest(part.replace('*', ''), sorted(names), some)}"))
             twice = {taken[n]: n for n in _fits(pattern, names) if n in taken}
             out += [
                 self._about(pattern, f"fits {n}, and so does {other!r}: a skim takes one number")
@@ -96,18 +142,27 @@ class Scaling:
             taken |= dict.fromkeys(_fits(pattern, names), pattern)
         return out
 
-    def written(self, names: Iterable[str], step: str) -> list[str]:
+    def written(self, names: Collection[str], step: str) -> list[str]:
         """What is wrong with the patterns that fit one of these skims, which a step of the run writes."""
         return [
-            self._about(
+            layer._about(
                 pattern, f"fits {name}, which the step {step} writes: only a skim that no step writes can be scaled"
             )
-            for pattern in self.factors
+            for layer in self.layers
+            for pattern in layer.factors
             for name in _fits(pattern, names)[:1]
         ]
 
     def _about(self, pattern: str, says: str) -> str:
         return f"{self.where}: skims: times: {pattern!r} {says}"
+
+
+def by_name(numbers: Mapping[str, float]) -> dict[str, float]:
+    """times: that gives each of these skims its number, those of one number in one line."""
+    together: dict[float, list[str]] = {}
+    for name, number in sorted(numbers.items()):
+        together.setdefault(number, []).append(name)
+    return {"|".join(mine): number for number, mine in together.items()}
 
 
 def _fits(pattern: str, names: Iterable[str]) -> list[str]:
@@ -194,8 +249,8 @@ class SkimSource:
             self.digest = store_digest(self.store)
             if self.small_zones is not None:
                 self.digest += "+" + store_digest(self.small_zones)
-            if self.scaling is not None:
-                self.digest += f" times {self.scaling}"
+            if self.scaling is not None and (said := self.scaling.said(held_skims(self.folders()))):
+                self.digest += f" times {{{said}}}"
         return str(self.store) if self.small_zones is None else f"{self.store}+{self.small_zones}", self.digest
 
 

@@ -194,7 +194,7 @@ class Group:
     utility: tuple[float | None, float | None]  # the same, of the utility
     prob: tuple[float | None, float | None]
     chance: float  # of those that took it, how many had another favourite
-    favourite: str | None  # of those, mostly
+    favourite: int | None  # of those, mostly
     exact: bool
 
     @classmethod
@@ -236,7 +236,7 @@ class Group:
             mean(both, pl.col("utility") - pl.col("utility_rival")),
             mean(both, pl.col("prob")),
             float(lucky["weight"].sum()),
-            names.option(by["option_rival"][0]) if by.height else None,
+            by["option_rival"][0] if by.height else None,
             bool((weights["scale"] == 1).all()),
         )
 
@@ -258,9 +258,7 @@ def group(g: Group, top: int) -> str:
     for i, (label, took, others, gap) in enumerate(apart.iter_rows()):
         if i == 0:
             stop = "" if label.endswith(".") else "."
-            rows.append(
-                (mark("strong", "The difference"), f"{mark('more', label + stop)} {_side(g.option, took, others)}")
-            )
+            rows.append((mark("strong", "The difference"), f"{mark('more', label + stop)} {side(took, others)}"))
         else:
             rows.append(("Next" if i == 1 else "Then", f"{mark('more', label)}, {_size(gap / apart['difference'][0])}"))
     if not rows and g.took and g.others:
@@ -274,14 +272,14 @@ def group(g: Group, top: int) -> str:
         share = percent(g.chance / g.took)
         whole = f"{count(round(g.chance))} of the {count(g.took)}" if g.exact else f"about {share} of them"
         whole = "all of them" if share == "100%" else whole
-        favourite = mark("other", g.favourite or "")
+        favourite = mark("other", "" if g.favourite is None else g.names.option(g.favourite))
         said = f"decided {whole}: the model's favourite for them was another, mostly {favourite}"
         said = f"decided it: the model's favourite was {favourite}" if g.took == 1 else said
         rows.append((mark("chance", "Chance"), said))
     return f"{g.head()}\n\n{title}{rows_of(rows)}" if rows else g.head()
 
 
-def _side(option: str, took: float, others: float) -> str:
+def side(took: float, others: float) -> str:
     """How a label's pull on those that took the option differs from its pull on the others."""
     if took >= 0 >= others or took * others <= 0:
         return "It speaks for it among those that took it, and against it among the others."

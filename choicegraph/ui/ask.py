@@ -43,6 +43,7 @@ if TYPE_CHECKING:
 
 INSTALL = 'pip install "choicegraph[ask]"'
 LONGEST = 2000  # letters of a question
+CHANGES = "What the scenario changes"
 MOST_TOKENS = 16_000  # of an answer, with what the model thinks before it
 SECONDS = 180  # that one answer may take
 HERE = "this computer"
@@ -202,7 +203,9 @@ def _of_the_project(ws: "Workspace") -> tuple[str, int]:
             constants.append(f"{thing.id} = {thing.base}{each}" + (f"   # {thing.note}" if thing.note else ""))
         else:
             known.append(f"{thing.id}: {thing.says}" + (f" (now {thing.base})" if thing.base else ""))
-    ran = [(c.name, c.raw.get("description")) for c in _columns(ws)]
+    ran = [
+        (f"{c.name} (starts from {c.extends})" if c.extends else c.name, c.raw.get("description")) for c in _columns(ws)
+    ]
     asked = [f"{name}: {says}" if isinstance(says, str) and says else name for name, says in ran]
     summaries = sorted({name for p in loaded.declarations.packages.values() for name in p.summaries})
     parts = {
@@ -360,7 +363,9 @@ def _answer(ws: "Workspace", dashboard: "Dashboard", body: Mapping) -> dict:
         for f in found
         for s in (f.said,)
     )  # fmt: skip
-    text = f"The question:\n{question}\n\nWhat the scenario changes:\n{changes or scenario}\n\nThe facts:\n{facts}"
+    start = column.extends
+    title = f"What the scenario changes in the scenario {start}, which the facts call `was`" if start else CHANGES
+    text = f"The question:\n{question}\n\n{title}:\n{changes or scenario}\n\nThe facts:\n{facts}"
     request = _body(model, _ANSWER, text)
     if body.get("dry"):
         return _preview(ws, model, request, len(found))

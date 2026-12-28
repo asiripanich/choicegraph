@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import zipfile
 from pathlib import Path
 
 import polars as pl
@@ -79,6 +80,20 @@ def test_a_run_gets_the_files_that_it_needs_and_of_the_saved_runs_only_its_own(t
     assert mine.changed() == theirs.changed() == {"files": {}, "gone": []}
 
 
+def test_a_zip_has_the_project_without_what_a_run_makes_again(tmp_path):
+    root = tmp_path / "myregion"
+    files = {"project.yaml", "scenarios/a.yaml", "inputs/skims.omx", "inputs/zones.csv", "inputs/own/manifest.json"}
+    again = {"runs/base/run.json", "inputs/skims/manifest.json", "inputs/skims/skims.bin", ".choicegraph/kept"}
+    for name in files | again:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(name)
+    with zipfile.ZipFile(io.BytesIO(tab.zipped(root))) as whole:
+        assert set(whole.namelist()) == {
+            f"myregion/{name}" for name in files
+        }  # own: no OMX file makes that store again
+        assert whole.read("myregion/scenarios/a.yaml") == b"scenarios/a.yaml"
+
+
 # ---------------------------------------------------------------------------- the app and a run
 @pytest.fixture
 def two_sides(tmp_path, monkeypatch):
@@ -148,14 +163,19 @@ def test_the_scenarios_of_a_tab_follow_the_project_as_it_is_one_by_one(two_sides
     app, asked, go = two_sides
     (app.runner.root / "scenarios").mkdir()
     (app.runner.root / "scenarios" / "near.yaml").write_text("description: as it is\n")
-    ask(app, "run", {"things": ["base", "scenario/near"], "replace": ["base"]})
+    (app.runner.root / "scenarios" / "a_toll.yaml").write_text("extends: near\n")
+    ask(app, "run", {"things": ["base", "scenario/a_toll", "scenario/near"], "replace": ["base"]})
     assert len(asked) == 1 and "--scenario" not in asked[0]["argv"]
-    assert [r["state"] for r in ask(app, "runs")["active"]["asked"]] == ["running", "waiting"]
+    assert [r["state"] for r in ask(app, "runs")["active"]["asked"]] == ["running", "waiting", "waiting"]
     go()  # and the scenario begins by itself, with the run that it starts from
     assert asked[1]["run"] == 2 and asked[1]["argv"][-2:] == ["--scenario", "near"]
-    assert os.path.join("runs", "base", "run.json") in asked[1]["files"]
+    base, near = (os.path.join("runs", name, "run.json") for name in ("base", "near"))
+    assert base in asked[1]["files"]
     go()
-    assert [r["state"] for r in ask(app, "runs")["active"]["asked"]] == ["finished", "finished"]
+    assert asked[2]["argv"][-2:] == ["--scenario", "a_toll"]
+    assert near in asked[2]["files"] and base not in asked[2]["files"]
+    go()
+    assert [r["state"] for r in ask(app, "runs")["active"]["asked"]] == ["finished"] * 3
     ask(app, "run", {"things": ["base", "scenario/near"], "replace": ["base", "near"]})
     ask(app, "stop", {})
     assert [r["state"] for r in ask(app, "runs")["active"]["asked"]] == ["stopped", "left"]

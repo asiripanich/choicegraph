@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from ..core.settings.scenarios import EXTENDS
 from ..core.tables import constants
 from . import tables
 from .changes import _entries, _entry_without, _Unlike
@@ -250,10 +251,11 @@ def said(loaded: "_Loaded", kind: str, at: tuple, value: object) -> str | None:
     return value if isinstance(value, str) and value.strip() else flow(value)
 
 
-def said_of_none(kind: str, at: tuple) -> str:
+def said_of_none(kind: str, at: tuple, path: Path) -> str:
     """What the list of changes says of a key that is not there."""
     if kind == "scenario" and at:
-        return "as the project has it"
+        below = held(read(path)).get(EXTENDS) or "the project"
+        return "the project" if at == (EXTENDS,) else f"as {below} has it"
     if kind == "local" and at[:1] and at[0] in ("sample", "options"):
         return "as the project says"
     named = kind in ("constants", "entities") or kind == "project" and at[:1] and PAGES.get(str(at[0])) == "data"

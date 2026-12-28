@@ -102,15 +102,18 @@ def _signed(x: float) -> str:
 
 # ---------------------------------------------------------------------- the runs
 def _runs(dashboard: "Dashboard", scenario: str) -> tuple[dict, dict]:
-    """(what the two runs say beside each other, the scenario's run): its newest one, beside the newest of the project as it
-    is that is of the same people."""
+    """(what the two runs say beside each other, the scenario's run): its newest one, beside the newest of the scenario that it
+    starts from, or of the project as it is, that is of the same people."""
+    from .scenario_sheet import column_of
+
+    start = column_of(dashboard.workspace, scenario).extends
     of = [r for r in dashboard.board.runs() if r["kind"] in (RUN, SEEDS) and not r["study"]]
     newest = sorted(of, key=lambda r: str(r["ended"] or ""), reverse=True)
     mine = next((r for r in newest if r["scenario"] == scenario), None)
     if mine is None:
         raise SpecError(f"{scenario} has no finished run yet")
-    why = "there is no run of the project as it is to compare it with: run that too"
-    for base in (r for r in newest if not r["scenario"]):
+    why = f"there is no run of {start or 'the project as it is'} to compare it with: run that too"
+    for base in (r for r in newest if (r["scenario"] or "") == start):
         view = dashboard.view(base["name"], [mine["name"]], {})
         if mine["name"] in {c["name"] for c in view.get("columns", ())}:
             return view, mine
@@ -119,14 +122,15 @@ def _runs(dashboard: "Dashboard", scenario: str) -> tuple[dict, dict]:
 
 
 def _changed_since(dashboard: "Dashboard", run: str, scenario: str) -> bool:
-    """Whether the scenario says something else by now than when it was run."""
+    """Whether the scenario, or one that it starts from, says something else by now than when it was run."""
     ws = dashboard.workspace
-    file = f"{scenarios.FOLDER}/{scenario}.yaml"
-    then = dashboard.board.folder(run) / "config" / file
-    from .scenario_sheet import column_of
+    config = dashboard.board.folder(run) / "config" / scenarios.FOLDER
+    from .scenario_sheet import _columns, _starts_from, column_of
 
     try:
-        return then.is_file() and plain(read(then)) != column_of(ws, scenario).text
+        column = column_of(ws, scenario)
+        then = [(config / f"{c.name}.yaml", c.text) for c in (column, *_starts_from(column, _columns(ws)))]
+        return any(file.is_file() and plain(read(file)) != text for file, text in then)
     except ChoicegraphError:  # it is not there any more
         return True
 

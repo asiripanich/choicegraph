@@ -6,6 +6,7 @@ import subprocess
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from types import SimpleNamespace
 
 import pytest
 
@@ -228,6 +229,30 @@ def test_choicegraph_answers_by_itself_from_the_newest_run(app, server):
     out = json.loads(app.to_question("whatif/answer", {"scenario": "dearer"})[1])
     assert out["base"] == "base" and out["run"] == "dearer" and not out["old"]
     assert out["sentences"] and all("{" not in s for s in out["sentences"]) and server.got == []
+
+
+def test_what_starts_from_another_scenario_is_told_beside_that_ones_run(city):
+    later = city / "scenarios" / "dearer_and_slower.yaml"
+    later.write_text("extends: dearer\nconstants: {walk: 3}\n", encoding="utf-8")
+    runs = [
+        {"name": name, "kind": "run", "study": None, "scenario": of, "ended": name}
+        for name, of in (("base", None), ("dearer", "dearer"), ("both", "dearer_and_slower"))
+    ]
+    board = SimpleNamespace(runs=lambda: runs)
+
+    def view(base, those, _filters):
+        return {"base": base, "columns": [{"name": x} for x in those]}
+
+    dashboard = SimpleNamespace(workspace=Workspace(city), board=board, view=view)
+    try:
+        assert answer._runs(dashboard, "dearer_and_slower")[0]["base"] == "dearer"
+        assert answer._runs(dashboard, "dearer")[0]["base"] == "base"
+        assert "dearer_and_slower (starts from dearer)" in ask._of_the_project(dashboard.workspace)[0]
+        del runs[1]
+        with pytest.raises(ChoicegraphError, match="there is no run of dearer to compare it with"):
+            answer._runs(dashboard, "dearer_and_slower")
+    finally:
+        later.unlink()
 
 
 def test_a_model_chooses_what_to_tell_and_choicegraph_says_the_numbers(app, server):

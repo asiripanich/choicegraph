@@ -23,7 +23,8 @@ for *no service*.
 
 ## Read what came out
 
-Once the scenario has run, **What came out** under its name tells it beside the newest run of the project as it is.
+Once the scenario has run, **What came out** under its name tells it beside the newest run of the project as it is, or of
+the scenario that it [starts from](future-years.md).
 
 ![What if buses were free? Four sentences, such as: the share of trips by any kind of transit went from 28.2% to 34.5%, 6.2 points more](ui-ask-answer.png)
 
