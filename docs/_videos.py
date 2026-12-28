@@ -350,7 +350,7 @@ VIDEOS = (
         "0:43",
         "ui-project",
         "Every line that the app wrote, and a whole file changed as text, checked before it is saved.",
-        commit="COMMIT_F",
+        commit="7af846b11c3f6865d354822ad5ced7e0cbafcb94",
         section="#files",
         group="videos-app",
     ),
