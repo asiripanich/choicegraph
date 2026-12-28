@@ -242,14 +242,13 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
 
 ## The browser app
 
-`choicegraph ui PROJECT` opens the project in a local browser app (experimental; `reference/ui.md`). Offer it when the user wants
-to see or change things: a model as a table, constants and the project's settings, the run order and a loop's limits, starting and watching a run or a
-calibration, and saved runs side by side. Its Explain tab shows one household's day on a map with the reasons for each choice:
-offer it when the user asks whether a run's days make sense. **A whole model** there says why many or few took an option, with a slider for what if
-a cost or a time counted for less (`reference/ui-whole-model.md`). Its Results tab shows how many could take each option beside how many did: offer it
-when a share looks wrong. After an edit, its Run tab runs only what changed, from a run that kept checkpoints. It works on the project's own files,
-so their edits and yours meet. You don't need it for your own work, as `lint`, `spec show`, `compare` and `explain` say the same. An estimation is
-started from the command line.
+`choicegraph ui PROJECT` opens the project in a local browser app (experimental; `reference/ui.md`). Offer it when the user wants to see or change
+things: a model as a table, constants and settings, the run order, starting and watching a run or a calibration, and saved runs side by side. Its
+Explain tab shows one household's day on a map with the reasons for each choice: offer it when the user asks whether a run's days make sense.
+**A whole model** there says why many or few took an option, with a slider for what if a cost or a time counted for less. Its Results tab shows how
+many could take each option beside how many did: offer it when a share looks wrong. After an edit, its Run tab runs only what changed, from a run
+that kept checkpoints. It works on the project's own files, so their edits and yours meet. You don't need it for your own work, as `lint`,
+`spec show`, `compare` and `explain` say the same. An estimation is started from the command line.
 
 The command serves until it is stopped, so run it in the background, with `--no-open` if the user's browser is not on
 this machine, and give the user the whole address it prints, token included. It listens on 127.0.0.1 only: to use it from
