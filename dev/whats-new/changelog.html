@@ -407,6 +407,8 @@ can change between releases, and no compatibility shims are kept.</p>
 <li><p><strong>The formulas, options and nests of a model can be changed in the browser app</strong>, not only its terms and numbers. Availability rules, attributes, prepared columns and who
 makes the choice open in the editor that terms have. An option can be added like another one, with its coefficients, rules and nest, or taken out. Options and nests are dragged
 from nest to nest, and a new nest starts at a scale that changes no choice (<a class="reference internal" href="../ui-model.html"><span class="std std-doc">Build a model in the app</span></a>).</p></li>
+<li><p><strong>An example for fractional runs</strong>, <code class="docutils literal notranslate"><span class="pre">examples/mtc_segments</span></code>: the 5,000 households of prototype_mtc as 1,477 weighted segments, each with the probability
+of every number of cars, and the expected households by zone (<a class="reference internal" href="../concepts/micro-fractional.html#try-it-car-ownership-by-segment"><span class="std std-ref">Micro and fractional runs</span></a>).</p></li>
 <li><p><strong>A run uses every core with nothing set.</strong> It counts the households, the cores and the free memory, and picks one number of blocks for the whole run: as many at once as
 the cores (up to 8) and the memory allow. 500,000 households of the MTC starter take 139 s on 4 cores, where one piece takes 294 s, and 4.3 GB of memory, where one piece takes 2.9 GB. The choices
 are the same. The first lines of the run say what it picked and why (<a class="reference internal" href="../workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">What a run picks</span></a>).</p>
