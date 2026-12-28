@@ -27,7 +27,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | let an AI agent do it with you | [Agent skills](agent-skills.md) |
 | bring your own ActivitySim configs | [Import your ActivitySim configs](import-activitysim.md) |
 | see a whole region modelled, step by step | [The Bay Area](bay-area.md), or [Brisbane](brisbane.md) from open data only |
-| see what a policy changes | [Scenarios](scenarios.md) |
+| see what a policy changes, and how sure that is | [Scenarios](scenarios.md), and [How sure is a forecast?](how-sure.md) |
 | know what works today | [Status](status.md) |
 
 The menu has everything else, in the order you need it: build a model, run it, calibrate it, compare scenarios.
@@ -129,7 +129,8 @@ Match observed targets <calibration>
 
 Scenarios: what if? <scenarios>
 Segments: who is affected? <segments>
-Studies: how sure is it? <studies>
+How sure is a forecast? <how-sure>
+Studies: uncertain numbers <studies>
 ```
 
 ```{toctree}

@@ -30,6 +30,19 @@ can change between releases, and no compatibility shims are kept.
 - **The SANDAG starter has the summaries of the MTC starter**, among them the distance driven per person, and its trips have their length. Its final tables
   hold every column of the project, so they have new ones: 13 of trips, and one each of tours and persons.
 
+### A range on every forecast
+
+- **`choicegraph compare` gives every change its range from one run of each side.** Other random numbers, and other households like these, would leave the change in it
+  95 times in 100. `?` marks a change that may be chance, and `*` a number that the households alone can't tell, such as traffic: run both sides with `--seeds 4` for its
+  range. The range is in the Results tab of the browser app and in the CSVs too, as `<value>_low` and `<value>_high`, and `compare.json` says under `ranges` what it is worked out from. On 5,000 households
+  93 to 95 of 100 changes lay in it, also with a road loop and with shadow prices ([How sure is a forecast?](docs/how-sure.md)).
+- **`choicegraph estimate` writes `covariance.csv`**: how far each coefficient may be from its estimate, and which of them go together. `--accept` keeps it in the project, in
+  `estimations/NAME/`.
+- **A study can draw the coefficients that an estimation fitted**, all together and by the errors of the fit: `vary: {estimations: [modes, destinations]}`
+  ([more](docs/studies.md#coefficients-that-you-estimated)). Its results have them as one input, *estimated coefficients*.
+- **Brisbane has a study ready to run**, `how_sure`: how sure is what faster transit changes, with the errors of every model that it fitted and travel times up to 10% off, which is our guess
+  ([its forecast with its range](docs/how-sure.md#brisbane-a-forecast-with-its-range)).
+
 ## 0.4.0 (2026-12-28)
 
 ### Results that change

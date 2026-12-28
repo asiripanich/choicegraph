@@ -28,6 +28,7 @@ BLOCK = 1 << 20  # rows a thread takes at a time
 LANES = 4  # sums that the compiled loops keep side by side (see kernel)
 WIDE = 4096  # for more groups than this they keep one
 ONE = np.ones(1)  # the weight of every row of a table without weights
+LOTS = 100  # the lots that households are in (core.panels.lots)
 
 _T = TypeVar("_T")
 
@@ -54,18 +55,24 @@ class Counted:
     high: np.ndarray | None = None
 
 
-def counted(asked: Sequence[Asked], keep: np.ndarray | None = None, weight: np.ndarray | None = None) -> list[Counted]:
+def counted(
+    asked: Sequence[Asked],
+    keep: np.ndarray | None = None,
+    weight: np.ndarray | None = None,
+    lots: np.ndarray | None = None,
+) -> list[Counted]:
     """What each panel of a table asked for, over the rows that `keep` says (None: all of them), each counting its
-    weight (None: 1)."""
+    weight (None: 1). lots: the lot of each row, to count each group lot by lot: its LOTS numbers stand after each other."""
     if not asked:
         return []
     n = len(asked[0].codes)
 
     def block(first: int, last: int) -> list[Counted]:
         some = _Some(last - first, None if keep is None else keep[first:last])
-        return [_block(a, first, last, some, weight, pays(n, FEW)) for a in asked]
+        return [_block(a, first, last, some, weight, pays(n, FEW), lots) for a in asked]
 
-    blocks = in_blocks(block, n, max(BLOCK, 8 * max(a.groups for a in asked)))
+    most = max(a.groups for a in asked) * (1 if lots is None else LOTS)
+    blocks = in_blocks(block, n, max(BLOCK, 8 * most))
     out = blocks[0]
     for more in blocks[1:]:
         for whole, its in zip(out, more, strict=True):
@@ -120,14 +127,35 @@ class _Some:
         return _closed(at[: places(self.flags, at)])
 
 
-def _block(asked: Asked, first: int, last: int, some: _Some, weight: np.ndarray | None, compiled: bool) -> Counted:
+def _block(
+    asked: Asked,
+    first: int,
+    last: int,
+    some: _Some,
+    weight: np.ndarray | None,
+    compiled: bool,
+    lots: np.ndarray | None = None,
+) -> Counted:
     """What a panel asked for, of the rows from first to last."""
     codes, size = _closed(asked.codes[first:last]), asked.groups + 1
+    if lots is not None:
+        codes, size = _closed(_by_lot(codes, lots[first:last])), asked.groups * LOTS + 1
     w = None if weight is None else _closed(weight[first:last])
     v = None if asked.values is None else _closed(asked.values[first:last])
     if compiled:
         return _loops(codes, size, some, w, v, asked.extremes)
     return _numpy(codes, size, some.keep, w, v, asked.extremes)
+
+
+def _by_lot(codes: np.ndarray, lots: np.ndarray) -> np.ndarray:
+    """The code of each row's group and lot in one: 1 to LOTS for the first group, and 0 for a row that is left out."""
+    out = codes.astype(np.uint32)
+    there = out > 0
+    out *= LOTS
+    out += lots
+    out -= LOTS - 1
+    out *= there
+    return out
 
 
 def _closed(a: np.ndarray) -> np.ndarray:

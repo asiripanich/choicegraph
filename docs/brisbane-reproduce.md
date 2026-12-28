@@ -12,6 +12,7 @@ $ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --w
 
 It downloads the files, makes the tables (7 minutes), fits all the models in order from their starting values (7 minutes more),
 calibrates them in five stages (36 minutes more), and prints the largest difference from the values in the repository, model by model.
+The errors of the new estimates are in `work/estimate/project/estimations/`, for [the study](how-sure.md#brisbane-a-forecast-with-its-range).
 
 ## Will the numbers be the same?
 
