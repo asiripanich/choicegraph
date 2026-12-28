@@ -15,6 +15,7 @@ import choicegraph
 from choicegraph.cli import build_parser, main as cli
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import FORMATS, to_dot, to_html, to_json, to_mermaid, to_svg
+from choicegraph.core.settings.project_decl import ProjectDecl
 from citydata import CITY
 
 EXTENSION = Path(__file__).resolve().parents[1] / "choicegraph" / "extensions" / "activitysim"
@@ -183,3 +184,16 @@ def test_the_graph_page_gets_every_step_in_run_order():
     assert sorted(n["position"] for n in steps) == list(range(len(steps)))
     at = {n["id"]: n["position"] for n in steps}
     assert all(at[d.src] < at[d.dst] for d in g.depends if not d.feedback)
+
+
+def test_the_page_of_the_tables_says_what_each_column_holds_and_what_the_inputs_must_have(tmp_path):
+    page = tmp_path / "tables.html"
+    assert cli(["tables", str(CITY), "-o", str(page)]) == 0
+    text = page.read_text(encoding="utf-8")
+    assert "{{" not in text and "--t-body: 13px" in text and "city: tables" in text
+    for table in ProjectDecl.load(CITY).declarations().entities.values():
+        section = text.split(f'<section id="{table.name}">')[1].split("</section>")[0]
+        assert all(f"<code>{column}</code>" in section for column in [table.key, *table.attrs, *table.derived])
+    assert '<span class="fill">input</span> <span class="from">first read by' in text
+    assert cli(["tables", str(CITY), "-o", str(tmp_path / "tables.md")]) == 0
+    assert (tmp_path / "tables.md").read_text(encoding="utf-8").startswith("## ")
