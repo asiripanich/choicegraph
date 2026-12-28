@@ -577,7 +577,7 @@ The times stay on the graph, and the panel lists the steps that took the longest
 <figcaption><strong>Video, 0:45.</strong> Set the most passes of a demand and supply loop, and when it stops early, on the loop&#x27;s page. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p><img alt="The loop demand_supply open: its head in the run order says at most 6 passes, or under 1%, and its page has a box for each of the two limits" src="_images/ui-loop.png" /></p>
+<p><img alt="The loop demand_supply open: its head in the run order says at most 6 passes, or under 1%, and its page has a box for each limit and for the skims that it keeps" src="_images/ui-loop.png" /></p>
 <p>A <a class="reference internal" href="models/loops.html"><span class="std std-doc">demand and supply loop</span></a> ends at the first of its two limits. Click the loop in the run order of the <strong>Models</strong> tab, type a number in
 a box and press Enter:</p>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -596,6 +596,14 @@ a box and press Enter:</p>
 <tr class="row-odd"><td><p><strong>Once demand moves under … %</strong></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">until:</span> <span class="pre">{demand_change:</span> <span class="pre">0.01}</span></code></p></td>
 <td><p>it ends sooner, when a pass moves less demand than this; <code class="docutils literal notranslate"><span class="pre">1</span></code> is <code class="docutils literal notranslate"><span class="pre">0.01</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Skims kept</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">keep_versions:</span> <span class="pre">2</span></code></p></td>
+<td><p>how many <a class="reference internal" href="models/loops.html#what-a-run-keeps"><span class="std std-ref">versions of the travel times</span></a> stay in the run's folder; <code class="docutils literal notranslate"><span class="pre">all</span></code> keeps those of every pass</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>What it is for</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">description:</span></code></p></td>
+<td><p>a sentence for those who read the run order</p></td>
 </tr>
 </tbody>
 </table>
