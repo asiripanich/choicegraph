@@ -1,0 +1,41 @@
+/* The first page: the projects of this computer at the left, the ways to a new one at the right. */
+.st { flex: 1; min-height: 0; overflow: auto; background: var(--soft); }
+.st-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; max-width: 1080px; margin: 0 auto; padding: 28px 24px 60px; }
+.st h1 { font-size: var(--t-title); margin-bottom: 12px; }
+.st h3 { font-size: var(--t-body); font-weight: 600; margin: 10px 0 2px; }
+.st ul { list-style: none; margin: 0; padding: 0; }
+.st-recent { margin-bottom: 14px !important; }
+.st-recent li { position: relative; margin-bottom: 8px; }
+.st-project { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 12px 40px 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; text-align: left; }
+.st-project:hover:not(:disabled) { border-color: var(--edge-strong); }
+.st-project b { font-size: var(--t-head); overflow-wrap: anywhere; }
+.st-project small { grid-column: 1 / -1; font-size: var(--t-code); color: var(--mut); overflow-wrap: anywhere; }
+.st-forget { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; color: var(--mut); }
+.st-card { margin-bottom: 14px; display: grid; gap: 12px; justify-items: start; }
+.st-card > * { max-width: 100%; }
+.st-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; width: 100%; }
+.st-field label { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 8px; }
+.st-field > label:only-child, .st-field > .st-folders { grid-column: 1 / -1; }
+.st-folders { display: grid; gap: 8px; margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.st-folders form { display: flex; gap: 8px; }
+.st-folders ul { max-height: 260px; overflow: auto; border: 1px solid var(--thin); border-radius: 8px; }
+.st-folders li.mut { padding: 6px 10px; }
+.st-folders li button { display: flex; align-items: center; gap: 6px; width: 100%; padding: 6px 10px; border: 0; background: transparent; text-align: left; overflow-wrap: anywhere; }
+.st-folders li button:hover { background: var(--hover); }
+.st-folders .chip { margin-left: auto; }
+.st-ways { display: grid; gap: 6px; border: 0; margin: 0; padding: 0; }
+.st-way { display: flex; align-items: baseline; gap: 9px; }
+.st-way input { flex: none; margin: 0; transform: translateY(2px); }
+.st-way b { font-weight: 500; }
+.st-way small, .st-done li small { display: block; font-size: var(--t-small); color: var(--mut); }
+.st-done { border-color: var(--acc); }
+.st-done ul { max-height: 300px; overflow: auto; }
+.st-done li { padding: 5px 0; border-bottom: 1px solid var(--thin); overflow-wrap: anywhere; }
+.st-done h2:focus { outline: 0; }
+.st-done details { width: 100%; }
+.st-done .btn { text-decoration: none; }
+@media (max-width: 800px) {
+  .st-cols { grid-template-columns: minmax(0, 1fr); padding: 18px 14px 50px; }
+  .st-field label { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .st-field { align-items: end; }
+}

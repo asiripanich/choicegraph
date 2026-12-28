@@ -7,7 +7,7 @@
 import { html, render, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { CalibrationPage } from "./calibrate-setup.js";
 import { ChangeBar } from "./changes.js";
-import { api, focusOn, GONE, labelOf, leave, plural, Stopped } from "./common.js";
+import { api, focusOn, GONE, labelOf, OTHERS, leave, plural, Stopped } from "./common.js";
 import { writeHash } from "./compare-state.js";
 import { ADD, AddPage, isAdd } from "./add.js";
 import { ArrangePage, isRun } from "./arrange.js";
@@ -23,6 +23,7 @@ import { RunScreen } from "./run-screen.js";
 import { ScenariosScreen } from "./scenarios-screen.js";
 import { StepPage } from "./step.js";
 import { SummaryPage } from "./summary-page.js";
+import "./typed.js";
 import { readWhole, WHOLE, wholeAddress, WholeModel } from "./whole-model.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
@@ -284,6 +285,8 @@ function App() {
     }
   }), []);
 
+  useEffect(() => { if (project) document.title = `${project.name} · choicegraph`; }, [project && project.name]);
+
   if (error) return html`<div class="app"><div class="stopped"><h1>Could not read the project</h1><p class="error">${error}</p></div></div>`;
   if (!project || !order) return html`<p class="loading">Reading the project…</p>`;
   const open = (id, file) => visit(stepAddress(id, file));
@@ -341,23 +344,11 @@ function Top({ project, problems, screen, setScreen, open, stopped }) {
   const tab = (id, name) => html`<button class="tab" aria-current=${under === id ? "page" : "false"} onClick=${() => setScreen(id)}>${name}</button>`;
   return html`<header class="top">
     <span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span>
-    <span class="proj">${project.name}</span>${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}
+    ${OTHERS ? html`<a class="others" href=${OTHERS} title="Open another project, or make one">Projects</a>` : null}<span class="proj">${project.name}</span>${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}
     <nav class="tabs" aria-label="Screens">${tab("project", "Project")}${tab("models", "Models")}${tab("scenarios", "Scenarios")}${tab("run", "Run")}${tab("results", "Results")}${tab("explain", "Explain")}</nav>
     <span class="right">${stopped ? null : project.error ? html`<span class="nofit">A file does not read</span>` :
       project.looking ? html`<span class="mut">Checking…</span>` : problems.length ? html`<${ProblemCount} problems=${problems} open=${open} />` : html`<span class="fits">✓ Every step fits</span>`}</span>
   </header>`;
 }
 
-// What is typed in this app is a formula, a name or a number, which no browser should underline or put right; a box for a sentence
-// says data-words. It is done to the element because Preact sets properties: there is a text, and so true
-function asCode(box) {
-  if (!box.matches("input, textarea") || "words" in box.dataset) return;
-  box.spellcheck = false;
-  box.setAttribute("autocorrect", "off");
-  box.setAttribute("autocapitalize", "off");
-}
-new MutationObserver((changes) => {
-  for (const node of changes.flatMap((c) => [...c.addedNodes])) if (node.querySelectorAll) [node, ...node.querySelectorAll("input, textarea")].forEach(asCode);
-}).observe(document.body, { childList: true, subtree: true });
-addEventListener("focusin", (e) => asCode(e.target), true);  // one that gets the keyboard as it is made
 render(html`<${App} />`, document.getElementById("app"));
