@@ -278,6 +278,17 @@ def test_who_made_a_tour_together(scripts, first, second, joint):
         assert tours["tour_type"][0] != "escort"
 
 
+def test_the_middle_of_a_suburb_is_no_address_in_any_spelling(scripts):
+    """The file of 2020-21 writes a small c. Only where a trip ends counts, not where it changes to a bus."""
+    import survey
+
+    known = ["Suburb Centroid", "Suburb centroid", "Address", None, "Address"]
+    stops = pl.DataFrame({"PERSID": 1, "STOPNO": [1, 2, 3, 4, 6], "TRIPID": [1, 2, 3, 4, 5], "DEST_GEOCODE": known})
+    change = pl.DataFrame({"PERSID": 1, "STOPNO": [5], "TRIPID": [5], "DEST_GEOCODE": ["Suburb centroid"]})
+    ends = survey.roughly_known(pl.concat([stops, change], how="vertical_relaxed"))
+    assert dict(ends.iter_rows()) == {1: True, 2: True, 3: False, 4: False, 5: False}
+
+
 def test_a_tour_ends_in_the_hour_that_its_last_trip_leaves(scripts):
     """As in a run. A pupil who leaves school at 14:45 and is home at 15:05 has a tour from 8 to 14."""
     import survey

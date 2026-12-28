@@ -30,11 +30,11 @@ A coefficient by itself says little. Divided by the one of a minute on board, it
 
 | For a tour to work | feels like | likely between |
 | --- | ---: | ---: |
-| a minute walking to a stop or waiting there | 1.8 minutes on board | 1.4 and 2.3 |
-| a minute walking the whole way | 3.1 minutes | 2.5 and 3.9 |
+| a minute walking to a stop or waiting there | 1.7 minutes on board | 1.3 and 2.2 |
+| a minute walking the whole way | 3.0 minutes | 2.4 and 3.8 |
 | 10 km of driving, beside its time | 11 minutes | 9 and 13 |
-| transit since Covid, to someone who walks to the stop | 31 minutes **more** | 22 and 43 |
-| fares of 50 cents, since August 2024 | 18 minutes **less** | 5 and 33 |
+| transit since Covid, to someone who walks to the stop | 28 minutes **more** | 20 and 39 |
+| fares of 50 cents, since August 2024 | 16 minutes **less** | 3 and 30 |
 
 - **Some of these are uncertain.** The 50-cent fare has been there for the last five months of the years we fitted on, so its range is wide. The base
   year, which [the calibration](brisbane-calibration.md) uses, will tell more.
@@ -59,13 +59,13 @@ gets a high one easily, so compare it only between versions of the same model.
 | Adults, children or both | `days` | 6,415 | 24 | 0.60 |
 | Who comes along | `days` | 6,415 | 10 | 0.28 |
 | Other tours | `days` | 57,339 | 83 | 0.75 |
-| Mode of a tour, also from work | `modes` | 63,530 | 193 | 0.53 |
-| Mode of a trip | `modes` | 148,518 | 57 | 0.51 |
-| School | `destinations` | 12,269 | 24 | 0.56 |
-| Workplace | `destinations` | 17,248 | 15 | 0.33 |
-| Where other tours go, alone or together | `destinations` | 32,834 | 50 | 0.50 |
-| Where tours from work go | `destinations` | 884 | 16 | 0.57 |
-| Where stops are | `trips` | 22,665 | 41 | 0.42 |
+| Mode of a tour, also from work | `modes` | 61,665 | 193 | 0.52 |
+| Mode of a trip | `modes` | 144,066 | 57 | 0.51 |
+| School | `destinations` | 12,264 | 24 | 0.56 |
+| Workplace | `destinations` | 16,183 | 15 | 0.33 |
+| Where other tours go, alone or together | `destinations` | 32,140 | 50 | 0.51 |
+| Where tours from work go | `destinations` | 862 | 16 | 0.58 |
+| Where stops are | `trips` | 22,193 | 41 | 0.43 |
 | Hours of school tours | `times` | 12,078 | 100 | 0.57 |
 | Hours of joint tours | `times` | 6,074 | 120 | 0.21 |
 | Hours of other tours | `times` | 29,617 | 154 | 0.26 |
@@ -84,6 +84,7 @@ gets a high one easily, so compare it only between versions of the same model.
 | --- | --- | --- |
 | More minutes make a mode better, for one purpose | too few tours of that purpose to tell | one coefficient for several purposes |
 | A constant runs far below zero | almost nobody in the survey chose it | made it unavailable, or held it at a small share |
+| A constant runs far above zero, and others with it | of the 104 students who had a workplace and a school to go to, nobody only worked | held one of them at a high value, and fitted the others |
 | "Too few choices tell" | under 10 people chose it, or could have | left it at its starting value |
 | "Only moves together with others" | two terms say the same thing | took one out, or left it at its starting value |
 | A long way makes a workplace a little more attractive | past 25 km few people work, and other terms say how far they go | held it at 0 |
@@ -92,7 +93,8 @@ gets a high one easily, so compare it only between versions of the same model.
 
 ## What is not right yet
 
-- **Two terms of the stops model** say nothing: how much a stop adds to the way, on top of how far it is from both ends.
+- **Three terms of the model of where stops are** say nothing. A longer way repels, but the fit cannot tell whether it does so more by transit,
+  for people who go together, or for the first kilometres.
 
 ## What was left out
 
