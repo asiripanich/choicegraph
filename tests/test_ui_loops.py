@@ -198,3 +198,35 @@ def test_a_number_changed_before_the_app_started_can_go_back_to_that_or_to_the_p
     assert items(ws.undo({"all": True, "made_here": True})) == [("most passes", "12", "8")]
     assert project.read_text() == before
     assert items(ws.undo({"all": True})) == [] and boxes(ws) == ("12", "5", None)  # the run: it had stays
+
+
+def test_what_a_loop_keeps_and_is_for_are_set_and_leave_no_line_behind(city):
+    ws, project = Workspace(city), city / "project.yaml"
+    before = project.read_bytes()
+    (loop,) = ws.steps()["loops"]
+    assert (loop["keep_versions"], loop["description"]) == ("2", "")
+    put(ws, "keep_versions", "all")
+    out = put(ws, "description", "until travel times: settle", was="")
+    text = project.read_text(encoding="utf-8")
+    assert "keep_versions: all\n" in text and "description: 'until travel times: settle'\n" in text
+    assert items(out) == [
+        ("versions of the skims kept", "2", "all"), ("what the loop is for", "nothing", "until travel times: settle"),
+    ]  # fmt: skip
+    assert [ws.steps()["loops"][0][k] for k in ("keep_versions", "description")] == [
+        "all",
+        "until travel times: settle",
+    ]
+    put(ws, "keep_versions", "")  # the standard again, which needs no line
+    put(ws, "description", "")
+    assert project.read_bytes() == before
+    put(ws, "keep_versions", "3")
+    ws.undo({"step": "loop:demand_supply"})
+    assert project.read_bytes() == before
+    with pytest.raises(EditError, match="1 or more, or all, not none"):
+        put(ws, "keep_versions", "none")
+
+
+def test_a_setting_that_the_file_writes_is_replaced_where_it_stands():
+    body = "run:\n  - loop:\n      name: again\n      max_iterations: 10\n      keep_versions: 3  # disk\n      description: |\n        Two\n        lines\n      steps: [travel.demand]\n"
+    assert limit(body, "keep_versions", 2).splitlines()[-5] == "      keep_versions: 2  # disk"
+    assert "      description: one\n      steps:" in limit(body, "description", "one")

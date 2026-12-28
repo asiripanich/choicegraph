@@ -28,6 +28,9 @@ can change between releases, and no compatibility shims are kept.
 - **A project's `entities.yaml` goes over its starter's key by key**: `age: {max: 130}` changes that limit and nothing else, `null` takes out what the starter says, and `level: none`
   ends a check. Two files that said different things of a column stopped the run, so a project could not change one
   ([Changing a project](docs/concepts/changing-a-project.md#package-files)).
+- **What the members of a household gain by doing the same can be added in the browser app**, for two or three people of some types or for the whole household, and the choice that all
+  of them make at once has its settings there ([What a household does together](docs/ui-model.md#what-a-household-does-together)). So does how many versions of the skims a loop
+  keeps, and what the loop is for ([The limits of a loop](docs/ui-run.md#the-limits-of-a-loop)).
 - **`choicegraph schema` says in plain words what each key of a step and a model does**, for the editor that reads it.
 - **A step can be added in the browser app**: one that the starter has ready, one of another starter, whose files are copied into the project, or a new one. A new one is a yes or
   no, one of a list, one of the zones, shares from a table, or a Python function, and starts with a file that runs. The app says what of a ready one would not fit before it is
@@ -108,6 +111,9 @@ can change between releases, and no compatibility shims are kept.
 - **A taxi has an icon of its own** in the browser app: it had the one of a car.
 - In the browser app, the bar with **Revert all** jumped down as a model opened, so a quick click could miss it, and an answer from before a revert could put the reverted
   changes back on the page until the next edit.
+- **A study is made, run and read in the browser app.** It is a column of the Scenarios tab whose cells are ranges, such as `-20% to +50%`, `15 to 25, likely 18` or `sd 10%`, with
+  the number of runs and the scenarios that it runs too. The Run tab starts it, says how many runs are done and about how long the others take, stops it, and carries on from the
+  runs that are there ([Studies in the app](docs/ui-studies.md)).
 - In the browser app on a slow machine, the question that **Revert all** asks and the editor of a filter on the Results tab could close by themselves, when they were opened just as
   the page changed.
 - **A calibration is set up in the browser app.** **+ New calibration** on the Run tab shows what the model gives now, with a box for the target of each row beside it, suggests

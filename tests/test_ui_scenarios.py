@@ -60,7 +60,11 @@ def put(root: Path, column: str, row: str, value: str, **more) -> dict:
 
 
 def cells(sheet: dict) -> dict[str, dict[str, str]]:
-    return {r["id"]: {c.split("/")[1]: x["text"] for c, x in r["cells"].items()} for r in sheet["rows"]}
+    """What each scenario says of each row; the studies are in test_ui_study_columns.py."""
+    said = {
+        r["id"]: {c.split("/")[1]: x["text"] for c, x in r["cells"].items() if c[:5] != "study"} for r in sheet["rows"]
+    }
+    return {row: its for row, its in said.items() if its}
 
 
 def text(root: Path, name: str) -> str:
@@ -85,7 +89,7 @@ def test_a_row_for_each_thing_that_some_scenario_changes_with_what_the_project_h
     assert (dearer["name"], dearer["says"], dearer["owned"], dearer["from"]) == ("dearer", "dearer fuel", True, None)
     assert trains["says"] == ""
     offers = sheet["offers"]
-    assert [o["name"] for o in offers["constants"]] == ["fuel", "wait_by_area[1]", "wait_by_area[2]"]
+    assert [o["name"] for o in offers["constants"]] == ["fuel", "wait_by_area", "wait_by_area[1]", "wait_by_area[2]"]
     assert "tour_mode" in [o["model"] for o in offers["coefficients"]] and not offers["scales"]
     assert [o["name"] for o in offers["options"]] == ["households", "firms"]
 
@@ -232,7 +236,7 @@ def test_a_scenario_is_made_copied_described_renamed_and_deleted(city):
         do(city, "delete_scenario", "rail")
     out = do(city, "delete_scenario", "more_trains")
     assert not list((city / "scenarios").glob("more_trains*"))
-    assert [c["name"] for c in out["sheet"]["columns"]] == ["dearer", "empty", "rail"]
+    assert [c["name"] for c in out["sheet"]["columns"]] == ["dearer", "empty", "rail", "both"]
 
 
 @pytest.mark.parametrize("name", ["", "a b", "../x", "x.yaml", "dearer"])
@@ -259,4 +263,4 @@ def test_a_scenario_that_a_run_would_not_read_is_shown_with_the_reason(city):
     (city / "scenarios/broken.yaml").write_text("constants:\n  petrol: 3\n", encoding="utf-8")
     sheet = scenario_sheet.sheet(Workspace(city))
     row = next(r for r in sheet["rows"] if r["id"] == "constants/petrol")
-    assert not row["there"] and "petrol" in scenario_sheet.problems(Workspace(city))["broken"]
+    assert not row["there"] and "petrol" in scenario_sheet.problems(Workspace(city))["scenario/broken"]

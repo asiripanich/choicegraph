@@ -406,17 +406,25 @@ def standing(
         decl, base_folder = base_of(project, base, flow)
     except NotRun as exc:
         return {one.name: None for one in wanted}, str(exc)
+    return found(decl, base_folder, wanted, kind=kind, name=name)
+
+
+def found(
+    decl: ProjectDecl, base: Path, asked_: Iterable[Asked], *, kind: str, name: str, own: bool = False
+) -> tuple[dict[str, Path | None], str]:
+    """`standing` of a base run that is known. own: only the runs that the batch has, and not a scenario of the project that
+    could be one of them."""
     folder = runs.run_folder(decl.root, name)
     was, changed = {}, ""
     if batches.is_batch(folder):
         was = batches.read(folder)
-        if differs := _differs(was, _settings(kind, base_folder, runs.read(base_folder), folder)):
+        if differs := _differs(was, _settings(kind, base, runs.read(base), folder)):
             changed, was = differs if study_runs.finished(was) else "", {}
-    known = _Known(decl, folder, base_folder, base_folder, was.get("runs", {}))
-    if starts_warm(decl, base_folder):
-        known = replace(known, start=known.finished(AGAIN) or base_folder)
-    todo = [_run(one, decl) for one in wanted]
-    return {run.name: known.kept(run) or known.saved(run) for run in todo}, changed
+    known = _Known(decl, folder, base, base, was.get("runs", {}))
+    if starts_warm(decl, base):
+        known = replace(known, start=known.finished(AGAIN) or base)
+    todo = [_run(one, decl) for one in asked_]
+    return {run.name: known.kept(run) or (None if own else known.saved(run)) for run in todo}, changed
 
 
 # --------------------------------------------------------------------------- the base run

@@ -12,12 +12,14 @@
 // the network with what a run (`of`) carries, or how that differs from the base (compare-roads.js). time=all: the whole day.
 // #results?base=base&show=roads&see=who&who=income:1&time=AM
 // the same network with where one group of people is: a split of the trips and its value.
+// #results?base=base&show=react
+// how strongly the results of the base react to small changes, beside what is known from real life (results-react.js).
 // A run's place in runs is its colour, so one that is taken out leaves its place empty.
 export const VIEWS = { change: "Change", values: "Values", table: "Table" };
 
 // what the screen shows of the runs that are ticked; the address names none till one is picked: then it is the report of a calibration
 // that is looked at alone, and else what they chose
-export const LOOKS = { calibration: "Calibration", chose: "What they chose", could: "What they could choose", map: "On a map", parts: "What did what", roads: "Roads and transit", how: "How it ran" };
+export const LOOKS = { calibration: "Calibration", chose: "What they chose", could: "What they could choose", map: "On a map", parts: "What did what", roads: "Roads and transit", react: "Does it react like real life", how: "How it ran" };
 
 export function readHash(hash) {
   const p = new URLSearchParams(hash.replace(/^#results\??/, ""));

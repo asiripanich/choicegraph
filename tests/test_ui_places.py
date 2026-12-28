@@ -29,66 +29,80 @@ IN_THE_APP = [
     ("project", r"save.*", "#project/keep"),
     ("local", r".*", "#project/machine"),
     ("constants", r"\*", "#project/constants"),
-    ("package|entities", r"entities(?!\.links\.many$).*", "Project, Tables and columns"),
+    ("package|entities", r"entities.*", "Project, Tables and columns"),
     ("project", r"coefficients.*", "Models, a number"),
-    ("project", r"run\.loop\.(max_iterations|until.*)", "Models, a loop"),
+    ("project", r"run\.loop\.(max_iterations|until.*|keep_versions|description)", "Models, a loop"),
     ("project", r"run|run\.loop|run\.loop\.(name|steps)", "Models, Arrange"),
     ("project|package", r"steps|steps\.(with|stage)", "Models, Settings, and the run order"),
     ("model", r"with|(sample|sequence|shadow_pricing|logsum.*|files|skim_sets)(\..*)?", "Models, Settings"),
-    ("model", r"model|type|unit|alternatives_from.*|reasons|allow_zero_probs|labels", "Models, Settings"),
     (
         "model",
-        r"group|member(_model|_type)?|order|max_.*|interactions_.*|overflow_model|constraint",
+        r"model|type|unit|chooser|alternatives_from.*|reasons|allow_zero_probs|labels|not_imported",
+        "Models, Settings",
+    ),
+    (
+        "model",
+        r"group|member(_model|_type|_alternatives)?|order|max_.*|interactions_.*|overflow_model|constraint|group_option.*",
         "Models, Settings",
     ),
     ("model", r"prepare\.(python|adds)", "Models, Settings"),
     (
         "project|package",
-        r"steps\.(as|kind|link|then|spec|reads|writes|skims|blocks|chunk_mb|description)",
+        r"steps\.(as|kind|link|like|then|spec|python|reads|writes|skims|blocks|chunk_mb|description|od_matrices.*)",
         "Models, Settings",
     ),
-    ("model", r"as|kind|link|then|spec|reads|writes|skims|blocks|chunk_mb|description", "Models, Settings"),
+    (
+        "model",
+        r"as|kind|link|like|then|spec|python|reads|writes|skims|blocks|chunk_mb|description|classes|od_matrices.*",
+        "Models, Settings",
+    ),
     ("model", r"coefficients|utility|utilities", "Models, Utility"),
+    ("model", r"interactions(\..*)?", "Models, Together"),
     ("model", r"nests", "Models, Nests"),
     ("model", r"available|availability|filter", "Models, Availability"),
     ("model", r"prepare|prepare\.derived", "Models, Prepared columns"),
-    ("model", r"attributes", "Models, Attributes"),
+    ("model", r"attributes|keys(\..*)?|od(\..*)?", "Models, Attributes"),
     ("model", r"alternatives|sets", "Models, Alternatives"),
     ("model", r"probabilities|probabilities\.(table|match)", "Models, the table of shares"),
+    ("model", r"probabilities\.between", "Models, Settings"),
     (
         "calibration",
         r"(?!targets\.warn|targets\.summary\.(description|python|reads|summaries)|parameters\.link\.(where|damping)).*",
         "#calibration/NAME",
     ),
     ("estimation", r".*", "#estimation/NAME"),
+    ("study", r".*", "#scenarios"),
     ("summaries", r"summaries(\.(?!python|reads|summaries).*)?", "#summary/NAME"),
     ("segments", r".*", "Results, a saved segment"),
 ]
 NOT = [
     ("project", r"name|extends", "shown on the Files page: another starter is another project"),
+    ("project", r"run\.loop\.average", "there is one way so far"),
+    ("project|package", r"steps\.(use|model)", "what the step is: another model is another step, by Add a step"),
+    ("model", r"use", "what the step is: another model is another step, by Add a step"),
+    (
+        "package",
+        r"(package|description|reads|publishes)(\..*)?",
+        "for who writes a package that others use, beside its code",
+    ),
     ("extension_models", r".*", "the code of an extension, which is no file of a project"),
 ]
 LATER = [  # each goes from here with the pull request that gives it a place
-    ("project", r"run\.loop\.(average|keep_versions|description)", 728),
-    ("project|package", r"steps\.(python|model|use|od_matrices.*)", 728),
-    ("package", r"(package|description|reads|publishes)(\..*)?", 728),
-    ("package|entities", r"entities\.links\.many", 728),
-    ("model", r"(use|python|od_matrices|like|classes|od|chooser|keys|not_imported|group_option)(\..*)?", 728),
-    ("model", r"member_alternatives|interactions(\..*)?|probabilities\.between", 728),
     ("calibration", r"targets\.warn|targets\.summary\.(description|python|reads|summaries)", 729),
     ("calibration", r"parameters\.link\.(where|damping)", 729),
     ("summaries", r"summaries\.(python|reads|summaries)|targets.*", 729),
-    ("study|parameters", r".*", 729),
+    ("parameters", r".*", 729),
 ]
 DATA = """
 inputs: {zones: {file: land_use.csv, python: data.py:build, args: {a: 1}}}
 fetch: {the zones: {files: [land_use.csv], command: make them}}
 map: {zones: zones.gpkg, layer: zones}
 """
-UNTITLED = {  # kinds of file whose keys have no `title` yet in schema.py -> the issue that brings them
-    "package": 728, "entities": 728, "model": 728,
-    "study": 729,
-}  # fmt: skip
+BY_ITS_PAGE = {
+    "package",
+    "entities",
+    "model",
+}  # the page of a step or of a table names each of its rows (their own tests)
 
 
 def keys_of(kind: str) -> list[str]:
@@ -143,7 +157,7 @@ def test_no_list_names_a_key_that_is_gone():
 
 def test_the_only_keys_that_the_app_does_not_change_are_these():
     left = Counter(kind for kind, key in KEYS for kinds, keys, _ in NOT if named(kinds, keys, kind, key))
-    assert left == {"project": 2, "extension_models": 9}
+    assert left == {"project": 4, "package": 8, "model": 1, "extension_models": 9}
 
 
 @pytest.fixture(scope="module")
@@ -189,12 +203,6 @@ def test_every_key_has_a_title_which_the_rows_and_the_list_of_changes_show():
         path = tuple(key.split("."))
         its = [settings.schema_at(kind, path[: k + 1]).get("title") for k in range(len(path))]
         later = any(named(kinds, keys, kind, key) for kinds, keys, _ in [*NOT, *LATER])
-        if kind != "constants" and not later and not any(its):
+        if kind not in ("constants", *BY_ITS_PAGE) and not later and not any(its):
             without.setdefault(kind, []).append(key)
-    assert without.keys() <= UNTITLED.keys(), without
-    done = [
-        kind
-        for kind in UNTITLED
-        if all(settings.schema_at(kind, tuple(k.split("."))).get("title") for k in keys_of(kind))
-    ]
-    assert not done, "take these out of UNTITLED"
+    assert not without

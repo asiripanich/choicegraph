@@ -65,10 +65,11 @@ Each scenario is [a small file](scenarios.md#write-one), `scenarios/NAME.yaml`, 
 
 You can edit the files by hand while the app is open: the sheet follows.
 
-A [study](studies.md) is a file of its own, `studies/NAME.yaml`, and is not in the sheet.
+Your [studies](ui-studies.md) stand after the scenarios. Their cells are ranges, such as `-20% to +50%`.
 
 ## Read next
 
 - [Scenarios](scenarios.md): every key of a scenario's file, and how to run and compare it on the command line.
+- [Studies in the app](ui-studies.md): say how far off a number may be, and see how far the results can move.
 - [Run and calibrate in the app](ui-run.md): run a scenario.
 - [Results and households](ui-results.md): put the runs side by side.

@@ -190,17 +190,21 @@ class Plan:
         width = [max(len(row[i]) for row in rows) for i in range(2)]
         with_ = f", for the project and for {', '.join(study.scenarios)}" if study.scenarios else ""
         draws = f"{study.runs} draw{'s' if study.runs > 1 else ''}"
-        notes = [n for of in self.changes.values() for n in of.notes(self.draws)]
-        need = runs_needed({i: np.asarray([draw[i] for draw in self.draws]) for i in study.movers})
-        if study.runs < need:
-            notes.append(f"it takes {need} draws or more to say which input moves a result most")
         return [
             f"{mark('strong', f'study {study.name}')}{f': {study.description}' if study.description else ''}",
             mark("quiet", "  ".join(["", *(x.ljust(w) for x, w in zip(rows[0], [*width, 0]))])),
             *(f"  {mark('strong', a.ljust(width[0]))}  {b.ljust(width[1])}  {c}" for a, b, c in rows[1:]),
             f"{draws}{with_}: {len(self.runs)} runs, saved to {self.folder}",
-            *map(note, notes),
+            *map(note, self.notes()),
         ]
+
+    def notes(self) -> list[str]:
+        """What its author may want to know before it runs."""
+        notes = [n for of in self.changes.values() for n in of.notes(self.draws)]
+        need = runs_needed({i: np.asarray([draw[i] for draw in self.draws]) for i in self.study.movers})
+        if self.study.runs < need:
+            notes.append(f"it takes {need} draws or more to say which input moves a result most")
+        return notes
 
 
 def folder_of(decl: ProjectDecl, study: str) -> Path:
