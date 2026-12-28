@@ -26,6 +26,7 @@ What the form sends (POST run):
     options      {name: value} of the project's own options, for these runs alone; an empty value: as the project says
     from, name, cores, checkpoint                `choicegraph run --from` instead: the saved run to carry on from (carry.py)
     calibration, name, sample, passes, cores, options, resume    `choicegraph calibrate` instead
+    find         `choicegraph find` instead: {what, low, high, until, value, is, within, runs, again}
     split        {run, base, again}: `choicegraph compare RUN --parts` instead, asked for in Results
 """
 
@@ -173,6 +174,8 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
     a browser tab has one, so there each run is a command of its own."""
     if _text(args, "calibration"):
         return [_calibration(root, args)]
+    if args.get("find"):
+        return [_find(root, args["find"], several)]
     if args.get("split"):
         return [_split(root, dict(args["split"]), several)]
     if _text(args, "from"):
@@ -347,6 +350,35 @@ def _calibration(root: Path, args: dict) -> Command:
         {name: f"calibration/{calibration}"},
         _typed(["calibrate", calibration, *words]),
         way=way,
+    )
+
+
+def _find(root: Path, args: dict, several: bool) -> Command:
+    """`choicegraph find`: its runs go into one folder, and those that are there are used again."""
+    from ..core import find, find_ask
+
+    if not several:
+        raise SpecError(ONE_PROCESS.format("no search"))
+    decl = ProjectDecl.load(root)
+    knob = find_ask.knob(decl, _text(args, "what"), find.skims_of(decl))
+    low, high = _text(args, "low"), _text(args, "high")
+    find.limits(knob, (low, high))
+    find_ask.split_watched(_text(args, "until"))
+    value, goal, within = _text(args, "value"), _text(args, "is"), _text(args, "within")
+    wanted = find_ask.wanted(goal, value or "count")
+    if within:
+        wanted.within(within, 1.0, 1.0)
+    most = _whole(args, "runs", "Runs at most", 3)
+    flags = {"--value": value, "--within": within, "--runs": most}
+    asked_for = ["--between", low, high, "--until", _text(args, "until"), "--is", goal]
+    words = [*asked_for, *_flags(flags), *(["--again"] if args.get("again") else [])]
+    name = find.usual_name(knob)
+    return Command(
+        ("find", knob.id, str(root), *words),
+        {name: f"find/{knob.id}"},
+        _typed(["find", knob.id, *words]),
+        again=bool(args.get("again")),
+        count=int(most or find.find_search.MOST),
     )
 
 

@@ -7,26 +7,36 @@ It runs WORK/arc on 2,000 households twice, since the first run also compiles, a
 docs/activitysim_models_output/: arc.txt, what the run printed, and arc.json, its facts and its trips by mode, which
 docs/_activitysim_models.py draws from. Each scenario of examples/activitysim/arc/scenarios/ is run too, and
 arc/SCENARIO.txt is what `choicegraph compare SCENARIO` printed. --compare gives that command options: --compare=--models.
+
+    python examples/activitysim/build.py arc WORK --larger
+    python docs/capture_activitysim_model.py arc WORK --larger
+
+--larger runs WORK/arc-larger on 100,000 households instead, and writes arc-larger.json: how long the second of two runs took, the most
+memory that it held, and the machine. Nothing else should run on the machine then.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import platform
 import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import polars as pl
 
 DOCS = Path(__file__).resolve().parent
 ROOT = DOCS.parent
 sys.path.insert(0, str(ROOT / "examples" / "activitysim"))
-from build import MODELS
+from build import LARGER, MODELS
 
 OUT = DOCS / "activitysim_models_output"
 SAMPLE = 2000
+LARGER_SAMPLE = 100_000
 
 
 def kind(mode: str) -> str:
@@ -56,13 +66,63 @@ def _choicegraph(work: Path, *argv: str | Path) -> str:
     return printed.replace(f"{ROOT}/", "").replace(str(work), "WORK")
 
 
+def _machine() -> dict[str, str | int | float]:
+    """What the run ran on, from Linux's own files."""
+    cpu = dict(re.findall(r"^(.+?)\s*: (.*)$", Path("/proc/cpuinfo").read_text(encoding="utf-8"), re.MULTILINE))
+    memory = re.search(r"MemTotal:\s+(\d+) kB", Path("/proc/meminfo").read_text(encoding="utf-8"))
+    assert memory
+    return {
+        "processor": re.sub(r"\((R|TM)\)", "", cpu["model name"]),
+        "cores": len(os.sched_getaffinity(0)),
+        "memory_gb": round(int(memory[1]) * 1024 / 1e9, 1),
+        "system": f"{platform.freedesktop_os_release()['PRETTY_NAME']}, {platform.machine()}",
+        "python": platform.python_version(),
+    }
+
+
+def _facts(project: Path) -> dict[str, Any]:
+    """The size of a project's data and what its last run took."""
+    run = project / "runs" / "base"
+    said = json.loads((run / "run.json").read_text(encoding="utf-8"))
+    tables = run / "outputs" / "activitysim"
+    large = project / "inputs/skims/large/manifest.json"  # the skims of a model with two levels of zones
+    return {
+        "zones": pl.scan_parquet(tables / "final_land_use.parquet").select(pl.len()).collect().item(),
+        "large_zones": json.loads(large.read_text(encoding="utf-8"))["zones"]["count"] if large.exists() else None,
+        "households": round(said["options"]["sample"] / said["sample_rates"]["households"]),
+        "steps": pl.read_csv(run / "steps.csv").select("package", "name").n_unique(),
+        "seconds": said["seconds"],
+        "peak_gb": round(said["peak_gb"], 2),
+        "trips": pl.scan_parquet(tables / "final_trips.parquet").select(pl.len()).collect().item(),
+    }
+
+
+def _larger(name: str, work: Path) -> None:
+    project, took = work / f"{name}-larger", []
+    for _ in range(2):
+        printed = _choicegraph(work, "run", project, "--sample", str(LARGER_SAMPLE))
+        facts = _facts(project)
+        took.append(facts["seconds"])
+    memory = next(line for line in printed.splitlines() if line.startswith("memory: "))
+    facts = {"called": LARGER[name]["called"], "sample": LARGER_SAMPLE, **facts}
+    run = json.loads((project / "runs" / "base" / "run.json").read_text(encoding="utf-8"))
+    facts["skipped"] = run["skipped"]["households"]  # those that someone in could choose nothing
+    facts |= {"settings": memory.removeprefix("memory: "), "machine": _machine()}
+    (OUT / f"{name}-larger.json").write_text(json.dumps(facts, indent=1) + "\n", encoding="utf-8")
+    print(f"{name}: {facts['trips']:,} trips, {took[1]} s after a first run of {took[0]} s, {facts['peak_gb']} GB")
+
+
 def main() -> None:
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("name", choices=MODELS)
     cli.add_argument("work", type=Path)
     cli.add_argument("--compare", action="append", default=[], help="an option for `choicegraph compare`")
+    cli.add_argument("--larger", action="store_true", help="WORK/NAME-larger, on 100,000 households")
     args = cli.parse_args()
     name, work = args.name, args.work.resolve()
+    if args.larger:
+        _larger(name, work)
+        return
     project = work / name
     for _ in range(2):
         printed = _choicegraph(work, "run", project, "--sample", str(SAMPLE))
@@ -74,23 +134,11 @@ def main() -> None:
         (OUT / name).mkdir(exist_ok=True)
         (OUT / name / f"{scenario.stem}.txt").write_text(printed, encoding="utf-8")
 
-    run = project / "runs" / "base"
-    said = json.loads((run / "run.json").read_text(encoding="utf-8"))
-    tables = run / "outputs" / "activitysim"
-    zones = pl.read_parquet(tables / "final_land_use.parquet")
+    tables = project / "runs" / "base" / "outputs" / "activitysim"
     trips = pl.read_parquet(tables / "final_trips.parquet", columns=["trip_mode"])
     modes = trips.group_by("trip_mode").len().sort("len", "trip_mode", descending=[True, False])
-    large = project / "inputs/skims/large/manifest.json"  # the skims of a model with two levels of zones
-    facts = {
-        "zones": zones.height,
-        "large_zones": json.loads(large.read_text(encoding="utf-8"))["zones"]["count"] if large.exists() else None,
-        "households": round(SAMPLE / said["sample_rates"]["households"]),
-        "steps": pl.read_csv(run / "steps.csv").height,
-        "seconds": said["seconds"],
-        "peak_gb": round(said["peak_gb"], 2),
-        "trips": trips.height,
-        "modes": [{"mode": m, "kind": kind(m), "trips": n} for m, n in modes.iter_rows()],
-    }
+    facts = _facts(project)
+    facts["modes"] = [{"mode": m, "kind": kind(m), "trips": n} for m, n in modes.iter_rows()]
     (OUT / f"{name}.json").write_text(json.dumps(facts, indent=1) + "\n", encoding="utf-8")
     print(f"{name}: {facts['trips']:,} trips, {facts['steps']} steps, {facts['seconds']} s")
 

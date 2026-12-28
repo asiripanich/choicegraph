@@ -80,10 +80,10 @@ Rows = list[Named]  # in the order they apply: the root parent's first, a scenar
 
 
 # --------------------------------------------------------------------------- the files that change them
-def parse(raw: Mapping, file: Path, by: str, csv: Callable[[str, str], Path]) -> Rows:
+def parse(raw: Mapping, file: Path, by: str, csv: Callable[[str, str], Path], said: str | None = None) -> Rows:
     """What `coefficients:` of one settings file changes. by: the file as messages name it. csv: the CSV of a model that
-    a name stands for."""
-    lines = key_lines(file.read_text(encoding="utf-8"))
+    a name stands for. said: the file's text, when it is not the one on the disk."""
+    lines = key_lines(file.read_text(encoding="utf-8") if said is None else said)
     out: Rows = []
     for model, given in raw.items():
         entry = given if isinstance(given, dict) else {FILE: given}

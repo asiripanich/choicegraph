@@ -13,13 +13,6 @@
   --bad-bg: #fdebdd;
   --good: #17673a;
   --good-bg: #e7f3ec;
-  --tok-coefficient: #6420d8;
-  --tok-data: #0b5f8f;
-  --tok-constant: #8a5300;
-  --tok-function: #17673a;
-  --tok-number: #17171c;
-  --tok-text: #a03c18;
-  --tok-op: #5d5f6b;
   --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -264,11 +257,10 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .hb { border: 0; background: transparent; padding: 0; text-align: right; font-size: inherit; color: var(--acc); }
 .rn { color: var(--mut); font-size: var(--t-small); text-align: right; padding: 9px 4px 0 0; font-variant-numeric: tabular-nums; }
 .rh { display: flex; }
-.tb { flex: 1; min-width: 0; border: 0; background: transparent; text-align: left; padding: 5px 10px 6px 8px; display: block; overflow: hidden; }
+.tb { min-width: 0; border: 0; background: transparent; text-align: left; padding: 6px 10px 3px 8px; }
 .tb:hover .tl { color: var(--acc); }
-.tl { display: block; font-size: var(--t-body); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl { display: block; font-size: var(--t-body); font-weight: 500; overflow-wrap: anywhere; }
 .tl.pad { padding: 7px 10px 6px 8px; }
-.tx { display: block; font: var(--t-code)/1.35 var(--mono); color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .td { display: flex; align-items: center; padding: 2px 3px; }
 .many { width: 100%; border: 0; background: transparent; text-align: right; font-size: var(--t-small); color: #3b3c46; padding: 4px 5px; }
 .ct { min-width: 0; font-size: var(--t-small); color: #3b3c46; padding: 4px 7px; margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -305,11 +297,9 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .det { background: var(--acc-bg); padding: 4px 20px 12px 42px; border-bottom: 1px solid #ded0f7; }
 .det.new { padding-top: 12px; }
 .dl { display: flex; align-items: baseline; gap: 16px; }
-.dl .expr { flex: 1; min-width: 0; }
 .dl .tools { flex: none; display: flex; gap: 12px; }
 .names { display: flex; flex-wrap: wrap; gap: 4px 26px; margin-top: 6px; }
 .names > span { max-width: 640px; overflow-wrap: anywhere; }
-.nmk { color: var(--tok-data); font-size: var(--t-small); }
 .why { margin-top: 6px; }
 .sub { font-size: var(--t-body); color: #3b3c46; }
 .sub > * { padding-top: 2px; padding-bottom: 2px; display: flex; align-items: center; }
@@ -321,7 +311,6 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .note > span { display: inline-block; position: sticky; left: 42px; max-width: min(1100px, calc(100vw - 320px)); }
 @media (max-width: 760px) {  /* a phone: narrower names, so that the numbers are in sight beside them */
   .sheet { --names: 170px; }
-  .sheet .tl { white-space: normal; overflow-wrap: anywhere; }
   .stay { left: 208px; }
   .sheet .note { position: sticky; left: 0; width: 100vw; }
   .note > span { max-width: none; }
@@ -336,18 +325,7 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .bar { display: flex; align-items: flex-end; padding: 0 5px; }
 .bar > span { display: block; width: 100%; background: #8f7bd0; border-radius: 2px 2px 0 0; }
 
-/* an expression, its names, and what a name is */
-.expr { font: var(--t-code)/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.t-coefficient { color: var(--tok-coefficient); font-weight: 600; }
-.t-data, .nm.t-name, .nm.t-key { color: var(--tok-data); }
-.t-constant { color: var(--tok-constant); }
-.t-function { color: var(--tok-function); }
-.t-number { color: var(--tok-number); }
-.t-text { color: var(--tok-text); }
-.t-op, .t-keyword { color: var(--tok-op); }
-.gone { text-decoration: underline wavy var(--bad); }
-.nm { border: 0; margin: 0; padding: 0; background: transparent; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; border-radius: 3px; }
-.nm:hover, .nm.on { background: #dcecf6; text-decoration: underline dotted; text-underline-offset: 3px; }
+/* what a name of a formula is (pills.css has the formulas themselves) */
 .answer { margin: 8px 0; padding: 9px 12px; background: #fff; border: 1px solid var(--edge); border-radius: 8px; max-height: 46vh; overflow: auto; }
 .answer-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px; font-size: var(--t-body); }
 .says { font-size: var(--t-body); margin-top: 4px; }
@@ -356,7 +334,7 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .kv { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) auto; gap: 4px 18px; padding: 7px 0; border-bottom: 1px solid var(--thin); font-size: var(--t-body); }
 @media (max-width: 760px) {  /* a phone: a formula under its name */
   .kv { grid-template-columns: minmax(0, 1fr) auto; }
-  .kv > .expr, .kv > .kn + .sm { grid-row: 2; grid-column: 1 / -1; }
+  .kv > .kn + .sm { grid-row: 2; grid-column: 1 / -1; }
 }
 .kn { font-size: var(--t-small); overflow-wrap: anywhere; }
 .kl { font-size: var(--t-small); color: var(--mut); white-space: nowrap; }
@@ -479,6 +457,8 @@ p.nbar { padding-top: 12px; }
 .savebar { flex: none; display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 6px 20px; border-top: 1px solid var(--line); font-size: var(--t-body); background: #fff; }
 .page > .savebar { margin-top: auto; }  /* at the bottom while the step is read too, so that a click does not miss it */
 .savebar.dirty { background: var(--acc-bg); }
+.savebar:has(> .says) { flex-wrap: wrap; row-gap: 4px; }
+.savebar > .says { flex: 1 0 100%; }
 .chlist { flex: none; max-height: 34vh; overflow: auto; border-top: 1px solid var(--line); padding: 6px 20px 10px; font: var(--t-code)/1.7 var(--mono); }
 .chg { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: baseline; font-family: var(--sans); font-size: var(--t-body); padding-top: 6px; }
 .chg .link { flex: none; white-space: nowrap; }
@@ -959,6 +939,29 @@ details.summary summary { cursor: pointer; }
   .cmap-box { height: min(56vh, 460px); }
 }
 
+/* who gains */
+.cgain { display: flex; flex-direction: column; gap: 12px; }
+.cgain h2 { font-size: var(--t-title); line-height: 1.25; }
+.cgain-one { white-space: nowrap; }
+.cgain-wide { overflow-x: auto; }
+.cgain-table { width: 100%; border-collapse: collapse; font-size: var(--t-body); font-variant-numeric: tabular-nums; }
+.cgain-table th, .cgain-table td { padding: 8px 8px 8px 0; text-align: right; vertical-align: middle; border-bottom: 1px solid var(--thin); }
+.cgain-table thead th { border-color: var(--edge); vertical-align: bottom; color: var(--mut); font-size: var(--t-small); font-weight: 400; }
+.cgain-table tr > :first-child { text-align: left; }
+.cgain-table tbody th { font-weight: 500; overflow-wrap: anywhere; }
+.cgain-table tbody th small { display: block; color: var(--mut); font-size: var(--t-small); font-weight: 400; }
+.cgain-table .cgain-bar { width: 44%; text-align: left; padding-right: 20px; }
+.cgain-bar > span { position: relative; display: block; height: 18px; }
+.cgain-bar i { position: absolute; top: 0; bottom: 0; }
+.cgain-bar .lose { background: #e2812f; border-radius: 3px 0 0 3px; }
+.cgain-bar .gain { background: #5a90dc; border-radius: 0 3px 3px 0; }
+.cgain-bar s { position: absolute; top: -5px; bottom: -5px; width: 1px; background: var(--edge-strong); }
+.cgain-bar b { position: absolute; top: 8px; height: 2px; background: var(--ink); }
+.cgain-pale i { opacity: .35; }
+.cgain-pale td { color: var(--mut); }
+.cgain-note { display: flex; flex-direction: column; gap: 5px; font-size: var(--t-body); max-width: 780px; }
+@media (max-width: 760px) { .cgain-table .cgain-bar { display: none; } }
+
 /* what the roads and the transit lines carry */
 .cnet-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 @media (min-width: 1001px) { .cnet-side { min-height: 640px; } }  /* as long as its list, so that the page stays where it is when a card takes its place */
@@ -1010,7 +1013,7 @@ details.summary summary { cursor: pointer; }
 /* what they could choose, beside what they chose */
 .compare .cviews { flex-wrap: wrap; align-self: flex-start; }
 .cask { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
-.cask-one { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; font-size: var(--t-body); }
+.cask-one { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 6px 9px; font-size: var(--t-body); }
 .cask-one select { max-width: min(420px, 100%); }
 .compare .step:disabled { opacity: .45; cursor: default; background: transparent; }
 .ccould { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
@@ -1040,7 +1043,7 @@ details.summary summary { cursor: pointer; }
 .cpair i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 3px 3px 0; }
 
 /* == is two characters, whatever the font draws */
-.mono, .tx, .expr, .expr *, .txt, .opt, .kc, .kh, .mn, .slink, .diff, .chlist, .console { font-variant-ligatures: none; }
+.mono, .txt, .opt, .kc, .kh, .mn, .slink, .diff, .chlist, .console { font-variant-ligatures: none; }
 
 @media (max-width: 1100px) {
   .also { margin-left: 0; padding-bottom: 6px; }

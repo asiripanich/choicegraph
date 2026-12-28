@@ -39,6 +39,9 @@ the supply in every zone that some chooser could reach; not so when a zone's tar
 a warning says). Of segments that share their supply, only the sums over
 them are comparable: each one's own choices follow the model, not the target.
 
+A scenario may keep the prices of its base run (the option keep_shadow_prices): then the first round only says how far they
+leave each zone from its supply, and moves none.
+
 The spec's `balance:` says what the prices aim at. `match` (the default) gives each zone its share of the
 segment's choosers: the supply is scaled to the number choosing. `ceiling` treats the supply as a cap: a zone
 over it gets a negative price, a zone under it has none, and the supply is not scaled (the target column holds
@@ -112,7 +115,7 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
         values = capped(values, reach) if balance == "ceiling" else values
     converged, rounds, log = False, 0, []
     demand = target = np.zeros_like(shared)
-    for rounds in range(1, how.max_iterations + 1):
+    for rounds in range(1, 2 if targets.kept else how.max_iterations + 1):
         demand = team.sum("shadow: expected demand", _demand(held, values))
         target = scaled(shared, demand, reach) if balance == "match" else shared
         aim, near = nearest(target, demand.sum(axis=1, keepdims=True), takers, balance)
@@ -127,12 +130,12 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
                 "converged": converged,
             }
         )
-        if converged or gaps(demand, near, values, balance, reach).max(initial=0.0) <= how.tolerance:
+        if targets.kept or converged or gaps(demand, near, values, balance, reach).max(initial=0.0) <= how.tolerance:
             break
         values = moved(values, demand, aim, balance, reach, how.damping)
     ctx.record_shadow(name, METHOD, log)
     del held
-    if not converged:
+    if not converged and not targets.kept:
         warnings.warn(how.not_settled(name, balance, zone_ids, target, demand, takers), stacklevel=2)
     prices = ShadowPrices(zone_ids, targets.segments, values[group], expected=True)  # each segment has its group's
     final = prepared.run(compiled, shadow=prices)
