@@ -1,0 +1,71 @@
+$ choicegraph compare more_home_working WORK/mwcog --models
+more_home_working beside base
+
+                          base  more_home_working          change              range
+seconds                   12.8               14.3   +1.5 (+11.7%)                  -  
+peak memory (GB)         0.375              0.372  -0.003 (-0.8%)                  -  
+trips in the matrices  125,185            122,385  -2,799 (-2.2%)                  - *
+tours                    3,407              3,314     -93 (-2.7%)     -3.8% to -1.6%  
+trips                    8,491              8,294    -197 (-2.3%)     -3.4% to -1.2%  
+person_tours             3,497              3,409     -88 (-2.5%)     -3.7% to -1.4%  
+person_trips             8,704              8,514    -190 (-2.2%)     -3.4% to -1.0%  
+
+work_from_home (share): 1,717 persons by work_from_home
+  no                     94.9%              86.9%        -8.0 pts   -9.5 to -6.6 pts  
+  yes                     5.1%              13.1%        +8.0 pts   +6.6 to +9.5 pts  
+
+cdap (share): 2,706 persons by cdap_activity
+  H                      16.6%              18.1%        +1.6 pts   +0.9 to +2.2 pts  
+  M                      58.6%              54.8%        -3.8 pts   -4.7 to -2.9 pts  
+  N                      24.8%              27.1%        +2.3 pts   +1.4 to +3.2 pts  
+
+mandatory_tour_frequency (share): 1,586 persons by mandatory_tour_frequency
+  school1                25.5%              27.3%        +1.8 pts   +1.2 to +2.3 pts  
+  school2                 0.9%               1.0%        +0.1 pts   -0.7 to +1.0 pts ?
+  work1                  68.9%              67.2%        -1.7 pts   -2.4 to -1.0 pts  
+  work2                   4.0%               3.9%        -0.1 pts   -0.4 to +0.3 pts ?
+  work_and_school         0.8%               0.6%        -0.1 pts   -0.6 to +0.3 pts ?
+
+stop_frequency (share): 3,407 tours by stop_frequency
+  0out_0in               71.2%              70.6%        -0.6 pts   -1.1 to -0.1 pts  
+  0out_1in               10.0%              10.1%        +0.1 pts   -0.3 to +0.5 pts ?
+  0out_2in                3.3%               3.4%        +0.2 pts  -0.04 to +0.3 pts ?
+  0out_3in                1.5%               1.5%       +0.04 pts   -0.1 to +0.2 pts ?
+  1out_0in                5.8%               6.0%        +0.2 pts   -0.1 to +0.4 pts ?
+  1out_1in                2.7%               2.8%       +0.05 pts   -0.2 to +0.3 pts ?
+  1out_3in                0.2%               0.2%       +0.04 pts   -0.3 to +0.4 pts ?
+  2out_1in                0.4%               0.5%       +0.04 pts   -0.3 to +0.4 pts ?
+  and 8 alternatives that changed less
+
+tour_mode_choice (share): 3,111 tours by tour_mode
+  AUTO                   16.3%              16.4%        +0.1 pts   -0.6 to +0.7 pts ?
+    DRIVEALONE           12.2%              12.1%        -0.1 pts   -0.6 to +0.3 pts ?
+    SHARED2               2.4%               2.6%        +0.2 pts   -0.1 to +0.5 pts ?
+  NONMOTORIZED           60.3%              60.6%        +0.3 pts   -0.3 to +1.0 pts ?
+    WALK                 59.3%              59.5%        +0.2 pts   -0.5 to +0.9 pts ?
+  TRANSIT                19.1%              18.7%        -0.5 pts  -0.9 to -0.02 pts  
+    WALK_MR              13.4%              13.0%        -0.4 pts  -0.8 to -0.05 pts  
+  SCHOOL_BUS              0.4%               0.4%       -0.02 pts   -0.4 to +0.4 pts ?
+  RIDEHAIL                3.9%               4.0%        +0.1 pts   -0.1 to +0.3 pts ?
+  and 9 alternatives that changed less
+
+trips_by_purpose_count (sum): 8,491 trips by primary_purpose
+  atwork                   690                631     -59 (-8.6%)    -12.7% to -4.4%  
+  escort                   165                165               0   -12.6% to +12.6% ?
+  othdiscr               1,031              1,047     +16 (+1.6%)     -4.8% to +7.9% ?
+  othmaint                 503                548     +45 (+8.9%)    +1.7% to +16.2%  
+  shopping               1,023              1,050     +27 (+2.6%)     -0.9% to +6.2% ?
+  social                   194                212     +18 (+9.3%)    -4.3% to +22.9% ?
+  univ                   1,255              1,278     +23 (+1.8%)     -0.9% to +4.5% ?
+  work                   2,927              2,668    -259 (-8.8%)    -11.0% to -6.7%  
+  and 2 rows that changed less
+
+changes are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts
+? marks a change that may be chance: other random numbers, and other households like these, would
+  leave it in a range that has 0 in it (95 times in 100, worked out from how differently these
+  households changed)
+* has no range, as the households alone can't tell it: running both with --seeds 4 gives it one
+chance is all that these ranges hold, and not how sure the coefficients and the inputs are:
+  choicegraph study makes the range of those
+29 more tables changed, and 7 did not
+every table is in WORK/mwcog/runs/more_home_working/compare
