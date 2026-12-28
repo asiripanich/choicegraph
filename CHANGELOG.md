@@ -7,8 +7,10 @@ can change between releases, and no compatibility shims are kept.
 
 - **A scenario can start from another one**, with `extends: 2050` in its file, and holds only what it changes. So a future year with its own people, land use and roads is one scenario, and each policy of
   that year is another. `choicegraph config` names the file of every value. A run starts from the road times and shadow prices of the run of the scenario that its own starts from, `choicegraph compare` puts it beside
-  that run, and several at once go in that order. The Scenarios tab of the browser app has **Starts from** and **New scenario from it**, and shows in grey what comes from the other scenario
-  ([Future years](docs/future-years.md)).
+  that run, and several at once go in that order ([Future years](docs/future-years.md)).
+- **The Scenarios tab of the browser app draws the tree of scenarios over its columns**, and each value as a band, from the scenario that sets it over all that take it. After an edit it says which scenarios follow, and how many saved runs
+  are out of date. A new scenario can take its data from a folder, such as `inputs/2050/`: each table gets the file of its name there. The rows of the input files say how many rows each has, and those of skim files how many matrices. A
+  scenario can start from another one later on, be copied under another, and be deleted while others start from it: they keep their numbers, or go too ([Scenarios side by side](docs/ui-scenarios.md)).
 - **A scenario's `skims: {times: ...}` goes over the project's own one skim at a time.** It took the place of all of it, so a scenario with faster transit lost what the project scales. A scenario that names its own skims still leaves the project's
   `times:` out.
 - **`choicegraph status` no longer calls a run stale when a setting says the same in other words**: the patterns of `times:` or the keys of `rename:` in another order, or a skim times 1. A run

@@ -146,6 +146,20 @@ def convert_omx(
     return w.close()
 
 
+def matrices_of(path: str | Path) -> list[tuple[str, str]]:
+    """The skim and the period of each matrix of an OMX file, from its header alone."""
+    import h5py
+
+    with h5py.File(path, "r") as f:
+        return [_skim_of(key) for key in f["data"].keys()]
+
+
+def _skim_of(name: str) -> tuple[str, str]:
+    """The skim and the period that a matrix of this name becomes: SOV_TIME__AM is SOV_TIME in AM."""
+    skim, _, period = name.partition("__")
+    return skim, period or ALL
+
+
 @dataclass
 class _Matrix:
     """A matrix to convert: its file, its name there, and the skim and period it becomes."""
@@ -192,8 +206,7 @@ def _read_omx(paths: list[Path], mapping: str | None, rename: dict[str, str], in
                 zone_ids, map_name = ids, pick
             for k in f["data"].keys():
                 if (include is None or k in include) and not any(fnmatch(k, pattern) for pattern in exclude):
-                    name, _, period = rename.get(k, k).partition("__")
-                    matrices.append(_Matrix(p, k, name, period or ALL))
+                    matrices.append(_Matrix(p, k, *_skim_of(rename.get(k, k))))
     if shape is None:
         raise DataError("convert_omx: no OMX files given")
     if not matrices:
