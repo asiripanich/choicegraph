@@ -9,7 +9,7 @@
   --g-table-1: light-dark(#257de0, #338ced); --g-table-2: light-dark(#f47230, #e76624); --g-table-3: light-dark(#00b894, #00a888);
   --g-table-4: light-dark(#f2a600, #d28e05); --g-table-5: light-dark(#ee7fac, #e24d8b); --g-table-6: light-dark(#008a17, #0aac23);
   --g-table-7: light-dark(#6a4ce2, #9887ef); --g-others: light-dark(#b9bac6, #5a5c69);
-  --g-heat: light-dark(#e4d9fa, #3b2d63); --g-now: light-dark(#fff1c9, #4a3a10); --g-now-heat: light-dark(#ffd976, #7d6118); --g-now-edge: light-dark(#c98a00, #d9a531);
+  --g-heat: light-dark(#e4d9fa, #3b2d63); --g-line: light-dark(#b9a3ee, #7a5fc4); --g-now: light-dark(#fff1c9, #4a3a10); --g-now-heat: light-dark(#ffd976, #7d6118); --g-now-edge: light-dark(#c98a00, #d9a531);
   display: flex; flex-direction: column; min-height: 0; color: var(--g-ink); background: var(--g-page); font-size: 14px; line-height: 1.45;
 }
 .graph * { box-sizing: border-box; }
@@ -93,8 +93,15 @@
   .g-card { padding: 6px 3px; }
   .g-card h3 { margin: 0 4px 2px; }
   .graph .g-row { min-height: 30px; padding: 2px 4px; gap: 6px; font-size: 13px; }
+  .g-none:empty { display: none; }
+  .graph .g-row[data-run] { padding: 3px 4px 5px; }
+  .g-row[data-run]::before { top: auto; bottom: 1px; height: 3px; background: var(--g-line); }  /* under the name: behind so short a row it looks like a box */
+  .g-row[data-run=now]::before, .g-row[data-run=part]::before { background: var(--g-now-edge); }
+  .g-row[data-run=old]::before { background: var(--g-off); }
   .g-body { flex-direction: column; }
-  .g-panel { width: auto; max-height: 50vh; border-left: 0; border-top: 1px solid var(--g-edge); padding-bottom: 14px; }
+  .g-draw { flex: 1 1 0; }
+  .g-panel { width: auto; flex: 0 1 auto; max-height: 55%; border-left: 0; border-top: 1px solid var(--g-edge); padding-bottom: 14px; }
+  .g-panel.g-full { max-height: 70%; }
   .g-panel.g-empty, .g-panel:not(.g-full) .g-rest { display: none; }
   .graph .g-open { margin-right: 14px; }
   .graph .g-more { display: inline-block; border: 0; background: none; padding: 4px 0; color: var(--g-acc); }

@@ -848,6 +848,41 @@ def test_on_a_phone_the_form_of_a_run_opens_over_the_graph(app, page):
     page.get_by_role("region", name="Its times").wait_for()
 
 
+def test_on_a_phone_what_a_run_prints_takes_the_place_of_the_graph(app, page):
+    page.set_viewport_size({"width": 402, "height": 620})  # an iPhone, less the bars of Safari
+    go(page, app, "run/travel.tour_mode?of=base")
+    step = page.get_by_role("region", name="What is picked")
+    step.get_by_role("region", name="Its times").wait_for()
+    graph, prints = page.locator(".g-draw"), page.get_by_role("button", name=re.compile("^What it prints"))
+    page.get_by_role("button", name="Details").click()  # more than there is room for
+
+    def box(of) -> tuple[float, float]:
+        at = of.bounding_box()
+        return at["y"], at["y"] + at["height"]
+
+    assert box(graph)[1] - box(graph)[0] > 60  # some of its steps stay in sight
+    assert box(graph)[1] <= box(step)[0] + 1 and box(step)[1] <= box(prints)[0] + 1
+    graph.evaluate("e => { e.scrollTop = 40; }")
+    before = graph.evaluate("e => e.scrollTop")
+    prints.click()
+    said = page.locator(".console")
+    said.wait_for()
+    assert not step.is_visible() and not graph.is_visible()
+    assert box(said)[0] >= box(prints)[1] - 1 and box(said)[1] <= 621
+    prints.click()  # nothing lies over it
+    step.wait_for()
+    assert graph.evaluate("e => e.scrollTop") == before
+
+
+def test_on_a_phone_a_number_and_its_range_stay_inside_the_card(app, page):
+    page.set_viewport_size({"width": 402, "height": 700})
+    go(page, app, "results?base=base&runs=short_walks&show=chose&view=values")
+    page.locator(".cbar .crange").first.wait_for()
+    past = """() => [...document.querySelectorAll(".cbar .crange")].filter((e) =>
+        e.getBoundingClientRect().right > e.closest(".cvalues").getBoundingClientRect().right + 1).map((e) => e.innerText)"""
+    assert page.evaluate(past) == []
+
+
 @pytest.fixture
 def lacking(tmp_path):
     """A project whose one input file is not there, with the command that brings it."""
@@ -2650,6 +2685,16 @@ def test_a_phone_shows_all_of_it_one_thing_under_the_other(shaped, page):
         in_sight(foot)
         beside.get_by_role("button", name=re.compile("^‹ The day of")).click()
         in_sight(beside.get_by_role("heading", name=name))
+
+
+def test_on_a_phone_the_words_of_a_tour_end_before_the_tour_made_from_it(days, page):
+    page.set_viewport_size({"width": 402, "height": 700})
+    go(page, days, address("base", 7, 1))  # goes out to eat from work
+    inner = page.locator(".hh-inner")
+    inner.wait_for()
+    work = page.locator(".hh-tour:not(.hh-inner)").filter(has_text="Work")
+    end = """e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().right; }"""
+    assert work.evaluate(end) <= inner.bounding_box()["x"]
 
 
 def test_another_run_shows_the_same_household_or_says_that_it_does_not_have_it(days, page):

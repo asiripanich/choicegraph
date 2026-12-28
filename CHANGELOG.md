@@ -59,6 +59,10 @@ can change between releases, and no compatibility shims are kept.
     and what changed when they are of an older project.
 - **`--checkpoint all` works with several scenarios or seeds at once.** Each run was also given a share of the memory, which it refuses beside `--checkpoint`, so all of them stopped.
 - In the browser app, a project with no saved run had no button to start one on a phone, and a **Start the run** that waits for something could not be read.
+- **The Run tab of the browser app fits a phone.** What a run prints takes the place of the graph, where its lines were drawn over the details of the run and could not be closed again. The details
+  leave half of the room to the graph, every table of the legend shows, and the time of a step is a line under its name.
+- On a phone, the ranges of Results stay inside their cards, the explanation above the charts scrolls away with the page, and on Explain the hours of a tour are no longer covered by one made
+  from it, such as lunch from work.
 - On Windows, the browser app no longer shows an empty line after each line that a run prints.
 - When a download of the app in a browser tab fails, the bar at its top says so. It said `app is undefined`.
 - **Every number of a model can be changed in the browser app, also after a calibration.** A model with numbers that `coefficients:` in project.yaml changes, as

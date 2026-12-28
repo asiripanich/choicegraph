@@ -814,13 +814,14 @@ details.summary summary { cursor: pointer; }
 .cunderneath > span { display: flex; align-items: baseline; gap: 6px; }
 .cunderneath .cchange { padding: 0 0 5px; }
 .cunderneath .cchange br { display: none; }
-.cunderneath .cchange span + span { margin-left: 6px; }
+.cunderneath .cchange br + span { margin-left: 6px; }
 .cchange { display: block; text-align: right; line-height: 1.3; padding: 4px 0; color: var(--mut); font-variant-numeric: tabular-nums; }
 .cchange.clear > span:first-child { font-weight: 600; color: var(--ink); }
 .cbarset { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 0; }
 .few .cbarset { opacity: .5; }
 .cbar { display: flex; align-items: center; gap: 6px; height: 13px; }
 .cbar { position: relative; }
+.cbar:has(.crange) { width: min(100%, max(48px, 200% - 270px)); }  /* the longest bar is half of this: beside it the number and its range have 135px */
 .cwhisker { position: absolute; top: 5px; height: 3px; min-width: 2px; background: var(--ink); box-shadow: 0 0 0 1px #fff; }
 .cbar i { height: 10px; min-width: 1px; flex: none; border-radius: 0 3px 3px 0; }
 .cbar .cnum { font-size: 11.5px; line-height: 1; color: var(--mut); }
@@ -1028,6 +1029,13 @@ details.summary summary { cursor: pointer; }
   .clevels { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .carrow { display: none; }
   .ceditor { grid-template-columns: 210px minmax(0, 1fr); }
+}
+@media (max-width: 760px) {  /* a phone: words that need more than one line get it, and what the marks mean scrolls away with the page */
+  .cheads { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cbig { overflow-wrap: anywhere; }
+  .cheadrow { flex-wrap: wrap; gap: 0 7px; }
+  .cbarrow { position: static; }
+  .legend { margin-left: 0; flex-wrap: wrap; }
 }
 
 /* a small window, or a large zoom: the page scrolls, so that the table keeps a height to work in */
