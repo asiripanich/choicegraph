@@ -2,8 +2,7 @@
 
 **`choicegraph ui` opens a project in your browser, where you read its models, change them, run it and compare the results.**
 
-**Coming from ActivitySim:** a model looks like its spec CSV, a row for each term and a column for each option, but each cell shows the
-coefficient's value and not its name.
+**Coming from ActivitySim:** a model looks like its spec CSV, but each cell shows the coefficient's value and not its name.
 
 **[Try it in your browser](in-your-browser.md)**, with nothing to install. The app is experimental and may still change.
 
@@ -27,7 +26,7 @@ open http://127.0.0.1:52817/?token=...
 | **Models** | [read](#reading-a-model) and [change](#editing-a-model) a model, its [settings and the run order](#settings-and-run-order) |
 | **Scenarios** | [every scenario side by side](ui-scenarios.md): what each one changes, in a sheet that you type in |
 | **Run** | the whole model as [a graph](ui-run.md#the-graph): [start runs or a calibration](ui-run.md), [fit a model to a survey](ui-estimate.md), and see the time of each step on it |
-| **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
+| **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), [summaries of your own](ui-summaries.md), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
 | **Explain** | [the day of one household](ui-results.md#explain), and why its people chose what they did |
 
 On other pages:
@@ -53,7 +52,7 @@ On other pages:
 (what-a-run-must-have)=
 
 <span id="compare"></span>**Read the results**: [runs and households](ui-results.md), [where a scenario changes something, on a map](ui-map.md),
-[what the roads and the transit lines carry](ui-roads.md).
+[what the roads and the transit lines carry](ui-roads.md), [your own summaries and groups](ui-summaries.md).
 
 ## Reading a model
 
@@ -184,7 +183,7 @@ The list at the left folds into a bar: **Steps** on Models, **Runs and decisions
 - A number that several terms or models use says so, because an edit changes them all.
 
 An edit is saved at once, and lint checks the project again when you pause. An edit that the project would not load with, that does not read
-back as meant, or that is of a read-only file is refused with the reason, and nothing is written. So is a number that changed in the file while you typed.
+back as meant, or that is of a read-only file is refused with the reason, and nothing is written.
 
 ### Undo and revert
 
@@ -305,6 +304,7 @@ ui-scenarios
 ui-run
 ui-estimate
 ui-results
+ui-summaries
 ui-map
 ui-roads
 ```

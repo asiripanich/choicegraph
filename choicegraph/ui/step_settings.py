@@ -221,7 +221,7 @@ def _choices(takes: dict, words: dict[str, str]) -> dict:
 
 
 def _sample(s: _Step) -> _Group:
-    """Which alternatives each chooser has a look at, of a model that chooses among the rows of a table."""
+    """Which alternatives are sampled for each chooser, of a model that chooses among the rows of a table."""
     spec = _spec(s)
     table, unit = spec.raw.get("alternatives_from"), str(spec.raw.get("unit") or "")
     if "sample" not in spec.takes or not isinstance(table, str) or table not in s.loaded.declarations.entities:
