@@ -90,6 +90,10 @@ can change between releases, and no compatibility shims are kept.
   the new step `aequilibrae.road_users` puts each group on the paths of the last road assignment, and `aequilibrae.transit_assign` puts each on the lines. **Who uses it**, in the
   app's Roads and transit, draws where one group is more or less than its usual share, and the card of a road or a line has a bar for each group. `examples/mtc_small` splits
   its trips by income and purpose ([Who uses each road and line](docs/extensions/aequilibrae.md#who-uses-each-road-and-line)).
+- **See where those live who use a road or a transit line.** **Show where they live**, on the card of a road or a line in Roads and transit, shades the homes of the people on it,
+  by zone or by larger areas, for everybody or one group. AequilibraE's select link follows the run's trips over the road, and its strategies those on the line, when it is asked:
+  no run gets slower for it. An extension's own assignment can do the same (`follow` of its `ExtensionStep`)
+  ([Where they live](docs/ui-roads.md#where-they-live)).
 - **`map:` in `project.yaml` takes `nodes:`**, a CSV or Parquet file with the place of each node of the network, in degrees or in the coordinates of the zones' file. The map of the
   roads needs it, and no run reads it. A column `name` in the files of the links and the transit lines says what the app calls them. The scripts of the Bay Area's
   network write both.

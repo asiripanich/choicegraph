@@ -8,6 +8,8 @@ from pathlib import Path
 
 import polars as pl
 
+from choicegraph.core.dashboard import homes
+
 PERIODS = ("AM", "PM")
 # link: from, to, the volume in the morning and in the evening, how full it is then
 LINKS = {
@@ -101,3 +103,18 @@ def places(root: Path, more: str = "") -> None:
     pl.DataFrame(rows, schema=["node", "lon", "lat"], orient="row").write_csv(root / "inputs" / "nodes.csv")
     with (root / "project.yaml").open("a", encoding="utf-8") as project:
         project.write(f"map: {{nodes: inputs/nodes.csv{more}}}\n")
+
+
+def followed(monkeypatch, zones: tuple[int, int, int] = (1, 2, 3)) -> None:
+    """As if the runs could tell where those live who use a road or a line: in the morning 45 trips of 10 vehicles or riders each, 20 of
+    them from the first of the zones; in the evening too few. AequilibraE does it in test_ext_aequilibrae."""
+    of = {
+        "AM": [(zones[0], "1", 200.0, 20.0), (zones[1], "2", 100.0, 10.0), (zones[2], "1", 150.0, 15.0)],
+        "PM": [(zones[0], "1", 60.0, 6.0)],
+    }
+
+    def users(run, used, period, given_up=None):
+        return pl.DataFrame(of[period], schema=["zone", "income", "amount", "sampled"], orient="row")
+
+    monkeypatch.setattr(homes, "can", lambda run, table: True)
+    monkeypatch.setattr(homes, "users", users)

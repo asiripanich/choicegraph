@@ -1057,6 +1057,33 @@ def test_who_uses_the_roads_and_the_lines(app, page, city):
     side.get_by_text("Only about 20 sampled trips use it, too few to say who they are.").wait_for()
 
 
+def test_where_those_live_who_use_a_road(app, page, city, monkeypatch):
+    network_runs.assigned(city / "runs" / "base")
+    network_runs.used(city / "runs" / "base")
+    network_runs.places(city, ", zones: inputs/zones.geojson")
+    shape(city, {401 + i: (i, -1, i + 1, 2) for i in range(3)})
+    network_runs.followed(monkeypatch, (401, 402, 403))
+    go(page, app, "results?base=base&show=roads&time=AM&pick=link:1")
+    side = page.locator(".cnet-side")
+    side.get_by_role("button", name="Show where they live").click()
+    side.get_by_role("heading", name="Where those who drive on Road 1 live").wait_for()
+    side.get_by_text("about 450 vehicles of residents, from 45 sampled trips").wait_for()
+    rows = lambda: [" ".join(row.split()) for row in side.locator("ol li").all_inner_texts()]
+    assert rows() == [
+        "Zone 401 44% about 200, from 20 sampled trips",
+        "Zone 403 33% about 150, from 15 sampled trips",
+        "Zone 402 22% about 100, from 10 sampled trips",
+    ]
+    page.locator(".cask-one select").first.select_option("1")
+    side.get_by_text("about 350 vehicles of residents, from 35 sampled trips").wait_for()
+    page.reload()
+    side.get_by_text("about 350 vehicles of residents, from 35 sampled trips").wait_for()  # the address has it all
+    page.get_by_role("button", name="PM", exact=True).click()
+    side.get_by_text("Only about 6 sampled trips of them use it in PM, too few to say where they live.").wait_for()
+    side.get_by_role("button", name="Back to Road 1").click()
+    side.get_by_role("heading", name="Road 1").wait_for()
+
+
 def test_the_two_ways_of_a_street_lie_side_by_side_and_the_pointer_finds_each(app, page):
     """Two links between the points 0, 0 and 100, 0, in a window of 200 by 100 pixels around their middle."""
     go(page, app, "results")
@@ -1618,16 +1645,21 @@ def days(lived):
 def shaped(lived, tmp_path_factory):
     """The same project, which also has the shapes of its zones."""
     root = shutil.copytree(lived, tmp_path_factory.mktemp("shaped") / "project")
+    shape(root, AREAS)
+    with (root / "project.yaml").open("a", encoding="utf-8") as project:
+        project.write(f"map: {{zones: inputs/zones.geojson, credit: '{CREDIT}'}}\n")
+    yield from served(root)
+
+
+def shape(root: Path, areas: dict[int, tuple[float, float, float, float]]) -> None:
+    """Write inputs/zones.geojson, whose zones are these rectangles."""
     features = []
-    for zone, (west, south, east, north) in AREAS.items():
+    for zone, (west, south, east, north) in areas.items():
         ring = [(west, south), (east, south), (east, north), (west, north), (west, south)]
         area = {"type": "Polygon", "coordinates": [[(x / 111, y / 111) for x, y in ring]]}  # in degrees
         features.append({"type": "Feature", "properties": {"zone_id": zone}, "geometry": area})
     zones = json.dumps({"type": "FeatureCollection", "features": features})
     (root / "inputs" / "zones.geojson").write_text(zones, encoding="utf-8")
-    with (root / "project.yaml").open("a", encoding="utf-8") as project:
-        project.write(f"map: {{zones: inputs/zones.geojson, credit: '{CREDIT}'}}\n")
-    yield from served(root)
 
 
 def told(app, route: str, run: str = "base", **query: object) -> dict:

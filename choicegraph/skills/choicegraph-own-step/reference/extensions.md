@@ -140,6 +140,8 @@ STEPS = {
         "(and, with transit:, the transit skims on those roads)",
         skims=_given_trips,
         libraries=AEQUILIBRAE,
+        follows=("links", start.PATHS),
+        follow=follow.on_a_road,
     ),
     "free_flow": ExtensionStep(
         roads.assign_roads,
@@ -165,6 +167,8 @@ STEPS = {
         lambda opts: [],
         "assign the transit trips to the lines and write each line's boardings and riders",
         libraries=AEQUILIBRAE,
+        follows=("transit_segments", "transit.parquet"),
+        follow=follow.on_lines,
     ),
 }
 ```

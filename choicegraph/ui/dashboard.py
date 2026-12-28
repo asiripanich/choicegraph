@@ -154,10 +154,9 @@ class Dashboard:
         for place in out.get("places", ()):
             place["said"] = _place(words, place["table"], place["column"])
         for area in out.get("areas", ()):
-            said = words.names.get(area["column"]) or plain_name(area["column"].removesuffix("_id"))
-            area["said"] = said.capitalize() if said.isupper() and len(said) > ACRONYM else said
+            area["said"] = areas_said(words, area["column"])
         if out.get("names"):
-            out["names"] = [_area(words, *area, out["by"]) for area in zip(out["ids"], out["names"], strict=True)]
+            out["names"] = [area_said(words, *area, out["by"]) for area in zip(out["ids"], out["names"], strict=True)]
         return out
 
     def reading(self) -> dict:
@@ -362,7 +361,13 @@ def _place(words: Words, table: str, column: str) -> str:
     return f"{plain_name(table).removesuffix('s')} {said[:1].lower()}{said[1:]}"
 
 
-def _area(words: Words, value: object, label: str, column: str) -> str:
+def areas_said(words: Words, column: str) -> str:
+    """What a column that puts zones together is called: County."""
+    said = words.names.get(column) or plain_name(column.removesuffix("_id"))
+    return said.capitalize() if said.isupper() and len(said) > ACRONYM else said
+
+
+def area_said(words: Words, value: object, label: str, column: str) -> str:
     """The name of an area: what the project says of its code, else what words.yaml says of it, else as the zones have it."""
     if label != str(value):
         return label

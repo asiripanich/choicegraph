@@ -238,6 +238,38 @@ def test_who_uses_one_road_and_one_line(split, what, of, low, sampled):
     )
 
 
+# --------------------------------------------------------------------------- where they live
+def test_the_homes_of_those_who_use_a_road(split, monkeypatch):
+    assert ask(split, "network", base="base")[1]["homes"] == {
+        "base": {"roads": False, "transit": False}
+    }  # made up here
+    network_runs.followed(monkeypatch)
+    assert ask(split, "network", base="base")[1]["homes"] == {"base": {"roads": True, "transit": True}}
+    asked = {"run": "base", "what": "link", "of": "1"}
+    got = ask(split, "network/homes", **asked, time="AM")[1]
+    assert (got["by"], got["ids"], got["zones"], got["nowhere"]) == (
+        "",
+        [1, 2, 3],
+        4,
+        0,
+    )  # so few zones are shown as they are
+    assert [(g["by"], g["value"], g["amount"]) for g in got["groups"]] == [
+        ("", "", [200, 100, 150]),
+        ("income", "1", [200, 0, 150]),
+        ("income", "2", [0, 100, 0]),
+    ]
+    got = ask(split, "network/homes", **asked, time="all", by="county")[1]
+    assert (got["by"], got["ids"], got["names"]) == ("county", [1, 2], ["North", "South"])
+    assert got["of"] == {"zones": [1, 2, 3, 4], "area": [0, 0, 1, 1]}
+    assert got["groups"][0] == {"by": "", "value": "", "amount": [360, 150], "sampled": [36, 15]}
+    assert ask(split, "network/homes", **asked, time="XX")[0] == 409
+
+
+def test_a_run_that_cannot_follow_its_trips_says_why(split):
+    status, got = ask(split, "network/homes", run="base", what="link", of="1", time="AM")
+    assert status == 409 and "no step says which trips use its roads" in got["error"]
+
+
 def test_a_road_just_below_a_threshold_does_not_reach_it():
     assert _rounded(np.array([[0.8996, 0.9, 1.1363, np.nan]]), "full") == [[89.9, 90, 113.6, None]]
 

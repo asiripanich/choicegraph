@@ -26,6 +26,7 @@
     GET network?base=&run=&anyway=   what the roads and the transit lines carry in one run, or in two, by period (network.py)
     GET network/at?what=&of=   one of them: a link, the lines at one place, or a line, and who uses it
     GET network/who?what=&by=&value=   one group of people on all the roads, or on all the lines
+    GET network/homes?run=&what=&of=&time=   where those live who use one road, or one line, of a run
     POST dashboard/segment   add a segment to segments.yaml ({name, filters, description, replace, seen}; dry: only say its lines)
     POST dashboard/save      write the tables of {base, runs, segment}, as `choicegraph compare` does
     POST edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again. Or of a settings
