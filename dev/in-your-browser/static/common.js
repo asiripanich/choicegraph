@@ -107,8 +107,13 @@ export function useAway(box, close) {
 export const Fold = ({ name, at, shown, show }) => html`<button class="fold" aria-expanded=${shown ? "true" : "false"} onClick=${() => show(!shown)}>
   <b>${shown ? "Close" : name}</b><span>${shown ? "" : at}</span></button>`;
 
-// puts the keyboard on what find() gives, once the page shows the last change
-export const focusOn = (find) => requestAnimationFrame(() => { const to = find(); if (to) to.focus(); });
+// puts the keyboard on what find() gives, once the page shows the last change. Not when somebody is in a box by then, as after an
+// answer that took a while: what is typed next would be lost
+export const focusOn = (find) => requestAnimationFrame(() => {
+  if (document.activeElement && document.activeElement.matches("input:not([type=checkbox]):not([type=radio]), textarea")) return;
+  const to = find();
+  if (to) to.focus();
+});
 
 // the box that has the keyboard when a form opens: ref=${useFirst()}
 export function useFirst() {

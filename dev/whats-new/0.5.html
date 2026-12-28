@@ -793,12 +793,22 @@ with today. The Scenarios tab draws the tree of them, and each value as a band o
 </div>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> in an empty folder (<a class="reference internal" href="../ui-start.html"><span class="std std-doc">more</span></a>).</p>
 </section>
+<section id="check-an-import-against-activitysim">
+<h2>Check an import against ActivitySim<a class="headerlink" href="#check-an-import-against-activitysim" title="Link to this heading">¶</a></h2>
+<p>On <strong>Results</strong>, <strong>Against ActivitySim</strong> says which models differ, and why (<a class="reference internal" href="../import-check.html#in-the-browser-app"><span class="std std-ref">more</span></a>).</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../import-check.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/cc5702a9143361b1be763833dc8c3d51768d8f59/videos/find-the-model-that-differs.mp4" aria-label="Play the video: Find the model that differs, 1:13">
+<img src="../_static/video/find-the-model-that-differs.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Find the model that differs</strong> <span>1:13</span></figcaption></figure>
+</div>
+</section>
 <section id="your-region-in-the-app">
 <h2>Your region in the app<a class="headerlink" href="#your-region-in-the-app" title="Link to this heading">¶</a></h2>
 <p>Import a project from ActivitySim and run it. <strong>Explain</strong> plays each day by the clock, also where the region counts in half hours, with a trip
 as long as it takes and an icon for each mode.</p>
 <p><img alt="A student of ARC's example by the hour: public transport at 7:52, then the university, and two outings" src="../_images/ui-other-region.png" /></p>
-<p>The modes of the regions that we tried have their names and icons. For one of your own, two lines in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/words.yaml</span></code> say it:</p>
+<p>Name a mode of your own in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/words.yaml</span></code>:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">names</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">WALK_BRT</span><span class="p">:</span><span class="w"> </span><span class="nv">Rapid line</span><span class="p p-Indicator">}</span>
 <span class="nt">looks</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">WALK_BRT</span><span class="p">:</span><span class="w"> </span><span class="nv">transit</span><span class="p p-Indicator">}</span><span class="w">      </span><span class="c1"># or walk, bike, car, taxi</span>
 </pre></div>
@@ -1121,6 +1131,7 @@ said in the travel survey, to about a minute.</p>
 <li><a class="reference internal" href="#why-so-few-take-an-option">Why so few take an option</a></li>
 <li><a class="reference internal" href="#every-trip-s-mode">Every trip's mode</a></li>
 <li><a class="reference internal" href="#start-without-a-terminal">Start without a terminal</a></li>
+<li><a class="reference internal" href="#check-an-import-against-activitysim">Check an import against ActivitySim</a></li>
 <li><a class="reference internal" href="#your-region-in-the-app">Your region in the app</a></li>
 <li><a class="reference internal" href="#build-a-model-in-the-app">Build a model in the app</a></li>
 <li><a class="reference internal" href="#take-your-model-home-from-the-browser">Take your model home from the browser</a></li>

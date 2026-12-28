@@ -295,6 +295,13 @@ Open one person on the **Explain** tab. **How** has a line for each mode that th
 
 **Try it:** `choicegraph ui` in an empty folder ([more](../ui-start.md)).
 
+## Check an import against ActivitySim
+
+On **Results**, **Against ActivitySim** says which models differ, and why ([more](../import-check.md#in-the-browser-app)).
+
+```{clips} find-the-model-that-differs
+```
+
 ## Your region in the app
 
 Import a project from ActivitySim and run it. **Explain** plays each day by the clock, also where the region counts in half hours, with a trip
@@ -302,7 +309,7 @@ as long as it takes and an icon for each mode.
 
 ![A student of ARC's example by the hour: public transport at 7:52, then the university, and two outings](../ui-other-region.png)
 
-The modes of the regions that we tried have their names and icons. For one of your own, two lines in `packages/activitysim/words.yaml` say it:
+Name a mode of your own in `packages/activitysim/words.yaml`:
 
 ```yaml
 names: {WALK_BRT: Rapid line}
