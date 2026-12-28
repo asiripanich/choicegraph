@@ -110,6 +110,9 @@ can change between releases, and no compatibility shims are kept.
 - **Every trip in a person's day shows its mode.** On the Explain tab, **How** has a line for each mode that the person uses, with its icon at the left and its name on the
   line, so that a trip of a few minutes is as clear as a long one. The hours of one person's day are wider, by a tenth on a laptop and by a quarter on a phone, as they
   no longer share their width with names ([One person](docs/ui-results.md#one-person)).
+- **The app in a browser tab gives you the project as a zip.** **Download this project**, on the black bar and on the Files page, has every change that you made. Unzip it on a
+  computer with choicegraph and open it with `choicegraph ui`: it makes the same choices. Saved runs are not in it
+  ([Take your model home](docs/in-your-browser.md#take-your-model-home)).
 - **A taxi has an icon of its own** in the browser app: it had the one of a car.
 - In the browser app, the bar with **Revert all** jumped down as a model opened, so a quick click could miss it, and an answer from before a revert could put the reverted
   changes back on the page until the next edit.
