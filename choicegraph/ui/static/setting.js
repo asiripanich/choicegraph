@@ -1,7 +1,7 @@
 // One setting of the project as a row: its name, its control, what it does, where its value comes from, and Undo. The server
 // says which control, by what the key takes (ui/settings.py), and which rows a page has (ui/pages.py). What holds without the
 // key shows in grey: typing writes the key, and emptying the box takes it out again.
-import { html, useContext, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { html, useContext, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { Box, Stopped, useDraft } from "./common.js";
 import { Steps } from "./shares.js";
 
@@ -123,7 +123,7 @@ export function Control({ control: c, value, text = textOf(value), written = tru
 function Ways({ control: c, way, group, pick, written, edited, label, save, locked }) {
   const [asked, setAsked] = useState(null);
   const at = useRef(null);
-  useEffect(() => setAsked(null), [c.way, JSON.stringify(c.text)]);
+  useLayoutEffect(() => setAsked(null), [c.way, JSON.stringify(c.text)]);  // before the page is painted: the box would blink empty
   useLayoutEffect(() => { const box = asked && at.current && at.current.querySelector("input, select"); if (box) box.focus(); }, [asked]);
   const [, , , box] = c.choices.find(([id]) => id === asked) || [null, null, null, way === c.way ? c.box : null];
   const take = (id) => {
