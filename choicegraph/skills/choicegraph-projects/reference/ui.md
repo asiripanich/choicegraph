@@ -25,7 +25,7 @@ open http://127.0.0.1:52817/?token=...
 | **Project** | [the settings that hold for every run](ui-project.md): your data files, the constants, how it runs, what a run keeps, and this computer |
 | **Models** | [read](#reading-a-model) and [change](#editing-a-model) a model, its [settings and the run order](#settings-and-run-order) |
 | **Scenarios** | [every scenario side by side](https://cg.amarin.dev/stable/ui-scenarios.html): what each one changes, in a sheet that you type in |
-| **Run** | the whole model as [a graph](ui-run.md#the-graph): [start a run or a calibration](ui-run.md), and see the time of each step on it |
+| **Run** | the whole model as [a graph](ui-run.md#the-graph): [start runs or a calibration](ui-run.md), and see the time of each step on it |
 | **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
 | **Explain** | [the day of one household](ui-results.md#explain), and why its people chose what they did |
 

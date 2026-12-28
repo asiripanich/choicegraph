@@ -6,7 +6,7 @@ Results tab: docs/capture_compare.py takes most of them).
 DATA is the folder of ActivitySim's prototype_mtc data (land_use.csv, households.csv, persons.csv, skims.omx), and CHROMIUM a
 browser to use instead of Playwright's own. It makes a project `my_region` that extends the MTC starter, opens it in the app and
 clicks to each screen, so the pictures can be made again when the app changes. The runs of the Run tab are those of a copy of
-examples/mtc_small, whose inputs must be there (its README): three runs, about 5 minutes on 4 cores.
+examples/mtc_small, whose inputs must be there (its README): four runs, about 6 minutes on 4 cores.
 """
 
 import json
@@ -19,6 +19,8 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import polars as pl
@@ -52,10 +54,12 @@ class Camera:
     def __init__(self, page: Page, out: Path):
         self.page, self.out, self.address = page, out, ""
 
-    def serve(self, project: Path) -> None:
-        app = App(Workspace(project), 0, token="t0ken")
+    def serve(self, project: Path) -> Workspace:
+        workspace = Workspace(project)
+        app = App(workspace, 0, token="t0ken")
         threading.Thread(target=app.serve_forever, daemon=True).start()
         self.address = f"http://127.0.0.1:{app.port}/?token={app.token}#"
+        return workspace
 
     def go(self, place: str, height: int = 820) -> None:
         self.page.set_viewport_size({"width": 1360, "height": height})
@@ -181,40 +185,57 @@ def formulas(camera: Camera) -> None:
 def started(project: Path, run: str, step: str, times: int) -> None:
     """Wait until a run has started a step this many times."""
     progress = project / "runs" / run / "progress.jsonl"
-    until = time.monotonic() + 240
+    until = time.monotonic() + 480
     while time.monotonic() < until:
         lines = progress.read_text(encoding="utf-8").splitlines() if progress.exists() else []
         events = [json.loads(line) for line in lines[: None if lines and lines[-1].endswith("}") else -1]]
         if sum(e["event"] == "start" and e["name"] == step for e in events) >= times:
             return
         time.sleep(0.005)
-    raise SystemExit(f"runs/{run} did not start {step} {times} times in 4 minutes")
+    raise SystemExit(f"runs/{run} did not start {step} {times} times in 8 minutes")
+
+
+@contextmanager
+def still(process: int) -> Iterator[None]:
+    """A run stands still while its picture is taken."""
+    os.killpg(process, signal.SIGSTOP)
+    try:
+        yield
+    finally:
+        os.killpg(process, signal.SIGCONT)
 
 
 def runs(camera: Camera, project: Path) -> None:
-    """The Run tab: before a run, during one in blocks, after it, a step that is picked, and a run that fails."""
+    """The Run tab: what to run, two runs that go one after the other, when they are over, a step that is picked, a run in blocks,
+    and one that fails."""
     page = camera.page
     shutil.copytree(LOOP, project, ignore=shutil.ignore_patterns("runs", ".choicegraph"))
     text = (project / "project.yaml").read_text(encoding="utf-8")
     (project / "project.yaml").write_text(text.replace("{here}/../..", str(LOOP.parent.parent)), encoding="utf-8")
-    camera.serve(project)
+    runner = camera.serve(project).runner
     camera.go("run", height=850)
+    page.get_by_label("dearer_driving").check()
+    page.get_by_role("button", name="Start 2 runs").wait_for()
     camera.shoot("ui-run-form")
-    command(project, "run", ".", "--name", "base").wait()
-    going = command(project, "run", ".", "--name", "blocks", "--blocks", "4", "--workers", "2")
-    started(project, "blocks", "non_mandatory_tour_frequency", 7)  # by the third block, in the second pass
-    os.killpg(going.pid, signal.SIGSTOP)  # it stands still while the picture is taken
-    camera.go("run", height=850)
-    page.locator("[data-run=now]").first.wait_for()
-    camera.shoot("ui-run")
-    os.killpg(going.pid, signal.SIGCONT)
-    going.wait()
+    page.get_by_role("button", name="Start 2 runs").click()
+    started(project, "dearer_driving", "tour_mode_choice", 1)
+    with still(runner.job.proc.pid):
+        page.get_by_role("heading", name="1 of 2 done").wait_for()
+        camera.shoot("ui-run-asked")
+    page.get_by_role("heading", name="All 2 finished").wait_for(timeout=240_000)
     camera.go("run?of=base", height=850)
     page.get_by_role("heading", name="base finished").wait_for()
     camera.shoot("ui-run-done")
     camera.go("run/activitysim.tour_mode_choice?of=base", height=850)
     page.get_by_role("region", name="Its times").wait_for()
     camera.shoot("ui-graph")
+    going = command(project, "run", ".", "--name", "blocks", "--blocks", "4", "--workers", "2")
+    started(project, "blocks", "non_mandatory_tour_frequency", 7)  # by the third block, in the second pass
+    with still(going.pid):
+        camera.go("run", height=850)
+        page.locator("[data-run=now]").first.wait_for()
+        camera.shoot("ui-run")
+    going.wait()
     spec = project / "packages/activitysim/models" / SPEC.name
     spec.parent.mkdir(parents=True)
     few = SPEC.read_text(encoding="utf-8").replace("dest.HEREMPN > 0", "dest.HEREMPN > 50000")  # no zone has as many

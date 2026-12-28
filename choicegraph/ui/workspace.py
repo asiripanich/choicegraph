@@ -72,6 +72,15 @@ class _Loaded:
     _listed: dict[str, set[str]] = field(default_factory=dict)  # a package -> Workspace.lists' answer for it
     given: "Given | None" = None  # what coefficients: says (given.py), once it is asked for
     _below: dict | None = None
+    _things: list[dict] | None = None
+
+    def things(self) -> list[dict]:
+        """What the Run form can tick: the project as it is, its scenarios and its studies (commands.things)."""
+        if self._things is None:
+            from .commands import things
+
+            self._things = things(self.decl)
+        return self._things
 
     def files(self, ws: "Workspace") -> dict[Path, list[str]]:
         """The files of each step's model and settings -> the steps that read them."""
@@ -1322,11 +1331,10 @@ class Workspace:
         return plan(ws, state.loaded, name)
 
     def runs(self) -> dict:
-        """The project's saved runs (as `choicegraph list` lists them), the scenarios it can run, and the run the
-        app started."""
+        """The project's saved runs (as `choicegraph list` lists them), its scenarios, what the Run form can tick (things) and what a run
+        has where that is empty (holds), whether runs may go side by side, and what the app was asked to run."""
         from ..core.saved import runs as saved, seeds
-        from . import calibration
-        from .runner import free_name
+        from . import calibration, commands
 
         loaded = self.state().loaded
         folders = [layer.folder for layer in loaded.decl.chain] if loaded else [self.root]
@@ -1340,9 +1348,10 @@ class Workspace:
                 rows += [_run_row(f"{r['name']}/{seeds.PREFIX}{k}", meta, None) for k, meta in metas.items()]
         return {
             "runs": rows,
-            "free_name": free_name(self.root),
             "scenarios": scenarios,
-            "flows": list(loaded.decl.flows) if loaded else [],
+            "things": [t for t in loaded.things() if self.runner.several or t["draws"] is None] if loaded else [],
+            "holds": commands.holds(loaded.decl) if loaded else {},
+            "several": self.runner.several,
             "active": self.runner.status(),
         }
 

@@ -299,7 +299,7 @@ def _run(ws: "Workspace", loaded: "_Loaded") -> dict:
     }
     return {
         "title": "How it runs",
-        "says": "For every run of this project.",
+        "says": "For every run of this project. One run can differ: say so on the Run tab.",
         "file": PROJECT,
         "groups": [
             _group(rows),

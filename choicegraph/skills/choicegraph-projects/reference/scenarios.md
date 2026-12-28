@@ -108,6 +108,8 @@ $ choicegraph run . --scenario dearer_driving
 $ choicegraph status dearer_driving
 ```
 
+In [the browser app](ui-run.md#start-a-run), tick the project as it is and your scenarios on the Run tab: they go one after the other, and one click compares them.
+
 `lint` checks the changes, the coefficients too. Without `--scenario` it does not read the scenarios, and says so with their names. `config` shows every setting with the file it came from. `status`
 says which steps an edit to the scenario made stale.
 

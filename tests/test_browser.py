@@ -702,6 +702,135 @@ def test_a_run_that_fails_says_where_and_why(app, page, city):
     assert words(page, "main h1") == "make_tours"
 
 
+def ticks(page, *names: str) -> None:
+    for name in names:
+        page.get_by_role("checkbox", name=re.compile(f"^{name}")).check()
+
+
+def test_what_is_ticked_goes_one_after_the_other_and_is_compared(app, page, city):
+    go(page, app, "run")
+    ticks(page, "short_walks")
+    sees(page, "choicegraph run . --scenario short_walks")
+    start, warning = page.get_by_role("button", name="Start 2 runs"), page.locator(".g-panel [role=alert]")
+    start.click()  # both are saved already: it says what a second click deletes
+    assert "saved in runs/base and runs/short_walks are deleted" in words(page, ".g-panel [role=alert]")
+    page.get_by_role("button", name="Keep them all").click()
+    warning.wait_for(state="detached")
+    start.click()
+    page.get_by_role("button", name="Replace these 2 runs").click()
+    asked = page.get_by_role("region", name="The runs you asked for")
+    asked.get_by_role("heading", name="0 of 2 done").wait_for()
+    assert "waits" in asked.get_by_role("listitem").last.inner_text()
+    asked.get_by_role("heading", name="All 2 finished").wait_for(timeout=90 * SECONDS)
+    asked.get_by_role("button", name="base", exact=True).click()  # its times are on the graph
+    page.get_by_role("heading", name="base finished").wait_for()
+    assert page.url.endswith("#run?of=base")
+    asked.get_by_role("button", name="Compare them").click()
+    page.get_by_role("heading", name="short_walks beside base").wait_for()
+
+
+def test_a_constant_to_two_scenarios_run_with_three_seeds_with_no_file_opened(app, page, city):
+    """An ordinary day in the app: change a constant and a coefficient, make two scenarios, run the project and both with
+    three seeds, and see what each changes."""
+    shutil.rmtree(city / "runs")
+    shutil.rmtree(city / "scenarios")
+    was = (city / CSV).read_bytes()
+    screens = page.get_by_role("navigation", name="Screens")
+    go(page, app, "project/constants")
+    types(page, page.get_by_label("walk_limit", exact=True), "8")
+    screens.get_by_role("button", name="Models").click()
+    page.locator("aside").get_by_role("button", name="tour_mode").click()
+    types(page, page.get_by_label(re.compile("^Constant, Shared ride")), "-1.25")
+
+    screens.get_by_role("button", name="Scenarios").click()
+    for name, limit in (("short_walks", "0.5"), ("long_walks", "20")):
+        page.get_by_role("button", name="New scenario").click()
+        page.get_by_label("Name of the scenario").fill(name)
+        page.get_by_role("button", name="Make it").click()
+        if name == "short_walks":  # the first change of all: which constant it is
+            page.get_by_role("button", name="Change something", exact=True).click()
+            page.get_by_role("button", name=re.compile("^walk_limit")).click()
+        types(page, cell(page, "walk_limit", name), limit)
+
+    screens.get_by_role("button", name="Run").click()
+    ticks(page, "short_walks", "long_walks")
+    page.get_by_role("textbox", name="Households").fill("80")
+    page.get_by_role("textbox", name="Again with other seeds").fill("3")
+    page.get_by_role("button", name="Start 9 runs").click()
+    asked = page.get_by_role("region", name="The runs you asked for")
+    asked.get_by_role("heading", name="All 3 finished").wait_for(timeout=180 * SECONDS)
+    asked.get_by_role("button", name="Compare them").click()
+    page.get_by_role("heading", name="long_walks and short_walks beside base").wait_for()
+    sees(page, "a clear change, with its range of chance")
+    runs = page.get_by_role("region", name="Saved runs")
+    assert runs.get_by_text("3 seeds").count() == 3
+
+    read = lambda name: yaml.safe_load((city / name).read_text(encoding="utf-8"))
+    assert read("constants.yaml") == {"walk_limit": 8}
+    assert (city / CSV).read_bytes() == was.replace(b"asc,low,,,-1.5,", b"asc,low,,,-1.25,") != was
+    assert read("scenarios/short_walks.yaml") == {"constants": {"walk_limit": 0.5}}
+    assert read("scenarios/long_walks.yaml") == {"constants": {"walk_limit": 20}}
+
+
+def test_stop_ends_what_goes_and_what_waits_for_it(app, page, city):
+    steps = city / "packages/travel/steps.py"
+    was = steps.read_text(encoding="utf-8")
+    steps.write_text(was.replace("def make_tours(step):", "def make_tours(step):\n    import time\n    time.sleep(60)"), encoding="utf-8")  # fmt: skip
+    shutil.rmtree(city / "runs")
+    go(page, app, "run")
+    ticks(page, "short_walks")
+    page.get_by_role("button", name="Start 2 runs").click()
+    row = page.get_by_role("button", name=re.compile("^make tours"))
+    row.and_(page.locator("[data-run=now]")).wait_for(timeout=60 * SECONDS)
+    page.get_by_role("button", name="Stop all 2").click()
+    asked = page.get_by_role("region", name="The runs you asked for")
+    asked.get_by_role("heading", name="1 stopped, 1 not started").wait_for(timeout=30 * SECONDS)
+    page.get_by_role("button", name="Start a run").click()  # what was ticked is there still
+    page.get_by_role("button", name="Start 2 runs").wait_for()
+
+
+def test_the_form_of_a_run_says_what_it_would_do_before_it_does(app, page, city):
+    (city / "scenarios" / "slip.yaml").write_text("descripton: a slip\n", encoding="utf-8")
+    shutil.rmtree(city / "runs")
+    go(page, app, "run")
+    form, start = page.locator(".g-panel"), page.get_by_role("button", name=re.compile("^Start the run|^Tick what"))
+    slip = page.get_by_role("checkbox", name=re.compile("^slip"))
+    slip.wait_for()
+    assert slip.is_disabled() and "did you mean 'description'" in form.inner_text()
+    ticks(page, "short_walks")
+    page.get_by_role("checkbox", name="The project as it is").uncheck()
+    sees(page, "There is no run of the project as it is yet to compare with", ".g-panel")
+    page.get_by_role("checkbox", name=re.compile("^short_walks")).uncheck()
+    page.get_by_role("button", name="Tick what to run").wait_for()
+    assert start.is_disabled()
+    page.get_by_role("checkbox", name="The project as it is").check()
+    page.get_by_role("textbox", name="Households").fill("many")
+    sees(page, "Households: a number, a share such as 10%", ".g-panel [role=alert]")
+    assert start.is_disabled()
+    page.get_by_role("textbox", name="Households").fill("25%")
+    page.get_by_role("textbox", name="Again with other seeds").fill("3")
+    sees(page, "choicegraph run . --sample 25% --seeds 3", ".r-cmd")
+    page.get_by_role("button", name="Start 3 runs").wait_for()
+    page.get_by_role("button", name="Memory, cores, checkpoints").click()
+    memory = page.get_by_role("textbox", name="Memory")
+    memory.fill("8")
+    sees(page, "--seeds 3 --memory 8", ".r-cmd")
+    page.get_by_label("Places to carry on from").select_option(
+        "all"
+    )  # such a run takes no memory, and goes in one piece
+    memory.wait_for(state="detached")
+    sees(page, "choicegraph run . --sample 25% --seeds 3 --checkpoint all", ".r-cmd")
+
+
+def test_on_a_phone_the_first_run_can_be_started(app, page, city):
+    shutil.rmtree(city / "runs")
+    page.set_viewport_size({"width": 390, "height": 800})
+    go(page, app, "run")
+    page.get_by_role("button", name="Start a run").click()
+    page.get_by_role("button", name="Start the run").wait_for()
+    assert page.evaluate("document.documentElement.scrollWidth") == 390
+
+
 def test_on_a_phone_the_form_of_a_run_opens_over_the_graph(app, page):
     page.set_viewport_size({"width": 390, "height": 800})
     go(page, app, "run")
@@ -1360,7 +1489,7 @@ def test_scenarios_are_changed_side_by_side_and_a_new_one_is_made_and_run(app, p
     assert file.read_text(encoding="utf-8") == "constants: {walk_limit: 0.5}\n"
     page.get_by_role("button", name="Run long_walks").click()
     page.get_by_role("button", name="Start the run").wait_for()
-    assert page.locator(".r-field", has_text="Scenario").locator("select").input_value() == "long_walks"
+    assert page.locator(".r-ticks input:checked").count() == 1 and page.get_by_label("long_walks").is_checked()
 
 
 def test_a_scenario_is_copied_renamed_and_deleted_from_its_menu(app, page, city):
