@@ -19,6 +19,7 @@ prints the same options.
 | [`ui`](ui.md) | YAML only | opens the project in your browser: read and edit models, run them and compare the results |
 | [`run`](#run) | everything | lints, then runs the project in its run order |
 | [`study`](#study) | everything | runs the project many times with uncertain numbers drawn, and says how far its results can move and why |
+| [`react`](#react) | everything | makes small changes, such as fares 10% higher, and says how strongly the results react, beside what is known from real life |
 | [`new`](#new) | a starter | makes a project folder with every file of a starter, yours to change |
 | [`copy`](#copy) | YAML only | in a project that extends another, brings one model's files into it, to edit there |
 | [`import`](#import) | another tool's configs | turns an ActivitySim configs folder into a project |
@@ -648,6 +649,30 @@ $ choicegraph study fares_and_fuel
 
 It writes every result to `runs/NAME/`, and exits with 1 when a run failed. The same command then tries that run again, and makes any run
 that is missing.
+
+## react
+
+Runs each test of `reactions.yaml` beside a finished run and prints how strongly each result reacts, how far chance could move that, and the range from real life that the test
+names. [Does it react like real life?](reactions.md) is the guide.
+
+```console
+$ choicegraph react
+$ choicegraph react --plan
+$ choicegraph react --test dearer_transit --segment low_income
+```
+
+| option | meaning |
+|---|---|
+| `--test NAME` | only this test, repeatable |
+| `--base RUN` | the finished run that the changes are made beside (default: `base`) |
+| `--segment NAME` | a part of the population, from [`segments.yaml`](segments.md) |
+| `--plan` | say which tests have their run already; run nothing |
+| `--again` | make every run again |
+| `--at-once N` | how many runs go at the same time (default: as many as fit the memory and the cores) |
+| `--memory GB` | the memory all its runs may use together, in GB or as a percent of the machine's |
+| `--flow`, `--cores` | for every run ([shared flags](#every-command)). The sample, the seed and the options are those of the base run |
+
+The runs are kept in `runs/BASE-reactions/` and made once. It exits with 1 when a test could not be run.
 
 ## local.yaml
 

@@ -2,7 +2,7 @@
 // for one part of the population. On the left are the runs (results-runs.js) and the decisions; on the right what they chose
 // (compare.js, under the filters of compare-filters.js), what they could choose (compare-could.js), where it changes (compare-map.js),
 // what the roads and the transit lines carry (compare-roads.js),
-// how the runs went (results-how.js) or the report of a calibration (calibration.js). What is asked stands in the address
+// how strongly it reacts to small changes (results-react.js), how the runs went (results-how.js) or the report of a calibration (calibration.js). What is asked stands in the address
 // (compare-state.js), so a reload and the back button show the same.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { Calibration } from "./calibration.js";
@@ -17,6 +17,7 @@ import { Tip } from "./compare-panels.js";
 import { OnRoads, useRoads } from "./compare-roads.js";
 import { alone, bases, beside, called, calledShort, LOOKS, put, readHash, start, take, tick, withSlots, writeHash } from "./compare-state.js";
 import { Facts, HowItRan, Since, useRunViews, Written } from "./results-how.js";
+import { Reacts } from "./results-react.js";
 import { boxOf, Runs, useSavedRuns } from "./results-runs.js";
 
 const PAGE = Math.random().toString(36).slice(2);  // this page, so that the server can drop its older questions
@@ -24,8 +25,8 @@ let asked = 0;  // the questions so far, which goes on when the screen is left a
 
 // summary(name): the page of a summary, "" for a new one.
 // visit(address, replace): opens an address of the page; replace: in place of the one that is open. openStep(id): a step on the Models
-// screen; calibrate(name): the Run screen with that calibration; accepted(changes): the numbers of one are the project's own; toRun(): the Run screen; seeTimes(run): the times of a run there; carryOn(run): the form there, to run only what changed since a run
-export function ResultsScreen({ hash, visit, signature, summary, openStep, calibrate, accepted, toRun, seeTimes, carryOn }) {
+// screen; calibrate(name): the Run screen with that calibration; accepted(changes): the numbers of one are the project's own; toRun(): the Run screen; edits: {changes, post, undo, open}, for the settings that are changed here; seeTimes(run): the times of a run there; carryOn(run): the form there, to run only what changed since a run
+export function ResultsScreen({ hash, visit, signature, summary, openStep, calibrate, accepted, toRun, seeTimes, carryOn, edits }) {
   const state = readHash(hash);
   const shown = useRef([]);  // the runs that are asked for
   const { runs, saved, error: unlisted, look: readAgain } = useSavedRuns(shown);
@@ -66,8 +67,8 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
   // of a run that did not finish there is only how far it got
   const possible = (id) => id === "calibration" ? calibrated.length > 0 : id === "how" || (id === "roads" ? !!(run(state.base) || {}).network : ready);
   const look = there && !ready ? "how" : state.look && possible(state.look) ? state.look : single && calibrated.length ? "calibration" : "chose";
-  const could = look === "could", map = look === "map";
-  const counts = could || map || look === "chose";  // it shows numbers that the filters reach
+  const could = look === "could", map = look === "map", react = look === "react";
+  const counts = could || map || react || look === "chose";  // it shows numbers that the filters reach
 
   const key = JSON.stringify([state.base, here, made, state.filters, state.anyway]);
   useEffect(() => {  // the last click wins: an answer to an older question is dropped here, or not worked out at all
@@ -147,7 +148,7 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
   const mend = (table) => { const { [table]: _, ...filters } = state.filters; go({ filters }); };
   const report = () => { const pair = beside(runs, calibrated[0]); go({ ...pair, look: "chose" }); };
 
-  const decisions = view && counts && ready && view.panels.length && !wrong.length ? could ? couldDecide(view.panels, found.view) : map ? mapDecide(view.panels, where.view) : view.panels : null;
+  const decisions = view && counts && !react && ready && view.panels.length && !wrong.length ? could ? couldDecide(view.panels, found.view) : map ? mapDecide(view.panels, where.view) : view.panels : null;
   const current = could ? decision || (found.view ? found.view.panel : "") : map ? state.open || (where.view ? where.view.panel : "") : state.open;
   const warned = counts && told ? Object.entries(told.warned).filter(([name]) => fresh || ticked.includes(name)) : [];
   const numbers = view && counts && ready && !failed && !wrong.length;
@@ -174,12 +175,13 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
       ${warned.length ? html`<div class=${fresh ? "cwarned" : "cwarned cdim"} inert=${!fresh} role="note">${warned.map(([name, why]) => html`<p key=${name}><span class="mono">${name}</span>${state.anyway.includes(name) ? " is shown all the same. " : ": "}${coded(sentence(why, names))}
         ${name === state.base ? null : html` <button class="link" onClick=${() => { focusNow(boxOf(name)); go({ places: take(state.places, name) }); }} aria-label=${`Leave ${name} out`}>Leave it out</button>`}</p>`)}</div>` : null}
       ${view && counts && ready ? html`<${Who} run=${state.base} made=${(run(state.base) || {}).ended} levels=${view.levels} columns=${columns} filters=${state.filters} segments=${view.segments} fresh=${fresh} wrong=${fresh ? view.wrong : {}}
-        setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} short=${map} />` : null}
+        setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} short=${map || react} />` : null}
       ${failed && counts ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${sentence(failed, names)}</p>
         <div class="row-gap">${some ? html`<button class="btn" onClick=${clear}>Clear filters</button>` : null}<button class="btn" onClick=${() => { setError(null); setAgain((n) => n + 1); }}>Try again</button></div></section>` : null}
       ${!wait || !counts ? null : !view ? html`<${Waiting} />` : could || map ? null : html`<${Working}>Working out the new numbers…<//>`}
       ${counts && wrong.length ? html`<${Wrong} wrong=${wrong} levels=${view.levels} filters=${state.filters} drop=${mend} />` : null}
-      ${!numbers ? null : could ? html`<${Could} runs=${[state.base, ...here]} run=${lookedAt} asks=${state} found=${found} go=${go} some=${some} clear=${clear} />`
+      ${react && ready && !wrong.length && !failed ? html`<${Reacts} key=${state.base} on=${right} base=${state.base} made=${stamp(state.base)} page=${PAGE} filters=${state.filters} panels=${view ? [...view.panels, ...view.heads] : []} signature=${signature} edits=${edits} seeTimes=${seeTimes} clear=${clear} />` : null}
+      ${!numbers || react ? null : could ? html`<${Could} runs=${[state.base, ...here]} run=${lookedAt} asks=${state} found=${found} go=${go} some=${some} clear=${clear} />`
         : map ? html`<${OnMap} base=${state.base} runs=${mapped} run=${onMap} asks=${state} found=${where} panels=${view.panels} go=${go} some=${some} clear=${clear} />` : html`<div class=${fresh ? "cresult" : "cresult cdim"} inert=${!fresh}>
         <${Numbers} view=${view} ask=${{ base: state.base, runs: here, filters: state.filters, anyway: state.anyway, made }} columns=${columns} rank=${rank} base=${shortBase} state=${state} go=${go} open=${open} charts=${charts} runs=${runs} clear=${clear} summary=${summary} />
         ${columns.length ? html`<${Beside} key=${state.base} base=${state.base} made=${made} columns=${columns} anyway=${state.anyway} filtered=${some} />` : null}

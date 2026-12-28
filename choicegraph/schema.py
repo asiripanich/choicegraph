@@ -1,7 +1,7 @@
 """JSON Schemas for choicegraph's YAML files, and the checks of a file that lint and the loaders run with them.
 
 Fourteen kinds of file have a schema: ``project.yaml``, ``local.yaml``, ``package.yaml``, ``entities.yaml``,
-``summaries.yaml``, ``constants.yaml``, ``segments.yaml``, a scenario (``scenarios/*.yaml``), a study (``studies/*.yaml``),
+``summaries.yaml``, ``constants.yaml``, ``segments.yaml``, ``reactions.yaml``, a scenario (``scenarios/*.yaml``), a study (``studies/*.yaml``),
 a model spec (any YAML a step names with ``model:`` or ``spec:``), an extension's
 ``models.yaml``, a ``calibration.yaml``, an ``estimation.yaml`` and the ``<spec>.parameters.yaml`` beside a spec. Editors
 that read JSON Schema check and complete these files as you type; ``choicegraph schema PROJECT`` writes the schemas and
@@ -44,6 +44,7 @@ KINDS = (
     "summaries",
     "constants",
     "segments",
+    "reactions",
     "scenario",
     "study",
     "calibration",
@@ -991,6 +992,68 @@ SEGMENTS = {
     },
 }
 
+# reactions.yaml: small changes, and how strongly results react to them (core.settings.reactions)
+_ROWS = {"type": "array", "items": {"type": ["string", "number", "boolean"]}, "minItems": 1}
+_REACTS = obj(
+    {
+        "summary": described(STR, "the table of the Results screen to look at: a summary, or a model", "Table"),
+        "rows": {
+            "anyOf": [_ROWS, {"type": "object", "additionalProperties": _ROWS, "minProperties": 1}],
+            "description": "which rows of the table: values, or nests of the model, as [TRANSIT]; or by column",
+            "title": "Rows",
+        },
+        "value": described(STR, "the column to look at (default: the count, or the table's number)", "Number"),
+        "range": {
+            "type": ["array", "null"],
+            "items": NUM,
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "how strongly it reacts in real life: the lower and the higher elasticity, as [-0.35, -0.15]",
+            "title": "Range from real life",
+        },
+        "range_for": described(
+            or_null(STR), "the part of the constants that the range is about, such as fuel", "The range is about"
+        ),
+        "source": described(or_null(STR), "who published the range, and where in it", "Source of the range"),
+        "link": described(or_null(STR), "the web page of the source", "Link to the source"),
+        "note": described(or_null(STR), "what else to know when reading the range", "Note"),
+    }
+)
+REACTIONS = {
+    "type": "object",
+    "description": "small changes whose effects are known from real life, which `choicegraph react` tries on the model",
+    "additionalProperties": {
+        **obj(
+            {
+                "description": described(STR, "one line saying what the test changes", "What changes"),
+                "by": described(NUM, "what the constants and the skims are read times (default 1.1)", "Times"),
+                "constants": described(
+                    {"type": "array", "items": STR}, "the constants that change, by name", "Constants"
+                ),
+                "skims": described(
+                    {"type": "array", "items": STR},
+                    'the skims that change, by name without the period: * any text, a|b either, as ["*_FAR"]',
+                    "Skims",
+                ),
+                "share": described(
+                    or_null(NUM),
+                    "the part of the constants that changes, as 0.6 where 60% of the cost per mile is fuel",
+                    "Part of the cost that changes",
+                ),
+                "reacts": {
+                    "type": "object",
+                    "additionalProperties": or_null(_REACTS),
+                    "description": "the results to look at, by a name for each",
+                    "title": "What reacts",
+                },
+            }
+        ),
+        "type": ["object", "null"],
+        "description": "a test: what it changes, and what reacts to it",
+        "title": "Test",
+    },
+}
+
 # scenarios/<name>.yaml (core.settings.scenarios)
 SCENARIO = obj(
     {
@@ -1366,6 +1429,7 @@ _BODIES = {
     "summaries": SUMMARIES,
     "constants": CONSTANTS,
     "segments": SEGMENTS,
+    "reactions": REACTIONS,
     "scenario": SCENARIO,
     "study": STUDY,
     "calibration": CALIBRATION,
@@ -1382,6 +1446,7 @@ TITLES = {
     "summaries": "choicegraph summaries.yaml",
     "constants": "choicegraph constants.yaml",
     "segments": "choicegraph segments.yaml",
+    "reactions": "choicegraph reactions.yaml",
     "scenario": "choicegraph scenario: scenarios/<name>.yaml",
     "study": "choicegraph study: studies/<name>.yaml",
     "calibration": "choicegraph calibration: calibrations/<name>/calibration.yaml",
@@ -1579,6 +1644,7 @@ GLOBS = {
     "summaries": ["**/models/summaries.yaml"],
     "constants": ["**/constants.yaml"],
     "segments": ["**/segments.yaml"],
+    "reactions": ["**/reactions.yaml"],
     "scenario": ["**/scenarios/*.yaml"],
     "study": ["**/studies/*.yaml"],
     "calibration": ["**/calibrations/*/calibration.yaml"],

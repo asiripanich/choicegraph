@@ -60,7 +60,7 @@ if TYPE_CHECKING:
 STOP_WAIT = 20.0
 ASK_AGAIN = 3.0  # seconds before a run that goes on is interrupted again: Polars can lose an interrupt inside a query
 CALIBRATION = "calibration "  # `where` of the steps of `choicegraph calibrate`: "calibration pass 2"
-REFUSES = ("run", "calibrate", "study", "compare")  # the commands that say why they did not run by their name
+REFUSES = ("run", "calibrate", "study", "react", "compare")  # the commands that say why they did not run by their name
 TAIL = 120  # console lines shown
 TAIL_BYTES = 64_000
 

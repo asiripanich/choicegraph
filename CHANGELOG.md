@@ -5,6 +5,10 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **Does it react like real life?** `choicegraph react`, and a part of the Results tab with that name, make a few small test runs beside a finished one, such as driving 10% dearer or
+  fares 10% higher, and say how strongly each result reacts (its elasticity), how far chance could move that, and what range was seen in real life. The MTC and SANDAG starters
+  have three and two tests with the ranges of the UK Department for Transport; `reactions.yaml` holds your own tests and ranges
+  ([Does it react like real life?](docs/reactions.md)).
 - **A run no longer writes `graph.html` into its folder.** `choicegraph graph PROJECT -o page.html` makes the same page, and the Run tab of
   `choicegraph ui` has the drawing ([The interactive page](docs/cli.md#the-interactive-page)).
 - **A model's `prepare:` can count and add up related rows**, such as `n_adults: count(members, age >= 18)` for a household. `choicegraph lint` passed such a formula, and the run

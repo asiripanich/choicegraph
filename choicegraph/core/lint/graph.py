@@ -51,7 +51,7 @@ from ..packages.depends import (
 )
 from ..packages.extensions import package_roots
 from ..packages.runplan import DEFAULT_FLOW, RunPlan, make_run_plan
-from ..settings import coefficient_rows, extends, segments
+from ..settings import coefficient_rows, extends, reactions, segments
 from ..settings.options import problems as option_problems
 from ..settings.project_decl import ProjectDecl
 from ..steps.step_checks import BAD_SPEC, StepChecks, known, read_at, read_code, these
@@ -194,12 +194,13 @@ class SystemGraph:
 
 # ===================================================================== describe
 def _schema_problems(folders: list[Path], decl: Declarations, names: list[str]) -> list[str]:
-    """Unknown keys and wrong shapes in project.yaml, constants.yaml and segments.yaml (and those of each project it extends), each
-    package's package.yaml and entities.yaml, and the spec of every model step with the specs it names, by file and
+    """Unknown keys and wrong shapes in project.yaml, constants.yaml, segments.yaml and reactions.yaml (and those of each project it
+    extends), each package's package.yaml and entities.yaml, and the spec of every model step with the specs it names, by file and
     line."""
     files: list[tuple[Path, str]] = [(Path(f) / "project.yaml", "project") for f in folders]
     files += [(Path(f) / "constants.yaml", "constants") for f in folders]
     files += [(Path(f) / segments.FILE, "segments") for f in folders]
+    files += [(Path(f) / reactions.FILE, "reactions") for f in folders]
     for name in names:
         try:
             roots = package_roots(folders, name)
@@ -317,6 +318,7 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
         g.report(*input_problems(pdecl.inputs, decl, pdecl.folders, all_options, pdecl.input_places))
         g.report(*segments.lint(pdecl.chain, decl, made))
         g.constants_read |= segments.constants_read(pdecl.chain)
+        g.report(*reactions.lint(pdecl.chain, decl))
         g.report(*packages_never_run(pdecl.config, names))
         g.notes += missing_skims(pdecl, all_options)[1]
         g.notes += map_notes(pdecl, all_options)

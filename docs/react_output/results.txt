@@ -1,0 +1,15 @@
+$ choicegraph react
+
+how the model reacts, beside the run base
+[2mwhen                           what reacts    elasticity       by chance    in real life[0m
+Driving costs 10% more a mile  car miles           -0.21  -0.22 to -0.20  -0.35 to -0.15  range is for fuel
+                               car trips           -0.06  -0.07 to -0.06        no range
+Transit fares are 10% higher   transit trips       -0.34  -0.37 to -0.32  -0.90 to -0.20  [1;36minside[0m
+Driving takes 10% longer       car trips           -0.07  -0.07 to -0.06   -0.75 to 0.00  [1;36minside[0m
+                               car miles           -0.22  -0.24 to -0.20        no range
+
+an elasticity of -0.20: 10% more makes it about 2% less
+[2m  car miles: UK Department for Transport, TAG unit M2.1 (November 2025), table 6[0m
+[2m  transit trips: UK Department for Transport, TAG unit M2.1 (November 2025), table 6[0m
+[2m  car trips: UK Department for Transport, TAG unit M2.1 (November 2025), table 6[0m
+dearer_driving: the range is about fuel alone; say in reactions.yaml which part of costPerMile that is, as dearer_driving: {share: 0.6}

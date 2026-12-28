@@ -10,7 +10,7 @@ export const oneOf = (r) => r.of === "base" || r.of.startsWith("scenario/") ? "s
 /** Where Results shows what a batch of test runs says, as compare-state.js has it, by the kind of the batch. batch: as the server says
  *  it of a run: {kind, base}; null: nothing shows it. */
 export const pageOf = (batch) => batch && PAGES[batch.kind] ? PAGES[batch.kind](batch) : null;
-const PAGES = {};
+const PAGES = { react: (batch) => ({ base: batch.base, look: "react" }) };
 export const toCome = (asked) => asked.filter((r) => r.state === "running" || r.state === "waiting");
 const SAYS = { waiting: "waits", left: "not started", checkpoint: "stopped" };
 

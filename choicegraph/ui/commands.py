@@ -22,6 +22,7 @@ What the form sends (POST run):
     again        make every run again of a study that changed since its runs were made
     from, name, cores, checkpoint                `choicegraph run --from` instead: the saved run to carry on from (carry.py)
     calibration, name, sample, passes, resume    `choicegraph calibrate` instead
+    react        {base, tests, again}: `choicegraph react` instead, which makes a batch of test runs (core.batch)
 """
 
 from __future__ import annotations
@@ -140,6 +141,8 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
     a browser tab has one, so there each run is a command of its own."""
     if _text(args, "calibration"):
         return [_calibration(root, args)]
+    if args.get("react") is not None:
+        return [_react(root, args["react"], several)]
     if _text(args, "from"):
         return [_carried_on(root, args, several)]
     things = [BASE] if args.get("things") is None else list(dict.fromkeys(args["things"]))
@@ -281,6 +284,27 @@ def _calibration(root: Path, args: dict) -> Command:
         {name: f"calibration/{calibration}"},
         _typed(["calibrate", calibration, *words]),
         way=way,
+    )
+
+
+def _react(root: Path, args: dict, several: bool) -> Command:
+    """`choicegraph react`: a small run for each test of reactions.yaml, beside a finished run."""
+    from ..core.react import KIND, called
+
+    if not several:
+        raise SpecError(ONE_PROCESS.format("no test runs"))
+    base = _name(_value(args, "base") or runs.DEFAULT_NAME)
+    tests = [_name(str(name)) for name in args.get("tests") or ()]
+    words = [
+        *_flags({"--base": base if base != runs.DEFAULT_NAME else ""}),
+        *(word for name in tests for word in ("--test", name)),
+        *(["--again"] if args.get("again") else []),
+    ]
+    return Command(
+        (KIND, str(root), *words),
+        {called(Path(base)): f"{KIND}/{base}"},
+        _typed([KIND, *words]),
+        again=bool(args.get("again")),
     )
 
 
