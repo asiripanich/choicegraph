@@ -899,6 +899,38 @@ def test_on_a_phone_a_number_and_its_range_stay_inside_the_card(app, page):
     assert page.evaluate(past) == []
 
 
+def test_on_a_phone_a_term_is_edited_in_a_box_that_shows_all_of_it(app, browser):
+    window = browser.new_context(viewport={"width": 402, "height": 700}, has_touch=True)
+    page = window.new_page()
+    go(page, app, "travel.tour_mode")
+    page.locator(".sheet .tl").first.click()
+    page.get_by_role("button", name=re.compile("^Edit term")).click()
+    box = page.locator("textarea")
+    box.wait_for()
+    box.fill("p.asc[alt]" + " * (chooser.age > 18)" * 9)
+    said = """e => [e.scrollHeight <= e.clientHeight, e.spellcheck, e.getAttribute("autocorrect"), e.getAttribute("autocapitalize")]"""
+    assert box.evaluate(said) == [True, False, "off", "off"]
+    touch = page.evaluate("matchMedia('(pointer: coarse)').matches")  # Firefox and a computer's WebKit may say no
+    assert box.evaluate("e => getComputedStyle(e).fontSize") == (
+        "16px" if touch else "12px"
+    )  # Safari zooms into less than 16
+    assert page.locator("text=Ctrl+Enter saves").is_visible() != touch
+    assert page.evaluate("document.documentElement.scrollWidth") == 402
+    window.close()
+
+
+def test_on_a_phone_the_top_of_results_uses_the_whole_width(app, page):
+    page.set_viewport_size({"width": 402, "height": 700})
+    go(page, app, "results?base=base&runs=short_walks&show=chose")
+    command = page.locator(".ccommand")
+    command.wait_for()
+    title, save = page.locator(".ctitle"), page.get_by_role("button", name="Save these tables")
+    at = {name: of.bounding_box() for name, of in (("title", title), ("command", command), ("save", save))}
+    assert at["command"]["width"] == pytest.approx(at["title"]["width"], abs=1)
+    assert at["save"]["y"] >= at["command"]["y"] + at["command"]["height"]
+    assert page.locator(".fold b").evaluate("e => e.getClientRects().length") == 1  # its name is on one line
+
+
 @pytest.fixture
 def lacking(tmp_path):
     """A project whose one input file is not there, with the command that brings it."""

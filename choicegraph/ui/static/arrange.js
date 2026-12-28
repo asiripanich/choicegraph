@@ -91,7 +91,7 @@ function NewLoop({ run, names, put, close }) {
   const box = useFirst();
   const choices = (stages) => stages.map((s) => html`<option value=${s}>${nameOf(s)} (${packageOf(s)})</option>`);
   return html`<form class="card aform" aria-label="New loop" onSubmit=${(e) => { e.preventDefault(); put(name.trim(), first, end); }}>
-    <label>Its name<input ref=${box} class="txt" spellcheck="false" value=${name} onInput=${(e) => setName(e.target.value)} /></label>
+    <label>Its name<input ref=${box} class="txt" value=${name} onInput=${(e) => setName(e.target.value)} /></label>
     <label>From<select class="txt" value=${first} onChange=${(e) => setFirst(e.target.value)}>${choices(own)}</select></label>
     <label>To<select class="txt" value=${end} onChange=${(e) => setLast(e.target.value)}>${choices(lasts)}</select></label>
     <span class="row-gap"><button class="btn strong" disabled=${!name.trim()}>Put them in a loop</button><button type="button" class="btn" onClick=${close}>Cancel</button></span>
@@ -103,7 +103,7 @@ function NewFlow({ flows, like, put, close }) {
   const box = useFirst();
   const taken = flows.includes(name.trim());
   return html`<form class="card aform" aria-label="New flow" onSubmit=${(e) => { e.preventDefault(); put(name.trim()); }}>
-    <label>Its name<input ref=${box} class="txt" spellcheck="false" placeholder="demand_only" value=${name} onInput=${(e) => setName(e.target.value)} /></label>
+    <label>Its name<input ref=${box} class="txt" placeholder="demand_only" value=${name} onInput=${(e) => setName(e.target.value)} /></label>
     <span class="row-gap"><button class="btn strong" disabled=${!name.trim() || taken}>Add the flow</button><button type="button" class="btn" onClick=${close}>Cancel</button></span>
     <p class="mut sm">${taken ? "There is a flow of this name already." : `Another way to run this project. It starts as a copy of ${like}, and the Run tab can run either.`}</p></form>`;
 }

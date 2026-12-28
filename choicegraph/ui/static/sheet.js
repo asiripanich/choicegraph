@@ -23,7 +23,7 @@ function scaleOf(model) {
 
 // How wide the columns are and how large the text of their heads is, so that a head breaks between its words and never
 // inside one: a word that does not fit is a little smaller, and the columns get wider when that is not enough
-const HEAD = 12.5, LEAST = 11, PADS = 17;  // px: the text of a head, the smallest one, and what is beside it in its column
+const HEAD = 12, LEAST = 11, PADS = 17;  // px: the text of a head, the smallest one, and what is beside it in its column
 const ruler = document.createElement("canvas").getContext("2d");
 const sizes = new Map();
 function longestWord(name) {
@@ -147,7 +147,7 @@ export function Num({ cells, label, edit, narrow, box, kind }) {
   const was = changed ? cells.find((c) => c.was !== undefined).was : null;
   const title = `${label}${changed ? `, was ${was === "" ? "blank" : was}` : ""}${cells.length > 1 ? `, sets ${cells.length} numbers` : ""}`;
   return html`<input ref=${own} class=${`num${changed || sent !== null ? " edited" : ""}${value === 0 ? " zero" : ""}${narrow ? " nar" : ""}${box ? " box" : ""}${now === "" ? " blank" : ""} ${kind || ""}`}
-    aria-label=${title} title=${title} spellcheck="false" inputmode="decimal" readonly=${locked} value=${text !== null ? text : inside ? now : plain}
+    aria-label=${title} title=${title} inputmode="decimal" readonly=${locked} value=${text !== null ? text : inside ? now : plain}
     onMouseDown=${press}
     onFocus=${(e) => { if (locked) return; e.target.value = text === null ? now : text; focused(true); e.target.select(); }}
     onInput=${type} onBlur=${save} onKeyDown=${key} />`;
