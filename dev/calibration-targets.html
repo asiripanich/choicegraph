@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=60c7b287" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=9e2146f9" />
     
     
 
@@ -286,7 +286,8 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios: what if?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
-<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: how sure is it?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="how-sure.html">How sure is a forecast?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: uncertain numbers</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul>
@@ -1159,11 +1160,8 @@ and lint says how far each may go. With one entry and <code class="docutils lite
 draws, so its values differ a little. In the <a class="reference internal" href="#several-targets-several-models">joint example</a> all 26 rows are inside, and in the
 saved run 25 are: one drive alone share was drawn 1.1 points under its target. The smaller the sample, the larger this noise, and
 calibrating again does not remove it.</p>
-<p>To see how much a summary moves by chance, run the calibrated model with several seeds. <code class="docutils literal notranslate"><span class="pre">compare</span></code> then gives
-<a class="reference internal" href="scenarios.html#is-the-change-real-or-chance"><span class="std std-ref">the range each change lies in</span></a>:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> <span class="na">--seeds</span> <span class="m">5</span>
-<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> <span class="na">--scenario</span> work_modes <span class="na">--seeds</span> <span class="m">5</span>
-<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> work_modes
+<p>To see how much a change from the base may be chance, compare the two runs. Each change has <a class="reference internal" href="how-sure.html#chance-shown-by-itself"><span class="std std-ref">the range it lies in</span></a>:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> work_modes
 </pre></div>
 </div>
 <p>The <code class="docutils literal notranslate"><span class="pre">noise</span></code> column of <code class="docutils literal notranslate"><span class="pre">outputs/&lt;package&gt;/targets/</span></code> says for one run how large the drawing noise of a share is.</p>

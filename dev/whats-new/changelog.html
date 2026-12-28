@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=60c7b287" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=9e2146f9" />
     
     
 
@@ -286,7 +286,8 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../scenarios.html">Scenarios: what if?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../segments.html">Segments: who is affected?</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies: how sure is it?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../how-sure.html">How sure is a forecast?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies: uncertain numbers</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul>
@@ -424,6 +425,21 @@ the labels of how long a stop lasts.</p></li>
 <li><p><strong>The SANDAG starter has the summaries of the MTC starter</strong>, among them the distance driven per person, and its trips have their length. Its final tables
 hold every column of the project, so they have new ones: 13 of trips, and one each of tours and persons.</p></li>
 </ul>
+<section id="a-range-on-every-forecast">
+<h3>A range on every forecast<a class="headerlink" href="#a-range-on-every-forecast" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> gives every change its range from one run of each side.</strong> Other random numbers, and other households like these, would leave the change in it
+95 times in 100. <code class="docutils literal notranslate"><span class="pre">?</span></code> marks a change that may be chance, and <code class="docutils literal notranslate"><span class="pre">*</span></code> a number that the households alone can't tell, such as traffic: run both sides with <code class="docutils literal notranslate"><span class="pre">--seeds</span> <span class="pre">4</span></code> for its
+range. The range is in the Results tab of the browser app and in the CSVs too, as <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_low</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_high</span></code>, and <code class="docutils literal notranslate"><span class="pre">compare.json</span></code> says under <code class="docutils literal notranslate"><span class="pre">ranges</span></code> what it is worked out from. On 5,000 households
+93 to 95 of 100 changes lay in it, also with a road loop and with shadow prices (<a class="reference internal" href="../how-sure.html"><span class="std std-doc">How sure is a forecast?</span></a>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> writes <code class="docutils literal notranslate"><span class="pre">covariance.csv</span></code></strong>: how far each coefficient may be from its estimate, and which of them go together. <code class="docutils literal notranslate"><span class="pre">--accept</span></code> keeps it in the project, in
+<code class="docutils literal notranslate"><span class="pre">estimations/NAME/</span></code>.</p></li>
+<li><p><strong>A study can draw the coefficients that an estimation fitted</strong>, all together and by the errors of the fit: <code class="docutils literal notranslate"><span class="pre">vary:</span> <span class="pre">{estimations:</span> <span class="pre">[modes,</span> <span class="pre">destinations]}</span></code>
+(<a class="reference internal" href="../studies.html#coefficients-that-you-estimated"><span class="std std-ref">more</span></a>). Its results have them as one input, <em>estimated coefficients</em>.</p></li>
+<li><p><strong>Brisbane has a study ready to run</strong>, <code class="docutils literal notranslate"><span class="pre">how_sure</span></code>: how sure is what faster transit changes, with the errors of every model that it fitted and travel times up to 10% off, which is our guess
+(<a class="reference internal" href="../how-sure.html#brisbane-a-forecast-with-its-range"><span class="std std-ref">its forecast with its range</span></a>).</p></li>
+</ul>
+</section>
 </section>
 <section id="id1">
 <span id="040-2026-12-28"></span><h2>0.4.0 (2026-12-28)<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h2>
@@ -1696,7 +1712,10 @@ the steps depend on each other and what an edit made stale.</p></li>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Changelog</a><ul>
-<li><a class="reference internal" href="#unreleased">Unreleased</a></li>
+<li><a class="reference internal" href="#unreleased">Unreleased</a><ul>
+<li><a class="reference internal" href="#a-range-on-every-forecast">A range on every forecast</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#id1">0.4.0 (2026-12-28)</a><ul>
 <li><a class="reference internal" href="#results-that-change">Results that change</a></li>
 <li><a class="reference internal" href="#blocks-for-each-step">Blocks for each step</a></li>

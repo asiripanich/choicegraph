@@ -39,6 +39,7 @@
 .cg-chart .cg-f-soft { fill: var(--cg-focus-soft); } .cg-chart .cg-f-rest, .cg-flow .cg-f-rest { fill: var(--cg-rest); } .cg-flow .cg-f-rest-soft { fill: var(--cg-rest-soft); }
 .cg-chart .cg-axis { stroke: var(--cg-edge); stroke-width: 1; }
 .cg-chart .cg-grid { stroke: var(--cg-line); stroke-width: 1; }
+.cg-chart .cg-range { stroke: var(--cg-ink); stroke-width: 1.5; }
 .cg-chart .cg-leader { stroke: var(--cg-edge); stroke-width: 1; }
 .cg-chart .cg-halo { paint-order: stroke; stroke: var(--cg-paper); stroke-width: 4px; }
 .cg-chart .cg-within { fill: var(--cg-rest-soft); fill-opacity: 0.7; }

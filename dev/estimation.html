@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=60c7b287" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=9e2146f9" />
     
     
 
@@ -286,7 +286,8 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios: what if?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
-<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: how sure is it?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="how-sure.html">How sure is a forecast?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: uncertain numbers</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul>
@@ -905,6 +906,8 @@ percentage point of the survey's, and every purpose's 95% range has the 1.4 in i
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">--accept</span></code> does not fit again. It writes each number where the value it replaces stands, and leaves the rest of the file as it
 was. When you changed a value in the scenario's CSV by hand, that one is written, and <code class="docutils literal notranslate"><span class="pre">--accept</span></code> says so.</p>
+<p>It also puts <code class="docutils literal notranslate"><span class="pre">covariance.csv</span></code> into <code class="docutils literal notranslate"><span class="pre">estimations/modes/</span></code>: how far each number may be from its estimate, and which of them go together. A
+<a class="reference internal" href="studies.html#coefficients-that-you-estimated"><span class="std std-ref">study</span></a> reads it, and gives a forecast <a class="reference internal" href="how-sure.html"><span class="std std-doc">the range that the survey's errors leave</span></a>.</p>
 <details>
 <summary>Which file it writes to, and when it refuses</summary>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -1126,11 +1129,15 @@ Have the survey check for it, and the estimation stops with the tours' ids:</p>
 <td><p>cell of a coefficients file</p></td>
 <td><p>the value before and after</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fit.json</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">covariance.csv</span></code></p></td>
+<td><p>number with a standard error</p></td>
+<td><p>how it goes with the others of its fit, for a <a class="reference internal" href="studies.html#coefficients-that-you-estimated"><span class="std std-ref">study</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fit.json</span></code></p></td>
 <td><p></p></td>
 <td><p>log-likelihoods, steps, whether each fit settled, and what the models were, for <code class="docutils literal notranslate"><span class="pre">--accept</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;model&gt;/</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;model&gt;/</span></code></p></td>
 <td><p></p></td>
 <td><p>the bundle it was fitted to</p></td>
 </tr>

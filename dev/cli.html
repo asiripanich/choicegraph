@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=60c7b287" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=9e2146f9" />
     
     
 
@@ -286,7 +286,8 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios: what if?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
-<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: how sure is it?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="how-sure.html">How sure is a forecast?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: uncertain numbers</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul class="current">
@@ -915,7 +916,8 @@ project's own <code class="docutils literal notranslate"><span class="pre">packa
 <section id="compare">
 <h2>compare<a class="headerlink" href="#compare" title="Link to this heading">¶</a></h2>
 <p>Puts a <a class="reference internal" href="scenarios.html#compare-it-with-the-base"><span class="std std-ref">scenario</span></a>'s saved run beside its base run: summaries, trips, roads, and the time and
-memory of each run. It prints what changed most and writes every table to <code class="docutils literal notranslate"><span class="pre">runs/NAME/compare/</span></code>. It loads no model.</p>
+memory of each run, each change with <a class="reference internal" href="how-sure.html#chance-shown-by-itself"><span class="std std-ref">the range that chance leaves it</span></a>. It prints what changed most and writes every table to
+<code class="docutils literal notranslate"><span class="pre">runs/NAME/compare/</span></code>. It loads no model.</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> dearer_driving
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> dearer_driving <span class="na">--base</span> b2
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> dearer_driving,fast_transit <span class="na">--segment</span> low_income
@@ -1011,7 +1013,7 @@ exit code covers, how to find the cause of a difference, and what it does not co
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--accept</span></code></p></td>
-<td><p>make the values of the last fit the project's own, without fitting again</p></td>
+<td><p>make the values of the last fit the project's own, without fitting again, and leave their errors in <code class="docutils literal notranslate"><span class="pre">estimations/NAME/covariance.csv</span></code> for a <a class="reference internal" href="studies.html#coefficients-that-you-estimated"><span class="std std-ref">study</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--bundle-only</span></code></p></td>
 <td><p>write what each model computes on the survey, and fit nothing</p></td>
@@ -1341,7 +1343,7 @@ and builds the skim store if it is not there yet.</p>
 <td><p>the seed of the random draws, instead of project.yaml's</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--seeds</span> <span class="pre">N</span></code></p></td>
-<td><p>run with N seeds, saved to <code class="docutils literal notranslate"><span class="pre">runs/NAME/seed_K</span></code>, to see <a class="reference internal" href="scenarios.html#is-the-change-real-or-chance"><span class="std std-ref">whether a change is chance</span></a></p></td>
+<td><p>run with N seeds, saved to <code class="docutils literal notranslate"><span class="pre">runs/NAME/seed_K</span></code>, for <a class="reference internal" href="how-sure.html#when-to-run-several-seeds"><span class="std std-ref">the range of what one run can't tell</span></a>, such as traffic</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">fractional</span></code></p></td>
 <td><p><a class="reference internal" href="concepts/packages.html#how-choices-are-drawn"><span class="std std-ref">weighted segments</span></a> instead of individuals (<code class="docutils literal notranslate"><span class="pre">micro</span></code>, the default). The run stops at the start if a step needs one choice for each row</p></td>

@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=60c7b287" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=9e2146f9" />
     
     
 
@@ -286,7 +286,8 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios: what if?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
-<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: how sure is it?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="how-sure.html">How sure is a forecast?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: uncertain numbers</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul>
@@ -483,17 +484,19 @@ uses its own.</p>
 </section>
 <section id="the-panels">
 <h3>The panels<a class="headerlink" href="#the-panels" title="Link to this heading">¶</a></h3>
-<p><img alt="the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range over seeds or over the runs of a study" src="_images/ui-compare-panels.png" /></p>
+<p><img alt="the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range" src="_images/ui-compare-panels.png" /></p>
 <ul class="simple">
-<li><p><strong>Change</strong> draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. One run alone has no change to show.</p></li>
-<li><p><strong>A filled dot</strong> is a change whose range over the seeds leaves out zero. <strong>A hollow dot</strong> could be chance, as every change of a single run could.
-With a 95% range, about 1 change in 20 looks clear by chance.</p></li>
+<li><p><strong>Change</strong> draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. The line is its
+<a class="reference internal" href="how-sure.html#chance-shown-by-itself"><span class="std std-ref">range</span></a>. One run alone has no change to show.</p></li>
+<li><p><strong>A filled dot</strong> is a change whose range leaves out zero. <strong>A hollow dot</strong> could be chance.
+About 1 change in 20 looks clear by chance.</p></li>
 <li><p><strong>Faded</strong> changes are of fewer than 500 rows.</p></li>
 <li><p><strong>Values</strong> draws the base and each run as bars, and <strong>Table</strong> gives the numbers.</p></li>
 <li><p><strong>Open</strong> shows one decision at full width, with all its options. Nests stand first.</p></li>
 </ul>
-<p>At the foot of the page are the roads, transit and the trips in the matrices, and the summary tables with every column, as each run wrote them. They are for
-everyone: no filter reaches them. A run of other households or another seed than the base is shown only after you press <strong>Compare anyway</strong>, with a warning.</p>
+<p>At the foot of the page are the roads, transit and the trips in the matrices, and the summary tables with every column. They are for
+everyone: no filter reaches them. Only <a class="reference internal" href="how-sure.html#when-to-run-several-seeds"><span class="std std-ref">several seeds</span></a> give the first three a range. A run of other households or another seed than the
+base is shown only after you press <strong>Compare anyway</strong>, with a warning.</p>
 </section>
 <section id="how-sure-the-numbers-are">
 <h3>How sure the numbers are<a class="headerlink" href="#how-sure-the-numbers-are" title="Link to this heading">¶</a></h3>
@@ -503,7 +506,7 @@ everyone: no filter reaches them. A run of other households or another seed than
 <figcaption><strong>Video, 1:25.</strong> Two studies side by side: what each takes as uncertain, the range of a result, and every run behind it. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p>Tick a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a>, or several. Read <strong>What is uncertain</strong> before the ranges: it says what each study takes as unsure, and how far its runs went from the
+<p>For how far the coefficients and the inputs could move a result, tick a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a>, or several. Read <strong>What is uncertain</strong> before the ranges: it says what each study takes as unsure, and how far its runs went from the
 project's own value. A study that varies less has narrower ranges, and is no surer for it.</p>
 <p><img alt="two studies side by side: one varies the cost of driving, the fares and the weight of travel time, the other only the cost of driving" src="_images/ui-compare-uncertain.png" /></p>
 <p>In the panels, the line of a study is how far the uncertain inputs move a number, with the input that moves it most under it. It says nothing about

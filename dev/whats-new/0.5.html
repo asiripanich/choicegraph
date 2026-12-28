@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=60c7b287" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=9e2146f9" />
     
     
 
@@ -286,7 +286,8 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../scenarios.html">Scenarios: what if?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../segments.html">Segments: who is affected?</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies: how sure is it?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../how-sure.html">How sure is a forecast?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies: uncertain numbers</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul>
@@ -394,8 +395,58 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-5">
 <span id="whats-new-in-05"></span><h1>What's new in 0.5<a class="headerlink" href="#what-s-new-in-0-5" title="Link to this heading">¶</a></h1>
-<p><strong>See where the time of a run goes, read one run or put many side by side, and see how every trip of a person's day was made, in the browser app, for any ActivitySim region.</strong> Version 0.5 is not released yet: what is on this page is on the main branch,
+<p><strong>A forecast says how sure it is. The browser app shows where the time of a run goes, one run or many side by side, and how every trip of a person's day was made, for any ActivitySim region.</strong> Version 0.5 is not released yet: what is on this page is on the main branch,
 and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else is on its way.</p>
+<section id="a-range-on-every-forecast">
+<h2>A range on every forecast<a class="headerlink" href="#a-range-on-every-forecast" title="Link to this heading">¶</a></h2>
+<p>Compare a scenario with its base, and every change shows how far chance could move it: in the terminal, in the files and in the browser app. One run of each
+side is enough, so it costs no time.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../how-sure.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/b6b6089f39e5430abcf93da609dcac597a319f2a/videos/range-on-forecasts.mp4" aria-label="Play the video: A range on every forecast, 1:37">
+<img src="../_static/video/range-on-forecasts.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>A range on every forecast</strong> <span>1:37</span></figcaption></figure>
+</div>
+<div class="cg-figure">
+<svg role="img" aria-label="Three doubts of a forecast. Chance is shown by itself, by choicegraph compare. The errors of the coefficients and the inputs take a study, made when you ask. The model itself is in no range: test it on what it has not seen" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 232" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <rect width="720" height="232" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <text class="cg-title" x="14" y="26" font-weight="600" font-size="15" fill="var(--cg-ink, #17141f)">Three doubts, and where you see them</text>
+  <rect x="14" y="44" width="220" height="98" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="124.0" y="68" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Chance</text>
+  <text x="124.0" y="90" text-anchor="middle">Other random numbers, or other</text>
+  <text x="124.0" y="107" text-anchor="middle">households like these, would</text>
+  <text x="124.0" y="124" text-anchor="middle">give another answer.</text>
+  <path d="M124.0 142V160" stroke="var(--cg-mid, #5e596b)"/>
+  <rect x="14" y="160" width="220" height="58" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="124.0" y="184" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Shown by itself</text>
+  <text x="124.0" y="204" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12">choicegraph compare</text>
+  <rect x="250" y="44" width="220" height="98" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="360.0" y="68" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Coefficients and inputs</text>
+  <text x="360.0" y="90" text-anchor="middle">The survey asked some people and</text>
+  <text x="360.0" y="107" text-anchor="middle">not all. Travel times and prices</text>
+  <text x="360.0" y="124" text-anchor="middle">are not known exactly.</text>
+  <path d="M360.0 142V160" stroke="var(--cg-mid, #5e596b)"/>
+  <rect x="250" y="160" width="220" height="58" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="360.0" y="184" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Made when you ask</text>
+  <text x="360.0" y="204" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12">choicegraph study</text>
+  <rect x="486" y="44" width="220" height="98" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="596.0" y="68" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">The model itself</text>
+  <text x="596.0" y="90" text-anchor="middle">What it leaves out, and how it</text>
+  <text x="596.0" y="107" text-anchor="middle">puts together what it has.</text>
+  <path d="M596.0 142V160" stroke="var(--cg-mid, #5e596b)"/>
+  <rect x="486" y="160" width="220" height="58" rx="6" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-rest, #9a96a6)" stroke-dasharray="4 4"/>
+  <text x="596.0" y="184" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">In no range</text>
+  <text x="596.0" y="204" text-anchor="middle">test it on what it has not seen</text>
+</svg>
+</div>
+<p>For the doubts that chance does not hold, a study now draws the coefficients that you estimated: all of them together, as far from their estimates as the survey allows.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">vary</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">estimations</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">modes</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">destinations</span><span class="p p-Indicator">]</span>
+</pre></div>
+</div>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME</span></code> on any scenario that you have run. <a class="reference internal" href="../how-sure.html"><span class="std std-doc">How sure is a forecast?</span></a> says what each range holds, and shows a forecast for Brisbane
+with its own.</p>
+</section>
 <section id="one-place-for-your-results">
 <h2>One place for your results<a class="headerlink" href="#one-place-for-your-results" title="Link to this heading">¶</a></h2>
 <p>The Results tab lists the saved runs with a box for each. Tick one to see what it gave. Tick more, and the same page puts them side by side: the headline
@@ -509,6 +560,7 @@ as long as it takes and an icon for each mode. <strong>Results</strong> has time
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">What's new in 0.5</a><ul>
+<li><a class="reference internal" href="#a-range-on-every-forecast">A range on every forecast</a></li>
 <li><a class="reference internal" href="#one-place-for-your-results">One place for your results</a></li>
 <li><a class="reference internal" href="#the-model-and-its-times-on-one-page">The model and its times on one page</a></li>
 <li><a class="reference internal" href="#every-trip-s-mode">Every trip's mode</a></li>
