@@ -478,6 +478,11 @@ def find_kind(name: str) -> Kind:
     return found
 
 
+def kinds() -> list[str]:
+    """`<extension>.<kind>` of every model kind of every installed extension."""
+    return sorted(f"{ext}.{kind}" for ext in modules() for kind in getattr(_module(ext), "KINDS", None) or {})
+
+
 def find_step(name: str) -> ExtensionStep | None:
     """The step named `<extension>.<step>` in an installed extension's STEPS, or None when the
     extension (or its STEPS) has no such name: the name may be one of its models."""

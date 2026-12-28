@@ -1,0 +1,29 @@
+# What the settings of the assignment steps do, for `choicegraph ui` (choicegraph/ui/words.py).
+settings:
+  aequilibrae.assign: &roads
+    matrices: {name: Trips, says: The step whose matrices are put on the roads.}
+    scale: {name: Trips times, says: "Multiplies the trips, for a run on some of the households.", standard: 1}
+    periods: {says: "How many hours each time of day lasts."}
+    links: {says: "The columns of links with the time on an empty road, the capacity and the distance."}
+    bpr: {says: "How a road slows down as it fills: a number, or a column of links."}
+    classes: {name: Classes, says: "The kinds of vehicle: a file and the list in it.", empty: ""}
+    algorithm: {name: Method, says: "How the assignment is solved. bfw needs the fewest rounds.", choices: [bfw, cfw, frank-wolfe, msa, all-or-nothing]}
+    gap: {name: Gap to stop at, says: "Smaller is closer to balance, and slower."}
+    max_iterations: {name: Rounds at most, says: "It stops sooner once the gap is reached."}
+    cores: {name: Cores, says: "How many it uses at once."}
+    transit: {says: "The transit skims that this step writes as well."}
+  aequilibrae.free_flow: *roads
+  aequilibrae.transit_assign:
+    matrices: {name: Trips, says: The step whose matrices are put on the lines.}
+    scale: {name: Trips times, says: "Multiplies the trips, for a run on some of the households.", standard: 1}
+    periods: {name: Times of day, says: "A line runs in a period when it has a headway there."}
+    classes: {name: Classes, says: "The kinds of rider: a file and the list in it."}
+    walk: {says: "Walking to a stop, between stops, and on to the zone."}
+    speed: {name: Speed, says: "How far one walks in an hour."}
+    access: {name: To a stop at most, says: "The farthest walk between a zone and a stop."}
+    transfer: {name: Between stops at most, says: "The farthest walk from one line to another."}
+    wait: {name: Wait, says: "The share of the time between two buses that a rider waits.", standard: 0.5}
+    buses: {name: Buses on streets, says: "assigned: they take the times of the last road assignment. Empty: their own.", takes: text}
+    cores: {name: Cores, says: "How many it uses at once."}
+    key_within: {name: Prefer the class's own lines within, says: "Used where it feels at most this much slower.", unit: minutes, standard: 0}
+    ride_share: {name: Least use of a line type, says: "Its time counts where this many boardings a rider are on it.", standard: 0}

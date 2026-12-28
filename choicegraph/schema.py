@@ -66,16 +66,19 @@ AS = {
     "minProperties": 1,
     "maxProperties": 1,
     "description": "the column the choice is written to, or {column: alternative} for a yes/no flag",
+    "title": "Column for the choice",
 }
 BLOCKS = {
     "type": "integer",
     "minimum": 1,
     "description": "how many blocks of households the step runs in, in a run in blocks (1: every household together)",
+    "title": "Blocks of its own",
 }
 CHUNK_MB = {
     "type": ["number", "null"],
     "exclusiveMinimum": 0,
     "description": "memory budget in MB (256 by default), or null for none",
+    "title": "Memory for one chunk",
 }
 
 
@@ -287,7 +290,7 @@ PROJECT = obj(
                 )
             ),
             "the shapes of the zones and the points of the network, which the maps of choicegraph ui draw; no run reads them",
-            "Shapes of the zones",
+            "Shapes of the zones and the network",
         ),
         "sample": described(
             {"type": ["string", "integer", "array", "null"]},
@@ -545,19 +548,19 @@ STEP_SETTINGS = {
         {**_OD, "required": ["from", "origin", "destination"]},
         "trips summed into matrices; the classes are the file's own classes: unless it names others",
     ),
-    "kind": described(STR, "the kind of model that runs the spec: <extension>.<kind>"),
+    "kind": described(STR, "the kind of model that runs the spec: <extension>.<kind>", "Kind of model"),
     "as": AS,
-    "link": described(STR, "the link the choice is stored as"),
-    "then": described(STR, "module.function, called with the model's result"),
-    "reads": NAMES,
-    "writes": NAMES,
-    "skims": NAMES,
+    "link": described(STR, "the link the choice is stored as", "Link for the choice"),
+    "then": described(STR, "module.function, called with the model's result", "Your code after it"),
+    "reads": described(NAMES, "the tables and columns that the step's own code reads", "Reads"),
+    "writes": described(NAMES, "the tables and columns that the step's own code writes", "Writes"),
+    "skims": described(NAMES, "the skims that the step's own code reads", "Skims it reads"),
     "chunk_mb": CHUNK_MB,
     "blocks": BLOCKS,
-    "description": described(STR, "what the step is for, which the graph shows"),
-    "spec": described(STR, "another model's spec file, beside this one, that this step runs"),
+    "description": described(STR, "what the step is for, which the graph shows", "What this step does"),
+    "spec": described(STR, "another model's spec file, beside this one, that this step runs", "Runs the model of"),
     "with": described(ANY_MAP, "the options of the step or of its kind"),
-    "like": described(STR, "a step whose with: this one starts from"),
+    "like": described(STR, "a step whose with: this one starts from", "Starts from"),
 }
 STEP_FILE = obj(
     {**STEP_SETTINGS, "classes": described(ANY_MAP, "an od_matrices step's classes")},
@@ -593,12 +596,49 @@ _UTILITY = {
     "minItems": 1,
     "description": "a list with one term per item",
 }
-_BALANCE = {"enum": list(BALANCES)}
+_BALANCE = described(
+    {"enum": list(BALANCES), "default": "match"},
+    "match: each gets its share of the supply; ceiling: none gets more than its supply",
+    "What the supply is",
+)
+_SUPPLY = described(
+    STR, "a formula of how many there is room for in each alternative, such as dest.jobs", "Room in each"
+)
+_SEGMENT = described(STR, "a column of the choosers: each of its values has prices of its own", "Prices by")
+_DEMAND = described(STR, "a formula of how much room one chooser takes; 1 without it", "Room that one takes")
+LEGS = {
+    "orig": ("the zone that skims start from", "From"),
+    "dest": ("the zone that skims go to", "To"),
+    "period": ("the time of day of the skims", "Time of day"),
+    "back_period": ("the time of day of the way back", "Time of day, on the way back"),
+    "primary": ("the main destination of the tour, for a stop on the way", "The main destination"),
+    "via": ("the zone in between, such as a park and ride lot", "The stop on the way"),
+}
+ROUNDS: dict[str, tuple[dict, str, str]] = {  # of sequence:, a key -> what it takes, what it does, and its name
+    "rounds": (STR, "a column of the choosers with 1, 2, 3 and so on: the first ones choose first", "Rounds by"),
+    "timetable": (STR, "whose time windows each choice fills, so that the next one fits around it", "Time windows of"),
+    "previous_by": (
+        STR,
+        "whose earlier choice a chooser knows, where it is not whose windows they are",
+        "The one before is of the same",
+    ),
+    "carry": (
+        NAMES,
+        "columns of the alternative chosen before, which formulas read as <name>_previous",
+        "Known of the one before",
+    ),
+    "keep": (NAMES, "columns of the chosen alternative that the choosers get", "Kept of the choice"),
+    "inside": (NAMES, "two columns, a start and an end: only alternatives between them are available", "Only between"),
+}
 CHOICE_SPEC = obj(
     {
         "model": _MODEL_NAME,
-        "unit": described(STR, "the table of choosers"),
-        "type": {"enum": ["mnl", "nested_logit"]},
+        "unit": described(STR, "the table of choosers", "Who chooses"),
+        "type": described(
+            {"enum": ["mnl", "nested_logit"]},
+            "mnl: options compete alike; nested_logit: options of one nest compete more with each other",
+            "Type of model",
+        ),
         "alternatives": described(
             {"type": "array", "items": {"type": ["string", "integer"]}},
             "their names; left out where alternatives_from: names a table, whose rows they are",
@@ -606,6 +646,7 @@ CHOICE_SPEC = obj(
         "allow_zero_probs": described(
             {"type": "boolean"},
             "choosers with no available alternative make no choice (no link is set) instead of stopping the run",
+            "When nothing is available",
         ),
         "alternatives_from": {
             "anyOf": [
@@ -657,31 +698,63 @@ CHOICE_SPEC = obj(
             "description": "each nest's members (alternatives, nests, or a set's name); its scale is p.mu[<nest>]",
         },
         "od": described(
-            obj({k: {"type": ["string", "number"]} for k in LEG_KEYS}),
+            obj({k: described({"type": ["string", "number"]}, *LEGS[k]) for k in LEG_KEYS}),
             "the zones and periods the skims are read for: orig, dest, period and, for the way back, back_period",
         ),
-        "logsum_inputs": {"type": "object", "additionalProperties": {"type": ["object", "null"]}},
-        "logsums": {"type": "object", "additionalProperties": STR},
+        "logsum_inputs": described(
+            {"type": "object", "additionalProperties": {"type": ["object", "null"]}},
+            "what the model of a logsum reads for each alternative, {model: {column: alt.x}}",
+            "What the logsums' models read",
+        ),
+        "logsums": described(
+            {"type": "object", "additionalProperties": STR},
+            "the models whose logsums the formulas read as logsum.<name>, {name: its spec}",
+            "Logsums of other models",
+        ),
         "logsum_via": described(
             STR,
             "the spec that draws od.via (a park and ride lot) for each destination where another model reads this one's logsum",
+            "Lots for its logsum",
         ),
-        "sequence": obj({k: {} for k in SEQUENCE_KEYS}, ("rounds",)),
+        "sequence": described(
+            obj({k: described(*ROUNDS[k]) for k in SEQUENCE_KEYS}, ("rounds",)),
+            "the choices of one chooser after another, each knowing those before it",
+        ),
         "sample": obj(
             {
-                "size": described(INT, "how many alternatives each chooser draws"),
+                "size": described(
+                    INT, "how many alternatives each chooser draws", "Alternatives sampled for each chooser"
+                ),
                 "leave_out": described(
                     NAMES,
                     "coefficients whose terms the draw leaves out besides those of a logsum; calib_* takes several",
+                    "Terms the draw leaves out",
                 ),
-                "spec": described(STR, "a spec of its own that draws the sample, in place of the model's own utility"),
-                "cap_at_available": BOOL,
-                "correction": BOOL,
-                "method": {"enum": list(SAMPLE_METHODS)},
+                "spec": described(
+                    STR,
+                    "a spec of its own that draws the sample, in place of the model's own utility",
+                    "A model of its own for the draw",
+                ),
+                "cap_at_available": described(
+                    {**BOOL, "default": False},
+                    "a chooser with fewer alternatives available than that draws only as many times",
+                    "Fewer draws where fewer are available",
+                ),
+                "correction": described(
+                    {**BOOL, "default": True},
+                    "the choice allows for what the draw liked already; without it that counts twice",
+                    "Correct for the draw",
+                ),
+                "method": described(
+                    {"enum": list(SAMPLE_METHODS)},
+                    "replacement: one draw after another, as ActivitySim; poisson: each alternative in or out by itself, "
+                    "so that scenarios differ only where they should",
+                    "How the draw is made",
+                ),
             },
             ("size",),
         ),
-        "shadow_pricing": obj({"supply": STR, "segment": STR, "balance": _BALANCE}, ("supply",)),
+        "shadow_pricing": obj({"supply": _SUPPLY, "segment": _SEGMENT, "balance": _BALANCE}, ("supply",)),
         "prepare": obj({"derived": EXPRS, "python": NAMES, "adds": NAMES}),
         "probabilities": obj(
             {"table": STR, "match": NAMES, "between": {"type": "object", "additionalProperties": {"type": "array"}}},
@@ -704,7 +777,7 @@ ENTITY_SPEC = obj(
         "utility": _UTILITY,
         "available": EXPR,
         "shadow_pricing": obj(
-            {"supply": STR, "demand": STR, "balance": _BALANCE},
+            {"supply": _SUPPLY, "demand": _DEMAND, "balance": _BALANCE},
             ("supply",),
         ),
         "coefficients": _COEFFICIENTS,
@@ -721,10 +794,29 @@ _PLAIN_MODEL = {
 }
 
 
+_FOUND = {  # how shadow prices are found: a key -> what it does, and its name
+    "max_iterations": ("the most rounds; it stops sooner once everything fits", "Rounds at most"),
+    "damping": ("how far each round moves the prices, above 0 and at most 1", "Size of a move"),
+    "tolerance": ("the largest gap allowed, as a share of the target: 0.005 is half a percent", "Gap allowed"),
+    "max_iterations_saved": (
+        "the most rounds of a run that starts from saved prices; as many as without them when it is empty",
+        "Rounds at most, from saved prices",
+    ),
+    "size_threshold": ("targets of this size or less do not count in the check of the fit", "Ignore targets up to"),
+    "target_threshold": ("zones with a smaller target are not looked at", "Smallest target looked at"),
+    "percent_tolerance": ("how far a zone may be off its target, in percent", "Off target allowed"),
+    "fail_threshold": ("it stops once this share of the zones or fewer are off, in percent", "Zones that may be off"),
+    "daysim_absolute_tolerance": ("how far a zone may be off its target, in people", "Off target allowed, in people"),
+    "daysim_percent_tolerance": ("how far a zone may be off its target, in percent", "Off target allowed"),
+}
 _SOLVE = {
-    "method": described(STR, "how the prices are found: expected, or a method of the step's kind"),
-    **{k: {"type": ["number", "null"], "minimum": 0} for k in SOLVE_KEYS if k not in ("method", "scale_targets")},
-    "scale_targets": BOOL,
+    "method": described(
+        STR, "how the prices are found: expected, or a method of the step's kind", "How they are found"
+    ),
+    **{k: described({"type": ["number", "null"], "minimum": 0}, *_FOUND[k]) for k in SOLVE_KEYS if k in _FOUND},
+    "scale_targets": described(
+        {**BOOL, "default": True}, "the targets are scaled to add up to those who choose", "Scale the targets"
+    ),
 }
 
 
