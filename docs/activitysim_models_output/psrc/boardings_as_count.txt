@@ -1,0 +1,45 @@
+$ choicegraph compare boardings_as_count WORK/psrc
+boardings_as_count beside base
+
+                          base  boardings_as_count          change             range
+seconds                   11.5                11.3    -0.2 (-1.7%)                 -  
+peak memory (GB)         0.528                0.52  -0.008 (-1.5%)                 -  
+trips in the matrices  103,190             103,086  -104.1 (-0.1%)                 - *
+tours                    5,825               5,801     -24 (-0.4%)    -0.7% to -0.2%  
+trips                   14,522              14,407    -115 (-0.8%)    -1.2% to -0.4%  
+person_tours             5,957               5,934     -23 (-0.4%)    -0.6% to -0.1%  
+person_trips            14,878              14,762    -116 (-0.8%)    -1.1% to -0.4%  
+
+trips_by_mode_count (sum)
+  BIKE                     444                 340   -104 (-23.4%)   -42.0% to -4.9%  
+  DRIVEALONEFREE         5,245               4,893    -352 (-6.7%)    -8.3% to -5.2%  
+  SHARED2FREE            1,438               1,418     -20 (-1.4%)    -4.5% to +1.7% ?
+  SHARED3FREE            1,120               1,085     -35 (-3.1%)    -8.2% to +2.0% ?
+  TNC_SHARED               154                 142     -12 (-7.8%)   -14.2% to -1.4%  
+  TNC_SINGLE               580                 493    -87 (-15.0%)   -20.3% to -9.7%  
+  WALK                   5,631               5,660     +29 (+0.5%)    -1.2% to +2.2% ?
+  WALK_LOC                   0                 460            +460    396.0 to 524.0  
+  and 2 rows that changed less
+
+trips_by_purpose_count (sum)
+  atwork                 1,099               1,048     -51 (-4.6%)    -7.2% to -2.0%  
+  eatout                   845                 826     -19 (-2.2%)  -27.7% to +23.2% ?
+  othdiscr               1,610               1,601      -9 (-0.6%)    -1.9% to +0.8% ?
+  othmaint                 992                 992               0  -19.7% to +19.7% ?
+  school                 1,433               1,427      -6 (-0.4%)    -1.4% to +0.5% ?
+  social                   440                 453     +13 (+3.0%)    -1.9% to +7.8% ?
+  univ                     283                 275      -8 (-2.8%)    -8.9% to +3.2% ?
+  work                   5,126               5,089     -37 (-0.7%)    -1.3% to -0.1%  
+  and 2 rows that changed less
+
+changes are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts
+? marks a change that may be chance: other random numbers, and other households like these, would
+  leave it in a range that has 0 in it (95 times in 100, worked out from how differently these
+  households changed)
+* has no range, as the households alone can't tell it: running both with --seeds 4 gives it one
+chance is all that these ranges hold, and not how sure the coefficients and the inputs are:
+  choicegraph study makes the range of those
+3 more tables changed, and 1 did not
+every table is in WORK/psrc/runs/boardings_as_count/compare
+
+what every model chose too: add --models

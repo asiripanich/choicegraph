@@ -10,19 +10,24 @@ value.
 
 ## Get it and run it
 
+From a clone of the repository, with a folder of your choosing for `WORK`:
+
 ```console
-$ python examples/activitysim/get.py psrc my_psrc
-$ choicegraph run my_psrc --sample 2000
+$ uv sync
+$ uv run python examples/activitysim/build.py psrc WORK
+$ uv run choicegraph run WORK/psrc --sample 2000
 ```
 
-```{literalinclude} ../activitysim_models_output/psrc/run.txt
+The run ends like this, on 4 cores and 16 GB of memory:
+
+```{literalinclude} ../activitysim_models_output/psrc.txt
 :language: text
+:start-at: done in
 ```
 
-Measured on 4 cores and 16 GB of memory. The first run also compiles the kernels; later runs take about 12 seconds.
-
-The run warns that the samples of destinations compute utilities for all 487 zones. That costs time, nothing else: the
-distance here is between small zones, so there is no large zone to draw first.
+The first run also compiles the kernels, which takes about half a minute more. Before these lines, the run warns that
+the samples of destinations compute utilities for all 487 zones. That costs time, nothing else: the distance here is
+between small zones, so there is no large zone to draw first.
 
 ## What is special here
 
@@ -49,8 +54,9 @@ The only transit in the skims is a local bus, and these skims hold its boardings
 spec, like MTC's, expects a count and takes the first one off:
 
 ```yaml
-- |-
-  p.coef_ivt_9[tour_purpose, alt] * (c.xfers_wlk_multiplier_tour_mode_choice * (max(od.WLK_LOC_WLK_BOARDS - 1, 0) + max(do.WLK_LOC_WLK_BOARDS - 1, 0)))
+# tour_mode_choice.yaml, the transfer term of the walk to bus mode, here on two lines
+- p.coef_ivt_9[tour_purpose, alt] * (c.xfers_wlk_multiplier_tour_mode_choice *
+  (max(od.WLK_LOC_WLK_BOARDS - 1, 0) + max(do.WLK_LOC_WLK_BOARDS - 1, 0)))
 ```
 
 ![As imported, one bus reads as 99 transfers and 990 minutes of penalty each way](../_static/activitysim-models/psrc-boardings.svg)
@@ -59,22 +65,24 @@ The import keeps what ActivitySim's files say, so the run has no transit trips.
 
 ## Try a change
 
-[A scenario](../scenarios.md#scale-skims) can put the boardings right without touching the skim files:
+[A scenario](../scenarios.md#scale-skims) can put the boardings right without touching the skim files. The project
+holds this one:
 
-```yaml
-# my_psrc/scenarios/boardings_as_count.yaml
-description: boardings as a count of rides, not in hundredths
-skims:
-  times: {"*_BOARDS": 0.01}
+```{literalinclude} ../../examples/activitysim/psrc/scenarios/boardings_as_count.yaml
+:language: yaml
 ```
 
 ```console
-$ choicegraph run my_psrc --sample 2000 --scenario boardings_as_count
-$ choicegraph compare boardings_as_count my_psrc
+$ uv run choicegraph run WORK/psrc --sample 2000 --scenario boardings_as_count
+$ uv run choicegraph compare boardings_as_count WORK/psrc
 ```
 
-```{literalinclude} ../activitysim_models_output/psrc/compare.txt
+The top of what the comparison answers:
+
+```{literalinclude} ../activitysim_models_output/psrc/boardings_as_count.txt
 :language: text
+:start-at: base  boardings_as_count
+:end-before: trips_by_purpose_count
 ```
 
 About 3 trips in 100 now go by bus, mostly instead of driving alone, cycling or a ride-hail car.
