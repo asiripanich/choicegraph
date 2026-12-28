@@ -470,7 +470,7 @@ def _readers(loaded: "_Loaded", table: str) -> dict[str, list[str]]:
         sid = ids.get((package, int(index)))
         for column in sorted(c for e, c in t.reads if e == table) if sid else ():
             out.setdefault(column, []).append(str(sid))
-    for name, entity in loaded.declarations.entities.items():
+    for name, entity in sorted(loaded.declarations.entities.items()):
         formulas = [*entity.derived.values(), *(c.that for c in entity.checks)]
         for word in sorted({w for f in formulas for w in _WORD.findall(f)}):
             out.setdefault(word, []).append(f"table {name}")

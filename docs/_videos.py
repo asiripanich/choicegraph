@@ -332,7 +332,7 @@ VIDEOS = (
     Video(
         "app-tables",
         "Tables and columns",
-        "0:45",
+        "0:47",
         "ui-model",
         "Say what a column holds: its limits, its codes and its unit, and add a check that every row has to pass.",
         section="#tables-and-columns",

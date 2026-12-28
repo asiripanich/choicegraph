@@ -97,7 +97,9 @@
 .tmore { background: var(--soft); border-top: 1px solid var(--thin); padding-left: 14px; }
 .tmore .srow:last-of-type { border-bottom: 0; }
 .tused { padding: 2px 20px 12px; }
-.srow.tformula { grid-template-columns: minmax(150px, 230px) minmax(0, 1.6fr) minmax(140px, 1fr) 124px; }
+.srow.tformula { grid-template-columns: minmax(150px, 230px) minmax(0, 1fr) 124px; }
+.srow.tformula .ssays { grid-column: 2 / -1; grid-row: 2; }
+.srow.tformula .sfrom { grid-column: 3; grid-row: 1; }
 .srow.tformula .sbox { width: 100%; font: 12.5px var(--mono); }
 .scodes { display: grid; gap: 5px; }
 .scode { display: flex; gap: 6px; align-items: center; }
@@ -119,6 +121,8 @@
   .tline .tholds, .tline .tsays { grid-column: 1 / -1; }
   .tline .tfrom { grid-column: 2; }
   .srow.tformula { grid-template-columns: minmax(0, 1fr) auto; }
+  .srow.tformula .ssays { grid-column: 1 / -1; grid-row: auto; }
+  .srow.tformula .sfrom { grid-column: 2; }
   .tmore { padding-left: 0; }
   .tfind, .tnew, .tused { padding-left: 14px; padding-right: 14px; }
   .tnew label, .tnew .sbox { width: 100%; }

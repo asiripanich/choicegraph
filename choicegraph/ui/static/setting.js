@@ -54,10 +54,11 @@ export function Setting({ row, changes, set, undo, open }) {
     <${From} row=${row} mine=${mine} undo=${undo} set=${set} /></div>`;
 }
 
-// what reads it: steps, by their ids, and others by what they are called
+// what reads it: steps, by their ids, and tables, which have a formula or a check that names it
 export function Readers({ used, open }) {
-  const steps = used.filter((id) => id.includes(".")), others = used.filter((id) => !id.includes("."));
-  return html`${steps.length ? html`Used by <${Steps} ids=${steps} open=${open} />${others.length ? ` and in ${others.join(", ")}` : ""}` : others.length ? `Used in ${others.join(", ")}` : "No model reads it."}`;
+  const steps = used.filter((id) => id.includes(".")), tables = used.filter((id) => !id.includes(".")).map((id) => id.replace(/^table /, ""));
+  const where = tables.length > 1 ? `tables ${tables.slice(0, -1).join(", ")} and ${tables.at(-1)}` : `table ${tables[0]}`;
+  return html`${steps.length ? html`Used by <${Steps} ids=${steps} open=${open} />${tables.length ? ` and in ${where}` : ""}` : tables.length ? `Used in ${where}` : "No model reads it."}`;
 }
 
 // where a value comes from, or what it was and Undo. mine: its changes
