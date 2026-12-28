@@ -23,6 +23,9 @@ can change between releases, and no compatibility shims are kept.
 - **A project's `entities.yaml` goes over its starter's key by key**: `age: {max: 130}` changes that limit and nothing else, `null` takes out what the starter says, and `level: none`
   ends a check. Two files that said different things of a column stopped the run, so a project could not change one
   ([Changing a project](docs/concepts/changing-a-project.md#package-files)).
+- **What the members of a household gain by doing the same can be added in the browser app**, for two or three people of some types or for the whole household, and the choice that all
+  of them make at once has its settings there ([What a household does together](docs/ui-model.md#what-a-household-does-together)). So does how many versions of the skims a loop
+  keeps, and what the loop is for ([The limits of a loop](docs/ui-run.md#the-limits-of-a-loop)).
 - **`choicegraph schema` says in plain words what each key of a step and a model does**, for the editor that reads it.
 - **A step can be added in the browser app**: one that the starter has ready, one of another starter, whose files are copied into the project, or a new one. A new one is a yes or
   no, one of a list, one of the zones, shares from a table, or a Python function, and starts with a file that runs. The app says what of a ready one would not fit before it is

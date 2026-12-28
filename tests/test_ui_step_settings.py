@@ -5,6 +5,7 @@ import pytest
 from choicegraph.ui import step_settings
 from choicegraph.ui.edits import EditError
 from choicegraph.ui.workspace import Workspace
+from citydata import add_step, copy_city
 
 TOP = "name: kid\nextends: activitysim/mtc\n"
 WORK = "activitysim.workplace_location"
@@ -140,3 +141,29 @@ def test_every_step_of_a_starter_shows_its_settings(tmp_path, starter):
             assert r["name"] and r["control"]["kind"] and r["at"][0] in ("with", "spec", "step", step_settings.PRICES)
         spots = [tuple(r["at"]) for g in held["groups"] for r in g["rows"]]
         assert len(spots) == len(set(spots)), step["id"]
+
+
+@pytest.mark.slow
+def test_a_household_choice_shows_what_all_choose_at_once_and_what_each_can_do(tmp_path):
+    (tmp_path / "project.yaml").write_text("name: kid\nextends: activitysim/sandag\n", encoding="utf-8")
+    ws, cdap = Workspace(tmp_path), "activitysim.cdap"
+    said, spec = rows(ws.step(cdap)), "packages/activitysim/models/cdap.yaml"
+    assert [said["spec", "group_option", k]["name"] for k in ("label", "requires")] == ["Its name", "Where it is there"]
+    assert said["spec", "member_alternatives"]["value"] == ["M", "N", "H"]
+    put(ws, cdap, "spec.group_option.requires", "n('M') >= 2")
+    assert "n('M') >= 2" in text(ws, spec) and "member_model: cdap_joint_tour.yaml" in text(ws, spec)
+    whole = put(ws, cdap, "spec.group_option.requires", "")
+    assert not (tmp_path / spec).exists() and whole["spec", "group_option", "requires"]["from"] == "activitysim/sandag"
+
+
+def test_the_shares_of_a_table_hold_for_a_range_of_a_column(ws):
+    between = rows(ws.step("activitysim.trip_purpose"))["spec", "probabilities", "between"]
+    assert between["value"] == {"start": ["depart_range_start", "depart_range_end"]} and not between["rare"]
+
+
+def test_your_own_function_of_a_step_is_named_there(tmp_path):
+    code = "\n\ndef first(ctx):\n    return None\n"
+    ws = Workspace(
+        add_step(copy_city(tmp_path / "city"), "  - {python: steps.first, reads: [tours], writes: [tours]}\n", code)
+    )
+    assert rows(ws.step("travel.first"))["step", "python"]["text"] == "steps.first"
