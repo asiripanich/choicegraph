@@ -1116,7 +1116,8 @@ def test_a_line_is_moved_with_keys_by_its_name_and_with_its_buttons(app, page, c
     last = page.get_by_role("button", name="B pass")
     for key in "Escape", None:
         drag_to(page, last, page.get_by_role("button", name="Constant"))
-        assert page.locator(".drop:not(.after)").count() == 1 and page.locator(".dragging").count() == 1
+        page.locator(".drop:not(.after)", has_text="Constant").wait_for()  # the table scrolls to it
+        assert page.locator(".drop").count() == page.locator(".dragging").count() == 1
         if key:
             page.keyboard.press(key)
             last.hover()
