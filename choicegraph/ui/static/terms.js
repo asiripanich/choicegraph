@@ -76,7 +76,7 @@ function told(names, held, ps, on, parts, hint) {
     if (!ed) return { how: "wait", may: "force", says: items.length ? `It may be ${items.slice(0, 3).map((x) => x.insert).join(", ")}${items.length > 3 ? ", …" : ""}` : "Type on." };
     return { how: "wait", may: "no", says: typed.endsWith(".") ? "Choose one, or type on to narrow the list." : "Type on, or choose from the list." };
   }
-  if (f) return { how: "no", says: `${f.says}.`, may: f.stops ? "no" : "force", mend: f.to && [`Did you mean ${f.label}?`, ps.flatMap((p, i) => i === f.at ? pieces(f.to) : [p])] };
+  if (f) return { how: "no", says: `${f.says}.`, may: f.stops ? "no" : "force", mend: f.to && [`Did you mean ${ed ? f.label : f.to}?`, ps.flatMap((p, i) => i === f.at ? pieces(f.to) : [p])] };
   if (names.section !== "terms") return { how: "", may: "yes" };
   const [made, ...others] = fresh(names, ps), had = held.text === null || pieces(held.text).some((p) => p.k === "coef");
   if (made) {
@@ -114,6 +114,7 @@ export function TermEditor({ model, section = "terms", held, term = null, what =
     if (held.at !== null && held.at < held.ed.left.length) held.ed = ["op", "word"].includes(held.ed.left[held.at].k) ? caret.goTo(names, held.ed, held.at + 1) : caret.openAt(names, held.ed, held.at);
     held.typed = held.at = null;
   }
+  if (held.ed) held.ed = caret.known(names, held.ed);
   const { ed } = held, short = ed && ed.fresh ? caret.pieceText(names, ed.fresh) : null;
   if (short !== null && short !== ed.draft) held.ed = { ...ed, draft: short };  // the list of the names came in
   const ps = raw ? pieces(held.typed) : caret.finish(names, held.ed), now = raw ? oneLine(held.typed) : join(ps);
@@ -134,10 +135,16 @@ export function TermEditor({ model, section = "terms", held, term = null, what =
     return new Set(faults(names, ps).map((f) => f.at < left.length ? f.at : f.at < left.length + here ? -1 : f.at - here));
   };
 
-  // ---- done with it
+  // ---- done with it. A name that was typed before the list of them came is told by that, so saving waits for it
+  const unsure = !names.there && (raw || ps.some((p) => p.soon));
+  useEffect(() => { if (names.there && held.go) { const { go } = held; held.go = null; go(submit); } });
   const submit = async (how, force) => {
     if (held.saving) return held.saving;
     if (!changed) { close(how, false); return true; }
+    if (unsure && !(raw && force)) {
+      put({ saving: new Promise((done) => { held.go = (again) => { held.saving = null; again(how, force).then(done); }; }) });
+      return held.saving;
+    }
     if (!ready || !(say.may === "yes" || force && say.may === "force")) { put({ tried: true }); return false; }
     const text = as && !said ? held.text : say.gets ? join(say.gets) : raw ? held.typed : now, words = raw ? noteIn(held.typed) : inside;
     const rows = section === "terms" ? fresh(names, say.gets || ps).flatMap((f) => newRows(model, f.name, text)) : [];
@@ -150,7 +157,7 @@ export function TermEditor({ model, section = "terms", held, term = null, what =
     return done;
   };
   held.leave = async () => submit("left");
-  useDraft(changed && !held.saving ? now || held.called : null, what, () => say.may === "yes" && ready && (submit("left"), true));
+  useDraft(changed && (!held.saving || held.go) ? now || held.called : null, what, () => say.may === "yes" && ready && !unsure && (submit("left"), true));
   useEffect(() => {  // the keyboard or a click went to something else: not to what belongs to the writing, such as how the names show
     const away = ({ target }) => { if (target.isConnected && own.current && !own.current.contains(target) && !(target.closest && target.closest("[data-writes]"))) held.leave(); };
     for (const what of ["click", "focusin"]) document.addEventListener(what, away);

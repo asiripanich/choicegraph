@@ -16,16 +16,18 @@ export const COEF = { word: "coefficient", icon: "beta", tint: "coef" };
 
 export function useNames(model, section) {
   const { id, file } = useContext(Spec), key = `${id}|${file || ""}`, held = lists.get(key);
-  const [, drawn] = useState(0);
+  const [, drawn] = useState(0), [failed, setFailed] = useState(false);
   useEffect(() => {
     let here = true;
     if (!held || held.model !== model) {
       api(`names?id=${encodeURIComponent(id)}${file ? `&file=${encodeURIComponent(file)}` : ""}`)
-        .then((got) => { lists.set(key, { model, got }); if (here) drawn((n) => n + 1); }, () => {});  // the names that the model reads are known without it
+        .then((got) => { lists.set(key, { model, got }); if (here) drawn((n) => n + 1); }, () => { if (here) setFailed(true); });  // the names that the model reads are known without it
     }
     return () => { here = false; };
   }, [key, model]);
-  return useMemo(() => new Names(model, held ? held.got : null, section), [model, held, section]);
+  const names = useMemo(() => new Names(model, held ? held.got : null, section), [model, held, section]);
+  names.there = names.whole || failed;  // nothing more is to come
+  return names;
 }
 
 export const bare = (coef) => coef.replace(/^coef(ficient)?_/, "").replace(/_/g, " ").trim() || coef;  // a coefficient in words: coef_drivers_2 is drivers 2

@@ -22,8 +22,15 @@ export function settle(names, ps, around = []) {
     if (t.k === "coef" && !t.key.length && !t.t.endsWith("]")) return keyed(names, names.coef(t.name), undefined, [...around, ...ps.filter((x) => x !== t)]);
     if (t.k !== "name" || ps[i + 1]?.t === "(" || names.counted(ps, i)) return t;
     const full = names.canonical(t.t);
-    return full && full !== t.t ? { ...t, t: full } : t;
+    return full && full !== t.t ? { ...t, t: full } : full || names.there ? t : { ...t, soon: true };
   });
+}
+// the names that were typed before the list of them was there (soon), once it is
+export function known(names, ed) {
+  const all = [...ed.left, ...ed.right], n = ed.left.length;
+  if (!names.there || !all.some((t) => t.soon)) return ed;
+  const now = settle(names, all).map((t, i) => all[i].soon ? { ...t, soon: false } : all[i]);
+  return { ...ed, left: now.slice(0, n), right: now.slice(n) };
 }
 export function keyed(names, name, key = names.coefs.get(name)?.key, around = []) {
   key ||= names.keyFor(around);

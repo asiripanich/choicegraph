@@ -746,6 +746,20 @@ def test_a_slip_in_a_name_is_told_and_mended_and_a_click_elsewhere_saves(app, pa
     assert page.locator(".wr").count() == 0
 
 
+def test_a_name_typed_before_the_list_of_names_is_there_waits_for_it(app, page, city):
+    spec, asked = city / "packages/travel/models/tour_mode.yaml", []
+    page.route("**/names?*", lambda route: asked.append(route))
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="Add a term").click()
+    page.keyboard.type("0.02 * age * (cars == 1)")
+    page.keyboard.press("Enter")
+    sees(page, "Saving", ".wfoot")
+    assert "0.02" not in spec.read_text(encoding="utf-8")
+    asked[0].continue_()
+    sees(page, "1 thing changed", ".savebar")
+    assert "  - 0.02 * person.age * (hh.cars == 1)\n" in spec.read_text(encoding="utf-8")
+
+
 def test_the_names_of_a_formula_show_in_words_as_names_or_as_the_text_of_the_file(app, page):
     go(page, app, "travel.tour_mode")
     term = page.locator('.row[data-term="3"] .ft')
