@@ -356,10 +356,10 @@ VIDEOS = (
     Video(
         "many-numbers",
         "Change many numbers at once",
-        "1:00",
+        "1:05",
         "ui-model",
         "Drag over them and multiply, fill, or paste them back from a spreadsheet, and take it back whole.",
-        commit="0000000000000000000000000000000000000000",
+        commit="7890169e0d1aee148332ac84b61bbfafbbb87ca1",
         section="#change-many-numbers-at-once",
         group="videos-app",
     ),
