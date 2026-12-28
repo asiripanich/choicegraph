@@ -78,8 +78,8 @@ def page(browser):
 
 
 def served(project: Path):
-    """The app of a project while a fixture is in use, as `choicegraph ui` serves it."""
-    server = App(Workspace(project), 0, token="t0ken")
+    """The app of a project while a fixture is in use, as `choicegraph ui` serves it. In a folder without one: its first page."""
+    server = App(Workspace(project) if (project / "project.yaml").exists() else project, 0, token="t0ken")
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield server
     server.shutdown()
@@ -1528,13 +1528,17 @@ def test_a_whole_model_says_who_took_an_option_and_what_a_part_that_counts_for_m
     sees(page, f"{tours.filter(pl.col('cars') == 0).height} tours kept")
 
 
-def test_the_first_page_imports_a_project_and_opens_another(tmp_path, page, monkeypatch):
+@pytest.fixture
+def first_page(tmp_path, monkeypatch):
+    """The app in a folder that holds a project and ActivitySim's configs, and is no project itself."""
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     copy_city(tmp_path / "city")
     make_configs(tmp_path / "asim" / "configs")
-    server = App(tmp_path, 0, token="t0ken")
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    page.goto(server.url)
+    yield from served(tmp_path)
+
+
+def test_the_first_page_imports_a_project_and_opens_another(tmp_path, first_page, page):
+    page.goto(first_page.url)
     page.get_by_text("Projects that you open are listed here").wait_for()
     asim = page.get_by_role("form", name="From ActivitySim")
     asim.get_by_role("button", name="Browse: Configs folder").click()
@@ -1576,8 +1580,6 @@ def test_the_first_page_imports_a_project_and_opens_another(tmp_path, page, monk
     mine.get_by_role("button", name="Make it").click()
     page.get_by_text("extends ../city").wait_for()
     assert "extends: ../city" in (tmp_path / "tram_city/project.yaml").read_text()
-    server.shutdown()
-    server.server_close()
 
 
 def test_what_people_could_choose_beside_what_they_chose(app, page, city):
@@ -3956,12 +3958,17 @@ def test_a_change_that_is_too_small_to_name_is_not_said_to_be_none(app, page):
         said.get_by_text(says).wait_for()
 
 
-def test_the_project_against_an_activitysim_run_names_the_model_and_the_term(tmp_path, page):
+@pytest.fixture
+def imported(tmp_path):
+    """A project with one coefficient that ActivitySim did not have, beside the output of ActivitySim's run."""
     compared_project.write_run(tmp_path / "asim")
-    project = compared_project.make(tmp_path / "p", compared_project.COEFFICIENTS.replace("0.3,0.5", "0.3,0.7"))
-    app = App(Workspace(project), 0, token="t0ken")
-    threading.Thread(target=app.serve_forever, daemon=True).start()
-    go(page, app, "against")
+    yield from served(
+        compared_project.make(tmp_path / "p", compared_project.COEFFICIENTS.replace("0.3,0.5", "0.3,0.7"))
+    )
+
+
+def test_the_project_against_an_activitysim_run_names_the_model_and_the_term(imported, page):
+    go(page, imported, "against")
     page.get_by_role("button", name="Browse: Output folder").click()
     page.get_by_role("button", name="asim ActivitySim run").click()
     page.get_by_role("button", name="Use this folder").and_(page.locator(":enabled")).click()
@@ -3974,5 +3981,3 @@ def test_the_project_against_an_activitysim_run_names_the_model_and_the_term(tmp
     page.get_by_role("row", name="b_size[alt] * chooser.size").first.get_by_text("0.7 × ").wait_for()
     page.get_by_role("button", name="Open the model").click()
     page.get_by_text("Click any number").wait_for()
-    app.shutdown()
-    app.server_close()
