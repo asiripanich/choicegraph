@@ -522,3 +522,20 @@ def test_a_value_that_the_csv_beside_it_gives_too_is_refused(tmp_path, parent):
     (child / "more.csv").write_text("name,index,value\nb_cost,,-0.7\n")
     (problem,) = describe(child).problems
     assert f"{child / 'project.yaml'}:5: " in problem and "given twice, by tour_mode: b_cost (more.csv)" in problem
+
+
+@pytest.mark.parametrize(
+    ("model", "says"),
+    [("tour_mod", "; did you mean 'tour_mode'?"), ("tour_destination", "; they change tour_mode")],
+)
+def test_a_null_that_drops_nothing_is_refused(tmp_path, parent, model, says):
+    """The parent's changes would stay without a word."""
+    mid = child_of(parent, tmp_path / "mid", {"tour_mode": {"b_cost": -0.7}})
+    low = child_of(mid, tmp_path / "low", {model: None})
+    with pytest.raises(SpecError) as told:
+        ProjectDecl.load(low)
+    assert str(told.value).startswith(f"{low / 'project.yaml'}:3: coefficients.{model}: is empty (null)")
+    assert f"none of them changes {model}{says}" in str(told.value)
+    alone = child_of(parent, tmp_path / "alone", {"tour_mode": None})
+    with pytest.raises(SpecError, match="none of them changes tour_mode$"):
+        ProjectDecl.load(alone)

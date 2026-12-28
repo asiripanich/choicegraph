@@ -11,7 +11,7 @@ Plain rows (pandas eval syntax) and most @ rows convert directly:
   &, |, ~                           -> and, or, not
   np.where/minimum/maximum/log/exp/log1p/clip, .clip(), .isin(), .between()
   x.fillna(v)                       -> where(isnull(x), v, x)
-  x.astype(int)                     -> x without its fraction; a column on its own is taken to be whole
+  x.astype(int)                     -> x without its fraction; a column is taken to be whole unless its data file has fractions
   x.map({a: 1, b: 2})               -> where(x == a, 1, where(x == b, 2, a blank))
   code.str[0], code.str[0:2]        -> left(code, 1), left(code, 2)
   other_than(df.household_id, cond) -> household.n_<cond> - cond > 0
@@ -950,7 +950,7 @@ VALUES = {
 
 def _is_whole(x: ast.expr) -> bool:
     """Is a translated expression a whole number by its form. A column on its own is taken to be one: a table's
-    codes, counts, hours and flags are."""
+    codes, counts, hours and flags are. (One with fractions in the data file has a kind that says so.)"""
     if (known := getattr(x, "kind", None)) is not None:
         return known != FRACTION
     if isinstance(x, (ast.Compare, ast.BoolOp)) or ast.unparse(x).startswith("isnull("):

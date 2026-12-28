@@ -29,7 +29,7 @@ from .dashboard.board import SEEDS, STUDY, Beside, Board, Run, View, written
 from .dashboard.rows import Column, Shown
 from .saved import runs
 from .saved.beside import OtherPeople, retyped, side_by_side, types_in_all
-from .saved.results import Results, value_shown
+from .saved.results import Results, value_shown, within
 from .settings import extends, segments
 from .settings.segments import Segment
 
@@ -116,11 +116,12 @@ def _tables(view: View, name: str, b: Beside, segment: Segment | None, out_of_re
             pairs = [(None if a is None else a.frame, None if b is None else b.frame) for a, b in tables]
         types = types_in_all(df for pair in pairs for df in pair if df is not None)  # of every seed, for their mean
         for c, (was, now) in zip(each.values(), pairs, strict=True):
-            c.kinds[s.name] = s.summary.kind
+            c.kinds[s.name], c.within[s.name] = s.summary.kind, within(s.summary)
             c.values[s.name] = None if s.summary.kind == "python" else (s.summary.stat or "share")
             if was is not None and now is not None:
                 was, now = retyped(was, types), retyped(now, types)
-                table = side_by_side(was, now, shown.keys, zero=s.summary.kind != "python")
+                zero = s.summary.kind != "python"
+                table = side_by_side(was, now, shown.keys, zero=zero, within=c.within[s.name])
                 (c.summaries if s.step is None else c.models)[s.name] = table
             elif s.step is None and (shown.base or column):
                 c.only_one.append(s.name)
@@ -185,7 +186,7 @@ def _of_side(shown: Shown, scenario: str, column: Column) -> pl.DataFrame:
     was, now = column.pairs[0]
     assert was is not None and now is not None
     s = shown.panel.summary
-    table = side_by_side(was.frame, now.frame, shown.keys, zero=s.kind != "python")
+    table = side_by_side(was.frame, now.frame, shown.keys, zero=s.kind != "python", within=within(s))
     numbers = [c for c in now.frame.columns if c not in shown.keys and now.frame[c].dtype.is_numeric()]
     if column.ranges is not None and numbers:
         value = value_shown(numbers, s.stat)

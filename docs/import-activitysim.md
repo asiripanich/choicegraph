@@ -140,7 +140,7 @@ The import also reads the two [telework models](extensions/activitysim/telework.
 | `shadow_pricing.yaml`, with `use_shadow_pricing: True` in `settings.yaml` | a `shadow_pricing:` block in the spec of each location model ([below](#shadow-prices)) |
 | `parking_location_choice.yaml` and its spec | a choice among the parking zones, with the coefficients of each segment ([below](#where-a-trip-parks)) |
 | `CONSTANTS:` in a model's YAML | `constants.yaml`, read as `c.name` ([below](#constants)) |
-| `output_tables:` in `settings.yaml` | `models/write_tables.yaml`: the [final tables](extensions/activitysim/final-tables.md) |
+| `output_tables:` in `settings.yaml` | `models/write_tables.yaml`: the [final tables](extensions/activitysim/final-tables.md). The report names what ActivitySim adds. A logsum is one line: `destination_logsum: logsum(trip_destination)` |
 | `write_trip_matrices.yaml` and its preprocessor | `models/trip_matrices.yaml`: the same OMX files with the same matrix names |
 | (none) | `models/summaries.yaml`: the MTC starter's summaries whose columns the project has, for `choicegraph compare` |
 | `summarize.csv` | not converted: write the summaries you need in `models/summaries.yaml` |
@@ -243,7 +243,7 @@ These convert, but may not do what they seem to. The report's notes name them, b
 | a destination choice with no `LOGSUM_SETTINGS`, or a blank one | a row that reads a logsum reads 0, as in ActivitySim |
 | a `#` outside quotes | ends its row, as in ActivitySim. The notes name the lines where that leaves out cells. A row with a note in quotes that starts with `#` counts |
 | an empty Expression | the row is left out, as in ActivitySim. The notes name it if it has a coefficient |
-| a column of your data that could be numbers or flags | a flag beside `&`, <code>&#124;</code> and `~`; a number beside `+`, and everywhere if some row compares it with a number other than 0 or 1. `.astype(int)` leaves it as it is. Look at a row that adds up two columns of true and false: in pandas that is `or` |
+| a column of your data that could hold fractions, whole numbers or flags | the import looks in the data folder next to the configs and does as pandas does. Without the file, it takes the column for a flag beside `&`, <code>&#124;</code> and `~` and for a number beside `+`, and everywhere if some row compares it with a number other than 0 or 1 |
 
 ActivitySim also keeps some numbers [in fewer bits](import-check.md#numbers-in-fewer-bits), such as the hours of a tour in
 `(df.duration ** 2) / 100`, so the two can choose differently there.

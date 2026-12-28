@@ -59,7 +59,7 @@ from ..._near import near
 from ...errors import DataError, SpecError
 from ..packages.decl import HOUSEHOLDS, PERSONS
 from ..packages.own_code import load_file
-from ..packages.step_changes import merge
+from ..packages.step_changes import merge, null_paths
 from .catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
 from .links import household_links, of_households, partitioned_entities
 
@@ -94,8 +94,19 @@ class InputDecl:
 
 def changed(below: object, change: dict) -> dict:
     """`inputs:` with those of a project that extends it, or of a scenario, over them: merged key by key, as steps: is
-    (core.packages.step_changes.merge). A text is the table's file."""
+    (core.packages.step_changes.merge). A text is the table's file. A null for what is not there is refused, as in
+    steps:, since it is misspelt or does nothing."""
     entries = {table: {"file": entry} if isinstance(entry, str) else entry for table, entry in change.items()}
+    for path in null_paths(entries):
+        held = below
+        for key in path[:-1]:
+            held = held.get(key) if isinstance(held, dict) else None
+        have = [str(k) for k in held] if isinstance(held, dict) else []
+        if str(path[-1]) not in have:
+            raise SpecError(
+                f"inputs.{'.'.join(map(str, path))}: null takes out what the project has, and it has no "
+                f"{path[-1]} there{near(str(path[-1]), have)}"
+            )
     return dict(merge(below, entries))  # type: ignore[call-overload]  # a mapping over anything is a mapping
 
 

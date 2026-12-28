@@ -7,6 +7,7 @@ over many runs (core.saved.study_ranges). Neither loads a model.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import cached_property, lru_cache
 from pathlib import Path
@@ -21,7 +22,7 @@ from ..world.layout import Layout
 from . import runs
 
 MANY = 24  # a table with more rows is by zone or the like: its rows are in a CSV, not in what is printed
-ZERO_WHEN_MISSING = {"count", "sum", "share"}  # what a group that a run has no rows of holds in it
+ZERO_WHEN_MISSING = {"count", "sum", "share"}  # these are 0 in a row that a run lacks (zero_where_missing)
 VALUES = {*ZERO_WHEN_MISSING, "mean", "min", "max"}  # columns that never name a row
 SECONDS, MEMORY, SKIPPED = "seconds", "peak memory (GB)", "households skipped"  # what a run cost, and left out
 
@@ -201,6 +202,33 @@ def key_columns(summary: Summary | None, *tables: pl.DataFrame) -> list[str]:
         return []
     several = first.width > 1 and any(df.height > 1 for df in tables)  # the only row of a table needs no name
     return whole[:1] if several and whole[:1] == first.columns[:1] and tell(whole[:1]) else []
+
+
+def within(summary: Summary | None) -> list[str]:
+    """The columns of a summary whose rows each share out one whole: a share's within:, a histogram's by:. [] when its shares
+    are of all it counts."""
+    return list(summary.by) if summary is not None and summary.kind in ("share_of", "bins") else []
+
+
+def zero_where_missing(
+    numbers: np.ndarray, shares: np.ndarray, whole: np.ndarray, lacks: np.ndarray | None = None
+) -> np.ndarray:
+    """What several runs have in the rows of a table (rows x runs, NaN where a run lacks the row), with 0 for what they
+    lack. A share of nobody is no number: a run that has no share at all in a group keeps NaN there. shares: which of the
+    rows are shares; whole: the group that each row is a share of, numbered from 0. lacks: which rows each run lacks, where
+    a NaN can be a number of its own. The rows are counts, sums or shares."""
+    lacks = np.isnan(numbers) if lacks is None else lacks.copy()
+    of = whole[shares]
+    some = np.zeros((of.max(initial=-1) + 1, numbers.shape[1]), bool)
+    np.logical_or.at(some, of, ~np.isnan(numbers[shares]))
+    lacks[shares] &= some[of]
+    return np.where(lacks, 0.0, numbers)
+
+
+def groups_of(rows: Iterable[tuple]) -> np.ndarray:
+    """The rows that are alike, as the number of their group, from 0."""
+    seen: dict[tuple, int] = {}
+    return np.array([seen.setdefault(row, len(seen)) for row in rows], int)
 
 
 def value_shown(values: list[str], stat: str | None = None) -> str:

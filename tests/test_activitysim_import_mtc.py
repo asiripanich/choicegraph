@@ -367,6 +367,12 @@ def test_the_import_is_whole_and_makes_the_outputs_that_the_skill_names(imported
     report = (imported / "import_report.md").read_text()
     assert "(0 not); 0 models not imported" in report and "## What a run writes" in report
     assert describe(imported).problems == []
+    said = [line for line in report.splitlines() if "which ActivitySim writes there" in line]
+    assert said == [  # what its final tables have more than the project's, which nothing said
+        "- write_tables: households has no sample_rate, which ActivitySim writes there",
+        "- write_tables: tours has no origin, tdd, destination_logsum, which ActivitySim writes there",
+        "- write_tables: trips has no destination_logsum, which ActivitySim writes there",
+    ]
     for name in ("write_tables", "trip_matrices", "summaries"):
         assert f"models/{name}.yaml" in skill.read_text()
         assert (imported / f"packages/activitysim/models/{name}.yaml").is_file()

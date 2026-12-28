@@ -272,6 +272,12 @@ class ModelStep(StepDecl):
         among = getattr(model, "alternatives_from", None)
         return model.choosers, among if isinstance(among, str) and among in partitioned else ""
 
+    def functions(self) -> list[tuple[str, str]]:
+        model = self.load()
+        chooser = model.chooser if isinstance(model, EntityChoice) else getattr(model, "choosers", "")
+        prepare = getattr(getattr(model, "prepare", None), "python", None)
+        return [(name, chooser) for name in (prepare, self.options.get("then")) if name]
+
     def _hook_divided(self, project: Project, partitioned: frozenset[str]) -> tuple[str, str]:
         """_divided of its then: hook, which is also handed what the model's choosers chose; ("", "") without one."""
         if "then" not in self.options:
@@ -799,6 +805,9 @@ class PythonStep(StepDecl):
         gives = _for_the_run(project, self, self.target) if split else ""
         return f"{gives} and reads {split}, which each process holds a share of" if gives else ""
 
+    def functions(self) -> list[tuple[str, str]]:
+        return [(self.target, "")]
+
     def function(self, ctx: StepContext) -> Callable:
         return ctx.package.function(self.target)
 
@@ -952,6 +961,9 @@ class ShippedStep(PythonStep):
             return ask(self._its("check"), check, self.options["with"], checks.decl, checks.known)
         except SpecError as exc:
             return [str(exc)]
+
+    def functions(self) -> list[tuple[str, str]]:
+        return []  # the extension's own
 
     def _its(self, hook: str) -> str:
         return f"{hook}() of the step {self.options['use']}"

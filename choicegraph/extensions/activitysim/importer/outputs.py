@@ -39,6 +39,15 @@ ZONE_IDS = (
 )
 # ActivitySim's tables that a choicegraph run keeps in another form
 ELSEWHERE = {"checkpoints": "the run folder's steps.csv lists the steps"}
+# a table -> the yamls of the models whose logsums ActivitySim keeps on it, under the names that they give
+LOGSUMS = {
+    "persons": ("school_location", "workplace_location"),
+    "tours": (
+        *("joint_tour_destination", "non_mandatory_tour_destination", "atwork_subtour_destination"),
+        "tour_mode_choice",
+    ),
+    "trips": ("trip_destination", "trip_mode_choice"),
+}
 
 # ((trips.trip_mode == 'X') & is_am & ~trips.outbound) * tour_participants / OCC_SHARED2
 _MATRIX = re.compile(
@@ -80,7 +89,7 @@ def add_outputs(
         (
             "write_tables",
             bool(settings.get("output_tables")) or "write_tables" in asked,
-            lambda: _tables(package, entities, decl, settings, tables, report),
+            lambda: _tables(package, entities, decl, cfgs, settings, tables, report),
         ),
         ("summarize", True, lambda: _summaries(out, decl, "summarize" in asked)),
     ]
@@ -294,7 +303,13 @@ def _fields(cfgs: Configs, config: dict, periods: dict, report: Report) -> dict[
 
 # ===================================================================== the final tables
 def _tables(
-    package: Path, entities: dict[str, dict], decl: Declarations, settings: dict, tables: Tables, report: Report
+    package: Path,
+    entities: dict[str, dict],
+    decl: Declarations,
+    cfgs: Configs,
+    settings: dict,
+    tables: Tables,
+    report: Report,
 ) -> tuple[str, list[str]]:
     given = settings.get("output_tables") or {}
     names: list[str] = []
@@ -343,6 +358,9 @@ def _tables(
             columns, rest = [c for c in columns if c not in made], [c for c in rest if c not in made]
         entry |= {"file": f"{prefix}{name}", "columns": [*columns, *rest], "only": True}
         body[name] = entry
+        have = {c if isinstance(c, str) else next(iter(c)) for c in entry["columns"]}
+        if left := [c for c in _activitysims(name, cfgs, settings) if not {c, f"{c}_id"} & have]:
+            report.outputs.append(f"write_tables: {name} has no {', '.join(left)}, which ActivitySim writes there")
     if not body:
         raise _Skip("settings.yaml's output_tables names no table of the project")
     form = "csv" if given.get("file_type") == "csv" else "parquet"
@@ -353,6 +371,19 @@ def _tables(
         {**({"with": {"format": form}} if form == "csv" else {}), **body},
     )
     return f"write_tables: {', '.join(e['file'] for e in body.values())}, as {form} files", ["write_tables"]
+
+
+def _activitysims(table: str, cfgs: Configs, settings: dict) -> list[str]:
+    """The columns that ActivitySim's own code adds to a table, beside those of the annotate files and the choices."""
+    models = [str(m) for m in settings.get("models") or []]
+    found = ["sample_rate"] if table == "households" else []
+    if table == "tours":
+        found += ["origin", *(["tdd"] if any("tour_scheduling" in m for m in models) else [])]
+    for name in LOGSUMS.get(table, ()):
+        if any(m.startswith(name) for m in models):
+            yml = cfgs.yaml(name)
+            found += [yml.get(f"{kind}_CHOICE_LOGSUM_COLUMN_NAME") for kind in ("DEST", "MODE")]
+    return list(dict.fromkeys(str(c) for c in found if c))
 
 
 def _zones_chosen(entity: str, decl: Declarations, columns: list) -> list[dict[str, str]]:

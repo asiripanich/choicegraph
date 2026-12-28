@@ -98,7 +98,7 @@ probability that the run logged:
 
 | kind | what the call computes |
 |---|---|
-| `activitysim.stops` | the stops, with each trip put back to the end of its leg first |
+| `activitysim.stops` | the stops, with each trip put back to the end of its leg first. The step must have run: a stop starts where the one before it ended, so a project stopped before the step is refused |
 | `activitysim.allocation` | one model for each number of people: `cg.model("vehicle_allocation_2")` |
 | `activitysim.participation` | every candidate, also those who stayed at home, whose rows the step removes |
 | `activitysim.cdap` | each person's own model, plus a part for what the rest of the household can get beside each of its patterns |

@@ -9,6 +9,18 @@ can change between releases, and no compatibility shims are kept.
   example (25 zones, 5,000 households) in about half a minute, compare, and follow a household. Python runs in the page and nothing is sent anywhere
   ([Run a model in your browser](docs/in-your-browser.md)). On a phone the app and a run share one Python, to take less memory.
 - **The Run and Results screens of the browser app are one column on a phone.** The form that starts a run was squeezed between the run order and the saved runs.
+- **A chooser with no round number stops the run.** With `sequence: {rounds: tour_num}`, a tour whose `tour_num` was empty made no choice, and nothing said so. The
+  message names the column and for how many it is empty. A chooser that the model's `filter:` leaves out may have none.
+- **`cg.model("trip_destination")` on a project stopped before that step is refused**, with what to do, as for the scheduling models. The second stop of a leg started
+  where the leg does, not at the first stop, so its probabilities were not those of any run, and nothing said so.
+- **`choicegraph import activitysim` looks in the data files for the columns that have fractions and those of true and false**, when they are
+  next to the configs. `persons.wage.astype(int)` kept 10.9 where ActivitySim has 10, and two columns of true and false that a row adds up were counted,
+  where pandas makes them `or`. Without the files the report says so.
+- **The report of `choicegraph import activitysim` names the columns of ActivitySim's final tables that the project does not write**, such as
+  `sample_rate` of the households, `tdd` of the tours and `destination_logsum` of the tours and trips. They were left out and nothing said so.
+- **A share within a group that nobody is in has no value**, in Compare, `choicegraph compare`, `compare --segment` and the tables of a study. Where nobody walks
+  in a scenario, the walkers' shares by hour (`within: [mode]`) fell "from 66.7% to 0.0%", and that was named as the biggest change. They are "none" now, `-` in what
+  is printed and empty in the CSV, and are never named as a change. Counts are 0 as before.
 - **`map:` in `project.yaml` reads the zones' shapes from a shapefile, GeoPackage or GeoParquet file too**, beside GeoJSON, in degrees or in the metres or
   feet of a flat map. GDAL is not needed. `layer:` under `map:` names the layer of a GeoPackage that has several. A file that says no coordinate
   system, or is of another kind, gets a clear message ([The shapes of the zones](docs/models/inputs.md#the-shapes-of-the-zones)).
@@ -122,13 +134,28 @@ can change between releases, and no compatibility shims are kept.
   still being saved could end in the file as `-0`. The same happened over a cell that was just emptied, and in a row whose
   numbers had just become equal, which the table then drew as one.
 - **The Brisbane example counts everyone who boards.** `check.py` sets a run's boardings of transit beside the tickets that were sold, and counted the
-  trip of a family of three as one passenger. Now each of them boards: 610,000 on a weekday, 3% more than the tickets say, where the page said 2%. The
-  models and their coefficients are the same.
+  trip of a family of three as one passenger. Now each of them boards, and the run has 3% more than the tickets say, where the page said 2%.
+- **The Brisbane example is fitted and calibrated again, and `build.py --estimate --calibrate` gives the values in the repository again.** They were
+  fitted on transit times from before a correction to them. And in the survey's file of 2020-21, places of which only the suburb was known counted as
+  exact ones, because it spells that answer with a small letter: 6% of the workplaces. The new values are close to the old: 7 of 1,300 estimates
+  moved by more than a standard error. The calibrated run meets 398 of its 424 targets, as before, has 607,000 boardings on a weekday, and
+  8.6% of tours on foot (7.8% before).
 - **The Brisbane example's page on travel times said that they include 3 minutes to get in and out of the car.** The travel times that the models read
   do not: only the chart adds them. The page now says so.
 - **Converting the skims of a small region takes a Mac under a second, not 25** (826 matrices of 25 zones). A matrix of up to 128 zones stays in
   memory until the store is written, where it had up to three files of its own on the way. The store is the same byte for byte, and bigger matrices
   are converted as before. In Python, `SkimStoreWriter.filling`, a `with` block, is in place of `SkimStoreWriter.target`.
+- **`choicegraph lint` says which scenarios it did not check.** Without `--scenario NAME` it checks the project as it is, and "no problems" could be taken to be
+  about the scenarios too. A line now names them. Whether lint passes does not change.
+- **Lint notes a key that is probably misspelt in a table of `constants.yaml`.** In a project that extends another, `fare: {bsu: 0}` adds `bsu` to the
+  parent's table and `bus` keeps its fare. That is allowed, as a new key can be meant, and lint now asks "did you mean 'bus'?".
+- **A `null` that takes nothing out is refused**, in `inputs:` and `coefficients:` as it was in `steps:`. With a misspelt name (`persosn: null`) the setting
+  of the project that yours extends stayed, and nothing said so.
+- **The docs say what a Python step gets when it works out a mean, a total or a rank of all the households in a run in blocks**: that of its own block. Work
+  it out in the `python:` function of the input, which gets the whole table ([Blocks and chunks](docs/models/write-your-own-step.md#5-blocks-and-chunks)).
+- **A note says where a Python step of your own gets a block's mean, total or rank in place of that of all households.** `choicegraph lint`, and a run in
+  more than one block before it starts (also when choicegraph picks the blocks), name the file and line and what to do instead. Nothing said so
+  ([A number from all the rows](docs/models/write-your-own-step.md#a-number-from-all-the-rows)).
 
 ## 0.3.1 (2026-12-27)
 

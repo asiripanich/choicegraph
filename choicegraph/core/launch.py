@@ -221,6 +221,7 @@ def execute(request: RunRequest) -> RunResult:
     _check_segments(request)
     split = _split(request, memory, workers, graph)
     if split is not None:
+        _say_own_numbers(split)
         return _carry_out(request, partial(_in_blocks, split=split))
     _check_steps(request, graph)
     return _carry_out(request, partial(_in_one_piece, graph=graph))
@@ -707,6 +708,13 @@ def _by_workers(
 def _say_plan(request: RunRequest, plan: Plan) -> None:
     for line in plan.lines():  # what each phase runs is a detail
         runlog.say(line, request.verbose or plan.split is None or line in plan.notes)
+
+
+def _say_own_numbers(split: _Split) -> None:
+    """Where the project's own Python would get a block's mean or total, which nothing in the results shows."""
+    said = split.plan.own_note(shared=split.plan.shared_processes(split.at_once, split.blocks) > 1)
+    if said and split.blocks > 1:
+        runlog.say(note(said))
 
 
 def _say_pick(request: RunRequest, picked: budget.Pick) -> None:

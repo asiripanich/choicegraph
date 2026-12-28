@@ -1,5 +1,5 @@
 """Take the pictures of the browser app that docs/ui.md, docs/ui-run.md and docs/ui-results.md show (docs/ui*.png but those of the Compare tab, of Results
-and of calibrations).
+and of calibrations: docs/capture_compare.py takes three of them).
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]
 
