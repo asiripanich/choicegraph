@@ -14,17 +14,17 @@ $ uv run python examples/activitysim/build.py mtc-extended WORK
 $ uv run choicegraph run WORK/mtc-extended --sample 2000
 ```
 
-```{literalinclude} ../activitysim_models_output/mtc-extended/run.txt
+```{literalinclude} ../activitysim_models_output/mtc-extended.txt
 :language: text
 :class: cg-tall
 ```
 
-On a cloud machine with 4 cores and 16 GB, the first run took 80 seconds, most of it compiling kernels, and the next 11
-seconds. It needed 0.4 GB.
+On a cloud machine with 4 cores and 16 GB, the first run took 80 seconds, most of it compiling kernels, and later ones about 10
+seconds or less. They needed 0.4 GB.
 
 ## What is special here
 
-It has 44 steps, 13 more than [plain MTC](mtc.md):
+It has 44 steps, 13 more than [plain MTC](../activitysim-models.md):
 
 | Added | What it does |
 | --- | --- |
@@ -74,29 +74,29 @@ No model of this example reads these columns: they are there for your own analys
 
 ## Try a change: more public chargers
 
-`vehicle_type_choice` reads the chargers per person, `c.CHARGERS_PER_CAP`, so this is a question only this example can answer.
-Double it in `WORK/mtc-extended/scenarios/more_chargers.yaml`:
+`vehicle_type_choice` reads the chargers per person, `c.CHARGERS_PER_CAP`, so this is a question only a model with a type for
+each car can answer. `build.py` has put two things in the project. One is `scenarios/more_chargers.yaml`, which doubles the
+chargers:
 
-```yaml
-description: twice as many public chargers per person
-constants:
-  CHARGERS_PER_CAP: 0.00144241
+```{literalinclude} ../../examples/activitysim/mtc-extended/scenarios/more_chargers.yaml
+:language: yaml
 ```
 
-To count the cars by fuel, add one [summary](../models/summaries.md) under `summaries:` in
-`WORK/mtc-extended/packages/activitysim/models/summaries.yaml`:
+The other is one more [summary](../models/summaries.md), which counts the cars by fuel:
 
 ```yaml
+# packages/activitysim/models/summaries.yaml, the line added
   vehicles_by_fuel: {from: vehicles, stat: count, by: fuel_type}
 ```
 
+After the run above, run the scenario and compare the two:
+
 ```console
-$ uv run choicegraph run WORK/mtc-extended --sample 2000
 $ uv run choicegraph run WORK/mtc-extended --sample 2000 --scenario more_chargers
 $ uv run choicegraph compare more_chargers WORK/mtc-extended
 ```
 
-```{literalinclude} ../activitysim_models_output/mtc-extended/compare.txt
+```{literalinclude} ../activitysim_models_output/mtc-extended/more_chargers.txt
 :language: text
 :class: cg-tall
 ```
