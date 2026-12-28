@@ -35,7 +35,6 @@ anywhere else. A few folders are shown collapsed:
 | `steps.csv` | [the time and memory of each step](#the-time-and-memory-of-each-step) | you |
 | `run.log` | what the run printed, every step of every block, and the traceback if it failed | you |
 | `progress.jsonl` | a line as each step starts and ends, [while the run goes](#follow-a-run-from-a-program) | programs |
-| `graph.html` | [the drawing](cli.md#the-interactive-page) of the project it ran | you |
 
 `compare` adds a folder `compare/`, and `calibrate` a folder `calibration/`.
 

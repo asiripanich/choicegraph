@@ -34,17 +34,18 @@ if TYPE_CHECKING:
     from .workspace import Workspace, _Loaded
 
 PROJECT, STEPS, PRICES = "project.yaml", "steps", "shadow_pricing"
+OPTION = "group_option"  # of a joint choice: what all choose at once
 EXPECTED = "expected"  # the core's way to find shadow prices, and what holds there without a key
 FOUND = {EXPECTED: {"name": "Expected demand", "says": "", "standard": {"max_iterations": 200, "damping": 1, "tolerance": 0.005}}}  # fmt: skip
 FEW = 7  # a mapping of this many plain values or fewer is a row for each, a longer one a table
 # keys of a spec that have a place of their own in the app: the other tabs of the step, and the groups below
 ELSEWHERE = frozenset(
-    "utilities utility interactions alternatives member_alternatives sets nests availability available attributes keys "
-    "filter chooser od probabilities group_option not_imported sample shadow_pricing sequence prepare".split()
+    "utilities utility interactions alternatives sets nests availability available attributes keys "
+    "filter od probabilities group_option sample shadow_pricing sequence prepare".split()
 )
 RARE = frozenset(  # what one hardly ever changes: behind "Show the others" until it is set
     "model unit alternatives_from files skim_sets coefficients labels logsum_inputs logsum_via logsums description "
-    "group member member_model overflow_model".split()
+    "group member member_alternatives member_model overflow_model".split()
 )
 NAMED = {  # what a key of a spec takes and does, where schema.py says it for editors and not for the page
     "model": ("Name", "What the choice log and the results call it."),
@@ -52,6 +53,11 @@ NAMED = {  # what a key of a spec takes and does, where schema.py says it for ed
     "files": ("Tables from files", "Files beside the model that its formulas read, {name: file}."),
     "skim_sets": ("Skims by alternative", "The skim that od[alt] and do[alt] read, {alternative: SKIM}."),
     "coefficients": ("File of the numbers", "The CSV with the model's coefficients."),
+    "chooser": ("Who chooses", "The table whose rows each choose, with a condition where only some of them do."),
+    "not_imported": (
+        "Not imported",
+        "What the ActivitySim import could not convert. Take a name out once you have written it.",
+    ),
     "labels": ("Names of the terms", "What explain calls them, {label: [the names it takes]}."),
 }
 KIND_WORDS = {"mnl": "Plain", "nested_logit": "With nests"}
@@ -131,7 +137,12 @@ def _groups(s: _Step) -> list[_Group]:
         raw = _held(Path(s.step.target))
         sample, prices = _sample(s), _shadow(s)
         out += [*([sample] if "sample" in raw else []), *([prices] if PRICES in raw else []), _rounds(s), *_with(s)]
-        out += [*([] if "sample" in raw else [sample]), *([] if PRICES in raw else [prices]), _model(s)]
+        out += [*([] if "sample" in raw else [sample]), *([] if PRICES in raw else [prices])]
+        model, together = _model(s), _option_of_all(s)
+        if together.title == model.title:
+            model.rows += together.rows
+            together = _Group("", "", [])
+        out += [together, model]
     else:
         out += _with(s)
     return [g for g in (*out, _step(s)) if g.rows]
@@ -416,7 +427,7 @@ def _model(s: _Step) -> _Group:
                 for k in value
             ]  # fmt: skip
             continue
-        if key == "alternatives_from" and value is GONE:
+        if key in ("alternatives_from", "not_imported") and value is GONE:
             continue
         name, says = NAMED.get(key, (None, None))
         standard: dict[str, Any] = {"standard": {"type": "mnl", "allow_zero_probs": False}.get(key, GONE)}
@@ -434,6 +445,8 @@ def _model(s: _Step) -> _Group:
             row.json |= _reasons(value)
         elif key == "unit" or key == "alternatives_from" and isinstance(value, str):
             row.json["control"] = {"kind": "list", "free": True, "choices": sorted(s.loaded.declarations.entities)}
+        elif key == "member_alternatives" or key == "not_imported":
+            _as_names(row, value)
         elif key == "coefficients":
             row.json["control"] = {"kind": "text", "empty": f"{Path(s.step.target).stem}.csv"}
         rows.append(row)
@@ -444,7 +457,36 @@ def _model(s: _Step) -> _Group:
             if key == "adds":
                 _as_names(row, value_at(spec.raw, ("prepare", key)))
             rows.append(row)
+    if value_at(spec.raw, ("probabilities", "match")) is not GONE:
+        path = ("probabilities", "between")
+        rows.append(
+            _of_spec(
+                s, spec, path, name="Rows that hold for a range", rare=value_at(spec.raw, path) is GONE,
+                says="A row of the table of shares holds from one of these columns to the other.",
+                control={"kind": "yaml", "empty": "{start: [start_from, start_to]}"},
+            )
+        )  # fmt: skip
     return _Group("The model", "", rows)
+
+
+def _option_of_all(s: _Step) -> _Group:
+    """What a household chooses at once beside what each of its members does: a tour together."""
+    spec = _spec(s)
+    takes = (spec.takes.get(OPTION) or {}).get("properties")
+    if not takes:
+        return _Group("", "", [])
+    given = value_at(spec.raw, (OPTION,)) is not GONE
+    controls = {
+        "member_model": {"kind": "list", "free": True, "choices": _models(s)},
+        "terms": {"kind": "yaml", "empty": "[{when: \"n('M') == 0\", coef: name}]"},
+    }
+    if not given:  # its name alone is no option, so it is given whole
+        whole = {"kind": "yaml", "empty": "{label: J, requires: n('M') >= 2, member_model: joint_tour.yaml}"}
+        return _Group("The model", "", [_of_spec(s, spec, (OPTION,), rare=True, control=whole)])
+    rows = [
+        _of_spec(s, spec, (OPTION, key), **({"control": controls[key]} if key in controls else {})) for key in takes
+    ]
+    return _Group("A choice of all together", "Beside what each one does.", rows)
 
 
 def _reasons(value: Any) -> dict:
@@ -663,7 +705,8 @@ def _step(s: _Step) -> _Group:
     keys = [("as", True), ("link", True), ("then", True), ("kind", True)] if plain_model else []
     if not s.matrices:
         if not step.has_spec and not use:
-            keys = [("reads", False), ("writes", False), ("skims", False)]
+            keys = [("python", False)] if _its(s, "python") is not GONE else []
+            keys += [("reads", False), ("writes", False), ("skims", False)]
         elif plain_model and "then" in step.options:
             keys += [("reads", True), ("writes", True)]
         # a step that takes them from another; the project's own file of a model is not one that it takes
@@ -847,8 +890,8 @@ def _set_spec(s: _Step, row: _Row, value: Any) -> None:
     path: tuple[str, ...] = row.at[1:]
     if path == ("sample", "size") and value is GONE:  # nobody samples: nothing of it is left
         path = ("sample",)
-    if path == (PRICES, "supply") and value is GONE:
-        path = (PRICES,)
+    if path in ((PRICES, "supply"), (OPTION, "label")) and value is GONE:
+        path = path[:1]
     spec, (top, *inner) = _spec(s), path
     came = (spec.base or {}).get(top)
     if inner and value is not GONE and top not in spec.raw and isinstance(came, dict):
