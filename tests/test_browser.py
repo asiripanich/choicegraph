@@ -2830,6 +2830,7 @@ def test_a_calibration_starts_from_the_app_carries_on_and_shows_each_pass(to_cal
     page.get_by_role("button", name="Accept these numbers").wait_for()
     page.get_by_role("button", name="Calibrate again").click()
     sees(page, "Last time: 7 of 7 target rows met")
+    what.wait_for()  # the button has nothing to start before that
     # A click made while the server is asked what the form would do now waits for the answer
     with held_back(page, r"/api/run\b"):
         page.get_by_label("Households").fill("300")
