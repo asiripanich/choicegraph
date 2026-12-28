@@ -79,7 +79,7 @@ VIDEOS = (
         "1:37",
         "how-sure",
         "How far chance could move a result, what a survey leaves open, and a forecast for Brisbane with its range.",
-        commit="1c4f270f1ab5bda440c06f27fa6250e03585c6d2",
+        commit="b6b6089f39e5430abcf93da609dcac597a319f2a",
     ),
     Video(
         "studies",
