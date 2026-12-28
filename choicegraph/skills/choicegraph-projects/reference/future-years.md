@@ -103,11 +103,18 @@ This is 50,000 households of the Bay Area beside a made-up 2050 with 30% more ho
 
 ## In the browser app
 
-The Scenarios tab says what each scenario starts from. A value that it takes from there is grey, with the name of the scenario that sets it:
+Put the files of the year in a folder of their own, under the names that today's files have: `inputs/2050/households.csv` beside `inputs/households.csv`.
+**New scenario**, on the Scenarios tab, offers the folder, and says which file it takes for each table:
 
-![The Scenarios sheet with 2050 and two scenarios that start from it: their cells show the files and the cost per mile of 2050 in grey, with from 2050 under each, and their own change in black](https://cg.amarin.dev/stable/_images/ui-future-years.png)
+![The form of a new scenario, called 2050: it starts from the project, its data is the folder inputs/2050/, and under that stand the files that it found for zones, households, persons and the skims](https://cg.amarin.dev/stable/_images/ui-future-folder.png)
 
-**New scenario from it**, in the **⋯** menu of 2050, makes a policy of that year. [More about the sheet](https://cg.amarin.dev/stable/ui-scenarios.html).
+**New scenario from it**, in the **⋯** menu of 2050, makes a policy of that year. The tree over the columns shows what starts from what. Each value is a band, from the
+scenario that sets it over all that take it:
+
+![The Scenarios sheet: 2050 hangs on the project, and 2050_dearer_driving and 2050_fast_transit on 2050. The files of 2050 are violet bands over all three, and the cost per mile is 22 in 2050, 30 in 2050_dearer_driving, and 22 from 2050 in 2050_fast_transit](https://cg.amarin.dev/stable/_images/ui-future-years.png)
+
+Change the cost per mile of 2050, and 2050_fast_transit follows, while 2050_dearer_driving keeps its own 30. The bar at the bottom says so, and how many saved runs are
+out of date. [More about the sheet](https://cg.amarin.dev/stable/ui-scenarios.html).
 
 ## Read next
 

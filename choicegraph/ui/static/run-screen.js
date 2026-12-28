@@ -46,9 +46,9 @@ function useAnswer(address, wait, again, said) {
 // with these (calibration null: none); form, setForm: what is typed, kept while other screens show (asked: the form opens at once);
 // setUp(name): the page that sets a calibration up, a new one with no name; estimates, estimate(name): the same of an estimation
 // (run-form.js); toStudy: to the studies, on the Scenarios screen;
-// seeResults(run): on the Results screen; compare({base, places}): several of them there; open(step): to edit it; reads: grows when
+// seeResults(run): on the Results screen; compare({base, places}): several of them there; search(name): a search for a value; open(step): to edit it; reads: grows when
 // the project was read again
-export function RunScreen({ project, order, reads, picked, of, see, calibrates, calibration, form: typed, setForm, setUp, estimates, estimate, seeResults, toStudy, compare, open }) {
+export function RunScreen({ project, order, reads, picked, of, see, calibrates, calibration, form: typed, setForm, setUp, estimates, estimate, seeResults, toStudy, compare, search, open }) {
   const form = { ...FORM, ...typed };
   const [error, setError] = useState(null);
   const [asks, setAsks] = useState(typed.asked || null);  // whether the form is asked for, here or where the reader came from; null: nobody said
@@ -165,7 +165,7 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
   };
   const ask = (on) => { setAsks(on); if (on && picked) pick(""); };
   const batch = pageOf(run && run.batch);
-  const tell = { it, name, row, busy, broke, last, pick, see: batch ? () => compare(batch) : seeResults, open: (id) => open(id), here, ask, mine, listed, others: saved, beside: (base) => compare({ base, places: [name] }), again: (n) => { setForm({ ...form, from: n, name: "" }); ask(true); }, carryOn: (study) => { setForm({ ...form, things: [`study/${study}`], from: "" }); ask(true); } };
+  const tell = { it, name, row, busy, broke, last, pick, see: batch ? () => compare(batch) : run && run.batch && run.batch.kind === "find" ? () => search(run.name.split("/")[0]) : seeResults, open: (id) => open(id), here, ask, mine, listed, others: saved, beside: (base) => compare({ base, places: [name] }), again: (n) => { setForm({ ...form, from: n, name: "" }); ask(true); }, carryOn: (study) => { setForm({ ...form, things: [`study/${study}`], from: "" }); ask(true); } };
   const beside = listed && !going ? toCompare(asked, data.runs) : null;
   const cut = run && run.calibration && !run.running ? cuts(list || []).find((c) => c.run === run.name) : null;  // it can be carried on
   return html`<main class="page graphpage">

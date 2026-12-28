@@ -92,6 +92,11 @@ About 3 trips in 100 now go by bus, mostly instead of driving alone, cycling or 
 18 of the 19 models compared choose the same, and `stop_frequency` differs by a fault of ActivitySim's. The six
 destination models were not compared ([details](../import-check.md#what-is-left-in-activitysims-examples)).
 
+## With 100,000 households
+
+```{include} ../_generated/showcase/asim-model-psrc-larger.md
+```
+
 ## What it is not
 
 - A sample of 27 large zones, 14,871 households and 9,686 jobs. Its numbers say nothing about Seattle.

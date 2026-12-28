@@ -304,6 +304,14 @@ utilities:
   - p.calib_no_auto[tour_by, purpose, alt] * (chooser.auto_ownership == 0)
   - p.calib_few_autos[tour_by, purpose, alt] * (chooser.auto_ownership > 0 and chooser.auto_ownership < chooser.num_adults)
   - p.calib_shuttle * by_shuttle
+# what a dollar and a minute are worth to the person who travels (choicegraph compare --benefits); costs are in cents
+benefits:
+  money: -100 * p.coef_income[purpose] / cost_sensitivity
+  minutes: -p.coef_ivt[purpose] * tf
+  check:
+    money: {SOV_NT_M_TOLLCOST: 0.01, WALK_LOC_FARE: 1}
+    minutes: {WALK_LOC_TOTALIVTT: 1}
+  income: households.income
 availability:
   DRIVEALONE: >-
     (chooser.age >= 16 or chooser.no_car and chooser.age >= 13) and chooser.num_participants == 1

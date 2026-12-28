@@ -1,0 +1,44 @@
+name: release task
+
+# Tells the maintainer's scheduled task in Claude Code that a version is out, by its API trigger:
+# https://code.claude.com/docs/en/routines#add-an-api-trigger
+# The task's address and token are the secrets ASK_ROUTINE_URL and ASK_ROUTINE_TOKEN of this repository. Without them the
+# job says so and passes. It sends the release's tag and nothing else, and keeps the answer, a link to a private
+# session, out of the log. publish.yml, which uploads to PyPI, doesn't wait for it.
+# Actions > release task > Run workflow tries the two secrets: it sends the word TRIAL in place of a tag.
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  tell:
+    name: tell the task
+    # Not in a fork, and not for a release that only holds files, such as brisbane-data-1.
+    if: github.repository == 'asiripanich/choicegraph' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call it
+        env:
+          URL: ${{ secrets.ASK_ROUTINE_URL }}
+          TOKEN: ${{ secrets.ASK_ROUTINE_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        # Not tried again after a failure: each call that gets through starts one more run of the task.
+        run: |
+          if [ -z "$URL" ] || [ -z "$TOKEN" ]; then
+            echo "::notice::ASK_ROUTINE_URL or ASK_ROUTINE_TOKEN is not set, so no task was started."
+            exit 0
+          fi
+          status=$(jq -n --arg tag "$TAG" '{text: (if $tag == "" then "TRIAL" else "Release \($tag) is published." end)}' |
+            curl --silent --show-error --max-time 60 --output /dev/null --write-out '%{http_code}' \
+              --header @<(printf 'Authorization: Bearer %s\n' "$TOKEN") \
+              --header 'anthropic-version: 2023-06-01' \
+              --header 'anthropic-beta: experimental-cc-routine-2026-04-01' \
+              --header 'Content-Type: application/json' \
+              --data-binary @- "$URL")
+          echo "The task answered with HTTP $status."
+          [ "$status" = 200 ]
+        shell: bash

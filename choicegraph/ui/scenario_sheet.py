@@ -1,16 +1,20 @@
 """The Scenarios sheet: a row for each thing that some scenario changes, a column for each scenario, and in a cell what the
-scenario says of it. No cell means as the scenario has it that it starts from (`below`), or as the project has it. The studies
-stand after the scenarios, and their cells are ranges (study_cells.py).
+scenario says of it. No cell means as the scenario has it that it starts from (`below`), or as the project has it. A scenario
+stands before those that start from it (`depth`), so what they take from it is one band of cells. The studies stand after the
+scenarios, and their cells are ranges (study_cells.py).
 
     sheet(ws)          the columns, the rows with their cells, and what no row has yet (`offers`)
     problems(ws)       the scenarios that a run would not start with, and why
     numbers(ws, model) the coefficients of a model that a new row can be of
+    folder(ws, ...)    what a scenario made from a folder of the input files says (scenario_files.py)
+
+Which of its saved runs an edit has put out of date is asked for one scenario at a time (scenario_runs.py).
 
 A row's id is its part of the files and its name there:
 
-    constants/costPerMile, constants/fares[bus]      coefficients/tour_mode/coef_ivt[work]
-    skims/*_FAR (read times a number)                skim files/skims
-    inputs/land_use (the file of a table)            options/parking_cost
+    inputs/land_use (the file of a table)            skim files/skims
+    skims/*_FAR (read times a number)                constants/costPerMile, constants/fares[bus]
+    options/parking_cost                             coefficients/tour_mode/coef_ivt[work]
 
 The edits (workspace.OPS) are set_cell, and new_scenario, describe_scenario, rename_scenario and delete_scenario, which take a
 study's column too, start_scenario for what a scenario starts from, name_parts for the parts of one, and set_study for what a study says
@@ -24,27 +28,30 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from fnmatch import fnmatchcase
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from ..core.find import MARK as FOUND
 from ..core.saved import runs
 from ..core.settings import coefficient_rows, extends, parts as apart, scenarios
 from ..core.settings.coefficient_rows import FILE
+from ..core.world.catalog import inputs_folder, stands_for
 from ..errors import ChoicegraphError, SpecError
 from ..yaml_lines import key_lines
-from . import settings, study_cells
+from . import scenario_files, scenario_runs, settings, study_cells
 from .edits import Change, EditError
 from .files import as_was, plain, read
 from .settings import change_of, held, note_at, text_of, typed, value_at, with_key, without_key
 
 if TYPE_CHECKING:
+    from ..core.settings.project_decl import ProjectDecl
     from .workspace import Workspace, _Loaded
 
 FOLDER = scenarios.FOLDER
-PARTS = CONSTANTS, COEFFICIENTS, SKIMS, SKIM_FILES, INPUTS, OPTIONS = (
-    "constants", "coefficients", "skims", "skim files", "inputs", "options",
+# in the order of the sheet: what makes a year first, and last the coefficients, which hold in most of them
+PARTS = INPUTS, SKIM_FILES, SKIMS, CONSTANTS, OPTIONS, COEFFICIENTS = (
+    "inputs", "skim files", "skims", "constants", "options", "coefficients",
 )  # fmt: skip
 TIMES, EXTENDS = "times", scenarios.EXTENDS
 _KEYED = re.compile(r"(.+?)\[(.*)\]")
@@ -205,6 +212,24 @@ def _columns(ws: "Workspace") -> list[Column]:
     return [column_of(ws, name) for name in scenarios.names(ws._loaded().decl.chain)]
 
 
+def _as_a_tree(columns: list[Column]) -> list[tuple[Column, int]]:
+    """The scenarios, each before those that start from it, and how deep each stands: 1 for one that starts from the project,
+    or from what is no scenario, or that a circle leaves without a beginning."""
+    out: dict[str, tuple[Column, int]] = {}
+
+    def add(column: Column, depth: int) -> None:
+        if column.name not in out:
+            out[column.name] = column, depth
+            for child in columns:
+                if child.extends == column.name:
+                    add(child, depth + 1)
+
+    names = {c.name for c in columns}
+    for column in [*(c for c in columns if c.extends not in names), *columns]:
+        add(column, 1)
+    return list(out.values())
+
+
 def _starts_from(column: Column, columns: list[Column]) -> list[Column]:
     """The scenarios that one starts from, the nearest first, as far as there are such."""
     of, out = {c.name: c for c in columns}, [column]
@@ -296,14 +321,16 @@ class Project:
                 out["unit"] = f"{len(its)} numbers"
         elif part == SKIMS:
             factors = self.decl.scaling.factors if self.decl.scaling is not None else {}
-            factor = factors.get(name, next((f for p, f in factors.items() if _within(name, [p])), None))
+            factor = factors.get(name, next((f for p, f in factors.items() if stands_for([p], name)), None))
             out |= {"base": text_of(1.0 if factor is None else factor), "unit": "times"}
         elif part == SKIM_FILES:
             out |= {"name": "the skim files", "base": _stores(self._raw_skims())}
+            out["holds"] = scenario_files.of_skims(self.decl, [])
         elif part == INPUTS:
             entry = self.decl.inputs.get(name)
             out |= {"there": entry is not None, "base": (entry.file or "") if entry else ""}
             out["control"] = {"kind": "file", "choices": self.files}
+            out["holds"] = scenario_files.of_table(self.decl, name, out["base"]) if out["base"] else ""
         else:
             out |= {"there": name in self.decl.options, "base": text_of(self.decl.options.get(name))}
         return out
@@ -339,7 +366,7 @@ class Project:
             return True
         above = [other for p, m, other in map(parts_of, over) if (p, m) == (part, model)]
         if part == SKIMS:
-            return _within(name, above)
+            return stands_for(above, name)
         if part != COEFFICIENTS or not above:
             return False
         its = {c.shown for c in self._fitting(model, name)}
@@ -352,14 +379,23 @@ class Project:
                 return skims
         return None
 
+    def holds(self, row: str, text: str, by: Column) -> str:
+        """What the files hold that a scenario names in a row, in a few words; "" for a row of another kind."""
+        part, _, name = parts_of(row)
+        if part == SKIM_FILES:
+            return scenario_files.of_skims(self.decl, _without_times(by.raw.get(SKIMS)))
+        return scenario_files.of_table(self.decl, name, text) if part == INPUTS and text else ""
+
+    @cached_property
+    def inputs(self) -> Path:
+        """The folder of the input files."""
+        return inputs_folder(self.ws.root, self.decl.options)
+
     @cached_property
     def files(self) -> list[str]:
         """The files that a table can be read from."""
-        from ..core.world.catalog import inputs_folder
-
-        folder = inputs_folder(self.ws.root, self.decl.options)
-        found = [p for p in folder.rglob("*") if p.suffix in (".csv", ".parquet")] if folder.is_dir() else []
-        return sorted(p.relative_to(folder).as_posix() for p in found)[:500]
+        found = [p for p in self.inputs.rglob("*") if p.suffix in (".csv", ".parquet")] if self.inputs.is_dir() else []
+        return sorted(p.relative_to(self.inputs).as_posix() for p in found)[:500]
 
     @cached_property
     def skims(self) -> list[str]:
@@ -386,6 +422,8 @@ class Project:
             INPUTS: [self.row(f"{INPUTS}/{t}") for t, d in self.decl.inputs.items() if d.file],
             SKIM_FILES: [self.row(f"{SKIM_FILES}/skims")] if self.decl.skims else [],
             OPTIONS: options,
+            "folders": scenario_files.folders(self.decl),
+            "inputs in": runs.in_project(self.inputs, self.ws.root),
         }
 
 
@@ -394,12 +432,6 @@ _OF_THE_RUN = (
     "inputs_dir",
     "skims_dir",
 )  # options that are how the run is made, which a scenario can't change
-
-
-def _within(pattern: str, others: list[str]) -> bool:
-    """Whether every skim that a pattern fits is one that the others fit, as far as their texts say."""
-    parts = [p for other in others for p in other.split("|")]
-    return all(any(fnmatchcase(p, part) for part in parts) for p in pattern.split("|"))
 
 
 def _span(values: list[float]) -> str:
@@ -427,32 +459,62 @@ def sheet(ws: "Workspace") -> dict:
     """The sheet as the files are now."""
     loaded = ws._loaded()
     project = Project(ws, loaded)
-    columns = _columns(ws)
-    found = {f"scenario/{c.name}": {row: _said(x) for row, x in c.cells().items()} for c in columns}
+    tree = _as_a_tree(_columns(ws))
+    columns = [c for c, _ in tree]
+    of = {c.name: c for c in columns}
+    found = {
+        f"scenario/{c.name}": {
+            row: {**_said(x), "holds": project.holds(row, x.text, c)} for row, x in c.cells().items()
+        }
+        for c in columns
+    }
     varied = [study_cells.column(ws, name) for name in study_cells.names(ws)]
     for study in varied:
         found[study["id"]] = {
             row: {**x, "file": study["file"], "path": list(study_cells.path_of(row))}
             for row, x in study.pop("cells").items()
         }
-    saved: dict[str, list[str]] = {}
-    for run in runs.list_runs(ws.root):
-        if run["meta"].get("scenario"):
-            saved.setdefault(Path(str(run["meta"]["scenario"])).stem, []).append(run["name"])
+    there = runs.list_runs(ws.root)
+    saved = scenario_runs.of_each(there)
     ids = dict.fromkeys(row for cells in found.values() for row in cells)
-    order = {part: k for k, part in enumerate(PARTS)}
-    place = {model: k for k, model in enumerate(project.models)}
+    models, tables = list(project.models), list(loaded.decl.inputs)
     rows = []
-    below = {f"scenario/{c.name}": project.below(c, columns) for c in columns}
-    for row in sorted(ids, key=lambda r: (order[parts_of(r)[0]], place.get(parts_of(r)[1], len(place)))):
+    below = {
+        f"scenario/{c.name}": {
+            row: {**x, "holds": project.holds(row, x["text"], of[x["from"]])}
+            for row, x in project.below(c, columns).items()
+        }
+        for c in columns
+    }
+
+    def place(row: str) -> tuple[int, int]:
+        part, model, name = parts_of(row)
+        its, all_ = (name, tables) if part == INPUTS else (model, models)
+        return PARTS.index(part), all_.index(its) if its in all_ else len(all_)
+
+    for row in sorted(ids, key=place):
         cells = {column: its[row] for column, its in found.items() if row in its}
         theirs = {column: its[row] for column, its in below.items() if row in its}
         rows.append({**project.row(row), "cells": cells, "below": theirs})
+    offers = project.offers()
     return {
-        "columns": [*(_head(ws, loaded, c, columns, saved.get(c.name, [])) for c in columns), *varied],
+        "columns": [
+            *({**_head(ws, loaded, c, columns, saved.get(c.name, [])), "depth": deep} for c, deep in tree),
+            *varied,
+        ],
         "rows": rows,
-        "offers": project.offers(),
+        "offers": offers,
+        "tells": ws.runner.several,  # whether to ask which runs are out of date: a browser tab answers one question at a time
+        "finds": ws.runner.several
+        and bool(offers["constants"] or offers["skims"])
+        and _has_own_run(loaded.decl, there),
     }
+
+
+def _has_own_run(decl: ProjectDecl, there: list[dict]) -> bool:
+    """Whether the project's own run has ended and kept its tables: a search for a value starts from it (ui/find.py)."""
+    own: dict = next((run["meta"] for run in there if run["name"] == runs.default_name(decl)), {})
+    return (own.get("outcome") or own.get("status")) == "finished" and own.get("saved_run", True)
 
 
 def _said(cell: Cell) -> dict:
@@ -483,7 +545,7 @@ def _head(ws: "Workspace", loaded: "_Loaded", column: Column, columns: list[Colu
 
 
 def _maker(column: Column) -> dict | None:
-    """The calibration or the estimation that left the scenario: {kind, name, run}."""
+    """The calibration, the estimation or the search that left the scenario: {kind, name, run}."""
     from ..core.estimation import estimate
     from ..core.settings import calibration
     from ..core.settings.fitted import written_by
@@ -492,7 +554,25 @@ def _maker(column: Column) -> dict | None:
         return {"kind": "calibration", "name": column.name, "run": calibration.run_of(column.path)}
     if written_by(column.path, estimate.MARK):
         return {"kind": "estimation", "name": column.name.removesuffix("_estimated"), "run": None}
-    return None
+    from .find import made_by
+
+    return made_by(column.path)
+
+
+def folder(ws: "Workspace", name: str, below: str) -> dict:
+    """What a scenario made from a folder of the input files says, over another one that it starts from, "" for the project:
+    {folder, inputs, skims: as a cell has them, lacks: the tables that have no file there, and where the skims lie over
+    others}."""
+    said = scenario_files.matched(ws._loaded().decl, name, _stores_below(ws, below))
+    return {**said, "skims": _stores(said["skims"]) if said["skims"] else ""}
+
+
+def _stores_below(ws: "Workspace", below: str) -> list:
+    """The entries of skims: that a scenario has which starts from this one, "" for the project, and says nothing of them."""
+    columns = _columns(ws)
+    its = [column_of(ws, below), *_starts_from(column_of(ws, below), columns)] if below else []
+    named = next((s for c in its if (s := _without_times(c.raw.get(SKIMS)))), None)
+    return named or _without_times(Project(ws, ws._loaded())._raw_skims())
 
 
 def problems(ws: "Workspace") -> dict[str, str]:
@@ -556,7 +636,7 @@ def set_cell(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
                 model = parts_of(row)[1]
                 changes = _put(ws, changes, column.rel, lambda t: _without_csv(t, model))
         else:
-            after = _with_cell(base, Project(ws, ws._loaded()), row, now, text)
+            after = _with_cell(base, row, now, text)
         changes = _put(ws, changes, name, lambda _: after)
         return _done(ws, changes)
 
@@ -676,7 +756,7 @@ def _something(text: str) -> str:
     return without_key(text, (CONSTANTS,)) if raw.get(CONSTANTS) == {} and others else text
 
 
-def _with_cell(text: str, project: Project, row: str, now: Cell | None, value: str) -> str:
+def _with_cell(text: str, row: str, now: Cell | None, value: str) -> str:
     """A scenario's text with what was typed for a row."""
     part, model, name = parts_of(row)
     raw = held(text)
@@ -738,19 +818,45 @@ def _with_stores(text: str, value: str) -> str:
 # ---------------------------------------------------------------------- whole scenarios
 def new_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
     """A new scenario {name}, which changes nothing yet in the project, or in the one that it starts from: {name, extends}. Or
-    as another one is: {name, like}. As a study is: a study."""
+    with the files of a folder: {name, folder}. Or as another one is: {name, like}, also over another one that it starts from
+    then. As a study is: a study."""
     if like := _study(args.get("like")):
         with ws._at_once():
             name = _free_study(ws, args.get("name"))
             return _done(ws, [_study_as(ws, like, name)], name=name)
     name = _free(ws, args.get("name"))
     with ws._at_once():
+        below = str(args.get("extends") or "")
+        if below:
+            column_of(ws, below)
         if not args.get("like"):
-            text = "constants: {}\n"
-            if args.get("extends"):
-                text = with_key("", (EXTENDS,), _as_value(column_of(ws, str(args["extends"])).name))
+            text = _starting_from("constants: {}\n", below)
+            if args.get("folder"):
+                text = _with_folder(ws, text, str(args["folder"]), below)
             return _done(ws, [change_of(ws, f"{FOLDER}/{name}.yaml", lambda _: text)], name=name)
-        return _done(ws, _as(ws, _column(ws, args["like"]), name), name=name)
+        file, *csvs = _as(ws, _column(ws, args["like"]), name)
+        if "extends" in args:
+            file = Change(file.path, None, _starting_from(file.after or "", below))
+        return _done(ws, [file, *csvs], name=name)
+
+
+def _with_folder(ws: "Workspace", text: str, folder: str, below: str) -> str:
+    """A scenario's text with the files of a folder of the input files, where it starts from the one named below."""
+    said = scenario_files.matched(ws._loaded().decl, folder, _stores_below(ws, below))
+    if not said["inputs"] and not said["skims"]:
+        raise EditError(f"no file of {folder} is called as one that the project reads")
+    if said["inputs"]:
+        text = with_key(text, (INPUTS,), said["inputs"])
+    if stores := said["skims"]:
+        text = with_key(text, (SKIMS,), stores[0] if len(stores) == 1 else stores)
+    return _something(text)
+
+
+def _starting_from(text: str, name: str) -> str:
+    """A scenario's text that starts from the one of this name, "" for the project."""
+    if not name:
+        return _something(without_key(text, (EXTENDS,)))
+    return _something(_on_top(text, EXTENDS, _as_value(name)))
 
 
 def _as_value(name: str) -> object:
@@ -771,13 +877,7 @@ def start_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
         ):
             is_it = "this scenario itself" if name == column.name else f"a scenario that starts from {column.name}"
             raise EditError(f"{name} is {is_it}")
-
-        def edit(text: str) -> str:
-            if not name:
-                return _something(without_key(text, (EXTENDS,)))
-            return _something(_on_top(text, EXTENDS, _as_value(name)))
-
-        return _done(ws, _put(ws, _copied(ws, column), column.rel, edit))
+        return _done(ws, _put(ws, _copied(ws, column), column.rel, lambda text: _starting_from(text, name)))
 
 
 def _as(ws: "Workspace", column: Column, name: str) -> list[Change]:
@@ -785,14 +885,18 @@ def _as(ws: "Workspace", column: Column, name: str) -> list[Change]:
     text = column.text
     out: list[Change] = []
     for model, file in column.csvs().items():
-        its = column.path.parent / file
-        stem = its.name.removeprefix(column.name) if its.name.startswith(column.name) else f"_{its.name}"
-        called = f"{name}{stem}"
+        its, called = column.path.parent / file, _called(column, name, file)
         given = value_at(held(text), (COEFFICIENTS, model))
         text = with_key(text, (COEFFICIENTS, model, FILE) if isinstance(given, dict) else (COEFFICIENTS, model), called)
         if its.is_file() and all(c.path.name != called for c in out):
             out.append(Change(settings.file_in(ws, f"{FOLDER}/{called}"), None, read(its)))
     return [Change(settings.file_in(ws, f"{FOLDER}/{name}.yaml"), None, "".join(_without_mark(text))), *out]
+
+
+def _called(column: Column, name: str, file: str) -> str:
+    """What a CSV of a scenario is called for another one of this name."""
+    bare = Path(file).name
+    return f"{name}{bare.removeprefix(column.name)}" if bare.startswith(column.name) else f"{name}_{bare}"
 
 
 def _study_as(ws: "Workspace", study: str, name: str) -> Change:
@@ -810,13 +914,13 @@ def _own_study(ws: "Workspace", name: str, what: str) -> Path:
 
 
 def _without_mark(text: str) -> list[str]:
-    """The lines without the comment on top that says which calibration or estimation keeps the scenario: a copy is the
+    """The lines without the comment on top that says which calibration, estimation or search keeps the scenario: a copy is the
     person's own."""
     from ..core.estimation import estimate
     from ..core.settings import calibration
 
     lines = text.splitlines(keepends=True)
-    if text.startswith((calibration.MARK, estimate.MARK)):
+    if text.startswith((calibration.MARK, estimate.MARK, FOUND)):
         while lines and lines[0].startswith("#"):
             del lines[0]
     return lines
@@ -908,41 +1012,50 @@ def _names_it(text: str, old: str, new: str) -> str:
 
 
 def delete_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
-    """Take a scenario of the project's own away, with the CSVs that no other one names, or a study: {column}."""
+    """Take a scenario of the project's own away, with the CSVs that no other one names, or a study: {column}. others, for the
+    scenarios that start from it: keep, and what it changes is written into each, so that their numbers stay; or too, and all of
+    them go."""
     with ws._at_once():
         if study := _study(args.get("column")):
             path = _own_study(ws, study, "deleted")
             return _done(ws, [Change(path, read(path), None)])
-        column = _column(ws, args.get("column"))
-        if not (ws.root / column.rel).is_file():
-            raise EditError(f"{column.name} is of a project that this one extends: it can't be deleted here")
-        used = [
-            p.stem
-            for p in sorted((ws.root / "studies").glob("*.yaml"))
-            if _names_it(t := plain(read(p)), column.name, "") != t
-        ]
-        if used:
-            raise EditError(f"the study {used[0]} runs {column.name}; take it out there first")
-        if children := _children(column.name, _columns(ws)):
-            raise EditError(f"{children[0]} starts from {column.name}; let it start from another first")
-        return _done(ws, [Change(p, read(p), None) for p in _files(ws, column)])
+        column, columns, changes = _column(ws, args.get("column")), _columns(ws), list[Change]()
+        gone = [column]
+        if children := _children(column.name, columns):
+            if args.get("others") == "too":
+                gone += [c for c in columns if column in _starts_from(c, columns)]
+            elif args.get("others") == "keep":
+                from .scenario_merge import with_the_changes_of
+
+                for child in (c for c in columns if c.name in children):
+                    changes = with_the_changes_of(ws, column, child, changes)
+            else:
+                raise EditError(f"{children[0]} starts from {column.name}: say whether it stays")
+        for one in gone:
+            if not (ws.root / one.rel).is_file():
+                raise EditError(f"{one.name} is of a project that this one extends: it can't be deleted here")
+            for path in sorted((ws.root / "studies").glob("*.yaml")):
+                if _names_it(text := plain(read(path)), one.name, "") != text:
+                    raise EditError(f"the study {path.stem} runs {one.name}; take it out there first")
+        return _done(ws, [*changes, *(Change(p, read(p), None) for p in _files(ws, *gone))])
 
 
-def _files(ws: "Workspace", column: Column) -> list[Path]:
-    """A scenario's file, and the CSVs that it alone names."""
-    csvs = [ws.root / FOLDER / f for f in _own_csvs(_columns(ws), column)]
-    return [ws.root / column.rel, *(p for p in csvs if p.is_file())]
+def _files(ws: "Workspace", *its: Column) -> list[Path]:
+    """The files of these scenarios, and the CSVs that no other one names."""
+    csvs = [ws.root / FOLDER / f for f in _own_csvs(_columns(ws), *its)]
+    return [*(ws.root / c.rel for c in its), *(p for p in csvs if p.is_file())]
 
 
-def _own_csvs(columns: list[Column], column: Column) -> list[str]:
-    """The CSVs that this scenario names and no other one."""
-    others = {f for c in columns if c.name != column.name for f in c.csvs().values()}
-    return [f for f in dict.fromkeys(column.csvs().values()) if f not in others]
+def _own_csvs(columns: list[Column], *its: Column) -> list[str]:
+    """The CSVs that these scenarios name and no other one."""
+    names = {c.name for c in its}
+    others = {f for c in columns if c.name not in names for f in c.csvs().values()}
+    return [f for f in dict.fromkeys(f for c in its for f in c.csvs().values()) if f not in others]
 
 
 def _mine(ws: "Workspace", column: Column, what: str) -> None:
     made = _maker(column)
-    if made is not None:
+    if made is not None and made["kind"] != "search":  # which a scenario outlives
         raise EditError(
             f"{column.name} holds what the {made['kind']} {made['name']} found, so it can't be {what}; copy it"
         )
