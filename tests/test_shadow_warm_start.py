@@ -219,6 +219,16 @@ def test_a_scenario_that_keeps_the_prices_moves_none_of_them(tmp_path, capsys, f
     assert told_differently(*runs) == []  # the base has no prices to keep, so this is no warning
 
 
+def test_a_scenario_keeps_the_prices_of_the_scenario_that_it_starts_from(tmp_path):
+    proj = core(tmp_path / "p")
+    pull(proj, 3.0)
+    (proj / "scenarios" / "more.yaml").write_text("extends: pull\ndescription: the same, once more\n", encoding="utf-8")
+    assert main(["run", str(proj), "--scenario", "pull", *QUIET]) == 0
+    assert main(["run", str(proj), "--scenario", "more", *KEEP, *QUIET]) == 0
+    assert saved(proj, "more")["value"].equals(saved(proj, "pull")["value"])
+    assert told_differently(*(Results.of(proj / "runs" / name, "compare") for name in ("pull", "more"))) == []
+
+
 def test_prices_that_cannot_be_kept_stop_the_run(tmp_path, capsys):
     proj = core(tmp_path / "p")
     pull(proj)

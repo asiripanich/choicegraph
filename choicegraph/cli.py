@@ -71,7 +71,7 @@ from .core.reporting.colour import mark, show
 from .core.reporting.progress import FILE as EVENTS, working
 from .core.reporting.words import note, problem, said, signed, ticked, warnings_as_notes
 from .core.saved import runs, seeds, study_runs, why, why_words
-from .core.saved.warm import base_name
+from .core.saved.warm import bases
 from .core.settings import calibration, extends, scenarios
 from .core.settings.options import check as check_options
 from .core.settings.project_decl import ProjectDecl
@@ -194,8 +194,8 @@ def add_compare(commands: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--base",
         metavar="RUN",
-        help="the run to compare it with (default: the one that run --base gave, else the run of its flow without a "
-        "scenario, base)",
+        help="the run to compare it with (default: the one that run --base gave, else the run of the scenario that it "
+        "starts from, else the run of its flow without a scenario, base)",
     )
     p.add_argument(
         "--segment",
@@ -248,14 +248,7 @@ def cmd_compare(args) -> int:
         folders.setdefault(runs.resolve_run(text, args.project).resolve(), text)
     if not folders:
         raise SpecError("name the runs to compare, such as dearer_driving,fast_transit")
-    if args.base:
-        base = runs.resolve_run(args.base, args.project).resolve()
-    else:
-        bases = {_own_base(folder).resolve(): name for folder, name in folders.items()}
-        if len(bases) > 1:
-            each = ", ".join(f"{folder.name} of {name}" for folder, name in bases.items())
-            raise SpecError(f"these runs have different base runs ({each}): say which with --base")
-        base = next(iter(bases))
+    base = runs.resolve_run(args.base, args.project).resolve() if args.base else _own_base(folders)
     if base in folders:
         raise SpecError(f"{base} is the run itself; give --base another run, or leave {folders[base]} out")
     names = {folder: runs.called(folder) for folder in (base, *folders)}
@@ -329,16 +322,32 @@ def cmd_compare_activitysim(args) -> int:
     return int(found.unexplained)
 
 
-def _own_base(scenario: Path) -> Path:
-    """The run that a run is compared with when nobody says which: the one that run --base gave, else its flow's own."""
-    home = seeds.set_of(scenario) or scenario  # runs/NAME, of runs/NAME/seed_K too
-    run = seeds.folder_of(home, seeds.read(home)["seeds"][0]) if seeds.is_seeds(home) else scenario
-    meta = study_runs.read(run) if study_runs.is_study(run) else runs.read(run)
-    decl = ProjectDecl.load(runs.project_of(run, meta), flow=meta.get("flow"))
-    base = decl.root / meta["base_run"] if meta.get("base_run") else home.parent / base_name(decl)
-    if not any((base / marker).exists() for marker in runs.MARKERS):
-        raise SpecError(f"there is no base run at {base} to compare {scenario.name} with: run it, or give --base")
-    return base
+def _own_base(folders: dict[Path, str]) -> Path:
+    """The run that these runs, {folder: how it was given}, are compared with when nobody says which: the nearest that all of
+    them are read against."""
+    of = [_read_against(folder) for folder in folders]
+    shared = [base for base in of[0] if all(base in others for others in of)]
+    if not shared:
+        each = ", ".join(f"{bases[0].name} of {name}" for bases, name in zip(of, folders.values()))
+        raise SpecError(f"these runs have different base runs ({each}): say which with --base")
+    there = [base for base in shared if any((base / marker).exists() for marker in runs.MARKERS)]
+    if not there:
+        name = next(iter(folders)).name
+        where = " or ".join(str(base) for base in shared)
+        raise SpecError(f"there is no base run at {where} to compare {name} with: run it, or give --base")
+    return next((base for base in there if base not in folders), there[0])
+
+
+def _read_against(run: Path) -> list[Path]:
+    """The runs that a run may be compared with, the nearest first: the one that run --base gave; else those of the scenarios
+    that it started from, and its flow's own."""
+    home = seeds.set_of(run) or run  # runs/NAME, of runs/NAME/seed_K too
+    one = seeds.folder_of(home, seeds.read(home)["seeds"][0]) if seeds.is_seeds(home) else run
+    meta = study_runs.read(one) if study_runs.is_study(one) else runs.read(one)
+    decl = ProjectDecl.load(runs.project_of(one, meta), flow=meta.get("flow"))
+    if meta.get("base_run"):
+        return [(decl.root / meta["base_run"]).resolve()]
+    return [(home.parent / name).resolve() for name in bases(decl, meta.get("scenario_extends", ()))]
 
 
 def add_list(commands: argparse._SubParsersAction) -> None:
@@ -834,6 +843,8 @@ def cmd_lint(args) -> int:
     )
     if not g.problems and not any(others.values()) and args.calibration:
         g.problems += [Problem(p) for p in _lint_calibration(args, g)]
+    if not args.scenario:
+        g.problems += [Problem(p) for p in scenarios.problems(decl.chain)]
     if not g.problems and not any(others.values()):
         show(
             f"{name} {mark('good', 'no problems')} in {_many(len(g.packages), 'package')} and {_many(n_models, 'model')} "
@@ -1007,7 +1018,8 @@ def cmd_config(args) -> int:
     options = option_pairs(args.option, "--option")
     check_options(options, decl, "--option")
     rows = extends.config_rows(decl, options)
-    show(f"{mark('strong', f'{decl.name}:')} {decl.root}" + (f" with {decl.scenario.label}" if decl.scenario else ""))
+    files = " over ".join(layer.label for layer in reversed(decl.scenario.layers)) if decl.scenario else ""
+    show(f"{mark('strong', f'{decl.name}:')} {decl.root}" + (f" with {files}" if files else ""))
     for layer in decl.chain[1:]:
         show(mark("quiet", f"extends {layer.label}: {layer.folder}"))
     width = max([len(k) for k, _, _ in rows] + [4])
@@ -1151,7 +1163,8 @@ def add_run(commands: argparse._SubParsersAction) -> None:
         "--base",
         metavar="RUN",
         help="the base run whose final road times and shadow prices a scenario starts from: a run's name or its folder "
-        "(default: the run of its flow without a scenario, base). compare then puts the run beside that one",
+        "(default: the run of the scenario that it starts from, else the run of its flow without a scenario, base). compare "
+        "then puts the run beside that one",
     )
     p.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
     _data_flags(p)

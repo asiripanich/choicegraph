@@ -110,6 +110,18 @@ def changed(below: object, change: dict) -> dict:
     return dict(merge(below, entries))  # type: ignore[call-overload]  # a mapping over anything is a mapping
 
 
+def change_to(below: Mapping, wanted: Mapping) -> dict:
+    """The smallest change that `changed` makes `wanted` of `below` with: what is new or other, and null for what goes."""
+    out: dict = {key: None for key in below if key not in wanted}
+    for key, value in wanted.items():
+        was = below.get(key)
+        if isinstance(value, dict) and isinstance(was, dict):
+            out |= {key: more} if (more := change_to(was, value)) else {}
+        elif key not in below or (type(value), value) != (type(was), was):
+            out[key] = value
+    return out
+
+
 def parse_inputs(raw: object, where: str, places: Mapping[str, str] | None = None) -> dict[str, InputDecl]:
     """The inputs: block of project.yaml. places: the file that messages name for a table's entry, where it is not
     `where`."""
