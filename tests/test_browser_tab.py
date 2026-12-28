@@ -35,7 +35,13 @@ WHY = """async () => {
   return said.map(({ id, error, why, options }) => [id, error || why || (options ? "" : "no options")]);
 }"""
 PHONE = """const real = window.matchMedia.bind(window);
-window.matchMedia = (what) => (what === "(pointer: coarse)" ? { matches: true, addEventListener() {} } : real(what));"""
+window.matchMedia = (what) => (what === "(pointer: coarse)" ? { matches: true, addEventListener() {} } : real(what));
+window.waited = [];  // what the bar said while the page waited: a small run is over before a test could look
+new MutationObserver(() => {
+  const bar = document.querySelector(".in-tab");
+  if (!bar?.innerText.includes("On a phone the app waits")) return;
+  if (window.waited.push(bar.innerText) === 1) [...document.querySelectorAll("button")].find((b) => b.innerText === "Start the run").click();
+}).observe(document, { subtree: true, childList: true });"""
 
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -131,11 +137,12 @@ def test_on_a_phone_the_one_python_does_the_run_too(opened, tmp_path):
     page.set_viewport_size({"width": 390, "height": 844})
     page.get_by_label("Close this bar").click()
     start(page)
-    page.wait_for_selector(".in-tab:has-text('On a phone the app waits')")  # the bar is back while the page waits
-    page.click("text=Start the run")
-    page.wait_for_selector("text=Try again then")
     page.wait_for_selector("text=Saved runs >> xpath=.. >> text=/run-2\\s*finished/", timeout=90 * SECONDS)
     assert len(page.workers) == 1 and not page.is_visible(".in-tab")
+    assert (
+        len(page.evaluate("waited")) > 5
+    )  # the bar was back while the page waited, and a second press of Start was refused
+    page.wait_for_selector("text=Try again then")
     assert page.locator("text=/run-3\\s*(running|finished)/").count() == 0
     rows, other = page.evaluate(SAME, "run-2")
     assert (rows > 10, other) == (True, [])
