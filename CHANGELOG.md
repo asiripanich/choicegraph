@@ -74,7 +74,7 @@ can change between releases, and no compatibility shims are kept.
   leave half of the room to the graph, every table of the legend shows, and the time of a step is a line under its name.
 - On a phone, the ranges of Results stay inside their cards, the explanation above the charts scrolls away with the page, and on Explain the hours of a tour are no longer covered by one made
   from it, such as lunch from work.
-- **The browser app has one set of text sizes**: one for titles, one for headings, one for text and one for what is said beside it. It had 23. A phone no longer makes the text of a
+- **The browser app has one set of text sizes**: one for titles, one for headings, one for text and one for what is said beside it. It had 21. A phone no longer makes the text of a
   wide line larger, or zooms into a box that is typed in and leaves the page too wide.
 - The box of a formula is as tall as the formula, and no browser underlines its names as spelling mistakes. The notes on its columns wrap, where their end was cut off.
 - On a phone, the title and the command at the top of Results use the whole width.
