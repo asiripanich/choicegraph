@@ -388,13 +388,13 @@ def holds(decl: ProjectDecl) -> dict:
         "memory": "automatic" if decl.memory_gb is None else f"{decl.memory_gb:g} GB",
         "cores": str(decl.cores or f"all {cores.machine()}"),
         "checkpoint": decl.save.checkpoints.on,
-        "base": warm.base_name(decl),
+        "base": warm.bases(decl)[-1],
         "options": {name: text_of(value) for name, value in own_options(decl).items()},
     }
 
 
 def things(decl: ProjectDecl) -> list[dict]:
-    """What can be ticked: {id, name, says, draws}, the project as it is first. says: how its file describes it, or why the file
+    """What can be ticked: {id, name, says, draws, below: of a scenario that starts from another}, the project as it is first. says: how its file describes it, or why the file
     does not read (wrong)."""
     out: list[dict] = [{"id": BASE, "name": "", "says": "", "wrong": "", "draws": None}]
     for name in scenarios.names(decl.chain):
@@ -410,5 +410,5 @@ def _described(read, decl: ProjectDecl, name: str) -> dict:
         found = read(decl.chain, name)
     except (ChoicegraphError, OSError) as exc:
         return {"says": "", "wrong": str(exc)}
-    more = {"runs": found.runs} if isinstance(found, studies.Study) else {}
+    more = {"runs": found.runs} if isinstance(found, studies.Study) else {"below": bool(found.below)}
     return {"says": found.description or "", "wrong": "", **more}

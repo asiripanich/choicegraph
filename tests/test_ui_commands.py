@@ -109,6 +109,11 @@ def test_a_scenario_that_starts_from_another_is_read_against_that_ones_run(city)
     assert not plan(city, *things)["no_base"]
     (one,) = asked(city, {"things": things})
     assert one.bases == {"2050_toll": "2050", "a_ferry": "2050_toll"}
+    finished(city, "other")
+    for start, bases in (("other", {"2050_toll": "other", "a_ferry": "other"}), (commands.COLD, one.bases)):
+        assert asked(city, {"things": things, "start": start})[0].bases == bases
+    below = {thing["id"] for thing in commands.things(ProjectDecl.load(city)) if thing.get("below")}
+    assert below == set(things)
 
 
 def test_places_to_carry_on_from_leave_the_memory_and_the_blocks_to_themselves(city):
@@ -175,7 +180,7 @@ def test_what_few_runs_need_goes_to_the_commands_that_take_it(city):
     assert not got["no_base"]
     (it,) = asked(city, {"things": ["scenario/dearer"], "start": commands.COLD, "options": {"households": "a b"}})
     assert it.typed == "choicegraph run . --scenario dearer --cold --option 'households=a b'"
-    assert it.argv[-2:] == ("--option", "households=a b") and it.base == "base"
+    assert it.argv[-2:] == ("--option", "households=a b") and it.bases == {"dearer": "base"}
     (it,) = asked(city, {"calibration": "modes", "cores": "2", "options": {"households": "50"}})
     assert it.typed == "choicegraph calibrate modes --cores 2 --option households=50"
     for bad, said in (
