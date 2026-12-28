@@ -210,8 +210,9 @@ function Title({ state, on, view, fresh, segment, columns, here, some, question,
     } catch (e) { say({ text: String(e.message || e), bad: true }); }
   };
   const unnamed = on && view && some && !segment && !wrong;
-  // its row is there from the start and stays: with "…" where no command was before; without, where no run could be put beside the base
-  const command = !on || !here.length ? "" : fresh ? view.command : !view ? "…" : columns.length ? view.command || "…" : "";
+  // its row is there from the start: with "…" where no command was before, and not at all where no run could be put beside the base
+  const hoped = here.some((n) => !view || !(view.refused[n] || view.cannot[n]));
+  const command = !on || !here.length ? "" : fresh ? view.command : hoped ? columns.length && view.command || "…" : "";
   const whose = !names.length ? called(base) || state.base : base && base.study && names.join() === base.study ? base.study : "";  // a study with no other
   return html`<header class="ctitle">
     <div><h1>${whose ? whose : html`${names.length < 3 ? names.join(" and ") : `${names.length} runs`} <span>beside</span> ${called(base) || state.base}`}${segment ? html` <span>for</span> ${segment}` : null}</h1>

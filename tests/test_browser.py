@@ -1529,6 +1529,21 @@ def test_a_row_of_a_study_opens_on_every_run_behind_it(app, page, city):
     assert "row=" not in page.url
 
 
+def test_the_page_keeps_still_while_a_study_is_read(app, page, city):
+    """It takes seconds, and a click on what is below it would miss, or tick another run."""
+    dashboard_city.drawn(city)
+    go(page, app, "results?base=base")
+    page.locator(".cresult").wait_for()
+    tops = """() => ["[aria-label='Tick short_walks']", ".rlooks", ".cwho"]
+        .map((what) => document.querySelector(what).getBoundingClientRect().top)"""
+    with held_back(page, r"/api/dashboard\?"):
+        page.get_by_label("Tick limits").check()
+        sees(page, "Working out")
+        before = page.evaluate(tops)
+    sees(page, "What is uncertain")
+    assert page.evaluate(tops) == before
+
+
 def settled(page) -> None:
     """Wait until what was picked or typed is in the file."""
     page.wait_for_function("() => !/saving…/i.test(document.body.innerText)")

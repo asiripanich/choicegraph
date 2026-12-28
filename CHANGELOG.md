@@ -115,7 +115,8 @@ can change between releases, and no compatibility shims are kept.
   the page changed.
 - **The Results tab keeps still while new numbers are worked out.** A new filter took the line with the command away and pushed the charts down, and the answer brought both back, so
   a click made at that moment could be lost. The line and the old charts now stay in place, dimmed, until the new numbers are there, and the title says at once whom they are for.
-  In the bar at the bottom, **Show changes** no longer moves when an edit has been saved.
+  A study that is ticked lists its scenarios at once, not seconds later with its numbers, which moved the runs below it. In the bar at the bottom, **Show changes** no longer
+  moves when an edit has been saved.
 - **A calibration is set up in the browser app.** **+ New calibration** on the Run tab shows what the model gives now, with a box for the target of each row beside it, suggests
   which numbers may move, and writes the files of `calibrations/NAME/`. The same page changes a calibration that the project has, and comments in its files stay. A target from
   a survey can be set there too ([Set one up](docs/ui-run.md#set-one-up)).

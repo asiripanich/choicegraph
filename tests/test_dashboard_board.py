@@ -519,6 +519,11 @@ def test_what_a_study_takes_as_uncertain(city):
         "how far do people walk?",
         ["short_walks"],
     )
+    assert {r["name"]: r["scenarios"] for r in Board(city).runs() if not r["study"]} == {
+        "base": [],
+        "limits": ["short_walks"],  # what the list of runs shows of it before its numbers are there
+        "short_walks": [],
+    }
     limit, luck = study["inputs"]
     assert limit == pytest.approx(
         {"input": "walk_limit", "says": "9, from 4 to 12", "low": 4 / 9 - 1, "high": 12 / 9 - 1}
