@@ -579,8 +579,15 @@ def test_runs_that_go_at_once_are_told_apart_and_say_their_blocks(app, page, cit
     row.get_by_text("1/2", exact=True).wait_for()
     blocks = page.get_by_role("region", name="Its times").get_by_role("listitem")
     assert [" ".join(block.split()) for block in blocks.all_inner_texts()] == ["1 1.0 s", "2 running"]
+    page.evaluate("""() => new MutationObserver((_, watch) => {  // the moment that the panel is of the other run, so is the graph
+        if (!document.querySelector(".r-times")?.textContent.includes("In one")) return;
+        watch.disconnect();
+        window.along = [...document.querySelectorAll(".g-row[data-run=now]")].map((row) => row.textContent);
+    }).observe(document.body, { childList: true, characterData: true, subtree: true })""")
     page.get_by_role("group", name="Whose times").get_by_role("button", name="one").click()
     page.get_by_role("region", name="Its times").get_by_text("In one").wait_for()
+    along = page.evaluate("window.along")
+    assert len(along) == 1 and along[0].startswith("tour mode")
     assert row.get_attribute("data-run") == "now" and not blocks.count()
     page.get_by_role("button", name="Stop one").wait_for()
     page.get_by_label("or of").select_option("base")  # one that ended, while the others go
