@@ -143,7 +143,7 @@ class StepDecl:
 
     def settings(self) -> str:
         """A hash of what the step is told besides its files: its settings, with the changes project.yaml makes."""
-        told = {k: v for k, v in self.options.items() if k not in ("description", "chunk_mb")}
+        told = {k: v for k, v in self.options.items() if k not in ("description", "chunk_mb", "blocks")}
         return hashlib.sha256(json.dumps(told, sort_keys=True, default=str).encode()).hexdigest()
 
     def own_options(self, decl: Declarations) -> dict[str, Any]:
@@ -173,6 +173,16 @@ class StepDecl:
         """Whether households meet inside the step."""
         return Meets()
 
+    @property
+    def blocks(self) -> int | None:
+        """How many blocks its blocks: asks for, 1 for every household together; None: as many as the run's."""
+        return self.options.get("blocks")
+
+    def in_order(self, project: Project, partitioned: frozenset[str]) -> str:
+        """What the step does that depends on the order of the rows, which blocks change ("numbers new rows of tours, ...");
+        "" when it does nothing of the kind."""
+        return ""
+
     def in_blocks(self, project: Project, partitioned: frozenset[str], loop: bool) -> InBlocks:
         """What the step does when it comes after the last where households meet. partitioned: the tables that blocks
         divide between them. loop: it is in the loop that runs in passes."""
@@ -182,10 +192,6 @@ class StepDecl:
         """Why the step cannot run on several processes that each hold a share of the households ("reads x, which ...");
         "" when it can."""
         return ""
-
-    def waits(self, project: Project) -> bool:
-        """Whether a block passes the step by: it runs once for the whole region, after the blocks (its `in_blocks`)."""
-        return False
 
     def joins(self) -> bool:
         """Whether each block writes a part of the step's files, which the combine phase joins (join_blocks)."""
@@ -356,6 +362,16 @@ def chunk_mb(value, where: str) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
         raise SpecError(f"{where}: chunk_mb: is a memory budget in megabytes, a number above 0 (or null)")
     return float(value)
+
+
+def blocks(value, where: str) -> int:
+    """How many blocks of households a step runs in: a whole number, 1 for every household together."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise SpecError(
+            f"{where}: blocks: is how many blocks of households the step runs in, a whole number from 1 (1: every "
+            f"household together), not {value!r}"
+        )
+    return value
 
 
 @dataclass

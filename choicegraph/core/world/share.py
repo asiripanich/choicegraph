@@ -5,6 +5,9 @@ to them: their persons, tours and trips, by the links the packages declare. A ro
 belongs to no household (a person whose household is empty) is in the first block of a save. `share_keys` works
 out the keys of those rows from the saved files, reading only each table's key and these links,
 so that a block loads its own rows and never the other blocks'.
+
+The steps of a run can be in different numbers of blocks (core.parallel.block_plan), so a block may take its households
+from a part of one save, from several whole ones, or from parts of two: `overlap` says which.
 """
 
 from __future__ import annotations
@@ -22,6 +25,12 @@ from ..tables.stack import is_empty, mixes
 from .links import household_links, of_households
 
 
+def overlap(k: int, of: int, others: int) -> range:
+    """Which of `others` equal shares of the households have some in common with share `k` of `of`: block 1 of 4 reads
+    saves 2 and 3 of 8, and block 5 of 8 reads save 2 of 4."""
+    return range(k * others // of, -(-(k + 1) * others // of))
+
+
 def share_keys(
     folder: Path,
     decl: Declarations,
@@ -29,25 +38,28 @@ def share_keys(
     share: tuple[int, int],
     saves: Sequence[Path] = (),
 ) -> dict[str, np.ndarray]:
-    """entity -> the keys of its rows in the share (block, blocks), for households and every table linked to them.
+    """entity -> the keys of the rows of the saved world in `folder` that are in the share (block, blocks), for households
+    and every table linked to them.
 
     saves: the saved worlds the blocks divide between them, this one among them, when each holds a share of the
-    households (that of a process of the shared phase, or of a block). The first block of each takes its rows of no
+    households (that of a process of the shared phase, or of a block). A block that reads several asks for each. The first block of each takes its rows of no
     household too, and the households that a step made there, whatever share their keys fall in. What a step made alike
     in several saves (the trips of trucks, by a step that also reads persons) is in one: the one whose share a household
     falls in, or the first. DataError when rows of another belong to it that are not in this one."""
     if HOUSEHOLDS not in decl.entities:
         return {}
-    size = max(len(saves), 1)
+    size, at = max(len(saves), 1), list(saves).index(folder) if saves else 0
     (block, blocks), key = share, decl.entities[HOUSEHOLDS].key
-    each = blocks // size  # blocks to a save
-    at, first = block // each, block % each == 0
+    first = block == overlap(at, size, blocks)[0]
     files = Path(folder) / "entity"
     households = pl.read_parquet(files / f"{HOUSEHOLDS}.parquet", columns=[key])[key].cast(pl.Int64)
     mine = pl.Series(in_slice(households.to_numpy(), share))
+    if size > 1:  # and not those a step made in this save, which its first block takes
+        here = pl.Series(in_slice(households.to_numpy(), (at, size)))
+        mine &= here
     copies: dict[int, dict[str, pl.Series]] = {}  # save -> table -> the rows left to that save, which has them too
-    if first:
-        made = households.filter(~pl.Series(in_slice(households.to_numpy(), (at, size))))
+    if first and size > 1:
+        made = households.filter(~here)
         falls = lambda keys, other: keys.filter(pl.Series(in_slice(keys.to_numpy(), (other, size))))
         mine |= households.is_in(made.implode())
         for other, twins in _twins(saves, at, HOUSEHOLDS, key, made, falls).items():

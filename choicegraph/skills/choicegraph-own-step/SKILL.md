@@ -138,13 +138,15 @@ Python summary take those (`summaries: [trips_by_zone, persons_by_zone]`) instea
 ## Blocks and chunks
 
 A run in blocks (`--blocks`, `--memory`, `--workers`) cuts the households into parts.
+A step that needs everybody says `blocks: 1` (beside its `reads:` and `writes:`), and then runs on every household together. Without it:
 
 | the step | in a run in blocks |
 |---|---|
 | reads or writes columns of households, persons, tours or trips | runs in every block, on that block's rows |
-| works out one number from all the rows (the mean income, a total, a rank) | runs in every block and **gets its block's number**. `lint` and the run name the line in a note, where the code shows it. Work it out in the `python:` function of the input, or run with `--blocks 1` |
-| reads a table the blocks divide (tours, persons...) and writes a column of a table every block holds whole (zones) | **refused**, with the step named: each block would write its own households' answer. Write the total as a summary instead (a per-zone total is a Python summary, which runs once at the end) |
-| writes a whole table | **refused**, with the step named: write the total as a summary instead |
+| works out one number from all the rows (the mean income, a total, a rank) | runs in every block and **gets its block's number**. `lint` and the run name the line in a note, where the code shows it. Give the step `blocks: 1`, or work it out in the `python:` function of the input |
+| reads a table the blocks divide (tours, persons...) and writes a column of a table every block holds whole (zones) | **refused**, with the step named: each block would write its own households' answer. Give the step `blocks: 1`, or write the total as a summary when no later step reads it (a per-zone total is a Python summary, which runs once at the end) |
+| writes a whole table | **refused**, with the step named: the same way out |
+| reads the choices of earlier models from `log` | runs in every block, and sees every earlier choice of that block's households |
 | reads only `log` and writes nothing | runs once, in the combine phase, on the whole log |
 
 A step that must hold many rows at once splits its own work with `step.row_chunks(frame, bytes_per_row)`; a
@@ -164,7 +166,7 @@ pip package:
   `models/STEP.yaml`, with settings under `with:`.
   It does not name the extension in `run:`.
 - Every kind gives `meets`: `never`, or a function that returns why households meet inside it (a share of all
-  of them). A run in blocks then runs that step in the shared phase, with everything before it in the run order.
+  of them). A run in blocks then runs that step on every household together.
 - Test the pieces without a run, and call `choicegraph.testing.assert_chunking(project)` on a small project.
 
 `reference/extensions.md` has every field and quotes the working example `examples/own_code/cg_av`.

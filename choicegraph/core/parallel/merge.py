@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from collections.abc import Collection
 from pathlib import Path
 
 import polars as pl
@@ -30,6 +31,7 @@ from ..reporting.progress import saved_steps
 from ..saved import runs, state
 from ..tables.stack import stack_files
 from ..world.layout import Layout
+from ..world.links import partitioned_entities
 from ..world.log import ChoiceLog
 
 
@@ -53,10 +55,7 @@ def merge(
     ChoiceLog._merge(logs, where.log, where.record, partitioned)
     metas = [runs.read(p) for p in saves]
     meta = metas[0]
-    views: dict[tuple[str, str], dict] = {}
-    for view in (v for m in metas for v in m["views"]):
-        views.setdefault((view["entity"], view["column"]), view)
-    meta["views"] = list(views.values())
+    meta["views"] = state.views(metas)
     meta["state"] = state.merge(saves, [m["state"] for m in metas], out, partitioned)
     _shadow(Layout(saves[0], flat=True), where)
     return meta
@@ -91,6 +90,15 @@ def _world(
     (out / "keys.json").write_text(json.dumps(keys), encoding="utf-8")
 
 
+def each_row_once(saves: list[Path], tables: Collection[str], decl: Declarations, data: str | None) -> None:
+    """Raise DataError when two of the blocks' saves have a row with the same key in one of these tables, of those that the
+    blocks divide."""
+    for table in sorted(partitioned_entities(decl).intersection(tables)):
+        files = [Layout(p, flat=True).world / "entity" / f"{table}.parquet" for p in saves]
+        if there := [f for f in files if f.exists()]:
+            _each_key_once(table, there, decl, data)
+
+
 def _each_key_once(table: str, files: list[Path], decl: Declarations, data: str | None) -> None:
     """Raise DataError when two blocks gave a row the same key: what they made is then in the run twice."""
     key = decl.entities[table].key
@@ -103,7 +111,8 @@ def _each_key_once(table: str, files: list[Path], decl: Declarations, data: str 
         by = (
             f"The steps that add rows of {table}: {', '.join(steps)}. Every block runs a step for its own households, so a "
             "step makes the key of a new row from the row it is for (step.new_keys) and does not count on from the last "
-            "one, and rows of no household come from a step of their own that reads no table of the households"
+            "one, and rows of no household come from a step of their own that reads no table of the households. Or give the "
+            "step blocks: 1, so that it runs on every household together"
         )
     elif data is None:
         by = (
@@ -117,8 +126,8 @@ def _each_key_once(table: str, files: list[Path], decl: Declarations, data: str 
             f"10**9 + {decl.entities[HOUSEHOLDS].key}, and does not count on from the last one"
         )
     raise DataError(
-        f"{table}: two blocks gave {twice.len():,} rows the same {key}, e.g. {', '.join(map(str, twice.head(5)))}. {by}. "
-        "Or run the project in one piece, with --blocks 1"
+        f"{table}: two blocks gave {twice.len():,} rows the same {key}, e.g. {', '.join(map(str, twice.head(5)))}. {by}"
+        + ("" if steps else ". Or run the project in one piece, with --blocks 1")
     )
 
 

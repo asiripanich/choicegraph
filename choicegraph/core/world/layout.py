@@ -27,7 +27,13 @@ from pathlib import Path
 OUTPUTS = "outputs"
 STATE = "state"
 SKIMS = "state/skims"  # the versions a loop writes
-WORKING = ("blocks", "shared", "passes", "tail")  # what the phases of a run in blocks save, until they are put together
+WORKING = (
+    "blocks",
+    "shared",
+    "parts",
+    "passes",
+    "tail",
+)  # what the phases of a run in blocks save, until they are put together
 TABLE_SUFFIXES = (".parquet", ".csv")
 
 

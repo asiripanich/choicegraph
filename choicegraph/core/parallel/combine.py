@@ -34,6 +34,7 @@ from ..tables import expr as cexpr
 from ..tables.summaries import Summary, merged, partial, whole_region
 from ..world.layout import WORKING, Layout
 from ..world.links import partitioned_entities
+from .block_plan import Planned
 from .merge import merge, read_skipped, read_steps, write_skipped
 from .processes import Job
 
@@ -124,16 +125,21 @@ def needed(
     return want
 
 
-def finish(job: Job, before: list[Path], saves: list[Path], tell: Tell, looped: Looped | None = None) -> None:
+# the steps of each part after the shared phase (core.parallel.block_plan.Part), with the saves it left
+Parts = Sequence[tuple[Sequence[Planned], list[Path]]]
+
+
+def finish(job: Job, before: list[list[Path]], parts: Parts, tell: Tell, looped: Looped | None = None) -> None:
     """Put the saves together in the run's folder, unless the run is not saved, then do what blocks left for the whole.
-    before: the shared phase's saves, whose choices were made before the blocks began. saves: the blocks' own. tell: called
+    before: the saves of each phase before the parts (the shared one's), whose choices are in none of theirs. The last part
+    has the households' tables as the run leaves them; with no part, what is before it has. tell: called
     with the steps run here as they go (core.reporting.board). looped: what a loop that ran in passes left
     (core.parallel.passes)."""
     with runlog.phase("combine phase", job.log, tell):
-        _finish(job, before, saves, looped)
+        _finish(job, before, parts, looped)
 
 
-def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | None) -> None:
+def _finish(job: Job, before: list[list[Path]], parts: Parts, looped: Looped | None) -> None:
     plan, folder, saving, carried = job.plan, job.folder, job.out is not None, job.carried
     assert carried is not None  # the phases before this one ran
     later = plan.in_phase(COMBINE)
@@ -144,9 +150,11 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
     decl = job.request.decl()
     declarations = decl.declarations(job.request.packages)
     save_state = decl.save.keeps_state(job.request.options.get(STATE_OPTION))
-    meta = merge(saves, folder, declarations, partitioned_entities(declarations), before, decl.data)
+    *others, saves = [*before, *(left for _, left in parts)]
+    earlier = [save for phase in others for save in phase]
+    meta = merge(saves, folder, declarations, partitioned_entities(declarations), earlier, decl.data)
     if looped is None:
-        skipped, steps = read_skipped([*before, *saves]), [read_steps(before), read_steps(saves)]
+        skipped, steps = read_skipped([*earlier, *saves]), [read_steps(phase) for phase in [*others, saves]]
     else:  # the passes before the last are gone, and no block saw the last skim version
         skipped, steps = looped.skipped, looped.steps
         meta["state"]["upto"] = None  # the blocks stopped before the steps after the loop; the run did not
@@ -165,23 +173,25 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
         meta.update(started=began.get("started"), ended=None, seconds=None)
     # read by the project loaded below, which works out the summaries
     joins = [p for p in plan.in_phase(BLOCKS) if declarations.packages[p.package].steps[p.index].joins()]
-    left = {state.NOT_RUN: [str(planned) for planned in [*later, *joins]]} if later or joins else {}
-    runs.write(folder, {**meta, **left, "status": "running", "saved_run": True})
+    unrun = {state.NOT_RUN: [str(planned) for planned in [*later, *joins]]} if later or joins else {}
+    runs.write(folder, {**meta, **unrun, "status": "running", "saved_run": True})
     packages = job.request.packages or decl.packages
     sums = read_sums(declarations, packages, saves)
     put_off = [declarations.packages[p.package].steps[p.index] for p in later]
-    parts = {} if job.segments is None else kept.read_parts(saves)
-    more = [] if job.segments is None else kept.reads(declarations, list(packages), job.segments, parts)
+    shares = {} if job.segments is None else kept.read_parts(saves)
+    more = [] if job.segments is None else kept.reads(declarations, list(packages), job.segments, shares)
     only = needed(declarations, packages, sums, put_off, more)
     project = Project._load(folder, only=only, run_dir=folder)
     loaded = project.declarations  # the steps of the project that runs them (a step is found by identity)
     if looped is not None:
         assert plan.loop is not None  # `looped` is what a loop in passes leaves
         project._take_loop(plan.loop.name, looped.rows, looped.averages, looped.made, looped.shadow_rounds)
-    for planned in plan.in_phase(BLOCKS):
-        if plan.loop is not None and plan.loop.holds(planned.position):
-            continue  # the loop's sums were added up, pass by pass, by the process that ran its once-steps
-        loaded.packages[planned.package].steps[planned.index].sum_blocks(project, saves)
+    for steps_of, left in parts:
+        for planned in steps_of:
+            if plan.loop is not None and plan.loop.holds(planned.position):
+                continue  # the loop's sums were added up, pass by pass, by the process that ran its once-steps
+            if planned.phase == BLOCKS:
+                loaded.packages[planned.package].steps[planned.index].sum_blocks(project, left)
     try:
         for planned in later:
             project._run_once(planned.package, planned.index)
@@ -191,9 +201,10 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
         if rows.height:
             rows.write_csv(Layout(folder).steps)
     if saving:
-        for planned in plan.in_phase(BLOCKS):
-            step = loaded.packages[planned.package].steps[planned.index]
-            step.join_blocks(saves, folder, partitioned_entities(declarations))
+        for steps_of, left in parts:
+            for planned in steps_of:
+                step = loaded.packages[planned.package].steps[planned.index]
+                step.join_blocks(left, folder, partitioned_entities(declarations))
         if looped is not None or later:  # what no block ran
             told = resume.record(project)
             of_steps = ("reads", "settings", "constants", "tables", "writes")
@@ -202,7 +213,7 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
         runs.write(folder, {**meta, "status": "running", "saved_run": save_state})
         summaries = project._write_results(folder, sums)
         if job.segments is not None:
-            kept.write(project, job.segments, folder, parts, summaries)
+            kept.write(project, job.segments, folder, shares, summaries)
     del project
     if saving:
         for name in WORKING:

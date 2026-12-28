@@ -247,6 +247,10 @@ class ModelStep(StepDecl):
         wrong = f"{gives}, {ONE_FOR_ALL}" if gives else _counts_keys(project, self, self.options["then"], partitioned)
         return InBlocks(refused=f"has a then: hook that {wrong}" if wrong else "")
 
+    def in_order(self, project: Project, partitioned: frozenset[str]) -> str:
+        said = _counts_keys(project, self, self.options["then"], partitioned) if "then" in self.options else ""
+        return f"has a then: hook that {said}" if said else ""
+
     def alone(self, project: Project, partitioned: frozenset[str]) -> str:
         chooser, alternatives = self._chooses(partitioned)
         if alternatives:
@@ -791,6 +795,9 @@ class PythonStep(StepDecl):
             return InBlocks(refused=f"{gives} and changes {_changed(c)}, {ONE_FOR_ALL}")
         return InBlocks(refused=_counts_keys(project, self, self.target, partitioned))
 
+    def in_order(self, project: Project, partitioned: frozenset[str]) -> str:
+        return _counts_keys(project, self, self.target, partitioned)
+
     def alone(self, project: Project, partitioned: frozenset[str]) -> str:
         c = project._contract(self)
         split, whole = _divided(c, partitioned)
@@ -829,9 +836,6 @@ class PythonStep(StepDecl):
         matrices). Any other runs on the households of each process, and so does one whose files the combine phase
         joins. core.parallel.block_plan.make_plan has refused every step a block cannot run."""
         return not self.joins() and (bool(c.skims) or not c.changes)
-
-    def waits(self, project: Project) -> bool:
-        return self._runs_once(project._contract(self))
 
     def call(self, ctx: StepContext) -> None:
         """Call the function, and write the columns a table step returns."""
