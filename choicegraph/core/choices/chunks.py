@@ -76,10 +76,7 @@ def _measured(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, c
     probe = compiled.bind(
         ctx, head, **{**bind, "skip_stranded": True}
     )  # a probe only measures: stranded rows are not its error
-    held = (
-        sum(v.size for v in probe._cache.values() if isinstance(v, np.ndarray) and v.shape[:1] == (k,) and v.strides[0])
-        / k
-    )
+    held = sum(v.size for v in probe.held() if v.shape[:1] == (k,) and v.strides[0]) / k
     per = 8 * (held + probe.J * (WORKING_COPIES + copies)) + head.estimated_size() / k
     return max(int(mb * 2**20 // per), 1), probe.n == 2
 

@@ -83,14 +83,23 @@ class PairSkim:
         found = (lo < end) & (self.dest[at] == d) & ~np.isnan(v)
         out[found] = v[found]
 
+    def of(self, origins: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """(i, j) of every pair (origins[i], j) in the list."""
+        row, at = self._at(origins)
+        return row, self.dest[at]
+
     def fill(self, origins: np.ndarray, out: np.ndarray) -> None:
         """out[i, j] = the value of pair (origins[i], j), for the pairs that have one."""
-        first, count = self.start[origins], self.start[origins + 1] - self.start[origins]
-        row = np.repeat(np.arange(len(origins)), count)
-        at = np.arange(len(row)) + np.repeat(first - np.r_[0, np.cumsum(count)[:-1]], count)
+        row, at = self._at(origins)
         v = self.read[at]
         ok = ~np.isnan(v)
         out[row[ok], self.dest[at][ok]] = v[ok]
+
+    def _at(self, origins: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """The pairs of these origins: (the place in `origins`, the place in the list)."""
+        first, count = self.start[origins], self.start[origins + 1] - self.start[origins]
+        row = np.repeat(np.arange(len(origins)), count)
+        return row, np.arange(len(row)) + np.repeat(first - np.r_[0, np.cumsum(count)[:-1]], count)
 
 
 @dataclass
@@ -378,6 +387,13 @@ class TwoZoneSkims(Skims):
     def whole(self) -> Skims:
         return self.large
 
+    @cached_property
+    def unpaired(self) -> "TwoZoneSkims":
+        """These skims with no pair of small zones listed: 0 where a skim is not between large zones either."""
+        none = PairSkim(np.zeros(len(self.zone_ids) + 1, np.int64), np.empty(0, np.int32), np.empty(0, np.float32))
+        only = set(self.small.pairs) - self._large_names
+        return TwoZoneSkims(self.large, SmallZones(self.zone_ids, self.small.large_ids, dict.fromkeys(only, none)))
+
     def over(self, version: SkimStore) -> "TwoZoneSkims":
         """These skims with a version laid over the ones between large zones."""
         return TwoZoneSkims(SkimStack(self.large, version), self.small)
@@ -436,7 +452,8 @@ class TwoZoneSkims(Skims):
         self._check(name)
         origins = np.arange(len(self.zone_ids))[orig]
         pairs = self.small.pairs.get(name)
-        to = self.large_at if dest is None or pairs is not None else self.large_at[dest]
+        every = dest is None or pairs is not None  # a pair is laid at its place among all zones
+        to = self.large_at if every else self.large_at[dest]
         if name in self._large_names:
             out = self.large.block(name, period, self.large_at[origins])[:, to]
         else:
@@ -445,6 +462,20 @@ class TwoZoneSkims(Skims):
             pairs.fill(origins, out)
             if dest is not None:
                 out = out[:, dest]
+        return out
+
+    def block_back(self, name: str, period: str, orig, dest) -> np.ndarray:
+        self._check(name)
+        paired = name in self.small.pairs
+        to = self.large_at if paired else self.large_at[dest]
+        if name in self._large_names:
+            every = np.arange(len(self.large.zone_ids))
+            out = self.large.block_back(name, period, self.large_at[orig], every)[:, to]
+        else:
+            out = np.zeros((len(orig), len(to)), np.float32)
+        if paired:
+            self.small.transposed(name).fill(np.asarray(orig), out)
+            out = out[:, dest]
         return out
 
     def warm(self, names, periods=None) -> float:

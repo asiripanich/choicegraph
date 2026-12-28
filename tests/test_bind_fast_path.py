@@ -237,23 +237,6 @@ def test_legs_to_every_via_zone_read_as_a_block_are_the_cells_read_one_by_one(mo
     assert np.array_equal(fast, model.bind(ctx).utilities())
 
 
-def test_two_zone_levels_are_never_read_as_a_block():
-    """Skims between small zones have no whole matrix: `whole` is another object, and the cells are looked up."""
-    ctx, model = _zone_context(False), _zone_model("chooser.am", "IP", ["od.time"])
-
-    class Wrapped(type(ctx.skims)):
-        @property
-        def whole(self):
-            return ctx.skims
-
-    inner = ctx.skims
-    wrapped = Wrapped(inner.zone_ids, inner._m)
-    bound = model.bind(DataContext(ctx.tables, ctx.ids, {}, wrapped, "zones"))
-    ref = next(r for r in model.spec.requires() if r.ns == "od")
-    assert bound._skim_block(ref, bound.od("period"), True) is None
-    assert np.array_equal(bound.utilities(), model.bind(ctx).utilities())
-
-
 def test_text_is_coded_in_the_order_numpy_sorts_it():
     for values in (
         ["work", "Work", "eat", "", "work"],
