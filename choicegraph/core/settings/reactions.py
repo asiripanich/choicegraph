@@ -203,12 +203,18 @@ def problems(test: Reaction, decl: Declarations) -> list[str]:
     if decl.constants is not None:
         lacks = [n for n in test.constants if n not in decl.constants]
         out += [f"{here}: constants: no constant {n!r}{decl.constants.near(n)}" for n in lacks]
-    have = [n for p in decl.packages.values() for n in (*p.summaries, *(s.label for s in p.steps if _is_model(s)))]
+    have = tables(decl)
     known = {*have, *(f"{p}.{n}" for p in decl.packages for n in have)}
     for one in test.reacts:
         if one.summary not in known:
             out.append(f"{here}: reacts: {one.name}: no summary or decision {one.summary!r}{near(one.summary, have)}")
     return out
+
+
+def tables(decl: Declarations) -> list[str]:
+    """The tables that a test can look at: the decision of each model, and the summaries."""
+    each = [(*(s.label for s in p.steps if _is_model(s)), *p.summaries) for p in decl.packages.values()]
+    return list(dict.fromkeys(n for names in each for n in names))
 
 
 def _is_model(step: object) -> bool:

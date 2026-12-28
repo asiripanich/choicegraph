@@ -25,7 +25,7 @@ To fit a model to a survey, see [Estimate in the app](ui-estimate.md).
 |---|---|
 | **The project as it is** | one run, `base` |
 | **a [scenario](scenarios.md)** | one run with its changes, under its own name |
-| **a [study](studies.md)** | many runs, each with other numbers: the form says how many. It keeps the ones that are there already |
+| **a [study](ui-studies.md#run-it)** | many runs, each with other numbers: the form says how many. It keeps the ones that are there already |
 
 The project as it is goes first, because the scenarios [start from the road times](scenarios.md#starting-from-the-base-run) that it ends on and are compared with it.
 Several scenarios go [at the same time](scenarios.md#memory-and-time) where the memory and the cores allow.
@@ -124,7 +124,7 @@ The colour before a step is the table that it writes.
 :file: _generated/showcase/video-loop-limits.html
 ```
 
-![The loop demand_supply open: its head in the run order says at most 6 passes, or under 1%, and its page has a box for each of the two limits](ui-loop.png)
+![The loop demand_supply open: its head in the run order says at most 6 passes, or under 1%, and its page has a box for each limit and for the skims that it keeps](ui-loop.png)
 
 A [demand and supply loop](models/loops.md) ends at the first of its two limits. Click the loop in the run order of the **Models** tab, type a number in
 a box and press Enter:
@@ -133,6 +133,8 @@ a box and press Enter:
 |---|---|---|
 | **At most … passes** | `max_iterations: 10` | the loop never runs more passes than this |
 | **Once demand moves under … %** | `until: {demand_change: 0.01}` | it ends sooner, when a pass moves less demand than this; `1` is `0.01` |
+| **Skims kept** | `keep_versions: 2` | how many [versions of the travel times](models/loops.md#what-a-run-keeps) stay in the run's folder; `all` keeps those of every pass |
+| **What it is for** | `description:` | a sentence for those who read the run order |
 
 Leave the second box empty to run every pass: the file then says `until: {}`. A change is listed [with the others](ui.md#undo-and-revert), with **Undo** and
 **Revert this loop**. **Arrange** changes [what the loop repeats](ui-model.md#the-order-of-the-run), or adds a loop.

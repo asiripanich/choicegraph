@@ -297,10 +297,11 @@ function App() {
     ${stopped ? html`<div class="notice" role="alert"><span>${GONE}</span></div>` : null}
     ${body}</div><//>`;
   if (place.screen === "results") return frame(html`<${ResultsScreen} hash=${place.hash} visit=${(to, replace) => visit(to.slice(1), replace)} signature=${signature} summary=${(name) => visit(setUpAddress("summary", name))}
-    openStep=${open} calibrate=${(name) => visit(runAddress("", "", name))} accepted=${(made) => { setChanges(made); loadAll(); }} toRun=${() => visit("run")} seeTimes=${(run) => visit(runAddress("", run))} />`);
+    openStep=${open} calibrate=${(name) => visit(runAddress("", "", name))} accepted=${(made) => { setChanges(made); loadAll(); }} toRun=${() => visit("run")} seeTimes=${(run) => visit(runAddress("", run))}
+    edits=${{ changes, post: settingEdit, undo, open }} />`);
   if (place.screen === "explain") return frame(html`<${ExplainScreen} place=${place} visit=${(to, replace) => visit(explainAddress(to), replace)} toRun=${() => visit("run")} signature=${signature} />`);
   if (place.screen === "run") return frame(html`<${RunScreen} project=${project} order=${order} reads=${reads} picked=${place.picked} of=${place.of} see=${(...to) => visit(runAddress(...to))}
-    calibrates=${place.calibrates} calibration=${place.calibration} form=${form} setForm=${setForm} setUp=${(name) => visit(setUpAddress("calibration", name))} estimates=${place.estimates} estimate=${(name) => visit(name === undefined ? "run/estimate" : setUpAddress("estimation", name))} seeResults=${(run) => visit(resultsAddress(run))} compare=${(runs) => visit(writeHash(runs).slice(1))} search=${(name) => visit(findAddress(name))} open=${open} />`);
+    calibrates=${place.calibrates} calibration=${place.calibration} form=${form} setForm=${setForm} setUp=${(name) => visit(setUpAddress("calibration", name))} estimates=${place.estimates} estimate=${(name) => visit(name === undefined ? "run/estimate" : setUpAddress("estimation", name))} seeResults=${(run) => visit(resultsAddress(run))} compare=${(runs) => visit(writeHash(runs).slice(1))} toStudy=${() => visit("scenarios")} search=${(name) => visit(findAddress(name))} open=${open} />`);
   if (place.screen === "calibration") return frame(html`<${CalibrationPage} name=${place.name} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
     go=${(name) => visit(name === null ? runAddress("", "", "") : setUpAddress("calibration", name))} run=${(name) => visit(runAddress("", "", name))} toRuns=${() => visit("run")} />`);
   if (place.screen === "estimation") return frame(html`<${EstimationPage} name=${place.name} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
@@ -312,10 +313,10 @@ function App() {
   const bar = (group, idle) => html`<${ChangeBar} changes=${unread ? NO_CHANGES : changes} step=${group} saving=${saving > 0} idle=${unread ? "What the project changes shows here once the file reads again." : idle} undo=${undo} />`;
   if (place.screen === "project") return frame(html`<${ProjectScreen} name=${place.page} file=${place.file} visit=${visit} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open}
     notices=${notices} bar=${bar(`page:${place.page.split("/")[0]}`, "No changes. What you change here is saved at once.")} />`);
-  const runScenario = (name) => { setForm({ ...form, things: [`scenario/${name}`], name: "" }); visit("run"); };
-  if (place.screen === "scenarios" && place.finds) return frame(html`<${FindPage} name=${place.name} reads=${reads} post=${settingEdit} notices=${notices} run=${runScenario}
+  const runColumn = (c) => { setForm({ ...form, things: [`${c.kind}/${c.name}`], name: "", asked: true }); visit("run"); };  // a scenario or a study
+  if (place.screen === "scenarios" && place.finds) return frame(html`<${FindPage} name=${place.name} reads=${reads} post=${settingEdit} notices=${notices} run=${(name) => runColumn({ kind: "scenario", name })}
     go=${(name) => visit(name === null ? "scenarios" : findAddress(name))} toRuns=${() => visit("run")} />`);
-  if (place.screen === "scenarios") return frame(html`<${ScenariosScreen} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open} run=${runScenario}
+  if (place.screen === "scenarios") return frame(html`<${ScenariosScreen} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open} run=${runColumn}
     find=${(name) => visit(findAddress(name))} report=${(run) => visit(resultsAddress(run))} notices=${notices} bar=${bar(null, "No changes. Type in a cell to change what a scenario says.")} />`);
   const loop = isLoop(where.id) ? (order.loops || []).find((l) => `loop:${l.name}` === where.id) : null;
   return frame(html`<div class="cols">

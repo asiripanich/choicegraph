@@ -67,6 +67,7 @@ GROUPS = {
     "page:tables": ("Tables and columns", "page"),
     "page:constants": ("Constants", "page"),
     "page:segments": ("Segments", "page"),
+    "page:reactions": ("Tests of reactions", "page"),
     "page:files": ("Files", "page"),
     "page:scenarios/": ("Scenario {}", "scenario"),
     "page:studies/": ("Study {}", "study"),

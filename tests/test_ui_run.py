@@ -169,7 +169,7 @@ def test_a_batch_of_test_runs_says_how_many_are_done_and_shows_the_one_that_star
         st = runner.status()
         (row,) = st["asked"]
         assert (row["of"], row["state"], row["done"], row["whole"]) == ("react/base", "running", 1, 3)
-        assert st["shown"] == "base-reactions/fuel" and st["batch"] == {"kind": "react", "base": "base"}
+        assert st["shown"] == "base-reactions/fuel" and st["batch"] == {"kind": "react", "base": "base", "about": {}}
         assert [s["status"] for s in st["progress"]["steps"]] == ["running"]
         assert here.pid in runner._parts(["base-reactions"], 0)
         record.set("fuel", "b", "failed", seconds=1.0, peak_gb=0.1, message="no skim SOV")

@@ -298,7 +298,7 @@ def lay_out(
     raw = view.raw
     if isinstance(raw.get("probabilities"), dict):
         return _shares(view, words, step, find, shown)
-    if isinstance(raw.get("interactions"), list):
+    if isinstance(raw.get("interactions"), list) or raw.get("member_alternatives"):
         types = names.member_codes(str(raw.get("member")), str(raw.get("member_type")))
         return _together(view, _with_codes(words, {str(raw.get("member_type")): types}))
     if not view.terms:
@@ -659,7 +659,9 @@ def _together(view: ModelView, words: Words) -> dict:
     cells = _Cells(view)
     alternatives = [str(a) for a in raw.get("member_alternatives") or []]
     column = str(raw.get("member_type") or "")
-    rules = [r for r in raw["interactions"] if isinstance(r, dict) and r.get("coef") and r.get("alt") is not None]
+    rules = [
+        r for r in raw.get("interactions") or [] if isinstance(r, dict) and r.get("coef") and r.get("alt") is not None
+    ]
     types: dict[str, None] = {}
     by_types: dict[tuple[str, ...], dict[str, int]] = {}
     everyone: dict[int, dict[str, int]] = {}
@@ -681,6 +683,8 @@ def _together(view: ModelView, words: Words) -> dict:
         "everyone": [{"count": n, "cells": found} for n, found in sorted(everyone.items())],
         "most": raw.get("max_members"),
         "count": len(rules),
+        "every_type": [{"id": t, "name": words.name(t, column)} for t in words.codes.get(column) or order],
+        "at_once": int(raw.get("max_cardinality") or 3),
     }
 
 
