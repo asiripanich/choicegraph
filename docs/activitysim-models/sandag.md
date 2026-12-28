@@ -9,21 +9,26 @@ for travel that leaves the region, for what a household owns besides cars, and f
 
 ## Get it and run it
 
-The sample data is 320 MB. It is a starter of choicegraph's own, so nothing is imported: the command copies the starter and
-downloads SANDAG's files from [sandag-abm3-example](https://github.com/ActivitySim/sandag-abm3-example) into its `inputs/`.
+SANDAG's model ships with choicegraph as a starter, so nothing is imported. `build.py` downloads its data, 330 MB, from
+[sandag-abm3-example](https://github.com/ActivitySim/sandag-abm3-example) and makes a project in `WORK/sandag`, where `WORK`
+is a folder of your choosing. From a clone of the repository:
 
 ```console
-$ python examples/activitysim/get.py sandag my-sandag
-$ choicegraph run my-sandag --sample 2000
+$ uv sync
+$ uv run python examples/activitysim/build.py sandag WORK
+$ uv run choicegraph run WORK/sandag --sample 2000
 ```
 
-```{literalinclude} ../activitysim_models_output/sandag/run.txt
-:language: text
+The run prints every step with its time and memory:
+
+```{literalinclude} ../activitysim_models_output/sandag.txt
+:language: console
 :class: cg-tall
 ```
 
-On a 4-core, 16 GB cloud machine this took 43 s, or 85 s the first time, while its kernels compile, with 0.95 GB at its peak.
-Trips are between 874 small zones, with road and transit skims between 385 large ones ([two zone levels](../two-zone.md)).
+On 4 cores of a 16 GB cloud machine a run takes 35 to 45 s and under 1 GB of memory, and about 85 s the first time, while its
+kernels compile. Trips are between 874 small zones, with road and transit skims between 385 large ones
+([two zone levels](../two-zone.md)).
 
 ## What is special here
 
@@ -73,7 +78,7 @@ utilities:
 ```
 
 The run ends by writing **25 matrix files** with 205 tables, for road and transit assignment: by time of day, value of time and
-transponder. They are in `my-sandag/runs/base/outputs/activitysim/`.
+transponder. They are in `WORK/sandag/runs/base/outputs/activitysim/`.
 
 ### Full jobs send workers elsewhere
 
@@ -83,27 +88,25 @@ difference](https://github.com/asiripanich/choicegraph/blob/main/choicegraph/ext
 
 ## Try a change: free transit
 
-Make `my-sandag/scenarios/free_transit.yaml`. It reads every transit fare skim times 0:
+The project has a scenario that reads every transit fare skim times 0:
 
-```yaml
-# scenarios/free_transit.yaml
-description: transit is free
-skims:
-  times: {"*_FARE": 0}
+```{literalinclude} ../../examples/activitysim/sandag/scenarios/free_transit.yaml
+:language: yaml
+:caption: scenarios/free_transit.yaml
 ```
 
 ```console
-$ choicegraph run my-sandag --sample 2000 --scenario free_transit
-$ choicegraph compare free_transit my-sandag
+$ uv run choicegraph run WORK/sandag --sample 2000 --scenario free_transit
+$ uv run choicegraph compare free_transit WORK/sandag --models
 ```
 
-```{literalinclude} ../activitysim_models_output/sandag/compare.txt
-:language: text
-:class: cg-tall
+```{literalinclude} ../activitysim_models_output/sandag/free_transit.txt
+:language: console
+:end-before: workplace_location (share)
 ```
 
-Transit goes from 0.8% to 1.0% of trips, and driving alone from 30.2% to 29.6%. Some workers also pick other workplaces. The
-numbers are small at this size, and a `?` marks a change that may be chance.
+Transit goes from 0.8% to 1.0% of trips, and driving alone from 30.2% to 29.6%. Where some people work changes too, further
+down in what `compare` prints. The numbers are small at this size, and a `?` marks a change that may be chance.
 
 ## How far it matches ActivitySim
 
