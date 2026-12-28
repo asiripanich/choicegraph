@@ -31,6 +31,8 @@ can change between releases, and no compatibility shims are kept.
   added, and Undo takes the files that it made away again ([Add a step](docs/ui-model.md#add-a-step)).
 - **`probabilities:` with `match: []`, the same shares for every row, stopped the run**, though lint passed it. It draws from the one row of the table now.
 - In the browser app, a rule or an attribute for an option called `yes` or `no` could not be written.
+- **A warning in a run's output is a note.** It is one line, `note: ...`, as the commands print their other notes, and no longer names the line of choicegraph's code that
+  gave it. `explain --shares --analytic` printed such a warning twice.
 - **An example for fractional runs**, `examples/mtc_segments`: the 5,000 households of prototype_mtc as 1,477 weighted segments, each with the probability
   of every number of cars, and the expected households by zone ([Micro and fractional runs](docs/concepts/micro-fractional.md#try-it-car-ownership-by-segment)).
 - **A run uses every core with nothing set.** It counts the households, the cores and the free memory, and picks one number of blocks for the whole run: as many at once as
