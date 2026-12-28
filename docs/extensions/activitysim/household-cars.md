@@ -48,8 +48,9 @@ prepare:
     car_available: household.auto_ownership > 0
 ```
 
-**3. Keep `method: eet`** in `project.yaml`, which is [the default](../../concepts/packages.md#how-choices-are-drawn). What a car is worth
-counts the error terms, and `monte_carlo` has none.
+**3. Draw the choices with `method: eet`**, [the default](../../concepts/packages.md#how-choices-are-drawn). What a car is worth counts
+the error terms, and `monte_carlo` has none. The MTC and SANDAG starters say `method: monte_carlo` in `project.yaml`, to draw as
+ActivitySim does: take that line out.
 
 ## What the tours hold
 
