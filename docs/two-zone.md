@@ -102,12 +102,12 @@ utilities for 25,000 small zones for every chooser. Each zone is drawn with exac
 
 This works when every term of the sample model reads either skims between large zones or columns of the destination, never both. A model
 that doesn't split this way (a pair skim, or a term that multiplies a destination column by a skim) computes utilities for every small zone and says so
-in a warning. At a region's size that is too slow, so change the spec ([the maths](develop/skims.md#sampling-among-small-zones)).
+in a warning. That is as many times the work as a large zone has small ones, so split the terms where you can
+([the maths](develop/skims.md#sampling-among-small-zones)).
 
 ## Not covered yet
 
 - Destination models without `sample:`, and fractional runs, still compute utilities for every small zone.
-- Utilities and logsums that read the skims are computed with NumPy, not by a compiled kernel.
 - A Poisson sample (`sample: {method: poisson}`, the default with explicit error terms)
   draws each zone on its own, so it computes utilities for every small zone, and says so in a warning.
 - The park and ride origin-destination kind (`activitysim.od`) draws its own sample and

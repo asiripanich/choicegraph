@@ -21,16 +21,97 @@ from ..expressions import OPERATIONS
 from .plan import Value
 
 # How a kernel reads a skim cell. A leg is a float32 matrix, or a tuple (codes, values) of a coded
-# one: Numba picks the branch when it compiles for the leg's type (a branch on isinstance is
-# pruned), so the source is the same for any mix of float and coded legs. Written into each kernel's
+# one, or with two zone levels (twozone.TwoZoneSkims) a tuple that begins with a tuple (plan.small_leg): the
+# matrix between large zones, with the large zone of each small one and, for a skim that some pairs of small
+# zones have a value of, those pairs by origin. Numba picks the branch when it compiles for the leg's type (a
+# branch on isinstance is pruned), so the source is the same for any mix of legs. Written into each kernel's
 # source, as a function it calls cannot live in another file (see cache.py).
 CELL = """
 
 @njit(cache=True, nogil=True, _nrt=False)
-def cell(P, x, y):
+def whole(P, x, y):
     if isinstance(P, tuple):
         return np.float64(P[1][P[0][x, y]])
     return np.float64(P[x, y])
+
+
+@njit(cache=True, nogil=True, _nrt=False)
+def paired(P, x, y):
+    at, start, dest, values = P[1]
+    lo = start[x]
+    end = start[x + 1]
+    hi = end
+    while lo < hi:
+        mid = (lo + hi) >> 1
+        if dest[mid] < y:
+            lo = mid + 1
+        else:
+            hi = mid
+    if lo < end and dest[lo] == y:
+        v = np.float64(values[lo])
+        if v == v:
+            return v
+    return whole(P[0][0], at[x], at[y])
+
+
+@njit(cache=True, nogil=True, _nrt=False)
+def cell(P, x, y):
+    if isinstance(P, tuple):
+        if isinstance(P[0], tuple):
+            if isinstance(P[1], tuple):
+                return paired(P, x, y)
+            return whole(P[0][0], P[1][x], P[1][y])
+        return np.float64(P[1][P[0][x, y]])
+    return np.float64(P[x, y])
+"""
+
+# How a kernel that goes over every zone reads them from one zone: `line` gives what `along` reads. That is the
+# matrix itself, or with two zone levels the values to every small zone, laid out in `room`: a search among the
+# pairs for each zone would take longer than all else
+LINE = """
+
+@njit(cache=True, nogil=True)
+def room(P):
+    if isinstance(P, tuple):
+        if isinstance(P[0], tuple):
+            if isinstance(P[1], tuple):
+                return np.empty(P[1][0].shape[0])
+            return np.empty(P[1].shape[0])
+    return np.empty(0)
+
+
+@njit(cache=True, nogil=True, _nrt=False)
+def spread(M, at, x, W):
+    X = at[x]
+    for y in range(at.shape[0]):
+        W[y] = whole(M, X, at[y])
+
+
+@njit(cache=True, nogil=True)
+def line(P, x, W):
+    if isinstance(P, tuple):
+        if isinstance(P[0], tuple):
+            if x >= 0:
+                if isinstance(P[1], tuple):
+                    at, start, dest, values = P[1]
+                    spread(P[0][0], at, x, W)
+                    for k in range(start[x], start[x + 1]):
+                        v = np.float64(values[k])
+                        if v == v:
+                            W[dest[k]] = v
+                else:
+                    spread(P[0][0], P[1], x, W)
+            return W
+    return P
+
+
+@njit(cache=True, nogil=True)
+def along(L, x, y):
+    if isinstance(L, tuple):
+        return np.float64(L[1][L[0][x, y]])
+    if L.ndim == 1:
+        return np.float64(L[y])
+    return np.float64(L[x, y])
 """
 
 TOP = -1  # the scope of a value more than one alternative reads

@@ -306,8 +306,8 @@ def test_blocks_read_scaled_skims_as_one_piece_does(loop):
 
 
 def test_compile_reads_the_same_types(city):
-    from choicegraph.core.compile_kernels import store_coding
+    from choicegraph.core.compile_kernels import store_types
 
     scenario(city, "dear", {"times": {"*": 2}})
     plain, dear = (Project(ProjectDecl.load(city, scenario=n), build=False) for n in (None, "dear"))
-    assert store_coding(plain) == store_coding(dear) and dear.world.skim_catalog.current().coding.keys() == {*CODED}
+    assert store_types(plain) == store_types(dear) and dear.world.skim_catalog.current().coding.keys() == {*CODED}

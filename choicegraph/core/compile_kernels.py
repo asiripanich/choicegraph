@@ -30,13 +30,14 @@ from ..engine import SAMPLE_KEY, CompiledModel
 from ..evaluator import varies_for
 from ..kernels import logsum_numba, runtime, utility_numba
 from ..kernels.logsum_plan import LogsumPlan, plan_logsums, worth_a_row_kernel
-from ..kernels.plan import NotPlanned, read_only
+from ..kernels.plan import NotPlanned, SkimTypes, read_only
 from ..kernels.utility_plan import UtilityPlan, plan_utilities
 from ..machine import cores
 from ..machine.spawn import SPAWN
 from ..skimstore import SkimStore
 from ..spec import ChoiceModel
 from ..spec_tree import Ref
+from ..twozone import SmallZones
 from ..viazone import VIA_KEY
 from .project import Project
 from .reporting.colour import mark, show
@@ -167,37 +168,43 @@ def find(models: Iterable[object]) -> tuple[list[Kernel], dict[str, str]]:
     return list(kernels.values()), {m: why for m, why in refused.items() if m not in planned}
 
 
-def store_coding(project: Project) -> tuple[dict[str, str], list[str]]:
-    """(which skims the project's stores keep as codes, and the stores not built yet). A kernel
-    is compiled for the types of its skims, so it is built for the coded ones as the run will
-    read them; the manifest is read, no matrix. A skim the stores disagree on is left out."""
+def store_types(project: Project) -> tuple[SkimTypes, list[str]]:
+    """(how the project's stores keep its skims, the stores not built yet). A kernel
+    is compiled for the types of its skims, so it is built for them as the run will
+    read them; the manifests are read, no matrix. A skim the stores disagree on is taken for a float32 one."""
     kinds: dict[str, set[str | None]] = {}  # skim -> how each store with it keeps it (None: as float32)
     missing: list[str] = []
-    for folder in project.world.skim_catalog.stores():
+    catalog = project.world.skim_catalog
+    for folder in catalog.stores():
         if not (folder / "manifest.json").exists():
             missing.append(str(folder))
             continue
         store = SkimStore(folder)
         for name in store.names():
             kinds.setdefault(name, set()).add(store.coding.get(name))
-    return {n: kind for n, (kind, *others) in kinds.items() if kind is not None and not others}, missing
+    codes = {n: kind for n, (kind, *others) in kinds.items() if kind is not None and not others}
+    if (small := catalog.small_zones) is None:
+        return SkimTypes(codes), missing
+    if not (small / "manifest.json").exists():
+        return SkimTypes(codes, frozenset()), [*missing, str(small)]
+    return SkimTypes(codes, frozenset(SmallZones.open(small).pairs)), missing
 
 
-def built_coding(project: Project) -> tuple[dict[str, str], list[str]]:
-    """`store_coding`, once the project's skim store is built from its omx files if need be, as a run
+def built_types(project: Project) -> tuple[SkimTypes, list[str]]:
+    """`store_types`, once the project's skim store is built from its omx files if need be, as a run
     builds it before its first step: a kernel compiles for the types of the skims it will read, so
     the types are known only when the store is. The second part lists the stores that cannot be
     built (no manifest and nothing to build them from)."""
     project.world.skim_catalog.build_stores()
-    return store_coding(project)
+    return store_types(project)
 
 
-def helpers(coding: dict[str, str] | None = None, two_zones: bool = False) -> list[Helper]:
-    """The helper kernels a run uses besides the models' own, for the skims a store keeps as `coding` says.
-    two_zones: the project's skims have small zones too (`SkimCatalog.two_zones`)."""
+def helpers(types: SkimTypes | None = None) -> list[Helper]:
+    """The helper kernels a run uses besides the models' own, for skims kept as `types` says."""
+    types = types or SkimTypes()
     found = [Helper("gather")]
-    found += [Helper("gather_coded", kind) for kind in sorted(set((coding or {}).values()))]
-    found += [Helper("overlay")] if two_zones else []
+    found += [Helper("gather_coded", kind) for kind in sorted(set(types.codes.values()))]
+    found += [Helper("overlay")] if types.pairs is not None else []
     return found + [Helper("inverse_cdf"), Helper("sample_rows")]
 
 
@@ -224,39 +231,39 @@ def _helper_call(helper: Helper) -> tuple[Callable, tuple]:
     return pick.sample_rows, (one, one.copy(), ints, floats.copy(), ints + 1, taken, taken.copy(), floats.copy())
 
 
-def _warm(kernel: "Kernel | Helper", coding: dict[str, str] | None = None, check: bool = False) -> Result:
+def _warm(kernel: "Kernel | Helper", types: SkimTypes | None = None, check: bool = False) -> Result:
     """Compile the kernel or load it; with `check`, only say (in `compiled`) whether it would compile."""
     if isinstance(kernel, Helper):
         compiled, args = _helper_call(kernel)
         name = f"helper-{kernel.function}-{kernel.codes or 'float32'}"
         return Result(kernel, *runtime.warm(compiled, name, args, check))
     if isinstance(kernel.plan, LogsumPlan):
-        return Result(kernel, *logsum_numba.warm(kernel.plan, coding, check))
+        return Result(kernel, *logsum_numba.warm(kernel.plan, types, check))
     warm = utility_numba.warm_sample if kernel.sample else utility_numba.warm
-    return Result(kernel, *warm(kernel.plan, coding, check))
+    return Result(kernel, *warm(kernel.plan, types, check))
 
 
-def missing(kernels: "list[Kernel | Helper]", coding: dict[str, str] | None = None) -> "list[Kernel | Helper]":
+def missing(kernels: "list[Kernel | Helper]", types: SkimTypes | None = None) -> "list[Kernel | Helper]":
     """The kernels Numba's cache does not hold yet, for the skims of the stores: a look at its
     index for each, with nothing loaded or compiled, so that a warm cache costs a fraction of a second."""
-    return [k for k in kernels if _warm(k, coding, check=True).compiled]
+    return [k for k in kernels if _warm(k, types, check=True).compiled]
 
 
 def compile_all(
-    kernels: "list[Kernel | Helper]", processes: int | None = None, coding: dict[str, str] | None = None
+    kernels: "list[Kernel | Helper]", processes: int | None = None, types: SkimTypes | None = None
 ) -> Iterator[Result]:
     """Compile the kernels, giving each result as it is done. In `processes` separate
     processes (default: one for each, up to the cores and MAX_PROCESSES); one runs here.
-    `coding` says which skims are coded (`store_coding`)."""
+    `types` says how the skims are kept (`store_types`)."""
     n = processes or min(len(kernels), cores.available(), MAX_PROCESSES)
     if cores.capped():  # --cores caps the processes too, whatever --processes asked for
         n = min(n, cores.available())
     if n <= 1 or len(kernels) <= 1:
         for kernel in kernels:
-            yield _warm(kernel, coding)
+            yield _warm(kernel, types)
         return
     with ProcessPoolExecutor(n, mp_context=SPAWN) as pool:
-        futures: list[Future[Result]] = [pool.submit(_warm, kernel, coding) for kernel in kernels]
+        futures: list[Future[Result]] = [pool.submit(_warm, kernel, types) for kernel in kernels]
         for done in as_completed(futures):
             yield done.result()
 
@@ -264,24 +271,26 @@ def compile_all(
 class Background:
     """Plan the project's kernels, find the ones the cache lacks and compile them in separate
     processes, all in a thread of its own while the caller does other work (a run loads its data
-    meanwhile). `wait` joins it and says what happened."""
+    meanwhile). `wait` joins it and says what happened. types: how the skims are kept, None when that is not known yet (with two
+    zone levels, an input adapter writes the store as the data loads): then nothing is compiled, and the steps compile what they need."""
 
-    def __init__(self, project: Project, processes: int | None = None, coding: dict[str, str] | None = None):
+    def __init__(self, project: Project, processes: int | None = None, types: SkimTypes | None = None):
         self.kernels: list[Kernel | Helper] = []  # the ones the cache lacks, once the thread has found them
         self.results: list[Result] = []
         self.failure: Exception | None = None
         self.started = time.perf_counter()
-        self._thread = threading.Thread(target=self._go, args=(project, processes, coding), name="choicegraph-compile")
+        self._thread = threading.Thread(target=self._go, args=(project, processes, types), name="choicegraph-compile")
         self._thread.start()
 
-    def _go(self, project: Project, processes: int | None, coding: dict[str, str] | None) -> None:
+    def _go(self, project: Project, processes: int | None, types: SkimTypes | None) -> None:
+        if types is None:
+            return
         try:
             kernels, _ = find(compiled_models(project))
-            two_zones = project.world.skim_catalog.two_zones
-            self.kernels = missing([*kernels, *(helpers(coding, two_zones) if kernels else [])], coding)
+            self.kernels = missing([*kernels, *(helpers(types) if kernels else [])], types)
             if self.kernels:
                 show(mark("quiet", f"kernels: compiling the {len(self.kernels)} the cache lacks while the data loads"))
-                for done in compile_all(self.kernels, processes, coding):
+                for done in compile_all(self.kernels, processes, types):
                     self.results.append(done)
         except Exception as exc:  # reported by `wait`: the run goes on and compiles what is left when a step needs it
             self.failure = exc
@@ -305,7 +314,10 @@ def start(project: Project, processes: int | None = None) -> Background:
     """Start, in the background, compiling the kernels the project's models need and the cache
     lacks: the up-front compile of `choicegraph run`. `project` is made with `build=False`, so no
     data is loaded. Its skim store is built here if need be, before this returns, because a kernel
-    compiles for the types of its skims (`built_coding`); the planning of the kernels, the look at
+    compiles for the types of its skims (`built_types`); the planning of the kernels, the look at
     the cache and the compiling go on in the background."""
-    coding, _ = built_coding(project)
-    return Background(project, processes, coding)
+    types, unbuilt = built_types(project)
+    unknown = (
+        unbuilt and types.pairs is not None
+    )  # which skims pairs of small zones have; one level is taken for float32
+    return Background(project, processes, None if unknown else types)

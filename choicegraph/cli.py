@@ -1132,12 +1132,12 @@ def cmd_compile(args) -> int:
     from .core.compile_kernels import (
         Helper,
         Kernel,
-        built_coding,
+        built_types,
         compile_all,
         compiled_models,
         find,
         helpers,
-        store_coding,
+        store_types,
     )
 
     options = option_pairs(args.option, "--option")
@@ -1158,16 +1158,13 @@ def cmd_compile(args) -> int:
         return 0
     names = lambda k: k.label
     if args.list:  # looks at the store if it is built, and builds nothing
-        listed: list[Kernel | Helper] = [
-            *kernels,
-            *helpers(store_coding(project)[0], project.world.skim_catalog.two_zones),
-        ]
+        listed: list[Kernel | Helper] = [*kernels, *helpers(store_types(project)[0])]
         for k in listed:
             print(f"  {names(k)}: {k.what}")
         print(f"{len(kernels)} kernels and their helpers, kept in {cache.folder()}")
         return 0
     try:
-        coding, unbuilt = built_coding(project)  # as a run does: a kernel is built for the types of its skims
+        types, unbuilt = built_types(project)  # as a run does: a kernel is built for the types of its skims
     except (KeyError, ValueError, OSError) as exc:
         raise SpecError(f"the skim store could not be built: {exc}") from exc
     if unbuilt:
@@ -1175,12 +1172,12 @@ def cmd_compile(args) -> int:
             f"the skim store {unbuilt[0]} is not built and there is nothing to build it from. Kernels are"
             " built for the types of the skims a run reads, and the store keeps them as codes: compile once it exists"
         )
-    todo: list[Kernel | Helper] = [*kernels, *helpers(coding, project.world.skim_catalog.two_zones)]
+    todo: list[Kernel | Helper] = [*kernels, *helpers(types)]
     name = mark("strong", f"{project.decl.name}:")
     show(f"{name} {len(kernels)} kernels and {len(todo) - len(kernels)} helpers to build")
     start, fresh, failed = time.perf_counter(), 0, 0
     try:
-        for done in compile_all(todo, args.processes, coding):
+        for done in compile_all(todo, args.processes, types):
             fresh += done.compiled
             how = (
                 f"compiled in {done.seconds:.1f} s"

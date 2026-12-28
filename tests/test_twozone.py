@@ -1,6 +1,8 @@
 """Two zone levels: skims between large zones, and a few between near pairs of small
 zones, read as if every one had been copied out to all pairs of small zones."""
 
+from types import SimpleNamespace
+
 import numba
 import numpy as np
 import polars as pl
@@ -8,13 +10,19 @@ import pytest
 
 import choicegraph
 import choicegraph.kernels.gather
-from choicegraph import SkimStore
+from choicegraph import SkimStore, engine
+from choicegraph.core.compile_kernels import Helper, _helper_call, helpers, store_types
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.tables.matrices import sum_trips
 from choicegraph.core.world.catalog import build_catalog, parse_catalog, take_scaling
 from choicegraph.data import PARALLEL_GATHER_MIN, DataContext, PeriodGroups
-from choicegraph.engine import compile_model
+from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.errors import DataError
+from choicegraph.evaluator import Evaluator
+from choicegraph.kernels.plan import example_legs
+from choicegraph.kernels.report import collecting
+from choicegraph.kernels.utility_plan import plan_utilities, utility_data
+from choicegraph.rng import RandomStreams
 from choicegraph.skimstore import SkimStoreWriter, store_digest, sync_store
 from choicegraph.spec import parse_spec
 from choicegraph.twozone import SmallZones, SmallZonesWriter, TwoZoneSkims, write_two_zone_store
@@ -133,19 +141,19 @@ def test_large_lookups_run_the_compiled_search(two, copied):
 
 
 def test_compile_builds_the_search_for_the_types_a_lookup_gives_it(folders, two, monkeypatch):
-    from choicegraph.core.compile_kernels import Helper, _helper_call, helpers
-
     given = []
     monkeypatch.setattr("choicegraph.kernels.gather.overlay", lambda *args: given.append(args))
     monkeypatch.setattr("choicegraph.twozone.PARALLEL_GATHER_MIN", 1)
     two.lookup("DISTWALK", SMALL[:, None], SMALL, "AM")
-    types = lambda args: [numba.typeof(a) for a in args]
-    assert types(given[0]) == types(_helper_call(Helper("overlay"))[1])
+    typed = lambda args: [numba.typeof(a) for a in args]
+    assert typed(given[0]) == typed(_helper_call(Helper("overlay"))[1])
 
-    for skims, two_zones in ({"store": "large", "small_zones": "small"}, True), ({"store": "large"}, False):
+    large, small = map(str, folders)
+    for skims, two_zones in ({"store": large, "small_zones": small}, True), ({"store": large}, False):
         catalog = build_catalog(parse_catalog(skims, "p"), folders[0].parent, {})
-        assert catalog.two_zones is two_zones
-        assert (Helper("overlay") in helpers({}, catalog.two_zones)) is two_zones
+        types, missing = store_types(SimpleNamespace(world=SimpleNamespace(skim_catalog=catalog)))  # type: ignore[arg-type]
+        assert not missing and types.pairs == ({"DISTWALK", "BIKE", "MINUTES"} if two_zones else None)
+        assert (Helper("overlay") in helpers(types)) is two_zones
 
 
 OD = {"orig": "chooser.home_zone", "period": "chooser.period"}
@@ -215,6 +223,113 @@ def test_the_return_leg_reads_the_other_direction(two, copied):
     assert np.array_equal(model.bind(context(two)).utilities(), model.bind(context(copied)).utilities())
 
 
+def sampled():
+    """A choice of zone among a sample of 5. Its legs, to the zone and from it, read a skim between large zones only, one
+    that some pairs of small zones have too, and one that only they have; `out` and `back` are logsums of a mode to and
+    from the zone."""
+    legs = [f"p.{b} * {leg}.{x}" for x in ("TIME", "DISTWALK", "BIKE") for b, leg in (("b", "od"), ("c", "dp"))]
+    raw = {
+        "unit": "tours",
+        "od": {**OD, "primary": "chooser.dest_zone"},
+        "alternatives_from": "zones",
+        "alternatives": ["zone"],
+        "utilities": [*legs, "log(dest.jobs)"],
+    }
+    near = {"zone": "not (chooser.slow < 1 and dp.BIKE > 9) and od.DISTWALK < 8"}
+    mode, coefficients = models()[0], {"b": -0.1, "c": -0.02, "theta": 0.7}
+    sampler = compile_model(parse_spec({**raw, "model": "place_sample", "availability": near}), coefficients)
+    place = {
+        **raw,
+        "model": "place",
+        "utilities": [*raw["utilities"], "p.theta * logsum.out", "p.theta * logsum.back"],
+        "logsums": {"out": "mode.yaml", "back": "mode.yaml"},
+        "logsum_inputs": {"back": {"home_zone": "alt.zone_id"}},
+        "sample": {"size": 5, "spec": "place_sample.yaml"},
+    }
+    return compile_model(parse_spec(place), coefficients, {SAMPLE_KEY: sampler, "out": mode, "back": mode})
+
+
+def same_from_kernels(two, monkeypatch):
+    """Kernels give a two-zone model the sample, the logsums and the utilities that NumPy gives it."""
+    model, ctx, draws = sampled(), context(two), RandomStreams(3).step("place.sample")
+    bound = []
+    for least in (1, 10**12):
+        monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", least)
+        monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", least)
+        with collecting() as report, pytest.warns(UserWarning, match="is a skim between pairs"):
+            bound.append(model.bind(ctx, draws=draws, terms=False))
+            bound[-1].utilities()
+        assert report.engine == ("kernel" if least == 1 else "numpy") and not (
+            report.why or (report.numpy and least == 1)
+        )
+    kernel, numpy_ = bound
+    assert kernel.picks.any(axis=1).all() and np.array_equal(kernel.drawn, numpy_.drawn)
+    assert np.array_equal(kernel.picks, numpy_.picks)
+    assert np.allclose(kernel.pick_prob, numpy_.pick_prob, rtol=1e-12, atol=0)
+    there = kernel.picks > 0
+    assert np.allclose(kernel.utilities()[there], numpy_.utilities()[there], rtol=1e-12, atol=1e-12)
+
+
+def test_kernels_read_both_zone_levels(two, monkeypatch, plain_logsums, plain_utilities):
+    same_from_kernels(two, monkeypatch)
+
+
+@pytest.mark.slow
+def test_compiled_kernels_read_both_zone_levels(two, monkeypatch):
+    same_from_kernels(two, monkeypatch)
+
+
+def test_compile_builds_kernels_for_the_types_of_both_zone_levels(folders, two):
+    skims, ctx = {"store": str(folders[0]), "small_zones": str(folders[1])}, context(two)
+    catalog = build_catalog(parse_catalog(skims, "p"), folders[0].parent, {})
+    types, _ = store_types(SimpleNamespace(world=SimpleNamespace(skim_catalog=catalog)))  # type: ignore[arg-type]
+    model = sampled().submodels[SAMPLE_KEY]
+    plan = plan_utilities(model.spec)
+    legs = utility_data(plan, Evaluator(model, ctx, ctx.table("tours"))).parts[0].skims
+    assert len(legs) == 6 and [numba.typeof(leg) for leg in legs] == [
+        numba.typeof(leg) for leg in example_legs(plan, types)
+    ]
+
+
+def turned(small, name):
+    """The pairs of a skim by destination, back in the order of the origins."""
+    pairs = small.transposed(name)
+    to = np.repeat(np.arange(len(small.zone_ids)), np.diff(pairs.start))
+    back = np.lexsort((to, pairs.dest))
+    return pairs.dest[back], to[back], pairs.read[back]
+
+
+@pytest.mark.parametrize("at_once", [7, 1 << 20])
+def test_the_pairs_by_destination_are_a_file_that_later_runs_map(tmp_path, monkeypatch, at_once):
+    monkeypatch.setattr("choicegraph.twozone.TURN_PAIRS", at_once)
+    folder = write_small(tmp_path / "small")
+    small = SmallZones.open(folder, {"MINUTES": 2.0})
+    for name, pairs in small.pairs.items():
+        o = np.repeat(np.arange(12), np.diff(pairs.start))
+        for got, want in zip(turned(small, name), (o, pairs.dest, pairs.read), strict=True):
+            assert np.array_equal(got, want, equal_nan=got.dtype.kind == "f")
+        by_hand = SmallZones(small.zone_ids, small.large_ids, {name: pairs})  # of no folder: held in memory
+        assert np.array_equal(turned(by_hand, name)[2], pairs.read, equal_nan=True)
+    made = sorted(p.name for p in (folder / "transposed").rglob("*.npy"))
+    assert made.count("dest.npy") == 2 and len(made) == 7  # two lists: start, dest and a file for each skim
+    before = {p: p.stat().st_ino for p in folder.rglob("*.npy")}
+    SmallZones.open(folder).transposed("BIKE")
+    assert before == {p: p.stat().st_ino for p in folder.rglob("*.npy")}
+    # a list put in the folder since is another one
+    monkeypatch.setattr("choicegraph.twozone._newer", lambda path, than: False)
+    SmallZones.open(folder).transposed("BIKE")
+    assert before != {p: p.stat().st_ino for p in folder.rglob("*.npy")}
+    # nowhere to write: in memory
+    monkeypatch.setattr("choicegraph.twozone._write_turned", lambda *args: (_ for _ in ()).throw(PermissionError()))
+    assert np.array_equal(turned(SmallZones.open(folder), "BIKE")[2], small.pairs["BIKE"].read)
+
+
+def test_a_list_of_no_pairs_can_be_turned(tmp_path):
+    with SmallZonesWriter(tmp_path / "small", SMALL, LARGE_OF) as w:
+        w.add_pairs([], [], {"BIKE": np.zeros(0)})
+    assert SmallZones.open(tmp_path / "small").transposed("BIKE").start.tolist() == [0] * 13
+
+
 def test_the_catalog_lays_versions_over_the_large_zones(folders, tmp_path):
     large, small = folders
     spec = parse_catalog({"store": "large", "small_zones": "small"}, "p")
@@ -234,7 +349,7 @@ def test_the_catalog_lays_versions_over_the_large_zones(folders, tmp_path):
     # a second store of skims: lies over the large zones too
     spec = parse_catalog([{"store": "large", "small_zones": "small"}, str(tmp_path / "v1")], "p")
     listed = build_catalog(spec, tmp_path, {"skims_dir": str(large.parent)})
-    assert listed.two_zones and np.array_equal(get(listed.current(), "TIME", "AM"), get(after, "TIME", "AM"))
+    assert listed.small_zones and np.array_equal(get(listed.current(), "TIME", "AM"), get(after, "TIME", "AM"))
 
 
 def test_times_scales_a_skim_at_both_levels(folders, two, tmp_path):
