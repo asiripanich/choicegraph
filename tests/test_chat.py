@@ -37,6 +37,9 @@ def chat(tmp_path) -> Chat:
     return Chat(make(tmp_path))
 
 
+shares_the_runs = pytest.mark.xdist_group("chat")  # so that `ran` is made once
+
+
 @pytest.fixture(scope="module")
 def ran(tmp_path_factory) -> tuple[Chat, str]:
     """A chat that wrote a scenario and ran it, with what it was told of the run: the project's own run went first."""
@@ -110,6 +113,8 @@ def test_a_scenario_that_is_refused_leaves_no_file(chat, name, changes, why):
 
 
 # --------------------------------------------------------------------------- runs and results
+@pytest.mark.slow
+@shares_the_runs
 def test_a_scenario_is_run_beside_the_project_and_read_against_it(ran):
     chat, said = ran
     assert said.startswith("dearer finished in ")
@@ -132,6 +137,8 @@ def test_a_scenario_is_run_beside_the_project_and_read_against_it(ran):
             chat.results(**wrong)
 
 
+@pytest.mark.slow
+@shares_the_runs
 def test_the_run_that_all_are_read_against_is_not_made_again(ran):
     chat, _ = ran
     with pytest.raises(ChoicegraphError, match="has a finished run, base"):
@@ -142,6 +149,8 @@ def test_the_run_that_all_are_read_against_is_not_made_again(ran):
         chat.stop_run("base")
 
 
+@pytest.mark.slow
+@shares_the_runs
 def test_a_run_that_failed_says_where_and_keeps_the_reason_here(ran, tmp_path):
     root = shutil.copytree(ran[0].workspace.root, tmp_path / SECRET)
     failed = '{"status": "failed", "message": "household 123456 has no zone", "seconds": 2}'
@@ -150,6 +159,8 @@ def test_a_run_that_failed_says_where_and_keeps_the_reason_here(ran, tmp_path):
     assert "dearer failed" in said and "runs/dearer/run.log" in said and "123456" not in said
 
 
+@pytest.mark.slow
+@shares_the_runs
 def test_no_answer_holds_a_place_a_handful_of_people_or_a_path(ran):
     chat, _ = ran
     names = [r["name"] for r in chat.dashboard.view("base", ["dearer"], {})["panels"]]
@@ -174,6 +185,8 @@ def pages(tmp_path, monkeypatch) -> list[str]:
     return opened
 
 
+@pytest.mark.slow
+@shares_the_runs
 def test_the_app_opens_on_the_results_of_a_run(ran, pages):
     chat, _ = ran
     said = [chat.open_app("dearer"), chat.open_app("base"), chat.open_app()]
@@ -239,6 +252,8 @@ def test_an_app_that_can_open_no_port_says_what_to_do(chat, pages, monkeypatch):
 
 
 # --------------------------------------------------------------------------- the protocol
+@pytest.mark.slow
+@shares_the_runs
 def test_the_server_answers_as_the_protocol_has_it(ran):
     """An app that draws charts gets the numbers of one beside the text; another gets how to draw them."""
     from mcp import Client
