@@ -322,7 +322,7 @@ VIDEOS = (
     Video(
         "app-step-settings",
         "Settings of a step",
-        "0:45",
+        "0:48",
         "ui-model",
         "Sample more zones, change how shadow prices are found, and give a step memory of its own, each with a control.",
         section="#settings-of-a-step",
