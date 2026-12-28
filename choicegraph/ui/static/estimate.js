@@ -120,7 +120,7 @@ function Made({ name, signature, go, saved, runs }) {
     ${going ? html`<div class="notice" role="alert"><span>The files of <span class="mono">estimations/${name}</span> are deleted. What it found stays in <span class="mono">runs/${name}</span>, and so do values that were accepted.</span>
       <button class="btn" onClick=${async () => { if (await send("delete")) go(null); }}>Delete it</button><button class="btn" onClick=${() => setGoing(false)}>Keep it</button></div>` : null}
     ${it.error ? html`<div class="fit bad" role="alert"><b>The file does not read.</b> ${it.error}</div>` : html`
-      <${Box} class="cs-say" aria-label="What it is for" placeholder="What it is for, in one line" value=${it.description} save=${(v) => send("key", { path: ["description"], value: v })} />
+      <${Box} data-words class="cs-say" aria-label="What it is for" placeholder="What it is for, in one line" value=${it.description} save=${(v) => send("key", { path: ["description"], value: v })} />
       <nav class="vtabs" aria-label="Parts">${pick("setup", "Set-up")}${pick("result", "Result")}</nav>
       ${error ? html`<div class="fit bad" role="alert"><b>${on === "setup" ? "Not written." : "Not done."}</b> ${error} <button class="slink" onClick=${() => setError(null)}>Close</button></div>` : null}
       ${on === "setup" ? html`<${Ready} what=${plan.said} error=${plan.error} late=${plan.late} />

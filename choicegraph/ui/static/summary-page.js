@@ -104,7 +104,7 @@ function Form({ name, there, start, setRun, go, see, saved }) {
     ${error ? html`<div class="fit bad" role="alert"><b>Not written.</b> ${error}</div>` : null}
     <div class="cs-foot">
       ${name ? null : html`<label>Name <input class="mono" value=${it.name} placeholder="people_by_age" onInput=${(e) => { const v = e.target.value.replace(/\W+/g, "_"); e.target.value = v; set({ name: v }); }} /></label>`}
-      <label class="sm-says">What it is <input value=${it.description} placeholder="a few words, if you like" onInput=${(e) => set({ description: e.target.value })} /></label>
+      <label class="sm-says">What it is <input data-words value=${it.description} placeholder="a few words, if you like" onInput=${(e) => set({ description: e.target.value })} /></label>
       <button class="btn strong" disabled=${busy || Boolean(needs)} onClick=${() => send("save", { summary: said, new: !name }, (made) => see(start.run, made))}>Save the summary</button>
       ${draft && !same ? html`<button class="link" onClick=${() => { keep(null); setError(null); }}>${name ? "Back to how it was" : "Start over"}</button>` : null}
       <span class="mut sm">${needs || (name ? "Every run shows it the new way." : html`Adds a line to <span class="mono">models/summaries.yaml</span>.`)}</span></div>

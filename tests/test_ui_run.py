@@ -5,6 +5,7 @@ import subprocess
 import sys
 import time
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -329,6 +330,22 @@ def test_a_run_that_loses_the_first_interrupt_is_asked_again(tmp_path, monkeypat
         assert proc.wait(20) == 0 and json.loads((folder / "run.json").read_text())["status"] == "stopped"
     finally:
         proc.kill()
+
+
+@pytest.mark.parametrize("polls", range(8))
+def test_a_run_that_ends_while_the_app_reads_it_is_told_as_ended(tmp_path, polls):
+    """polls: how often the process still goes when it is asked. It was stopped, and the run it was to replace is back."""
+    folder = tmp_path / "runs" / "one"
+    folder.mkdir(parents=True)
+    before = {"status": "finished", "started": "2026-01-01T00:00:00"}
+    (folder / "run.json").write_text(json.dumps(before))
+    answers = iter([None] * polls)
+    proc = SimpleNamespace(pid=1, poll=lambda: next(answers, 1))
+    runner = Runner(tmp_path)
+    command = Command(("run",), {"one": "base"}, "choicegraph run .")
+    runner.jobs = [Job(command, proc=proc, told_to_stop=True, before={"one": before})]
+    st = runner.status()
+    assert st["running"] or (st["status"], st["put_back"], st["returncode"]) == ("stopped", True, 1)
 
 
 def test_a_run_that_heard_the_stop_and_listens_no_more_is_left_to_end(tmp_path, monkeypatch):

@@ -161,7 +161,7 @@ export function AddRow({ add, names, page, post, shown }) {
     if (out) { setForm(null); shown(out.page); }
   };
   if (!form) return html`<div class="sadd"><button class="btn" onClick=${() => setForm({ name: "", value: "", note: "" })}>Add ${add.what === "option" ? "an" : "a"} ${add.what}</button></div>`;
-  const field = (k, says, cls) => html`<input class=${`sbox ${cls}`} aria-label=${says} placeholder=${says} spellcheck="false" value=${form[k]} onInput=${(e) => setForm({ ...form, [k]: e.target.value })} />`;
+  const field = (k, says, cls) => html`<input class=${`sbox ${cls}`} aria-label=${says} placeholder=${says} value=${form[k]} onInput=${(e) => setForm({ ...form, [k]: e.target.value })} />`;
   return html`<div class="srow adding" ref=${box} onKeyDown=${(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") save(); if (e.key === "Escape") setForm(null); }}>
     <div class="sname">${field("name", add.name, "left wide mono")}</div><div class="sctl">${field("value", add.value, "")}</div>
     <div class="ssays">${add.note ? field("note", add.note, "left wide") : null}${bad ? html`<p class="warn">${bad}</p>` : null}</div>

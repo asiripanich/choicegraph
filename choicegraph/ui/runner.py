@@ -592,6 +592,8 @@ class Runner:
         else:  # it has no folder yet, or never had: it was refused, or failed as it started
             state = self._row(job, name)["state"]
             ended = state if state in ("finished", "failed", "stopped") else None
+            if ended and job.proc is not None:  # maybe since it was asked above: what it left there is read again
+                going, code, meta = False, job.proc.poll(), _meta(folder)
             it = _blank(name, going and ended is None and (alone or first), ended)
             printed = console if alone else _apart(console, job.command.makes[name].partition("/")[2])
             it["message"] = _reason(printed) if it["status"] == "failed" else None
