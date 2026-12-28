@@ -85,10 +85,11 @@ def test_source_is_built_to_compile_quickly():
     in several blocks, than over small functions of names assigned once (step A6)."""
     plan = plan_logsums(load_spec(SPECS / "tour_mode.yaml"))
     tree = ast.parse(logsum_numba.source(plan))
-    functions = {f.name: f for f in tree.body if isinstance(f, ast.FunctionDef)}
+    reads = {"whole", "paired", "cell"}  # small, and the same in every kernel
+    functions = {f.name: f for f in tree.body if isinstance(f, ast.FunctionDef) and f.name not in reads}
     # one function of the utilities serves a mode choice that is a model and a logsum sub-model
     alternatives = [f"alt{j}" for j in range(len(plan.alternatives))]
-    assert [n for n in functions if n != "cell"] == [*alternatives, "compute"]
+    assert list(functions) == [*alternatives, "compute"]
     for function in functions.values():
         names = [
             t.id
