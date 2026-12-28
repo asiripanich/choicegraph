@@ -118,10 +118,14 @@ def as_here(table: pl.DataFrame, said: Mapping[str, str] | None = None) -> bytes
     """A table as its file has it in a tab. said: what a Parquet file would have as metadata."""
     out = io.BytesIO()
     table.write_ipc_stream(out)
-    if said:
-        text = json.dumps(dict(said)).encode()
-        out.write(text + len(text).to_bytes(8, "little") + SAID)
-    return out.getvalue()
+    return out.getvalue() + _end(said)
+
+
+def _end(said: Mapping[str, str] | None) -> bytes:
+    if not said:
+        return b""
+    text = json.dumps(dict(said)).encode()
+    return text + len(text).to_bytes(8, "little") + SAID
 
 
 def said_of(body: bytes) -> dict[str, str]:
@@ -138,6 +142,11 @@ def _bytes(source) -> bytes:
     return source.read() if hasattr(source, "read") else Path(source).read_bytes()
 
 
+def _stream(source):
+    """What Polars reads a table from: the file itself where there is one, whose bytes then don't go through Python's memory."""
+    return source if isinstance(source, (str, Path)) else io.BytesIO(_bytes(source))
+
+
 def _nothing_more(what: str, more: dict, known: tuple[str, ...]) -> None:
     """An option that is passed over would give another table without a word."""
     if odd := sorted(set(more) - set(known)):
@@ -152,17 +161,21 @@ def read_table(source, *, columns=None, **more) -> pl.DataFrame:
         each = sorted(glob.glob(str(source), recursive=True))
     else:
         each = [source]
-    return pl.concat([pl.read_ipc_stream(io.BytesIO(_bytes(s)), columns=columns) for s in each])
+    return pl.concat([pl.read_ipc_stream(_stream(s), columns=columns) for s in each])
 
 
 def schema_of(source) -> dict[str, pl.DataType]:
-    return pl.read_ipc_stream(io.BytesIO(_bytes(source)), n_rows=0).schema
+    return pl.read_ipc_stream(_stream(source), n_rows=0).schema
 
 
 def write_table(table: pl.DataFrame, file, *, metadata=None, **more) -> None:
     _nothing_more("write_parquet", more, ("compression", "compression_level", "statistics", "row_group_size"))
-    body = as_here(table, metadata)
-    file.write(body) if hasattr(file, "write") else Path(file).write_bytes(body)
+    if hasattr(file, "write"):
+        file.write(as_here(table, metadata))
+        return
+    table.write_ipc_stream(file)
+    with open(file, "ab") as f:
+        f.write(_end(metadata))
 
 
 def write_csv(table: pl.DataFrame, file=None, *, include_header=True, separator=",", **more) -> str | None:

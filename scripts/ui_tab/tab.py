@@ -6,17 +6,24 @@ The tab has two workers, each with a Python and a file system of its own, as the
     a run     does what `choicegraph run` does in a process of its own (`run`). It is made for one run, and stopping the run is
               ending the worker, which also gives its memory back
 
-A run gets the project's files as they are when it starts and sends back those it writes, after each line of its progress
-(`Mirror`). worker.js holds one or the other, and page.js passes on what they say to each other.
+A phone gives a page too little memory for two, and ends one that asks for more. There the app's own Python does the run (`run_here`),
+answers nothing meanwhile, and a run can't be stopped.
+
+A run gets the project's files as they are when it starts, without the other runs, and sends back those it writes, after each line of
+its progress (`Mirror`). It works in smaller pieces than elsewhere (`in_small_pieces`), which changes nothing that it chooses.
+worker.js holds one or the other, and page.js passes on what they say to each other.
 """
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import sys
+import tarfile
 import time
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import IO, Any
@@ -30,6 +37,33 @@ Post = Callable[
     ..., None
 ]  # hands named things to the page: texts, numbers, and files as {path: (its bytes, when it was written)}
 STOPPED = 130  # the code of a command that Ctrl-C ended
+RUNS = "runs"  # the folder of the saved runs
+
+
+def unpack(stored: bytes, root: str, runs: bool) -> None:
+    """The project that the page came with, as files that keep when each was written. runs: with its saved runs, which a run has no use for."""
+
+    def wanted(member: tarfile.TarInfo, to: str) -> tarfile.TarInfo | None:
+        return tarfile.data_filter(member, to) if runs or Path(member.name).parts[:1] != (RUNS,) else None
+
+    with tarfile.open(fileobj=io.BytesIO(stored), mode="r:gz") as whole:
+        whole.extractall(root, filter=wanted)
+
+
+def in_small_pieces(rows: int = 2**13, mb: float = 32.0) -> None:
+    """Have the steps and the logsums inside them take their rows a few at a time. A chunk_mb: of the person's own goes first."""
+    from choicegraph import engine
+    from choicegraph.core.settings import local
+    from choicegraph.core.steps import outputs
+
+    read = local.read
+
+    def read_here(*args: Any, **more: Any) -> local.Local:
+        said = read(*args, **more)
+        return said if "chunk_mb" in said.given else replace(said, chunk_mb=mb)
+
+    local.read = read_here
+    engine.LOGSUM_ROWS, outputs.STREAM_CHUNK_MB = rows, mb
 
 
 class Mirror:
@@ -53,9 +87,15 @@ class Mirror:
         before, self.known = self.known, self._now()
         return self._between(before, self.known)
 
-    def all_changed(self) -> dict[str, Any]:
-        """The same for a side that has just begun."""
-        return self._between(self.first, self._now())
+    def for_a_run(self, name: str) -> dict[str, Any]:
+        """{files, gone}: what a run needs, which begins with the files that the page came with but no saved runs. It gets that of its own
+        name, which it replaces or carries on."""
+        self.known = self._now()
+        saved = {path: Path(path).parts[1] for path in {**self.first, **self.known} if Path(path).parts[0] == RUNS}
+        before = {path: about for path, about in self.first.items() if path not in saved}
+        return self._between(
+            before, {path: about for path, about in self.known.items() if saved.get(path, name) == name}
+        )
 
     def _between(self, before: dict[str, tuple[int, int]], now: dict[str, tuple[int, int]]) -> dict[str, Any]:
         files = {p: ((self.root / p).read_bytes(), now[p][1]) for p in now if now[p] != before.get(p)}
@@ -111,7 +151,7 @@ class TabRunner(Runner):
 
     def _begin(self, cmd: list[str], out: IO[bytes]) -> Going:  # type: ignore[override]
         self.number += 1
-        self.post(run=self.number, argv=cmd[cmd.index("choicegraph") + 1 :], **self.mirror.all_changed())
+        self.post(run=self.number, argv=cmd[cmd.index("choicegraph") + 1 :], **self.mirror.for_a_run(self.name))
         return Going()
 
     def heard(self, number: int, said: Mapping[str, Any]) -> None:
@@ -177,22 +217,41 @@ class _Told:
 
 def run(root: str, argv: list[str], files: Mapping[str, tuple[bytes, int]], gone: list[str], post: Post) -> None:
     """Do the command on the project as the app has it, and say how it goes: at the end {code}."""
+    mirror = Mirror(Path(root))
+    mirror.take(files, gone)
+    code = _done(root, argv, post, lambda event, step: post(**mirror.changed()))
+    post(**mirror.changed(), code=code)
+
+
+def run_here(app: App, number: int, argv: list[str], post: Post) -> None:
+    """The same in the app's own Python, which has the files and answers nothing until the run has ended. The page hears {doing}: the
+    step it is at, and nothing at the end."""
+
+    def heard(**said: Any) -> None:
+        app.runner.heard(number, said)
+
+    heard(code=_done(str(app.runner.root), argv, heard, lambda event, step: event == "start" and post(doing=step)))
+    post(doing="")
+
+
+def _done(root: str, argv: list[str], post: Post, heard: Callable[[str, str], object]) -> int:
+    """Do the command and give its code. heard is called with each event of its progress and the step's name."""
     from choicegraph.cli import main
     from choicegraph.core.reporting import progress
 
-    mirror = Mirror(Path(root))
-    mirror.take(files, gone)
-    note = progress._note
+    note, was, out, err = progress._note, os.getcwd(), sys.stdout, sys.stderr
 
     def noted(event: str, **fields: object) -> None:
         note(event, **fields)
-        post(**mirror.changed())
+        heard(event, str(fields.get("name")))
 
     progress._note = noted
     os.chdir(root)
     sys.stdout = sys.stderr = _Told(post)  # type: ignore[assignment]
     try:
-        code = main(argv)
+        return main(argv)
     except SystemExit as exc:
-        code = exc.code if isinstance(exc.code, int) else int(exc.code is not None)
-    post(**mirror.changed(), code=code)
+        return exc.code if isinstance(exc.code, int) else int(exc.code is not None)
+    finally:
+        progress._note, sys.stdout, sys.stderr = note, out, err
+        os.chdir(was)
