@@ -2198,6 +2198,28 @@ def asks(page, scenario: str, item: str) -> None:
     page.get_by_role("menuitem", name=item).click()
 
 
+def test_a_box_keeps_the_keyboard_when_the_page_was_about_to_move_it(app, page, city):
+    """A page that stood still puts the keyboard on the new scenario late, when somebody is in one of its cells already."""
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="New scenario").click()
+    page.get_by_label("Name of the scenario").fill("long_walks")
+    page.evaluate("""() => {  // frames are held until `late` is gone
+        const ask = window.requestAnimationFrame;
+        window.late = [];
+        window.requestAnimationFrame = (ring) => window.late ? window.late.push(ring) : ask.call(window, ring);
+    }""")
+    page.get_by_role("button", name="Make it").click()
+    cell(page, "walk_limit", "long_walks").focus()
+    page.wait_for_function("() => window.late.length > 0", polling=50)
+    page.evaluate("() => { const all = window.late; window.late = null; all.forEach((ring) => ring(0)); }")
+    page.keyboard.type("12")
+    page.keyboard.press("Enter")
+    settled(page)
+    assert yaml.safe_load((city / "scenarios/long_walks.yaml").read_text(encoding="utf-8")) == {
+        "constants": {"walk_limit": 12}
+    }
+
+
 def test_a_scenario_follows_the_one_that_it_starts_from_until_it_has_its_own_value(app, page, city):
     file = city / "scenarios/shorter.yaml"
     go(page, app, "scenarios")
