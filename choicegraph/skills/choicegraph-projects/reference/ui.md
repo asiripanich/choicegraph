@@ -246,7 +246,7 @@ A run that is made again under its name shows what its households do now a few s
 
 Every edit is a change to a file that you could make by hand, and one made by hand or by an agent shows in the app within a few seconds. A file that does not read is named with its line, and can be mended on [Files](ui-project.md#files).
 
-When the app stops, the page says so. Start it again and open the new address. All it shows is also on the
+When the app stops, the page says so. Start it again and open the new address. Everything is also on the
 [command line](https://cg.amarin.dev/stable/cli.html), but for the maps, the day of a household and what people could choose.
 
 ## Safety
