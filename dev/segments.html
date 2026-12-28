@@ -272,6 +272,7 @@
 <li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-estimate.html">Estimate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results and Explain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-summaries.html">Your own summaries and groups</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-map.html">Where it changes, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-roads.html">The roads and the transit lines, on a map</a></li>
 </ul>
@@ -469,6 +470,7 @@ write a <a class="reference internal" href="studies.html"><span class="std std-d
 <span class="w">  </span><span class="nt">tours</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tour_type == 'work'</span>
 </pre></div>
 </div>
+<p>The browser app writes the same file: set the filters on the <strong>Results</strong> tab, then <a class="reference internal" href="ui-summaries.html#save-a-group"><span class="std std-ref">save them with a name</span></a>.</p>
 <p>A filter is written like the <code class="docutils literal notranslate"><span class="pre">where:</span></code> of a <a class="reference internal" href="models/summaries.html"><span class="std std-doc">summary</span></a>, over the columns of its table, those that a model
 made too (<code class="docutils literal notranslate"><span class="pre">trips:</span> <span class="pre">trip_mode</span> <span class="pre">==</span> <span class="pre">'WALK'</span></code>). It may follow links to one row: <code class="docutils literal notranslate"><span class="pre">home_zone_id.county_id</span></code> is the county a household
 lives in. Several filters of a segment hold together. A row without a value is kept by no comparison, not by <code class="docutils literal notranslate"><span class="pre">!=</span></code> either:

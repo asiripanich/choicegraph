@@ -272,6 +272,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../ui-run.html">Run and calibrate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-estimate.html">Estimate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and Explain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-summaries.html">Your own summaries and groups</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-map.html">Where it changes, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-roads.html">The roads and the transit lines, on a map</a></li>
 </ul>
@@ -567,8 +568,8 @@ improvements still reach you.</p>
 </section>
 <section id="the-settings-of-your-project-in-the-app">
 <h2>The settings of your project in the app<a class="headerlink" href="#the-settings-of-your-project-in-the-app" title="Link to this heading">¶</a></h2>
-<p>The cost of a mile, the random seed, how many households run, what a run keeps, the memory it may use: the new Project tab has them, a row for each. Grey is
-what the starter says. Type your own value, and the row says what it was, with Undo beside it. Each constant names the models that read it.</p>
+<p>The cost of a mile, the random seed, how many households run, what a run keeps: the new Project tab has a row for each. Type your own value, and the row says what
+it was, with Undo beside it. Each constant names the models that read it.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../ui-project.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/15be613d6b03f4c8748fb01a30f608834a4ec18f/videos/project-settings.mp4" aria-label="Play the video: Change the settings of your project, 0:58">
@@ -577,8 +578,8 @@ what the starter says. Type your own value, and the row says what it was, with U
 </div>
 <p><img alt="The Constants page of the Project tab: costPerMile is 21, it was 18.29, and the models that read it are named beside it" src="../_images/ui-project.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Project</strong>. <a class="reference internal" href="../ui-project.html"><span class="std std-doc">Project settings in the app</span></a> says what is on each of its pages.</p>
-<p><strong>Files</strong>, the last page, shows what all of this wrote: every file of the project, with your lines marked and what they were crossed out above them. <strong>Edit as text</strong>
-changes a file as a whole, and a text that would not load is refused with its line.</p>
+<p><strong>Files</strong>, the last page, shows every file of the project with your lines marked. <strong>Edit as text</strong> changes a file as a whole, and a text that would not load is
+refused with its line.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../ui-project.html#files" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/7af846b11c3f6865d354822ad5ced7e0cbafcb94/videos/project-files.mp4" aria-label="Play the video: See and edit the files of your project, 0:43">
@@ -589,8 +590,8 @@ changes a file as a whole, and a text that would not load is refused with its li
 </section>
 <section id="your-own-data-whatever-its-columns-are-called">
 <h2>Your own data, whatever its columns are called<a class="headerlink" href="#your-own-data-whatever-its-columns-are-called" title="Link to this heading">¶</a></h2>
-<p>Your survey calls it <code class="docutils literal notranslate"><span class="pre">hh_id</span></code>, and the models read <code class="docutils literal notranslate"><span class="pre">household_id</span></code>. Pick your file on the <strong>Data</strong> page of the Project tab, and the app puts the two side by side, with some of the
-values. One button takes all that look right, and the run reads your file as it is.</p>
+<p>Your survey calls it <code class="docutils literal notranslate"><span class="pre">hh_id</span></code>, and the models read <code class="docutils literal notranslate"><span class="pre">household_id</span></code>. Pick your file on the <strong>Data</strong> page of the Project tab, and the app puts the two side by side.
+One button takes all that look right, and the run reads your file as it is.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../ui-project.html#data" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/bdcdc2aad5e85f3ea2fc5043889d98353e8a91f6/videos/your-own-data.mp4" aria-label="Play the video: Bring your own data, 0:44">
@@ -598,13 +599,13 @@ values. One button takes all that look right, and the run reads your file as it 
 <figcaption><strong>Bring your own data</strong> <span>0:44</span></figcaption></figure>
 </div>
 <p><img alt="The Data page: each column that the models need, beside the column of my_households.csv that fills it and some of its values" src="../_images/ui-project-data.png" /></p>
-<p>What is still missing is named at the top, with the command that brings it. The skims, the shapes of the zones and the functions that load data are on the same page.</p>
+<p>What is still missing is named at the top, with the command that brings it.</p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Project</strong> and <strong>Data</strong>. <a class="reference internal" href="../ui-project.html#data"><span class="std std-ref">Project settings in the app</span></a> goes through it.</p>
 </section>
 <section id="scenarios-side-by-side">
 <h2>Scenarios side by side<a class="headerlink" href="#scenarios-side-by-side" title="Link to this heading">¶</a></h2>
 <p>The new Scenarios tab is one sheet: a row for each thing that some scenario changes, a column for each scenario, and your project's own value first. An empty
-cell is as the project has it. Type in a cell and it is saved, or empty it to go back. New scenarios, copies and names are a click away, and so is a run.</p>
+cell is as the project has it. Type in a cell and it is saved, or empty it to go back.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../ui-scenarios.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/eb947de97c66bcfa4c4b1ddd3b5a6ee67e6f4b64/videos/scenarios-side-by-side.mp4" aria-label="Play the video: Scenarios side by side, 0:51">
@@ -638,6 +639,18 @@ numbers may move, runs the calibration, and one button makes the new numbers you
 </div>
 <p><img alt="The result of an estimation: how well the choices are explained before and after, the share of each mode, and each number with a band" src="../_images/ui-estimate-result.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Run</strong>, <strong>Estimate it</strong> and <strong>+ New estimation</strong> (<a class="reference internal" href="../ui-estimate.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="ask-your-own-question-of-a-run">
+<h2>Ask your own question of a run<a class="headerlink" href="#ask-your-own-question-of-a-run" title="Link to this heading">¶</a></h2>
+<p>Which income group takes the train more? Say which rows to count, and every run that you have made shows the table at once.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-summaries.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/62f55c9b0696aebaa7ef0fef39823a8bfe58e33f/videos/ask-your-own-question.mp4" aria-label="Play the video: Ask your own question of a run, 0:57">
+<img src="../_static/video/ask-your-own-question.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Ask your own question of a run</strong> <span>0:57</span></figcaption></figure>
+</div>
+<p><img alt="A table of the project's own on the Results tab: the change in the share of each mode, within each income group" src="../_images/ui-summary.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Results</strong> and <strong>+ New summary</strong> (<a class="reference internal" href="../ui-summaries.html"><span class="std std-doc">more</span></a>).</p>
 </section>
 <section id="every-trip-s-mode">
 <span id="every-trips-mode"></span><h2>Every trip's mode<a class="headerlink" href="#every-trip-s-mode" title="Link to this heading">¶</a></h2>
@@ -863,6 +876,7 @@ said in the travel survey, to about a minute, and no number was moved to make it
 <li><a class="reference internal" href="#scenarios-side-by-side">Scenarios side by side</a></li>
 <li><a class="reference internal" href="#set-up-a-calibration-with-no-file-to-write">Set up a calibration with no file to write</a></li>
 <li><a class="reference internal" href="#fit-a-model-to-your-survey-and-see-what-changed">Fit a model to your survey, and see what changed</a></li>
+<li><a class="reference internal" href="#ask-your-own-question-of-a-run">Ask your own question of a run</a></li>
 <li><a class="reference internal" href="#every-trip-s-mode">Every trip's mode</a></li>
 <li><a class="reference internal" href="#your-region-in-the-app">Your region in the app</a></li>
 <li><a class="reference internal" href="#build-a-model-in-the-app">Build a model in the app</a></li>

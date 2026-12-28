@@ -272,6 +272,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../ui-run.html">Run and calibrate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-estimate.html">Estimate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and Explain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-summaries.html">Your own summaries and groups</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-map.html">Where it changes, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-roads.html">The roads and the transit lines, on a map</a></li>
 </ul>
@@ -503,6 +504,13 @@ is. <strong>Accept these numbers</strong> writes what <code class="docutils lite
 The numbers that stay are listed too, those that an import from ActivitySim holds (<code class="docutils literal notranslate"><span class="pre">constrain</span></code> T) among them, and <strong>Fit it</strong> lets one go
 (<a class="reference internal" href="../ui-estimate.html"><span class="std std-doc">Estimate in the app</span></a>).</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> writes <code class="docutils literal notranslate"><span class="pre">shares.csv</span></code></strong>, the share of each option in the survey, in the model as it was and in the model as fitted (<a class="reference internal" href="../estimation.html"><span class="std std-doc">its files</span></a>).</p></li>
+<li><p><strong>A summary is made in the browser app.</strong> <strong>+ New summary</strong> on the Results tab asks which rows to count and what to show of them, shows the table while you choose, and writes a
+line of <code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code>. <strong>Change</strong> on a summary's table changes it or takes it away
+(<a class="reference internal" href="../ui-summaries.html"><span class="std std-doc">Your own summaries and groups</span></a>).</p></li>
+<li><p><strong>Runs that are already made have a new or a changed summary at once</strong>, in the browser app and in <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code>: it is counted from the tables that the run kept,
+and nothing runs again.</p></li>
+<li><p><strong>A saved segment can be changed, renamed and taken out in the browser app</strong>, and the comments of <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code> stay.</p></li>
+<li><p>A summary's <code class="docutils literal notranslate"><span class="pre">description:</span></code> is shown on its table on the Results tab.</p></li>
 <li><p><strong>The browser app shows any ActivitySim region as it shows the Bay Area</strong>, as the next five lines say. No model chooses otherwise.</p></li>
 <li><p><strong>A project says how each mode is drawn</strong>: <code class="docutils literal notranslate"><span class="pre">looks:</span></code> in its <code class="docutils literal notranslate"><span class="pre">words.yaml</span></code> has <code class="docutils literal notranslate"><span class="pre">walk</span></code>, <code class="docutils literal notranslate"><span class="pre">bike</span></code>, <code class="docutils literal notranslate"><span class="pre">car</span></code>, <code class="docutils literal notranslate"><span class="pre">taxi</span></code> or <code class="docutils literal notranslate"><span class="pre">transit</span></code> for a mode
 (<a class="reference internal" href="../ui-results.html#what-a-project-can-tell-the-page"><span class="std std-ref">What a project can tell the page</span></a>). A mode without words goes by the nest that it is in, and the transit modes of

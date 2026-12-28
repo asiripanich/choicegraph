@@ -272,6 +272,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../ui-run.html">Run and calibrate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-estimate.html">Estimate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and Explain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-summaries.html">Your own summaries and groups</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-map.html">Where it changes, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-roads.html">The roads and the transit lines, on a map</a></li>
 </ul>
@@ -402,7 +403,7 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="summaries-and-targets">
 <h1>Summaries and targets<a class="headerlink" href="#summaries-and-targets" title="Link to this heading">¶</a></h1>
-<p>A package's <code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code> says what every run reports.</p>
+<p>A package's <code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code> says what every run reports. <a class="reference internal" href="../ui-summaries.html"><span class="std std-doc">The browser app</span></a> writes a summary for you, and shows its table while you do.</p>
 <p><strong>Coming from ActivitySim:</strong> this file does the job of <code class="docutils literal notranslate"><span class="pre">summarize.csv</span></code>, which the importer does not convert. Each
 summary is one line of YAML, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> reads them to put a scenario beside its base.</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/summaries.yaml</span>
@@ -449,6 +450,8 @@ tables.</p>
 </tbody>
 </table>
 </div>
+<p>Each also takes a <code class="docutils literal notranslate"><span class="pre">description:</span></code>, a few words that the Results screen shows beside it.</p>
+<p>On the Results screen and in <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code>, a run that was saved before you wrote a summary has it too, counted from the run's own tables: the first three kinds need no new run.</p>
 <p>The first three take <code class="docutils literal notranslate"><span class="pre">from:</span></code>, the table as the run ends, and <code class="docutils literal notranslate"><span class="pre">where:</span></code>, an expression for
 the rows to take. <code class="docutils literal notranslate"><span class="pre">value:</span></code> and <code class="docutils literal notranslate"><span class="pre">where:</span></code> are <a class="reference internal" href="spec.html"><span class="std std-doc">expressions</span></a> over the table's
 columns: its attributes, derived columns, the choices a step wrote with <code class="docutils literal notranslate"><span class="pre">as:</span></code> and the

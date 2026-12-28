@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Where it changes, on a map" href="ui-map.html"><link rel="prev" title="Estimate in the app" href="ui-estimate.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Your own summaries and groups" href="ui-summaries.html"><link rel="prev" title="Estimate in the app" href="ui-estimate.html">
         <link rel="canonical" href="https://cg.amarin.dev/dev/ui-results.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
@@ -272,6 +272,7 @@
 <li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-estimate.html">Estimate in the app</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Results and Explain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-summaries.html">Your own summaries and groups</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-map.html">Where it changes, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-roads.html">The roads and the transit lines, on a map</a></li>
 </ul>
@@ -492,8 +493,8 @@ the <code class="docutils literal notranslate"><span class="pre">where:</span></
 uses its own.</p>
 <p><img alt="the filter on the counties that households live in: a tick for each county, with how many households live there" src="_images/ui-compare-filter.png" /></p>
 <p>A filter keeps the rows on its own level and what belongs to them on the levels after it. A filter on trips leaves the households whole.</p>
-<p><strong>Save as segment</strong> gives the filters a <a class="reference internal" href="segments.html"><span class="std std-doc">name</span></a>, which also works on the command line. It shows the lines that it adds to <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>, and
-<strong>Save segment</strong> writes them. A study can show everyone, and the segments that were saved before its runs.</p>
+<p><strong>Save as segment</strong> gives the filters a <a class="reference internal" href="segments.html"><span class="std std-doc">name</span></a> for the command line too, and <a class="reference internal" href="ui-summaries.html#save-a-group"><span class="std std-ref"><strong>Change</strong></span></a> renames or deletes it.
+A study can show everyone, and the segments saved before its runs.</p>
 </section>
 <section id="the-panels">
 <h3>The panels<a class="headerlink" href="#the-panels" title="Link to this heading">¶</a></h3>
@@ -506,6 +507,7 @@ About 1 change in 20 looks clear by chance.</p></li>
 <li><p><strong>Faded</strong> changes are of fewer than 500 rows.</p></li>
 <li><p><strong>Values</strong> draws the base and each run as bars, and <strong>Table</strong> gives the numbers.</p></li>
 <li><p><strong>Open</strong> shows one decision with all its options.</p></li>
+<li><p><strong>+ New summary</strong> at the left <a class="reference internal" href="ui-summaries.html"><span class="std std-doc">adds a table of your own</span></a>.</p></li>
 </ul>
 <p>At the foot are the roads, transit and the matrices, and the summary tables with every column. They are for
 everyone: no filter reaches them. Only <a class="reference internal" href="how-sure.html#when-to-run-several-seeds"><span class="std std-ref">several seeds</span></a> give the first three a range. A run of other households or another seed than the
@@ -800,12 +802,12 @@ project, so run it again after you change one.</p>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="ui-map.html">
+          <a class="next-page" href="ui-summaries.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Where it changes, on a map</div>
+                <div class="title">Your own summaries and groups</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>

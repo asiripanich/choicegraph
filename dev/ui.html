@@ -272,6 +272,7 @@
 <li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-estimate.html">Estimate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results and Explain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-summaries.html">Your own summaries and groups</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-map.html">Where it changes, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-roads.html">The roads and the transit lines, on a map</a></li>
 </ul>
@@ -403,8 +404,7 @@
           <section class="tex2jax_ignore mathjax_ignore" id="the-browser-app">
 <h1>The browser app<a class="headerlink" href="#the-browser-app" title="Link to this heading">¶</a></h1>
 <p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> opens a project in your browser, where you read its models, change them, run it and compare the results.</strong></p>
-<p><strong>Coming from ActivitySim:</strong> a model looks like its spec CSV, a row for each term and a column for each option, but each cell shows the
-coefficient's value and not its name.</p>
+<p><strong>Coming from ActivitySim:</strong> a model looks like its spec CSV, but each cell shows the coefficient's value and not its name.</p>
 <p><strong><a class="reference internal" href="in-your-browser.html"><span class="std std-doc">Try it in your browser</span></a></strong>, with nothing to install. The app is experimental and may still change.</p>
 <div class="cg-figure">
 <svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 268" role="img" aria-label="The app's tabs over the files they work on. Project reads and changes the settings that hold for every run, and Models the models. Run starts choicegraph run, which reads the project and saves a folder in runs. Results reads one of those folders, or puts several side by side, and Households shows the day of one household and why its people chose it. What you learn there is the next change to the project.">
@@ -479,7 +479,7 @@ coefficient's value and not its name.</p>
 <td><p>the whole model as <a class="reference internal" href="ui-run.html#the-graph"><span class="std std-ref">a graph</span></a>: <a class="reference internal" href="ui-run.html"><span class="std std-doc">start runs or a calibration</span></a>, <a class="reference internal" href="ui-estimate.html"><span class="std std-doc">fit a model to a survey</span></a>, and see the time of each step on it</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>Results</strong></p></td>
-<td><p><a class="reference internal" href="ui-results.html#results"><span class="std std-ref">one saved run, or several side by side</span></a>, <a class="reference internal" href="ui-map.html"><span class="std std-doc">where they differ</span></a>, <a class="reference internal" href="ui-results.html#what-people-could-choose"><span class="std std-ref">what people could choose</span></a>, and the <a class="reference internal" href="ui-results.html#the-report-of-a-calibration"><span class="std std-ref">report of a calibration</span></a></p></td>
+<td><p><a class="reference internal" href="ui-results.html#results"><span class="std std-ref">one saved run, or several side by side</span></a>, <a class="reference internal" href="ui-map.html"><span class="std std-doc">where they differ</span></a>, <a class="reference internal" href="ui-results.html#what-people-could-choose"><span class="std std-ref">what people could choose</span></a>, <a class="reference internal" href="ui-summaries.html"><span class="std std-doc">summaries of your own</span></a>, and the <a class="reference internal" href="ui-results.html#the-report-of-a-calibration"><span class="std std-ref">report of a calibration</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Explain</strong></p></td>
 <td><p><a class="reference internal" href="ui-results.html#explain"><span class="std std-ref">the day of one household</span></a>, and why its people chose what they did</p></td>
@@ -490,7 +490,7 @@ coefficient's value and not its name.</p>
 <p>On other pages:</p>
 <p id="the-limits-of-a-loop"><span id="a-calibration"></span><span id="while-it-runs"></span><span id="before-a-run"></span><span id="running"></span><strong>Set up and run</strong>: <a class="reference internal" href="ui-project.html"><span class="std std-doc">project settings</span></a>, <a class="reference internal" href="ui-scenarios.html"><span class="std std-doc">scenarios side by side</span></a>, <a class="reference internal" href="ui-run.html"><span class="std std-doc">a run or a calibration</span></a>, <a class="reference internal" href="ui-estimate.html"><span class="std std-doc">an estimation</span></a>.</p>
 <p id="what-a-run-must-have"><span id="what-a-project-can-tell-the-page"></span><span id="keys"></span><span id="find-a-household"></span><span id="one-choice"></span><span id="one-person"></span><span id="households"></span><span id="what-people-could-choose"></span><span id="how-sure-the-numbers-are"></span><span id="the-report-of-a-calibration"></span><span id="results"></span><span id="compare"></span><strong>Read the results</strong>: <a class="reference internal" href="ui-results.html"><span class="std std-doc">runs and households</span></a>, <a class="reference internal" href="ui-map.html"><span class="std std-doc">where a scenario changes something, on a map</span></a>,
-<a class="reference internal" href="ui-roads.html"><span class="std std-doc">what the roads and the transit lines carry</span></a>.</p>
+<a class="reference internal" href="ui-roads.html"><span class="std std-doc">what the roads and the transit lines carry</span></a>, <a class="reference internal" href="ui-summaries.html"><span class="std std-doc">your own summaries and groups</span></a>.</p>
 </section>
 <section id="reading-a-model">
 <h2>Reading a model<a class="headerlink" href="#reading-a-model" title="Link to this heading">¶</a></h2>
@@ -650,7 +650,7 @@ the term, such as <code class="docutils literal notranslate"><span class="pre">#
 <li><p>A number that several terms or models use says so, because an edit changes them all.</p></li>
 </ul>
 <p>An edit is saved at once, and lint checks the project again when you pause. An edit that the project would not load with, that does not read
-back as meant, or that is of a read-only file is refused with the reason, and nothing is written. So is a number that changed in the file while you typed.</p>
+back as meant, or that is of a read-only file is refused with the reason, and nothing is written.</p>
 <section id="undo-and-revert">
 <h3>Undo and revert<a class="headerlink" href="#undo-and-revert" title="Link to this heading">¶</a></h3>
 <p><img alt="Four numbers changed in two models: the changed cells are outlined, and the list at the bottom has the old and new value of each with Undo" src="_images/ui-edit.png" /></p>
