@@ -17,6 +17,7 @@ from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from ..yaml_lines import shown
+from .compare import Comparison
 from .compare_many import Compared
 from .dashboard.board import HOUSEHOLDS, SEEDS, STUDY, counts_a_level
 from .dashboard.rows import BASE_SIDE, FEW
@@ -41,28 +42,29 @@ class _Line:
     share: bool = False
 
 
-def lines(found: Compared) -> list[str]:
+def lines(found: Compared, head: Sequence[str] | None = None) -> list[str]:
     """The header, the tables, and what is not in them, with marks (core.reporting.colour): green for more of it and red for
-    less, and dim for a change that may be chance."""
+    less, and dim for a change that may be chance. head: a header for columns that are no runs, but parts of one (core.split_table)."""
     said = found.view.said
     columns = [c["name"] for c in said["columns"]]
     chosen, rest = _choose(found)
     body = [*_totals(found), *(line for panel in chosen for line in _panel(panel, _like(found)))]
-    out = _head(found)
+    parts = head is not None
+    out = _head(found) if head is None else [*head]
     if not any(line.row for line in body):
         same = f"{mark('good', 'nothing changed')}: every table is the same in all of them"
-        return [*out, "", same, *_foot(found, chosen, rest, body)]
+        return [*out, "", same, *_foot(found, chosen, rest, body, parts)]
     for first in range(0, len(columns), ACROSS):
         some = columns[first : first + ACROSS]
         out.append("")
         if len(columns) > ACROSS:
             last = f"s {first + 1} to {first + len(some)}" if len(some) > 1 else f" {first + 1}"
-            out.append(mark("strong", f"run{last} of {len(columns)}"))
+            out.append(mark("strong", f"{'column' if parts else 'run'}{last} of {len(columns)}"))
         own = {c["name"]: f"{c['name']}: the project as it is" for c in said["columns"] if _as_it_is(c)}
         drawn = [c["name"] for c in said["columns"] if c["kind"] == STUDY]
         alone = len(columns) == 1 and not own
         out += _one(body, said["base"], some[0]) if alone else _several(body, said["base"], some, own, drawn)
-    return [*out, "", *_foot(found, chosen, rest, body)]
+    return [*out, "", *_foot(found, chosen, rest, body, parts)]
 
 
 # --------------------------------------------------------------------------- what is chosen
@@ -93,7 +95,8 @@ def _moved(panel: Mapping, names: Collection[str]) -> float:
 
 def _like(found: Compared) -> list[str]:
     """The columns that say what changed: not those of other people, which differ in everything, unless there is no other."""
-    all_ = [(c["name"], found.view.beside[c["run"]].anyway) for c in found.view.said["columns"]]
+    beside = found.view.beside
+    all_ = [(c["name"], c["run"] in beside and beside[c["run"]].anyway) for c in found.view.said["columns"]]
     return [name for name, other in all_ if not other] or [name for name, _ in all_]
 
 
@@ -146,7 +149,7 @@ def _totals(found: Compared) -> list[_Line]:
     heads = [p for p in said["heads"] if p["name"] not in found.not_narrowed]
     there = {counts.get(p["name"]) for p in heads}  # where the levels do not have every run
     if found.segment is None:
-        out = [_Line(name, row) for name, row in _region(found).items()]
+        out = [_Line(name, row) for name, row in (found.region or region(found.each)).items()]
         wanted = set(counts.values())
     else:
         out, wanted = [], {t for t, v in levels.items() if _reached(v)}
@@ -159,13 +162,13 @@ def _reached(level: Mapping) -> bool:
     return bool(level["filter"] or level["narrowed_by"])
 
 
-def _region(found: Compared) -> dict[str, dict]:
+def region(each: Mapping[str, Comparison]) -> dict[str, dict]:
     """measure -> a row of the vehicle distance, the boardings, the trips in the matrices: what no segment reaches. Of one
     run what it cost too."""
     out: dict[str, dict] = {}
-    for name, c in found.each.items():
+    for name, c in each.items():
         assert c.totals is not None and c.costs is not None
-        own = {*c.summaries, *(c.costs["measure"] if len(found.each) > 1 else [SKIPPED])}
+        own = {*c.summaries, *(c.costs["measure"] if len(each) > 1 else [SKIPPED])}
         for r in c.totals.iter_rows(named=True):
             if r["measure"] in own:
                 continue
@@ -415,7 +418,7 @@ def _head(found: Compared) -> list[str]:
 
 
 def _foot(
-    found: Compared, chosen: Sequence[Mapping], rest: Mapping[str, Sequence[str]], body: Sequence[_Line]
+    found: Compared, chosen: Sequence[Mapping], rest: Mapping[str, Sequence[str]], body: Sequence[_Line], parts: bool
 ) -> list[str]:
     said = found.view.said
     runs = [c for c in said["columns"] if c["kind"] != STUDY]
@@ -437,7 +440,8 @@ def _foot(
     if any(c["range"] for c in runs):
         lack = any(_mark(line, c["name"]) == NONE for line in body if line.row for c in runs)
         if lack and any(c["range"] == HOUSEHOLDS for c in runs):
-            out.append(f"* has no range, as the households alone can't tell it: {RUN_SEEDS} gives it one")
+            gives = "" if parts else f": {RUN_SEEDS} gives it one"
+            out.append(f"* has no range, as the households alone can't tell it{gives}")
         out.append(
             "chance is all that these ranges hold, and not how sure the coefficients and the inputs are: choicegraph study "
             "makes the range of those"
@@ -449,7 +453,7 @@ def _foot(
         )
     if any(c["kind"] == STUDY and not _as_it_is(c) for c in said["columns"]):
         out.append("beside a scenario of a study, ? marks a change that goes up in some draws and down in others")
-    if none := [c["name"] for c in runs if not c["range"]]:
+    if none := [] if parts else [c["name"] for c in runs if not c["range"]]:
         out.append(f"no range for {_and(none)}, so a small change may be chance: {RUN_SEEDS} gives one")
     if any(p["few"] for p in chosen):
         out.append(f"few: fewer than {FEW} rows, where a change is easily chance")

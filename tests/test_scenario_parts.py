@@ -186,7 +186,8 @@ def test_a_name_that_stands_for_two_things_is_refused(city):
 )
 def test_what_cannot_be_taken_apart_says_why(city, body, why):
     with pytest.raises(SpecError, match=why):
-        parts_of(city, body)
+        if wrong := parts_of(city, body).wrong:
+            raise SpecError(wrong)
 
 
 def test_a_factor_left_out_is_the_projects_own(city):

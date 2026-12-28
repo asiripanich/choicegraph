@@ -201,6 +201,18 @@ def test_a_scenario_of_the_project_that_this_one_extends_is_copied_at_its_first_
         do(child, "delete_scenario", "dearer")
 
 
+def test_what_a_scenario_changes_is_named_and_put_together(city):
+    do(city, "name_parts", "dearer", parts={"driving": ["constants.fuel"], "all fares": ["b_cost", "fuel"]})
+    with_parts = DEARER + "parts:\n  driving: constants.fuel\n  all fares: [b_cost, fuel]\n"
+    assert text(city, "dearer.yaml") == with_parts
+    do(city, "name_parts", "dearer", parts={"driving": ["constants.fuel"]})
+    assert text(city, "dearer.yaml") == DEARER + "parts:\n  driving: constants.fuel\n"
+    do(city, "name_parts", "dearer", parts={})
+    assert text(city, "dearer.yaml") == DEARER
+    with pytest.raises(ChoicegraphError, match="the results have a column of that name"):
+        do(city, "name_parts", "dearer", parts={"all": ["fuel"]})
+
+
 def test_a_scenario_is_made_copied_described_renamed_and_deleted(city):
     out = do(city, "new_scenario", name="empty")
     assert text(city, "empty.yaml") == "constants: {}\n" and out["name"] == "empty"

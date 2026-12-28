@@ -75,10 +75,16 @@ class Shown:
     keys: list[str]  # the columns that name its rows; []: it is one number, or nothing names its rows
     base: list[Table]  # the base's, one for each seed; []: the base has no such panel
     columns: list[Column]
+    counts: bool = False  # its rows are shown by their counts, also where the panel has shares
 
     @property
     def tables(self) -> list[Table]:
         return [*self.base, *(t for c in self.columns for pair in c.pairs for t in pair if t is not None)]
+
+    def value(self, values: list[str]) -> str:
+        """Which of the numbers of a row is shown."""
+        shown = value_shown(values, self.panel.summary.stat)
+        return "count" if self.counts and shown == "share" and "count" in values else shown
 
 
 @dataclass(frozen=True)
@@ -148,7 +154,7 @@ def made(shown: Shown) -> dict | str:
     values = [c for c in tables[0].frame.columns if c not in keys and tables[0].frame[c].dtype.is_numeric()]
     if not values:
         return "it has no number to show"
-    value = value_shown(values, s.stat)
+    value = shown.value(values)
     grid = _Grid(keys, value, s)
     for t in tables:
         grid.add(t)
@@ -196,7 +202,7 @@ def ranges_of(shown: Shown, column: Column) -> pl.DataFrame:
     frames = shown.tables
     values = [c for c in frames[0].frame.columns if c not in shown.keys and frames[0].frame[c].dtype.is_numeric()]
     s = shown.panel.summary
-    grid = _Grid(shown.keys, value_shown(values, s.stat), s)
+    grid = _Grid(shown.keys, shown.value(values), s)
     for t in frames:
         grid.add(t)
     rows = grid.sorted()
@@ -429,7 +435,7 @@ def each_table(shown: Shown, key: Sequence[object], nest: bool) -> tuple[list[Nu
     if not values:
         raise SpecError(f"{shown.panel.name} has no number to show")
     s = shown.panel.summary
-    grid = _Grid(shown.keys, value_shown(values, s.stat), s)
+    grid = _Grid(shown.keys, shown.value(values), s)
     for t in shown.tables:
         grid.add(t)
     of = shown.panel.groups if nest else {}

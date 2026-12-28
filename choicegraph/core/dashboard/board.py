@@ -204,9 +204,11 @@ class Board:
         filters: Mapping[str, str] | None = None,
         anyway: Collection[str] = (),
         sums: Mapping[str, Mapping[str, float]] | None = None,
+        counts: bool = False,
     ) -> View:
         """`view`, with the runs and the tables that it is made from. sums: columns to show in place of the runs', each the changes of
-        some of them, times a number, added up (core.dashboard.shares); all the runs then have to be there."""
+        some of them, times a number, added up (core.dashboard.shares); all the runs then have to be there. counts: a panel of shares
+        shows how many instead; not of a study."""
         asked = segments.parse("filter", dict(filters)).filters if filters else {}
         first = self._run(base)
         if first.kind == STUDY:
@@ -260,6 +262,7 @@ class Board:
             have = {}
             warned.setdefault(base, []).append(f"{_said(exc)}, so no segment is listed")
         named = next((n for n, s in have.items() if segments.same(s.filters, asked)), None) if asked else None
+        shown = [replace(s, counts=counts) for s in shown]
         rows = _rows(shown, top, asked, left_out)
         heads, others = _heads(rows, shown, list(own.values()), sides)
         said = {

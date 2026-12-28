@@ -108,18 +108,22 @@ class Parts:
 
     @classmethod
     def of(cls, scenario: Scenario, base: ProjectDecl) -> Parts:
-        """base: the project without the scenario. Stops where the scenario has no two parts, or more than MOST."""
-        found = cls(scenario, _grouped(scenario, lines_of(scenario, base)), _times(base))
-        names = [p.name for p in found.parts]
+        """base: the project without the scenario."""
+        return cls(scenario, _grouped(scenario, lines_of(scenario, base)), _times(base))
+
+    @property
+    def wrong(self) -> str:
+        """Why they can't be told apart: there is one alone, or more than MOST. Empty where they can."""
+        names = [p.name for p in self.parts]
         if len(names) < 2:
             what = f"one thing, {names[0]}" if names else "nothing that the project does not say already"
-            raise SpecError(f"{scenario.label}: changes {what}, so there is nothing to tell apart")
+            return f"{self.scenario.label}: changes {what}, so there is nothing to tell apart"
         if len(names) > MOST:
-            raise SpecError(
-                f"{scenario.label}: changes {len(names)} things ({', '.join(names[:MOST])}, ...), and at most {MOST} can be told "
-                f"apart: put those that belong together in one part, under {KEY}: in the file"
+            return (
+                f"{self.scenario.label}: changes {len(names)} things ({', '.join(names[:MOST])}, ...), and at most {MOST} can "
+                f"be told apart: put those that belong together in one part, under {KEY}: in the file"
             )
-        return found
+        return ""
 
     def files(self, name: str, those: Collection[str]) -> dict[str, str]:
         """A scenario file with these parts alone, NAME.yaml, and the coefficient CSVs beside it, by file name."""
