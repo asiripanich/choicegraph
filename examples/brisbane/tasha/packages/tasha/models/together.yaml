@@ -1,0 +1,15 @@
+python: steps.together
+description: where and when several of a home go out together, how long, and what else they do on the way
+with: {shares: ../../../inputs, tries: 10, move: 60}    # move: at most this many minutes from the hour that was drawn
+reads:
+- households.auto_ownership
+- persons.home_zone_id
+- joint_tour_participants
+- tours.leaves
+- tours.returns
+- tours.tour_type
+- tours.tour_category
+- tours.tour_num
+- activities
+writes: [tours, joint_tour_participants, activities, persons.away, persons.outings_together]    # a tour that no hour suits is taken out
+skims: [CAR_TIME, WALK_DIST, TRANSIT_RIDE, TRANSIT_WAIT, TRANSIT_WALK, TRANSIT_BOARDS]

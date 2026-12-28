@@ -127,6 +127,17 @@ def _model_steps(project: Any) -> list[tuple[int, Any, Any]]:
     return out
 
 
+def _movable(project: Any) -> dict[str, tuple[Any, Any]]:
+    """{model: (package, step)} of every model whose coefficients a calibration may move: the run's model steps, and the
+    models that only the code of its other steps runs (step.other_step())."""
+    out = {step.label: (pkg, step) for _, pkg, step in _model_steps(project)}
+    packages = project.declarations.packages
+    for name, i in project.plan.steps:
+        for step in models_run(project._models, packages[name].steps[i]):
+            out.setdefault(step.label, (packages[step.package], step))
+    return out
+
+
 def _reads(decl, s: Summary) -> set[tuple[str, str]]:
     """Every stored column and link a summary's rows depend on, through derived columns and link paths."""
     table = str(s.table)
@@ -1226,19 +1237,19 @@ def _weighs(s: Summary, found: list[Driver]) -> list[str]:
 
 def plan(project: Any, cal: Calibration) -> Plan:
     """Check a calibration against the project and say what it will do. Raises SpecError on what cannot run."""
-    steps = {step.label: (position, pkg, step) for position, pkg, step in _model_steps(project)}
+    steps = _movable(project)
     tables: dict[str, pl.DataFrame] = {}
     files: dict[str, Path] = {}
     for model in cal.models:
         if model not in steps:
             continue  # parameters.groups names the closest
-        compiled = project._compiled(steps[model][2])[1]
+        compiled = project._compiled(steps[model][1])[1]
         own = fitted.table_of(project, compiled)
         if own is not None:
             tables[model], files[model] = own
-        elif "kind" in steps[model][2].options:
+        elif "kind" in steps[model][1].options:
             raise SpecError(
-                f"{cal.label}: parameters: {model} is run by {steps[model][2].options['kind']}, which a calibration "
+                f"{cal.label}: parameters: {model} is run by {steps[model][1].options['kind']}, which a calibration "
                 f"cannot shift yet: it moves only the coefficients of a plain choice model"
             )
     found, notes = parameters.groups(cal.parameters, tables)
@@ -1592,7 +1603,7 @@ def _check_rows(
     wanted: list[Matched],
     found: dict[str, list[Driver]],
     later: dict[str, list[Any]],
-    steps: dict[str, tuple[int, Any, Any]],
+    steps: dict[str, tuple[Any, Any]],
     notes: list[str],
 ) -> None:
     """A target row no choice can give is a mistake, most often a misspelt name: the row stays at 0 whatever the shifts
@@ -1624,7 +1635,7 @@ def _check_rows(
             continue  # zones, or a column the models do not write as a choice: the run says (left_out)
         names: set[str] = set()
         for d in writers:
-            model = project._compiled(steps[d.name][2])[0]
+            model = project._compiled(steps[d.name][1])[0]
             if not isinstance(model, ChoiceModel) or model.alternatives_from:
                 names = set()
                 break
@@ -2960,7 +2971,7 @@ def accepting(decl, cal: Calibration, run_folder: Path) -> fitted.Accepting:
     cells = _read_cells(cells_file)
     cells, lines = held.now(cells, said, "calibration")
     light = Project(decl, None, build=False)
-    steps = {step.label: (pkg, step) for _, pkg, step in _model_steps(light)}
+    steps = _movable(light)
     for name in cells["model"].unique(maintain_order=True):
         if name not in steps:
             raise SpecError(f"{said}: the run has no model {name} any more")
@@ -2991,7 +3002,7 @@ def standing(decl, name: str, run_folder: Path) -> tuple[str, str]:
         return ("kept" if made_by == run else "replaced"), made_by
     cells = _read_cells(Path(run_folder) / FOLDER / "cells.csv")
     light = Project(decl, None, build=False)
-    packages = {step.label: pkg.name for _, pkg, step in _model_steps(light)}
+    packages = {name: pkg.name for name, (pkg, _) in _movable(light).items()}
     if not set(cells["model"]) <= set(packages):
         return "dropped", run
     try:

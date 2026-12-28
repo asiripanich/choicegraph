@@ -273,14 +273,14 @@ def apart(one: pl.DataFrame, other: pl.DataFrame) -> float:
 
 
 def gaps(run: Path) -> pl.DataFrame:
-    """For every summary of shares, how far apart the run and the third kept aside are, and that third and the rest of the
-    survey: two samples of the same people are never the same, so no model can be expected to come nearer than that."""
+    """For every summary of shares that the run has, how far apart the run and the third kept aside are, and that third and the
+    rest of the survey: two samples of the same people are never the same, so no model can be expected to come nearer than that."""
     test, rest = (targets.counted(HERE / "survey", part) for part in ("test", "calibrate"))
     rows = []
     for name, table in test.items():
-        if "share" in table.columns:
-            ran = pl.read_csv(run / "outputs/activitysim/summaries" / f"{name}.csv")
-            rows.append((name, apart(table, rest[name]), apart(table, ran)))
+        file = run / "outputs/activitysim/summaries" / f"{name}.csv"
+        if "share" in table.columns and file.exists():
+            rows.append((name, apart(table, rest[name]), apart(table, pl.read_csv(file))))
     return pl.DataFrame(rows, schema=["summary", "survey", "model"], orient="row")
 
 

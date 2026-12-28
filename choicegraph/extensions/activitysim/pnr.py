@@ -1,9 +1,7 @@
-"""The mode kind: tour mode choice, with park and ride lot capacity when the step asks
-for it (ActivitySim's tour_mode_choice with park_and_ride_lot_choice's
+"""Park and ride lots that fill up, in the mode kind (ActivitySim's tour_mode_choice with park_and_ride_lot_choice's
 ITERATE_WITH_TOUR_MODE_CHOICE).
 
-Without with: the kind is a plain choice, run as any model step runs. With
-`with: {pnr: ...}` the tours choose a mode, then, up to max_iterations - 1 times:
+With `with: {pnr: ...}` the tours choose a mode, then, up to max_iterations - 1 times:
 
 1. Each lot counts the tours that just chose a park and ride mode (`modes`) through
    it. A lot is full once that count reaches `tolerance` of its capacity: the zones
@@ -35,7 +33,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import ChoiceResult, Kind, SpecError, extension_model, positions
+from choicegraph.extend import ChoiceResult, SpecError, extension_model, positions
 from choicegraph.extensions.activitysim.location import merge_results
 
 from . import settings
@@ -52,11 +50,7 @@ _PNR = {
 }
 
 
-def options(model, given, decl) -> dict:
-    settings.takes(given, ("pnr",), "pnr: (park and ride lot capacity) only")
-    if "pnr" not in given:
-        return {}
-    lots = given["pnr"] or {}
+def options(model, lots, decl) -> dict:
     if not isinstance(lots, dict):
         raise SpecError(f"with: pnr: maps modes, spaces and full to their values, not {lots!r}")
     unknown = sorted(set(lots) - set(_PNR))
@@ -78,54 +72,22 @@ def options(model, given, decl) -> dict:
     for name in ("max_iterations", "tolerance", *(["sample_rate"] if pnr["sample_rate"] is not None else [])):
         if isinstance(pnr[name], bool) or not isinstance(pnr[name], int | float):
             raise SpecError(f"pnr.{name} is a number, not {pnr[name]!r}")
-    return {"pnr": pnr}
+    return pnr
 
 
-def mode(step, model, compiled):
+def run(step, model, compiled, prepared, pnr) -> ChoiceResult:
     where = f"{model.name} (kind activitysim.mode)"
-    opts = step.options
-    prepared = step.prepare(model)
-    if "pnr" not in opts:
-        return prepared.run(compiled)
-    return _Capacity(step, model, compiled, prepared, opts["pnr"], where).run()
+    return _Capacity(step, model, compiled, prepared, pnr, where).run()
 
 
-def writes(model, options) -> list[str]:
-    """The tours' lot, when full lots send tours to another, for lint and the graph."""
-    return [f"{model.choosers}.{extension_model(LOT_MODEL)['link']}"] if "pnr" in options else []
+def writes(model, pnr) -> list[str]:
+    """The tours' lot, as full lots send tours to another, for lint and the graph."""
+    return [f"{model.choosers}.{extension_model(LOT_MODEL)['link']}"]
 
 
-def reads(model, options) -> list[str]:
-    if "pnr" not in options:
-        return []
-    lots = options["pnr"]
+def reads(model, pnr) -> list[str]:
     choosers = (f"{model.choosers}.{c}" for c in (extension_model(LOT_MODEL)["link"], "start"))
-    return [*choosers, f"zones.{lots['spaces']}", f"zones.{lots['full']}"]
-
-
-def call_inputs(call, shadow) -> dict:
-    """A call computes utilities for the tours' mode choice on the tables as they stand: the lots the tables
-    hold (a finished run's are the last ones), and not the rounds of lot capacity."""
-    if "pnr" in (call.step.options.get("with") or {}):
-        call.note(
-            f"{call.spec.name} has park and ride lot capacity; the call computes utilities for the mode choice "
-            f"with each tour's lot as the tables hold it, not the rounds that moved tours off full lots"
-        )
-    return {}
-
-
-def meets(model, options: dict) -> str | None:
-    """Households meet at a park and ride lot's capacity."""
-    return "park and ride lot capacity" if "pnr" in options else None
-
-
-def micro(model, options) -> str:
-    return "lot capacity counts each tour at one lot" if "pnr" in options else ""
-
-
-KIND = Kind(
-    run=mode, options=options, writes=writes, reads=reads, plain=True, call_inputs=call_inputs, meets=meets, micro=micro
-)
+    return [*choosers, f"zones.{pnr['spaces']}", f"zones.{pnr['full']}"]
 
 
 class _Capacity:

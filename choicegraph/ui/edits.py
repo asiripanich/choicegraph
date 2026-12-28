@@ -21,7 +21,8 @@ reach the project, and "What this writes" says the file was copied.
 
 `Session` keeps, for each file it has written, what the file held before its first edit. A change made since by hand,
 or by an agent, goes into that too (files.py), so the app can tell its own edits from others. What differs, one number
-or entry at a time, and taking it back, is in changes.py and history.py.
+or entry at a time, and taking it back, is in changes.py and history.py. It keeps the edits of each model's page too, so
+that the last one, of one number or of many, can be taken back whole and made again.
 """
 
 from __future__ import annotations
@@ -83,10 +84,31 @@ class _File:
     taken: bool = False  # the app took it away
 
 
+@dataclass(frozen=True)
+class _Turn:
+    """What takes one edit back, or makes it again: what its files hold now, and what they held on the other side of it."""
+
+    texts: dict[Path, tuple[str | None, str | None]]
+    known: dict[Path, _File | None]  # what was known of the files there
+
+    def with_(self, changes: list[Change], known: dict[Path, _File | None]) -> _Turn:
+        """The same for that edit with more that it wrote."""
+        texts = {c.path: (c.after, self.texts.get(c.path, (None, c.before))[1]) for c in changes}
+        return _Turn({**self.texts, **texts}, {**known, **self.known})
+
+    @property
+    def changes(self) -> list[Change]:
+        return [Change(path, now, then) for path, (now, then) in self.texts.items() if now != then]
+
+
+Page = tuple[str, str]  # a step, and the spec of it that is open
+TURNS = 100  # the most edits of a page that can be taken back
+
+
 @dataclass
 class Session:
     """What the app has written since it started: each file as it was, so that its own edits can be told from other
-    changes, and the files of the last revert, so that it can be taken back."""
+    changes, the files of the last revert, so that it can be taken back, and the edits of each model's page."""
 
     files: dict[Path, _File] = field(default_factory=dict)
     reverted: list[tuple[Path, str | None, str | None]] = field(default_factory=list)  # (file, before, after)
@@ -97,6 +119,10 @@ class Session:
     lost: dict[str, tuple[str, str, str]] = field(default_factory=dict)
     steps_of: dict[Path, list[str]] = field(default_factory=dict)  # a model's file -> its steps, last seen in the run
     made_for: dict[Path, str] = field(default_factory=dict)  # a file that adding a step made -> the step
+    # a page -> its edits by what takes each back, and those that were taken back since, by what makes each again
+    turns: dict[Page, tuple[list[_Turn], list[_Turn]]] = field(default_factory=dict)
+    page: Page | None = None  # the one that is being edited
+    begun: bool = False  # whether that edit has written something yet
 
     def original(self, path: Path) -> str | None:
         """The file as it was before the app's edits, with the changes made outside the app since; None for a file
@@ -124,7 +150,7 @@ class Session:
         held = self.files.get(path)
         if held is None:
             return None
-        now = files.read(path) if path.exists() else None
+        now = _now(path)
         if now == held.after or now is not None and not _reads(path, now):  # half written, by hand
             return held
         if now is not None and held.after is not None:
@@ -158,7 +184,7 @@ class Session:
     def brought_back(self) -> list[Change]:
         """The changes that undo the last revert."""
         for path, _, after in self.reverted:
-            if (files.read(path) if path.exists() else None) != after:
+            if _now(path) != after:
                 raise EditError(f"{path.name} was changed since the revert; nothing was brought back")
         return [Change(path, after, before) for path, before, after in self.reverted]
 
@@ -173,18 +199,60 @@ class Session:
                 self.files.pop(c.path, None)
 
     @contextmanager
+    def edit_of(self, page: Page) -> Iterator[None]:
+        """Inside the block, what is written is one edit of this page, however many files or times it takes."""
+        self.page, self.begun = page, False
+        try:
+            yield
+        finally:
+            self.page = None
+
+    def last(self, page: Page, again: bool = False) -> list[Change]:
+        """The changes that take the last edit of a page back, or make the one that was taken back last again: none when
+        there is no such edit, or its files have changed since."""
+        turns = self.turns.get(page, ([], []))[again]
+        changes = turns[-1].changes if turns else []
+        return changes if all(_now(c.path) == c.before for c in changes) else []
+
+    def turn(self, page: Page, again: bool, changes: list[Change]) -> None:
+        """Write what `last` gave. What is known of its files is as it was on that side of the edit."""
+        turns = self.turns[page]
+        done, known = turns[again].pop(), self._known(changes)
+        self.write(changes)
+        for path, held in done.known.items():
+            self.files.pop(path, None)
+            if held is not None:
+                self.files[path] = replace(held)
+        turns[not again].append(_Turn({}, {}).with_(changes, known))
+
+    def _known(self, changes: list[Change]) -> dict[Path, _File | None]:
+        return {c.path: replace(self.files[c.path]) if c.path in self.files else None for c in changes}
+
+    def _remember(self, changes: list[Change]) -> None:
+        """Add these to the edit of the page that is being edited."""
+        if self.page is None or not changes:
+            return
+        back, again = self.turns.setdefault(self.page, ([], []))
+        again.clear()
+        edit = back.pop() if self.begun else _Turn({}, {})
+        back.append(edit.with_(changes, self._known(changes)))
+        del back[:-TURNS]
+        self.begun = True
+
+    @contextmanager
     def all_or_nothing(self, changes: list[Change]) -> Iterator[None]:
         """Inside the block these changes are written; when it fails, the files and what is known of them are as
         they were."""
         known = {path: replace(held) for path, held in self.files.items()}
         reverted, known_then = self.reverted, self.known_then
+        turns = {page: (list(back), list(again)) for page, (back, again) in self.turns.items()}
         try:
             yield
         except BaseException:
             for c in changes:
-                if c.before is None or (files.read(c.path) if c.path.exists() else None) == c.after:
+                if c.before is None or _now(c.path) == c.after:
                     _store(c.path, c.before)
-            self.files, self.reverted, self.known_then = known, reverted, known_then
+            self.files, self.reverted, self.known_then, self.turns = known, reverted, known_then, turns
             raise
 
     def _put(self, changes: list[Change], back: bool) -> None:
@@ -193,6 +261,7 @@ class Session:
 
         changes = [c for c in changes if c.after != c.before]
         with self.all_or_nothing(changes):
+            self._remember(changes)
             for c in changes:
                 held = self._look(c.path)
                 if held is None:
@@ -233,6 +302,11 @@ def _store(path: Path, text: str | None) -> None:
     for folder in path.parents:
         if not _emptied(folder) or folder.name == "packages":
             break
+
+
+def _now(path: Path) -> str | None:
+    """What a file holds; None when there is no such file."""
+    return files.read(path) if path.exists() else None
 
 
 def _reads(path: Path, text: str) -> bool:
@@ -497,65 +571,90 @@ def still_shown(key: str, now: str, was: str | None, value: str) -> None:
         )
 
 
+def _checked(row: str, header: list[str], expect: str | None, values: dict[str, str], was: str | None) -> None:
+    """Refuse an edit of a row that is no longer the one of this key (expect), or no longer has what the page showed (was)."""
+    got = dict(zip(header, next(csv.reader([row.rstrip("\r\n")]))))
+    if expect is not None and _key(got) != expect:
+        raise EditError("the CSV changed since the page read it; it has been read again")
+    for column, value in values.items():
+        still_shown(_key(got), got.get(column, ""), was, value)
+
+
+def edit_cells(text: str, cells: list[dict]) -> str:
+    """The CSV's text with some cells set: {line, column, value}, the line from 1, with the row's key as the page read it
+    (expect) and what the page showed in the cell (was)."""
+    lines, top, header = _rows(text)
+    if "name" not in header:
+        raise EditError("the coefficients CSV has no name column")
+    rows: dict[int, dict[str, str]] = {}
+    for cell in cells:
+        line, column, value = cell["line"], str(cell["column"]), str(cell["value"])
+        if not top + 2 <= line <= len(lines):
+            raise EditError(f"the CSV has no row on line {line}")
+        if column in ("name", "index"):
+            raise EditError("change a row's values here; to rename it, add a new row and take this one out")
+        _checked(lines[line - 1], header, cell.get("expect"), {column: value}, cell.get("was"))
+        rows.setdefault(line, {})[column] = value.strip() if column == NOTE else _number(value)
+    for column in dict.fromkeys(c for values in rows.values() for c in values):
+        if column != NOTE and column not in header:
+            lines, header = _with_column(lines, top, header, column)
+    for line, values in rows.items():
+        written = _written(lines[line - 1], len(header))
+        for column, value in values.items():
+            if column in header:
+                written[header.index(column)] = _line([value], "") if value else ""
+        lines[line - 1] = ",".join(written) + ("\n" if lines[line - 1].endswith("\n") else "")
+    return _reads_back(lines, top)
+
+
 def edit_rows(
     text: str, op: str, line: int | None, expect: str | None, values: dict[str, str], was: str | None = None
 ) -> str:
     """The CSV's text with one row edit made. line: the row's line (from 1); expect: its key (name or name/index) as
     the page read it. values: the cells to set (set_cells: of this one row; add_rows: of one new row). was: what the
     page showed in the cells when the new value was typed (refused if the file holds something else)."""
+    if op == "set_cells":
+        return edit_cells(
+            text, [{"line": line, "expect": expect, "column": c, "value": v, "was": was} for c, v in values.items()]
+        )
     lines, top, header = _rows(text)
     if "name" not in header:
         raise EditError("the coefficients CSV has no name column")
-    end = "\n"
-    if line is not None:
-        if not top + 2 <= line <= len(lines):
-            raise EditError(f"the CSV has no row on line {line}")
-        cells = next(csv.reader([lines[line - 1].rstrip("\r\n")]))
-        got = dict(zip(header, cells))
-        if expect is not None and _key(got) != expect:
-            raise EditError("the CSV changed since the page read it; it has been read again")
-        for column, value in values.items():
-            still_shown(_key(got), got.get(column, ""), was, value)
-        end = "\n" if lines[line - 1].endswith("\n") else ""
     if op == "delete_row":
         assert line is not None
+        if not top + 2 <= line <= len(lines):
+            raise EditError(f"the CSV has no row on line {line}")
+        _checked(lines[line - 1], header, expect, {}, None)
         del lines[line - 1]
-    elif op in ("set_cells", "add_rows"):
+    elif op == "add_rows":
         for column in values:
-            if column in ("name", "index", NOTE):
-                continue
-            if column not in header:
+            if column not in ("name", "index", NOTE) and column not in header:
                 lines, header = _with_column(lines, top, header, column)
         clean = {
             c: (v.strip() if c in ("name", "index", NOTE) else _number(v)) for c, v in values.items() if c in header
         }
-        if op == "set_cells":
-            assert line is not None
-            if set(clean) & {"name", "index"}:
-                raise EditError("change a row's values here; to rename it, add a new row and take this one out")
-            written = _written(lines[line - 1], len(header))
-            for c, v in clean.items():
-                written[header.index(c)] = _line([v], "") if v else ""
-            lines[line - 1] = ",".join(written) + end
-        else:
-            name = clean.get("name", "")
-            if not name or not name.replace("_", "a").isalnum() or name[0].isdigit():
-                raise EditError(f"{name!r} is not a coefficient name: letters, digits and _, not starting with a digit")
-            key = _key(clean)
-            for row in csv.DictReader(io.StringIO("".join(lines[top:]))):
-                if _key({k: (v or "").strip() for k, v in row.items() if k}) == key:
-                    raise EditError(f"the CSV already has a row {key}")
-            if lines and not lines[-1].endswith("\n"):
-                lines[-1] += "\n"
-            lines.append(_line([clean.get(c, "") for c in header], "\n"))
+        name = clean.get("name", "")
+        if not name or not name.replace("_", "a").isalnum() or name[0].isdigit():
+            raise EditError(f"{name!r} is not a coefficient name: letters, digits and _, not starting with a digit")
+        key = _key(clean)
+        for row in csv.DictReader(io.StringIO("".join(lines[top:]))):
+            if _key({k: (v or "").strip() for k, v in row.items() if k}) == key:
+                raise EditError(f"the CSV already has a row {key}")
+        if lines and not lines[-1].endswith("\n"):
+            lines[-1] += "\n"
+        lines.append(_line([clean.get(c, "") for c in header], "\n"))
     else:
         raise EditError(f"no row edit {op}")
-    out = "".join(lines)
-    try:  # the CSV still reads as coefficients would
+    return _reads_back(lines, top)
+
+
+def _reads_back(lines: list[str], top: int) -> str:
+    """The text of these lines, once it reads as a CSV of coefficients."""
+    try:
         list(csv.DictReader(io.StringIO("".join(lines[top:]))))
     except csv.Error as exc:
         raise EditError(f"the edit would break the CSV: {exc}") from None
-    return out
+    return "".join(lines)
 
 
 # ---------------------------------------------------------------------- applying
@@ -589,11 +688,10 @@ def plan_edit(op: str, spec: Path, csv_path: Path | None, pkg, project_root: Pat
         def edit(text: str) -> str:
             if op == "delete_row":
                 return edit_rows(text, op, args.get("line"), args.get("expect"), {})
+            if op == "set_cells":
+                return edit_cells(text, args.get("cells") or [])
             for row in args.get("rows") or []:
                 text = edit_rows(text, op, None, None, {str(k): str(v) for k, v in row.items()})
-            for cell in args.get("cells") or []:
-                values = {str(cell["column"]): str(cell["value"])}
-                text = edit_rows(text, op, cell["line"], cell.get("expect"), values, cell.get("was"))
             return text
 
     else:

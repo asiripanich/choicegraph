@@ -62,14 +62,19 @@ from .shadow import ShadowPrices, for_takers
 from .spec import ChoiceModel, prune
 from .spec_files import kept, reused
 from .spec_tree import (
+    ALT,
     AT,
     CONSTANT_PREFIX,
     SCALE,
+    SKIM_NS,
     Ref,
     Term,
     is_constant_name,
+    leg_by_alternative,
+    of_alternative,
     param_reads_in,
 )
+from .twozone import TwoZoneSkims
 from .viazone import VIA_KEY, with_via
 from .yaml_lines import at_file
 from .zonesample import MOST_CORRECTION, Drawn, draw, keeping_sample_rows
@@ -629,6 +634,28 @@ class CompiledModel:
         if self.spec.filter is None:
             return np.ones(df.height, dtype=bool)
         return np.asarray(Evaluator(self, ctx, df, unit).eval(self.spec.filter.tree, template=False), dtype=bool)
+
+    def like_origins(self, ctx: DataContext, choosers: pl.DataFrame) -> tuple[np.ndarray, np.ndarray] | None:
+        """Where the skims have two zone levels: (one chooser of each large zone, which of these each chooser is like),
+        when all choosers in a large zone have the same utilities, because the model over a table reads nothing of
+        them but skims between large zones from their zone. None otherwise."""
+        od, skims, orig = self.spec.od, ctx.skims, self.spec.od.get("orig")
+        if not isinstance(skims, TwoZoneSkims) or not isinstance(orig, Ref) or orig.ns != "chooser":
+            return None
+
+        def of_large_zones(ref: Ref) -> bool:
+            if ref.ns not in SKIM_NS:
+                return of_alternative(ref, od)
+            return {*leg_by_alternative(ref.ns, od)[:2]} == {"orig", ALT} and ref.skim not in skims.small.pairs
+
+        read = [t.expr for a in self.spec.alternatives for t in a.terms] + [*self.spec.effective.values()]
+        read += [e for e in (self.spec.filter, *(a.available for a in self.spec.alternatives)) if e is not None]
+        by_chooser = any(isinstance(od.get(k), Ref) for k in ("period", "back_period"))
+        if by_chooser or not all(of_large_zones(ref) for expr in read for ref in expr.refs):
+            return None
+        large = skims.large_at[skims.positions(choosers[orig.name].to_numpy())]
+        _, first, like = np.unique(large, return_index=True, return_inverse=True)
+        return first, like
 
     def simulate(
         self,

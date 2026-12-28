@@ -2,8 +2,11 @@
 // edited. The server lays it out (ui/sheet.py) and says which cell of the CSV each number is; this draws it.
 import { html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { bands, first, fmt, focusOn, hourName, labelOf, leave, plural, shade, Stopped, tint, useDraft, useKept } from "./common.js";
+import { readNumber } from "./clipboard.js";
 import { Briefs, marked, pieceAt, useAsked } from "./names.js";
+import { onPhone, Pad } from "./pad.js";
 import { formulaOf } from "./pills.js";
+import { Chosen, Grip, RangeBar, ranged, timesIn, timesOf, useRange } from "./range.js";
 import { newRows, oneLine, TermEditor, useWriting } from "./terms.js";
 import { Spec } from "./vocab.js";
 
@@ -83,9 +86,10 @@ export function useNumbers(model, changes) {
 // a number in the table is the same box before and after its cell is blank: what is typed in it stays (cells: see NO_CELL)
 const boxOf = (cells) => cells.map((c) => c < NO_CELL ? -c - 2 : c).join();
 
-// One number that can be edited, in every cell it stands for. Enter saves it and goes to the number below. A number typed
-// while the one before is on its way to the file waits for the answer, and is then an edit of what the file holds. It is
-// sent wherever the keyboard is by then: only what is typed since it came back to the cell waits, or goes with Escape.
+// One number that can be edited, in every cell it stands for. Enter saves it and goes to the number below; ×0.9 multiplies what is
+// there. A number typed while the one before is on its way to the file waits for the answer, and is then an edit of what the file
+// holds. It is sent wherever the keyboard is by then: only what is typed since it came back to the cell waits, or goes with Escape.
+// Where it stands in a range of numbers, a key may be for all of them (range.js).
 export function Num({ cells, label, edit, narrow, box, kind }) {
   const [text, setText] = useState(null);  // what is typed and not confirmed yet; null when nothing is
   const [sent, setSent] = useState(null);  // what is confirmed and not in the file yet
@@ -94,18 +98,20 @@ export function Num({ cells, label, edit, narrow, box, kind }) {
   // the same for the code that waits for an answer. next: what is confirmed and waits for it. saw: the cells as they
   // were when the typing began: the server refuses if the file has moved on
   const live = useRef({ text: null, next: null, saw: cells, inside: false, clicked: false, sending: false }).current;
-  const locked = useContext(Stopped);
+  const locked = useContext(Stopped), range = useContext(Chosen);
   const now = sent === null ? cells[0].text : sent;
   const changed = cells.some((c) => c.was !== undefined);
   const value = sent === null ? cells[0].value : sent === "" ? null : Number(sent);
-  const put = (v) => { live.text = v; setText(v); };
+  const put = (v) => { live.text = v; setText(v); if (range) range.typing(v); };
   const focused = (on) => { live.inside = on; live.clicked = false; setInside(on); };
   const type = (e) => { if (live.text === null) live.saw = cells; put(e.target.value); };
   const save = async () => {
     focused(false);
     if (live.text !== null) {
-      live.next = live.text.trim().replace(/^\u2212/, "-");
+      const typed = live.text.trim(), times = timesIn(typed);
       put(null);
+      if (times && range && range.on) { range.change(...times); return; }
+      live.next = times ? timesOf(times, value) : readNumber(typed) ?? typed;
       setSent(live.next);
     }
     if (live.sending) return;  // the loop below takes it
@@ -141,6 +147,8 @@ export function Num({ cells, label, edit, narrow, box, kind }) {
     if (to) to.focus(); else own.current.blur();
   };
   const key = (e) => {
+    const { selectionStart, selectionEnd, value: said } = own.current;
+    if (range && range.key(e, { typed: live.text, whole: selectionStart === 0 && selectionEnd === said.length, drop: () => put(null) })) return;
     if (e.key === "Enter" || e.key === "ArrowDown") { e.preventDefault(); below(1); }
     if (e.key === "ArrowUp") { e.preventDefault(); below(-1); }
     if (e.key === "Escape") { e.preventDefault(); put(null); requestAnimationFrame(() => own.current && own.current.blur()); }
@@ -149,10 +157,11 @@ export function Num({ cells, label, edit, narrow, box, kind }) {
   const was = changed ? cells.find((c) => c.was !== undefined).was : null;
   const title = `${label}${changed ? `, was ${was === "" ? "blank" : was}` : ""}${cells.length > 1 ? `, sets ${cells.length} numbers` : ""}`;
   return html`<input ref=${own} class=${`num${changed || sent !== null ? " edited" : ""}${value === 0 ? " zero" : ""}${narrow ? " nar" : ""}${box ? " box" : ""}${now === "" ? " blank" : ""} ${kind || ""}`}
-    aria-label=${title} title=${title} inputmode="decimal" readonly=${locked} value=${text !== null ? text : inside ? now : plain}
+    aria-label=${title} title=${title} inputmode=${range && onPhone.matches ? "none" : "decimal"} readonly=${locked} value=${text !== null ? text : inside ? now : plain}
     onMouseDown=${press}
-    onFocus=${(e) => { if (locked) return; e.target.value = text === null ? now : text; focused(true); e.target.select(); }}
-    onInput=${type} onBlur=${save} onKeyDown=${key} />`;
+    data-typed=${text !== null || null}
+    onFocus=${(e) => { if (range) range.focused(e.target); if (locked) return; e.target.value = text === null ? now : text; focused(true); e.target.select(); }}
+    onInput=${type} onBlur=${(e) => { if (range) range.left(e.target); save(); }} onKeyDown=${key} />`;
 }
 
 // The term that has the text one was opened with, wherever it is now: the nearest when several have it, null for none
@@ -174,7 +183,7 @@ function numberOf(row) {
 
 const Empty = ({ span }) => html`<span class="td" style=${span ? `grid-column: span ${span}` : ""}></span>`;
 
-export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
+export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn }) {
   const model = step.model;
   const sheet = model.sheet;
   const numbers = useNumbers(model, changes);
@@ -190,6 +199,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   const [extra, setExtra] = useState(false);  // the coefficients no term uses
   const [block, setBlock] = useKept(`${here}|block`, "");
   const { view } = useContext(Spec);  // how the names of the formulas show
+  const range = useRange({ model, edit, locked: useContext(Stopped), keep: (names) => setSplit((s) => ({ ...s, ...Object.fromEntries(names.map((name) => [name, true])) })) });
   const asked = useAsked(model, open, step.id);
   useEffect(() => { setSplit({}); }, [picked.join()]);
   const words = find.trim().toLowerCase();
@@ -243,15 +253,15 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   for (const g of groups) {
     const flip = () => setOpened({ ...opened, [g.code]: !opened[g.code] });
     if (g.count > 1 && opened[g.code]) {
-      for (let i = 0; i < g.count; i++) heads.push({ name: `${i ? "" : `${g.name}: `}${sheet.columns[g.first + i].short}`, code: sheet.columns[g.first + i].id, from: g.first + i, count: 1, flip: i ? null : flip, open: true });
-    } else heads.push({ name: g.name, code: g.count > 1 ? `${plural(g.count, "alternative")}, click to see each` : sheet.columns[g.first].id, from: g.first, count: g.count, flip: g.count > 1 ? flip : null });
+      for (let i = 0; i < g.count; i++) heads.push({ name: `${i ? "" : `${g.name}: `}${sheet.columns[g.first + i].short}`, code: sheet.columns[g.first + i].id, id: sheet.columns[g.first + i].id, from: g.first + i, count: 1, flip: i ? null : flip, open: true });
+    } else heads.push({ name: g.name, code: g.count > 1 ? `${plural(g.count, "alternative")}, click to see each` : sheet.columns[g.first].id, id: g.count > 1 ? g.code : sheet.columns[g.first].id, from: g.first, count: g.count, flip: g.count > 1 ? flip : null });
   }
   const nested = groups.some((g) => g.count > 1);
   const n = heads.length;
   const one = sheet.shape === "value" || sheet.shape === "hours";
   const said = heads.map((h) => h.flip ? `${h.name}${NBSP}${h.open ? "▾" : "▸"}` : h.name);  // the arrow stays with the last word
   const { wide, text: headText } = fitHeads(said, one ? 120 : sheet.shape === "keys" ? n > 9 ? 84 : 96 : nested ? 76 : n > 18 ? 62 : n > 10 ? 72 : n > 4 ? 96 : 118);
-  const narrow = wide < 66;
+  const narrow = wide < 66, titles = heads.map((h) => h.name), ids = heads.map((h) => h.id);
   const cols = `34px minmax(${nameWidth(n > 18 ? 240 : 280)}, 1fr) repeat(${n}, ${wide}px)`;
   const minWidth = `calc(${nameWidth(n > 18 ? 240 : 280)} + ${34 + n * wide}px)`;
 
@@ -267,6 +277,17 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     const rows = model.rows.filter((r) => r.name === name);  // no term reads it
     return { scale: numbers.scale, heads: [sum("", rows.flatMap((r) => model.columns.map((c) => (r.values[c] || "").trim() === "" ? null : Number(r.values[c]))))] };
   };
+  // a row as a line of the range (range.js): for each head, the cells that its number stands for, of which the blank ones only when all are
+  const lineAt = (ref, label, term) => range.line({
+    names: [label, ref ? ref.name : ""], heads: titles, ids, term, keep: () => ref && ref.span === "each" && !runOf(ref) ? ref.name : null,
+    places: () => {
+      const cells = ref ? cellsOf(ref) : [];
+      const of = (some, more) => { const real = some.filter((c) => c >= 0), all = real.length ? real : some.filter((c) => c < NO_CELL); return all.length ? { cells: all.map(numbers.at), ...more } : null; };
+      if (ref && ref.span === "each") return heads.map((h) => of(cells.slice(h.from, h.from + h.count)));
+      const one = of(cells.slice(0, 1), { wide: ref && ref.span === "wide" && n > 1 });
+      return heads.map((_, i) => i && !(one && one.wide) ? null : one);
+    },
+  });
   const number = (ids, label, more) => html`<${Num} key=${boxOf(ids)} cells=${ids.map(numbers.at)} label=${label} edit=${edit} ...${more || {}} />`;
   // whether the term does anything for one of a head's options: what it is multiplied by may be 0 there
   const touches = (ref, h) => sheet.columns.slice(h.from, h.from + h.count).some((c) => !ref.off.includes(c.id));
@@ -295,6 +316,14 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     const said = Math.min(on.length, off.length) < 3 && named.length * 7 < n * wide - 220 ? named : `${on.length} of the ${sheet.columns.length} options`;
     return [on.length ? `one number, for ${said}` : "one number, but the term is 0 for every option", `It holds for ${on.join(", ") || "none"}. The term is 0 for ${off.join(", ")}`];
   };
+  // the columns that one number is drawn for, as they all hold it: [the first, the one after the last]; null where each has its own
+  const runOf = (ref) => {
+    const cells = cellsOf(ref), real = cells.filter((c) => c >= 0), each = heads.map((h) => cells.slice(h.from, h.from + h.count));
+    const full = each.map((some) => some.every((c) => c >= 0)), from = full.indexOf(true), to = full.lastIndexOf(true) + 1;
+    if (real.length <= 3 || (to - from) * wide <= 150 || split[ref.name] || made.includes(ref.name) || new Set(real).size !== real.length) return null;
+    if (!full.slice(from, to).every(Boolean) || each.some((some, i) => !full[i] && some.some((c) => c >= 0))) return null;
+    return new Set(real.map((c) => numbers.at(c).value)).size === 1 ? [from, to] : null;
+  };
   const lineOf = (ref, label) => {
     const cells = cellsOf(ref);
     if (!cells.length || cells.every((c) => c === NO_CELL)) return html`<${Empty} span=${n} />`;
@@ -311,14 +340,9 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     // a row stays as it is while its cells are edited: joined at once, it would take away the box that is typed in
     const save = (...its) => { setSplit((s) => ({ ...s, [ref.name]: true })); return edit(...its); };
     const cell = ({ h, cells: some }) => td(some, h, ref, label, save);
-    // a run of columns that hold one value is one number, unless the row was split
-    const real = cells.filter((c) => c >= 0);
-    const full = each.map((e) => e.cells.every((c) => c >= 0));
-    const from = full.indexOf(true);
-    const to = full.lastIndexOf(true) + 1;
-    const run = full.slice(from, to).every(Boolean) && !each.some((e, i) => !full[i] && e.cells.some((c) => c >= 0));
-    const room = (to - from) * wide;  // the words get shorter with it
-    if (real.length > 3 && room > 150 && !split[ref.name] && !made.includes(ref.name) && run && new Set(real).size === real.length && new Set(real.map((c) => numbers.at(c).value)).size === 1) {
+    const run = runOf(ref);
+    if (run) {
+      const [from, to] = run, real = cells.filter((c) => c >= 0), room = (to - from) * wide;  // the words get shorter with it
       const colours = each.slice(from, to).map(({ h }) => touches(ref, h) ? shade(numbers.at(real[0]).value, ref, numbers.scale) : "transparent");
       return html`${each.slice(0, from).map(cell)}<span class="td" style=${`grid-column: span ${to - from}; background: ${bands(colours)}`}>${number(real, label, { kind: "ea" })}
         ${room > 220 ? html`<span class="ct">${room > 330 ? `the same in ${real.length === cells.length ? "all" : "these"} ${real.length} columns` : `same in ${real.length}`}</span>` : null}<button class="link sm" onClick=${() => setSplit({ ...split, [ref.name]: true })}>Split</button></span>${each.slice(to).map(cell)}`;
@@ -326,8 +350,8 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     return each.map(cell);
   };
   const isZero = (ref) => {
-    const real = cellsOf(ref).filter((c) => c >= 0).map(numbers.at);
-    return real.length > 0 && real.every((c) => c.value === 0 && c.was === undefined);
+    const cells = cellsOf(ref);  // a number that was just emptied keeps its row in sight
+    return cells.some((c) => c >= 0) && cells.filter((c) => c !== NO_CELL).map(numbers.at).every((c) => !c.value && c.was === undefined);
   };
 
   // ---- rows
@@ -338,8 +362,8 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     const name = label || sheet.labels[some[0]];
     const missing = some.flatMap((i) => terms[i].missing);
     const opens = (e) => { if (marked()) return; if (alone) start(some[0], pieceAt(e)); else flipRow(some, on); };
-    return html`<div class=${`tr row${on ? " sel" : ""}`} style=${`grid-template-columns: ${cells.cols || cols}`} data-term=${some[0]}>
-        <span class="rn">${some[0] + 1}</span>
+    return html`<div class=${`tr row${on ? " sel" : ""}`} style=${`grid-template-columns: ${cells.cols || cols}`} data-term=${some[0]} data-l=${missing.length ? null : cells.line}>
+        <span class="rn" title="Choose the numbers of this term">${some[0] + 1}</span>
         ${alone && writing === some[0] ? html`<span class="rh writes">${writer({ term: writing, title: `Term ${writing + 1}`, save: change })}</span>` : html`<span class="rh">
           <button class="tb" onClick=${() => flipRow(some, on)} onKeyDown=${(e) => { if (e.key === "F2") { e.preventDefault(); if (alone) start(some[0]); } }} aria-expanded=${on ? "true" : "false"}>
             <span class="tl">${name}${alone ? null : html`<span class="chip">${some.length} terms</span>`}</span></button>
@@ -383,16 +407,16 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   const body = (some) => {
     const refs = sheet.refs[some[0]];
     const label = sheet.labels[some[0]];
-    if (refs.length < 2) return rowOf(some, { body: refs.length ? lineOf(refs[0], label) : html`<${Empty} span=${n} />` });
-    const subs = refs.map((r) => html`<div class="tr sub" style=${`grid-template-columns: ${cols}`}><span></span><span class="subname" title=${r.name}>${r.label}</span>
+    if (refs.length < 2) return rowOf(some, { line: lineAt(refs[0], label, some[0]), body: refs.length ? lineOf(refs[0], label) : html`<${Empty} span=${n} />` });
+    const subs = refs.map((r) => html`<div class="tr sub" style=${`grid-template-columns: ${cols}`} data-l=${lineAt(r, `${label}, ${r.label}`, some[0])}><span></span><span class="subname" title=${r.name}>${r.label}</span>
       ${lineOf(r, `${label}, ${r.label}`)}</div>`);
     return rowOf(some, { body: html`<${Empty} span=${n} />` }, null, subs);
   };
-  const head = (title) => html`<div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><span class="bt">${title}</span>
-    ${heads.map((h, i) => html`<span class="hc" title=${h.code} style=${headText[i]}>${h.flip ? html`<button class="hb" onClick=${h.flip} aria-expanded=${h.open ? "true" : "false"}>${h.name}${NBSP}<span aria-hidden="true">${h.open ? "▾" : "▸"}</span></button>` : h.name}</span>`)}</div>`;
+  const head = (title) => html`<div class="tr th" style=${`grid-template-columns: ${cols}`} data-h=${range.count}><span></span><span class="bt">${title}</span>
+    ${heads.map((h, i) => html`<span class="hc" title=${`${h.code}. Click beside the name to choose the column`} style=${headText[i]}>${h.flip ? html`<button class="hb" onClick=${h.flip} aria-expanded=${h.open ? "true" : "false"}>${h.name}${NBSP}<span aria-hidden="true">${h.open ? "▾" : "▸"}</span></button>` : h.name}</span>`)}</div>`;
 
   let tables;
-  if (sheet.shape === "hours") tables = html`<${Hours} sheet=${sheet} hours=${hours} picked=${picked} cellsOf=${cellsOf} numbers=${numbers} number=${number} rowOf=${rowOf} matches=${matches} words=${words} />`;
+  if (sheet.shape === "hours") tables = html`<${Hours} sheet=${sheet} hours=${hours} picked=${picked} cellsOf=${cellsOf} numbers=${numbers} number=${number} rowOf=${rowOf} matches=${matches} words=${words} range=${range} />`;
   else {
     const few = sheet.rows.length <= 8;  // a small table shows all it has, such as the constant of a new model at 0
     const kept = sheet.rows.filter((some) => {
@@ -416,10 +440,11 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     } else tables = html`<section>${head("Term")}${limit(kept).map((some) => html`<div key=${some[0]}>${body(some)}</div>`)}</section>`;
     if (words && !kept.length) tables = html`${tables}<p class="mut none">Nothing matches.</p>`;
   }
+  range.showAll = left ? () => setEverything(true) : null;
   const unused = sheet.unused || [];
   const longest = hours ? Math.max(0, ...hours.parts.map((p) => p.hours.length)) : 0;
   const least = longest ? `${Math.max(1090, longest > 20 ? 274 + longest * 48 : 0)}px` : minWidth;
-  return html`<div class="sheet" tabindex="-1"><div style=${`min-width: ${least}`}>
+  return html`<${Chosen.Provider} value=${range}><div class="sheet" tabindex="-1" ...${ranged(range)}><div style=${`min-width: ${least}`}>
     ${model.shared_with.length ? html`<p class="note">${model.shared_with.map(labelOf).join(" and ")} ${model.shared_with.length === 1 ? "uses" : "use"} the same numbers, so an edit here changes ${model.shared_with.length === 1 ? "both" : "them all"}.</p>` : null}
     ${tables}
     ${isNew ? html`<div class="tr row" style="grid-template-columns: 34px minmax(0, 1fr)"><span class="rn">${terms.length + 1}</span><span class="rh writes">${writer({ title: "New term", word: "Add", save: addNew })}</span></div>` : null}
@@ -432,7 +457,8 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     </div>
     ${extra ? html`<${Unused} model=${model} rows=${unused.map((i) => model.rows[i])} edit=${edit} />` : null}
     <${Files} model=${model} />
-  </div></div>`;
+    <${Grip} range=${range} />
+  </div></div><${RangeBar} range=${range} /><${Pad} range=${range} turns=${{ undo: step.undo, turn }} /><//>`;
 }
 
 // The open row: what each name of its formula is, and what can be done with the term. A row of several terms has the formula of each
@@ -467,7 +493,7 @@ function eachHour({ shape, text }, word, unit, name) {
 }
 
 // A schedule: the hour of leaving, the hour of getting back and the hours away, each with a column for every hour
-function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches, words }) {
+function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches, words, range }) {
   const { clock, parts, pairs, rest, off, common } = hours;
   const cellOf = (t) => sheet.refs[t][0] ? cellsOf(sheet.refs[t][0]).filter((c) => c !== NO_CELL) : [];
   const valueOf = (t) => { const c = cellOf(t)[0]; return c >= 0 ? numbers.at(c).value || 0 : 0; };
@@ -493,6 +519,8 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
     return out;
   }, [sheet, numbers, picked]);
   let some = 0;
+  const lineAt = (label, name, heads, term, places, ids) => range.line({ names: [label, name], heads, ids, term, places, keep: () => null });
+  const nameOf = (t) => (sheet.refs[t][0] || { name: "" }).name, placeOf = (cells, wide = false) => cells.length ? { cells: cells.map(numbers.at), wide } : null;
   const tables = parts.map((p) => {
     const m = p.hours.length;
     const cols = `34px minmax(${nameWidth(240)}, 1fr) repeat(${m}, minmax(${m > 20 ? 48 : 43}px, 48px))`;
@@ -501,14 +529,20 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
     if (!rows.length) return null;
     some += rows.length;
     const top = chance ? Math.max(...Object.values(chance[p.by])) : 1;
-    const name = (h) => p.by === "duration" || !clock ? String(h) : hourName(h);
+    const hour = p.by !== "duration" && clock, name = (h) => hour ? hourName(h) : String(h);
+    const heads = p.hours.map((h) => hour && h % 12 ? `${h % 12} ${h % 24 < 12 ? "am" : "pm"}` : name(h));  // each its own, where 6 is in the table twice
     return html`<section key=${p.by}>
-      <div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><span class="bt">${clock ? word.title : word.title.replace(" at", ", period").replace("Hours away", "Periods away")}</span>
+      <div class="tr th" style=${`grid-template-columns: ${cols}`} data-h=${range.count}><span></span><span class="bt">${clock ? word.title : word.title.replace(" at", ", period").replace("Hours away", "Periods away")}</span>
         ${p.hours.map((h) => html`<span class="hc mid">${name(h)}</span>`)}</div>
       ${chance && !words ? html`<div class="tr cbars" style=${`grid-template-columns: ${cols}`}><span></span><span class="sm mut barsay">Chance, from the terms that hold for ${common}</span>
         ${p.hours.map((h) => { const c = chance[p.by][h] || 0; return html`<span class="bar" title=${`${name(h)}: ${(c * 100).toFixed(1)}%`}><span style=${`height: ${Math.max(1, 30 * c / top).toFixed(1)}px`}></span></span>`; })}</div>` : null}
       ${rows.map((r) => {
         const label = r.label || sheet.labels[r.terms[0]];
+        const line = lineAt(label, nameOf(r.terms[0]), heads, r.terms[0], () => {
+          if (r.each) { const one = placeOf(cellOf(r.terms[0]), true); return heads.map(() => one); }
+          const runs = r.runs.map((run) => [run.from, run.from + run.count, placeOf(cellOf(run.term))]);
+          return heads.map((_, i) => (runs.find(([from, to]) => i >= from && i < to) || [])[2] || null);
+        }, p.hours.map(String));
         let body;
         if (r.each) {
           const v = valueOf(r.terms[0]);
@@ -535,7 +569,7 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
           });
           if (at < m) body.push(html`<${Empty} span=${m - at} />`);
         }
-        return html`<div key=${r.terms[0]}>${rowOf(r.terms, { cols, body }, label)}</div>`;
+        return html`<div key=${r.terms[0]}>${rowOf(r.terms, { cols, body, line }, label)}</div>`;
       })}</section>`;
   });
   // what the bars leave out, in words
@@ -543,13 +577,14 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
   const timesAmount = (r) => r.each ? r.each.amounts.length > 0 : r.runs.some((run) => run.amounts.length);
   const without = [apart.some((r) => !timesAmount(r)) && "the terms of some travellers only", apart.some(timesAmount) && `${apart.every(timesAmount) ? "the terms" : "those"} that multiply an amount`,
     rest.length && `${rest.length === 1 ? "the one" : `the ${rest.length}`} at the end that no single ${clock ? "hour" : "period"} decides, such as travel time`].filter(Boolean);
-  const cols = `34px minmax(${nameWidth(280)}, 1fr) 120px`;
-  const loose = (title, terms) => terms.length ? html`<section><div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><span class="bt">${title}</span><span class="hc">Value</span></div>
+  const cols = `34px minmax(${nameWidth(280)}, 1fr) 120px`, heads = ["Value"];
+  const loose = (title, terms) => terms.length ? html`<section><div class="tr th" style=${`grid-template-columns: ${cols}`} data-h=${range.count}><span></span><span class="bt">${title}</span><span class="hc">Value</span></div>
       ${terms.map((t) => {
         const refs = sheet.refs[t];
         const cellFor = (r) => { const c = cellsOf(r).filter((x) => x !== NO_CELL).slice(0, 1); return c.length ? html`<span class="td" style=${`background: ${off.includes(t) ? "transparent" : shade(numbers.at(c[0]).value, r, numbers.scale)}`}>${number(c, `${sheet.labels[t]}, ${r.label}`)}</span>` : html`<${Empty} />`; };
-        return html`<div key=${t}>${refs.length < 2 ? rowOf([t], { cols, body: refs.length ? cellFor(refs[0]) : html`<${Empty} />` }) :
-          rowOf([t], { cols, body: html`<${Empty} />` }, null, refs.map((r) => html`<div class="tr sub" style=${`grid-template-columns: ${cols}`}><span></span><span class="subname" title=${r.name}>${r.label}</span>${cellFor(r)}</div>`))}</div>`;
+        const line = (r, label) => lineAt(label, r ? r.name : "", heads, t, () => [r ? placeOf(cellsOf(r).filter((x) => x !== NO_CELL).slice(0, 1)) : null]);
+        return html`<div key=${t}>${refs.length < 2 ? rowOf([t], { cols, line: line(refs[0], sheet.labels[t]), body: refs.length ? cellFor(refs[0]) : html`<${Empty} />` }) :
+          rowOf([t], { cols, body: html`<${Empty} />` }, null, refs.map((r) => html`<div class="tr sub" style=${`grid-template-columns: ${cols}`} data-l=${line(r, `${sheet.labels[t]}, ${r.label}`)}><span></span><span class="subname" title=${r.name}>${r.label}</span>${cellFor(r)}</div>`))}</div>`;
       })}</section>` : null;
   const others = [...rest, ...off].filter((t) => matches([t]));
   const chosen = hours.picks.map((i) => sheet.picks[i].options[picked[i] || 0].name).join(", ");
@@ -586,10 +621,11 @@ const setName = (types, names) => {
 };
 const COUNTS = ["", "", "Two people", "Three people", "Four people", "Five people", "Six people"];
 
-export function Together({ step, edit, find, changes }) {
+export function Together({ step, edit, find, changes, turn }) {
   const model = step.model;
   const sheet = model.sheet;
   const numbers = useNumbers(model, changes);
+  const range = useRange({ model, edit, locked: useContext(Stopped) });
   const alternatives = sheet.alternatives;
   const [day, setDay] = useState(alternatives[0].id);
   const names = new Map(sheet.types.map((t) => [t.id, t.name]));
@@ -605,8 +641,13 @@ export function Together({ step, edit, find, changes }) {
   }, [sheet.count]);
   const cell = (at, label) => at === undefined || at === NO_CELL ? html`<${Empty} />` : html`<span class="td" style=${`background: ${tint(numbers.at(at).value, numbers.scale)}`}>
     <${Num} key=${boxOf([at])} cells=${[numbers.at(at)]} label=${label} edit=${edit} /></span>`;
-  const head = (title, heads, cols) => html`<div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><span class="bt">${title}</span>${heads.map((h) => html`<span class="hc">${h}</span>`)}</div>`;
-  const row = (label, body, cols) => html`<div class="tr plain" key=${label} style=${`grid-template-columns: ${cols}`}><span></span><span class="tl pad">${label}</span>${body}</div>`;
+  const head = (title, heads, cols) => html`<div class="tr th" style=${`grid-template-columns: ${cols}`} data-h=${range.count}><span></span><span class="bt">${title}</span>${heads.map((h) => html`<span class="hc">${h}</span>`)}</div>`;
+  // cells: for each head, the number and what it is called
+  const row = (label, heads, cells, cols) => {
+    const line = range.line({ names: [label, ""], heads, ids: heads === who ? sheet.types.map((t) => t.id) : alternatives.map((a) => a.id), term: label, keep: () => null, places: () => cells.map(([at]) => at === undefined || at === NO_CELL ? null : { cells: [numbers.at(at)] }) });
+    return html`<div class="tr plain" key=${label} style=${`grid-template-columns: ${cols}`} data-l=${line}><span></span><span class="tl pad">${label}</span>${cells.map(([at, name]) => cell(at, name))}</div>`;
+  };
+  const who = sheet.types.map((t) => t.name), days = alternatives.map((a) => a.name);
   const pairs = new Map(sheet.sets.filter((s) => s.types.length === 2).map((s) => [s.types.join("|"), s.cells]));
   const pairOf = (a, b) => pairs.get([a, b].sort().join("|")) || pairs.get([a, b].join("|")) || pairs.get([b, a].join("|")) || {};
   const sizes = [...new Set(sheet.sets.map((s) => s.types.length))].filter((k) => k !== 2).sort();
@@ -614,21 +655,21 @@ export function Together({ step, edit, find, changes }) {
   const three = `34px minmax(${nameWidth(270)}, 1fr) repeat(${alternatives.length}, 118px)`;
   const dayName = alternatives.find((a) => a.id === day).name;
   const fits = (label) => !words || label.toLowerCase().includes(words);
-  return html`<div class="sheet" ref=${body}><div style=${`min-width: calc(${nameWidth(270)} + ${34 + sheet.types.length * 88}px)`}>
+  return html`<${Chosen.Provider} value=${range}><div class="sheet" tabindex="-1" ...${ranged(range)}><div ref=${body} style=${`min-width: calc(${nameWidth(270)} + ${34 + sheet.types.length * 88}px)`}>
     ${pairs.size ? html`<section><div class="segs inner" role="group" aria-label="Kind of day">${alternatives.map((a) => html`<button class=${`seg${a.id === day ? " on" : ""}`} aria-pressed=${a.id === day ? "true" : "false"} onClick=${() => setDay(a.id)}>${a.name}</button>`)}</div>
-      ${head("Two people do the same", sheet.types.map((t) => t.name), wide)}
+      ${head("Two people do the same", who, wide)}
       <p class="note">Added when both have this kind of day. The table reads the same both ways.</p>
-      ${sheet.types.filter((t) => fits(t.name)).map((t) => row(t.name, sheet.types.map((u) => cell(pairOf(t.id, u.id)[day], `${t.name} and ${u.name}, ${dayName}`)), wide))}</section>` : null}
+      ${sheet.types.filter((t) => fits(t.name)).map((t) => row(t.name, who, sheet.types.map((u) => [pairOf(t.id, u.id)[day], `${t.name} and ${u.name}, ${dayName}`]), wide))}</section>` : null}
     ${sizes.map((k) => { const rows = sheet.sets.filter((s) => s.types.length === k).map((s) => [setName(s.types, names), s.cells]).filter(([label]) => fits(label));
       const used = sheet.sets.filter((s) => s.types.length === k).flatMap((s) => Object.values(s.cells));
-      return rows.length ? html`<section>${head(k === 1 ? "On their own" : `${COUNTS[k] || `${k} people`} do the same`, alternatives.map((a) => a.name), three)}
+      return rows.length ? html`<section>${head(k === 1 ? "On their own" : `${COUNTS[k] || `${k} people`} do the same`, days, three)}
         ${new Set(used).size < used.length ? html`<p class="note">Some rows share one number in the file, so they change together.</p>` : null}
-        ${rows.map(([label, cells]) => row(label, alternatives.map((a) => cell(cells[a.id], `${label}, ${a.name}`)), three))}</section>` : null; })}
-    ${sheet.everyone.length && fits("the whole household people") ? html`<section>${head("The whole household does the same", alternatives.map((a) => a.name), three)}
-      ${sheet.everyone.map((s) => { const label = `${s.count} people${s.count === sheet.most ? " who choose together" : ""}`; return row(label, alternatives.map((a) => cell(s.cells[a.id], `${label}, ${a.name}`)), three); })}</section>` : null}
-    </div>
+        ${rows.map(([label, cells]) => row(label, days, alternatives.map((a) => [cells[a.id], `${label}, ${a.name}`]), three))}</section>` : null; })}
+    ${sheet.everyone.length && fits("the whole household people") ? html`<section>${head("The whole household does the same", days, three)}
+      ${sheet.everyone.map((s) => { const label = `${s.count} people${s.count === sheet.most ? " who choose together" : ""}`; return row(label, days, alternatives.map((a) => [s.cells[a.id], `${label}, ${a.name}`]), three); })}</section>` : null}
+    <${Grip} range=${range} /></div>
     ${words ? null : html`<${NewGain} sheet=${sheet} edit=${edit} done=${(alt, who, count) => { setDay(alt); added.current = { alt, who, count }; }} />`}
-    <${Files} model=${model} /></div>`;
+    <${Files} model=${model} /></div><${RangeBar} range=${range} /><${Pad} range=${range} turns=${{ undo: step.undo, turn }} /><//>`;
 }
 
 // a number that the model does not have yet: for members of some types, or a whole household of so many, who do the same

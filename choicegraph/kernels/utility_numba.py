@@ -33,6 +33,7 @@ Three things make a destination model's kernel fast on a big table of zones:
 * A leg that runs from each alternative to a zone of the chooser's (`dp.DIST`) is read down
   a column of its matrix, a cache line for each zone. It is given as the transposed matrix
   (`Skims.transposed`, a file of the skim store that every scenario shares) and read along a row.
+  With two zone levels the pairs of small zones are turned round as well (`SmallZones.transposed`).
 * `sample_source` writes the other kernel: for a sample model, the utilities of a chooser
   over every zone, their softmax and the chooser's draws in one pass, returning only the zones
   drawn (and -1 for the number of zones available to a chooser whose utilities are blank, NaN).
@@ -46,14 +47,14 @@ Three things make a destination model's kernel fast on a big table of zones:
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
 import numpy as np
 
-from .plan import ALT_END, Value, example_legs
+from .plan import ALT_END, SkimTypes, Value, example_legs
 from .runtime import CompiledKernel
-from .source import CELL, TOP, ValueWriter
+from .source import CELL, LINE, TOP, ValueWriter
 from .utility_plan import (
     ALT_KIND,
     TABLE_KIND,
@@ -233,7 +234,8 @@ def sample(first, last, rows, R, A, alt_pos, ends, group, B, S, TB, tcode, mstar
     poisson = keys.shape[0] > 0
     u = np.empty(Z)
     cum = np.empty(Z)
-    for q in range(first, last):
+"""
+_SAMPLE_LOOP = """    for q in range(first, last):
         i = rows[q]
         g = group[i]
 """
@@ -337,14 +339,20 @@ class _Writer(ValueWriter):
         for _, value in plan.terms:
             yield value, 0 if plan.available is not None else TOP
 
-    def skim(self, leg: int) -> str:
-        """A cell of the leg's matrix between two positions, NaN when one end has no zone. A leg
-        that reads down a column is given transposed, and read along a row."""
+    def _ends(self, leg: int) -> tuple[str, str]:
+        """The row and the column of the leg's cell. A leg that reads down a column is given transposed, and read
+        along a row."""
         one = self.plan.legs[leg]
-        ends = [("a" if end == ALT_END else f"e{self.plan.ends.index(end)}") for end in (one.frm, one.to)]
-        x, y = ends
-        cell = f"{y}, {x}" if reads_a_column(one) else f"{x}, {y}"
-        return f"(cell(S[{leg}], {cell}) if ({x} >= 0 and {y} >= 0) else np.nan)"
+        x, y = (("a" if end == ALT_END else f"e{self.plan.ends.index(end)}") for end in (one.frm, one.to))
+        return (y, x) if reads_a_column(one) else (x, y)
+
+    def skim(self, leg: int) -> str:
+        """A cell of the leg's matrix between two positions, NaN when one end has no zone."""
+        x, y = self._ends(leg)
+        return f"({self.read(leg, x, y)} if ({x} >= 0 and {y} >= 0) else np.nan)"
+
+    def read(self, leg: int, x: str, y: str) -> str:
+        return f"cell(S[{leg}], {x}, {y})"
 
     def body(self, finish: Callable[[str, str], list[str]], miss: list[str]) -> list[str]:
         """The lines that compute one cell: `finish(linear, fixed)` says what to do with an
@@ -458,6 +466,26 @@ class _Writer(ValueWriter):
         return lines + (["tc = tcode[i]"] if self.plan.tables else [])
 
 
+class _SampleWriter(_Writer):
+    """The body of the sample kernel, which goes over every zone for each chooser: a leg is read `along` the line of
+    values from the chooser's zone (source.LINE)."""
+
+    def _lined(self) -> list[tuple[int, str]]:
+        """The legs that run between a zone of the chooser's and every zone, each with the chooser's."""
+        ends = ((k, *self._ends(k)) for k in range(len(self.plan.legs)))
+        return [(k, x) for k, x, y in ends if x != "a" and y == "a"]
+
+    def read(self, leg: int, x: str, y: str) -> str:
+        return f"along(L{leg}, {x}, {y})" if x != "a" and y == "a" else super().read(leg, x, y)
+
+    def rooms(self) -> list[str]:
+        """What the kernel makes once: room for each line."""
+        return [f"W{k} = room(S[{k}])" for k, _ in self._lined()]
+
+    def prelude(self) -> list[str]:
+        return super().prelude() + [f"L{k} = line(S[{k}], {x}, W{k})" for k, x in self._lined()]
+
+
 class _TableWriter(ValueWriter):
     """The loop over the distinct row values and the table's rows that works out each table."""
 
@@ -536,7 +564,7 @@ def _by_term_source(plan: UtilityPlan) -> str:
 def sample_source(plan: UtilityPlan) -> str:
     """The Python source of the plan's sample kernel: the utilities of each chooser over
     every row of the table, then the chooser's draws (see the module's text)."""
-    writer = _Writer(plan)
+    writer = _SampleWriter(plan)
     take = lambda lin, fix: [f"x = {lin} + {fix}", "n_ok += 1"]
     body = writer.body(take, ["x = -np.inf"])
     cell = ["t = c"]
@@ -547,7 +575,9 @@ def sample_source(plan: UtilityPlan) -> str:
     lines += [" " * 12 + line for line in cell + body]
     lines += [" " * 12 + "u[c] = x", " " * 12 + "if x != x or x > top:", " " * 16 + "top = x"]
     lines += [" " * 8 + line for line in _SAMPLE_TAIL]
-    return _head(plan, _SAMPLE_HELPERS) + _SAMPLE + "\n".join(lines) + "\n"
+    rooms = "".join(f"    {line}\n" for line in writer.rooms())
+    helpers = (LINE if plan.legs else "") + _SAMPLE_HELPERS
+    return _head(plan, helpers) + _SAMPLE + rooms + _SAMPLE_LOOP + "\n".join(lines) + "\n"
 
 
 # ---------------------------------------------------------------- the tables
@@ -668,10 +698,10 @@ def _warm(plan: UtilityPlan, text: str, function: str, args: tuple, check: bool)
     return seconds + spent, fresh or made
 
 
-def warm(plan: UtilityPlan, coding: Mapping[str, str] | None = None, check: bool = False) -> tuple[float, bool]:
+def warm(plan: UtilityPlan, types: SkimTypes | None = None, check: bool = False) -> tuple[float, bool]:
     """Compile the plan's kernel for the skims of a store, or load it from the cache, as a
-    run would on its first call: (seconds, whether it was compiled). `coding` says which of
-    the store's skims are coded, and `check` only looks, as `logsum_numba.warm` takes them. `choicegraph compile`."""
+    run would on its first call: (seconds, whether it was compiled). `types` says how
+    the project keeps its skims, and `check` only looks, as `logsum_numba.warm` takes them. `choicegraph compile`."""
     ints, floats = np.zeros(1, dtype=np.int64), np.zeros((1, 1))
     data = UtilityData(floats, floats, ints, np.zeros((1, 1), dtype=np.int64), None, [])
     given = np.zeros((1, 1))
@@ -680,7 +710,7 @@ def warm(plan: UtilityPlan, coding: Mapping[str, str] | None = None, check: bool
         data,
         UtilityCoefs(ints, floats),
         ints,
-        example_legs(plan, coding),
+        example_legs(plan, types),
         (given,) * len(plan.givens),
         0,
         floats.copy(),
@@ -797,7 +827,7 @@ def _sample_arguments(
     )
 
 
-def warm_sample(plan: UtilityPlan, coding: Mapping[str, str] | None = None, check: bool = False) -> tuple[float, bool]:
+def warm_sample(plan: UtilityPlan, types: SkimTypes | None = None, check: bool = False) -> tuple[float, bool]:
     """`warm` for the sample kernel of the plan."""
     ints, floats = np.zeros(1, dtype=np.int64), np.zeros((1, 1))
     data = UtilityData(floats, floats, ints, np.zeros((1, 1), dtype=np.int64), None, [])
@@ -805,7 +835,7 @@ def warm_sample(plan: UtilityPlan, coding: Mapping[str, str] | None = None, chec
         data,
         UtilityCoefs(ints, floats),
         ints,
-        example_legs(plan, coding),
+        example_legs(plan, types),
         np.zeros((1, 1, 1)),
         ints,
         ints,
