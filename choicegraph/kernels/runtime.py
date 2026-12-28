@@ -133,15 +133,16 @@ def warm(
 
     `check` only looks: (0, whether it would have to compile), with nothing loaded or compiled."""
     key = (compiled, _types(args))
-    if key in _READY or not isinstance(compiled, Dispatcher):  # a plain function: a test's
+    made = getattr(compiled, "dispatcher", compiled)  # what Numba made of a loop that takes its turn (every_core.py)
+    if key in _READY or not isinstance(made, Dispatcher):  # a plain function: a test's
         return 0.0, False
     if check:
-        return 0.0, _in_cache(compiled, args) is not True
+        return 0.0, _in_cache(made, args) is not True
     with _cache.lock(name, waiting):
         start = time.perf_counter()
-        before = sum(compiled.stats.cache_misses.values())
+        before = sum(made.stats.cache_misses.values())
         compiled(*args)
-        seconds, fresh = time.perf_counter() - start, sum(compiled.stats.cache_misses.values()) > before
+        seconds, fresh = time.perf_counter() - start, sum(made.stats.cache_misses.values()) > before
     _READY.add(key)
     return seconds, fresh
 

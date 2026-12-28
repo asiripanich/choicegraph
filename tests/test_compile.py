@@ -410,7 +410,34 @@ def test_a_run_compiles_no_helper_after_compile_has_warmed_them(tmp_path):
         "rng.pick(P, r.random(2000))\n"
         "rng.sample_rows(P[:50], np.arange(2000) % 50, r.random((2000, 8)), np.full(2000, 8))\n"
         "kernels = (gather.gather, gather.gather_coded, pick.inverse_cdf, pick.sample_rows)\n"
-        "print([sum(k.stats.cache_misses.values()) for k in kernels], [sum(k.stats.cache_hits.values()) for k in kernels])\n"
+        "print([sum(k.dispatcher.stats.cache_misses.values()) for k in kernels], [sum(k.dispatcher.stats.cache_hits.values()) for k in kernels])\n"
     )
     second = subprocess.run([sys.executable, "-I", "-c", run], env=env, capture_output=True, text=True, check=True)
     assert second.stdout.strip() == "[0, 0, 0, 0] [1, 2, 1, 1]"
+
+
+def test_every_loop_over_the_cores_takes_its_turn():
+    """Numba ends the process when two threads each start a parallel loop, with the threads it has on most Macs."""
+    kernels = Path(runtime.__file__).parent
+    direct = [p.name for p in kernels.parent.rglob("*.py") if "parallel=True" in p.read_text(encoding="utf-8")]
+    assert direct == ["every_core.py"]
+
+
+@pytest.mark.slow
+def test_threads_look_skims_up_side_by_side_with_the_threads_numba_has_on_a_mac():
+    run = (
+        "import numpy as np, numba\nfrom concurrent.futures import ThreadPoolExecutor\n"
+        "from choicegraph import data\n"
+        "n, side = data.PARALLEL_GATHER_MIN + 1, 50\n"
+        "r = np.random.default_rng(1)\n"
+        "m, o, d = r.random((side, side)), r.integers(0, side, n), r.integers(0, side, n)\n"
+        "def look(_):\n"
+        "    out = np.empty(n)\n"
+        "    data.gather_od(m, o, d, np.arange(n), out)\n"
+        "    return bool((out == m[o, d]).all())\n"
+        "with ThreadPoolExecutor(8) as pool:\n"
+        "    print(all(pool.map(look, range(200))), numba.threading_layer())\n"
+    )
+    env = {**os.environ, "NUMBA_THREADING_LAYER": "workqueue", "NUMBA_NUM_THREADS": "2"}
+    done = subprocess.run([sys.executable, "-c", run], env=env, capture_output=True, text=True)
+    assert (done.returncode, done.stdout.split()) == (0, ["True", "workqueue"]), done.stderr

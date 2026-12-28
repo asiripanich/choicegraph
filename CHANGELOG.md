@@ -165,6 +165,8 @@ can change between releases, and no compatibility shims are kept.
   ([more](docs/studies.md#coefficients-that-you-estimated)). Its results have them as one input, *estimated coefficients*.
 - **Brisbane has a study ready to run**, `how_sure`: how sure is what faster transit changes, with the errors of every model that it fitted and travel times up to 10% off, which is our guess
   ([its forecast with its range](docs/how-sure.md#brisbane-a-forecast-with-its-range)).
+- **A run or the browser app could stop on a Mac, with "Concurrent access has been detected"**, when two threads looked up skims at once in a table of over 200,000 rows. It happened in a
+  run of the whole Bay Area, after its results were written and before the figures of its dashboard were. Such look-ups wait for each other now.
 
 ## 0.4.0 (2026-12-28)
 
