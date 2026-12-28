@@ -3118,10 +3118,26 @@ def test_a_calibration_stopped_past_the_passes_of_its_file_carries_on_with_more(
         made(self, project, at, values, number)
 
     monkeypatch.setattr(calibrate.Pass, "__init__", init)
-    assert main(["calibrate", "modes", str(city), "--passes", "9"]) == 130
+    assert main(["calibrate", "modes", str(city), "--passes", "9", "--name", "try_b"]) == 130
     go(page, to_calibrate, "run/calibrate/modes")
+    page.get_by_role("region", name="Carry on").get_by_text("Saved as runs/try_b").wait_for()  # not its own name
     page.get_by_role("button", name="Carry on from pass 2").click()
-    page.get_by_text("calibrate modes --resume --passes 4").first.wait_for()  # without --passes no pass would follow
+    # without --passes no pass would follow
+    page.get_by_text("calibrate modes --resume --name try_b --passes 4").first.wait_for()
+
+
+def test_what_few_runs_need_is_under_a_fold_that_says_how_much_of_it_is_set(app, page):
+    go(page, app, "run")
+    page.get_by_role("button", name="Rarely needed").click()
+    page.get_by_text("needs one each").wait_for()
+    assert page.get_by_label("Scenarios start from").count() == 0  # none is ticked
+    page.get_by_role("checkbox", name="The project as it is").uncheck()
+    page.get_by_role("checkbox", name="short_walks").check()
+    page.get_by_label("Scenarios start from").select_option("nothing: afresh")
+    page.get_by_role("textbox", name="households", exact=True).fill("90")
+    page.get_by_text("--cold --option households=90").wait_for()
+    page.get_by_role("button", name="Rarely needed (2 set)").click()
+    page.get_by_text("--cold --option households=90").wait_for()  # folded away, it still counts
 
 
 @pytest.fixture

@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import NOT_YAML, load_yaml, with_names
-from ..errors import SpecError
+from ..errors import ChoicegraphError, SpecError
 from ..spec_files import named_file
 from ..yaml_lines import key_lines, shown
 from .edits import Change, EditError, NotRead, Session, change
@@ -92,6 +92,7 @@ class _Loaded:
     given: "Given | None" = None  # what coefficients: says (given.py), once it is asked for
     _below: dict | None = None
     _things: list[dict] | None = None
+    _choose: list[str] | None = None
 
     def things(self) -> list[dict]:
         """What the Run form can tick: the project as it is, its scenarios and its studies (commands.things)."""
@@ -100,6 +101,18 @@ class _Loaded:
 
             self._things = things(self.decl)
         return self._things
+
+    def choose(self) -> list[str]:
+        """The steps that need one choice for each chooser, so that a fractional run is refused."""
+        if self._choose is None:
+            packages, found = self.declarations.packages, {}
+            for package, i in self.graph.plan.steps:
+                step = packages[package].steps[i]
+                with suppress(ChoicegraphError):  # a model that does not read is one of lint's problems
+                    if step.micro_only(self.declarations):
+                        found[step.label] = True
+            self._choose = list(found)
+        return self._choose
 
     def files(self, ws: "Workspace") -> dict[Path, list[str]]:
         """The files of each step's model and settings -> the steps that read them."""
@@ -437,6 +450,7 @@ class Workspace:
                 order=graph.order_text,
                 problems=[{"text": f.text, "steps": f.steps} for f in self._faults(s.loaded)],
                 to_get=[getting.said(self, t) for t in s.lacks],
+                choose=s.loaded.choose(),
             )
         return out
 
@@ -1357,6 +1371,7 @@ class Workspace:
             "error": project["error"],
             "problems": project.get("problems", []),
             "to_get": project.get("to_get", []),
+            "choose": project.get("choose", []),
             "order": ws.steps(),
         }
 
