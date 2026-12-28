@@ -14,24 +14,26 @@ starts and ends, and prints the last lines of one that failed.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import subprocess
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
 from ..errors import SpecError
 from ..machine import cores as _cores, interrupt
+from ..machine.locks import lock_file
 from ..machine.memory import parse_memory
 from ..machine.spawn import python
 from .launch import NotRun, base_folder, has_loop, option_pairs, package_list, parse_workers, refuse_unready
 from .lint.graph import describe
 from .parallel import budget
 from .reporting.colour import mark, show
-from .saved import runs, seeds, warm
+from .saved import runs, seeds, study_runs, warm
 from .saved.seeds import Record as SeedsRecord
 from .settings.project_decl import ProjectDecl
 from .settings.scenarios import is_path
@@ -107,6 +109,53 @@ def start(argv: list[str], out: IO[str] | None) -> subprocess.Popen:
     )
 
 
+def quiet_run(decl: ProjectDecl, memory: str | None, cores: str | None, options: Iterable[str]) -> list[str]:
+    """The command line of one of many runs, which prints nothing and keeps no checkpoint. options: as --option has them."""
+    out = ["run", str(decl.root), "--flow", decl.flow, "--quiet", "--checkpoint", "none"]
+    for flag, value in (("--memory", memory), ("--cores", cores)):
+        out += [flag, str(value)] if value is not None else []
+    for item in options:
+        out += ["--option", item]
+    return out
+
+
+@contextlib.contextmanager
+def alone(folder: Path, read: Callable[[Path], dict], command: str) -> Iterator[None]:
+    """Hold the folder of a study or a batch: another command that writes it is refused, and one that was killed holds it no
+    more. read: what the folder says of its runs."""
+
+    def taken() -> None:
+        raise NotRun(f"{folder} is being written by another `{command}`: wait for it")
+
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    with lock_file(folder.with_name(f".{folder.name}.lock"), waiting=taken):
+        if going := _still_going(folder, read):
+            some = ", ".join(f"{name} ({process})" for name, process in going.items())
+            raise NotRun(
+                f"runs of a `{command}` that was killed are still going in {folder}: {some}; wait for them, or stop them. "
+                "If one is not going any more, remove its folder"
+            )
+        yield
+
+
+def _still_going(folder: Path, read: Callable[[Path], dict]) -> dict[str, str]:
+    """The runs in the folder that a process still writes, and which one. Of one on another machine nobody can say
+    here whether it still goes, so it counts."""
+    out = {}
+    try:
+        there = read(folder)["runs"]
+    except OSError:  # there is none yet, or another run
+        return {}
+    for name, run in there.items():
+        where = study_runs.run_folder(folder, name)
+        if run["status"] == "running" and runs.is_run(where):
+            meta = runs.read(where)
+            if runs.going(meta):
+                away = meta.get("host") not in (None, runs.process()["host"])
+                out[name] = f"process {meta['pid']}" + (f" on {meta['host']}" if away else "")
+    return out
+
+
 def run_all(
     todo: list[Run],
     machine: Machine,
@@ -143,7 +192,7 @@ def run_all(
                 # closed when it ends
                 console: IO[str] | None = tempfile.TemporaryFile("w+", encoding="utf-8") if apart else None
                 argv = [*run.argv, *machine.share(many)]
-                with interrupt.held_back():  # a run that has started is one to wait for
+                with interrupt.held():  # a run that has started is one to wait for
                     going[start(argv, console)] = (run, time.perf_counter(), console)
             done = [p for p in going if p.poll() is not None]
             if not done:

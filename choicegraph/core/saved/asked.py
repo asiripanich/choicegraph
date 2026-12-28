@@ -4,7 +4,7 @@ two answers of `choicegraph explain`, why they were taken (why) and what would c
 from __future__ import annotations
 
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, TypeVar
 
@@ -13,7 +13,7 @@ import polars as pl
 
 from ...no_alternative import NoAlternative
 from ..choices.expected import by_simulation, saved_prices
-from ..choices.switch import Switches
+from ..choices.switch import TIMES, Switches
 from ..choices.weigh import Weighed
 from ..reporting.colour import mark
 from ..reporting.words import percent
@@ -55,10 +55,10 @@ class Asked:
         return found, notes
 
     def switches(
-        self, choices: pl.DataFrame, change: dict[str, float] | None, turns: bool
+        self, choices: pl.DataFrame, change: dict[str, float] | None, turns: bool, stops: Sequence[float] = TIMES
     ) -> tuple[Switches, list[str]]:
         """The choices made again, with parts of the utility that count for more or less, and what a run would do otherwise."""
-        found, call, _ = self.compute(choices, lambda call, some: call.switches(some, change, turns))
+        found, call, _ = self.compute(choices, lambda call, some: call.switches(some, change, turns, stops))
         # or those who want the same place, whose prices would be others
         together = call.hangs_together or saved_prices(self.project, self.model) is not None
         return found, [HANGS] if together and choices.height > 1 else []

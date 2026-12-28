@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 import calibration_city
-from choicegraph.core.saved import runs, seeds
+from choicegraph.core.saved import batches, runs, seeds, study_runs
 from choicegraph.core.saved.runs import process
 from choicegraph.errors import SpecError
 from choicegraph.machine import interrupt
@@ -144,6 +144,44 @@ def test_a_process_with_a_dead_runs_number_is_not_taken_for_the_run(tmp_path):
     finally:
         other.kill()
         other.wait()
+
+
+def test_a_batch_of_test_runs_says_how_many_are_done_and_shows_the_one_that_started_last(tmp_path):
+    (tmp_path / "project.yaml").write_text("name: x\n")
+    folder = tmp_path / "runs" / "base-trials"
+    saved(tmp_path / "runs" / "base", status="finished")
+    here = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE)
+    runner = Runner(tmp_path)
+    job = Job(Command(("trial",), {"base-trials": "trial/base"}, "choicegraph trial"), here, tmp_path / "printed")
+    (tmp_path / "printed").write_text("fares: 10% higher\n")
+    runner.jobs = [job]
+    try:
+        asked = {"kind": "trial", "base": {"folder": "../base", "name": "base"}, "wanted": ["fares", "fuel", "time"]}
+        record = study_runs.Record(folder, tmp_path, asked, None, batches.FILE)
+        record.set("base_again", "", "finished", seconds=2.0, peak_gb=0.1)
+        record.set("fares", "a", "finished", taken="../fares", whole=True)
+        record.set("fuel", "b", "running")
+        saved(folder / "runs" / "base_again", status="finished", started="2026-01-01T10:00:00")
+        saved(folder / "runs" / "fuel", pid=here.pid)
+        (folder / "runs" / "fuel" / "progress.jsonl").write_text(
+            json.dumps({"event": "start", "where": None, "package": "p", "step": 1, "name": "s1"})
+        )
+        st = runner.status()
+        (row,) = st["asked"]
+        assert (row["of"], row["state"], row["done"], row["whole"]) == ("trial/base", "running", 1, 3)
+        assert st["shown"] == "base-trials/fuel" and st["batch"] == {"kind": "trial", "base": "base", "about": {}}
+        assert [s["status"] for s in st["progress"]["steps"]] == ["running"]
+        assert here.pid in runner._parts(["base-trials"], 0)
+        record.set("fuel", "b", "failed", seconds=1.0, peak_gb=0.1, message="no skim SOV")
+        record.end("finished")
+        here.communicate(b"\n")
+        (row,) = runner.status()["asked"]
+        assert (row["state"], row["done"], row["whole"]) == ("finished", 1, 3)
+        assert runner.of("base-trials")["message"] == "no skim SOV"
+        (listed,) = [r for r in Workspace(tmp_path).runs()["runs"] if r["name"] == "base-trials"]
+        assert (listed["batch"], listed["opens"], listed["status"]) == ("trial", False, "trial, 1 of 3 runs")
+    finally:
+        here.kill()
 
 
 def test_a_run_of_several_seeds_is_followed_and_stopped(tmp_path):
