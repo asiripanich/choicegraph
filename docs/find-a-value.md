@@ -65,6 +65,8 @@ A run draws random numbers, so the result at each value is a little uncertain, a
 It works the same for a [project whose roads and trips take turns](mtc-loop.md). Each run starts from the travel times that the project's own run ended on, so it needs fewer
 passes. A loop stops a little before it has settled, so choicegraph runs the project once more, sees how far the result moves by that alone, and does not ask for a closer one.
 
+The search above, with the roads: 33.31 cents, from 32.80 to 33.75 by chance. Four runs took 16 minutes, after 4 minutes for running the project once more.
+
 A skim that the loop makes itself, such as the time by car, can't be the number to change.
 
 ## This is not calibration
