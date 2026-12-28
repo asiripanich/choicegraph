@@ -26,6 +26,10 @@ columns shows which scenario starts from which.** So you see at a glance how you
 | **From the calibration modes** | [`choicegraph calibrate`](calibration.md) keeps what it found as a scenario. **See it, and accept** opens its report |
 | **A run would not start** | what is wrong with the scenario's file |
 
+```{raw} html
+:file: _generated/showcase/video-a-tree-of-scenarios.html
+```
+
 ## Change a scenario
 
 - **Type in a cell** and press Enter. The number is saved at once, with *was 25* and **Undo** under it. The bar at the bottom says which scenarios follow, and how many saved
