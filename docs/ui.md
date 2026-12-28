@@ -5,7 +5,7 @@
 **Coming from ActivitySim:** a model looks like its spec CSV, a row for each term and a column for each option, but each cell shows the
 coefficient's value and not its name.
 
-**[Try it in your browser](in-your-browser.md)**, with nothing to install. The app is experimental: its screens and what they write may still change.
+**[Try it in your browser](in-your-browser.md)**, with nothing to install. The app is experimental and may still change.
 
 ```{raw} html
 :file: _generated/showcase/ui-flow.html
@@ -26,7 +26,7 @@ open http://127.0.0.1:52817/?token=...
 | **Project** | [the settings that hold for every run](ui-project.md): your data files, the constants, how it runs, what a run keeps, this computer, and the files themselves |
 | **Models** | [read](#reading-a-model) and [change](#editing-a-model) a model, its [settings and the run order](#settings-and-run-order) |
 | **Scenarios** | [every scenario side by side](ui-scenarios.md): what each one changes, in a sheet that you type in |
-| **Run** | the whole model as [a graph](ui-run.md#the-graph): [start runs or a calibration](ui-run.md), and see the time of each step on it |
+| **Run** | the whole model as [a graph](ui-run.md#the-graph): [start runs or a calibration](ui-run.md), [fit a model to a survey](ui-estimate.md), and see the time of each step on it |
 | **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
 | **Explain** | [the day of one household](ui-results.md#explain), and why its people chose what they did |
 
@@ -38,7 +38,7 @@ On other pages:
 (a-calibration)=
 (the-limits-of-a-loop)=
 
-**Set up and run**: [project settings](ui-project.md), [scenarios side by side](ui-scenarios.md), [a run or a calibration](ui-run.md).
+**Set up and run**: [project settings](ui-project.md), [scenarios side by side](ui-scenarios.md), [a run or a calibration](ui-run.md), [an estimation](ui-estimate.md).
 
 (results)=
 (the-report-of-a-calibration)=
@@ -251,7 +251,7 @@ A starter's files are never written. Each edit changes only its own lines, and e
 | an option or a nest | the lines of the spec, and its column or its `mu` row in the CSV | copies of both in your package folder |
 | a setting | `with:` in `models/<step>.yaml`, or in the step's entry in `package.yaml` | the smallest change under `steps:` in project.yaml |
 | how shadow prices are found | `steps:` in project.yaml | `steps:` in project.yaml |
-| the place of a step, or [a new one](ui-model.md#add-a-step) | the list in `package.yaml`, inside its stage | one line of `steps:` in project.yaml: `after:`, `first_in:`, or `null` to take it out |
+| the place of a step | the list in `package.yaml`, inside its stage | one line of `steps:` in project.yaml: `after:`, `first_in:`, or `null` to take it out |
 | [the order of the run](ui-model.md#the-order-of-the-run), its loops and their [limits](ui-run.md#the-limits-of-a-loop), a flow | `run:` in project.yaml | a copy of `run:` in your project.yaml |
 | [a constant](ui-project.md#constants) | its line in constants.yaml | a line in your constants.yaml |
 | [how it runs, or what a run keeps](ui-project.md) | its key in project.yaml | its key in your project.yaml |
@@ -304,6 +304,7 @@ ui-project
 ui-model
 ui-scenarios
 ui-run
+ui-estimate
 ui-results
 ui-map
 ui-roads

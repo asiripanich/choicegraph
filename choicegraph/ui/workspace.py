@@ -162,9 +162,11 @@ class Workspace:
         self._lock = threading.RLock()  # held while the files are read, and from reading to writing in an edit
         self._checking = threading.Lock()  # held while lint checks the project after an edit; never inside _lock
         self.session = Session()  # what the app has written, to show as lines and to undo
+        from .estimating import Estimating
         from .runner import Runner
 
         self.runner = Runner(self.root)  # the run the app started, if any
+        self.estimating = Estimating(self.root, self.runner)  # and the estimation
 
     # ------------------------------------------------------------------ reading
     def signature(self) -> str:

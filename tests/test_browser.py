@@ -30,11 +30,14 @@ from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import to_html
+from choicegraph.core.project import Project
 from choicegraph.core.saved.runs import process
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city, copy_loop
 from projects import write_project
+from surveydata import make_city, make_survey
 
 pytestmark = pytest.mark.browser
 
@@ -105,6 +108,19 @@ def to_calibrate(tmp_path):
     """The test city with a calibration to run, and none run yet."""
     city = calibration_city.make(tmp_path / "city")
     (city / "local.yaml").write_text("options: {households: 600}\n")
+    yield from served(city)
+
+
+@pytest.fixture
+def surveyed(tmp_path):
+    """The test city, whose cost coefficient is not the one that the people of the survey beside it chose by."""
+    city = make_city(tmp_path / "truth", 600)
+    project = Project(ProjectDecl.load(city))
+    project.run_package("travel")
+    tours = project.view("tours").select("tour_id", "person", "purpose", "period", said="tour_mode")
+    city = make_city(tmp_path / "city", 600)
+    (city / CSV).write_text((city / CSV).read_text().replace("b_cost,,-0.35", "b_cost,,-0.15"))
+    make_survey(tmp_path / "survey", project, tours, ", said")
     yield from served(city)
 
 
@@ -1788,6 +1804,83 @@ def test_a_calibration_is_set_up_run_accepted_and_taken_back_with_no_file_opened
     page.get_by_role("button", name="Revert all").click()
     page.get_by_text("Everything is back as it was").wait_for()
     assert (city / CSV).read_text() == before
+
+
+def test_an_estimation_is_set_up_fitted_and_accepted_with_no_file_opened(surveyed, page):
+    city = surveyed.answers.workspace.root
+    before = (city / CSV).read_text()
+    go(page, surveyed, "run")
+    page.get_by_role("button", name="Estimate it").click()
+    page.get_by_role("button", name="+ New estimation").click()
+    page.get_by_label("Add a model").select_option("tour_mode")
+    page.get_by_text("The survey's tours have no column tour_mode").wait_for()
+    page.get_by_label("What people chose").select_option("tours.said")
+    page.get_by_role("textbox", name="Name").fill("modes")
+    page.get_by_role("button", name="Make the estimation").click()
+    page.get_by_text("Ready.").wait_for()
+    assert page.url.endswith("#estimation/modes")
+    page.get_by_role("button", name="+ Keep a number as it is").click()
+    stays = page.get_by_role("group", name="Numbers of Tour mode that stay")
+    stays.get_by_role("button", name="Which of them").click()
+    stays.get_by_role("button", name="Ferry").click()
+    page.get_by_text("It fits up to 23 numbers").wait_for()
+    assert "asc[*/ferry]" in (city / "estimations/modes/estimation.yaml").read_text()
+
+    page.get_by_role("button", name="Start the fit").click()
+    page.get_by_text("The model explains their choices better than before").wait_for(timeout=60 * SECONDS)
+    page.get_by_role("row", name="B cost").wait_for()
+    page.get_by_role("button", name="Accept these numbers").click()
+    page.get_by_text("The project now has these numbers").wait_for()
+    assert (city / CSV).read_text() != before and not (city / "scenarios/modes_estimated.yaml").exists()
+    page.get_by_role("button", name="Models").click()
+    page.get_by_role("button", name="Revert all").click()
+    page.get_by_text("Everything is back as it was").wait_for()
+    assert (city / CSV).read_text() == before
+
+
+def test_the_numbers_that_an_import_holds_are_seen_and_fitted_after_all(surveyed, page):
+    city = surveyed.answers.workspace.root
+    beside, mine = city / "packages/travel/models/tour_mode.parameters.yaml", city / "estimations/modes/estimation.yaml"
+    text = (
+        "parameters:\n- {rows: {tour_mode: wtp_wait}}\nfixed:\n  tour_mode: [b_cost, 'asc[*/ferry]']  # constrain T\n"
+    )
+    beside.write_text(text)
+    mine.parent.mkdir(parents=True)
+    mine.write_text("survey: ../../../survey\nmodels:\n  tour_mode: {observed: tours.said}\n")
+    go(page, surveyed, "estimation/modes")
+    page.get_by_text("It fits up to 1 number").wait_for()
+    stays = page.get_by_role("group", name="Numbers of Tour mode that stay")
+    assert stays.get_by_role("listitem").count() == 2
+    stays.get_by_role("button", name="Fit b_cost").click()
+    page.get_by_text("It fits up to 2 numbers").wait_for()
+    assert "fixed:\n  tour_mode: ['asc[*/ferry]']" in beside.read_text() and "parameters" not in mine.read_text()
+    page.get_by_role("button", name="Change it for this one").click()
+    page.get_by_role("button", name="Change it for this one").wait_for(state="detached")
+    assert yaml.safe_load(mine.read_text())["fixed"] == {"tour_mode": ["asc[*/ferry]"]}
+    page.get_by_role("button", name="Models").click()
+    page.get_by_role("button", name="Revert all").click()
+    page.get_by_text("Everything is back as it was").wait_for()
+    assert beside.read_text() == text
+
+
+def test_an_estimation_is_made_and_changed_on_a_phone(surveyed, page):
+    page.set_viewport_size({"width": 390, "height": 844})
+    city = surveyed.answers.workspace.root
+    go(page, surveyed, "estimation")
+    page.get_by_label("Add a model").select_option("tour_mode")
+    page.get_by_role("textbox", name="Name").fill("modes")
+    page.get_by_role("button", name="Make the estimation").click()
+    page.get_by_text("Not ready to start.").wait_for()  # the survey has no such column
+    page.get_by_label("What people chose").select_option("tours.said")
+    page.get_by_text("Ready.").wait_for()
+    page.get_by_role("region", name="What is fitted").get_by_role("button", name="More settings").click()
+    page.get_by_label("Highest").first.fill("2")
+    page.get_by_label("Highest").first.press("Enter")
+    page.get_by_role("button", name="24 numbers", exact=True).click()
+    page.get_by_text("any to +2").first.wait_for()
+    raw = yaml.safe_load((city / "estimations/modes/estimation.yaml").read_text())
+    assert raw["parameters"][0]["move"] == [float("-inf"), 2]
+    assert page.evaluate("document.documentElement.scrollWidth") == 390  # nothing is wider than the phone
 
 
 def test_a_calibration_of_the_project_is_changed_on_a_phone(calibrated, page):

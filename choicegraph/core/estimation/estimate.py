@@ -42,7 +42,6 @@ import hashlib
 import json
 import math
 import re
-import shutil
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
@@ -64,7 +63,7 @@ from ..project import Project
 from ..reporting.colour import mark
 from ..reporting.words import note
 from ..settings import covariance, parameters, scenarios
-from ..settings.fitted import NOT_THERE, Edits, Held, check, table_of
+from ..settings.fitted import NOT_THERE, Accepting, Edits, Held, check, table_of
 from ..settings.project_decl import ProjectDecl
 from ..steps.package_files import step_names
 from ..steps.steps import ModelStep, StepDecl
@@ -940,6 +939,9 @@ def _write_tables(
         },
         orient="row",
     ).write_csv(folder / "cells.csv")  # fmt: skip
+    shares = [t.select(pl.lit(m).alias("model"), pl.all()) for lot in lots for m, t in lot.shares.items()]
+    if shares:  # of models whose alternatives are zones there are none
+        pl.concat(shares, how="vertical_relaxed").write_csv(folder / "shares.csv")
     (folder / covariance.FILE).unlink(missing_ok=True)
     if settled := [lot for lot in lots if lot.converged and lot.errors]:
         covariance.write(
@@ -965,6 +967,7 @@ def _write_tables(
                 "steps": 0 if lot.fitted is None else lot.fitted.steps,
                 "settled": lot.converged,
                 "seconds": round(lot.seconds, 1),
+                "warnings": lot.warnings,
             }
             for lot in lots
         ],
@@ -1126,10 +1129,15 @@ def scenario(root: str | Path, name: str) -> Held:
 
 
 def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
-    """Make the values of the last fit, as its scenario holds them, the project's own, each where the value it replaces
-    stands (`Edits.cells`), and take the scenario away. Refused, with nothing written, when the fit did not settle or when
-    what it started from has changed: a coefficient, the spec or a logsum of a fitted model. Returns what was done, a
+    """Make the values of the last fit the project's own (`accepting`), and take its scenario away. Returns what was done, a
     line each."""
+    return accepting(decl, name, folder).write()
+
+
+def accepting(decl: ProjectDecl, name: str, folder: Path) -> Accepting:
+    """What makes the values of the last fit, as its scenario holds them, the project's own, with nothing written yet: each
+    where the value it replaces stands (`Edits.cells`). Refused when the fit did not settle or when what it started from has
+    changed: a coefficient, the spec or a logsum of a fitted model."""
     said = f"estimate {name} --accept"
     if not (folder / FIT).is_file():
         raise SpecError(f"{said}: {folder} holds no fit; run `choicegraph estimate {name}` first")
@@ -1140,9 +1148,7 @@ def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
     held.free()
     if not held.there:
         raise SpecError(f"{said}: there is no {held.path}: the values were accepted already, or nothing was fitted")
-    text = {"index": pl.String, "alt": pl.String, "name": pl.String, "model": pl.String}
-    cells = pl.read_csv(folder / "cells.csv", schema_overrides=text).with_columns(pl.col("index", "alt").fill_null(""))
-    cells, lines = held.now(cells, said, "estimation")
+    cells, lines = held.now(_read_cells(folder), said, "estimation")
     project = Project(decl, build=False)
     packages = about["packages"]
     check(
@@ -1155,19 +1161,36 @@ def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
     _check_the_rest(project, about, said)
     edits = Edits(decl, lines=lines)
     edits.cells(project, cells, {model: project._step(f"{at}.{model}") for model, at in packages.items()})  # type: ignore[misc]
-    edits.write(
-        lambda: check(
-            Project(ProjectDecl.load(decl.root), build=False), packages, cells, "after", f"{said}: {NOT_THERE}"
-        )
-    )
-    held.clear()
-    to = Path(decl.root) / covariance.FOLDER / name / covariance.FILE
-    to.unlink(missing_ok=True)
-    if (folder / covariance.FILE).is_file():  # an estimation of numbers without an error has none
-        to.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(folder / covariance.FILE, to)
+    to, errors = Path(decl.root) / covariance.FOLDER / name / covariance.FILE, folder / covariance.FILE
+    data = errors.read_bytes() if errors.is_file() else None  # an estimation of numbers without an error has none
+    if data is not None:
         edits.lines.append(f"{to.relative_to(decl.root).as_posix()}: how they move together, for a study to draw them")
-    return [*edits.lines, f"{held.path} taken away: the project itself has the values now"]
+
+    def right() -> None:
+        now = Project(ProjectDecl.load(decl.root), build=False)
+        check(now, packages, cells, "after", f"{said}: {NOT_THERE}")
+
+    return Accepting(edits, held, right, "the project itself has the values now", {to: data})
+
+
+def _read_cells(folder: Path) -> pl.DataFrame:
+    text = {"index": pl.String, "alt": pl.String, "name": pl.String, "model": pl.String}
+    return pl.read_csv(folder / "cells.csv", schema_overrides=text).with_columns(pl.col("index", "alt").fill_null(""))
+
+
+def standing(decl: ProjectDecl, name: str, folder: Path) -> str:
+    """Where the values of the last fit are now. "none": it did not settle, or gave none. "kept": in the project's scenario, which
+    --accept takes. "accepted": the project's coefficients have them. "dropped": neither has them."""
+    about, cells = json.loads((folder / FIT).read_text(encoding="utf-8")), _read_cells(folder)
+    if not about["settled"] or cells.is_empty():
+        return "none"
+    if scenario(decl.root, name).there:
+        return "kept"
+    try:
+        check(Project(decl, build=False), about["packages"], cells, "after", "{cell} is {now}, not {value}")
+    except SpecError:
+        return "dropped"
+    return "accepted"
 
 
 def fingerprints(project: Project, models: dict[str, str]) -> dict[str, dict[str, str]]:

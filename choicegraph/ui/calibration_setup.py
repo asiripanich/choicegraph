@@ -436,15 +436,18 @@ def numbers(ws: "Workspace", loaded: "_Loaded", model: str = "") -> dict:
     return {**out, "model": model, "names": sorted(said, key=lambda n: not n["constant"])}
 
 
-def picked(ws: "Workspace", loaded: "_Loaded", raw: Any) -> list[dict]:
-    """What each entry of `parameters:` picks (`_entry`), or why it cannot be."""
+def picked(ws: "Workspace", loaded: "_Loaded", raw: Any, estimates: bool = False) -> list[dict]:
+    """What each entry of `parameters:` picks (`_entry`), or why it cannot be. estimates: as an estimation reads them, whose
+    numbers may go anywhere where a calibration's have a limit by themselves."""
+    from ..core.estimation.estimate import NO_LIMIT
     from ..core.settings import parameters
 
+    how: dict[str, Any] = {"move": NO_LIMIT} if estimates else {"extra_keys": ("link",)}
     project = light(ws, loaded)
     out: list[dict] = []
     for entry in raw if isinstance(raw, list) else [raw]:
         try:
-            parsed = parameters.parse([entry], "it", ("link",))
+            parsed = parameters.parse([entry], "it", **how)
             out.append(_entry(project, loaded.words, parsed[0]))
         except (ChoicegraphError, ValueError) as exc:
             out.append({"error": _plain(str(exc)), "groups": [], "cells": 0})
