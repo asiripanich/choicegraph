@@ -41,8 +41,6 @@ WIDE = 100  # characters of a line that lists labels
 def what_if(asked: Asked, change: dict[str, float] | None, option: str) -> Explanation:
     """change: label -> how many times as much it counts, all at once; None: each label by itself. option: what the
     options asked about are called."""
-    if not draws_again(asked.project):
-        raise SpecError(f"{asked.model}: --what-if makes the draws of a run again, which needs one with method: eet")
     for label, times in (change or {}).items():
         if isinstance(times, bool) or not isinstance(times, int | float) or not 0 <= times < float("inf"):
             raise SpecError(f"--what-if {label}={times}: give how many times as much it counts, 0 or more")
@@ -69,6 +67,8 @@ def _made_again(
 ) -> tuple[Switches, pl.DataFrame, list[str]]:
     """The choices made again, those choices (key, option, and a weight that stands for all of them), and what to say
     where they are not all of them."""
+    if not draws_again(asked.project):
+        raise SpecError(f"{asked.model}: --what-if makes the draws of a run again, which needs one with method: eet")
     sides = [asked.choices]
     if asked.inside is not None:
         took = pl.col("option").is_in(asked.inside)

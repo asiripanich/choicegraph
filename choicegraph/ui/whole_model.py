@@ -229,7 +229,7 @@ def _model(households: Households, run: str, query: Mapping[str, str], filters: 
         its = WholeModel(households, r, run, query.get("model", ""))
         try:
             its.under(filters)
-        except SpecError as exc:
+        except ChoicegraphError as exc:
             out["wrong"] = str(exc).removeprefix("filter: ")
         return {**out, **its.took(_option(its, query.get("option", "")))}
 
