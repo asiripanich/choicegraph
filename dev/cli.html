@@ -305,6 +305,7 @@
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios: what if?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="future-years.html">Future years: what if, in 2050?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="how-sure.html">How sure is a forecast?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: uncertain numbers</a></li>
@@ -739,7 +740,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <td><p>check <a class="reference internal" href="estimation.html"><span class="std std-doc">an estimation</span></a> and its survey project instead</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--packages</span></code>, <code class="docutils literal notranslate"><span class="pre">--flow</span></code>, <code class="docutils literal notranslate"><span class="pre">--scenario</span></code>, <code class="docutils literal notranslate"><span class="pre">--option</span></code>, <code class="docutils literal notranslate"><span class="pre">--sample</span></code>, <code class="docutils literal notranslate"><span class="pre">--inputs-dir</span></code>, <code class="docutils literal notranslate"><span class="pre">--skims-dir</span></code></p></td>
-<td><p>check what a run with them would read (<a class="reference internal" href="#every-command">shared flags</a>). Without <code class="docutils literal notranslate"><span class="pre">--scenario</span></code>, a line names the scenarios that were not checked</p></td>
+<td><p>check what a run with them would read (<a class="reference internal" href="#every-command">shared flags</a>). Without <code class="docutils literal notranslate"><span class="pre">--scenario</span></code>, each scenario's file is only read, and a line names them</p></td>
 </tr>
 </tbody>
 </table>
@@ -955,7 +956,7 @@ memory of each run, each change with <a class="reference internal" href="how-sur
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">dearer_driving</span></code></p></td>
-<td><p>with <code class="docutils literal notranslate"><span class="pre">runs/base</span></code>, or the run that <code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--base</span></code> gave it</p></td>
+<td><p>with <code class="docutils literal notranslate"><span class="pre">runs/base</span></code>, or the run of the scenario that it <a class="reference internal" href="future-years.html#run-and-compare"><span class="std std-ref">starts from</span></a>, or the one that <code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--base</span></code> gave it</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">a,b,c</span></code></p></td>
 <td><p><a class="reference internal" href="scenarios.html#several-scenarios-at-once"><span class="std std-ref">several runs</span></a> in one table, a column each</p></td>
@@ -973,7 +974,7 @@ memory of each run, each change with <a class="reference internal" href="how-sur
 <td><p>what every model chose too, of one run; several runs, a segment and a study have it anyway</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--anyway</span></code></p></td>
-<td><p>also runs of different households or seeds, which are refused otherwise</p></td>
+<td><p>also runs of another sample or seed, which are refused otherwise</p></td>
 </tr>
 </tbody>
 </table>
@@ -1358,7 +1359,7 @@ and builds the skim store if it is not there yet.</p>
 <td><p>run <a class="reference internal" href="scenarios.html#run-it"><span class="std std-ref">a scenario</span></a>, saved to <code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code>. It also takes a file, <code class="docutils literal notranslate"><span class="pre">FILE.yaml</span></code>, or several names, <code class="docutils literal notranslate"><span class="pre">a,b</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--base</span> <span class="pre">RUN</span></code></p></td>
-<td><p>the base run whose road times and shadow prices a scenario starts from, <a class="reference internal" href="scenarios.html#memory-and-time"><span class="std std-ref">instead of <code class="docutils literal notranslate"><span class="pre">runs/base</span></code></span></a></p></td>
+<td><p>the run whose road times and shadow prices a scenario starts from, instead of <a class="reference internal" href="scenarios.html#starting-from-another-run"><span class="std std-ref">the one that it would take</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--cold</span></code></p></td>
 <td><p>start a scenario's loop from the project's own skims, and its shadow prices afresh</p></td>

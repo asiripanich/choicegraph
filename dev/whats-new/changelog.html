@@ -305,6 +305,7 @@
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../scenarios.html">Scenarios: what if?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../future-years.html">Future years: what if, in 2050?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../segments.html">Segments: who is affected?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../how-sure.html">How sure is a forecast?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies: uncertain numbers</a></li>
@@ -420,6 +421,16 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>A scenario can start from another one</strong>, with <code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">2050</span></code> in its file, and holds only what it changes. So a future year with its own people, land use and roads is one scenario, and each policy of
+that year is another. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span></code> names the file of every value. A run starts from the road times and shadow prices of the run of the scenario that its own starts from, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> puts it beside
+that run, and several at once go in that order. The Scenarios tab of the browser app has <strong>Starts from</strong> and <strong>New scenario from it</strong>, and shows in grey what comes from the other scenario
+(<a class="reference internal" href="../future-years.html"><span class="std std-doc">Future years</span></a>).</p></li>
+<li><p><strong>A scenario's <code class="docutils literal notranslate"><span class="pre">skims:</span> <span class="pre">{times:</span> <span class="pre">...}</span></code> goes over the project's own one skim at a time.</strong> It took the place of all of it, so a scenario with faster transit lost what the project scales. A scenario that names its own skims still leaves the project's
+<code class="docutils literal notranslate"><span class="pre">times:</span></code> out.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code> no longer calls a run stale when a setting says the same in other words</strong>: the patterns of <code class="docutils literal notranslate"><span class="pre">times:</span></code> or the keys of <code class="docutils literal notranslate"><span class="pre">rename:</span></code> in another order, or a skim times 1. A run
+saved before this is called stale once.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> reads the file of every scenario</strong>, also without <code class="docutils literal notranslate"><span class="pre">--scenario</span></code>, and reports one that can't be read or that starts from a scenario that is not there.</p></li>
+<li><p><strong>A study runs a scenario whose name is a number</strong>, such as <code class="docutils literal notranslate"><span class="pre">scenarios:</span> <span class="pre">[2050]</span></code>. It refused the number.</p></li>
 <li><p><strong>A run no longer writes <code class="docutils literal notranslate"><span class="pre">graph.html</span></code> into its folder.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">graph</span> <span class="pre">PROJECT</span> <span class="pre">-o</span> <span class="pre">page.html</span></code> makes the same page, and the Run tab of
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> has the drawing (<a class="reference internal" href="../cli.html#the-interactive-page"><span class="std std-ref">The interactive page</span></a>).</p></li>
 <li><p><strong>A model's <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> can count and add up related rows</strong>, such as <code class="docutils literal notranslate"><span class="pre">n_adults:</span> <span class="pre">count(members,</span> <span class="pre">age</span> <span class="pre">&gt;=</span> <span class="pre">18)</span></code> for a household. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> passed such a formula, and the run
