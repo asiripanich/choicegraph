@@ -45,6 +45,17 @@ def with_entry(text: str, path: Path, entry: object, at: int | None = None) -> s
     return _checked(out, raw, path, want)
 
 
+def with_entries(text: str, key: str, entries: list) -> str:
+    """The text with these entries put in after the last of a key of the file, at once where the file does not have the key."""
+    raw, _ = _list_at(text, (key,))
+    if key in raw or not entries:
+        for entry in entries:
+            text = with_entry(text, (key,), entry)
+        return text
+    out = ready_for_a_key(text) + "".join([f"{key}:\n", *(line for e in entries for line in _block("  ", e))])
+    return _checked(out, raw, (key,), entries)
+
+
 def without_entry(text: str, path: Path, index: int) -> str:
     """The text without entry `index` of the list at `path`. The key goes with its last entry."""
     raw, held = _list_at(text, path)

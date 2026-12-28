@@ -16,6 +16,7 @@ import numpy as np
 import polars as pl
 
 from ...errors import SpecError
+from ..packages.decl import Declarations
 from ..settings.project_decl import ProjectDecl
 from ..tables.summaries import Summary
 from ..world.layout import Layout
@@ -55,16 +56,23 @@ class Results:
         return out
 
     @cached_property
-    def declared(self) -> dict[str, Summary]:
-        """The summaries the run declared, by name, as its own config/ has them (empty when it cannot be read). A
-        scenario changes numbers and data, never a summary, so the run's scenario is not read."""
+    def declarations(self) -> Declarations | None:
+        """What the run declared, as its own config/ has it; None when that cannot be read. A scenario changes numbers and data,
+        never a table, a step or a summary, so the run's scenario is not read."""
         config = self.folder / runs.CONFIG
         try:
             root = runs.project_of(self.folder, self.meta)
             decl = ProjectDecl.load(root, config if config.is_dir() else None, flow=self.meta.get("flow"))
-            packages = decl.declarations(self.meta.get("packages")).packages
+            return decl.declarations(self.meta.get("packages"))
         except (SpecError, OSError):
+            return None
+
+    @cached_property
+    def declared(self) -> dict[str, Summary]:
+        """The summaries the run declared, by name (empty when its settings cannot be read)."""
+        if self.declarations is None:
             return {}
+        packages = self.declarations.packages
         return {s.name: s for p in self.meta.get("packages") or packages for s in packages[p].summaries.values()}
 
     @cached_property
@@ -85,6 +93,14 @@ class Results:
     def pieces(self) -> pl.DataFrame | None:
         """What the transit assignment wrote, a row for each piece of a line and period (transit.parquet)."""
         return self._written("transit.parquet")
+
+    def road_users(self) -> pl.DataFrame | None:
+        """Who drives on each link, where the run says so: vehicles by period, split and value (road_users.parquet)."""
+        return self._written("road_users.parquet")
+
+    def transit_users(self) -> pl.DataFrame | None:
+        """Who rides on each piece of a line (transit_users.parquet)."""
+        return self._written("transit_users.parquet")
 
     def _written(self, name: str) -> pl.DataFrame | None:
         files = sorted((self.folder / "outputs").glob(f"*/{name}"))

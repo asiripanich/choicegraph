@@ -8,6 +8,7 @@
         destination: destination
         period: {outbound: start_period, return: end_period}
         classes: supply.yaml#classes # car: {modes: [DRIVEALONE, SHARED2], occupancy: {SHARED2: 2}}
+        by: {income: person.household.income_segment}   # optional: who makes the trips
 
 Each class sums the rows whose mode it lists, each row counting its weight (a
 fractional run's chooser weight x the mode's probability) divided by the mode's
@@ -22,6 +23,9 @@ so the matrices hold everyone's trips; `expand: false` leaves the sample's own. 
 {outbound, return} adds each row twice: origin to destination in the outbound
 period and destination to origin in the return period.
 
+`by:` splits each class's trips by the values of columns, or of columns at the end of link paths, for a step that says who
+uses a road or a line: beside its whole matrix, a class has one for each value (`OdMatrices.split`). It changes no matrix.
+
 Matrices are zones by zones, one per class and period, in the zone order of the
 skims. They are held sparse: each holds only the cells that hold trips (a sorted
 array of cell numbers, origin position x zones + destination position, and a float64
@@ -34,7 +38,7 @@ what later steps in the loop read.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
@@ -68,6 +72,7 @@ _KEYS = {
     "weight",
     "expand",
     "classes",
+    "by",
     "description",
 }
 _CLASS_KEYS = ("modes", "occupancy", "where", "from")
@@ -96,6 +101,12 @@ def settings(step: dict, where: str, find: Callable[[str], Path | None]) -> tupl
     expand = body.get("expand", True)
     if not isinstance(expand, bool):
         raise SpecError(f"{where}: od_matrices expand: is true or false, not {expand!r}")
+    by = body.get("by", {})
+    if not isinstance(by, dict) or not all(str(k).isidentifier() and isinstance(v, str) for k, v in by.items()):
+        raise SpecError(
+            f"{where}: od_matrices by: gives each split of the trips a name and a column, such as "
+            f"{{income: person.household.income_segment}}"
+        )
     name = str(body.get("name", "demand"))
     if not name.isidentifier():
         raise SpecError(f"{where}: od_matrices name {name!r} must be a plain name such as demand")
@@ -107,6 +118,7 @@ def settings(step: dict, where: str, find: Callable[[str], Path | None]) -> tupl
         "expand": expand,
         "legs": _legs(body, where),
         "classes": _classes(body, where, find),
+        "by": by,
         "description": body.get("description", step.get("description", "")),
     }
 
@@ -187,6 +199,14 @@ def _class(c: dict, at: str, body: dict) -> dict:
     return {**out, "where": only}
 
 
+_SEP = "\x1f"  # between the parts of a group's name, which no name or value has
+
+
+def _group(cls: str, by: str, value: str) -> str:
+    """What the trips of one class with this value go by among the groups of their matrices."""
+    return _SEP.join((cls, by, value))
+
+
 class Cells(NamedTuple):
     """The cells of one matrix that hold trips: sorted cell numbers (origin position x
     zones + destination position; int32 while zones squared fits, else int64) and trips."""
@@ -197,6 +217,12 @@ class Cells(NamedTuple):
 
 def _cell_dtype(n: int) -> type:
     return np.int32 if n * n <= np.iinfo(np.int32).max else np.int64
+
+
+def added_up(cells: np.ndarray, trips: np.ndarray, zones: int) -> Cells:
+    """The trips of rows that are each in one cell, by cell."""
+    cell, at = np.unique(cells, return_inverse=True)
+    return Cells(cell.astype(_cell_dtype(zones)), np.bincount(at.ravel(), weights=trips, minlength=len(cell)))
 
 
 def _aligned(a: Cells, b: Cells) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -217,6 +243,8 @@ class OdMatrices:
     name: str
     zone_ids: np.ndarray
     sparse: dict[tuple[str, str], Cells] = field(default_factory=dict)
+    groups: "OdMatrices | None" = None  # the same trips split by who makes them (by:), its classes named by _group
+    rows: dict[tuple[str, str], float] = field(default_factory=dict)  # with groups: the rows that each matrix counts
 
     def __contains__(self, key: object) -> bool:
         return key in self.sparse
@@ -230,8 +258,20 @@ class OdMatrices:
         at a time: it holds zones squared x 8 bytes."""
         if key not in self.sparse:
             raise KeyError(f"od_matrices.{self.name} has no class and period {key}; it has {self.keys()}")
+        return self.full(self.sparse[key])
+
+    def split(self, cls: str, period: str) -> "dict[str, dict[str, Cells]]":
+        """One matrix by who makes its trips: the split's name -> the value -> its cells. Empty without by:."""
+        out: dict[str, dict[str, Cells]] = {}
+        for (group, when), cells in sorted(self.groups.sparse.items()) if self.groups is not None else ():
+            of, by, value = group.split(_SEP)
+            if (of, when) == (cls, period):
+                out.setdefault(by, {})[value] = cells
+        return out
+
+    def full(self, cells: Cells) -> np.ndarray:
+        """These cells as a new zones x zones float64 array."""
         n = len(self.zone_ids)
-        cells = self.sparse[key]
         out = np.zeros(n * n)
         out[cells.cell] = cells.trips
         return out.reshape(n, n)
@@ -245,7 +285,11 @@ class OdMatrices:
     def scaled(self, factor: float) -> "OdMatrices":
         """The same cells with every trip count times factor (the cell numbers are shared)."""
         return OdMatrices(
-            self.name, self.zone_ids, {k: Cells(c.cell, c.trips * factor) for k, c in self.sparse.items()}
+            self.name,
+            self.zone_ids,
+            {k: Cells(c.cell, c.trips * factor) for k, c in self.sparse.items()},
+            None if self.groups is None else self.groups.scaled(factor),
+            self.rows,
         )
 
     def added(self, others: "list[OdMatrices]") -> "OdMatrices":
@@ -261,15 +305,22 @@ class OdMatrices:
             for c in held:
                 trips[np.searchsorted(cell, c.cell)] += c.trips
             sparse[k] = Cells(cell.astype(held[0].cell.dtype, copy=False), trips)
-        return OdMatrices(self.name, self.zone_ids, sparse)
+        groups = [m.groups for m in sets if m.groups is not None]
+        rows = {k: sum(m.rows.get(k, 0.0) for m in sets) for k in sorted({k for m in sets for k in m.rows})}
+        return OdMatrices(self.name, self.zone_ids, sparse, groups[0].added(groups[1:]) if groups else None, rows)
 
     def save(self, path: str | Path) -> None:
-        """The matrices as one .npz file: the zone ids, then each (class, period)'s cells and trips."""
+        """The matrices as one .npz file: the zone ids, then each (class, period)'s cells and trips, and those of by:."""
         keys = self.keys()
+        split = None if self.groups is None else self.groups.keys()
         arrays: dict[str, np.ndarray] = {"zone_ids": np.asarray(self.zone_ids)}
         for i, k in enumerate(keys):
             arrays[f"cell_{i}"], arrays[f"trips_{i}"] = self.sparse[k]
-        arrays["keys"] = np.array(json.dumps({"name": self.name, "keys": keys}))
+        if self.groups is not None:
+            for i, k in enumerate(split or ()):
+                arrays[f"by_cell_{i}"], arrays[f"by_trips_{i}"] = self.groups.sparse[k]
+        rows = [[*k, v] for k, v in self.rows.items()]
+        arrays["keys"] = np.array(json.dumps({"name": self.name, "keys": keys, "split": split, "rows": rows}))
         np.savez(path, **arrays)  # type: ignore[arg-type]  # numpy types the keyword names as flags
 
     @classmethod
@@ -277,8 +328,15 @@ class OdMatrices:
         """Matrices saved by `save`."""
         with np.load(path) as z:
             head = json.loads(str(z["keys"]))
-            sparse = {(k[0], k[1]): Cells(z[f"cell_{i}"], z[f"trips_{i}"]) for i, k in enumerate(head["keys"])}
-            return cls(head["name"], z["zone_ids"], sparse)
+
+            def cells(keys: list, of: str) -> dict[tuple[str, str], Cells]:
+                return {(k[0], k[1]): Cells(z[f"{of}cell_{i}"], z[f"{of}trips_{i}"]) for i, k in enumerate(keys)}
+
+            zones, split = z["zone_ids"], head["split"]
+            groups = None if split is None else cls(head["name"], zones, cells(split, "by_"))
+            return cls(
+                head["name"], zones, cells(head["keys"], ""), groups, {(c, p): float(n) for c, p, n in head["rows"]}
+            )
 
     def frame(self) -> pl.DataFrame:
         """The cells that hold trips, one row each: class, period, origin, destination, trips."""
@@ -305,6 +363,17 @@ class OdMatrices:
         return pl.concat(parts)
 
 
+class Counted(NamedTuple):
+    """Rows of the step's table that one matrix counts, for one class, leg and period."""
+
+    cls: str
+    period: str
+    table: pl.DataFrame  # the rows of the class
+    at: np.ndarray  # which of them
+    cell: np.ndarray  # the cell of each, int64
+    trips: np.ndarray  # what each adds to it
+
+
 def sum_trips(
     where: str,
     name: str,
@@ -320,6 +389,65 @@ def sum_trips(
     weight column, or 1, and takes its mode from options["mode_column"] if given. zone_ids are the zones trips go
     between. whole, with two zone levels: the large zones the matrices are between, and
     the position among them of each zone in zone_ids."""
+    out = OdMatrices(name, np.asarray(zone_ids) if whole is None else whole[0])
+    size = len(out.zone_ids)
+    by = options.get("by") or {}
+    if by:
+        out.groups = OdMatrices(name, out.zone_ids)
+
+    def put(into: OdMatrices, key: tuple[str, str], cells: np.ndarray, trips: np.ndarray) -> None:
+        """Add trips to the cells of a matrix."""
+        got = added_up(cells, trips, size)
+        have = into.sparse.get(key)
+        if have is not None:
+            union, x, y = _aligned(have, got)
+            got = Cells(union.astype(_cell_dtype(size)), x + y)
+        into.sparse[key] = got
+
+    for c in _counted(where, rows, key, options, modes, zone_ids, whole):
+        put(out, (c.cls, c.period), c.cell, c.trips)
+        if out.groups is None:
+            continue
+        out.rows[c.cls, c.period] = out.rows.get((c.cls, c.period), 0.0) + len(c.at)
+        for split, column in by.items():
+            values = c.table[column].gather(c.at)
+            for value in values.unique().sort().to_list():
+                its = (values == value).to_numpy()
+                put(out.groups, (_group(c.cls, split, value), c.period), c.cell[its], c.trips[its])
+    return out
+
+
+def each_trip(
+    where: str,
+    rows: pl.DataFrame,
+    key: str,
+    options: dict,
+    modes: pl.DataFrame | None,
+    zone_ids: np.ndarray,
+    whole: tuple[np.ndarray, np.ndarray] | None,
+    period: str,
+    keep: list[str],
+) -> dict[str, pl.DataFrame]:
+    """The rows that `sum_trips` adds up in a period, one by one: class -> `cell` and `trips` as in its matrix, and these columns
+    of the rows."""
+    parts: dict[str, list[pl.DataFrame]] = {}
+    for c in _counted(where, rows, key, options, modes, zone_ids, whole):
+        if c.period == period and len(c.at):
+            its = c.table.select(keep)[c.at].with_columns(pl.Series("cell", c.cell), pl.Series("trips", c.trips))
+            parts.setdefault(c.cls, []).append(its)
+    return {cls: pl.concat(each) for cls, each in parts.items()}
+
+
+def _counted(
+    where: str,
+    rows: pl.DataFrame,
+    key: str,
+    options: dict,
+    modes: pl.DataFrame | None,
+    zone_ids: np.ndarray,
+    whole: tuple[np.ndarray, np.ndarray] | None,
+) -> Iterator[Counted]:
+    """What each matrix counts, a class, leg and period at a time (the arguments of sum_trips)."""
     zone_ids = np.asarray(zone_ids)
     zones = RowIndex(zone_ids)
 
@@ -352,8 +480,13 @@ def sum_trips(
         if rows[times].null_count():
             raise DataError(f"{where}: {rows[times].null_count()} rows of {options['from']} have no {times}")
         rows = rows.with_columns((pl.col("weight") * pl.col(times).cast(pl.Float64)).alias("weight"))
-    out = OdMatrices(name, zone_ids if whole is None else whole[0])
-    size = len(out.zone_ids)
+    size = len(zone_ids if whole is None else whole[0])
+    by = list(dict.fromkeys((options.get("by") or {}).values()))
+    for column in by:
+        if rows[column].null_count():
+            raise DataError(f"{where}: by: {rows[column].null_count()} rows of {options['from']} have no {column}")
+    rows = rows.with_columns(key_texts(rows[column]).alias(column) for column in by)
+
     for cls, c in options["classes"].items():
         picked = rows.filter(pl.col("mode").is_in(c["modes"])) if c["modes"] else rows
         only = c.get("where")
@@ -383,17 +516,8 @@ def sum_trips(
                 periods = sorted(p.unique().to_list())
                 codes = p.cast(pl.Enum(periods)).to_physical().to_numpy()
             for i, period in enumerate(periods):
-                sel = slice(None) if codes is None else codes == i
-                cell, at = np.unique(oi[sel].astype(np.int64) * size + di[sel], return_inverse=True)
-                got = Cells(
-                    cell.astype(_cell_dtype(size)), np.bincount(at.ravel(), weights=w[sel], minlength=len(cell))
-                )
-                have = out.sparse.get((cls, period))
-                if have is not None:
-                    union, x, y = _aligned(have, got)
-                    got = Cells(union.astype(_cell_dtype(size)), x + y)
-                out.sparse[(cls, period)] = got
-    return out
+                sel = np.arange(len(oi)) if codes is None else np.flatnonzero(codes == i)
+                yield Counted(cls, period, picked, sel, oi[sel].astype(np.int64) * size + di[sel], w[sel])
 
 
 @dataclass
@@ -409,6 +533,7 @@ class Msa:
 
     average: OdMatrices | None = None
     count: int = 0
+    groups: "Msa | None" = None  # of the matrices split by by:, which are averaged as the whole ones are
 
     def add(self, raw: OdMatrices) -> tuple[float, float]:
         """Fold in an iteration's raw sums; (sum of |raw - previous average|, previous
@@ -416,10 +541,14 @@ class Msa:
         replace the first's; iteration k > 2 moves the average 1/(k - 1) of the way."""
         self.count += 1
         prev = self.average
+        groups = None
+        if raw.groups is not None:
+            self.groups = self.groups or Msa()
+            self.groups.add(raw.groups)
+            groups = self.groups.average
         if prev is None:
-            self.average = OdMatrices(
-                raw.name, raw.zone_ids, {k: Cells(c.cell, c.trips.copy()) for k, c in raw.sparse.items()}
-            )
+            whole = {k: Cells(c.cell, c.trips.copy()) for k, c in raw.sparse.items()}
+            self.average = OdMatrices(raw.name, raw.zone_ids, whole, groups, dict(raw.rows))
             return 0.0, 0.0
         moved = base = 0.0
         step = 1.0 / (self.count - 1)  # the first iteration's sums leave the average at the second
@@ -430,5 +559,6 @@ class Msa:
             moved += float(np.abs(r - a).sum())
             base += float(a.sum())
             sparse[k] = Cells(union.astype(_cell_dtype(len(raw.zone_ids))), a + (r - a) * step)
-        self.average = OdMatrices(raw.name, raw.zone_ids, sparse)
+        rows = {k: prev.rows.get(k, 0.0) * (1 - step) + raw.rows.get(k, 0.0) * step for k in {*prev.rows, *raw.rows}}
+        self.average = OdMatrices(raw.name, raw.zone_ids, sparse, groups, rows)
         return moved, base

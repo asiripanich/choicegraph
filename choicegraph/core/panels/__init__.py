@@ -2,6 +2,7 @@
 
     panels.py    what is shown: a table for every model that chooses, and every summary of the project
     levels.py    whom a filter reaches: a household's persons, tours and trips, and never the other way
+    day_tables.py  which tables hold the people, their tours and trips, and the zones
     index.py     a run's rows, ready to be counted under any filter; arrays.py keeps them in the run's folder
     choice_sets.py  which options the choosers of a model had, by group, worked out again from the run
     kept.py      the tables that a run leaves when it keeps no rows, for everyone and for each saved segment

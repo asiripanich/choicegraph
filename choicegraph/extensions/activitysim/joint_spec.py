@@ -317,32 +317,61 @@ SCHEMA = obj(
     {
         "model": STR,
         "type": {"enum": [TYPE]},
-        "group": STR,
-        "member": STR,
-        "member_alternatives": {"type": "array", "items": {"type": ["string", "integer"]}},
-        "member_model": described(STR, "the spec file beside this one"),
-        "order": {},
-        "member_type": STR,
-        "max_members": INT,
-        "max_cardinality": INT,
+        "group": described(STR, "the link that puts people in one group, such as household", "Who choose together"),
+        "member": described(STR, "the key column of one of the group", "One of them"),
+        "member_alternatives": described(
+            {"type": "array", "items": {"type": ["string", "integer"]}}, "what each member can do", "What each can do"
+        ),
+        "member_model": described(STR, "the spec file beside this one", "The model of one member"),
+        "order": described(
+            STR, "a column that says who of the group comes first; the first ones count one by one", "Who comes first"
+        ),
+        "member_type": described(STR, "the column whose values types: of the interactions name", "Type of a member"),
+        "max_members": described(INT, "members after these choose alone", "Members who choose together"),
+        "max_cardinality": described(
+            {**INT, "default": 3}, "the most members that one interaction is about", "Members in one interaction"
+        ),
         "interactions": {
+            "title": "What they gain by doing the same",
+            "description": "a term for members who choose alike, each {alt, coef, types or all_members}",
             "type": "array",
             "items": obj(
                 {"alt": {"type": ["string", "integer"]}, "coef": STR, "types": {"type": "array"}, "all_members": INT}
             ),
         },
-        "interactions_min_group": INT,
-        "overflow_model": STR,
-        "constraint": STR,
+        "interactions_min_group": described(
+            {**INT, "default": 1}, "smaller groups have no interactions", "Smallest group with interactions"
+        ),
+        "overflow_model": described(STR, "the spec file for the members after those", "The model of the others"),
+        "constraint": described(
+            STR,
+            "a formula of the counts of each choice; only patterns where it is true are available",
+            "Patterns allowed",
+        ),
         "group_option": obj(
             {
-                "label": STR,
-                "requires": STR,
-                "member_model": STR,
-                "terms": {"type": "array", "items": obj({"when": STR, "coef": STR}, ("when", "coef"))},
-                "skip_all_members": BOOL,
+                "label": described(STR, "what the option is called where the choices are written", "Its name"),
+                "requires": described(
+                    STR,
+                    "a formula of the counts of each choice: the option is there where it is true",
+                    "Where it is there",
+                ),
+                "member_model": described(
+                    STR, "the spec file whose utility each member adds to it", "The model of what each one adds"
+                ),
+                "terms": described(
+                    {"type": "array", "items": obj({"when": STR, "coef": STR}, ("when", "coef"))},
+                    "what the whole group adds: a number (coef) where a formula of the counts (when) is true",
+                    "What the group adds",
+                ),
+                "skip_all_members": described(
+                    {**BOOL, "default": False},
+                    "the interactions of all members are left out where the option is taken, as in ActivitySim",
+                    "Leave out what a whole group gains",
+                ),
             },
             ("label",),
+            "one thing more that the whole group chooses, such as a joint tour",
         ),
         "coefficients": STR,
     },

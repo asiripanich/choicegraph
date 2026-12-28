@@ -2,15 +2,20 @@
 // `choicegraph graph -o page.html` has too; a run puts the time of each step on its row (run-times.js).
 //   the bar     whose times are shown, how that run stands, Start and Stop
 //   the passes  of a loop: pick one to see its times
-//   the panel   the picked step, with its times and what feeds it; else how the run goes, or the form that starts one (run-form.js)
+//   the panel   the picked step, with its times and what feeds it; else how the run goes, with the others that were asked for
+//               (run-asked.js), or the form that starts them (run-form.js)
 //   the foot    the last line that the run printed; a click opens them all
 import { html, render, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { api } from "./common.js";
+import { api, plural } from "./common.js";
 import { CarryOn, Going } from "./calibrate.js";
 import { drawGraph } from "./graph/graph.js";
+import { Asked, toCome, toCompare } from "./run-asked.js";
 import { blocked, FORM, RunForm } from "./run-form.js";
 import { clock, failedIn, Longest, longest, never, nowIn, passes, Passes, read, reason, rowsOf, said, StepTimes, Why } from "./run-times.js";
+import { StudyGoes } from "./study-run.js";
 import { chipOf, fmtSeconds } from "./runs.js";
+
+const studies = (r) => r.of.startsWith("study/");
 
 // Draws what is inside it in an element of the graph.
 function Into({ to, children }) {
@@ -37,32 +42,38 @@ function useAnswer(address, wait, again, said) {
 
 // picked: the step of the address, or a table by the name that graph.js knows it by; of: the saved run whose times are asked
 // for; calibrates, calibration: the form is that of a calibration, and of which; see(step, run, calibration): go to an address
-// with these (calibration null: none); form, setForm: what is typed, kept while other screens show;
-// setUp(name): the page that sets a calibration up, a new one with no name; seeResults(run): on the Results screen; open(step): to edit it; reads: grows when the project was read again
-export function RunScreen({ project, order, reads, picked, of, see, calibrates, calibration, form: typed, setForm, setUp, seeResults, open }) {
+// with these (calibration null: none); form, setForm: what is typed, kept while other screens show (asked: the form opens at once);
+// setUp(name): the page that sets a calibration up, a new one with no name; estimates, estimate(name): the same of an estimation
+// (run-form.js); toStudy: to the studies, on the Scenarios screen;
+// seeResults(run): on the Results screen; compare({base, places}): several of them there; open(step): to edit it; reads: grows when
+// the project was read again
+export function RunScreen({ project, order, reads, picked, of, see, calibrates, calibration, form: typed, setForm, setUp, estimates, estimate, seeResults, toStudy, compare, open }) {
   const form = { ...FORM, ...typed };
   const [error, setError] = useState(null);
-  const [asks, setAsks] = useState(null);  // whether the form is asked for; null: nobody said
+  const [asks, setAsks] = useState(typed.asked || null);  // whether the form is asked for, here or where the reader came from; null: nobody said
+  useEffect(() => { if (typed.asked) setForm({ ...typed, asked: false }); }, []);
   const [view, setView] = useState(null);  // the pass whose times are shown; null: the one that goes, then all
   const [rows, setRows] = useState(false);  // the rows of each step, in place of its time
   const [printed, setPrinted] = useState(false);
   const [follow, setFollow] = useState(true);  // the graph keeps the step that runs in sight
-  const [stopping, setStopping] = useState(null);
+  const [stopping, setStopping] = useState(null);  // the name of the run that was told to stop, or "all"
   const [sent, setSent] = useState(0);
   const [quick, setQuick] = useState(false);
   const data = useAnswer("runs", quick ? 1000 : 4000, sent, setError);
-  const active = data && data.active.started ? data.active : null, going = Boolean(active && active.running);
-  useEffect(() => { setQuick(going); setStopping(null); }, [going]);
+  const active = data && data.active.started ? data.active : null, going = Boolean(active && active.going);  // whether any is still to end
+  const asked = active ? active.asked : [], left = toCome(asked).length;
+  useEffect(() => { setQuick(going); setStopping(null); }, [going, left]);
 
   // ---- the run whose times are shown
   const saved = (data ? data.runs : []).filter((r) => r.times).sort((a, b) => String(b.started).localeCompare(String(a.started)));
   const live = saved.filter((r) => r.outcome === "running").map((r) => r.name);
   const own = active && (active.shown || active.name);  // of several seeds, the one that started last
-  if (going && !live.includes(own)) live.unshift(own);
+  if (active && active.running && !live.includes(own)) live.unshift(own);
   const name = of || own || (saved.length ? saved[0].name : "");
   const row = saved.find((r) => r.name === name);
   const itself = active && (name === own || name === active.name);
-  const told = useAnswer(data && name && !itself ? `progress?name=${encodeURIComponent(name)}` : null, live.includes(name) ? 1000 : 0, row && `${row.started} ${row.status}`, setError);
+  const mine = asked.find((r) => r.name === name.split("/")[0]);  // the shown one, among those that were asked for
+  const told = useAnswer(data && name && !itself ? `progress?name=${encodeURIComponent(name)}` : null, live.includes(name) || mine && mine.state === "running" ? 1000 : 0, `${row && `${row.started} ${row.status}`} ${mine && mine.state}`, setError);
   const run = itself ? active : told;
   const last = saved.find((r) => r.outcome === "finished" && r.name !== name && r.seconds != null);
   const before = useAnswer(run && run.running && last ? `progress?name=${encodeURIComponent(last.name)}` : null, 0, 0, setError);
@@ -70,8 +81,8 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
   useEffect(() => { if (going) setAsks(false); }, [going]);
 
   // ---- the form, and what it is about to do
-  const failed = active && !going && !["finished", "checkpoint"].includes(active.status);
-  const home = going ? "" : asks ?? (calibrates || !(of || failed)) ? "form" : "";
+  const failed = active && !going && (!["finished", "checkpoint"].includes(active.status) || asked.some((r) => r.state !== "finished"));
+  const home = going ? "" : asks ?? (calibrates || estimates || !(of || failed)) ? "form" : "";
   const cals = useAnswer(calibrates || run && run.calibration ? "calibrations" : null, 0, `${project.signature} ${going}`, setError);
   const list = cals && cals.calibrations;
   const aim = calibrates && list ? calibration || (list[0] || {}).name || "" : "";
@@ -89,6 +100,7 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
   const here = new Set(order.steps.map((s) => s.id));  // the steps the Models screen can open
   const steps = plan && plan.order ? plan.order.steps : [];
   const it = run && plan && plan.order ? read(run, plan.order) : null;
+  const listed = !home && (going || mine) && (asked.length > 1 || asked.some((r) => r.whole && !studies(r)));  // the lines of those that were asked for show
 
   // ---- the drawing
   const box = useRef(null), drawn = useRef(null), now = useRef(null);
@@ -99,7 +111,7 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
   // All of it before the page is painted, as the panel is: else the two are of different runs for a moment.
   useLayoutEffect(() => {
     box.current.dataset.form = home && asks ? "open" : "";  // on a phone the panel is over the graph, only when it is asked for
-    box.current.dataset.home = home ? calibrates ? "wide" : "form" : it && run.calibration ? "calibration" : "";
+    box.current.dataset.home = home ? calibrates ? "wide" : "form" : it && run.calibration ? "calibration" : listed ? "asked" : "";
     box.current.dataset.state = it ? it.status : "";
   });
   useLayoutEffect(() => {
@@ -138,49 +150,52 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
       setSent((n) => n + 1);
     } catch (e) { setError(String(e.message || e)); }
   };
-  const halt = async () => {
-    const whole = name.split("/")[0];
-    setStopping(whole);
-    try { await api("stop", { name: whole }); } catch (e) { setStopping(null); setError(String(e.message || e)); }
+  const halt = async (one) => {  // null: all that were asked for
+    setStopping(one || "all");
+    try { await api("stop", one ? { name: one } : {}); } catch (e) { setStopping(null); setError(String(e.message || e)); }
   };
   const ask = (on) => { setAsks(on); if (on && picked) pick(""); };
-  const tell = { it, name, row, busy, broke, last, pick, see: seeResults, open: (id) => open(id), here, ask };
+  const tell = { it, name, row, busy, broke, last, pick, see: seeResults, open: (id) => open(id), here, ask, mine, listed, carryOn: (study) => { setForm({ ...form, things: [`study/${study}`] }); ask(true); } };
+  const beside = listed && !going ? toCompare(asked, data.runs) : null;
   const cut = run && run.calibration && !run.running ? (list || []).find((c) => c.name === run.name && c.stopped) : null;  // it can be carried on
   return html`<main class="page graphpage">
     ${error ? html`<div class="notice" role="alert"><span>${error}</span><button class="link" onClick=${() => setError(null)}>Close</button></div>` : null}
     ${drawing && drawing.error ? html`<div class="notice" role="alert"><span><b>The project could not be read.</b> ${drawing.error}<br />The page follows once the file reads again.</span></div>` : null}
     ${graph ? null : drawing ? null : html`<p class="loading">Reading the project…</p>`}
     <div class="graphbox" ref=${box}></div>
-    <${Into} to=${parts.bar}><${Bar} ...${tell} live=${live} saved=${saved} show=${(n) => see(picked, n)} home=${home} picked=${picked} rows=${rows} setRows=${setRows} going=${going} halt=${halt} stopping=${stopping} follow=${follow} setFollow=${setFollow} loops=${plan && plan.order ? plan.order.loops : []} /><//>
+    <${Into} to=${parts.bar}><${Bar} ...${tell} live=${live} saved=${saved} show=${(n) => see(picked, n)} home=${home} picked=${picked} rows=${rows} setRows=${setRows} going=${going} left=${left} halt=${halt} stopping=${stopping} follow=${follow} setFollow=${setFollow} loops=${plan && plan.order ? plan.order.loops : []} /><//>
     <${Into} to=${parts.under}>${it && !again ? html`<${Passes} it=${it} view=${shown} setView=${setView} />` : null}<//>
     <${Into} to=${parts.says}>${it && picked && it.ran.has(picked) ? html`${broke === picked ? html`<${Why} message=${run.message} />` : null}<${StepTimes} it=${it} step=${picked} view=${shown} />` : null}<//>
-    <${Into} to=${parts.home}>${!data ? html`<p>Reading…</p>` : home ? html`<${RunForm} data=${data} form=${form} setForm=${setForm} plan=${plan} flows=${flows} chosen=${chosen} open=${open} here=${here} send=${send}
-        calibrates=${calibrates ? { list, name: aim, what } : null} calibrate=${(n) => see("", of, n)} setUp=${setUp} close=${asks ? () => ask(false) : null} />` :
-      it ? html`<${HowItGoes} ...${tell} carry=${cut ? html`<${CarryOn} key=${cut.name} c=${cut} send=${send} lint=${blocked(plan)} />` : null} />` : html`<p>Reading the run…</p>`}<//>
+    <${Into} to=${parts.home}>${!data ? html`<p>Reading…</p>` : home ? html`<${RunForm} data=${data} form=${form} setForm=${setForm} plan=${plan} flows=${flows} chosen=${chosen} reads=${project.signature} open=${open} here=${here} send=${send}
+        calibrates=${calibrates ? { list, name: aim, what } : null} calibrate=${(n) => see("", of, n)} setUp=${setUp} estimates=${estimates} estimate=${estimate} toStudy=${toStudy} close=${asks ? () => ask(false) : null} />` :
+      html`${listed ? html`<${Asked} asked=${asked} name=${name.split("/")[0]} show=${(n) => see("", n)} halt=${halt} stopping=${stopping} compare=${beside && (() => compare(beside))} />` : null}
+        ${it ? html`<${HowItGoes} ...${tell} among=${Boolean(beside)} carry=${cut ? html`<${CarryOn} key=${cut.name} c=${cut} send=${send} lint=${blocked(plan)} />` : null} />` : html`<p>Reading the run…</p>`}`}<//>
     <${Into} to=${parts.foot}>${run ? html`<${Printed} lines=${run.console} shown=${printed} show=${setPrinted} />` : null}<//>
   </main>`;
 }
 
 // ---------------------------------------------------------------------- the bar over the graph
-function Bar({ it, name, row, live, saved, show, home, picked, ask, rows, setRows, going, halt, stopping, see, open, here, broke, busy, last, follow, setFollow, loops }) {
-  if (!it) return html`<span class="r-more">${saved.length || going ? "Reading the run…" : "No run yet. The times of each step show here once one goes."}</span>${home ? null : html`<span class="r-right"><button class="btn strong" onClick=${() => ask(true)}>Start a run</button></span>`}`;
+function Bar({ it, name, row, mine, live, saved, show, home, picked, ask, rows, setRows, going, left, halt, stopping, see, open, here, broke, busy, last, follow, setFollow, loops }) {
+  if (!it) return html`<span class="r-more">${saved.length || going ? "Reading the run…" : "No run yet. The times of each step show here once one goes."}</span><span class=${`r-right${home ? " r-phone" : ""}`}><button class="btn strong" onClick=${() => ask(true)}>Start a run</button></span>`;
   const { run, status, goes } = it, others = saved.map((r) => r.name).filter((n) => !live.includes(n)), listed = live.length > 1 ? others : [...live, ...others];
   const loop = it.loops[it.loops.length - 1], limit = loop && loops.find((l) => l.name === loop.name).max_iterations;
   const inside = [run.progress.memory_gb != null && `${run.progress.memory_gb.toFixed(1)} GB in use`, run.progress.processes > 1 && `${run.progress.processes} processes`].filter(Boolean).join(", ");
-  const peak = run.peak_gb ?? (row && row.peak_gb), report = run.calibration ? "report" : "results";
+  const peak = run.peak_gb ?? (row && row.peak_gb), report = run.calibration ? "report" : "results", whole = name.split("/")[0];
+  const several = mine && mine.whole ? `${mine.done} of ${plural(mine.whole, mine.of.startsWith("study/") ? "run" : "seed")}` : "";
   return html`
     ${live.length > 1 ? html`<span class="r-runs" role="group" aria-label="Whose times">${live.map((n) => html`<button key=${n} aria-pressed=${n === name ? "true" : "false"} onClick=${() => show(n)}><i aria-hidden="true">●</i> ${n}</button>`)}</span>` : null}
     ${listed.length > 1 || live.length > 1 && listed.length ? html`<label class="r-who"><span>${live.length > 1 ? "or of" : "Times of"}</span><select value=${listed.includes(name) ? name : ""} onChange=${(e) => show(e.target.value)}>
       ${listed.includes(name) ? null : html`<option value="">${live.includes(name) ? "a saved run" : name}</option>`}${listed.map((n) => html`<option value=${n}>${n}</option>`)}</select></label>` :
       live.length > 1 ? null : html`<b class="mono"><span class="r-of">Times of </span>${name}</b>`}
     <span class=${chipOf(status)} role="status">${status}</span>
-    ${goes ? html`<b class="r-clock">${run.seconds != null ? clock(run.seconds) : "starting"}</b><span class="r-more">${loop ? `pass ${loop.passes}, at most ${limit}` : loops.length && it.began ? "before the loop" : ""}</span>
-      <span class="r-more r-wide">${inside}</span>${last ? html`<span class="r-more r-wide">${last.name} took ${fmtSeconds(last.seconds)}</span>` : null}` :
-      html`<span class="r-more">${run.seconds != null ? fmtSeconds(run.seconds) : ""}<span class="r-wide">${peak != null ? `, ${peak.toFixed(1)} GB peak` : ""}</span></span>`}
+    ${goes ? html`<b class="r-clock">${run.seconds != null ? clock(run.seconds) : "starting"}</b><span class="r-more">${several || (loop ? `pass ${loop.passes}, at most ${limit}` : loops.length && it.began ? "before the loop" : "")}</span>
+      <span class="r-more r-wide">${inside}</span>${last && !several ? html`<span class="r-more r-wide">${last.name} took ${fmtSeconds(last.seconds)}</span>` : null}` :
+      html`<span class="r-more">${[several, run.seconds != null && fmtSeconds(run.seconds)].filter(Boolean).join(" in ")}<span class="r-wide">${peak != null ? `, ${peak.toFixed(1)} GB peak` : ""}</span></span>`}
     <span class="r-right">
       ${goes && !follow && busy.length ? html`<button class="btn" title="Keep the step that runs in sight" onClick=${() => setFollow(true)}>Follow</button>` : null}
       <span class="g-far r-metric" role="group" aria-label="What the rows show">${[[false, "Time"], [true, "Rows"]].map(([on, n]) => html`<button aria-pressed=${rows === on ? "true" : "false"} onClick=${() => setRows(on)}>${n}</button>`)}</span>
-      ${goes ? html`<button class="btn" disabled=${stopping === name.split("/")[0]} onClick=${halt}>${stopping === name.split("/")[0] ? "Stopping…" : `Stop${live.length > 1 ? ` ${name.split("/")[0]}` : ""}`}</button>` : null}
+      ${left > 1 ? html`<button class="btn" disabled=${stopping === "all"} onClick=${() => halt(null)}>${stopping === "all" ? "Stopping…" : `Stop all ${left}`}</button>` :
+        goes ? html`<button class="btn" disabled=${Boolean(stopping)} onClick=${() => halt(whole)}>${stopping ? "Stopping…" : `Stop${live.length > 1 ? ` ${whole}` : ""}`}</button>` : null}
       ${broke && here.has(broke) ? html`<button class="btn r-phone" onClick=${() => open(broke)}>Open the step</button>` : null}
       ${status === "finished" ? html`<button class=${`btn${home || picked ? "" : " r-phone"}`} onClick=${() => see(name)}>See the ${report}</button>` : null}
       ${going || home ? null : html`<button class="btn strong" onClick=${() => ask(true)}>Start a run</button>`}
@@ -190,23 +205,24 @@ function Bar({ it, name, row, live, saved, show, home, picked, ask, rows, setRow
 }
 
 // ---------------------------------------------------------------------- the panel, with nothing picked: how the run goes, or went
-function HowItGoes({ it, name, busy, broke, carry, pick, see, open, here }) {
-  const { run, status, goes, part } = it, c = run.calibration;
+function HowItGoes({ it, name, mine, among, listed, busy, broke, carry, pick, see, open, here, carryOn }) {
+  const { run, status, goes, part } = it, c = run.calibration, study = run.study, who = study ? run.name : name;
   const link = (id) => html`<button class="g-link" onClick=${() => pick(id)}>${said(id)}</button>`;
   const text = (id) => { const s = it.ran.get(id).find((x) => x.status === "running"); return s.blocks > 1 ? `${s.parts.filter((p) => p.status === "done").length} of ${s.blocks} blocks done` : s.where.map((w) => w.replace(/^(calibration )?pass \d+( again)?(, |$)/, "")).filter(Boolean).join(", "); };
   const ends = it.loops.map((l) => it.ended.get(`${l.name}|${l.passes}`)).filter(Boolean);  // the last pass of each loop
   const settled = ends.find((p) => p.converged), cutOff = ends.find((p) => p.converged === false);
-  return html`<h3>${goes ? `${name} is running` : status === "finished" ? `${name} finished` : status === "failed" ? `${name} failed` : status === "stopped" ? `${name} was stopped` : `${name}: ${status}`}</h3>
-    ${run.shown && run.shown !== run.name ? html`<p>A run of several seeds. These are the times of <span class="mono">${run.shown}</span>, the one that started last.</p>` : null}
+  return html`<h3>${goes ? `${who} is running` : status === "finished" ? `${who} finished` : status === "failed" ? `${who} failed` : status === "stopped" ? `${who} was stopped` : `${who}: ${status}`}</h3>
+    ${study ? html`<${StudyGoes} s=${study} goes=${goes} shown=${run.shown} short=${listed} carry=${() => carryOn(who)} />` :
+      run.shown && run.shown !== run.name ? html`<p>A run of several seeds. These are the times of <span class="mono">${run.shown}</span>, the one that started last.</p>` : null}
     ${run.followed && goes ? html`<p>This page did not start this run: it was started from a shell, or before the app was last started.</p>` : null}
-    ${status === "failed" ? html`${broke ? html`<p>In ${link(broke)}</p>` : null}<${Why} message=${run.message} />` : null}
+    ${status === "failed" && !(study && study.failures) ? html`${broke ? html`<p>In ${link(broke)}</p>` : null}<${Why} message=${run.message} />` : null}
     ${c ? html`<${Going} c=${c} running=${goes} part=${part} busy=${busy.length > 0} putBack=${run.put_back} name=${run.name} />` : null}
     ${carry}
     ${broke && here.has(broke) ? html`<div class="run-tools"><button class="btn strong" onClick=${() => open(broke)}>Open the step</button><button class="btn" onClick=${() => pick(broke)}>What feeds it</button></div>` : null}
-    ${it.broke && it.began && !c ? html`<p>${never(it)} did not run. Their names are grey.</p>` : null}
-    ${goes ? busy.length ? html`<h4>Now</h4><ul>${busy.map((id) => html`<li key=${id}>${link(id)} <em>${text(id)}</em></li>`)}</ul>` : html`<p>${it.began ? "Between two steps…" : "Reading the project and the inputs…"}</p>` : null}
-    ${status === "finished" ? html`<p>${settled ? `The loop settled after ${passes(settled.iteration)}. ` : cutOff ? `The loop made all its ${passes(cutOff.iteration)} and had not settled. ` : ""}Pick a step to see its time${it.loops.length ? " in each pass" : ""}.</p>
-      <div class="run-tools"><button class="btn strong" onClick=${() => see(name)}>See the ${c ? "report" : "results"}</button></div>` : null}
+    ${it.broke && it.began && !c && !study ? html`<p>${never(it)} did not run. Their names are grey.</p>` : null}
+    ${goes ? html`<div>${busy.length ? html`<h4>Now</h4><ul>${busy.map((id) => html`<li key=${id}>${link(id)} <em>${text(id)}</em></li>`)}</ul>` : study && it.began ? null : html`<p>${it.began ? "Between two steps…" : "Reading the project and the inputs…"}</p>`}</div>` : null}
+    ${status === "finished" ? html`<p>${study ? "The graph shows the project as it is, the study's first run. " : settled ? `The loop settled after ${passes(settled.iteration)}. ` : cutOff ? `The loop made all its ${passes(cutOff.iteration)} and had not settled. ` : ""}Pick a step to see its time${it.loops.length ? " in each pass" : ""}.</p>
+      <div class="run-tools"><button class=${`btn${among ? "" : " strong"}`} onClick=${() => see(who)}>See the ${c ? "report" : "results"}</button></div>` : null}
     <${Longest} it=${it} pick=${pick} />
     ${run.command ? html`<h4>The command</h4><p class="r-cmd"><code>${run.command}</code></p>` : null}`;
 }

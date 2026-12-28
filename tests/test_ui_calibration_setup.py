@@ -16,7 +16,7 @@ from choicegraph.ui.workspace import Workspace
 
 @pytest.fixture(scope="module")
 def made(tmp_path_factory):
-    return calibration_city.reported(tmp_path_factory.mktemp("setup") / "city")
+    return calibration_city.reported(tmp_path_factory.mktemp("setup") / "city", run=("modes",))
 
 
 @pytest.fixture
@@ -194,6 +194,29 @@ def test_a_list_of_names_becomes_a_mapping_once_one_of_them_says_more(app, city)
     assert load_yaml(file.read_text())["targets"] == {"mode_shares": {"weight": 3}}
 
 
+def test_the_targets_that_were_changed_are_listed_and_can_be_taken_back(app, city):
+    before, said = read_tree(city), {"target": "by_income", "columns": ["income_group", "tour_mode"]}
+    row = {"key": ["low", "train"], "cells": {"target": "0.4"}}
+    [group] = app.do("rows", "tight", **said, rows=[row])["changes"]["groups"]
+    assert group["name"] == "Calibration tight" and [i["now"] for i in group["items"]] == ["changed"]
+    app.undo(all=True)
+    assert read_tree(city) == before
+    assert new(app)["changes"]["total"] == 1  # with its CSV
+    app.undo(all=True)
+    assert read_tree(city) == before
+
+
+def test_a_calibration_written_as_text_is_read_as_a_run_would_read_it(app, city):
+    file = "calibrations/tight/calibration.yaml"
+    before = (city / file).read_text()
+    for old, by in (("by_income.csv", "gone.csv"), ('"asc[', '"asd[')):
+        text = before.replace(old, by, 1)
+        assert text != before
+        refused = app._read(app.answers.to_order("edit", {"op": "set_text", "file": file, "text": text}))
+        assert isinstance(refused, str) and by.strip('"[') in refused, refused
+        assert (city / file).read_text() == before
+
+
 def test_a_calibration_can_be_taken_away(app, city):
     app.do("delete", "tight")
     assert not (city / "calibrations" / "tight").exists() and app.ask("start")["taken"] == ["modes"]
@@ -220,10 +243,11 @@ def test_accepted_numbers_are_the_projects_own_and_can_be_taken_back(app, city):
     assert not (city / "scenarios" / "modes.yaml").exists() and "taken away" in done["done"][-1]
     view = app.answers.workspace.run("modes")["calibration"]
     assert view["standing"]["is"] == "accepted"
-    assert done["changes"]["total"] == 5  # a line of the list for each number that moved
+    # a line of the list for each number that moved, and one for the scenario that held them
+    assert done["changes"]["total"] == 6
     assert "accepted already" in app.do("accept", "modes")
     app.undo(all=True)
-    assert read_tree(city, but=("runs", "scenarios")) == {k: v for k, v in before.items() if "scenarios/" not in k}
+    assert read_tree(city, but=("runs",)) == before  # the scenario too, so they can be accepted again
 
 
 def test_a_summary_worked_out_by_itself_is_the_table_that_the_run_shows_of_it(made):

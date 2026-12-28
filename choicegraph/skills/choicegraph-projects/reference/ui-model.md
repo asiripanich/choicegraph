@@ -2,7 +2,7 @@
 
 # Build a model in the app
 
-**Change when an option can be chosen, what a term reads, which options there are and how they are nested, without opening a file.**
+**Change the rules, formulas and nests of a model, every setting of a step, what the columns hold and what runs when, and add steps, without opening a file.**
 This page is about the models of [the browser app](ui.md), whose first page shows how to read one, and change its numbers and terms.
 
 
@@ -27,6 +27,103 @@ constants and functions that fit show as you type.
 - **Take out the nest** leaves its options in the nest around it.
 - **Add an option**, on **Alternatives**: give it a name, and an option to **start from**. The new one then has the same coefficients, rules, attributes and
   nest, and you change what differs. **Take out** removes an option from all of them.
+
+## What a household does together
+
+
+![The Together tab of cdap, with a new number: 0.6 for a full-time worker who stays home with a school child and a preschool child](https://cg.amarin.dev/stable/_images/ui-together.png)
+
+In `cdap`, the members of a household choose [their day together](https://cg.amarin.dev/stable/models/group-and-scheduling.html). **Together** has what they gain by doing the same: two people, three, or
+all of them. Click a number to change it. **Add a number**, under the tables, is for a group that has none yet: pick who they are and the kind of day.
+
+- **To leave a group out**, make its number 0.
+- **How many people choose together**, and which column has their type, is under **Settings**. So is a choice that all of them make at once, such as a tour together.
+
+## Settings of a step
+
+
+![The Settings tab of workplace_location: 50 zones sampled for each worker, which was 30, with Undo beside it, and under it how the shadow prices are found](https://cg.amarin.dev/stable/_images/ui-step-settings.png)
+
+**Settings**, the last tab of a model, has a row for each thing that the step can be told. A row says what the setting does and where its value comes from: the
+starter, this project, or the standard value that holds when nobody says another. A step that is not a model has them under **Reads** and **Writes**.
+
+| Under | You set |
+|---|---|
+| **Which zones** | whether each person chooses among all zones or a sample, its size, and how it is drawn ([sampling](https://cg.amarin.dev/stable/models/spec.html#sampling-alternatives)) |
+| **Shadow prices** | whether everyone has to fit, the places in each zone, and how the prices are found ([shadow pricing](https://cg.amarin.dev/stable/models/shadow-pricing.html)) |
+| **Time windows** | whose hours a tour or trip takes up, and what it knows of the one before |
+| **Its own settings** | what this kind of step takes, such as the person types that count as workers |
+| **The model** | whether it has nests, what happens to a row with no option available, and whose reasons a run keeps |
+| **The step** | [blocks](workers-memory-chunks.md#blocks-for-one-step-blocks) and [memory](workers-memory-chunks.md#chunks-chunk-mb) of its own, and the sentence that says what it does |
+
+- **A value in grey** comes from the starter, or is the standard one. Type over it to set your own, and empty the box to have it back.
+- **More settings** opens those that one hardly ever changes. One that you change stays in view.
+- **Set by the extension** lists what the step's code needs as it is.
+- **Add a setting** is for one that has no row yet. A misspelt one, or one that the step does not take, shows under **Does not fit**.
+
+## Add a step
+
+
+![The page Add a step with the form of a new yes or no model open: its name, what it decides, who chooses and the step it runs after](https://cg.amarin.dev/stable/_images/ui-add-step.png)
+
+**Add a step**, over the run order on the **Models** tab, puts a model or a calculation into the run, after the step that you pick. There are three places to take one from.
+
+- **A new one.** Pick its kind and give it a name. The app writes its files with one term or an even share in them, and opens its page for you to fill in.
+- **Ready, and not in the run.** The starter has it, or it is a file of your own `models/` folder. One that you took out is here too.
+- **From another starter.** Its files are copied into your project.
+
+| A new one | What each row gets | It starts with |
+|---|---|---|
+| Yes or no | true or false | one constant, 0 |
+| One of a list | one of the options you name | a constant for each option, 0 |
+| One of the zones | a zone, or a row of another table | the size of each zone, by the column you pick |
+| Shares from a table | one of the options you name | the same share for each, or a row of shares for each code of a column |
+| Python code of your own | a column | [a function](https://cg.amarin.dev/stable/models/write-your-own-step.html) that you fill in, in `packages/<package>/<name>.py` |
+
+Before you add a step that is ready, the app says what would not fit, such as a column that your households do not have. You can add it all the same and put that right
+after: until then it has a mark in the run order. **Undo** takes the step out again, with the files that the app made for it.
+
+A step runs in the stage of the one it comes after. So one that is put after a step in a loop runs in each pass of the loop.
+
+## Tables and columns
+
+
+![The table persons on the Project tab: the column age open, with its type, its limits and its unit, and 110 as the largest age, which was 120](https://cg.amarin.dev/stable/_images/ui-tables.png)
+
+**Tables and columns**, on the **Project** tab, says what each column of a table holds. A run checks its inputs against it before the first model, and lint checks the
+formulas. Pick a table at the left, and a column to open its settings.
+
+| Under | You set |
+|---|---|
+| **Columns** | what a column holds (a whole number, a number, yes or no, text, or one of some codes), its limits, unit and meaning, and whether it may be empty |
+| **Worked out by a formula** | [columns](https://cg.amarin.dev/stable/concepts/entities.html#entities) that every model can read, such as `income_in_thousands` |
+| **Links** | [which row of another table](https://cg.amarin.dev/stable/concepts/entities.html#links) each row belongs to, or which several rows |
+| **Checks** | a formula that every row should meet, and whether the run stops when one does not |
+
+- **Your region has other codes?** Open the column, and change a code or what it means. Lint then finds the formulas that ask for a code that is gone.
+- **Add** a column, a formula, a link, a check or a table at the end of each part. One that you added has **Delete**, once nothing reads it.
+- **A check of the starter** that does not suit your data can be turned off: **Not checked**.
+
+Your project's `entities.yaml` gets only what is new or other than in the starter ([how the two go together](changing-a-project.md#package-files)).
+
+## The order of the run
+
+
+![The page Arrange the run: a stage to a row, and a box around those that the loop demand_supply repeats, with its two limits](https://cg.amarin.dev/stable/_images/ui-arrange.png)
+
+**Arrange**, over the run order on the **Models** tab, shows the stages of your packages from top to bottom, as
+[`run:`](packages.md#the-order-of-the-run) in project.yaml has them.
+
+- **Move a stage** by its arrows, or drag it. Over the edge of a loop, it goes in or comes out. **Steps** opens a stage, to move the steps within it.
+- **A loop** is a box around the stages it repeats, with [the two limits that end it](ui-run.md#the-limits-of-a-loop). It moves as one. **Take out the loop**
+  leaves its stages in the run, each run once. **Put stages in a loop** makes a new one.
+- **Take out** a stage, and it is listed under **Not in this run**, with **Put in**.
+- **Add a flow** for another way to run the project, such as one without the loop for [a calibration](calibration-targets.md#a-project-with-a-demand-and-supply-loop).
+  It starts as a copy of the one that shows. Each flow is a tab, and the [Run tab](ui-run.md) runs any of them.
+
+Lint checks each new order: a stage that reads a column before it is written gets a mark in the run order at the left, and its step says what is missing.
+
+## What an edit writes
 
 Every edit is saved at once to [the files of your project](ui.md#which-file-an-edit-goes-to), and [Undo](ui.md#undo-and-revert) takes it back. One that
 the model would not load with is refused with the reason, and nothing is written.

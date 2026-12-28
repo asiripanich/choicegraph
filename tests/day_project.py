@@ -444,7 +444,7 @@ def trips_alone(root: Path, *edits: tuple[str, str]) -> Path:
     return run(write_project(root, data, entities, project="seed: 1\n"))
 
 
-# --------------------------------------------------------------------------- the Households screen
+# --------------------------------------------------------------------------- the Explain screen
 def screen(root: Path) -> Households:
     """The screen of a project's app, without a server."""
     return Households(Dashboard(Workspace(root)))

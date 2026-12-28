@@ -66,16 +66,19 @@ AS = {
     "minProperties": 1,
     "maxProperties": 1,
     "description": "the column the choice is written to, or {column: alternative} for a yes/no flag",
+    "title": "Column for the choice",
 }
 BLOCKS = {
     "type": "integer",
     "minimum": 1,
     "description": "how many blocks of households the step runs in, in a run in blocks (1: every household together)",
+    "title": "Blocks of its own",
 }
 CHUNK_MB = {
     "type": ["number", "null"],
     "exclusiveMinimum": 0,
     "description": "memory budget in MB (256 by default), or null for none",
+    "title": "Memory for one chunk",
 }
 
 
@@ -89,8 +92,9 @@ def obj(props: dict, required: tuple = (), description: str = "") -> dict:
     return out
 
 
-def described(schema: dict, text: str) -> dict:
-    return {**schema, "description": text}
+def described(schema: dict, text: str, title: str = "") -> dict:
+    """title: the plain name of the key, which an editor shows above the text and choicegraph ui in place of the key."""
+    return {**schema, "description": text, **({"title": title} if title else {})}
 
 
 def or_null(schema: dict) -> dict:
@@ -110,6 +114,7 @@ REASONS = {
         {"type": "object", "additionalProperties": {"type": ["integer", "array"], "items": INT}},
     ],
     "description": "whose reasons the choice log keeps: none (the default), all, a percent such as 1%, or {households: [ids]}",
+    "title": "Whose reasons",
 }
 
 # ---------------------------------------------------------------- project.yaml
@@ -124,10 +129,15 @@ _CHANGED = {
     "minProperties": 1,
 }
 _SKIM_KEYS = {
-    "store": described(STR, "the skim store folder"),
-    "omx": {"anyOf": [STR, {"type": "array", "items": STR}]},
-    "small_zones": described(STR, "two zone levels: the folder of small zones and their pair skims"),
+    "store": described(STR, "the skim store folder", "Skim store"),
+    "omx": {
+        **NAMES,
+        "description": "the OMX file that the store is made from, or a list of them that are read as one",
+        "title": "Skim files",
+    },
+    "small_zones": described(STR, "two zone levels: the folder of small zones and their pair skims", "Small zones"),
     "times": {
+        "title": "Skims times a number",
         "type": "object",
         "additionalProperties": {"type": "number", "minimum": 0},
         "description": 'skims to read times a number, by name without the period: * any text, a|b either ({"*_FAR": 1.2})',
@@ -217,25 +227,34 @@ _STEP_CHANGE = {
 }
 PROJECT = obj(
     {
-        "name": STR,
+        "name": described(STR, "what the app and the results call the project", "Name"),
         "extends": described(
             STR,
             "one parent project, which this one holds the changes to: <extension>/<starter> (activitysim/mtc) or a "
             "path to a project folder; options:, inputs:, fetch:, map:, steps: and coefficients: hold only what changes, "
             "every other key replaces the parent's",
+            "Starts from",
         ),
-        "seed": INT,
+        "seed": described(
+            INT,
+            "where the random draws start: the same seed makes the same choices again, another one shows how much is luck",
+            "Random seed",
+        ),
         "data": described(
             {"type": ["string", "null"]},
             "a function that loads more of the run's data: file.py:function (null drops that of the project it extends)",
+            "A function that loads data",
         ),
         "inputs": described(
-            {"type": "object", "additionalProperties": _INPUT}, "which file fills which table, in the order they load"
+            {"type": "object", "additionalProperties": _INPUT},
+            "which file fills which table, in the order they load",
+            "Files of the tables",
         ),
         "fetch": described(
             {"type": "object", "additionalProperties": {"anyOf": [_FETCH, {"type": "null"}]}},
             "the commands that bring the data files, by what each brings (the example's data): shown when a file is not "
             "there, and never run by choicegraph (null takes out one of the project it extends)",
+            "Commands that bring the files",
         ),
         "map": described(
             or_null(
@@ -245,44 +264,55 @@ PROJECT = obj(
                             or_null(STR),
                             "the file with one shape for each zone, from the project folder: GeoJSON (.geojson), a shapefile (.shp), "
                             "GeoPackage (.gpkg) or GeoParquet (.parquet)",
+                            "File of the shapes",
                         ),
                         "id": described(
                             or_null(STR),
                             "the property that holds the zone's number; left out: the one named as the key of the zones "
                             "table, or the feature's own id",
+                            "Number of a zone",
                         ),
-                        "credit": described(or_null(STR), "whose shapes they are, shown in the corner of the map"),
+                        "credit": described(
+                            or_null(STR), "whose shapes they are, shown in the corner of the map", "Credit on the map"
+                        ),
                         "layer": described(
-                            or_null(STR), "the layer of a GeoPackage that has the zones, when it has several"
+                            or_null(STR),
+                            "the layer of a GeoPackage that has the zones, when it has several",
+                            "Layer of the file",
                         ),
                         "nodes": described(
                             or_null(STR),
                             "the file with a point for each node of the road and transit network, for the map of its volumes: "
                             "a CSV or Parquet table with node, and lon and lat, or x and y as the zones' file has them",
+                            "Points of the network",
                         ),
                     }
                 )
             ),
             "the shapes of the zones and the points of the network, which the maps of choicegraph ui draw; no run reads them",
+            "Shapes of the zones and the network",
         ),
         "sample": described(
             {"type": ["string", "integer", "array", "null"]},
             "the households a run uses: all (the default), a number or a share of them at random (1000, 10%), a list "
             "of ids, or a file of ids in the inputs folder",
+            "Households",
         ),
-        "options": described(ANY_MAP, "values the project's own code reads, and {name} in inputs:"),
+        "options": described(ANY_MAP, "values the project's own code reads, and {name} in inputs:", "Options"),
         "steps": described(
             {"type": "object", "additionalProperties": _STEP_CHANGE},
             "changes to single steps of the packages, by the step's name (<package>.<step> where two packages have it): merged into the step key by key "
             "(null deletes a key), null takes the step out, after:, before: or first_in: moves it, and a name that "
             "is no step adds one (use:, python: or model:, and a place), so a project changes its steps without "
             "copying package.yaml",
+            "Changes to steps",
         ),
         "coefficients": described(
             {"type": "object", "additionalProperties": or_null(_CHANGED)},
             "coefficients the project changes, by model: a few values, {coef_ivt[work]: -0.02}, or a CSV (name, index, "
             "value) in the project folder with only the changed rows; they go over those of the projects it extends, and "
             "null drops those",
+            "Changed coefficients",
         ),
         "run": described(
             {
@@ -297,72 +327,96 @@ PROJECT = obj(
             },
             "what a run runs, in order: a package, package.stage, or a loop over several of them; "
             "or named flows, run: {name: [...]}, the first one the default. The packages it names are the project's",
+            "Run order",
         ),
         "skip_failed_households": described(
             {"type": ["string", "integer"]},
             "go on without households whose choosers have no available alternative: none (stop, the default), "
             "a number of households, or a share of them such as 0.01%",
+            "Someone with no possible choice",
         ),
         "method": described(
             {"enum": ["monte_carlo", "eet"]},
             "how micro choices are drawn: eet, explicit error terms (the default), or monte_carlo, one draw against the probabilities",
+            "How a choice is made",
         ),
         "skims": {
             "anyOf": [*_SKIM_ENTRY["anyOf"], _SKIM_LIST],
             "description": "the run's skims, in the inputs folder: an OMX file, a store folder, or store: and omx: (and small_zones:, times:); "
             "a list lays each over the ones before it",
+            "title": "Skims",
         },
-        "save": obj(
-            {
-                "reasons": REASONS,
-                "state": described(
-                    BOOL, "false leaves out the tables and the choices, which explain and resume read (default true)"
-                ),
-                "margin": described(
-                    BOOL,
-                    "true keeps how far ahead of the runner-up each choice came, a column of the choice log, with "
-                    "method: eet (default false)",
-                ),
-                "checkpoints": {
-                    "anyOf": [
-                        {"enum": ["all", "none"]},
-                        {"type": "array", "items": STR},
-                        obj(
-                            {
-                                "steps": {"anyOf": [{"enum": ["all", "none"]}, {"type": "array", "items": STR}]},
-                                "keep": {"enum": ["all", "latest"]},
-                            }
-                        ),
-                    ],
-                    "description": "checkpoints a run writes as it goes, to carry on from: all, none (the default) or "
-                    "the steps; keep: latest leaves the newest",
-                },
-            },
-            description="what a run keeps on disk beside its results",
+        "save": described(
+            obj(
+                {
+                    "reasons": REASONS,
+                    "state": described(
+                        BOOL,
+                        "false leaves out the tables and the choices, which explain and resume read (default true)",
+                        "Tables and choices",
+                    ),
+                    "margin": described(
+                        BOOL,
+                        "true keeps how far ahead of the runner-up each choice came, a column of the choice log, with "
+                        "method: eet (default false)",
+                        "How close each choice was",
+                    ),
+                    "checkpoints": {
+                        "anyOf": [
+                            {"enum": ["all", "none"]},
+                            {"type": "array", "items": STR},
+                            obj(
+                                {
+                                    "steps": {"anyOf": [{"enum": ["all", "none"]}, {"type": "array", "items": STR}]},
+                                    "keep": {"enum": ["all", "latest"]},
+                                }
+                            ),
+                        ],
+                        "description": "checkpoints a run writes as it goes, to carry on from: all, none (the default) or "
+                        "the steps; keep: latest leaves the newest",
+                        "title": "Places to carry on from",
+                    },
+                }
+            ),
+            "what a run keeps on disk beside its results",
+            "What a run keeps",
         ),
     }
 )
 
 # ---------------------------------------------------------------- package.yaml and entities.yaml
 _VALUE = {"type": ["integer", "string"]}
+OUT = "null takes out what a file below says"  # of entities.yaml: the starter's or the extension's
 COLUMN = obj(
     {
-        "type": described({"enum": ["int", "float", "bool", "str"]}, "what the column holds"),
-        "min": described(NUM, "the smallest value allowed"),
-        "max": described(NUM, "the largest value allowed"),
+        "type": described(
+            {"enum": ["int", "float", "bool", "str", None]},
+            "what the column holds; a run checks the inputs against it",
+            "What it holds",
+        ),
+        "min": described({"type": ["number", "null"]}, "the smallest value allowed", "Smallest"),
+        "max": described({"type": ["number", "null"]}, "the largest value allowed", "Largest"),
         "codes": {
             "anyOf": [
                 {"type": "array", "items": _VALUE, "minItems": 1},
                 {"type": "object", "additionalProperties": {"type": ["string", "null"]}, "minProperties": 1},
+                {"type": "null"},
             ],
             "description": "every value the column may hold: a list, or each value and what it means",
+            "title": "Codes",
         },
-        "missing": described({"enum": ["ok"]}, "rows may have no value (without this, that is an error)"),
-        "unit": STR,
-        "description": STR,
-        "draw": described(_DRAW, "a random draw per row, {normal: name} or {uniform: name}, when the input has none"),
+        "missing": described(
+            {"enum": ["ok", None]}, "rows may have no value (without this, that is an error)", "May be empty"
+        ),
+        "unit": described({"type": ["string", "null"]}, "what it is counted in, for those who read it", "Unit"),
+        "description": described({"type": ["string", "null"]}, "what it is, in plain words", "Meaning"),
+        "draw": {
+            "anyOf": [_DRAW, {"type": "null"}],
+            "description": "a random draw per row, {normal: name} or {uniform: name}, when the input has none",
+            "title": "Drawn at random",
+        },
     },
-    description="what a column holds; without type or codes it is not checked",
+    description=f"what a column holds; without type or codes it is not checked. In a project over a starter, {OUT}",
 )
 ATTRS = {
     "anyOf": [
@@ -377,9 +431,13 @@ ATTRS = {
 }
 CHECK = obj(
     {
-        "that": described(EXPR, "a formula that is true for a good row"),
-        "level": described({"enum": ["error", "warn"]}, "error (the default) stops the run; warn only reports"),
-        "says": described(STR, "the rule in words, for the report"),
+        "that": described(EXPR, "a formula that is true for a good row", "Every row"),
+        "level": described(
+            {"enum": ["error", "warn", "none"]},
+            "error (the default) stops the run; warn only reports; none ends a check of a file below",
+            "When a row does not",
+        ),
+        "says": described(STR, "the rule in words, for the report", "In words"),
     },
     ("that",),
 )
@@ -395,7 +453,11 @@ ENTITY = obj(
         "key": described(STR, "the key column"),
         "attrs": ATTRS,
         "checks": described({"type": "array", "items": CHECK}, "formulas that every loaded row should meet"),
-        "derived": EXPRS,
+        "derived": {
+            "type": "object",
+            "additionalProperties": {**EXPR, "type": [*EXPR["type"], "null"]},
+            "description": f"columns worked out by a formula; {OUT}",
+        },
         "not_imported": NOT_IMPORTED,
         "weight": described(BOOL, "rows carry a weight column (fractional mode)"),
         "as": STR,
@@ -403,11 +465,15 @@ ENTITY = obj(
             "type": "object",
             "additionalProperties": obj(
                 {
-                    "to": described(STR, "the entity the link points to"),
-                    "many": BOOL,
-                    "back": described(STR, "the name of the rows that point here"),
+                    "to": described(STR, "the entity the link points to", "Points to"),
+                    "many": described(BOOL, "each row points to several rows, and not to one", "To many rows"),
+                    "back": described(
+                        {"type": ["string", "null"]}, "the name of the rows that point here", "Seen from there"
+                    ),
                     "missing": described(
-                        {"enum": ["ok"]}, "rows of the inputs may leave the link empty (without this, that is an error)"
+                        {"enum": ["ok", None]},
+                        "rows of the inputs may leave the link empty (without this, that is an error)",
+                        "May be empty",
                     ),
                 },
                 ("to",),
@@ -479,6 +545,10 @@ OD_STEP = obj(
                 "destination": STR,
                 "period": {"anyOf": [STR, obj({"outbound": STR, "return": STR}, ("outbound", "return"))]},
                 "classes": {"type": ["string", "object"]},
+                "by": described(
+                    {"type": "object", "additionalProperties": STR},
+                    "who makes the trips, for a step that says who uses each road or line: a name and a column, or a link path",
+                ),
                 "description": STR,
             },
             ("from", "origin", "destination", "classes"),
@@ -503,19 +573,19 @@ STEP_SETTINGS = {
         {**_OD, "required": ["from", "origin", "destination"]},
         "trips summed into matrices; the classes are the file's own classes: unless it names others",
     ),
-    "kind": described(STR, "the kind of model that runs the spec: <extension>.<kind>"),
+    "kind": described(STR, "the kind of model that runs the spec: <extension>.<kind>", "Kind of model"),
     "as": AS,
-    "link": described(STR, "the link the choice is stored as"),
-    "then": described(STR, "module.function, called with the model's result"),
-    "reads": NAMES,
-    "writes": NAMES,
-    "skims": NAMES,
+    "link": described(STR, "the link the choice is stored as", "Link for the choice"),
+    "then": described(STR, "module.function, called with the model's result", "Your code after it"),
+    "reads": described(NAMES, "the tables and columns that the step's own code reads", "Reads"),
+    "writes": described(NAMES, "the tables and columns that the step's own code writes", "Writes"),
+    "skims": described(NAMES, "the skims that the step's own code reads", "Skims it reads"),
     "chunk_mb": CHUNK_MB,
     "blocks": BLOCKS,
-    "description": described(STR, "what the step is for, which the graph shows"),
-    "spec": described(STR, "another model's spec file, beside this one, that this step runs"),
+    "description": described(STR, "what the step is for, which the graph shows", "What this step does"),
+    "spec": described(STR, "another model's spec file, beside this one, that this step runs", "Runs the model of"),
     "with": described(ANY_MAP, "the options of the step or of its kind"),
-    "like": described(STR, "a step whose with: this one starts from"),
+    "like": described(STR, "a step whose with: this one starts from", "Starts from"),
 }
 STEP_FILE = obj(
     {**STEP_SETTINGS, "classes": described(ANY_MAP, "an od_matrices step's classes")},
@@ -551,12 +621,49 @@ _UTILITY = {
     "minItems": 1,
     "description": "a list with one term per item",
 }
-_BALANCE = {"enum": list(BALANCES)}
+_BALANCE = described(
+    {"enum": list(BALANCES), "default": "match"},
+    "match: each gets its share of the supply; ceiling: none gets more than its supply",
+    "What the supply is",
+)
+_SUPPLY = described(
+    STR, "a formula of how many there is room for in each alternative, such as dest.jobs", "Room in each"
+)
+_SEGMENT = described(STR, "a column of the choosers: each of its values has prices of its own", "Prices by")
+_DEMAND = described(STR, "a formula of how much room one chooser takes; 1 without it", "Room that one takes")
+LEGS = {
+    "orig": ("the zone that skims start from", "From"),
+    "dest": ("the zone that skims go to", "To"),
+    "period": ("the time of day of the skims", "Time of day"),
+    "back_period": ("the time of day of the way back", "Time of day, on the way back"),
+    "primary": ("the main destination of the tour, for a stop on the way", "The main destination"),
+    "via": ("the zone in between, such as a park and ride lot", "The stop on the way"),
+}
+ROUNDS: dict[str, tuple[dict, str, str]] = {  # of sequence:, a key -> what it takes, what it does, and its name
+    "rounds": (STR, "a column of the choosers with 1, 2, 3 and so on: the first ones choose first", "Rounds by"),
+    "timetable": (STR, "whose time windows each choice fills, so that the next one fits around it", "Time windows of"),
+    "previous_by": (
+        STR,
+        "whose earlier choice a chooser knows, where it is not whose windows they are",
+        "The one before is of the same",
+    ),
+    "carry": (
+        NAMES,
+        "columns of the alternative chosen before, which formulas read as <name>_previous",
+        "Known of the one before",
+    ),
+    "keep": (NAMES, "columns of the chosen alternative that the choosers get", "Kept of the choice"),
+    "inside": (NAMES, "two columns, a start and an end: only alternatives between them are available", "Only between"),
+}
 CHOICE_SPEC = obj(
     {
         "model": _MODEL_NAME,
-        "unit": described(STR, "the table of choosers"),
-        "type": {"enum": ["mnl", "nested_logit"]},
+        "unit": described(STR, "the table of choosers", "Who chooses"),
+        "type": described(
+            {"enum": ["mnl", "nested_logit"]},
+            "mnl: options compete alike; nested_logit: options of one nest compete more with each other",
+            "Type of model",
+        ),
         "alternatives": described(
             {"type": "array", "items": {"type": ["string", "integer"]}},
             "their names; left out where alternatives_from: names a table, whose rows they are",
@@ -564,6 +671,7 @@ CHOICE_SPEC = obj(
         "allow_zero_probs": described(
             {"type": "boolean"},
             "choosers with no available alternative make no choice (no link is set) instead of stopping the run",
+            "When nothing is available",
         ),
         "alternatives_from": {
             "anyOf": [
@@ -615,31 +723,63 @@ CHOICE_SPEC = obj(
             "description": "each nest's members (alternatives, nests, or a set's name); its scale is p.mu[<nest>]",
         },
         "od": described(
-            obj({k: {"type": ["string", "number"]} for k in LEG_KEYS}),
+            obj({k: described({"type": ["string", "number"]}, *LEGS[k]) for k in LEG_KEYS}),
             "the zones and periods the skims are read for: orig, dest, period and, for the way back, back_period",
         ),
-        "logsum_inputs": {"type": "object", "additionalProperties": {"type": ["object", "null"]}},
-        "logsums": {"type": "object", "additionalProperties": STR},
+        "logsum_inputs": described(
+            {"type": "object", "additionalProperties": {"type": ["object", "null"]}},
+            "what the model of a logsum reads for each alternative, {model: {column: alt.x}}",
+            "What the logsums' models read",
+        ),
+        "logsums": described(
+            {"type": "object", "additionalProperties": STR},
+            "the models whose logsums the formulas read as logsum.<name>, {name: its spec}",
+            "Logsums of other models",
+        ),
         "logsum_via": described(
             STR,
             "the spec that draws od.via (a park and ride lot) for each destination where another model reads this one's logsum",
+            "Lots for its logsum",
         ),
-        "sequence": obj({k: {} for k in SEQUENCE_KEYS}, ("rounds",)),
+        "sequence": described(
+            obj({k: described(*ROUNDS[k]) for k in SEQUENCE_KEYS}, ("rounds",)),
+            "the choices of one chooser after another, each knowing those before it",
+        ),
         "sample": obj(
             {
-                "size": described(INT, "how many alternatives each chooser draws"),
+                "size": described(
+                    INT, "how many alternatives each chooser draws", "Alternatives sampled for each chooser"
+                ),
                 "leave_out": described(
                     NAMES,
                     "coefficients whose terms the draw leaves out besides those of a logsum; calib_* takes several",
+                    "Terms the draw leaves out",
                 ),
-                "spec": described(STR, "a spec of its own that draws the sample, in place of the model's own utility"),
-                "cap_at_available": BOOL,
-                "correction": BOOL,
-                "method": {"enum": list(SAMPLE_METHODS)},
+                "spec": described(
+                    STR,
+                    "a spec of its own that draws the sample, in place of the model's own utility",
+                    "A model of its own for the draw",
+                ),
+                "cap_at_available": described(
+                    {**BOOL, "default": False},
+                    "a chooser with fewer alternatives available than that draws only as many times",
+                    "Fewer draws where fewer are available",
+                ),
+                "correction": described(
+                    {**BOOL, "default": True},
+                    "the choice allows for what the draw liked already; without it that counts twice",
+                    "Correct for the draw",
+                ),
+                "method": described(
+                    {"enum": list(SAMPLE_METHODS)},
+                    "replacement: one draw after another, as ActivitySim; poisson: each alternative in or out by itself, "
+                    "so that scenarios differ only where they should",
+                    "How the draw is made",
+                ),
             },
             ("size",),
         ),
-        "shadow_pricing": obj({"supply": STR, "segment": STR, "balance": _BALANCE}, ("supply",)),
+        "shadow_pricing": obj({"supply": _SUPPLY, "segment": _SEGMENT, "balance": _BALANCE}, ("supply",)),
         "prepare": obj({"derived": EXPRS, "python": NAMES, "adds": NAMES}),
         "probabilities": obj(
             {"table": STR, "match": NAMES, "between": {"type": "object", "additionalProperties": {"type": "array"}}},
@@ -662,7 +802,7 @@ ENTITY_SPEC = obj(
         "utility": _UTILITY,
         "available": EXPR,
         "shadow_pricing": obj(
-            {"supply": STR, "demand": STR, "balance": _BALANCE},
+            {"supply": _SUPPLY, "demand": _DEMAND, "balance": _BALANCE},
             ("supply",),
         ),
         "coefficients": _COEFFICIENTS,
@@ -679,10 +819,29 @@ _PLAIN_MODEL = {
 }
 
 
+_FOUND = {  # how shadow prices are found: a key -> what it does, and its name
+    "max_iterations": ("the most rounds; it stops sooner once everything fits", "Rounds at most"),
+    "damping": ("how far each round moves the prices, above 0 and at most 1", "Size of a move"),
+    "tolerance": ("the largest gap allowed, as a share of the target: 0.005 is half a percent", "Gap allowed"),
+    "max_iterations_saved": (
+        "the most rounds of a run that starts from saved prices; as many as without them when it is empty",
+        "Rounds at most, from saved prices",
+    ),
+    "size_threshold": ("targets of this size or less do not count in the check of the fit", "Ignore targets up to"),
+    "target_threshold": ("zones with a smaller target are not looked at", "Smallest target looked at"),
+    "percent_tolerance": ("how far a zone may be off its target, in percent", "Off target allowed"),
+    "fail_threshold": ("it stops once this share of the zones or fewer are off, in percent", "Zones that may be off"),
+    "daysim_absolute_tolerance": ("how far a zone may be off its target, in people", "Off target allowed, in people"),
+    "daysim_percent_tolerance": ("how far a zone may be off its target, in percent", "Off target allowed"),
+}
 _SOLVE = {
-    "method": described(STR, "how the prices are found: expected, or a method of the step's kind"),
-    **{k: {"type": ["number", "null"], "minimum": 0} for k in SOLVE_KEYS if k not in ("method", "scale_targets")},
-    "scale_targets": BOOL,
+    "method": described(
+        STR, "how the prices are found: expected, or a method of the step's kind", "How they are found"
+    ),
+    **{k: described({"type": ["number", "null"], "minimum": 0}, *_FOUND[k]) for k in SOLVE_KEYS if k in _FOUND},
+    "scale_targets": described(
+        {**BOOL, "default": True}, "the targets are scaled to add up to those who choose", "Scale the targets"
+    ),
 }
 
 
@@ -736,53 +895,74 @@ EXTENSION_MODELS = obj(
 )
 
 # ---------------------------------------------------------------- summaries.yaml
-_FROM = {"from": described(STR, "the table it summarizes"), "where": described(EXPR, "the rows it takes")}
+_FROM = {
+    "from": described(STR, "the table it summarizes", "Rows of"),
+    "where": described(EXPR, "the rows it takes", "Only where"),
+}
 SUMMARY = obj(
     {
         **_FROM,
-        "description": STR,
-        "share_of": described(STR, "shares of the rows by this column"),
-        "within": described(NAMES, "shares add to 1 within each of these"),
-        "value": described(EXPR, "what bins: counts or stat: aggregates"),
-        "bins": {"anyOf": [{"type": "array", "items": NUM, "minItems": 2}, obj({"start": NUM, "width": NUM}, ())]},
-        "by": described(NAMES, "one row for each of their values"),
-        "stat": {"enum": ["count", "sum", "mean", "min", "max"]},
-        "python": described(
-            STR, "module.function, which takes the tables under reads: and the summaries under summaries:"
+        "description": described(STR, "one line, shown with its table", "What it is"),
+        "share_of": described(STR, "shares of the rows by this column", "The share of each"),
+        "within": described(NAMES, "shares add to 1 within each of these", "Within each"),
+        "value": described(EXPR, "what bins: counts or stat: aggregates", "The number"),
+        "bins": described(
+            {"anyOf": [{"type": "array", "items": NUM, "minItems": 2}, obj({"start": NUM, "width": NUM}, ())]},
+            "the edges of the ranges, or where they start and how wide each is",
+            "Ranges",
         ),
-        "reads": NAMES,
-        "summaries": described(NAMES, "other summaries of this package that a python summary takes"),
+        "by": described(NAMES, "one row for each of their values", "For each"),
+        "stat": described(
+            {"enum": ["count", "sum", "mean", "min", "max"]}, "what the number is of the rows", "What to work out"
+        ),
+        "python": described(
+            STR,
+            "module.function, which takes the tables under reads: and the summaries under summaries:",
+            "A function that counts it",
+        ),
+        "reads": described(NAMES, "the tables that a python summary takes", "Tables it reads"),
+        "summaries": described(
+            NAMES, "other summaries of this package that a python summary takes", "Summaries it reads"
+        ),
     }
 )
 TARGET = obj(
     {
-        "file": described(STR, "a CSV beside summaries.yaml: the summary's group columns, then target"),
+        "file": described(
+            STR, "a CSV beside summaries.yaml: the summary's group columns, then target", "File of the target"
+        ),
         "tolerance": described(
             {"anyOf": [NUM, STR]},
             "how far the model may be from the target: a number in the value's unit (0.01 of a share is one "
             "percentage point) or a share of the target (5%)",
+            "Close enough within",
         ),
-        "source": described(STR, "where the numbers come from"),
-        "value": described(STR, "the summary's column the target is for, when it is not the usual one"),
+        "source": described(STR, "where the numbers come from", "Where the numbers come from"),
+        "value": described(
+            STR, "the summary's column the target is for, when it is not the usual one", "The column to meet"
+        ),
         "widen": described(
             BOOL,
             "whether a row with n and no tolerance of its own is held no tighter than twice its sampling error (true)",
+            "Allow for a small survey",
         ),
         "warn": described(
             {"type": "array", "items": {"anyOf": [NUM, STR]}, "minItems": 2, "maxItems": 2},
             "the sampling errors a calibration warns of, and warns of strongly, as shares of the target: [25%, 50%]",
+            "Warn of a small survey",
         ),
-        "description": STR,
+        "description": described(STR, "one line on the target", "What it is"),
     },
     ("file", "tolerance"),
 )
-NAMED = {"type": "object", "additionalProperties": {"anyOf": [SUMMARY, {"type": "null"}]}}
+NAMED = {"type": "object", "additionalProperties": {"anyOf": [SUMMARY, {"type": "null"}], "title": "Summary"}}
 SUMMARIES = obj(
     {
-        "summaries": described(NAMED, "by name; null takes away a summary of a project this one extends"),
+        "summaries": described(NAMED, "by name; null takes away a summary of a project this one extends", "Summaries"),
         "targets": described(
             {"type": "object", "additionalProperties": {"anyOf": [TARGET, {"type": "null"}]}},
             "what a summary of the same name should be (docs/calibration.md)",
+            "Targets",
         ),
     }
 )
@@ -791,7 +971,10 @@ SUMMARIES = obj(
 CONSTANTS = {
     "type": "object",
     "description": "named constants, read in specs and formulas as c.name: a number, or a table of numbers by code",
-    "additionalProperties": {"anyOf": [NUM, {"type": "object", "additionalProperties": NUM}]},
+    "additionalProperties": {
+        "anyOf": [NUM, {"type": "object", "additionalProperties": NUM}],
+        "description": "a number, or a table of numbers by code",
+    },
 }
 
 # segments.yaml: the filters of each segment, by table (core.settings.segments)
@@ -801,6 +984,7 @@ SEGMENTS = {
     "additionalProperties": {
         "type": "object",
         "description": "a segment: a filter for each table it narrows, as households: income < 50000",
+        "title": "Group of people",
         "properties": {"description": described(STR, "one line saying who is in the segment")},
         "additionalProperties": described(STR, "which rows of the table to keep, as income < 50000"),
         "minProperties": 1,
@@ -810,22 +994,25 @@ SEGMENTS = {
 # scenarios/<name>.yaml (core.settings.scenarios)
 SCENARIO = obj(
     {
-        "description": described(STR, "one line saying what the scenario is"),
-        "constants": CONSTANTS,
+        "description": described(STR, "one line saying what the scenario is", "What it is"),
+        "constants": {**CONSTANTS, "title": "Constants"},
         "coefficients": described(
             {"type": "object", "additionalProperties": _CHANGED},
             "coefficients it changes, by model: a few values, {coef_ivt[work]: -0.02}, or a CSV (name, index, value) beside "
             "this file with only the changed rows",
+            "Coefficients",
         ),
         "inputs": described(
             {"type": "object", "additionalProperties": _INPUT},
             "what changes in inputs:, by table: another file, or only the keys that change",
+            "Files of the tables",
         ),
         "skims": {
             "anyOf": [described(STR, "the skim store folder"), obj(_SKIM_KEYS), _SKIM_LIST],
             "description": "the skims, replacing the project's whole; times: alone scales some of the project's own",
+            "title": "Skims",
         },
-        "options": described(ANY_MAP, "options of the project"),
+        "options": described(ANY_MAP, "options of the project", "Options"),
     }
 )
 
@@ -853,26 +1040,43 @@ _RANGE = {
 _RANGES = {"type": "object", "additionalProperties": _RANGE}
 STUDY = obj(
     {
-        "description": described(STR, "the question the study answers"),
-        "runs": described({"type": "integer", "minimum": 1}, "how many draws to run, besides the project as it is"),
-        "scenarios": described({"type": "array", "items": STR}, "scenarios to run with the same draws too"),
-        "vary": obj(
-            {
-                "constants": described(_RANGES, "constants, by name; one number of a table as name[key]"),
-                "skims": described(_RANGES, "skims by name without the period (* any text, a|b either), by a percent"),
-                "coefficients": described(
-                    {"type": "object", "additionalProperties": _RANGES},
-                    "by model, its coefficients: a name for all its rows, or name[key/alternative]",
-                ),
-                "options": described(_RANGES, "options of the project, each with values:"),
-                "estimations": described(
-                    {"type": "array", "items": STR},
-                    "estimations whose coefficients are drawn together, by the errors of the fit",
-                ),
-            },
-            description="what varies from run to run, under the headings of a scenario file",
+        "description": described(STR, "the question the study answers", "The question"),
+        "runs": described(
+            {"type": "integer", "minimum": 1}, "how many draws to run, besides the project as it is", "Runs"
         ),
-        "keep": described({"enum": ["results", "runs"]}, "results (the default) keeps each run's results only"),
+        "scenarios": described(
+            {"type": "array", "items": STR}, "scenarios to run with the same draws too", "Scenarios"
+        ),
+        "vary": described(
+            obj(
+                {
+                    "constants": described(
+                        _RANGES, "constants, by name; one number of a table as name[key]", "Constants that vary"
+                    ),
+                    "skims": described(
+                        _RANGES,
+                        "skims by name without the period (* any text, a|b either), by a percent",
+                        "Skims that vary",
+                    ),
+                    "coefficients": described(
+                        {"type": "object", "additionalProperties": _RANGES},
+                        "by model, its coefficients: a name for all its rows, or name[key/alternative]",
+                        "Coefficients that vary",
+                    ),
+                    "options": described(_RANGES, "options of the project, each with values:", "Options that vary"),
+                    "estimations": described(
+                        {"type": "array", "items": STR},
+                        "estimations whose coefficients are drawn together, by the errors of the fit",
+                        "Estimations it draws from",
+                    ),
+                },
+            ),
+            "what varies from run to run, under the headings of a scenario file",
+            "What varies",
+        ),
+        "keep": described(
+            {"enum": ["results", "runs"]}, "results (the default) keeps each run's results only", "What to keep"
+        ),
     },
     ("runs", "vary"),
 )
@@ -891,11 +1095,14 @@ _MODEL_ROWS = {"type": "object", "additionalProperties": _ROWS}
 _BY = ("name", "index", "alt")
 _ENTRY = obj(
     {
-        "rows": described(_MODEL_ROWS, "a model and its coefficients that the entry fits, such as {tour_mode: b_cost}"),
+        "rows": described(
+            _MODEL_ROWS, "a model and its coefficients that the entry fits, such as {tour_mode: b_cost}", "Coefficients"
+        ),
         "group": {
             "anyOf": [{"enum": ["one", "each", *_BY]}, {"type": "array", "items": {"enum": [*_BY]}}],
             "description": "one (the default): one number for all the cells; each: a number for every cell; name, index "
             "or alt, or a list of them: a number for each of their values",
+            "title": "How many numbers",
         },
         "move": {
             "type": "array",
@@ -903,6 +1110,7 @@ _ENTRY = obj(
             "minItems": 2,
             "maxItems": 2,
             "description": "how far the number may go from the value now: [lowest, highest], such as [-2, 2]",
+            "title": "How far it may move",
         },
         "bounds": {
             "type": ["array", "null"],
@@ -910,9 +1118,10 @@ _ENTRY = obj(
             "minItems": 2,
             "maxItems": 2,
             "description": "where the value itself must stay: [lowest, highest], null for an open end",
+            "title": "Where it must stay",
         },
-        "keep_sign": described(BOOL, "true: no cell crosses 0"),
-        "name": described(STR, "how the report calls the number"),
+        "keep_sign": described(BOOL, "true: no cell crosses 0", "Keep its sign"),
+        "name": described(STR, "how the report calls the number", "Name in the report"),
     },
     ("rows",),
 )
@@ -920,11 +1129,13 @@ _FITTED = {
     "parameters": {
         "anyOf": [{"type": "array", "items": _ENTRY}, _ENTRY, {"type": "null"}],
         "description": "the coefficients to fit: a list of entries with rows:",
+        "title": "What is fitted",
     },
     "fixed": {
         "type": ["object", "null"],
         "additionalProperties": _ROWS,
         "description": "a model and its coefficients that keep their values",
+        "title": "What stays",
     },
 }
 PARAMETERS = obj(_FITTED)
@@ -932,20 +1143,23 @@ _COLUMN = {"type": "string", "pattern": r"^\w+\.\w+$"}
 _ESTIMATED = obj(
     {
         "observed": described(
-            _COLUMN, "the column that holds the choice, as table.column; the one the model writes by default"
+            _COLUMN,
+            "the column that holds the choice, as table.column; the one the model writes by default",
+            "What people chose",
         ),
-        "weight": described(_COLUMN, "the column that weights each chooser, as table.column"),
+        "weight": described(_COLUMN, "the column that weights each chooser, as table.column", "Counts for"),
         "sample": {
             "type": "integer",
             "minimum": 1,
             "description": "how many zones each chooser draws, for a destination model; every zone by default",
+            "title": "Zones for each person",
         },
     }
 )
 ESTIMATION = obj(
     {
-        "description": STR,
-        "survey": described(STR, "the project folder of the survey's tables, from this file's folder"),
+        "description": described(STR, "one line, kept with the fitted numbers", "What it is for"),
+        "survey": described(STR, "the project folder of the survey's tables, from this file's folder", "The survey"),
         "models": {
             "type": "object",
             "additionalProperties": {
@@ -953,6 +1167,7 @@ ESTIMATION = obj(
                 "description": "where the survey has the model's choice (observed, weight, sample), or nothing",
             },
             "description": "the models to fit, in order: each reads the new values of those before it",
+            "title": "The models to fit",
         },
         **_FITTED,
         "min_choosers": {
@@ -960,9 +1175,12 @@ ESTIMATION = obj(
             "minimum": 1,
             "description": "a coefficient is fitted when this many choosers ask for a higher value and for a lower one "
             "(10 by default)",
+            "title": "Choices a number needs",
         },
         "hold_size_unit": described(
-            BOOL, "one weight in the size of a zone keeps its value, as the unit of the others (true by default)"
+            BOOL,
+            "one weight in the size of a zone keeps its value, as the unit of the others (true by default)",
+            "Keep one size weight",
         ),
     },
     ("survey", "models"),
@@ -995,26 +1213,37 @@ _LINK = {
     ],
     "description": "the target that the entry moves, for method: log_ratio and for a target counted from each rerun: its "
     "name, or {target:, where:, direction:, damping:}",
+    "title": "The target it moves",
 }
 _MOVED = {**_ENTRY, "properties": {**_ENTRY["properties"], "link": _LINK}}
 _GOAL = obj(
     {
-        "summary": described(SUMMARY, "the summary to meet, as summaries.yaml writes one, when it is not there"),
-        "file": described(STR, "a CSV beside calibration.yaml: the summary's group columns, then target"),
+        "summary": described(
+            SUMMARY, "the summary to meet, as summaries.yaml writes one, when it is not there", "The summary to meet"
+        ),
+        "file": described(
+            STR, "a CSV beside calibration.yaml: the summary's group columns, then target", "File of the target"
+        ),
         **{k: TARGET["properties"][k] for k in ("tolerance", "value", "source", "widen", "warn")},
-        "loss": described({"enum": ["squared", "absolute"]}, "how a gap counts (squared)"),
-        "objective": described(BOOL, "false: only reported against its target, before and after"),
-        "weight": described(_ABOVE_0, "how much its rows count beside those of the other targets (1)"),
+        "loss": described({"enum": ["squared", "absolute"]}, "how a gap counts (squared)", "How a gap counts"),
+        "objective": described(BOOL, "false: only reported against its target, before and after", "Must be met"),
+        "weight": described(_ABOVE_0, "how much its rows count beside those of the other targets (1)", "Weight"),
     }
 )
 _METHODS = {
-    "newton": {"max_calls": described(INT, "model calls that the moves of a solve may take (60)")},
+    "newton": {
+        "max_calls": described(INT, "model calls that the moves of a solve may take (60)", "Model calls at most")
+    },
     "log_ratio": {
-        "damping": described(_ABOVE_0, "the share of ln(target / model) that a coefficient moves by, at most 1 (1)"),
-        "iterations": described(INT, "steps of a solve at most (20)"),
+        "damping": described(
+            _ABOVE_0,
+            "the share of ln(target / model) that a coefficient moves by, at most 1 (1)",
+            "How much of the gap to close",
+        ),
+        "iterations": described(INT, "steps of a solve at most (20)", "Steps at most"),
     },
     "spsa": {
-        "iterations": described(INT, "steps of a solve, two evaluations each (100)"),
+        "iterations": described(INT, "steps of a solve, two evaluations each (100)", "Steps"),
         "a": described(_TUNED, "the step gain; left out, the warm-up sets it"),
         "c": described(_ABOVE_0, "the size of the nudge (0.1)"),
         "A": described(_TUNED, "holds the first steps back (a tenth of iterations)"),
@@ -1023,17 +1252,25 @@ _METHODS = {
         "warm_up": described(INT, "gradient estimates that the tuning of a averages (5)"),
         "first_step": described(_ABOVE_0, "what the tuned first steps move a coefficient by (0.1)"),
         "per_parameter": described(BOOL, "true: a coefficient that does less to the targets is moved by more"),
-        "seed": described(INT, "of the random directions (0)"),
+        "seed": described(INT, "of the random directions (0)", "Random seed"),
     },
 }
 CALIBRATION = obj(
     {
-        "description": described(STR, "one line, kept in the scenario and the report"),
-        "run": obj(
-            {
-                "flow": described(STR, "the flow of project.yaml's run: that a pass runs, when it is not the first"),
-                "through": described(STR, "the model that a pass stops after"),
-            }
+        "description": described(STR, "one line, kept in the scenario and the report", "What it is for"),
+        "run": described(
+            obj(
+                {
+                    "flow": described(
+                        STR,
+                        "the flow of project.yaml's run: that a pass runs, when it is not the first",
+                        "The flow to run",
+                    ),
+                    "through": described(STR, "the model that a pass stops after", "Stop after"),
+                }
+            ),
+            "how much of the model a pass runs again",
+            "What a pass runs",
         ),
         "targets": {
             "anyOf": [
@@ -1042,20 +1279,25 @@ CALIBRATION = obj(
             ],
             "description": "what to meet: summaries that have a target in summaries.yaml, as a list of names, or a mapping of "
             "names to settings (file:, tolerance:, summary:, weight:)",
+            "title": "Targets",
         },
         "parameters": {
             "anyOf": [{"type": "array", "items": _MOVED}, _MOVED, {"type": "null"}],
             "description": "the coefficients that may move: a list of entries with rows:",
+            "title": "What may move",
         },
         "survey": {
             "anyOf": [
                 STR,
                 obj(
                     {
-                        "project": described(STR, "the project folder of the survey's tables, from this file's folder"),
+                        "project": described(
+                            STR, "the project folder of the survey's tables, from this file's folder", "The survey"
+                        ),
                         "weights": described(
                             {"type": "object", "additionalProperties": {"type": ["string", "number"]}},
                             "a table and the column that holds its weights, as {tours: tour_weight}, or one number",
+                            "What each row counts for",
                         ),
                     },
                     ("project",),
@@ -1063,15 +1305,19 @@ CALIBRATION = obj(
             ],
             "description": "the survey that a target with tolerance: and no file: is worked out from: its project folder, or "
             "{project:, weights:}",
+            "title": "The survey",
         },
-        "watch": described(NAMES, "summaries to report before and after, with no target"),
-        "passes": described({"type": "integer", "minimum": 1}, "how many times it runs the models again at most (6)"),
+        "watch": described(NAMES, "summaries to report before and after, with no target", "Also report"),
+        "passes": described(
+            {"type": "integer", "minimum": 1}, "how many times it runs the models again at most (6)", "Rounds at most"
+        ),
         "method": {
             "anyOf": [
                 {"enum": [*_METHODS]},
                 obj({"use": {"enum": [*_METHODS]}, **{name: obj(options) for name, options in _METHODS.items()}}),
             ],
             "description": "how the moves are found: newton (the default), log_ratio or spsa, or {use: spsa, spsa: {its options}}",
+            "title": "Method",
         },
     },
     ("targets", "parameters"),
@@ -1081,20 +1327,33 @@ CALIBRATION = obj(
 # the keys of core.settings.local.read (a test holds them equal)
 LOCAL = obj(
     {
-        "inputs_dir": described(or_null(STR), "the folder of the input files, in place of inputs/ in the project"),
-        "skims_dir": described(or_null(STR), "the folder of the skim stores, in place of the inputs folder"),
-        "runs_dir": described(or_null(STR), "the folder of the runs, in place of runs/ in the project"),
-        "memory": described(
-            {"type": ["number", "string", "null"]}, "the memory a run may use: 16 or 16GB, or 80% of the machine's"
+        "inputs_dir": described(
+            or_null(STR),
+            "the folder of the input files, in place of inputs/ in the project",
+            "Folder of the input files",
         ),
-        "cores": described({"type": ["integer", "null"], "minimum": 1}, "the cores a run may use (every one)"),
-        "chunk_mb": CHUNK_MB,
+        "skims_dir": described(
+            or_null(STR), "the folder of the skim stores, in place of the inputs folder", "Folder of the skims"
+        ),
+        "runs_dir": described(
+            or_null(STR), "the folder of the runs, in place of runs/ in the project", "Folder of the runs"
+        ),
+        "memory": described(
+            {"type": ["number", "string", "null"]},
+            "the memory a run may use: 16 or 16GB, or 80% of the machine's",
+            "Memory a run may use",
+        ),
+        "cores": described(
+            {"type": ["integer", "null"], "minimum": 1}, "the cores a run may use (every one)", "Processor cores"
+        ),
+        "chunk_mb": {**CHUNK_MB, "title": "Memory for one chunk of a model"},
         "heartbeat": described(
             {"type": ["number", "null"], "minimum": 0},
             "seconds between the lines in which a run in blocks says how far it is (120; 0 for none)",
+            "Say how far a run in blocks is every",
         ),
-        "sample": PROJECT["properties"]["sample"],
-        "options": PROJECT["properties"]["options"],
+        "sample": {**PROJECT["properties"]["sample"], "title": "Households, on this machine only"},
+        "options": {**PROJECT["properties"]["options"], "title": "Options, on this machine only"},
     }
 )
 

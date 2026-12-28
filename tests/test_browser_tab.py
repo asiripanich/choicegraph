@@ -26,6 +26,8 @@ SAME = """async (run) => {
   return [rows.length, rows.filter(([, , was, now]) => Math.abs(was - now) > 1e-9)];
 }"""
 
+WARNED = """async (run) => (await (await fetch(`/api/dashboard?base=base&runs=${run}&filters=${encodeURIComponent("{}")}`)).json()).warned"""
+
 WHY = """async () => {
   const get = async (route) => (await fetch(`/api/${route}`)).json();
   const home = (await get("households?run=base&page=0")).rows[0].id;
@@ -36,11 +38,11 @@ WHY = """async () => {
 }"""
 PHONE = """const real = window.matchMedia.bind(window);
 window.matchMedia = (what) => (what === "(pointer: coarse)" ? { matches: true, addEventListener() {} } : real(what));
-window.waited = [];  // what the bar said while the page waited: a small run is over before a test could look
+window.waited = [];  // the bar while the page waited, and whether it was in sight: a small run is over before a test could look
 new MutationObserver(() => {
   const bar = document.querySelector(".in-tab");
-  if (!bar?.innerText.includes("On a phone the app waits")) return;
-  window.waited.push(bar.innerText);
+  if (!bar?.textContent.includes("On a phone the app waits")) return;
+  window.waited.push(!bar.hidden);
   const button = (says) => [...document.querySelectorAll("button")].find((b) => b.innerText === says);
   if (window.pressed) return;
   if (button("Start the run")) { window.pressed = true; button("Start the run").click(); } else button("Start a run")?.click();
@@ -56,16 +58,25 @@ class Quiet(SimpleHTTPRequestHandler):
 
 
 @pytest.fixture
-def opened(browser, tmp_path):
+def site(tmp_path):
+    """A folder, and the address at which a server shows it."""
+    folder = tmp_path / "site"
+    folder.mkdir()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(folder)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield folder, f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.fixture
+def opened(browser, site):
     """Gives a function that opens a project's page and waits for Python. The test fails if the page had an error."""
-    site = tmp_path / "site"
-    site.mkdir()
+    folder, address = site
     pyodide = build.PYODIDE
     if own := os.environ.get("PYODIDE"):
-        (site / "pyodide").symlink_to(Path(own).resolve())
+        (folder / "pyodide").symlink_to(Path(own).resolve())
         pyodide = "../pyodide/"
-    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(site)))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
     window = browser.new_context(viewport={"width": 1440, "height": 900})
     page = window.new_page()
     page.set_default_timeout(20 * SECONDS)
@@ -74,8 +85,8 @@ def opened(browser, tmp_path):
     page.on("console", lambda m: wrong.append(f"console: {m.text}") if m.type == "error" else None)
 
     def go(project: Path):
-        build.build(site / "app", project, pyodide)
-        page.goto(f"http://127.0.0.1:{server.server_port}/app/index.html")
+        build.build(folder / "app", project, pyodide)
+        page.goto(f"{address}/app/index.html")
         page.wait_for_selector(".in-tab:has-text('Everything runs in this tab'), .in-tab.wrong", timeout=120 * SECONDS)
         assert "Everything runs in this tab" in page.inner_text(".in-tab")
         page.wait_for_selector(".app")
@@ -85,8 +96,6 @@ def opened(browser, tmp_path):
     yield go
     print(page.url, page.inner_text("body"), sep="\n")  # pytest shows it when the test failed
     window.close()
-    server.shutdown()
-    server.server_close()
     assert wrong == []
 
 
@@ -125,10 +134,10 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
     ends(page, "run-2")
     rows, other = page.evaluate(SAME, "run-2")
     assert (rows > 10, other) == (True, [])
+    assert page.evaluate(WARNED, "run-2") == {}  # not that another choicegraph made it
+    assert not page.is_visible(".in-tab")  # it was closed
 
-    page.evaluate(
-        "location.hash = 'households'"
-    )  # a map, a day and the choices behind it, worked out from the saved run
+    page.evaluate("location.hash = 'explain'")  # a map, a day and the choices behind it, worked out from the saved run
     page.wait_for_selector("text=Play the day")
     said = page.evaluate(WHY)  # each choice of a household is worked out again there
     assert len(said) > 3 and {why for _, why in said} == {""}
@@ -152,6 +161,18 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
     assert card.locator("canvas").count()
 
 
+def test_a_page_that_gets_no_python_says_what_went_wrong_first(browser, site, tmp_path):
+    folder, address = site
+    build.build(folder / "app", day_project.make(tmp_path / "project"), "../nowhere/")
+    page = browser.new_page()
+    page.goto(f"{address}/app/index.html")
+    page.wait_for_selector("text=Could not read the project")
+    page.wait_for_timeout(500)  # the questions that were asked before fail one after the other
+    said = page.inner_text(".in-tab")
+    page.close()
+    assert "choicegraph stopped in this browser: " in said and "undefined" not in said
+
+
 def test_on_a_phone_the_one_python_does_the_run_too(opened, tmp_path):
     project = day_project.make(tmp_path / "project")
     day_project.run(project)
@@ -162,7 +183,8 @@ def test_on_a_phone_the_one_python_does_the_run_too(opened, tmp_path):
     start(page, form=True)
     ends(page, "run-2")
     assert len(page.workers) == 1 and not page.is_visible(".in-tab")
-    assert page.evaluate("waited")  # the bar was back while the page waited, and a second press of Start was refused
+    waited = page.evaluate("waited")  # a second press of Start was refused then
+    assert waited and not any(waited)  # a bar that was closed stays closed
     page.wait_for_selector("text=Try again then")
     assert page.locator("text=/run-3\\s*(running|finished)/").count() == 0
     rows, other = page.evaluate(SAME, "run-2")

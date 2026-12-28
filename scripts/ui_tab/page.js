@@ -21,11 +21,11 @@ document.body.prepend(bar);
 const READY = "Everything runs in this tab, and your model stays in it. A reload forgets what you change.";
 let closed = false;
 bar.querySelector("button").onclick = () => { closed = bar.hidden = true; };
-// a bar that was closed comes back for what is wrong and for what the page waits for
+// a bar that was closed comes back only for what is wrong
 const says = (text, wrong) => {
   bar.querySelector("span").textContent = text;
   bar.classList.toggle("wrong", !!wrong);
-  bar.hidden = closed && text === READY;
+  bar.hidden = closed && !wrong;
 };
 
 // ---------------------------------------------------------------------- the app
@@ -33,6 +33,7 @@ const { worker: app, tell } = made({ app: true });
 const asked = new Map();  // number of a question -> what takes its answer
 let count = 0, broken = null;
 const failed = (why) => {
+  if (broken) return;  // what fails after the first fails because of it, and says nothing of why
   broken = why;
   says(`choicegraph stopped in this browser: ${why.trim().split("\n").pop()}`, true);
   for (const { no } of asked.values()) no(new TypeError(why));

@@ -25,7 +25,7 @@ uv sync
 python benchmarks/aequilibrae/region.py /tmp/work/cache /tmp/work/region100k --households 100000
 python benchmarks/kernels/region_project.py /tmp/work/region_project
 uv run python benchmarks/memory/measure.py /tmp/work/region_project /tmp/work/region100k /tmp/work/skims 50000 /tmp/work/OUT \
-    --only=stop_frequency,trip_modes,trip_distances
+    --only=stop_frequency,trip_mode_choice,trip_distances
 uv run python benchmarks/memory/analyze.py /tmp/work/OUT "(end)"
 ```
 
@@ -160,7 +160,7 @@ main at `10ef41a` before the results were trimmed (#232) and the trip matrices m
 the derived cache is released (PR E) 6,722 (derived cache 0; the snapshot holds 21 MB because the
 final view works out every column); after a step's view stops copying stored columns (PR F) 5,342
 (snapshot 14.7 MB, which is the derived columns of that final view; stored rows 7.3 MB, links 3.5 MB);
-the ceilings are 5,900 and 64,500 bytes. Sparse matrices cost by trips, not by zones squared, so
+the ceilings were then 5,900 and 64,500 bytes, and are now 1,000 and 64,500. Sparse matrices cost by trips, not by zones squared, so
 the region's 1,475 zones hold the same few MB per 50,000 households as here; the dense 1,741 MB
 in the table above is gone.
 

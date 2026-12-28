@@ -14,7 +14,7 @@ cycle is an error. Three things are looked up through the chain, nothing else:
 - Package files. `package_roots` (core.packages.extensions) looks a file up in the project's
   `packages/<name>/`, then each parent's, then the installed extension, first match wins. The
   exception is `entities.yaml`: every folder's file is used and each adds to the ones below it
-  (core.packages.entity_files), so a project adds columns to the extension's tables without repeating them.
+  (core.packages.entity_files), so a project adds and changes columns of the extension's tables without repeating them.
 
 Nothing is replaced silently: `report` lists the files a project replaces and adds (and the columns its
 entities.yaml adds), and a file
@@ -223,8 +223,9 @@ def report(chain: list[Layer], packages: list[str], changes: dict[str, dict] | N
             if hit is None:
                 added.append(rel.as_posix())
                 continue
-            if str(rel) == "entities.yaml":  # not replaced: its tables and columns are added to the ones below
-                united.append(f"adds columns to {hit[0]}'s tables: {_columns_added(own / rel)}")
+            if str(rel) == "entities.yaml":  # not replaced: it says what is new or other than in the ones below
+                theirs = [root / rel for _, root in below if (root / rel).is_file()]
+                united += _columns_said(own / rel, theirs, f"{hit[0]}'s tables")
             else:
                 replaced.setdefault(hit[0], []).append(rel.as_posix())
             if (own / rel).read_bytes() == (hit[1] / rel).read_bytes():
@@ -271,14 +272,21 @@ def _steps_changed(changes: dict[str, dict | None]) -> str:
     return "; ".join(f"{kind} {_shown(by_kind[kind])}" for kind in kinds)
 
 
-def _columns_added(path: Path, most: int = 4) -> str:
-    """What an entities.yaml adds, by table: `zones +37 (DISTRICT, SD, ... and 33 more), households +60 (...)`."""
-    entities = (read_yaml(path) or {}).get("entities") or {}
-    return ", ".join(
-        f"{table} +{len(names)} ({_shown(names, most)})"
-        for table, names in entity_files.columns(entities).items()
-        if names
-    )
+def _columns_said(path: Path, below: list[Path], of: str) -> list[str]:
+    """What an entities.yaml adds to the ones below, and what it changes, by table: `adds columns to mtc's tables:
+    zones +37 (DISTRICT, SD, ... and 33 more)`, `changes columns of mtc's tables: persons 1 (age)`."""
+    mine = (read_yaml(path) or {}).get("entities") or {}
+    theirs = [entity_files.columns((read_yaml(p) or {}).get("entities") or {}) for p in below]
+    adds, changes = [], []
+    for table, names in entity_files.columns(mine).items():
+        there = {name for file in theirs for name in file.get(table, ())}
+        new = [name for name in names if name not in there]
+        other = [name for name in names if name in there and entity_files.says(mine[table], name)]
+        adds += [f"{table} +{len(new)} ({_shown(new, 4)})"] * bool(new)
+        changes += [f"{table} {len(other)} ({_shown(other, 4)})"] * bool(other)
+    out = [f"adds columns to {of}: {', '.join(adds)}"] * bool(adds)
+    out += [f"changes columns of {of}: {', '.join(changes)}"] * bool(changes)
+    return out or [f"says more of {of}"]
 
 
 def _shown(files: list[str], most: int = 6) -> str:

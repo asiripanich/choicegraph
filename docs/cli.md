@@ -29,7 +29,7 @@ prints the same options.
 | [`calibrate`](#calibrate) | everything | moves coefficients until the summaries you name meet their targets |
 | [`estimate`](#estimate) | a survey project | experimental: fits the models' coefficients to what its people chose |
 | [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
-| [`compile`](#compile) | YAML only | builds the kernels the project's models need, so that runs start warm |
+| [`compile`](#compile) | YAML and the skims | builds the kernels the project's models need, so that runs start warm |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
 | [`coefficients`](#coefficients) | one spec and its CSV | prints coefficients by key and alternative |
 | [`spec show`](#spec-show) | one spec | prints the joined terms and attributes |
@@ -139,7 +139,7 @@ name for a misspelt one:
 $ choicegraph lint my_project
 my_project: 3 problems
   - packages/travel/models/tour_mode.yaml:33: travel.steps[1] tour_mode: reads person.has_transit_pas, which persons does not declare; did you mean 'has_transit_pass'?
-  - packages/travel/package.yaml:11: travel.steps[2] accessibility: reads 'zonez', which is not a table, a declared measure, od_matrices.NAME or log
+  - packages/travel/package.yaml:11: travel.steps[2] accessibility: reads 'zonez', which is not a table, a table.column, a declared measure, od_matrices.NAME or log
   - packages/travel/models/tour_mode.yaml:50: travel.steps[1]: tour_mode.nests.auto: give the nest's members, as a list or the name of a set
 ```
 
@@ -167,7 +167,7 @@ mtc_small: not on this machine yet, and a run needs it:
       .../.venv/bin/python .../benchmarks/aequilibrae/network.py .../inputs/network/cache .../inputs/network/links.parquet
   - missing: inputs/network/transit_segments and inputs/network/walk_links. To bring the transit lines, run:
       .../.venv/bin/python .../benchmarks/aequilibrae/transit.py .../inputs/network/cache .../inputs/network
-  - AequilibraE is not installed, and aequilibrae.free_flow, aequilibrae.assign and aequilibrae.transit_assign need it. To install it, run:
+  - AequilibraE is not installed, and aequilibrae.free_flow, aequilibrae.assign, aequilibrae.transit_assign and aequilibrae.road_users need it. To install it, run:
       uv sync --inexact --project ... --extra aequilibrae
 mtc_small: no problems in 2 packages and 33 models (names and links checked; data is not loaded)
 ```
@@ -184,11 +184,11 @@ the file it came from. It loads no data.
 $ choicegraph config examples/mtc_small
 mtc_small: examples/mtc_small
 extends activitysim/mtc: .../extensions/activitysim/projects/mtc
-  method             eet                                                    project.yaml
-  skims              skims.omx                                              activitysim/mtc
-  inputs.households  {"file": "households", "rename": {"HHID": "househol…   activitysim/mtc
-  inputs.links       {"file": "network/links", "python": "adapters.py:r…   project.yaml
-  seed               0                                                      (default)
+  method             eet                                                           project.yaml
+  skims              skims.omx                                                     activitysim/mtc
+  inputs.households  {"file": "households", "rename": {"HHID": "household_id", "…  activitysim/mtc
+  inputs.links       {"file": "network/links", "python": "adapters.py:region_lin…  project.yaml
+  seed               0                                                             (default)
   ...
 ```
 
@@ -204,6 +204,7 @@ Makes a project folder with every file of a starter, yours to change ([what is i
 $ choicegraph new my_city --from mtc
 made my_city: a copy of mtc; its models and their coefficients are in my_city/packages
 next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph lint
+agent skills (for writing specs and projects): choicegraph skills install my_city copies them to match this version
 ```
 
 | option | meaning |
@@ -230,6 +231,8 @@ A project that others start from can add lines to that list: write them in a `ne
 ```console
 $ choicegraph new my_city --extends mtc
 made my_city: extends mtc, and holds only what you change
+next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph lint
+agent skills (for writing specs and projects): choicegraph skills install my_city copies them to match this version
 ```
 
 Its `project.yaml` says `extends: activitysim/mtc`, so the starter is read each time.
@@ -332,7 +335,7 @@ exit code covers, how to find the cause of a difference, and what it does not co
 ## estimate
 
 Experimental. Fits the coefficients that `estimations/NAME/estimation.yaml` names to what a survey's people chose.
-[Estimation](estimation.md) is the guide.
+[Estimation](estimation.md) is the guide, and [the browser app](ui-estimate.md) does the same with buttons.
 
 ```console
 $ choicegraph lint my_project --estimation modes      # check it, with no data loaded
@@ -355,8 +358,8 @@ Lists the project's saved runs, one line each. The runs of several seeds, or of 
 ```console
 $ choicegraph list
 name            status    started           seconds  peak GB  sample  scenario        seed  disk
-base            finished  2026-12-16 09:12  612.0    6.4      50000   -               0     1.8 GB
-dearer_driving  finished  2026-12-16 10:30  598.0    6.4      50000   dearer_driving  0     1.8 GB
+base            finished  2026-12-16 09:12  612.4    6.4      50000   -               0     1.8 GB
+dearer_driving  finished  2026-12-16 10:30  598.1    6.4      50000   dearer_driving  0     1.8 GB
 ```
 
 A run whose process is gone without writing its end shows as `stopped`. To delete a run, delete its folder: `rm -r runs/NAME`.
@@ -546,7 +549,7 @@ In a file or a pipe it prints [a row for each step](run-output.md#the-time-and-m
 |---|---|
 | `--memory 16` | the memory the run may use, in GB or as a percent of the machine's (`80%`). Default: `memory:` in [local.yaml](#local-yaml), else [what is free](workers-memory-chunks.md#which-option-when) |
 | `--cores N` | [the most cores](workers-memory-chunks.md#cores-cores), threads and processes together. Give it in a container with a limit on processor time |
-| `--workers N` | [run N blocks of households at once](workers-memory-chunks.md#workers-workers), instead of [as many as the cores and the memory allow](workers-memory-chunks.md#what-a-run-picks). Not with `--from`, `--until` or `--checkpoint` |
+| `--workers N` | [run N blocks of households at once](workers-memory-chunks.md#workers-workers), instead of [as many as the cores and the memory allow](workers-memory-chunks.md#what-a-run-picks). `auto`: as many as the cores, however small the run. Not with `--from`, `--until` or `--checkpoint` |
 | `--blocks B` | [the number of blocks](workers-memory-chunks.md#blocks-blocks), instead of the one that the run picks |
 | `--at-once N` | how many runs go at once, with `--seeds` or several scenarios. Default: as many as fit [the memory](scenarios.md#memory-and-time) and the cores |
 | `--no-compile` | compile a kernel only when a step first needs it: for tests and quick runs on small data. A run with `--from` always does so |
@@ -637,7 +640,7 @@ $ choicegraph study fares_and_fuel
 | `--runs N` | how many draws, instead of the file's `runs:`. A higher number adds runs to those that are there |
 | `--again` | make every run again: needed once the project or a range has changed |
 | `--at-once N` | how many runs go at the same time (default: as many as fit the memory and the cores) |
-| `--memory GB` | the memory all its runs may use together |
+| `--memory GB` | the memory all its runs may use together, in GB or as a percent of the machine's |
 | `--flow`, `--sample`, `--inputs-dir`, `--skims-dir`, `--option`, `--cores` | for every run ([shared flags](#every-command)) |
 
 It writes every result to `runs/NAME/`, and exits with 1 when a run failed. The same command then tries that run again, and makes any run
@@ -645,7 +648,8 @@ that is missing.
 
 ## local.yaml
 
-A file at the project root, not in Git, with this machine's settings. Every key may be left out:
+A file at the project root, not in Git, with this machine's settings. The browser app has them under [This machine](ui-project.md#this-machine).
+Every key may be left out:
 
 ```yaml
 inputs_dir: ~/data/mtc     # the folder of the input files, instead of the project's inputs/

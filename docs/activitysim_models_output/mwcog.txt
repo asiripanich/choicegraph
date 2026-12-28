@@ -1,0 +1,51 @@
+$ choicegraph run WORK/mwcog --sample 2000
+memory: 14.4 GB (16.1 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 2,000 households in one piece (about 0.5 GB): with so few, blocks on 4 cores would save little time
+replacing the run in WORK/mwcog/runs/base from 2026-12-28 11:16 (finished)
+running mwcog (micro)
+run order: activitysim
+activitysim, 41 steps
+    time      step                                         seconds       rows    memory      peak  engine  chunks
+    11:16:42    1  accessibility                               0.0              0.26 GB   0.26 GB  numpy         
+    11:16:42    2  school_location                             0.1        787   0.27 GB   0.27 GB  numpy         
+    11:16:43    3  workplace_location                          0.7      1,717   0.31 GB   0.31 GB  kernel        
+    11:16:43    4  work_from_home                              0.0      1,717   0.32 GB   0.32 GB  numpy         
+    11:16:43    5  transit_pass_subsidy                        0.0      2,706   0.32 GB   0.32 GB  numpy         
+    11:16:43    6  transit_pass_ownership                      0.1      2,706   0.32 GB   0.32 GB  numpy         
+    11:16:43    7  auto_ownership                              0.0      2,000   0.32 GB   0.32 GB  numpy         
+    11:16:43    8  free_parking                                0.0      1,630   0.32 GB   0.32 GB  numpy         
+    11:16:43    9  telecommute_frequency                       0.0      1,630   0.32 GB   0.32 GB  numpy         
+    11:16:43   10  cdap                                        0.1      2,706   0.32 GB   0.32 GB                
+    11:16:43   11  mandatory_tour_frequency                    0.1      1,586   0.32 GB   0.32 GB  numpy         
+    11:16:44   12  mandatory_tour_scheduling_work              0.3      1,230   0.33 GB   0.38 GB  kernel        
+    11:16:44   13  mandatory_tour_scheduling_school            0.1         54   0.32 GB   0.38 GB  numpy         
+    11:16:44   14  mandatory_tour_scheduling_univ              0.1        391   0.34 GB   0.38 GB  kernel        
+    11:16:44   15  joint_tour_frequency                        0.1        418   0.34 GB   0.38 GB  numpy         
+    11:16:44   16  joint_tour_composition                      0.1         76   0.34 GB   0.38 GB  numpy         
+    11:16:44   17  joint_tour_participation                    0.1        186   0.34 GB   0.38 GB  numpy         
+    11:16:44   18  joint_tour_destination                      0.1         76   0.34 GB   0.38 GB  numpy         
+    11:16:44   19  joint_tour_scheduling                       0.2         76   0.34 GB   0.38 GB  kernel        
+    11:16:45   20  non_mandatory_tour_frequency                0.1      2,257   0.35 GB   0.38 GB  kernel        
+    11:16:45   21  non_mandatory_tour_destination              0.1      1,360   0.35 GB   0.38 GB  kernel        
+    11:16:45   22  non_mandatory_tour_scheduling_escort        0.1         78   0.34 GB   0.38 GB  kernel       2
+    11:16:45   23  non_mandatory_tour_scheduling_shopping      0.1        379   0.35 GB   0.38 GB  kernel       2
+    11:16:45   24  non_mandatory_tour_scheduling_othmaint      0.1        171   0.35 GB   0.38 GB  kernel       2
+    11:16:45   25  non_mandatory_tour_scheduling_othdiscr      0.1        380   0.35 GB   0.38 GB  kernel       2
+    11:16:45   26  non_mandatory_tour_scheduling_eatout        0.1        292   0.35 GB   0.38 GB  kernel       2
+    11:16:45   27  non_mandatory_tour_scheduling_social        0.1         60   0.34 GB   0.38 GB  numpy        2
+    11:16:45   28  tour_mode_choice                            0.1      3,111   0.35 GB   0.38 GB  numpy         
+    11:16:45   29  atwork_subtour_frequency                    0.0      1,230   0.35 GB   0.38 GB  numpy         
+    11:16:45   30  atwork_subtour_destination                  0.1        296   0.35 GB   0.38 GB  kernel        
+    11:16:46   31  atwork_subtour_scheduling                   0.1        296   0.35 GB   0.38 GB  kernel       2
+    11:16:46   32  atwork_subtour_mode_choice                  0.1        296   0.35 GB   0.38 GB  numpy         
+    11:16:46   33  stop_frequency                              0.2      3,407   0.35 GB   0.38 GB  numpy         
+    11:16:46   34  trip_purpose                                0.0      1,677   0.35 GB   0.38 GB  numpy         
+    11:16:46   35  trip_destination                            0.5      1,677   0.36 GB   0.38 GB  kernel        
+    11:16:46   36  trip_purpose_and_destination                0.0              0.36 GB   0.38 GB                
+    11:16:47   37  trip_scheduling                             0.3      8,491   0.36 GB   0.38 GB                
+    11:16:47   38  trip_mode_choice                            0.1      8,491   0.37 GB   0.38 GB  kernel        
+    11:16:47   39  od_matrices.trip_matrices                   0.0              0.36 GB   0.38 GB                
+    11:16:47   40  write_trip_matrices                         0.1              0.37 GB   0.38 GB                
+    11:16:47   41  write_tables                                0.1              0.37 GB   0.38 GB                
+done in 5.4 s: 55,641 choice rows, 0.38 GB peak
+slowest: workplace_location 0.7 s, trip_destination 0.5 s, mandatory_tour_scheduling_work 0.3 s
+saved the world and the choice log and 7 tables, with steps.csv, to WORK/mwcog/runs/base

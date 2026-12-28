@@ -1,6 +1,6 @@
 // Who and what the Results screen counts: a box for each level with the rows that are kept and its filters, the editor
 // that writes a filter, and the lines a named segment adds to segments.yaml.
-import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, soft } from "./common.js";
 import { between, chips, chipText, delta, joined, levelName, line, Mark, oneOf, rowsOf, sameFilters, whole, words } from "./compare-numbers.js";
 
@@ -43,6 +43,8 @@ export function Who({ run, made, levels, columns, filters, segments, fresh, wron
   const back = useRef(null);  // where the focus goes when the editor closes
   const some = Object.keys(filters).length > 0;
   const named = some ? segments.find((s) => sameFilters(s.filters, filters)) : null;
+  const from = useRef(null);  // the segment that was picked: filters that are changed after it may take its place
+  if (!some) from.current = null; else if (named) from.current = named;
   const change = (next) => { setEdit(null); setSaving(false); setFilters(next); };
   const set = (table, list) => {
     const next = { ...filters };
@@ -56,9 +58,10 @@ export function Who({ run, made, levels, columns, filters, segments, fresh, wron
   };
   const close = () => { setEdit(null); if (back.current && back.current.isConnected) back.current.focus(); };
   const written = (table, list) => { const level = back.current && back.current.closest(".clevel"); if (level) addButton(level).focus(); set(table, list); };
-  useEffect(() => { if (edit && !levels.some((l) => l.table === edit.table)) setEdit(null); }, [levels]);
-  useEffect(() => { if (saving) setEdit(null); }, [saving]);
-  useEffect(() => setEdit(null), [JSON.stringify(filters)]);  // the back button too: the filter that is written was one of the old ones
+  // Before the page is painted: later, they would close an editor that a click has just opened.
+  useLayoutEffect(() => { if (edit && !levels.some((l) => l.table === edit.table)) setEdit(null); }, [levels]);
+  useLayoutEffect(() => { if (saving) setEdit(null); }, [saving]);
+  useLayoutEffect(() => setEdit(null), [JSON.stringify(filters)]);  // the back button too: the filter that is written was one of the old ones
   const folded = short && !unfolded && !Object.keys(wrong).length;
   const { main, others } = line(levels);
   const hidden = others.filter((l) => !filters[l.table]);
@@ -74,6 +77,7 @@ export function Who({ run, made, levels, columns, filters, segments, fresh, wron
         <option value="">everyone</option>${some && !named ? html`<option value="?">unsaved filters</option>` : null}
         ${segments.map((s) => html`<option value=${s.name}>${s.name}</option>`)}</select></label>
       ${some && !named ? html`<button class="btn strong" aria-expanded=${saving} onClick=${() => setSaving(!saving)}>Save as segment</button>` : null}
+      ${named && named.own ? html`<button class="link" aria-expanded=${saving} aria-label=${`Change the segment ${named.name}`} onClick=${() => setSaving(!saving)}>Change</button>` : null}
       ${some ? html`<button class="link" onClick=${(e) => { e.currentTarget.closest(".cwho-head").querySelector("select").focus(); change({}); }}>Clear filters</button>` : null}
       ${short ? html`<button class="btn" aria-expanded=${!folded} onClick=${() => { setEdit(null); unfold(folded); }}>${folded ? "Change the filters" : "Fold the filters"}</button>` : null}
       ${folded ? null : html`<span class="mut sm right">A filter narrows its own level and the ones after it.</span>`}
@@ -82,7 +86,7 @@ export function Who({ run, made, levels, columns, filters, segments, fresh, wron
     ${folded ? null : rest.length ? html`<div class="clevels small" aria-label="More tables">${rest.map((l) => box(l, 0))}</div>` : null}
     ${folded ? null : hidden.length ? html`<button class="link sm cmoretables" aria-expanded=${more} onClick=${() => setMore(!more)}>${more ? "Fewer tables" : `More tables: ${hidden.map((l) => rowsOf(l.table)).join(", ")}`}</button>` : null}
     ${edit ? html`<${Editor} key=${`${edit.table}|${edit.at}`} run=${run} made=${made} table=${edit.table} at=${edit.at} filters=${filters} wrong=${wrong} set=${written} close=${close} />` : null}
-    ${saving && some ? html`<${SaveSegment} filters=${filters} close=${() => setSaving(false)} onSaved=${(name) => { setSaving(false); onSaved(name); }} />` : null}
+    ${saving && some ? html`<${SaveSegment} key=${named ? named.name : ""} filters=${filters} from=${from.current} named=${Boolean(named)} close=${() => setSaving(false)} onSaved=${(name) => { setSaving(false); onSaved(name); }} />` : null}
   </section>`;
 }
 
@@ -215,7 +219,7 @@ function Editor({ run, made, table, at, filters, wrong, set, close }) {
         <button class="link sm" onClick=${() => { setWriting(!writing); requestAnimationFrame(() => typed.current && typed.current.focus()); }}>${writing ? "Pick a column" : "Write it yourself"}</button></div>
       ${!writing && about && (about.group === "models" || about.steps.length) ? html`<p class="cown sm">A model makes this${about.steps.length ? html` (<span class="mono">${among(about.steps)}</span>)` : null}, so each run uses its own. The rows kept can differ between runs.</p>` : null}
       ${writing ? html`<label class="cwrite"><span class="mut sm">Written like the <span class="mono">where:</span> of a summary. A column on the left adds its name.</span>
-          <textarea ref=${typed} class="txt" rows="3" spellcheck="false" value=${text} placeholder="income < 50000 or hhsize > 4" onInput=${(e) => setText(e.target.value)}></textarea></label>`
+          <textarea ref=${typed} class="txt" rows="3" value=${text} placeholder="income < 50000 or hhsize > 4" onInput=${(e) => setText(e.target.value)}></textarea></label>`
         : column ? html`<${Choices} key=${column} run=${run} made=${made} table=${table} column=${column} unit=${about ? about.unit : ""} others=${others} was=${was && was.column === column ? was : null} write=${setText} />`
         : html`<p class="mut">Pick a column on the left to see what it holds.</p>`}
       ${text.trim() && count && count.error ? html`<p class="error sm" role="alert">${count.error}</p>` : null}
@@ -285,14 +289,16 @@ const among = (steps) => steps.length > 3 ? `${steps.slice(0, 2).join(", ")} and
 const number = (v) => typeof v === "number" ? v.toLocaleString("en-US", { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 3 }).replace("-", "\u2212") : String(v);
 
 // ---------------------------------------------------------------------- a name for the filters, in segments.yaml
-function SaveSegment({ filters, close, onSaved }) {
-  const [name, setName] = useState("");
-  const [about, setAbout] = useState("");
+// from: the segment it began as, whose place it may take; named: these are its filters, so it is that one that changes
+function SaveSegment({ filters, from, named, close, onSaved }) {
+  const own = from && from.own;
+  const [name, setName] = useState(own ? from.name : "");
+  const [about, setAbout] = useState(own ? from.description : "");
   const [plan, setPlan] = useState(null);  // the lines, as the server would write them now
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const input = useRef(null);
-  const what = { name, description: about.trim(), filters };
+  const what = { name, description: about.trim(), filters, ...(named && own && name !== from.name ? { was: from.name } : {}) };
   useEffect(() => { if (input.current) { input.current.focus(); input.current.scrollIntoView({ block: "nearest" }); } }, []);
   useEffect(() => {
     if (!name) { setPlan(null); setError(null); return; }
@@ -301,7 +307,7 @@ function SaveSegment({ filters, close, onSaved }) {
       (d) => { if (!stop) { setPlan({ ...d, of: JSON.stringify(what) }); setError(null); } }, (e) => { if (!stop) { setPlan(null); setError(String(e.message || e)); } }), 200);
     return () => { stop = true; clearTimeout(timer); };
   }, [name, about, JSON.stringify(filters)]);
-  const ready = plan && plan.of === JSON.stringify(what) && !busy;
+  const ready = plan && plan.of === JSON.stringify(what) && plan.lines.length > 0 && !busy;
   const save = async () => {
     setBusy(true);
     try {
@@ -314,15 +320,26 @@ function SaveSegment({ filters, close, onSaved }) {
       try { setPlan({ ...await api("dashboard/segment", { ...what, dry: true }), of: JSON.stringify(what) }); } catch (_) { /* the error above says why */ }
     }
   };
-  return html`<div class="csave" role="group" aria-label="Save as segment" onKeyDown=${(e) => { if (e.key === "Escape") close(); }}>
+  const drop = async () => {  // the filters stay, with no name
+    setBusy(true);
+    try {
+      const { seen } = await api("dashboard/segment", { was: from.name, dry: true });
+      await api("dashboard/segment", { was: from.name, seen });
+      onSaved("");
+    } catch (e) { setError(String(e.message || e)); setBusy(false); }
+  };
+  const same = plan && !plan.lines.length;
+  return html`<div class="csave" role="group" aria-label=${named ? "Change the segment" : "Save as segment"} onKeyDown=${(e) => { if (e.key === "Escape") close(); }}>
     <div class="csave-form">
       <label>Segment name <input ref=${input} class="txt" value=${name} placeholder="low_income" onInput=${(e) => { const v = e.target.value.replace(/[^A-Za-z0-9_-]+/g, "_"); e.target.value = v; setName(v); }} /></label>
-      <label class="wide">What it is <input class="txt cplain" value=${about} placeholder="a few words, if you like" onInput=${(e) => setAbout(e.target.value)} /></label>
+      <label class="wide">What it is <input class="txt cplain" data-words value=${about} placeholder="a few words, if you like" onInput=${(e) => setAbout(e.target.value)} /></label>
+      ${named ? html`<button class="btn" disabled=${busy} onClick=${drop}>Delete the segment</button>` : null}
       <button class="btn" onClick=${close}>Cancel</button>
-      <button class="btn strong" disabled=${!ready} onClick=${save}>${plan && plan.taken ? "Replace the segment" : "Save segment"}</button>
+      <button class="btn strong" disabled=${!ready} onClick=${save}>${named ? "Save the change" : plan && plan.taken ? "Replace the segment" : "Save segment"}</button>
     </div>
     ${error ? html`<p class="error sm" role="alert">${error}</p>` : null}
-    ${plan ? html`<div><p class="mut sm" role="status">${plan.taken ? html`<span class="mono">${plan.file}</span> has a segment of this name. These lines change:` : html`Adds to <span class="mono">${plan.file}</span>:`}</p>
+    ${same ? html`<p class="mut sm" role="status">To change who is in it, change the filters above, then save them under the same name.</p>`
+      : plan ? html`<div><p class="mut sm" role="status">${named ? html`These lines of <span class="mono">${plan.file}</span> change:` : plan.taken ? html`<span class="mono">${plan.file}</span> has a segment of this name. These lines change:` : html`Adds to <span class="mono">${plan.file}</span>:`}</p>
       <pre class="clines">${plan.lines.map((l) => html`<span class=${l[0] === "-" ? "lost" : ""}>${l}${"\n"}</span>`)}</pre></div>` : html`<p class="mut sm">Give it a name to see the lines it adds to <span class="mono">segments.yaml</span>.</p>`}
   </div>`;
 }

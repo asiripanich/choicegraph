@@ -51,8 +51,29 @@ steps:
   write_trip_matrices: Writes the trip matrices to OMX files.
   trip_distances: Looks up how far each trip goes, by the mode it uses.
   write_tables: Writes the final tables of the run, with ActivitySim's column names.
+  disaggregate_accessibility: How well each kind of person in each zone can reach work, school and the rest.
+  joint_tour_frequency_composition: Each household chooses its joint tours and who is on them, in one choice. In place of the two that do.
+  trip_scheduling_choice: Each half tour chooses how many hours its stops take. With trip_departure_choice, in place of trip_scheduling.
+  trip_departure_choice: Each trip chooses the hour it leaves, within the hours that trip_scheduling_choice gave.
+  work_from_home: Each worker chooses to work from home for good, or not.
+  telecommute_frequency: Each worker chooses how many days a week to work at home.
+  telecommute_status: Says who works at home on the day of the run.
+  av_ownership: Each household chooses whether to own a self-driving car.
+  transponder_ownership: Each household chooses whether to have a toll pass.
+  transit_pass_subsidy: Each worker and student is offered a transit pass at a lower price, or not.
+  transit_pass_ownership: Each person chooses whether to own a transit pass.
+  scale_operating_cost: Works out the cost of driving, for a mix of cars that drive themselves and cars that do not.
+  nearest_external_station: Finds the way out of the region that is the nearest to each zone.
+  external_worker_identification: Each worker works in the region, or outside it.
+  external_workplace_location: Each worker with a job outside the region chooses the station they leave it by.
+  external_joint_tour_identification: Each joint tour stays in the region, or leaves it.
+  external_joint_tour_destination: Each joint tour that leaves the region chooses a station.
+  external_non_mandatory_identification: Each other tour stays in the region, or leaves it.
+  external_non_mandatory_destination: Each other tour that leaves the region chooses a station.
+  mandatory_tour_scheduling_univ: Each university tour chooses when to leave and when to get back.
+  parking_location_choice: Each car trip to a busy zone chooses the zone it parks in.
 
-# The question that each choice of a step answers, for the Households screen.
+# The question that each choice of a step answers, for the Explain screen.
 asks:
   workplace_location: Where to work
   school_location: Where to go to school
@@ -228,6 +249,11 @@ names:
   non_mandatory_tours: Other outings
   tour_mode: Ways to travel
   atwork_subtours: Outings from work
+  tdd_alts: Times
+  schedule_alts: Times
+  nmtf_alts: Sets of tours
+  jtfc_alts: Sets of joint tours
+  escort_alts: Ways to escort
 
 # Values that mean something only under their key, or in their model.
 codes:
@@ -613,13 +639,17 @@ columns:
   households.child1: the youngest child to escort, if any
   households.child2: the next child
   households.child3: the next child
+  households.hhsize: how many people live in it
   households.home_zone_id: the home zone
+  households.num_workers: how many of them work
   households.school_escorting_inbound: who brings the children home
   households.school_escorting_outbound: who takes the children to school
   households.school_escorting_outbound_cond: who takes them, once the way home is known
   persons.age: age in years
   persons.cdap_activity: 'the kind of day: M mandatory, N other travel, H at home'
   persons.is_student: studies
+  persons.household: the household they live in
+  persons.pstudent_input: '1 goes to school, 2 to college or university, 3 no student'
   persons.ptype: the person type, 1 to 8
   persons.sex: 1 man, 2 woman
   persons.time_home_to_school: car time from home to school
@@ -668,14 +698,100 @@ tables:
   taz_population_density_quintiles: Which fifth each zone is in, by residents per acre.
   low_income_share_by_taz_deciles: Which tenth each zone is in, by its share of low-income people.
 
-# What the settings of a step do.
+# What the settings of a step do, by the step's name or by its kind of model (activitysim.location). A setting is its
+# sentence, or: name, says, standard (what holds without it), takes (what it is, where no value says so: text, number,
+# names, yes or no), of (the table whose columns it can name), unit, empty (what an empty box says).
 settings:
+  activitysim.location:
+    logsum_as: {name: Column for its logsum, says: "How good the zones on offer are to each one, kept in this column.", takes: text}
+    keep: {says: "The logsum of the zone that was chosen, kept for later steps: a column, and which of the logsums."}
+    shadow_pricing:
+      simulation:
+        name: Simulation
+        says: "Closes the zones that are full, and those who chose them choose again. As ActivitySim's MTC and SANDAG models."
+        standard: {max_iterations: 5, percent_tolerance: 5, fail_threshold: 10, target_threshold: 20}
+      daysim:
+        name: DaySim
+        says: "Everyone chooses again in each round, with prices that move by how far a zone is off. The same as ActivitySim's DaySim method."
+        standard: {max_iterations: 5, daysim_absolute_tolerance: 50, daysim_percent_tolerance: 10, percent_tolerance: 5, fail_threshold: 10, size_threshold: 10, scale_targets: true, max_iterations_saved: null}
+      ctramp:
+        name: CTRAMP
+        says: "Everyone chooses again in each round, with the size of each zone scaled. As ActivitySim's."
+        standard: {max_iterations: 5, damping: 1, percent_tolerance: 5, fail_threshold: 10, size_threshold: 10, scale_targets: true, max_iterations_saved: null}
+  activitysim.cdap:
+    workers: {name: Workers, says: "The person types that count as workers in what a household gains by the same day."}
+    children: {name: Children, says: "The person types that count as children."}
+  activitysim.departures:
+    first_hour: {name: First hour, says: "The hour of the first column of the table.", standard: 5}
+    max_iterations: {name: Tries, says: "How often the trips of a tour are drawn again where they do not fit it.", standard: 1}
+    relative: {name: Hours counted from the trip before, says: "The columns are hours after the trip before, not hours of the day.", standard: false}
+  activitysim.allocation:
+    levels: {name: People in the car, says: "The step chooses a vehicle once for each of these."}
+    prefix: {name: Column for the choice, says: "Each level is added to it, as in vehicle_occup_2.", standard: vehicle_occup}
+    column: {name: Column with the people, says: "The prepared column that holds the level, for the formulas.", standard: occup}
+    keep: {name: Kept of the vehicle, says: "Columns of the vehicle that later steps read.", takes: names, of: vehicles}
+  activitysim.participation:
+    participate: {name: The option that means going, says: "The other option is staying."}
+    max_iterations: {name: Tries, says: "How often a party that does not fit its tour is drawn again."}
+    force: {name: Take everyone after the last try, says: "A tour that still has no fitting party takes all who could go. Off, the run stops.", standard: false}
+  activitysim.mode:
+    pnr: {says: "Lots that fill up: tours at a full lot choose a lot and a mode again."}
+    modes: {name: Modes that park, says: "Tours by one of them fill a lot."}
+    spaces: {name: Spaces of a lot, says: "The column of zones that says how many there are.", of: zones}
+    full: {name: Column for a full lot, says: "It is 1 at a full lot when tours choose again.", of: zones}
+    max_iterations: {name: Rounds at most, says: "The first choice is one of them.", standard: 5}
+    tolerance: {name: Full from, says: "The share of its spaces from which a lot is full.", standard: 0.95}
+    resample: {name: Who chooses again, says: "latest: those who start last; random: by chance.", standard: latest}
+    sample_rate: {name: Share of households in the run, says: "Empty uses the run's own.", takes: number}
+  activitysim.generation:
+    counts: {name: Table of the counts, says: "The table that says how many of each type an option makes.", takes: text, empty: the one table of the model}
+    order: {name: Order of the types, says: "The order in which new rows are numbered.", takes: names}
+    extend: {says: "Some who choose the most of a type make more of it."}
+    probs: {name: Table of the chances, says: "The chance of 0, 1 or 2 more, a row for each kind of chooser."}
+    by: {name: Matched by, says: "The columns that pick the row of that table."}
+  activitysim.od:
+    origins: {name: Where a tour can start, says: "A column of zones that is above 0 there.", of: zones}
+    origin: {name: Link for where it starts, says: "A link of tours to zones.", standard: origin}
+    destination: {name: Link for where it goes, says: "A link of tours to zones.", standard: destination}
+    home: {name: Home of the household too, says: "A link of households that takes the start of its first tour.", takes: text}
+  activitysim.stops:
+    round: {name: Stops in the order of, says: "The column that numbers the stops of a leg."}
+    leg: {name: One leg is, says: "The columns that a stop shares with the next one."}
+    next: {name: The next stop starts from, says: "The link of the next trip that takes the zone chosen."}
+  scale_operating_cost:
+    mean: {name: Cost of distance in the skims, says: "Each vehicle's cost is scaled so that the mean is this."}
+  school_escort_participants:
+    escortee_age_cutoff: {name: Escorted under the age of, says: "Students younger than this may be taken to school.", standard: 16}
+    chaperone_age_cutoff: {name: May escort over the age of, says: "People older than this may take a child.", standard: 18}
+    person_weight: {name: Weight of the person type, says: "Who escorts first: the higher the total of the three weights, the sooner.", standard: 100}
+    gender_weight: {name: Weight of the sex, says: "Added once for a man and twice for a woman.", standard: 10}
+    age_weight: {name: Weight of an age over 25, says: "Added for those over 25.", standard: 1}
   school_escort_tours:
-    order: The persons column that sets the drop-off order. Nearest school first.
+    drop_off_order: {name: Drop off in the order of, says: "The nearest school comes first.", of: persons}
+    pick_up_order: {name: Pick up in the order of, says: "The farthest school comes first.", of: persons}
   trip_purpose_and_destination:
-    max_iterations: How many times to try before a trip is dropped.
-    purpose: The step that draws the purpose again.
-    destination: The step that draws the zone again.
+    max_iterations: {name: Tries, says: "How many times to try before a trip is dropped."}
+    purpose: {name: Step for the purpose, says: "The step that draws the purpose again."}
+    destination: {name: Step for the zone, says: "The step that draws the zone again."}
+  disaggregate_accessibility:
+    templates: {says: "One row for each made-up household, person and tour."}
+    households: {name: Households, says: "The file of made-up households."}
+    persons: {name: People, says: "The file of made-up people."}
+    tours: {name: Tours, says: "The file of made-up tours."}
+    origins: {says: "The zones that the made-up households live in."}
+    link: {name: Their home, says: "The link that takes the zone."}
+    size: {name: Zones sampled, says: "0 takes every zone."}
+    weight: {name: Drawn by, says: "The column of zones that makes one more likely.", of: zones}
+    destinations: {name: Zones to choose from, says: "How many, or a share below 1. 0 takes every zone.", standard: 0}
+    merge_on: {name: Matched by, says: "The columns, beside the zone, that find a household's row.", takes: names, of: households}
+    nearest: {says: "How the nearest zone with a value is found."}
+    skim: {name: Skim, says: "The skim it is measured with."}
+    period: {name: Time of day, says: "The time of day of that skim."}
+  nearest_external_station:
+    stations: {name: Stations, says: "The column of zones that is above 0 at a station.", of: zones}
+    nearest: {says: "How the nearest one is found."}
+    skim: {name: Skim, says: "The skim it is measured with."}
+    period: {name: Time of day, says: "The time of day of that skim."}
   od_matrices.trip_matrices:
     from: The table that is added up.
     mode_column: The column that holds the mode.
@@ -685,19 +801,21 @@ settings:
     period: The time period of the matrix.
     classes: One matrix per class. It counts people, or vehicles where people per vehicle is given.
   parked_trip_ends:
-    modes: The drive modes. A trip by one of them starts where the car was left.
+    modes: {name: Drive modes, says: "A trip by one of them starts where the car was left."}
   write_trip_matrices:
+    files: {says: "A file for each time of day."}
     EA: Early morning, to 5
     AM: Morning peak, 6 to 9
     MD: Midday, 10 to 14
     PM: Evening peak, 15 to 18
     EV: Evening, from 19
-    named: The name of each matrix in its file.
-    matrices: The matrices to write.
-    mapping: The name of the zone numbers in the files.
+    named: {name: Name of a matrix, says: "{table} and {period} are filled in."}
+    matrices: {name: Matrices, says: "The step whose matrices are written."}
+    mapping: {name: Name of the zone numbers, says: "What the files call the list of zones."}
+    periods: {name: Times of day, says: "The periods that are written."}
   write_tables:
-    format: parquet or csv.
-    chunk_mb: Memory for one batch of households, in MB. Empty uses the standard size.
+    format: {name: Format, says: "The kind of file.", choices: [parquet, csv]}
+    chunk_mb: {name: Memory for one batch, says: "Lower it when writing runs out of memory.", unit: MB, takes: number, empty: standard}
   trip_distances:
     heads: [Skim, Multiply by]
     auto_distance: Distance by car, 0 for other modes.

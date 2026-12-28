@@ -154,7 +154,7 @@ the targets from MTC's repository, which states no licence, so they are not in t
 ## What differs from mtc_small
 
 `build.py` writes a project that extends `examples/mtc_small` and changes only these (so the models, the loop and
-anything done to them there carry over; `choicegraph lint WORK/project` lists the steps it changes):
+anything done to them there carry over; `choicegraph lint --verbose WORK/project` lists the steps it changes):
 
 | file | change |
 | --- | --- |

@@ -40,8 +40,9 @@ import polars as pl
 
 from ...errors import DataError, SpecError
 from ..packages.decl import Declarations
-from ..panels import kept
+from ..panels import by_zone, kept
 from ..panels.arrays import FolderGone
+from ..panels.by_zone import Areas
 from ..panels.index import Index, Table
 from ..panels.levels import Level, above, levels
 from ..panels.panels import Panel, Panels, panels
@@ -52,6 +53,7 @@ from ..saved.study_ranges import FEW as FEW_DRAWS
 from ..settings import extends, segments
 from ..settings.local import runs_folder
 from ..settings.project_decl import ProjectDecl
+from ..steps.package_files import own_summaries
 from ..tables.summaries import Summary
 from ..world.layout import Layout
 from . import could, network, spread, studies, where
@@ -150,6 +152,7 @@ class Board:
         self._seen: OrderedDict[tuple, _Seen] = OrderedDict()
         self._told: OrderedDict[tuple, list[str]] = OrderedDict()
         self._abouts: OrderedDict[tuple, About] = OrderedDict()
+        self._summaries: tuple[object, dict[tuple[str, str], Summary]] = (None, {})  # what the files were, and hold
 
     # ---------------------------------------------------------------- questions
     def runs(self) -> list[dict]:
@@ -432,6 +435,16 @@ class Board:
                 raise SpecError(f"{one.name} is a study, whose runs keep no roads or lines; {ONE_RUN}")
         return {base: [a for a, _ in b.pairs], run: [r for _, r in b.pairs]}
 
+    def zones(self, run: str) -> tuple[list, list[tuple[Areas, Mapping[object, str]]]]:
+        """The zones of a run (of several seeds, the first), and the columns that put them together, each with what its values stand for."""
+
+        def ask(index: Index) -> tuple[list, list[tuple[Areas, Mapping[object, str]]]]:
+            found = by_zone.areas(index.decl, index.zones, lambda name: index.stored(index.zones, name))
+            return index.keys(index.zones).to_list(), [(a, index.meaning(index.zones, a.column)) for a in found]
+
+        with self._lock:
+            return self._ask(self._run(run).first, ask)
+
     def _of_table(self, run: str, table: str, question: Callable[[Index], T]) -> T:
         """What the run (of several seeds, the first) answers about a table that filters reach."""
 
@@ -567,15 +580,33 @@ class Board:
         key = _key(run)
         if key in self._open and self._open[key].outdated:
             del self._open[key]
+
+        def index() -> Index:
+            found = _keep(self._open, key, OPEN, lambda: opened(run.folder))
+            found.also(self._own_summaries())
+            return found
+
         try:
-            return question(_keep(self._open, key, OPEN, lambda: opened(run.folder)))
+            return question(index())
         except FolderGone:
             self._open.pop(key, None)
-            return question(_keep(self._open, key, OPEN, lambda: opened(run.folder)))
+            return question(index())
+
+    def _own_summaries(self) -> dict[tuple[str, str], Summary]:
+        """The summaries that the project's own files say now, so that one that is new counts the runs that are there."""
+        files = sorted((self.root / "packages").glob("*/models/summaries.yaml"))
+        stamp = [(f, (s := f.stat()).st_mtime_ns, s.st_size) for f in files]
+        if stamp != self._summaries[0]:
+            try:
+                folders = [layer.folder for layer in extends.chain_of(self.root)[0]]
+            except SpecError:
+                folders = [self.root]
+            self._summaries = stamp, own_summaries(folders, [f.parents[1].name for f in files])
+        return self._summaries[1]
 
     def _see(self, run: Results, asked: Mapping[str, str], without: frozenset[int]) -> _Seen:
         """The run's tables under the filters."""
-        key = (_key(run), tuple(sorted(asked.items())), without)
+        key = (_key(run), tuple(sorted(asked.items())), without, repr(self._own_summaries()))
 
         self._comes_to(run.folder)
 
@@ -620,7 +651,11 @@ class Board:
         except Exception:  # Python code of the project may stop for any reason, and what the run wrote is there
             return _Seen(shown, decl, written, run.folder, levels(decl))
         its = {name: replace(t, lots=_lots_for(t.frame, seen.tables.get(name))) for name, t in written.items()}
-        return replace(seen, panels=shown, tables=its)
+        # what the project has got or changed since the run wrote its own
+        later = {n: p for n, p in seen.panels.shown.items() if p.step is None and _since(p, shown.shown.get(n))}
+        its |= {name: seen.tables[name] for name in later}
+        left_out = {n: why for n, why in seen.panels.left_out.items() if n not in shown.shown} | shown.left_out
+        return replace(seen, panels=Panels({**shown.shown, **later}, left_out), tables=its)
 
     def _look_at_all(self, run: Results, asked: Mapping[str, str], without: frozenset[int]) -> _Seen:
         if _stateless(run):
@@ -846,6 +881,7 @@ def _what(shown: Shown, top: _Seen, asked: Mapping[str, str]) -> dict:
         "stage": panel.stage,
         "table": s.table,
         "kind": s.kind,
+        "says": s.description,
         "by": [*s.by, *([s.share_of] if s.share_of else [])],
         "rows": rows,
         "few": rows is not None and rows < FEW,
@@ -920,6 +956,11 @@ def written(folder: Path, panel: Panel) -> pl.DataFrame | None:
     """The table for everyone of one of the project's summaries, as the run in `folder` wrote it. None for a model."""
     path = Layout(folder).summaries(panel.package) / f"{panel.summary.name}.csv"
     return pl.read_csv(path, infer_schema_length=None) if panel.step is None and path.is_file() else None
+
+
+def _since(panel: Panel, own: Panel | None) -> bool:
+    """Whether a summary is another than the one of its name that the run's own project had, or had none."""
+    return own is None or repr(panel.summary) != repr(own.summary)
 
 
 def _lots_for(frame: pl.DataFrame, counted: Table | None) -> np.ndarray | None:

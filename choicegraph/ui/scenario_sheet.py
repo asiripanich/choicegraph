@@ -1,0 +1,853 @@
+"""The Scenarios sheet: a row for each thing that some scenario changes, a column for each scenario, and in a cell what the
+scenario says of it. No cell means as the project has it. The studies stand after the scenarios, and their cells are ranges
+(study_cells.py).
+
+    sheet(ws)          the columns, the rows with their cells, and what no row has yet (`offers`)
+    problems(ws)       the scenarios that a run would not start with, and why
+    numbers(ws, model) the coefficients of a model that a new row can be of
+
+A row's id is its part of the files and its name there:
+
+    constants/costPerMile, constants/fares[bus]      coefficients/tour_mode/coef_ivt[work]
+    skims/*_FAR (read times a number)                skim files/skims
+    inputs/land_use (the file of a table)            options/parking_cost
+
+The edits (workspace.OPS) are set_cell, and new_scenario, describe_scenario, rename_scenario and delete_scenario, which take a
+study's column too, and set_study for what a study says besides its ranges. Each
+changes the lines that it is about, in `scenarios/NAME.yaml` or in the CSV beside it that has the coefficient, and
+settings.write refuses what a run of the scenario would not read. A scenario of a project that this one extends is copied
+into this project at its first edit.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from functools import cached_property
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from ..core.saved import runs
+from ..core.settings import coefficient_rows, extends, scenarios
+from ..core.settings.coefficient_rows import FILE
+from ..errors import ChoicegraphError, SpecError
+from . import settings, study_cells
+from .edits import Change, EditError
+from .files import as_was, plain, read
+from .settings import GONE, change_of, held, note_at, text_of, typed, value_at, with_key, without_key
+
+if TYPE_CHECKING:
+    from .workspace import Workspace, _Loaded
+
+FOLDER = scenarios.FOLDER
+PARTS = CONSTANTS, COEFFICIENTS, SKIMS, SKIM_FILES, INPUTS, OPTIONS = (
+    "constants", "coefficients", "skims", "skim files", "inputs", "options",
+)  # fmt: skip
+TIMES = "times"
+_KEYED = re.compile(r"(.+?)\[(.*)\]")
+_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
+
+
+@dataclass(frozen=True)
+class Cell:
+    """What a scenario says of a row."""
+
+    text: str
+    path: tuple  # where it stands in `file`: the key, or the name and the index of a row of a CSV
+    file: str
+    note: str = ""  # the comment beside it
+
+
+# ---------------------------------------------------------------------- one scenario
+@dataclass(frozen=True)
+class Column:
+    """A scenario's file, and the CSVs of coefficients that it names."""
+
+    name: str
+    path: Path  # the file: the project's own, or that of one it extends
+    text: str
+
+    @property
+    def rel(self) -> str:
+        return f"{FOLDER}/{self.name}.yaml"
+
+    @cached_property
+    def raw(self) -> dict:
+        try:
+            return held(self.text)
+        except EditError:  # being edited by hand
+            return {}
+
+    def csvs(self) -> dict[str, str]:
+        """A model -> the CSV of its changed rows."""
+        models = self.raw.get(COEFFICIENTS)
+        out = {}
+        for model, given in (models if isinstance(models, dict) else {}).items():
+            file = given.get(FILE) if isinstance(given, dict) else given
+            if isinstance(file, str):
+                out[str(model)] = file
+        return out
+
+    def cells(self) -> dict[str, Cell]:
+        """What it says, by row."""
+        return dict(self._cells())
+
+    def _cells(self) -> Iterator[tuple[str, Cell]]:
+        def at(*path: Any) -> Cell:
+            value = value_at(self.raw, path)
+            return Cell(text_of(value), path, self.rel, note_at(self.text, tuple(map(_as_text, path))))
+
+        for name, value in _mapping(self.raw, CONSTANTS).items():
+            keys = [(name, k) for k in value] if isinstance(value, dict) else [(name,)]
+            for key in keys:
+                yield f"{CONSTANTS}/{_keyed(*key)}", at(CONSTANTS, *key)
+        csvs = self.csvs()
+        for model, given in _mapping(self.raw, COEFFICIENTS).items():
+            if str(model) in csvs:
+                yield from self._of_csv(str(model), csvs[str(model)])
+            for name in given if isinstance(given, dict) else ():
+                if name != FILE:
+                    yield f"{COEFFICIENTS}/{model}/{name}", at(COEFFICIENTS, model, name)
+        skims = self.raw.get(SKIMS)
+        where = _times_at(skims)
+        for pattern in _mapping_of(value_at(self.raw, where)):
+            yield f"{SKIMS}/{pattern}", at(*where, pattern)
+        if files := _stores(skims):
+            yield f"{SKIM_FILES}/skims", Cell(files, (SKIMS,), self.rel)
+        for table, entry in _mapping(self.raw, INPUTS).items():
+            path = (INPUTS, table, FILE) if isinstance(entry, dict) else (INPUTS, table)
+            cell = at(*path)
+            more = [k for k in entry if k != FILE] if isinstance(entry, dict) else []
+            yield (
+                f"{INPUTS}/{table}",
+                Cell(cell.text, path, self.rel, cell.note or f"and {', '.join(more)}" * bool(more)),
+            )
+        for name in _mapping(self.raw, OPTIONS):
+            yield f"{OPTIONS}/{name}", at(OPTIONS, name)
+
+    def _of_csv(self, model: str, file: str) -> Iterator[tuple[str, Cell]]:
+        path = self.path.parent / file
+        try:
+            rows = coefficient_rows.read(path, self.rel).iter_rows()
+        except ChoicegraphError:
+            return
+        for name, index, value in rows:
+            cell = Cell(text_of(value), (name, index), f"{FOLDER}/{file}")
+            yield f"{COEFFICIENTS}/{model}/{_keyed(name, *([index] if index else []))}", cell
+
+
+def _as_text(key: Any) -> Any:
+    return key if isinstance(key, int) else str(key)
+
+
+def _mapping(raw: dict, key: str) -> dict:
+    return _mapping_of(raw.get(key))
+
+
+def _mapping_of(value: object) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def _path(part: str, model: str, name: str) -> tuple:
+    """Where a new cell of a row goes in a scenario's file."""
+    if part == CONSTANTS:
+        bare, key = _split(name)
+        return (CONSTANTS, bare) if key is None else (CONSTANTS, bare, key)
+    if part == COEFFICIENTS:
+        return (COEFFICIENTS, model, name)
+    return (SKIMS, TIMES, name) if part == SKIMS else (SKIMS,) if part == SKIM_FILES else (part, name)
+
+
+def _keyed(name: object, key: object = None) -> str:
+    return str(name) if key is None else f"{name}[{key}]"
+
+
+def _split(name: str) -> tuple[str, str | None]:
+    found = _KEYED.fullmatch(name)
+    return (found[1], found[2]) if found else (name, None)
+
+
+def _times_at(skims: object) -> tuple:
+    """Where `times:` of a scenario's skims: stands, or would."""
+    if not isinstance(skims, list):
+        return (SKIMS, TIMES)
+    return (SKIMS, next((i for i, x in enumerate(skims) if isinstance(x, dict) and TIMES in x), len(skims)), TIMES)
+
+
+def _without_times(skims: object) -> list:
+    """The stores that a scenario's skims: names."""
+    entries = skims if isinstance(skims, list) else [skims]
+    rest = [{k: v for k, v in x.items() if k != TIMES} if isinstance(x, dict) else x for x in entries]
+    return [x for x in rest if x]
+
+
+def _stores(skims: object) -> str:
+    return ", ".join(text_of(x) for x in _without_times(skims))
+
+
+def column_of(ws: "Workspace", name: str) -> Column:
+    """A scenario by its name, the project's own or that of a project it extends."""
+    path = extends.find(ws._loaded().decl.chain, f"{FOLDER}/{name}.yaml") if _NAME.fullmatch(name) else None
+    if path is None:
+        raise SpecError(f"the project has no {FOLDER}/{name}.yaml")
+    return Column(name, path, plain(read(path)))
+
+
+def _columns(ws: "Workspace") -> list[Column]:
+    return [column_of(ws, name) for name in scenarios.names(ws._loaded().decl.chain)]
+
+
+# ---------------------------------------------------------------------- what the project has
+class Project:
+    """What the project itself says of a row."""
+
+    def __init__(self, ws: "Workspace", loaded: "_Loaded") -> None:
+        self.ws, self.loaded, self.decl = ws, loaded, loaded.decl
+
+    @cached_property
+    def constants(self) -> dict[str, dict]:
+        """The rows of the Constants page, by the name of a row here."""
+        from .pages import page
+
+        return {row["name"]: row for group in page(self.ws, "constants")["groups"] for row in group["rows"]}
+
+    @cached_property
+    def tables(self) -> dict[str, dict]:
+        """A constant that is a table of numbers by code -> what its row says when all of them are meant."""
+        its: dict[str, list[float]] = {}
+        for name, value in self.decl.constants.values.items():
+            if isinstance(value, dict) and value and all(isinstance(v, (int, float)) for v in value.values()):
+                its[name] = list(value.values())
+        return {n: {"there": True, "base": _span(v), "unit": f"{len(v)} numbers"} for n, v in its.items()}
+
+    @cached_property
+    def models(self) -> dict[str, tuple[str, str]]:
+        """A model that coefficients: can name -> its package, and its step."""
+        out: dict[str, tuple[str, str]] = {}
+        for sid, (package, index) in self.loaded.ids.items():
+            step = self.loaded.declarations.packages[package].steps[index]
+            if any(s is step for s in self.loaded.declarations.packages[package].models):
+                out.setdefault(step.label, (package, sid))
+        return out
+
+    def numbers(self, model: str) -> list[coefficient_rows.Cell]:
+        """Every number of a model's coefficients, as the project has them."""
+        if model not in self.models:
+            return []
+        if model not in self._numbers:
+            try:
+                package = self.loaded.declarations.packages[self.models[model][0]]
+                self._numbers[model] = coefficient_rows.cells(package, model)
+            except ChoicegraphError:
+                self._numbers[model] = []
+        return self._numbers[model]
+
+    @cached_property
+    def _numbers(self) -> dict[str, list[coefficient_rows.Cell]]:
+        return {}
+
+    def row(self, row: str) -> dict:
+        """What the page shows of a row besides its cells: its words, its box and what the project has."""
+        part, model, name = parts_of(row)
+        out: dict = {"id": row, "part": part, "model": model, "name": name, "says": "", "base": "", "unit": ""}
+        out["path"] = _path(part, model, name)
+        out["control"] = {"kind": "text"} if part in (OPTIONS, SKIM_FILES) else {"kind": "number"}
+        out["there"] = True  # whether the project has it
+        out["not"] = {"study": study_cells.cannot(row)}  # why a kind of column has no cell here
+        if part == CONSTANTS:
+            found = self.constants.get(name)
+            out |= {"there": found is not None}
+            if found:
+                out |= {"base": found["text"], "says": found["note"] or found["about"] or ""}
+            elif name in self.tables:
+                out |= self.tables[name]
+                out["not"]["scenario"] = (
+                    "a scenario changes the numbers of a table one by one, each in a row of its own"
+                )
+        elif part == COEFFICIENTS:
+            its = self._fitting(model, name)
+            out |= {
+                "there": bool(its),
+                "base": _span([c.value for c in its]),
+                "step": self.models.get(model, ("", ""))[1],
+            }
+            if len(its) > 1:
+                out["unit"] = f"{len(its)} numbers"
+        elif part == SKIMS:
+            factor = self.decl.scaling.factors.get(name) if self.decl.scaling is not None else None
+            out |= {"base": text_of(1.0 if factor is None else factor), "unit": "times"}
+        elif part == SKIM_FILES:
+            out |= {"name": "the skim files", "base": _stores(self._raw_skims())}
+        elif part == INPUTS:
+            entry = self.decl.inputs.get(name)
+            out |= {"there": entry is not None, "base": (entry.file or "") if entry else ""}
+            out["control"] = {"kind": "file", "choices": self.files}
+        else:
+            out |= {"there": name in self.decl.options, "base": text_of(self.decl.options.get(name))}
+        return out
+
+    def _fitting(self, model: str, name: str) -> list[coefficient_rows.Cell]:
+        try:
+            return coefficient_rows.fitting(self.numbers(model), name, model, model)
+        except SpecError:
+            return []
+
+    def _raw_skims(self) -> object:
+        for layer in self.decl.chain:
+            path = layer.folder / "project.yaml"
+            if path.is_file() and (skims := held(plain(read(path))).get(SKIMS)) and _without_times(skims):
+                return skims
+        return None
+
+    @cached_property
+    def files(self) -> list[str]:
+        """The files that a table can be read from."""
+        from ..core.world.catalog import inputs_folder
+
+        folder = inputs_folder(self.ws.root, self.decl.options)
+        found = [p for p in folder.rglob("*") if p.suffix in (".csv", ".parquet")] if folder.is_dir() else []
+        return sorted(p.relative_to(folder).as_posix() for p in found)[:500]
+
+    @cached_property
+    def skims(self) -> list[str]:
+        """The skims of the project's stores, without their period; none while the stores are not made."""
+        from ..core.world.catalog import held_skims, store_folders
+
+        try:
+            return sorted(held_skims(store_folders(self.decl.skims, self.ws.root, self.decl.options)))
+        except (ChoicegraphError, OSError, ValueError, KeyError):
+            return []
+
+    def offers(self) -> dict:
+        """What a new row can be of. The coefficients of a model come when it is picked (`numbers`)."""
+        names = dict.fromkeys(
+            n for name in self.constants for n in (_split(name)[0], name)
+        )  # a table before its numbers
+        constants = [self.row(f"{CONSTANTS}/{n}") for n in names if n in self.constants or n in self.tables]
+        options = [self.row(f"{OPTIONS}/{n}") for n in self.decl.options if n not in _OF_THE_RUN]
+        return {
+            CONSTANTS: constants,
+            COEFFICIENTS: [{"model": m, "step": sid} for m, (_, sid) in self.models.items()],
+            SKIMS: self.skims,
+            "scales": bool(self.decl.skims),
+            INPUTS: [self.row(f"{INPUTS}/{t}") for t, d in self.decl.inputs.items() if d.file],
+            SKIM_FILES: [self.row(f"{SKIM_FILES}/skims")] if self.decl.skims else [],
+            OPTIONS: options,
+        }
+
+
+_OF_THE_RUN = (
+    "sample",
+    "inputs_dir",
+    "skims_dir",
+)  # options that are how the run is made, which a scenario can't change
+
+
+def _span(values: list[float]) -> str:
+    if not values:
+        return ""
+    low, high = min(values), max(values)
+    if low == high:
+        return text_of(low)
+    return f"{low:.4g} to {high:.4g}"
+
+
+def parts_of(row: str) -> tuple[str, str, str]:
+    """The part, the model and the name of a row's id."""
+    part, _, name = row.partition("/")
+    model = ""
+    if part == COEFFICIENTS:
+        model, _, name = name.partition("/")
+    if part not in PARTS or not name or part == COEFFICIENTS and not model:
+        raise EditError(f"no row {row!r}")
+    return part, model, name
+
+
+# ---------------------------------------------------------------------- the sheet
+def sheet(ws: "Workspace") -> dict:
+    """The sheet as the files are now."""
+    loaded = ws._loaded()
+    project = Project(ws, loaded)
+    columns = _columns(ws)
+    found = {f"scenario/{c.name}": {row: _said(x) for row, x in c.cells().items()} for c in columns}
+    varied = [study_cells.column(ws, name) for name in study_cells.names(ws)]
+    for study in varied:
+        found[study["id"]] = {
+            row: {**x, "file": study["file"], "path": list(study_cells.path_of(row))}
+            for row, x in study.pop("cells").items()
+        }
+    saved: dict[str, list[str]] = {}
+    for run in runs.list_runs(ws.root):
+        if run["meta"].get("scenario"):
+            saved.setdefault(Path(str(run["meta"]["scenario"])).stem, []).append(run["name"])
+    ids = dict.fromkeys(row for cells in found.values() for row in cells)
+    order = {part: k for k, part in enumerate(PARTS)}
+    place = {model: k for k, model in enumerate(project.models)}
+    rows = []
+    for row in sorted(ids, key=lambda r: (order[parts_of(r)[0]], place.get(parts_of(r)[1], len(place)))):
+        cells = {column: its[row] for column, its in found.items() if row in its}
+        rows.append({**project.row(row), "cells": cells})
+    return {
+        "columns": [*(_head(ws, loaded, c, columns, saved.get(c.name, [])) for c in columns), *varied],
+        "rows": rows,
+        "offers": project.offers(),
+    }
+
+
+def _said(cell: Cell) -> dict:
+    return {"text": cell.text, "note": cell.note, "file": cell.file, "path": list(cell.path)}
+
+
+def _head(ws: "Workspace", loaded: "_Loaded", column: Column, columns: list[Column], saved: list[str]) -> dict:
+    """A scenario over its column."""
+    said, made = column.raw.get("description"), _maker(column)
+    if made is not None and not (ws.root / runs.RUNS / str(made["run"])).is_dir():
+        made["run"] = None  # its report went with its run
+    return {
+        "id": f"scenario/{column.name}",
+        "kind": "scenario",
+        "name": column.name,
+        "file": column.rel,
+        "files": [column.rel, *(f"{FOLDER}/{f}" for f in _own_csvs(columns, column))],
+        "owned": (ws.root / column.rel).is_file(),
+        "says": said if isinstance(said, str) else "",
+        "from": made,
+        "runs": saved,
+    }
+
+
+def _maker(column: Column) -> dict | None:
+    """The calibration or the estimation that left the scenario: {kind, name, run}."""
+    from ..core.estimation import estimate
+    from ..core.settings import calibration
+    from ..core.settings.fitted import written_by
+
+    if written_by(column.path, calibration.MARK):
+        return {"kind": "calibration", "name": column.name, "run": calibration.run_of(column.path)}
+    if written_by(column.path, estimate.MARK):
+        return {"kind": "estimation", "name": column.name.removesuffix("_estimated"), "run": None}
+    return None
+
+
+def problems(ws: "Workspace") -> dict[str, str]:
+    """A column whose run would not start -> why."""
+    chain = ws._loaded().decl.chain
+    found = {f"scenario/{c.name}": settings._why_not(ws, settings.READERS["scenario"], c.path) for c in _columns(ws)}
+    for name in study_cells.names(ws):
+        path = extends.find(chain, f"studies/{name}.yaml")
+        found[f"study/{name}"] = settings._why_not(ws, settings.READERS["study"], path) if path else ""
+    return {column: why for column, why in found.items() if why}
+
+
+def numbers(ws: "Workspace", model: str) -> dict:
+    """The coefficients of a model that a row can be of: each name with all its numbers, and each number by itself."""
+    project = Project(ws, ws._loaded())
+    cells = project.numbers(model)
+    if not cells:
+        raise SpecError(f"no model {model!r} with coefficients")
+    by_name: dict[str, list[coefficient_rows.Cell]] = {}
+    for c in cells:
+        by_name.setdefault(c.name, []).append(c)
+    out = []
+    for name, its in by_name.items():
+        keys = [k for k in (*its[0].index.split("/"), its[0].alt) if k]
+        alike = len({c.value for c in its}) == 1
+        every = name if alike or not keys else f"{name}[{'/'.join('*' * len(keys))}]"  # a name alone is of one value
+        lengths = {len([k for k in (*c.index.split("/"), c.alt) if k]) for c in its}
+        whole = (
+            [{"name": every, "base": _span([c.value for c in its]), "n": len(its)}]
+            if alike or len(lengths) == 1
+            else []
+        )
+        each = [{"name": c.shown, "base": text_of(c.value), "n": 1} for c in its] if len(its) > 1 else []
+        out.append({"name": name, "rows": [*whole, *each]})
+    return {"model": model, "coefficients": out}
+
+
+# ---------------------------------------------------------------------- writing
+def set_cell(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
+    """What a scenario says of a row: {column, row, value, was}. "" takes it out, so that it is as the project has it.
+    was: what the page showed in the cell; the edit is refused when the file says something else by now."""
+    row, text = str(args.get("row") or ""), str(args.get("value") or "").strip()
+    with ws._at_once():
+        if study := _study(args.get("column")):
+            return _done(ws, _ranged(ws, study, row, text, args))
+        column = _column(ws, args.get("column"))
+        now = column.cells().get(row)
+        if "was" in args and (now.text if now else "") != str(args["was"] or ""):
+            from .edits import still_shown
+
+            still_shown(row.rpartition("/")[2], now.text if now else "", str(args["was"] or ""), text)
+        if not text and now is None:
+            return {"changes": ws.changes(), "sheet": sheet(ws)}
+        changes = _copied(ws, column)
+        name = now.file if now is not None else column.rel
+        path = ws.root / name
+        base = _text_there(changes, path)
+        if now is not None and name != column.rel:
+            after: str | None = _csv_with(base, now, text)
+            if after is None:  # with its last row the CSV goes, and the scenario names it no more
+                model = parts_of(row)[1]
+                changes = _put(ws, changes, column.rel, lambda t: _without_csv(t, model))
+        else:
+            after = _with_cell(base, Project(ws, ws._loaded()), row, now, text)
+        changes = _put(ws, changes, name, lambda _: after)
+        return _done(ws, changes)
+
+
+def _ranged(ws: "Workspace", study: str, row: str, text: str, args: dict) -> list[Change]:
+    """What gives a study a range. {new: true}: the study begins with it."""
+    file = f"studies/{study}.yaml"
+    if args.get("new"):
+        study = _free_study(ws, study)
+    now = {} if args.get("new") else study_cells.cells(ws, file)
+    has = now[row]["text"] if row in now else ""
+    if "was" in args and has != str(args["was"] or ""):
+        from .edits import still_shown
+
+        still_shown(row.rpartition("/")[2], has, str(args["was"] or ""), text)
+    return study_cells.set_cell(ws, file, row, text) if text or has else []
+
+
+def _study(given: object) -> str:
+    """The name of the study whose column this is; "" for another column."""
+    kind, _, name = str(given or "").partition("/")
+    if kind != "study":
+        return ""
+    if not _NAME.fullmatch(name):
+        raise EditError(f"no column {given!r}")
+    return name
+
+
+def set_study(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
+    """What a study says besides its ranges: {column, path, value, was}. path: runs, scenarios, keep, or vary.estimations."""
+    with ws._at_once():
+        name = _study(args.get("column"))
+        return _done(ws, study_cells.set_head(ws, f"studies/{name}.yaml", args))
+
+
+def _column(ws: "Workspace", given: object) -> Column:
+    kind, _, name = str(given or "").partition("/")
+    if kind != "scenario":
+        raise EditError(f"no column {given!r}")
+    return column_of(ws, name)
+
+
+def _done(ws: "Workspace", changes: list[Change], **more: object) -> dict:
+    return {**settings.write(ws, changes), "sheet": sheet(ws), **more}
+
+
+def _copied(ws: "Workspace", column: Column) -> list[Change]:
+    """What copies a scenario of a project that this one extends into this project, with its CSVs."""
+    if (ws.root / column.rel).exists():
+        return []
+    files = [column.path, *(column.path.parent / f for f in dict.fromkeys(column.csvs().values()))]
+    return [
+        Change(ws.root / FOLDER / f.name, None, read(f))
+        for f in files
+        if f.is_file() and not (ws.root / FOLDER / f.name).exists()
+    ]
+
+
+def _text_there(changes: list[Change], path: Path) -> str:
+    """The plain text that a file has once these changes are written."""
+    new = next((c for c in changes if c.path == path), None)
+    text = new.after if new is not None else read(path) if path.is_file() else ""
+    return plain(text or "")
+
+
+def _put(ws: "Workspace", changes: list[Change], rel: str, edit: Callable[[str], str | None]) -> list[Change]:
+    """The changes, with one more edit of a file's plain text; None takes the file away."""
+    path = settings.file_in(ws, rel)
+    mine = next((c for c in changes if c.path == path), None)
+    after = edit(_text_there(changes, path))
+    before = mine.before if mine is not None else read(path) if path.is_file() else None
+    end = None if after is None else as_was(before or (mine.after if mine and mine.after else ""), after)
+    return [*(c for c in changes if c.path != path), Change(path, before, end)]
+
+
+def _csv_with(text: str, cell: Cell, value: str) -> str | None:
+    """The CSV with another number in a row, or without the row; None when no row is left."""
+    name, index = cell.path
+    at = coefficient_rows.row(name, index)
+    if value:
+        number = typed(value, {"type": "number"})
+        if isinstance(number, bool) or not isinstance(number, (int, float)):
+            raise EditError(f"{_keyed(name, index or None)} is a number, not {value!r}")
+        return coefficient_rows.edited(text, {(at, "value"): float(number)}, [])
+    lines = coefficient_rows.csv_lines(text)
+    body = [i for i, x in enumerate(lines) if x.strip() and not x.lstrip().startswith("#")]
+    columns = [c.strip() for c in _cells_of(lines[body[0]])]
+    left = []
+    for i in body[1:]:
+        have = dict(zip(columns, _cells_of(lines[i])))
+        if coefficient_rows.row(have.get("name", "").strip(), have.get("index", "").strip()) != at:
+            left.append(i)
+    if not left:
+        return None
+    return "".join(x for i, x in enumerate(lines) if i not in body[1:] or i in left)
+
+
+def _cells_of(line: str) -> list[str]:
+    import csv
+
+    return next(csv.reader([line]))
+
+
+def _without_csv(text: str, model: str) -> str:
+    given = value_at(held(text), (COEFFICIENTS, model))
+    path = (COEFFICIENTS, model, FILE) if isinstance(given, dict) else (COEFFICIENTS, model)
+    return _something(without_key(text, path))
+
+
+def _something(text: str) -> str:
+    """A scenario's text that says something: an empty file is no scenario, so one that changes nothing has an empty
+    `constants:`, which goes once it changes something else."""
+    raw = held(text)
+    if not raw:
+        return with_key(text, (CONSTANTS,), {})
+    others = set(raw) - {CONSTANTS, "description"}
+    return without_key(text, (CONSTANTS,)) if raw.get(CONSTANTS) == {} and others else text
+
+
+def _with_cell(text: str, project: Project, row: str, now: Cell | None, value: str) -> str:
+    """A scenario's text with what was typed for a row."""
+    part, model, name = parts_of(row)
+    raw = held(text)
+    if part == SKIM_FILES:
+        return _with_stores(text, value)
+    if not value:
+        assert now is not None
+        entry = value_at(raw, now.path[:-1])
+        if part == INPUTS and now.path[-1] == FILE and isinstance(entry, dict) and len(entry) > 1:
+            return without_key(text, now.path)  # its rename: and links: stay
+        left = without_key(text, now.path)
+        if part == SKIMS and value_at(held(left), (SKIMS,)) == []:
+            left = without_key(left, (SKIMS,))
+        return _something(left)
+    path = now.path if now is not None else _path(part, model, name)
+    if now is None and part == SKIMS:
+        text, path = _with_times(text, project, name)
+    elif part == COEFFICIENTS and isinstance(file := value_at(raw, path[:2]), str):  # beside the CSV that it names
+        text = with_key(text, path[:2], {FILE: file}, block=False)
+    return _something(with_key(text, path, _value(part, name, value)))
+
+
+def _value(part: str, name: str, text: str) -> object:
+    if part == INPUTS:
+        return text
+    if part == OPTIONS or part == CONSTANTS and text.startswith("{"):  # a whole table of numbers by code
+        return typed(text, {})
+    number = typed(text, {"type": "number"})
+    if isinstance(number, bool) or not isinstance(number, (int, float)):
+        raise EditError(f"{name} is a number, not {text!r}")
+    return number
+
+
+def _with_times(text: str, project: Project, pattern: str) -> tuple[str, tuple]:
+    """The text with a place for a skim that is read times a number, and that place. times: of a scenario stands in place
+    of the project's, so what the project scales goes along."""
+    skims = value_at(held(text), (SKIMS,))
+    if isinstance(skims, (str, dict)) and _without_times(skims) and TIMES not in skims:
+        text = with_key(text, (SKIMS,), [skims, {TIMES: {pattern: 1}}])  # laid over the store
+        skims = value_at(held(text), (SKIMS,))
+    elif isinstance(skims, list) and _times_at(skims)[1] == len(skims):
+        text = with_key(text, (SKIMS,), [*skims, {TIMES: {pattern: 1}}])
+        skims = value_at(held(text), (SKIMS,))
+    at = _times_at(skims)
+    if value_at(held(text), at) is GONE and project.decl.scaling is not None:
+        for own, factor in project.decl.scaling.factors.items():
+            text = with_key(text, (*at, own), int(factor) if float(factor).is_integer() else factor)
+    return text, (*at, pattern)
+
+
+def _with_stores(text: str, value: str) -> str:
+    """The text with other skim files, the numbers that skims are read times as they are."""
+    skims = value_at(held(text), (SKIMS,))
+    times = value_at(held(text), _times_at(skims))
+    names: list = [typed(x.strip(), {"type": "string"}) for x in value.split(",") if x.strip()]
+    if not names:
+        return _something(
+            with_key(text, (SKIMS,), {TIMES: times}) if isinstance(times, dict) else without_key(text, (SKIMS,))
+        )
+    whole = [*names, *([{TIMES: times}] if isinstance(times, dict) else [])]
+    return with_key(text, (SKIMS,), whole[0] if len(whole) == 1 else whole)
+
+
+# ---------------------------------------------------------------------- whole scenarios
+def new_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
+    """A new scenario {name}, which changes nothing yet, or as another one is: {name, like}. As a study is: a study."""
+    if like := _study(args.get("like")):
+        with ws._at_once():
+            name = _free_study(ws, args.get("name"))
+            return _done(ws, [_study_as(ws, like, name)], name=name)
+    name = _free(ws, args.get("name"))
+    with ws._at_once():
+        if not args.get("like"):
+            text = "constants: {}\n"
+            return _done(ws, [change_of(ws, f"{FOLDER}/{name}.yaml", lambda _: text)], name=name)
+        return _done(ws, _as(ws, _column(ws, args["like"]), name), name=name)
+
+
+def _as(ws: "Workspace", column: Column, name: str) -> list[Change]:
+    """A scenario's files under another name: the CSVs that are called as it is, called as the new one."""
+    text = column.text
+    out: list[Change] = []
+    for model, file in column.csvs().items():
+        its = column.path.parent / file
+        stem = its.name.removeprefix(column.name) if its.name.startswith(column.name) else f"_{its.name}"
+        called = f"{name}{stem}"
+        given = value_at(held(text), (COEFFICIENTS, model))
+        text = with_key(text, (COEFFICIENTS, model, FILE) if isinstance(given, dict) else (COEFFICIENTS, model), called)
+        if its.is_file() and all(c.path.name != called for c in out):
+            out.append(Change(settings.file_in(ws, f"{FOLDER}/{called}"), None, read(its)))
+    return [Change(settings.file_in(ws, f"{FOLDER}/{name}.yaml"), None, "".join(_without_mark(text))), *out]
+
+
+def _study_as(ws: "Workspace", study: str, name: str) -> Change:
+    """A study's file under another name."""
+    text = read(study_cells.found_in(ws, f"studies/{study}.yaml"))
+    return Change(settings.file_in(ws, f"studies/{name}.yaml"), None, text)
+
+
+def _own_study(ws: "Workspace", name: str, what: str) -> Path:
+    path = ws.root / "studies" / f"{name}.yaml"
+    if not path.is_file():
+        study_cells.found_in(ws, f"studies/{name}.yaml")
+        raise EditError(f"{name} is of a project that this one extends: it can't be {what} here")
+    return path
+
+
+def _without_mark(text: str) -> list[str]:
+    """The lines without the comment on top that says which calibration or estimation keeps the scenario: a copy is the
+    person's own."""
+    from ..core.estimation import estimate
+    from ..core.settings import calibration
+
+    lines = text.splitlines(keepends=True)
+    if text.startswith((calibration.MARK, estimate.MARK)):
+        while lines and lines[0].startswith("#"):
+            del lines[0]
+    return lines
+
+
+def describe_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
+    """What a scenario is, in a line: {column, value}."""
+    words = " ".join(str(args.get("value") or "").split())
+    with ws._at_once():
+        if study := _study(args.get("column")):
+            what = (lambda t: _described(t, words)) if words else (lambda t: without_key(t, ("description",)))
+            return _done(ws, [study_cells.change_in(ws, f"studies/{study}.yaml", what)])
+        column = _column(ws, args.get("column"))
+
+        def edit(text: str) -> str:
+            if words:
+                return _described(text, words)
+            return _something(without_key(text, ("description",)))
+
+        return _done(ws, _put(ws, _copied(ws, column), column.rel, edit))
+
+
+def _described(text: str, words: str) -> str:
+    """The description goes on top, where people look for it."""
+    if "description" in held(text):
+        return with_key(text, ("description",), words)
+    lines = text.splitlines(keepends=True)
+    first = next((i for i, x in enumerate(lines) if x.strip() and not x.startswith("#")), len(lines))
+    said = with_key("", ("description",), words)
+    return "".join([*lines[:first], said, *lines[first:]])
+
+
+def rename_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
+    """Another name for a scenario of the project's own: {column, name}. The studies that run it name it so too. Runs that
+    are saved keep the name they have. A study's column: another name for the study."""
+    if study := _study(args.get("column")):
+        with ws._at_once():
+            path, name = _own_study(ws, study, "renamed"), _free_study(ws, args.get("name"))
+            return _done(ws, [_study_as(ws, study, name), Change(path, read(path), None)], name=name)
+    name = _free(ws, args.get("name"))
+    with ws._at_once():
+        column = _column(ws, args.get("column"))
+        _mine(ws, column, "renamed")
+        studies = [
+            change_of(ws, rel, lambda text: _names_it(text, column.name, name))
+            for rel in (f"studies/{p.name}" for p in sorted((ws.root / "studies").glob("*.yaml")))
+        ]
+        gone = [Change(p, read(p), None) for p in _files(ws, column)]
+        return _done(ws, [*_as(ws, column, name), *gone, *(c for c in studies if c.before != c.after)], name=name)
+
+
+def _names_it(text: str, old: str, new: str) -> str:
+    try:
+        names = value_at(held(text), ("scenarios",))
+    except EditError:
+        return text
+    if not isinstance(names, list) or old not in names:
+        return text
+    return with_key(text, ("scenarios",), [new if n == old else n for n in names])
+
+
+def delete_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
+    """Take a scenario of the project's own away, with the CSVs that no other one names, or a study: {column}."""
+    with ws._at_once():
+        if study := _study(args.get("column")):
+            path = _own_study(ws, study, "deleted")
+            return _done(ws, [Change(path, read(path), None)])
+        column = _column(ws, args.get("column"))
+        if not (ws.root / column.rel).is_file():
+            raise EditError(f"{column.name} is of a project that this one extends: it can't be deleted here")
+        used = [
+            p.stem
+            for p in sorted((ws.root / "studies").glob("*.yaml"))
+            if _names_it(t := plain(read(p)), column.name, "") != t
+        ]
+        if used:
+            raise EditError(f"the study {used[0]} runs {column.name}; take it out there first")
+        return _done(ws, [Change(p, read(p), None) for p in _files(ws, column)])
+
+
+def _files(ws: "Workspace", column: Column) -> list[Path]:
+    """A scenario's file, and the CSVs that it alone names."""
+    csvs = [ws.root / FOLDER / f for f in _own_csvs(_columns(ws), column)]
+    return [ws.root / column.rel, *(p for p in csvs if p.is_file())]
+
+
+def _own_csvs(columns: list[Column], column: Column) -> list[str]:
+    """The CSVs that this scenario names and no other one."""
+    others = {f for c in columns if c.name != column.name for f in c.csvs().values()}
+    return [f for f in dict.fromkeys(column.csvs().values()) if f not in others]
+
+
+def _mine(ws: "Workspace", column: Column, what: str) -> None:
+    made = _maker(column)
+    if made is not None:
+        raise EditError(
+            f"{column.name} holds what the {made['kind']} {made['name']} found, so it can't be {what}; copy it"
+        )
+    if not (ws.root / column.rel).is_file():
+        raise EditError(f"{column.name} is of a project that this one extends: it can't be {what} here; copy it")
+
+
+def _free(ws: "Workspace", given: object) -> str:
+    name = str(given or "").strip()
+    if not _NAME.fullmatch(name) or name.endswith((".yaml", ".yml")):
+        raise EditError("a scenario's name is made of letters, digits, '-', '_' and '.'")
+    if name in scenarios.names(ws._loaded().decl.chain):
+        raise EditError(f"the project has a scenario {name} already")
+    return name
+
+
+def _free_study(ws: "Workspace", given: object) -> str:
+    """A name for a new study. Its runs go to runs/NAME, so a scenario of the same name would share the folder."""
+    from ..core.saved import study_runs
+
+    name = str(given or "").strip()
+    if not _NAME.fullmatch(name) or name.endswith((".yaml", ".yml")):
+        raise EditError("a study's name is made of letters, digits, '-', '_' and '.'")
+    if name in study_cells.names(ws):
+        raise EditError(f"the project has a study {name} already")
+    folder = runs.run_folder(ws.root, name)
+    if name in scenarios.names(ws._loaded().decl.chain) or folder.exists() and not study_runs.is_study(folder):
+        raise EditError(f"the study would keep its runs in runs/{name}, which is a scenario's or a run's: another name")
+    return name

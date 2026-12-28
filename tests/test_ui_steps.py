@@ -148,8 +148,8 @@ def test_in_a_project_that_extends_a_setting_goes_to_project_yaml(child):
 
     out = ws.edit("travel.accessibility", None, "set_setting", {"key": "purposes", "value": "[work]"})
     assert project.read_text().endswith("steps:\n  accessibility:\n    with: {purposes: [work]}\n")
-    (row,) = rows(out["step"]).values()
-    assert row["value"] == "[work]" and row["was"] == ""
+    row = rows(out["step"])["purposes"]
+    assert row["value"] == ["work"] and row["written"] and row["below"] in (None, [])
     ws.edit("travel.accessibility", None, "restore_setting", {"key": "purposes"})
     assert project.read_text() == "name: child\nextends: ../city\n"
 
@@ -424,10 +424,8 @@ def test_a_step_taken_out_of_a_list_goes_back_where_it_stood():
 
 
 def rows(step) -> dict[str, dict]:
-    """The settings on the page, by name (one entry of a mapping as shadow_pricing.max_iterations): what the box holds
-    and what it was before the project changed it."""
-    cells = [c for g in step["settings"]["groups"] for r in g["rows"] for c in r["cells"] if "key" in c]
-    return {".".join([c["key"], *c["path"]]): c for c in cells}
+    """The settings on the page, by name (one entry of a mapping as shadow_pricing.max_iterations)."""
+    return {r["key"].removeprefix("with."): r for g in step["settings"]["groups"] for r in g["rows"]}
 
 
 @pytest.mark.slow
@@ -437,8 +435,11 @@ def test_in_a_project_that_extends_mtc_shadow_prices_and_settings_go_to_project_
     project.write_text(start)
     ws = Workspace(tmp_path)
     school = "activitysim.school_location"
-    said = {k.rpartition(".")[2]: c["value"] for k, c in rows(ws.step(school)).items()}
-    assert said == {"method": "simulation", "max_iterations": "10", "fail_threshold": "1"}
+    said = {k: r["text"] for k, r in rows(ws.step(school)).items() if r["file"] == "project.yaml" and "shadow" in k}
+    assert {k.rpartition(".")[2]: v for k, v in said.items()} == {
+        "method": "simulation", "max_iterations": "10", "percent_tolerance": "5", "fail_threshold": "1",
+        "target_threshold": "20",
+    }  # fmt: skip
     ws.edit(school, None, "set_setting", {"key": "shadow_pricing", "path": ["max_iterations"], "value": "4"})
     assert project.read_text() == start + "steps:\n  school_location:\n    shadow_pricing: {max_iterations: 4}\n"
     (change,) = ws.changes()["groups"][0]["items"]
@@ -449,12 +450,12 @@ def test_in_a_project_that_extends_mtc_shadow_prices_and_settings_go_to_project_
         "steps:\n  school_location:\n    shadow_pricing: {fail_threshold: null, max_iterations: 4}\n"
     )
     out = ws.edit(school, None, "unset_setting", {"key": "shadow_pricing"})
-    assert rows(out["step"])["shadow_pricing"]["value"] == "" and "shadow_pricing: null" in project.read_text()
+    assert "shadow_pricing.method" not in rows(out["step"]) and "shadow_pricing: null" in project.read_text()
     ws.edit(school, None, "restore_setting", {"key": "shadow_pricing"})
     assert project.read_text() == start
 
     out = ws.edit("activitysim.trip_scheduling", None, "set_setting", {"key": "max_iterations", "value": "50"})
-    assert rows(out["step"])["max_iterations"]["was"] == "100"
+    assert rows(out["step"])["max_iterations"]["below"] == 100
     ws.edit("activitysim.cdap", None, "move_step", {"index": 8, "to": 9})
     ws.edit("activitysim.renumber_tours", None, "take_out_step", {})
     assert project.read_text() == start + (
@@ -462,7 +463,7 @@ def test_in_a_project_that_extends_mtc_shadow_prices_and_settings_go_to_project_
         "  cdap: {after: mandatory_tour_frequency}\n  renumber_tours: null\n"
     )
     tables = ws.step("activitysim.write_tables")["settings"]
-    assert tables["groups"][1]["file"].endswith("models/write_tables.yaml")  # its tables are in its own file
+    assert tables["tables"][0]["file"].endswith("models/write_tables.yaml")  # its tables are in its own file
 
 
 @pytest.mark.slow

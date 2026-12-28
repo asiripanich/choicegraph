@@ -162,14 +162,15 @@ choicegraph/extensions/activitysim/                  # the activitysim extension
 choicegraph/extensions/activitysim/compare/          # `choicegraph compare activitysim`: a project's steps held against an ActivitySim run; check.py is what is special about each step, known.py ActivitySim's own faults
 choicegraph/extensions/activitysim/importer/         # `choicegraph import activitysim`: spec.py converts one spec, model.py one model, project.py a whole configs folder, wiring.yaml
 choicegraph/extensions/activitysim/projects/mtc/     # starter project on prototype_mtc data: a demo and parity check
-choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small sample: two zone systems, external travel (being ported)
+choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small sample: two zone systems, external travel
 choicegraph/extensions/aequilibrae/                  # road assignment with AequilibraE, inside a demand and supply loop
 choicegraph/kernels/                                 # Compiled kernels: the plan of a spec, the Numba source written from it, and the cache folder of what was compiled.
 choicegraph/machine/                                 # The machine a run is on: its cores, memory and open files, new processes, locks on files and Ctrl-C.
 choicegraph/skills/                                  # agent skills that ship in the package (SKILL.md by hand, reference/ by scripts/update_skills.py)
-choicegraph/ui/                                      # `choicegraph ui`: a local browser app over a project's files (stdlib server, workspace, each model as one table with plain names, line edits, the list of changes with undo and revert, step settings and moves, a loop's limits, setting a calibration up and accepting it, run start/watch/stop, results and compare, static/ page with vendored Preact + htm)
+choicegraph/ui/                                      # `choicegraph ui`: a local browser app over a project's files (stdlib server, workspace, each model as one table with plain names, line edits, the list of changes with undo and revert, step settings and moves, a loop's limits, every scenario side by side in one sheet with the studies as columns of ranges, a study run and followed, setting a calibration or an estimation up and accepting it, making a summary, run start/watch/stop, results and compare, static/ page with vendored Preact + htm)
 docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/
 examples/                                            # the example projects: mtc_region (the whole Bay Area, 50,000 households) is the one the docs' loop walkthrough runs; mtc_small is its 25-zone base, which it extends
+examples/activitysim/                                # ActivitySim's models of six regions: build.py NAME WORK downloads one with its data, imports it (sandag: copies the starter) and lays NAME/ over it; docs/activitysim-models.md shows them, from what docs/capture_activitysim_model.py keeps
 examples/brisbane/                                   # a new city from open data (South East Queensland), explained in docs/brisbane*.md: build.py downloads the files of sources.csv (and warns when one is newer than its checksum), makes zones, network, skims, synthetic people, jobs, the roads that a run loads (loads.py), other traffic (traffic.py) and survey tables, with --estimate fits every model again and with --calibrate moves the constants again; check.py compares a run with the survey households, tickets and census that nothing was calibrated to; docs/capture_brisbane.py draws its charts
 examples/brisbane/calibrated/                        # the same models with constants moved to the survey of 2025-26: five calibrations whose targets targets.py counts, in the order of build.py's STAGES. Its run is a loop with the roads; the calibrations take the flow `models`, without it
 examples/brisbane/project/                           # the city's models, its eight estimations and the fitted coefficients (build.py makes inputs/; its people are synthetic)
@@ -360,7 +361,7 @@ work. What the phases already over leave to the next is `Carried` (`core/steps/t
 
 Every process adds its steps to `run.log` (`core/reporting/runlog.py`) and sends the hub its error marked with the step and the line
 (`core/reporting/failure.py`). `Board` knows how far the run is, and says it in lines or, on a terminal, as the screen of
-`core/reporting/screen.py`, the only module that imports Rich. `machine/interrupt.py` keeps Ctrl-C, as Polars can lose it.
+`core/reporting/screen.py`, the only module that draws with Rich. `machine/interrupt.py` keeps Ctrl-C, as Polars can lose it.
 
 `make_plan` works from the declarations and refuses, before anything runs, what a block cannot do (a step that reads the matrices the combine phase
 adds up, a step that writes skims, a block step after a once-a-pass step in a loop, two loops after the shared

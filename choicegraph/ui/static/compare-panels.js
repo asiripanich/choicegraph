@@ -20,7 +20,7 @@ const inRow = (n, most) => n <= most ? n : Math.min(most, Math.ceil(n / 2));
 
 const few = (faded) => `Fewer than 500 rows${faded ? ", so the changes are faded" : ""}: a few of them can make a change.`;
 
-export function Heads({ heads, columns, base, levels }) {
+export function Heads({ heads, columns, base, levels, summary }) {
   if (!heads.length) return null;
   const still = (h) => columns.length > 0 && columns.every((c) => { const d = delta(h, h.alternatives[0], c.name); return d && d.x === 0 && (!d.ranged || d.still); });
   const same = heads.filter(still);
@@ -28,7 +28,7 @@ export function Heads({ heads, columns, base, levels }) {
   const value = (h) => shown(h.alternatives[0].values[""], h);
   return html`<section aria-label="Headline figures">
     ${rest.length ? html`<div class="cheads" style=${{ "--wide": inRow(rest.length, 6), "--narrow": inRow(rest.length, 4) }}>${rest.map((h) => html`<div class=${`ccard chead${h.few ? " few" : ""}`} key=${h.name}>
-      <h2 class="mut sm" title=${h.name}>${h.said}</h2>
+      <h2 class="mut sm" title=${h.says ? `${h.name}: ${h.says}` : h.name}><button class="chead-of" aria-label=${`Change ${h.name}`} onClick=${() => summary(h.name)}>${h.said}</button></h2>
       <p class="cbig"><strong>${value(h)}</strong> <span class="mono mut">${base}</span></p>
       ${columns.map((c) => {
         const d = delta(h, h.alternatives[0], c.name);
@@ -124,7 +124,7 @@ function useRows(panel, open) {
 
 // row, onRow: the row that shows every run behind it, by its name in the address, and what opens another; ask: the question that
 // the panel is an answer to
-export function Panel({ panel, columns: all, base, view, open, onOpen, ask, row, onRow }) {
+export function Panel({ panel, columns: all, base, view, open, onOpen, ask, row, onRow, summary }) {
   const { rows, gone, more } = useRows(panel, open);
   const columns = all.filter((c) => [...panel.alternatives, ...panel.groups].some((r) => c.name in r.changes || c.name in r.values));
   const without = [...new Set(all.filter((c) => !columns.includes(c)).map((c) => c.run))];
@@ -139,6 +139,7 @@ export function Panel({ panel, columns: all, base, view, open, onOpen, ask, row,
     <div class="cpanel-head"><div>
       <h2 class="mono">${soft(panel.name)}</h2>
       <p class="mut sm">${says}</p></div>
+      ${step ? null : html`<button class="link sm" onClick=${() => summary(panel.name)} aria-label=${`Change ${panel.name}`}>Change</button>`}
       ${open ? null : html`<button class="btn" onClick=${onOpen} aria-label=${`Open ${panel.name}`}>Open</button>`}</div>
     ${panel.few && !none ? html`<p class="sm cwarn">${few(view === "change" && columns.length)}</p>` : null}
     ${panel.not_narrowed_by.length ? html`<p class="sm mut">${notNarrowed(panel)}</p>` : null}
@@ -292,7 +293,7 @@ export function Legend({ columns, base, view, open, own }) {
       ${runs.length ? html`<span class="mut">${DOT}${both ? "runs: " : ""}a clear change, with its range of chance</span>` : null}
       ${studies.length ? html`<span class="mut">${DOT}${both ? "a study: " : ""}${drawnWords(studies[0]).same}</span><span class="mut">${RING}${drawnWords(studies[0]).both}</span>` : null}
       ${runs.length || alone ? html`<span class="mut">${RING}${both ? "runs: " : ""}${alone && !runs.length ? "a change without a range, which could be chance" : "could be chance"}</span>` : null}
-      <span class="mut cnote">${runs.length ? html`The line of a run is chance alone: ${chance}. About 1 change in 20 looks clear all the same. How sure the coefficients and the inputs are is not in it: <span class="mono">choicegraph study</span> makes that range. ` : null}
+      <span class="mut cnote">${runs.length ? html`The line of a run is chance alone: ${chance}. About 1 change in 20 looks clear all the same. How sure the coefficients and the inputs are is not in it: <a href="#scenarios">a study</a> makes that range. ` : null}
         ${studies.length ? html`The line ${both ? "of a study " : ""}holds ${held.join(", and ")}. They all have the same households and the same random draws, so it shows how far the inputs move a number, and nothing of chance.${open ? " Under its numbers stands the input that moves a row most." : ""} ` : null}
         ${runs.length || studies.length ? "" : html`Run the base and the others with <span class="mono">--seeds 4</span> to see which changes are clear.`}</span>` : null}
     ${view === "values" && (runs.length || studies.length || own) ? html`<span class="mut cnote">The dark line at the end of a bar ${studies.length ? `holds ${held.join(", and ")}` : ""}${both ? "; of a run it " : ""}${runs.length || own && !studies.length ? `is chance alone: ${chance}` : ""}.</span>` : null}

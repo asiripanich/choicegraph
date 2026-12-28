@@ -515,25 +515,7 @@ class Declarations:
                             f"{at()}{e.name}.{d}: reads c.{name}, which constants.yaml does not have{constants.near(name)}"
                         )
                 problems += [f"{at()}{e.name}.{d}: {p}" for p in self.unknown_codes(e.name, tree)]
-                for agg in cexpr.aggregates(tree):
-                    rows = agg.args[0]
-                    assert isinstance(rows, ast.Name)
-                    try:
-                        _, related = self.rows_of(e.name, rows.id)
-                    except SpecError as exc:
-                        problems.append(f"{at()}{e.name}.{d}: {exc}")
-                        continue
-                    r = self.entities.get(related)
-                    if r is None:
-                        continue
-                    r_known = set(r.columns) | set(r.derived) | {link.name for link in self.one_links(related)}
-                    for arg in agg.args[1:]:
-                        for n in sorted(cexpr.names(arg)):
-                            if n not in r_known:
-                                problems.append(
-                                    f"{at()}{e.name}.{d}: {rows.id} rows read {n!r}, which {related} does not declare"
-                                    + near(n, r_known)
-                                )
+                problems += [f"{at()}{e.name}.{d}: {p}" for p in self.count_problems(e.name, tree)]
                 for n in sorted(cexpr.names(tree)):
                     if n not in known:
                         problems.append(
@@ -599,6 +581,33 @@ class Declarations:
                 continue
             for arg in agg.args[1:]:
                 out += self.unknown_codes(related, arg)
+        return out
+
+    def count_problems(self, entity: str, tree: ast.AST, made: dict[str, set[str]] | None = None) -> list[str]:
+        """What is wrong with the counts and sums of other rows in a formula on `entity`: rows that no link leads to, and
+        columns those rows do not have. made: columns that steps make, by table."""
+        out = []
+        for agg in cexpr.aggregates(tree):
+            rows = agg.args[0]
+            assert isinstance(rows, ast.Name)
+            try:
+                _, related = self.rows_of(entity, rows.id)
+            except SpecError as exc:
+                out.append(str(exc))
+                continue
+            r = self.entities.get(related)
+            if r is None:
+                continue
+            known = set(r.columns) | set(r.derived) | {link.name for link in self.one_links(related)}
+            known |= (made or {}).get(related, set())
+            for arg in agg.args[1:]:
+                for n in sorted(cexpr.names(arg) - known):
+                    out.append(f"{rows.id} rows read {n!r}, which {related} does not declare{near(n, known)}")
+                for p in sorted(cexpr.paths(arg)):
+                    if self.resolve_path(related, p, made) is None:
+                        out.append(
+                            f"{rows.id} rows read {p!r}: link path does not resolve{self._broken_at(related, p)}"
+                        )
         return out
 
     def codes_of(self, entity: str, column: str) -> list:

@@ -1,6 +1,6 @@
-# Results and households
+# Results and Explain
 
-**The Results tab shows what a saved run gave, and puts several runs beside each other. The Households tab shows why its people chose what they did.**
+**The Results tab shows what a saved run gave, and puts several runs beside each other. The Explain tab shows why its people chose what they did.**
 This page shows how to read these two tabs of [the browser app](ui.md).
 
 | You want to know | Go to |
@@ -12,7 +12,7 @@ This page shows how to read these two tabs of [the browser app](ui.md).
 | why few people take the bus | [What people could choose](#what-people-could-choose) |
 | how long each step took, and what an edit makes out of date | [How it ran](#how-it-ran) |
 | whether a calibration met its targets | [The report of a calibration](#the-report-of-a-calibration) |
-| why one person chose this | [Households](#households) |
+| why one person chose this | [Explain](#explain) |
 
 ## Results
 
@@ -59,8 +59,8 @@ uses its own.
 
 A filter keeps the rows on its own level and what belongs to them on the levels after it. A filter on trips leaves the households whole.
 
-**Save as segment** gives the filters a [name](segments.md), which also works on the command line. It shows the lines that it adds to `segments.yaml`, and
-**Save segment** writes them. A study can show everyone, and the segments that were saved before its runs.
+**Save as segment** gives the filters a [name](segments.md) for the command line too, and [**Change**](ui-summaries.md#save-a-group) renames or deletes it.
+A study can show everyone, and the segments saved before its runs.
 
 ### The panels
 
@@ -73,6 +73,7 @@ A filter keeps the rows on its own level and what belongs to them on the levels 
 - **Faded** changes are of fewer than 500 rows.
 - **Values** draws the base and each run as bars, and **Table** gives the numbers.
 - **Open** shows one decision with all its options.
+- **+ New summary** at the left [adds a table of your own](ui-summaries.md).
 
 At the foot are the roads, transit and the matrices, and the summary tables with every column. They are for
 everyone: no filter reaches them. Only [several seeds](how-sure.md#when-to-run-several-seeds) give the first three a range. A run of other households or another seed than the
@@ -129,7 +130,7 @@ The app works the options out again from the run's tables, skims and coefficient
 
 - Of more than 100,000 households it reads 100,000, evenly picked, and says so.
 - When a later step changed what a choice had read, a line counts the choices that do not fit any more.
-- Two kinds of decision are grey in the list: a choice of a zone, as every zone has its own answer (follow it on [Households](#households)), and one with
+- Two kinds of decision are grey in the list: a choice of a zone, as every zone has its own answer (follow it on [Explain](#explain)), and one with
   more than 64 options.
 - A fractional run, and one saved without its tables, cannot be shown.
 
@@ -192,12 +193,12 @@ and you can still change it there like any other number:
 
 When a number is no longer what the calibration started from, the page says which, and writes nothing.
 
-## Households
+## Explain
 
 ![The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely](ui-household.png)
 
-The **Households** tab follows one simulated household through its day. Look at a few before you trust a run, to find a fault in
-a model, or to explain a result.
+<span id="households"></span>The **Explain** tab follows one simulated household through its day. Look at a few before you trust a run, to find a fault in
+a model, or to explain a result. In a terminal, [`choicegraph explain`](explain.md) says why a choice was made.
 
 ```{raw} html
 :file: _generated/showcase/video-households.html
@@ -269,7 +270,7 @@ A choice of **when** has a table of hours, and one of **how** a bar for each opt
 ### What a run must have
 
 <details>
-<summary>Which runs the Households tab lists, and what it says of each</summary>
+<summary>Which runs the Explain tab lists, and what it says of each</summary>
 
 The tab lists the runs that kept their tables, as every run does without `save: {state: false}`. Without the [skims](models/inputs.md) it shows the day, but not why. A
 run with `--mode fractional` has no single day to show. With `method: monte_carlo`, as in the MTC and SANDAG starters, there is no bar for the random draw, and nothing
@@ -280,7 +281,7 @@ on what would have changed the choice. The project that [runs in your browser](i
 ### Keys
 
 <details>
-<summary>Every key of the Households tab</summary>
+<summary>Every key of the Explain tab</summary>
 
 Tab goes to everything that you can click, with a way past the timeline to the panel, and to these:
 

@@ -5,6 +5,7 @@ import subprocess
 import sys
 import time
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -13,40 +14,10 @@ from choicegraph.core.saved import runs, seeds
 from choicegraph.core.saved.runs import process
 from choicegraph.errors import SpecError
 from choicegraph.machine import interrupt
-from choicegraph.ui.runner import Runner, _reason, command, free_name, summarise, typed
+from choicegraph.ui.commands import Command
+from choicegraph.ui.runner import Job, Runner, _reason, summarise
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city, copy_loop
-
-
-def test_the_command_is_the_one_a_person_would_type(tmp_path):
-    cmd = command(tmp_path, {"name": "", "memory": "16", "workers": "auto", "scenario": "dearer"})
-    assert cmd == [sys.executable, "-P", "-m", "choicegraph", "run", str(tmp_path), "--name", "base", "--scenario", "dearer",
-                   "--memory", "16", "--workers", "auto"]  # fmt: skip
-    for bad in ({"name": "../x"}, {"name": "-x"}, {"memory": "--out /etc"}, {"workers": "2 --no-save"}):
-        with pytest.raises(SpecError):
-            command(tmp_path, bad)
-
-
-def test_the_command_of_a_calibration_saves_to_its_name(tmp_path):
-    cmd = command(tmp_path, {"calibration": "modes", "sample": "10%", "passes": "3"})
-    assert cmd[4:] == ["calibrate", "modes", str(tmp_path), "--name", "modes", "--sample", "10%", "--passes", "3"]
-    assert typed(cmd) == "choicegraph calibrate modes --sample 10% --passes 3"
-    assert typed(command(tmp_path, {"calibration": "modes", "name": "b"})) == "choicegraph calibrate modes --name b"
-    for bad in ({"passes": "0"}, {"passes": "many"}, {"calibration": "--accept"}, {"sample": "--accept"}):
-        with pytest.raises(SpecError):
-            command(tmp_path, {"calibration": "modes", **bad})
-
-
-def test_a_saved_run_is_replaced_only_when_the_request_names_it(tmp_path):
-    assert free_name(tmp_path) == "base"
-    for name in ("base", "run-2"):
-        (tmp_path / "runs" / name).mkdir(parents=True)
-    assert free_name(tmp_path) == "run-3" and command(tmp_path, {})[-1] == "run-3"
-    runner = Runner(tmp_path)
-    for args in ({"name": "base"}, {"name": "base", "replace": "run-2"}, {"name": "base", "replace": True}):
-        with pytest.raises(SpecError, match="runs/base holds a saved run"):
-            runner.start(args)
-    assert runner.proc is None
 
 
 def test_progress_lines_from_several_processes_become_one_row_per_step(tmp_path):
@@ -254,10 +225,13 @@ def test_a_run_from_the_app_says_why_it_failed_and_ignores_the_projects_queue_py
     assert json.loads((root / "runs" / "one" / "run.json").read_text()) == meta
     data.write_text(was)
 
-    ws.runner.start({"name": "two", "memory": "lots"})  # refused before it had a folder
+    walk = root / "packages" / "travel" / "models" / "tour_mode.yaml"
+    was = walk.read_text()
+    walk.write_text(was.replace("transit_pass", "transit_past"))
+    ws.runner.start({"name": "two"})  # refused before it had a folder
     st = wait(ws.runner)
-    assert st["status"] == "failed" and st["message"].startswith("--memory") and "'lots'" in st["message"]
-    assert st["shown"] is None
+    assert st["status"] == "failed" and "transit_past" in st["message"] and st["shown"] is None
+    walk.write_text(was)
 
     steps = root / "packages" / "travel" / "steps.py"
     steps.write_text(
@@ -340,13 +314,14 @@ def test_a_run_that_loses_the_first_interrupt_is_asked_again(tmp_path, monkeypat
         "    say('running')\n"
         "    while len(asked) < 2: time.sleep(0.01)\n"
         "time.sleep(0.6)\n"  # it is asked again meanwhile, and on Windows it listens no more
+        "signal.signal(signal.SIGINT, signal.SIG_IGN)\n"  # one that is on its way would end Python as it closes, with -2
         "say('stopped')\n"
     )
     proc = subprocess.Popen([sys.executable, "-c", code, str(folder / "run.json")], **interrupt.apart())
     try:
         runner = Runner(tmp_path)
         if not followed:
-            runner.proc, runner.name = proc, "one"
+            runner.jobs = [Job(Command(("run",), {"one": "base"}, "choicegraph run ."), proc=proc)]
         until = time.monotonic() + 20
         while not (folder / "run.json").exists() or (followed and not runner.status().get("running")):
             assert time.monotonic() < until, "the app does not see the run"
@@ -355,6 +330,22 @@ def test_a_run_that_loses_the_first_interrupt_is_asked_again(tmp_path, monkeypat
         assert proc.wait(20) == 0 and json.loads((folder / "run.json").read_text())["status"] == "stopped"
     finally:
         proc.kill()
+
+
+@pytest.mark.parametrize("polls", range(8))
+def test_a_run_that_ends_while_the_app_reads_it_is_told_as_ended(tmp_path, polls):
+    """polls: how often the process still goes when it is asked. It was stopped, and the run it was to replace is back."""
+    folder = tmp_path / "runs" / "one"
+    folder.mkdir(parents=True)
+    before = {"status": "finished", "started": "2026-01-01T00:00:00"}
+    (folder / "run.json").write_text(json.dumps(before))
+    answers = iter([None] * polls)
+    proc = SimpleNamespace(pid=1, poll=lambda: next(answers, 1))
+    runner = Runner(tmp_path)
+    command = Command(("run",), {"one": "base"}, "choicegraph run .")
+    runner.jobs = [Job(command, proc=proc, told_to_stop=True, before={"one": before})]
+    st = runner.status()
+    assert st["running"] or (st["status"], st["put_back"], st["returncode"]) == ("stopped", True, 1)
 
 
 def test_a_run_that_heard_the_stop_and_listens_no_more_is_left_to_end(tmp_path, monkeypatch):
@@ -375,7 +366,7 @@ def test_a_run_that_heard_the_stop_and_listens_no_more_is_left_to_end(tmp_path, 
     proc = subprocess.Popen([sys.executable, "-c", code, str(folder / "run.json")], **interrupt.apart())
     try:
         runner = Runner(tmp_path)
-        runner.proc, runner.name = proc, "one"
+        runner.jobs = [Job(Command(("run",), {"one": "base"}, "choicegraph run ."), proc=proc)]
         runner.stop()
         assert proc.wait(20) == 0 and json.loads((folder / "run.json").read_text())["status"] == "stopped"
         assert len(told) > 1 and not any(told)
@@ -430,7 +421,7 @@ def test_a_run_started_from_the_app_is_saved_and_a_stopped_one_says_so(tmp_path)
 
     ws.runner.start({"name": "three"})  # killed: it writes no end, and the app says it stopped all the same
     wait(ws.runner, asleep)
-    ws.runner.proc.kill()
+    ws.runner.job.proc.kill()
     st = wait(ws.runner)
     assert st["status"] == "stopped" and st["progress"]["steps"][-1]["status"] == "stopped"
 
@@ -448,7 +439,7 @@ def test_runs_are_where_local_yaml_puts_them_and_are_not_watched(tmp_path):
     (config.parent / "run.json").write_text('{"status": "finished"}')
     assert ws.signature() == before  # a run's copy of the config is not a change of the project
     seen = ws.runs()
-    assert [r["name"] for r in seen["runs"]] == ["base"] and seen["free_name"] == "run-2"
+    assert [r["name"] for r in seen["runs"]] == ["base"] and ws.runner.plan({})["saves"] == {"base": "run-2"}
 
     (city / "local.yaml").write_text("runs_dir: [\n")
     assert "local.yaml" in ws.project()["error"]

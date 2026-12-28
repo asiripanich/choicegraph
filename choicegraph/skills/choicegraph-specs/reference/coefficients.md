@@ -150,5 +150,6 @@ model uses (see [the command line](https://cg.amarin.dev/stable/cli.html#coeffic
 [`choicegraph estimate`](https://cg.amarin.dev/stable/estimation.html) fits these values to a survey.
 
 The CSV holds estimated values only. Fixed numbers, such as a cost per kilometre, are
-[constants](https://cg.amarin.dev/stable/models/inputs.html#constants), read in the spec as `c.name`. Calibration writes to the
-coefficients file and never to a constant.
+[constants](https://cg.amarin.dev/stable/models/inputs.html#constants), read in the spec as `c.name`. Calibration changes
+coefficients and never a constant. It writes them to a scenario, and
+[`choicegraph calibrate --accept`](https://cg.amarin.dev/stable/calibration.html#5-keep-it) puts them in the project.

@@ -7,6 +7,7 @@ repository (`git clone`, then `uv sync`), because the example folders are not in
 |---|---|---|
 | [`mtc_region`](#mtc_region) | the MTC models with a road assignment loop on the whole Bay Area, 50,000 households | [Run the MTC loop example](mtc-loop.md) |
 | [`mtc_small`](#mtc_small) | the same loop, small: 25 zones of San Francisco, 5,000 households | [The small version](mtc-loop.md#the-small-version) |
+| [`activitysim`](#activitysim) | ActivitySim's own examples, from San Francisco to Washington, each from its source to a run | [ActivitySim's models](activitysim-models.md) |
 | [`mtc_segments`](#mtc_segments) | car ownership on weighted segments of households, in a fractional run | [Micro and fractional runs](concepts/micro-fractional.md) |
 | [`mtc_estimation`](#mtc_estimation) | the coefficients of the MTC models fitted to a survey, ActivitySim's own estimation example | [Estimation](estimation.md) |
 | [`brisbane`](#brisbane) | a new city from open data: survey, map and timetable to fitted and calibrated models and a run of the whole region | [Brisbane, step by step](brisbane.md) |
@@ -23,7 +24,8 @@ ActivitySim's prototype_mtc, with AequilibraE assigning the car trips to MTC's r
 `extends: activitysim/mtc` and holds only what the loop changes.
 
 **What to look at.** `project.yaml`, whose `run:` has a `loop:`, and `packages/aequilibrae/models/`, the settings of the assignment. It
-also has a [scenario](scenarios.md), `scenarios/dearer_driving.yaml`, and a [study](studies.md), `studies/fares_and_fuel.yaml`.
+also has a [scenario](scenarios.md), `scenarios/dearer_driving.yaml`, a [study](studies.md), `studies/fares_and_fuel.yaml`, and two
+[segments](segments.md) in `segments.yaml`.
 
 **How to run it.** [A few lines](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_small#readme) download the data (22 MB) and make the roads and the lines, then:
 
@@ -35,7 +37,7 @@ $ uv run choicegraph run examples/mtc_small --name mtc_small
 pass 2 and 0.29% after pass 3, which stops the loop. The traffic is scaled up by 120 to load the sample's roads, so the run shows
 that the parts fit and says nothing about San Francisco.
 
-**See a household's day.** `uv run choicegraph ui examples/mtc_small` opens [the browser app](ui.md), whose **Households** tab draws
+**See a household's day.** `uv run choicegraph ui examples/mtc_small` opens [the browser app](ui.md), whose **Explain** tab draws
 where each person goes:
 
 ![A household of two men in the app: a map of the 25 zones with a line for each of their trips, from home in zone 19 to work and to shops; the
@@ -62,6 +64,22 @@ $ uv run choicegraph run WORK/project --out WORK/run
 **Expected output.** Four passes in 405 seconds on 4 cores, with a 1.5 GB peak. [Its README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#readme) has the options:
 transit in every pass, shadow prices, the traffic that households don't make, and
 [the whole region](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region).
+
+## activitysim
+
+**What it shows.** The models of MTC, ARC, MWCOG, PSRC, SEMCOG and SANDAG, each on the small sample of its region that ActivitySim ships.
+[ActivitySim's models](activitysim-models.md) shows them side by side.
+
+**What to look at.** `WORK/NAME`, the project that `build.py` makes: its `import_report.md`, and the specs in `packages/activitysim/models/`.
+
+**How to run it.** `NAME` is `mtc`, `mtc-extended`, `arc`, `mwcog`, `psrc`, `semcog` or `sandag`:
+
+```console
+$ uv run python examples/activitysim/build.py arc WORK
+$ uv run choicegraph run WORK/arc --sample 2000
+```
+
+**Expected output.** 4 to 35 seconds on 4 cores and under 1 GB, once the kernels are compiled. ARC's 2,000 households make 17,729 trips.
 
 ## mtc_segments
 
@@ -116,7 +134,8 @@ street map and a transit timetable of South East Queensland. Its own trips make 
 its roads. No traffic count has tested them yet, so nothing here is a forecast.
 
 **What to look at.** `project/` has the models' specs, eight `estimations/` and the fitted `coefficients/`; `calibrated/` the five
-`calibrations/`, the constants that they moved, and the loop with the roads.
+`calibrations/`, the constants that they moved, the loop with the roads, a scenario of faster transit and
+[a study of how sure it is](how-sure.md#brisbane-a-forecast-with-its-range).
 
 **How to run it.**
 

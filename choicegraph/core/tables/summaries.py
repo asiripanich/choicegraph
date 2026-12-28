@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import ast
 import inspect
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -61,6 +61,7 @@ class Summary:
     function: str | None = None  # module.function
     reads: tuple[str, ...] = field(default=())
     summaries: tuple[str, ...] = field(default=())  # a python summary's other summaries, of the same package
+    description: str = field(default="", compare=False)  # what the page says of it: two that count alike are the same
 
     def tables(self) -> list[str]:
         """The tables a python summary takes, in the order of reads:."""
@@ -184,7 +185,11 @@ def parse_summaries(raw, where: str) -> dict[str, Summary]:
     body = raw.get("summaries") or {}
     if not isinstance(body, dict):
         raise SpecError(f"{where}: summaries: maps each summary's name to its settings")
-    return {str(n): _parse(str(n), s, f"{where}: summaries.{n}") for n, s in body.items()}
+    out = {}
+    for name, s in body.items():
+        parsed = _parse(str(name), s, f"{where}: summaries.{name}")
+        out[str(name)] = replace(parsed, description=" ".join(str(s.get("description") or "").split()))
+    return out
 
 
 def _parse(name: str, s, where: str) -> Summary:
@@ -213,7 +218,11 @@ def _parse(name: str, s, where: str) -> Summary:
         raise SpecError(f"{where}: needs from:, the table it summarizes")
     for key in ("where", "value"):
         if s.get(key) is not None:
-            cexpr.parse(str(s[key]), f"{where}.{key}")
+            if counts := cexpr.aggregates(cexpr.parse(str(s[key]), f"{where}.{key}")):
+                raise SpecError(
+                    f"{where}: {key}: cannot count or sum other rows: {ast.unparse(counts[0])!r}; make it a derived column of "
+                    f"{s['from']} in entities.yaml and name that here"
+                )
     base = {
         "table": s["from"],
         "where": None if s.get("where") is None else str(s["where"]),

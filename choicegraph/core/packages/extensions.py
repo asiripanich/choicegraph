@@ -339,7 +339,12 @@ class ExtensionStep:
     columns that `reads` does not name.
     `micro` says why the step needs one choice for each chooser, so that a fractional run is refused before it starts.
     `rest` names the setting that models/<step>.yaml holds below the step's other settings (write_tables' tables).
-    `libraries` are the Python packages it needs beside those of its extension (`Library`)."""
+    `libraries` are the Python packages it needs beside those of its extension (`Library`).
+    An assignment says after a run which trips use a part of the network: `follows` is the table with its rows (links) and
+    the output that it needs for this. `follow(step, measure, ids, period, demand)` gives, for each class of the matrices
+    `demand` (its `matrices:` as the saved trips add up, that period alone) that is on the rows `ids`, a zones x zones
+    array of how many times a trip uses them, and what to multiply trips by so that they come to `measure` (volume, load,
+    boardings) of the run."""
 
     run: Callable[[Any], None]
     options: Callable[[dict[str, Any], Callable[[str], Path | None], str], dict[str, Any]]
@@ -355,6 +360,8 @@ class ExtensionStep:
     runs_models: bool = False
     libraries: tuple[Library, ...] = ()
     micro: str = ""
+    follows: tuple[str, str] = ("", "")
+    follow: Callable[..., dict[str, tuple[Any, float]]] | None = None
 
 
 def _entry_points() -> tuple[importlib.metadata.EntryPoint, ...]:
@@ -469,6 +476,11 @@ def find_kind(name: str) -> Kind:
             f"kind {name!r}: KINDS[{kind!r}] of extension {name.partition('.')[0]} is a {type(found).__name__}, not a Kind"
         )
     return found
+
+
+def kinds() -> list[str]:
+    """`<extension>.<kind>` of every model kind of every installed extension."""
+    return sorted(f"{ext}.{kind}" for ext in modules() for kind in getattr(_module(ext), "KINDS", None) or {})
 
 
 def find_step(name: str) -> ExtensionStep | None:

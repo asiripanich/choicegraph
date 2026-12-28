@@ -9,25 +9,34 @@
   <a href="https://github.com/asiripanich/choicegraph/actions/workflows/tests.yml"><img src="https://github.com/asiripanich/choicegraph/actions/workflows/tests.yml/badge.svg?branch=main" alt="tests"></a>
   <a href="https://pypi.org/project/choicegraph/"><img src="https://img.shields.io/pypi/v/choicegraph" alt="PyPI"></a>
   <a href="https://pypi.org/project/choicegraph/"><img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+"></a>
-  <a href="https://cg.amarin.dev/stable/"><img src="https://img.shields.io/badge/docs-stable-blue" alt="docs"></a>
+  <a href="https://cg.amarin.dev/"><img src="https://img.shields.io/badge/docs-cg.amarin.dev-blue" alt="documentation"></a>
 </p>
 
 Choice simulation for strategic transport models, built to be faster than ActivitySim and to use
 less memory. The demand models are YAML specs and CSV coefficients, with a road assignment that
 repeats until trips settle.
 
-**[Try it in your browser](https://cg.amarin.dev/stable/in-your-browser.html)**: change a number and run a real model, with nothing to install.
+<h3 align="center"><a href="https://cg.amarin.dev/">Read the documentation at cg.amarin.dev</a></h3>
+
+<p align="center">
+  <a href="https://cg.amarin.dev/dev/quickstart.html">Quickstart</a> ·
+  <a href="https://cg.amarin.dev/dev/activitysim-users.html">Coming from ActivitySim</a> ·
+  <a href="https://cg.amarin.dev/dev/examples.html">Examples</a> ·
+  <a href="https://cg.amarin.dev/dev/videos.html">Videos</a>
+</p>
+
+**[Try it in your browser](https://cg.amarin.dev/dev/in-your-browser.html)**: change a number and run a real model, with nothing to install.
 
 > **Early release.** Until 1.0, names and file formats may change between releases, with no upgrade steps. For a project that
-> must stay the same, pin the version you use: `choicegraph==X.Y.Z`. [What works today](https://cg.amarin.dev/stable/status.html).
+> must stay the same, pin the version you use: `choicegraph==X.Y.Z`. [What works today](https://cg.amarin.dev/dev/status.html).
 
 > **Written with AI.** Much of the code and documentation was written with Claude, an AI model, and
 > not all of it has been reviewed by a person. Tests and benchmarks were run, but check the results
 > against a model you trust before relying on them.
 
 <p align="center">
-  <a href="https://cg.amarin.dev/stable/"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/promo.jpg" alt="Watch choicegraph in one minute" width="560"></a><br>
-  <a href="https://cg.amarin.dev/stable/">Watch choicegraph in one minute</a>
+  <a href="https://cg.amarin.dev/"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/promo.jpg" alt="Watch choicegraph in one minute" width="560"></a><br>
+  <a href="https://cg.amarin.dev/">Watch choicegraph in one minute</a>
 </p>
 
 ## Faster than ActivitySim, in less memory
@@ -48,13 +57,13 @@ Each of those runs peaked at 18 to 19 GB; choicegraph held all the households at
 was off in both.
 
 Measured in December 2026 with choicegraph 0.1.0 and ActivitySim 1.6.0, on an Apple M3 Pro with 36 GB.
-[All the numbers and how they were measured](https://cg.amarin.dev/stable/performance.html#v0-1-0-benchmark).
+[All the numbers and how they were measured](https://cg.amarin.dev/dev/performance.html#v0-1-0-benchmark).
 
 ## Try it in five minutes
 
 <p align="center">
-  <a href="https://cg.amarin.dev/stable/quickstart.html"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/getting-started.jpg" alt="Watch the getting started video, 3 minutes" width="560"></a><br>
-  <a href="https://cg.amarin.dev/stable/quickstart.html">Watch it first (3 minutes)</a> or see <a href="https://cg.amarin.dev/stable/videos.html">all the videos</a>
+  <a href="https://cg.amarin.dev/dev/quickstart.html"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/getting-started.jpg" alt="Watch the getting started video, 3 minutes" width="560"></a><br>
+  <a href="https://cg.amarin.dev/dev/quickstart.html">Watch it first (3 minutes)</a> or see <a href="https://cg.amarin.dev/dev/videos.html">all the videos</a>
 </p>
 
 You need Python 3.11 or newer, on Linux, macOS or Windows. This runs ActivitySim's prototype_mtc example (25 zones of
@@ -74,7 +83,7 @@ choicegraph run . --sample 1000
 about a minute, most of it compiling the models' kernels (Numba); they are cached on disk, so later runs start warm.
 
 The run is saved under `runs/base/`: ActivitySim's final tables, its summaries, trip matrices, a
-graph of the steps and the time and memory of each step. [Quickstart](https://cg.amarin.dev/stable/quickstart.html)
+graph of the steps and the time and memory of each step. [Quickstart](https://cg.amarin.dev/dev/quickstart.html)
 says where to find them. To list the saved runs, see the tour mode shares, ask why people walked and draw the model system:
 
 ```
@@ -88,19 +97,21 @@ choicegraph graph . -o model.html
 
 | You want to | Start at |
 | --- | --- |
-| a slower, step-by-step first run | [Quickstart](https://cg.amarin.dev/stable/quickstart.html) |
-| let an AI agent do it with you | [Agent skills](https://cg.amarin.dev/stable/agent-skills.html): `choicegraph skills install` |
-| install, or get the road assignment (AequilibraE) | [Install](https://cg.amarin.dev/stable/install.html) |
-| run a demand and supply loop | [Run the MTC loop example](https://cg.amarin.dev/stable/mtc-loop.html) |
-| run a whole region in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/stable/workers-memory-chunks.html): `--memory 16`, `--workers 4` |
-| change a setting, a coefficient or a model | [Make it yours](https://cg.amarin.dev/stable/quickstart.html#make-it-yours) |
-| write a model | [Writing a model](https://cg.amarin.dev/stable/models/) |
-| make a model match what was observed | [Calibration](https://cg.amarin.dev/stable/calibration.html), [Estimation](https://cg.amarin.dev/stable/estimation.html) (experimental) |
-| read and edit a project in the browser (experimental) | [The browser app](https://cg.amarin.dev/stable/ui.html): `choicegraph ui` |
-| change choicegraph's own code | [Developer guide](https://cg.amarin.dev/stable/develop/) |
+| a slower, step-by-step first run | [Quickstart](https://cg.amarin.dev/dev/quickstart.html) |
+| let an AI agent do it with you | [Agent skills](https://cg.amarin.dev/dev/agent-skills.html): `choicegraph skills install` |
+| install, or get the road assignment (AequilibraE) | [Install](https://cg.amarin.dev/dev/install.html) |
+| run a demand and supply loop | [Run the MTC loop example](https://cg.amarin.dev/dev/mtc-loop.html) |
+| bring your own ActivitySim configs | [Import](https://cg.amarin.dev/dev/import-activitysim.html): `choicegraph import activitysim` |
+| see what a policy changes | [Scenarios](https://cg.amarin.dev/dev/scenarios.html): `choicegraph compare` |
+| run a whole region on every core, in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/dev/workers-memory-chunks.html): nothing to set, or `--memory 16` for a limit |
+| change a setting, a coefficient or a model | [Make it yours](https://cg.amarin.dev/dev/quickstart.html#make-it-yours) |
+| write a model | [Writing a model](https://cg.amarin.dev/dev/models/) |
+| make a model match what was observed | [Calibration](https://cg.amarin.dev/dev/calibration.html), [Estimation](https://cg.amarin.dev/dev/estimation.html) (experimental) |
+| read and edit a project in the browser (experimental) | [The browser app](https://cg.amarin.dev/dev/ui.html): `choicegraph ui` |
+| change choicegraph's own code | [Developer guide](https://cg.amarin.dev/dev/develop/) |
 
 Starters for ActivitySim's MTC and SANDAG examples ship with the package
-(`choicegraph new myregion --from sandag`). The documentation is at <https://cg.amarin.dev>, built from `docs/` with Sphinx.
+(`choicegraph new myregion --from sandag`). The documentation at <https://cg.amarin.dev> is built from `docs/` with Sphinx.
 
 ## Licence
 

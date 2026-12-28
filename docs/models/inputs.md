@@ -88,11 +88,12 @@ table's own name for it, or when another `rename:` gives it. Otherwise `lint` sa
 all of them.
 `choicegraph config PROJECT` shows each entry as the run reads it, and which file gave which part.
 
+The browser app's [Data page](../ui-project.md#data) writes the entry.
+
 ### What the models need from inputs
 
-You don't list the columns a project needs. The graph already knows what every step reads and
-writes, so a column (or link) that some step reads before any step writes it must come from an
-input. Three places say which:
+The graph knows what every step reads and writes, so a column (or link) that some step reads
+before any step writes it must come from an input. Three places say which:
 
 - `choicegraph tables PROJECT` marks each of them in its table, with the step that reads it first,
   next to its type, unit and codes from `entities.yaml`.
@@ -181,19 +182,17 @@ draw.
 | `5000` | 5,000 at random |
 | `10%` | a random tenth |
 | `"[12, 15]"` | these two |
-| `mine.csv` | those whose ids the file lists, in a column named like the households' key (a blank row is left out) |
+| `mine.csv` | the ids that the file lists, in a column named like the households' key (blank rows left out) |
 
-The draw depends on the project's `seed` and each household's id, so runs with the same
+The draw depends on the project's `seed` and each household's id, so runs with one
 seed use the same households, whatever the file's order, and a bigger sample holds every
 household of a smaller one. `od_matrices` divides trips by the sampled share, so an
-assignment gets everyone's demand
-([`expand: false`](loops.md#od_matrices) turns that off). Households picked by id are
-not scaled up.
+assignment gets everyone's demand, but not with [`expand: false`](loops.md#od_matrices) and not for households picked by id.
 
 <details>
 <summary>In a project whose <code>data:</code> function makes the households</summary>
 
-It works the same. A function with an argument named `sample` gets the setting (for a file, the list of its ids) and draws by itself
+A function with an argument named `sample` gets the setting (a list of ids for a file) and draws by itself
 (`world.sample("households", hh, sample)`, which saves loading the others). For any other the households are drawn once it has run.
 
 </details>
@@ -293,8 +292,8 @@ The checks don't change the data. They cover the tables that `inputs:` fills, no
 
 ## Constants
 
-`constants.yaml`, at the project root beside `project.yaml`, holds named numbers that aren't estimated.
-A spec or a formula reads one as `c.name`:
+`constants.yaml`, at the project root beside `project.yaml`, holds named numbers that aren't estimated
+([in the browser app](../ui-project.md#constants)). A spec or a formula reads one as `c.name`:
 
 ```yaml
 costPerMile: 18.29                                                   # cents per mile

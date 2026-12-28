@@ -86,7 +86,7 @@ differ by 2% (RMSE, both after five passes).
 | memory | 6.6 GB at the peak, by the run's own count |
 | settled | 0.9% of the car trips moved after the sixth pass |
 
-The steps after the last pass were run apart from the others, after a fault in one of them was fixed.
+The steps after the last pass were run apart from the others.
 
 ## Where the numbers come from
 

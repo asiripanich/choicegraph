@@ -43,14 +43,14 @@ The spec says what each zone supplies, per segment:
 
 ```yaml
 shadow_pricing:
+  method: simulation
   segment: chooser.school_segment
   supply: >
     where(chooser.school_segment == 3, dest.COLLFTE + dest.COLLPTE,
           where(chooser.school_segment == 2, dest.HSENROLL, dest.AGE0519))
 ```
 
-and `method: simulation` in that block turns it on. Without a method the step is a plain destination choice,
-as in both prototype examples.
+`method:` turns it on, and both starters use `simulation`. Without a method the step is a plain destination choice.
 [Shadow pricing](../../models/shadow-pricing.md) explains each method, and the core's
 expected method.
 
@@ -163,6 +163,6 @@ value of time (`vot_draw` 0), where ActivitySim draws one each. With ActivitySim
 draws put in, and every destination's utilities computed, the logsums of all 600 made-up households
 matched ActivitySim 1.6.0's to 1e-7 for work, shopping and other discretionary tours,
 after taking prototype_mtc_extended's 10% off employment for external workers (the MTC
-project keeps prototype_mtc's full employment). Given the same made-up logsums, the
+project keeps full employment in its size terms, and takes 10% off in the supply of its shadow pricing). Given the same made-up logsums, the
 values merged onto all 5,000 households matched ActivitySim's to 1e-14, the 164 left
 empty included.

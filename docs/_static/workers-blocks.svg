@@ -1,9 +1,9 @@
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-label="How a run is split. Phase 1, shared: one process with every household runs the steps where households meet. Phase 2, blocks: households are split into B blocks, each a process, and N run at a time. Phase 3, combine: the blocks' files are merged and trip matrices added up. Inside a block, each step works through its choosers one chunk at a time, each chunk kept within chunk_mb. A run that fits the memory budget is one block, one process.">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-label="How a run is split. Phase 1, shared: every household, in one process or N, runs the steps where households meet. Phase 2, blocks: households are split into B blocks, each a process, and N run at a time. Phase 3, combine: the blocks' files are merged and trip matrices added up. Inside a block, each step works through its choosers one chunk at a time, each chunk kept within chunk_mb. A small run is one piece, one process.">
   <defs><marker id="cg-wmchead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
   <rect class="cg-box" x="24" y="40" width="168" height="136" rx="10"/>
   <text class="cg-name" x="38" y="66" text-anchor="start">1  Shared</text>
-  <text class="cg-sub" x="38" y="88" text-anchor="start">one process,</text>
-  <text class="cg-sub" x="38" y="104" text-anchor="start">every household</text>
+  <text class="cg-sub" x="38" y="88" text-anchor="start">every household,</text>
+  <text class="cg-sub" x="38" y="104" text-anchor="start">in one process or N</text>
   <text class="cg-sub" x="38" y="128" text-anchor="start">steps where households</text>
   <text class="cg-sub" x="38" y="144" text-anchor="start">meet: shadow prices,</text>
   <text class="cg-sub" x="38" y="160" text-anchor="start">capacity, match</text>
@@ -27,8 +27,8 @@
   <text class="cg-sub cg-strong" x="510.0" y="126" text-anchor="middle">block 4</text>
   <text class="cg-sub" x="510.0" y="144" text-anchor="middle">waits</text>
   <path class="cg-bracket" d="M226,88 L226,80 L410,80 L410,88"/>
-  <text class="cg-sub" x="318.0" y="74" text-anchor="middle">N at a time: --workers</text>
-  <text class="cg-sub" x="232" y="228" text-anchor="start">B blocks in all: --memory picks B</text>
+  <text class="cg-sub" x="318.0" y="74" text-anchor="middle">N at a time, as the cores allow</text>
+  <text class="cg-sub" x="232" y="228" text-anchor="start">B blocks in all, as the memory allows</text>
   <path class="cg-arrow" d="M548,108 L566,108" marker-end="url(#cg-wmchead)"/>
   <rect class="cg-box" x="568" y="40" width="168" height="136" rx="10"/>
   <text class="cg-name" x="582" y="66" text-anchor="start">3  Combine</text>
