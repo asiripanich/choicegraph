@@ -5,7 +5,8 @@ one together:
 
     choicegraph run .                  the project as it is, first: the scenarios start from the road times and the shadow prices
                                        that it ends on, and what they change is read against it
-    choicegraph run . --scenario a,b   as many at once as the memory and the cores allow (core.side_by_side)
+    choicegraph run . --scenario a,b   as many at once as the memory and the cores allow (core.side_by_side), one that another
+                                       starts from (extends:) before it
     choicegraph study NAME             each by itself
 
 So a run that is started here is the run that the command makes: checked in the same way before it starts, saved to the same
@@ -22,6 +23,8 @@ What the form sends (POST run):
     again        make every run again of a study that changed since its runs were made
     from, name, cores, checkpoint                `choicegraph run --from` instead: the saved run to carry on from (carry.py)
     calibration, name, sample, passes, resume    `choicegraph calibrate` instead
+    find         `choicegraph find` instead: {what, low, high, until, value, is, within, runs, again}
+    split        {run, base, again}: `choicegraph compare RUN --parts` instead, asked for in Results
 """
 
 from __future__ import annotations
@@ -30,7 +33,7 @@ import itertools
 import re
 import shlex
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..core.launch import parse_workers
@@ -58,7 +61,8 @@ class Command:
     typed: str  # as a person types it in the project's folder
     count: int = 1  # the runs that it makes, with every seed and every draw
     way: tuple[str, ...] = ()  # the saved runs that make way for them
-    base: str = ""  # of scenarios: the project's own run, which they start from and are read against
+    # of scenarios: the name of each one's run -> that of the run which it starts from and is read against
+    bases: dict[str, str] = field(default_factory=dict)
     kept: int = 0  # of a study: its runs that are there, and stay
     changed: str = ""  # why a study can't carry on from the runs that are there; empty when it can
     again: bool = False  # and that it makes them all again
@@ -140,6 +144,10 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
     a browser tab has one, so there each run is a command of its own."""
     if _text(args, "calibration"):
         return [_calibration(root, args)]
+    if args.get("find"):
+        return [_find(root, args["find"], several)]
+    if args.get("split"):
+        return [_split(root, dict(args["split"]), several)]
     if _text(args, "from"):
         return [_carried_on(root, args, several)]
     things = [BASE] if args.get("things") is None else list(dict.fromkeys(args["things"]))
@@ -187,23 +195,23 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
         }
         way = tuple(n for n in these if runs.run_folder(root, n).exists())
         typed = _typed(["run", ".", *_flags(flags)])
-        base = warm.base_name(decl) if named else ""
-        return Command(("run", str(root), *_flags(flags)), these, typed, count=len(these) * seeds, way=way, base=base)
+        bases = {
+            n: _read_against(root, read[each], set(saves.values()) - {n}) for n, each in these.items() if each in read
+        }
+        return Command(("run", str(root), *_flags(flags)), these, typed, count=len(these) * seeds, way=way, bases=bases)
 
+    # the project with each scenario; one that another starts from goes before it
+    read = {f"scenario/{each}": ProjectDecl.load(root, flow=flow, scenario=each) for each in of["scenario"]}
+    read = dict(sorted(read.items(), key=lambda it: len(warm.bases(it[1]))))
     saves = {}  # what each one is -> its usual name
     if BASE in things:
         saves[BASE] = runs.default_name(decl)
-    for each in of["scenario"]:
-        given = _text(args, "name") or None if alone else None
-        saves[f"scenario/{each}"] = runs.saved_as(ProjectDecl.load(root, flow=flow, scenario=each), given)
+    for thing, one in read.items():
+        saves[thing] = runs.saved_as(one, _text(args, "name") or None if alone else None)
     usual = name = ""
     if alone:
         (thing,) = things
-        usual = (
-            saves[thing]
-            if thing == BASE
-            else runs.default_name(ProjectDecl.load(root, flow=flow, scenario=of["scenario"][0]))
-        )
+        usual = runs.default_name(read.get(thing, decl))
         name = _name(_text(args, "name") or free_name(root, usual))
         saves = {thing: name}
     named = {n: thing for thing, n in saves.items() if thing != BASE}
@@ -211,6 +219,13 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
     if named:
         out += [run(named)] if several else [run({n: thing}) for n, thing in named.items()]
     return out + [_study(root, decl, each, flow, args, much, machine, at_once) for each in of["study"]]
+
+
+def _read_against(root: Path, decl: ProjectDecl, made: set[str]) -> str:
+    """The name of the run that a scenario's run starts from and is read against: the nearest of them that has finished or
+    that goes before it (made), else the project's own."""
+    names = warm.bases(decl)
+    return next((n for n in names if n in made or _finished(runs.run_folder(root, n))), names[-1])
 
 
 def _study(
@@ -284,21 +299,77 @@ def _calibration(root: Path, args: dict) -> Command:
     )
 
 
+def _find(root: Path, args: dict, several: bool) -> Command:
+    """`choicegraph find`: its runs go into one folder, and those that are there are used again."""
+    from ..core import find, find_ask
+
+    if not several:
+        raise SpecError(ONE_PROCESS.format("no search"))
+    decl = ProjectDecl.load(root)
+    knob = find_ask.knob(decl, _text(args, "what"), find.skims_of(decl))
+    low, high = _text(args, "low"), _text(args, "high")
+    find.limits(knob, (low, high))
+    find_ask.split_watched(_text(args, "until"))
+    value, goal, within = _text(args, "value"), _text(args, "is"), _text(args, "within")
+    wanted = find_ask.wanted(goal, value or "count")
+    if within:
+        wanted.within(within, 1.0, 1.0)
+    most = _whole(args, "runs", "Runs at most", 3)
+    flags = {"--value": value, "--within": within, "--runs": most}
+    asked_for = ["--between", low, high, "--until", _text(args, "until"), "--is", goal]
+    words = [*asked_for, *_flags(flags), *(["--again"] if args.get("again") else [])]
+    name = find.usual_name(knob)
+    return Command(
+        ("find", knob.id, str(root), *words),
+        {name: f"find/{knob.id}"},
+        _typed(["find", knob.id, *words]),
+        again=bool(args.get("again")),
+        count=int(most or find.find_search.MOST),
+    )
+
+
+def _split(root: Path, args: dict, several: bool) -> Command:
+    """`choicegraph compare RUN --parts`, which makes the runs that tell the changes of its scenario apart."""
+    from ..core.split import KIND, Split
+
+    if not several:
+        raise SpecError(ONE_PROCESS.format("no runs that tell changes apart"))
+    run, base = _value(args, "run"), _value(args, "base")
+    meta = runs.read(runs.run_folder(root, run))
+    if not meta.get("scenario"):
+        raise SpecError(f"{run} is a run of no scenario")
+    split = Split.of(root, meta["scenario"], meta.get("flow"))
+    if split.parts.wrong:
+        raise SpecError(split.parts.wrong)
+    there, changed = split.standing(runs.run_folder(root, base))
+    kept = 0 if changed or args.get("again") else sum(folder is not None for folder in there.values())
+    words = ["--parts", "--base", base, *(["--again"] if changed or args.get("again") else [])]
+    return Command(
+        ("compare", run, str(root), *words),
+        {split.name: f"{KIND}/{split.parts.scenario.name}"},
+        _typed(["compare", run, *words]),
+        count=len(there) - kept,
+        kept=kept,
+        changed=changed,
+        again="--again" in words,
+    )
+
+
 # ---------------------------------------------------------------------------- what the form shows
 def plan(root: Path, args: dict, several: bool = True) -> dict:
     """What Start would do with the form as it stands: {commands, runs: how many, saves: {what: its name in runs/}, way: the saved
-    runs that make way, free: a name that no run has, no_base: whether scenarios have no run of the project as it is to be read
-    against, studies: {name: {runs, kept, changed}}}."""
+    runs that make way, free: a name that no run has, no_base: whether a scenario has no run to be read against, neither of the
+    project as it is nor of a scenario that it starts from, studies: {name: {runs, kept, changed}}}."""
     commands = asked(root, args, several)
     saves = {thing: name for c in commands for name, thing in c.makes.items()}
-    base = next((c.base for c in commands if c.base), "")
+    lacks = {b for c in commands for b in c.bases.values()} - set(saves.values())
     return {
         "commands": [c.typed for c in commands],
         "runs": sum(c.count for c in commands),
         "saves": saves,
         "way": [name for c in commands for name in c.way],
         "free": free_name(root),
-        "no_base": bool(base) and BASE not in saves and not _finished(runs.run_folder(root, base)),
+        "no_base": any(not _finished(runs.run_folder(root, base)) for base in lacks),
         "studies": {
             thing.partition("/")[2]: {"runs": c.count + c.kept, "kept": c.kept, "changed": c.changed}
             for c in commands

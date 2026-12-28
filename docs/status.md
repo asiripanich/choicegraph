@@ -44,6 +44,7 @@ know of. This page lists what works today, what is experimental and what is miss
   from one run of each side ([how sure is a forecast?](how-sure.md)).
 - **[Studies](studies.md)** of how far each result can move and what moves it most. Each input is drawn by itself, and the
   coefficients that an [estimation](estimation.md) fitted are drawn together, by the errors of the fit.
+- **[The value that meets a goal](find-a-value.md)**: the cost per mile at which there are 5% fewer car trips, found by running the model a few times.
 - **[Why a choice was made](explain.md)**, in plain sentences, and what would have changed it. A few kinds of step
   [can't be explained in full](explain.md#what-explain-cannot-say).
 - **[Calibration](calibration.md)** of several models together to targets, with how sure each target is. Not to counts or vehicle

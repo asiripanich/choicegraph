@@ -96,6 +96,21 @@ def test_scenarios_alone_ask_for_the_run_that_they_are_read_against(city):
     assert not plan(city, "study/how_sure")["no_base"]  # it makes that run itself
 
 
+def test_a_scenario_that_starts_from_another_is_read_against_that_ones_run(city):
+    (city / "scenarios" / "2050.yaml").write_text("constants: {}\n")
+    (city / "scenarios" / "2050_toll.yaml").write_text("extends: 2050\ncoefficients: {tour_mode: {b_cost: -0.9}}\n")
+    (city / "scenarios" / "a_ferry.yaml").write_text("extends: 2050_toll\n")
+    things = ["scenario/a_ferry", "scenario/2050_toll"]
+    assert plan(city, *things)["no_base"]
+    assert plan(city, *things)["commands"] == ["choicegraph run . --scenario 2050_toll,a_ferry"]  # that one goes first
+    (one,) = asked(city, {"things": things})
+    assert one.bases == {"2050_toll": "base", "a_ferry": "2050_toll"}
+    finished(city, "2050")
+    assert not plan(city, *things)["no_base"]
+    (one,) = asked(city, {"things": things})
+    assert one.bases == {"2050_toll": "2050", "a_ferry": "2050_toll"}
+
+
 def test_places_to_carry_on_from_leave_the_memory_and_the_blocks_to_themselves(city):
     got = plan(city, "base", "scenario/dearer", checkpoint="all", cores="2")
     assert got["commands"][0] == "choicegraph run . --cores 2 --checkpoint all"

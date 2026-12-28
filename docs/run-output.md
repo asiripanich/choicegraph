@@ -171,7 +171,7 @@ in `state/` but the shadow prices goes once the run has finished. You can also d
 - It can't be loaded, explained or carried on from. The message says so.
 - The [Results screen](ui-results.md#compare) of `choicegraph ui` shows it for everyone and for the segments that `segments.yaml` had when it ran (kept
   in `outputs/panels.parquet`), but under no other filter.
-- A scenario's loop can't [start from its road times](scenarios.md#starting-from-the-base-run). Keep the base run whole, and only
+- A scenario's loop can't [start from its road times](scenarios.md#starting-from-another-run). Keep the base run whole, and only
   the results of its scenarios.
 - `compare` can't leave out the households that either run skipped.
 

@@ -60,7 +60,7 @@ if TYPE_CHECKING:
 STOP_WAIT = 20.0
 ASK_AGAIN = 3.0  # seconds before a run that goes on is interrupted again: Polars can lose an interrupt inside a query
 CALIBRATION = "calibration "  # `where` of the steps of `choicegraph calibrate`: "calibration pass 2"
-REFUSES = ("run", "calibrate", "study", "compare")  # the commands that say why they did not run by their name
+REFUSES = ("run", "calibrate", "study", "compare", "find")  # the commands that say why they did not run by their name
 TAIL = 120  # console lines shown
 TAIL_BYTES = 64_000
 
@@ -588,7 +588,7 @@ class Runner:
             "seconds": seconds,
             "stops": state == "running"
             and (alone or begun and job.proc is not None and meta.get("pid") != job.proc.pid),
-            "base": job.command.base or None,
+            "base": job.command.bases.get(name),
             "done": done,
             "whole": whole,
         }

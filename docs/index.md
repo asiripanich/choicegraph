@@ -29,6 +29,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | run an ActivitySim model of another region | [ActivitySim's models](activitysim-models.md) |
 | see a whole region modelled, step by step | [The Bay Area](bay-area.md), or [Brisbane](brisbane.md) from open data only |
 | see what a policy changes, and how sure that is | [Scenarios](scenarios.md), and [How sure is a forecast?](how-sure.md) |
+| know what a toll or a fare must be to reach a goal | [Find a value](find-a-value.md) |
 | know what works today | [Status](status.md) |
 
 The menu has everything else, in the order you need it: build a model, run it, calibrate it, compare scenarios.
@@ -130,9 +131,13 @@ Match observed targets <calibration>
 :caption: Compare scenarios
 
 Scenarios: what if? <scenarios>
+Future years: what if, in 2050? <future-years>
 Segments: who is affected? <segments>
+What did what? <what-did-what>
 How sure is a forecast? <how-sure>
 Studies: uncertain numbers <studies>
+Find a value that meets a goal <find-a-value>
+Who gains, in dollars and minutes <who-gains>
 ```
 
 ```{toctree}

@@ -1,12 +1,15 @@
 """The app's HTTP server: Python's standard library, on 127.0.0.1 only.
 
-    GET /?token=T            the page (static/index.html)
-    GET /static/...          its scripts and styles
-    GET, POST /api/...       a question or an order of the page (answers.py lists them)
+    GET /?token=T            the page of the project that the command names (static/index.html)
+    GET /?token=T&project=P  that of another one, opened from the first page
+    GET /?token=T&start=1    the first page (static/start.html), which opens and makes projects; also when the command names none
+    GET /static/...          their scripts and styles
+    GET, POST /api/...       a question or an order of a page (answers.py lists them, and start.py those of the first page).
+                             The X-Project header says which project it is about, when it is not the command's own
 
 Every /api request carries the token the command printed (the X-Token header), and its Host header must be this
 server's own address, so another page in the browser can neither read the project nor reach the server through a
-name that points here. No CORS headers are sent. The server reads nothing outside the project and its static folder.
+name that points here. No CORS headers are sent. Only the first page looks outside the projects that are open.
 """
 
 from __future__ import annotations
@@ -23,12 +26,13 @@ from contextlib import suppress
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from ..core.lint.render import GRAPH_PAGE
 from ..core.reporting.colour import mark, show
 from ..errors import SpecError
-from .answers import Answers, error
+from .answers import Answers, error, said
+from .start import PROJECT, Start
 from .workspace import Workspace
 
 STATIC = Path(__file__).parent / "static"
@@ -36,6 +40,7 @@ STATIC = Path(__file__).parent / "static"
 SHARED = {f"graph/{name}": GRAPH_PAGE / name for name in ("graph.js", "graph.css")}
 HOST = "127.0.0.1"
 MAX_BODY = 1_000_000  # bytes of a request: an edit is a few lines
+NOT_OPEN = error(HTTPStatus.NOT_FOUND, "this project is not open; open it from the first page")
 LINGER = 2.0  # seconds that a refused request has to finish sending its body
 
 
@@ -48,10 +53,27 @@ class App(ThreadingHTTPServer):
         sys.platform != "win32"
     )  # where it would share the port with another program that listens there
 
-    def __init__(self, workspace: Workspace, port: int = 0, token: str | None = None) -> None:
+    def __init__(self, project: Workspace | Path, port: int = 0, token: str | None = None) -> None:
+        """project: the one that the page shows, or a folder without one, where the first page starts."""
         super().__init__((HOST, port), Handler)
-        self.answers = Answers(workspace)
         self.token = token or secrets.token_urlsafe(24)
+        self.home = str(project.root) if isinstance(project, Workspace) else ""
+        self.open: dict[str, Answers] = {self.home: Answers(project)} if isinstance(project, Workspace) else {}
+        self.start = Start(project.root.parent if isinstance(project, Workspace) else project, self.open_project)
+        self._opening = threading.Lock()
+
+    @property
+    def answers(self) -> Answers:
+        """Of the project that the command named."""
+        return self.open[self.home]
+
+    def open_project(self, folder: Path) -> str:
+        """Open the project in `folder`, if it is not open yet; the address of its page. A run that goes in another project
+        goes on."""
+        with self._opening:
+            if str(folder) not in self.open or not (folder / PROJECT).is_file():  # it may be gone since
+                self.open[str(folder)] = Answers(Workspace(folder))
+        return f"/?token={self.token}&project={quote(str(folder), safe='')}"
 
     @property
     def port(self) -> int:
@@ -127,14 +149,18 @@ class Handler(BaseHTTPRequestHandler):
                     b"Open the address choicegraph ui printed: it holds the token.",
                     "text/plain; charset=utf-8",
                 )
-            return self._file(STATIC / "index.html")
+            first = "start" in query or query.get("project", self.server.home) not in self.server.open
+            return self._file(STATIC / ("start.html" if first else "index.html"))
         if url.path.startswith("/static/"):
             name = url.path[len("/static/") :]
             return self._send_file(SHARED[name]) if name in SHARED else self._file(STATIC / name)
         if url.path.startswith("/api/"):
             if not self._knows(self.headers.get("X-Token", "")):
                 return self._refuse(HTTPStatus.FORBIDDEN, "no token")
-            return self._said(*self.server.answers.to_question(url.path[len("/api/") :], query))
+            route = url.path[len("/api/") :]
+            if route.partition("/")[0] == "start":
+                return self._said(*said(self.server.start.ask, route, query))
+            return self._said(*(answers.to_question(route, query) if (answers := self._project()) else NOT_OPEN))
         return self._refuse(HTTPStatus.NOT_FOUND, "not found")
 
     def _file(self, path: Path) -> None:
@@ -167,24 +193,39 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("send a JSON object")
         except ValueError as exc:  # maybe of the size, and then the body is not read
             return self._refuse_unread(HTTPStatus.BAD_REQUEST, str(exc))
-        self._said(*self.server.answers.to_order(urlparse(self.path).path.removeprefix("/api/"), body))
+        route = urlparse(self.path).path.removeprefix("/api/")
+        if route.partition("/")[0] == "start":
+            return self._said(*said(self.server.start.do, route, body))
+        self._said(*(answers.to_order(route, body) if (answers := self._project()) else NOT_OPEN))
+
+    def _project(self) -> Answers | None:
+        """The project that a page asks about."""
+        return self.server.open.get(unquote(self.headers.get("X-Project", "")) or self.server.home)
 
 
-def serve(project: str | Path, port: int = 0, open_browser: bool = True, flow: str | None = None) -> int:
-    """Run the app until Ctrl-C. Prints the address with its token."""
-    workspace = Workspace(project, flow=flow)
+def serve(project: str | Path | None, port: int = 0, open_browser: bool = True, flow: str | None = None) -> int:
+    """Run the app until Ctrl-C. Prints the address with its token. project: None, or a folder that holds no project, for the
+    first page, where one is opened or made."""
+    here = Path(project or ".").resolve()
+    first = here.is_dir() and not (here / PROJECT).exists()
+    if first and flow:
+        raise SpecError(f"--flow is of a project, and {here} holds none")
+    workspace = None if first else Workspace(here, flow=flow)
     try:
-        app = App(workspace, port)
+        app = App(workspace or here, port)
     except OSError as exc:  # most often another app that still runs there
         raise SpecError(
             f"port {port} of {HOST} can't be used ({exc.strerror}); leave --port out for a free one"
         ) from None
-    show(f"{mark('strong', 'choicegraph ui:')} {workspace.root}")
+    if workspace is None:
+        show(f"{mark('strong', 'choicegraph ui:')} {here} holds no project; the page opens one, or makes one")
+    else:
+        show(f"{mark('strong', 'choicegraph ui:')} {workspace.root}")
+        app.start.recent.add(workspace.root)
     show(f"open {mark('next', app.url)}")
     show(mark("quiet", "Ctrl-C stops it. The files stay the truth: edit them by hand and the page follows."))
-    threading.Thread(
-        target=workspace.state, name="choicegraph-ui-warm", daemon=True
-    ).start()  # read while the browser opens
+    if workspace is not None:  # read while the browser opens
+        threading.Thread(target=workspace.state, name="choicegraph-ui-warm", daemon=True).start()
     if open_browser:
         webbrowser.open(app.url)
     try:

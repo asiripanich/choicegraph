@@ -19,6 +19,7 @@ prints the same options.
 | [`ui`](ui.md) | YAML only | opens the project in your browser: read and edit models, run them and compare the results |
 | [`run`](#run) | everything | lints, then runs the project in its run order |
 | [`study`](#study) | everything | runs the project many times with uncertain numbers drawn, and says how far its results can move and why |
+| [`find`](#find) | everything | runs the project until a result is what you want, and gives the value of one number at which it is |
 | [`new`](#new) | a starter | makes a project folder with every file of a starter, yours to change |
 | [`copy`](#copy) | YAML only | in a project that extends another, brings one model's files into it, to edit there |
 | [`import`](#import) | another tool's configs | turns an ActivitySim configs folder into a project |
@@ -75,7 +76,8 @@ The output on this page is from the MTC example, most of it run on the whole reg
 
 ## Finding the project and the run
 
-- **A project** left out is the nearest folder, at or above this one, that holds a project.yaml.
+- **A project** left out is the nearest folder, at or above this one, that holds a project.yaml. Where there is none, `choicegraph ui` opens on
+  [a page that opens or makes one](ui-start.md).
 - **A run** is a folder or a name. A path that exists wins, else it is `runs/NAME` of that project. So `choicegraph explain
   base tour_mode_choice` and `choicegraph run --from base --name base2` work from inside the project.
 - One run of several seeds is `base/seed_3`, and one of a study `fares_and_fuel/base_007`.
@@ -116,7 +118,7 @@ Checks a project without its data. It exits with 1 when it finds a problem.
 | `--blocks` | also show the phase of each step in [a run in blocks](workers-memory-chunks.md#blocks-blocks), and what such a run cannot do |
 | `--calibration NAME` | also check [a calibration](calibration.md#2-check-it), print what it will do, and write its `parameters.csv`, a row for every cell that may move |
 | `--estimation NAME` | check [an estimation](estimation.md) and its survey project instead |
-| `--packages`, `--flow`, `--scenario`, `--option`, `--sample`, `--inputs-dir`, `--skims-dir` | check what a run with them would read ([shared flags](#every-command)). Without `--scenario`, a line names the scenarios that were not checked |
+| `--packages`, `--flow`, `--scenario`, `--option`, `--sample`, `--inputs-dir`, `--skims-dir` | check what a run with them would read ([shared flags](#every-command)). Without `--scenario`, each scenario's file is only read, and a line names them |
 
 What it checks:
 
@@ -287,23 +289,26 @@ $ choicegraph import activitysim CONFIGS_DIR OUT_DIR
 
 Puts a [scenario](scenarios.md#compare-it-with-the-base)'s saved run beside its base run: summaries, trips, roads, and the time and
 memory of each run, each change with [the range that chance leaves it](how-sure.md#chance-shown-by-itself). It prints what changed most and writes every table to
-`runs/NAME/compare/`. It loads no model.
+`runs/NAME/compare/`. It loads no model, but for `--parts`.
 
 ```console
 $ choicegraph compare dearer_driving
 $ choicegraph compare dearer_driving --base b2
 $ choicegraph compare dearer_driving,fast_transit --segment low_income
+$ choicegraph compare dearer_driving --benefits
 ```
 
 | give | to compare |
 | --- | --- |
-| `dearer_driving` | with `runs/base`, or the run that `run --base` gave it |
+| `dearer_driving` | with `runs/base`, or the run of the scenario that it [starts from](future-years.md#run-and-compare), or the one that `run --base` gave it |
 | `a,b,c` | [several runs](scenarios.md#several-scenarios-at-once) in one table, a column each |
 | `STUDY` | a [study](studies.md): its own runs of the project and of its scenarios, each result with its range |
 | `--base b2` | with `runs/b2`. `--base STUDY/base_000` is a study's own run of the project as it is |
 | `--segment low_income` | a [segment](segments.md) of the project's `segments.yaml` |
 | `--models` | what every model chose too, of one run; several runs, a segment and a study have it anyway |
-| `--anyway` | also runs of different households or seeds, which are refused otherwise |
+| `--benefits` | [who gains](who-gains.md), in dollars and minutes a day, by income. `--by persons.age` takes other groups. It takes about a minute for 50,000 households |
+| `--parts` | [what each change of the scenario did](what-did-what.md), from a few more runs that it makes. `--memory`, `--cores` and `--at-once` are those of [`run`](#run), and `--again` makes them all again |
+| `--anyway` | also runs of another sample or seed, which are refused otherwise |
 
 Households that either run skipped are left out of both. A `note:` line names whatever else differs between the runs: an option,
 a file edited in between, or the version of choicegraph. The command exits with 2 when a run is missing or did not finish. With
@@ -538,7 +543,7 @@ In a file or a pipe it prints [a row for each step](run-output.md#the-time-and-m
 |---|---|
 | `--packages`, `--flow`, `--sample`, `--option`, `--inputs-dir`, `--skims-dir` | as in [every command](#every-command). A run of another flow is named after the flow |
 | `--scenario NAME` | run [a scenario](scenarios.md#run-it), saved to `runs/NAME`. It also takes a file, `FILE.yaml`, or several names, `a,b` |
-| `--base RUN` | the base run whose road times and shadow prices a scenario starts from, [instead of `runs/base`](scenarios.md#memory-and-time) |
+| `--base RUN` | the run whose road times and shadow prices a scenario starts from, instead of [the one that it would take](scenarios.md#starting-from-another-run) |
 | `--cold` | start a scenario's loop from the project's own skims, and its shadow prices afresh |
 | `--seed K` | the seed of the random draws, instead of project.yaml's |
 | `--seeds N` | run with N seeds, saved to `runs/NAME/seed_K`, for [the range of what one run can't tell](how-sure.md#when-to-run-several-seeds), such as traffic |
@@ -648,6 +653,34 @@ $ choicegraph study fares_and_fuel
 
 It writes every result to `runs/NAME/`, and exits with 1 when a run failed. The same command then tries that run again, and makes any run
 that is missing.
+
+## find
+
+Finds the value of one number at which a result is what you want. Three values run at the same time, then one after another, each nearer.
+[Find a value](find-a-value.md) is the guide.
+
+```console
+$ choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[AUTO]' --is -5%
+$ choicegraph find '*_FAR' --between 0 1 --until 'trip_mode_choice[TRANSIT]' --is +10% --keep cheaper_transit
+```
+
+The first word is what changes: a constant, one number of a table of constants (`fare_factor[bus]`), or skims by name, which are read times the number.
+
+| option | meaning |
+|---|---|
+| `--between LOW HIGH` | the lowest and the highest value to try, or changes from the project's own, `+10%` |
+| `--until TABLE[ROWS]` | the result to watch: a table of the [Results tab](ui-results.md), and in brackets its rows, added up. `*` is any text, `a\|b` is either, `a/b` is one for each column that names the rows, and a nest is all its alternatives |
+| `--is GOAL` | a change from the base, `-5%` or `+2000`, or the value itself: `330000`, or `12%` of a share |
+| `--value COLUMN` | what to watch of the table: `count` (the default), `share`, `mean` ... |
+| `--within NEAR` | how near is near enough, `0.1%` or `500` (default: a hundredth of the way to the goal) |
+| `--runs N` | the most runs to make (default 10) |
+| `--keep SCENARIO` | write the answer as `scenarios/SCENARIO.yaml` |
+| `--base RUN` | the saved run to start from (default: the project's own) |
+| `--name NAME` | the folder in `runs/` for its runs (default: `find-` and the number's name) |
+| `--again` | make every run again, also those that are there |
+| `--at-once N`, `--memory GB`, `--cores N`, `--flow` | as for [`study`](#study) |
+
+It exits with 1 when no value gives the goal, and says the nearest. The same command goes on from the runs that are there.
 
 ## local.yaml
 

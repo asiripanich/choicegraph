@@ -66,9 +66,9 @@ def loop(tmp_path, cells):
     return stored(copy_loop(tmp_path / "loop", passes=2), cells)
 
 
-def scenario(project, name, skims):
+def scenario(project, name, skims, **more):
     (project / "scenarios").mkdir(exist_ok=True)
-    (project / "scenarios" / f"{name}.yaml").write_text(yaml.safe_dump({"skims": skims}))
+    (project / "scenarios" / f"{name}.yaml").write_text(yaml.safe_dump({"skims": skims, **more}))
     return name
 
 
@@ -153,7 +153,7 @@ def test_a_saved_run_says_what_it_read_and_reads_it_again(city, capsys):
     run = ["run", str(city), *OPT]
     assert main(run) == main([*run, "--scenario", "dear"]) == 0
     runs, digest = city / "runs", store_digest(city / "inputs" / "skims")
-    said = digest + ' times {"*_fare": 1.7}'
+    said = digest + " times {1.7 for bus_fare, ferry_fare, train_fare}"
     base, dear = (json.loads((runs / name / "run.json").read_text())["state"] for name in ("base", "dear"))
     assert base["skims"] == digest and dear["skims"] == said
     ran, loaded = choices(city, "dear", households=30), choicegraph.load(runs / "dear")
@@ -164,13 +164,15 @@ def test_a_saved_run_says_what_it_read_and_reads_it_again(city, capsys):
     assert_frame_equal(live, read)
 
     assert region(Board(city), "base", "dear").told == []  # what the scenario says is no edit
-    assert status(runs / "dear").stale == []
+    for same in ({"*_fare": 1.7}, {"dist": 1, "train_fare|bus_fare|ferry_fare": 1.7}):  # and it may say it otherwise
+        scenario(city, "dear", {"times": same})
+        assert status(runs / "dear").stale == []
     scenario(city, "dear", {"times": {"*_fare": 1.8}})
     assert "skims: times:" in status(runs / "dear").stale[0].reason
     capsys.readouterr()
     assert main(["config", str(city), "--scenario", "dear"]) == 0
-    line = next(line for line in capsys.readouterr().out.splitlines() if "skims.times" in line)
-    assert '{"*_fare": 1.8}' in line and "scenarios/dear.yaml" in line
+    line = next(line for line in capsys.readouterr().out.splitlines() if "skims.times.*_fare" in line)
+    assert line.split()[1:] == ["1.8", "scenarios/dear.yaml"]
 
 
 def test_times_goes_with_the_store_it_stands_beside(city):
@@ -189,6 +191,23 @@ def test_times_goes_with_the_store_it_stands_beside(city):
         "own": ("other", None),
         "both": ("other", {"dist": 3.0}),
     }
+
+
+def test_the_nearest_file_that_has_a_pattern_for_a_skim_says_its_number(city):
+    """The project, the scenario that one starts from and this one itself: each scales what the nearer ones leave alone."""
+    text = (city / "project.yaml").read_text()
+    said = "skims: {store: skims, times: {'*_fare': 2, dist: 4}}"
+    (city / "project.yaml").write_text(text.replace("skims: skims", said))
+    scenario(city, "2050", {"times": {"bus_fare": 3}})
+    scenario(city, "toll", {"times": {"dist": 1, "car_*": 5}}, extends=2050)
+    scenario(city, "roads", {"store": "other", "times": {"car_time": 6}}, extends=2050)
+    scenario(city, "slow", {"times": {"dist": 7}}, extends="roads")
+    names = {"bus_fare", "train_fare", "dist", "car_time", "car_cost"}
+    read = lambda name: ProjectDecl.load(city, scenario=name).scaling.within(names)
+    assert read("2050") == {"bus_fare": 3, "train_fare": 2, "dist": 4}
+    assert read("toll") == {"bus_fare": 3, "train_fare": 2, "car_time": 5, "car_cost": 5}  # dist: read as it is again
+    assert read("roads") == {"car_time": 6}  # another store, which those numbers were not for
+    assert read("slow") == {"car_time": 6, "dist": 7}
 
 
 def test_times_in_a_list_is_for_the_skims_of_every_store(city, cells):

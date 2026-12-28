@@ -29,6 +29,7 @@ import atexit
 import gc
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -71,7 +72,7 @@ from .core.reporting.colour import mark, show
 from .core.reporting.progress import FILE as EVENTS, working
 from .core.reporting.words import note, problem, said, signed, ticked, warnings_as_notes
 from .core.saved import runs, seeds, study_runs, why, why_words
-from .core.saved.warm import base_name
+from .core.saved.warm import bases
 from .core.settings import calibration, extends, scenarios
 from .core.settings.options import check as check_options
 from .core.settings.project_decl import ProjectDecl
@@ -194,8 +195,8 @@ def add_compare(commands: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--base",
         metavar="RUN",
-        help="the run to compare it with (default: the one that run --base gave, else the run of its flow without a "
-        "scenario, base)",
+        help="the run to compare it with (default: the one that run --base gave, else the run of the scenario that it "
+        "starts from, else the run of its flow without a scenario, base)",
     )
     p.add_argument(
         "--segment",
@@ -214,10 +215,38 @@ def add_compare(commands: argparse._SubParsersAction) -> None:
         action="store_true",
         help="compare runs of different households or seeds too; much of the change is then the sample or the random draws",
     )
+    p.add_argument(
+        "--benefits",
+        action="store_true",
+        help="who gains and who loses, in money and minutes a day: for everyone and for each group of --by. The runs need "
+        "method: eet, and the project a model that says what a dollar is worth (benefits: in its spec)",
+    )
+    p.add_argument(
+        "--by",
+        metavar="TABLE.COLUMN",
+        help="with --benefits, what the groups are of, such as persons.age (default: the income of the households)",
+    )
+    p.add_argument(
+        "--parts",
+        action="store_true",
+        help="of one scenario that changes several things: how much of its change each of them did. This runs the scenario "
+        "with some of its changes and without the others, as often as it takes to tell them apart (4 runs of 2 changes, 8 of "
+        "3, 2 more for each one after that; the scenario and its base run are two of them), and keeps the runs in "
+        "runs/NAME-parts for the next time. `parts:` in the scenario's file names the changes, and puts together those that "
+        "belong together",
+    )
+    p.add_argument("--again", action="store_true", help="with --parts, make its runs again, also those that are there")
+    p.add_argument("--at-once", type=int, metavar="N", help="with --parts, how many runs go at the same time")
+    p.add_argument("--memory", metavar="GB|PERCENT", help="with --parts, the memory that its runs may use together")
+    p.add_argument("--cores", metavar="N", help="with --parts, the processor cores that its runs may use together")
     p.set_defaults(fn=cmd_compare)
 
 
 def cmd_compare(args) -> int:
+    if args.parts:
+        return _what_did_what(args)
+    if used := [f for f in ("again", "at_once", "memory", "cores") if getattr(args, f)]:
+        raise SpecError(f"--{used[0].replace('_', '-')} goes with --parts: compare reads runs that are there")
     if args.project and not args.base and not (Path(args.project) / "project.yaml").exists():
         root = runs.find_project()  # compare A B: B is a run, not a project
         places = [Path(args.project), *([] if root is None else [root / runs.RUNS / args.project])]
@@ -226,6 +255,8 @@ def cmd_compare(args) -> int:
                 f"to compare two runs, use choicegraph compare {args.run} --base {args.project}; for two beside their "
                 f"base, choicegraph compare {args.run},{args.project}"
             )
+    if args.by and not args.benefits:
+        raise SpecError("--by says what the groups of --benefits are of: give both")
     from .core.compare_many import compare_many, write
     from .core.compare_table import lines
     from .core.dashboard.board import Board
@@ -235,14 +266,7 @@ def cmd_compare(args) -> int:
         folders.setdefault(runs.resolve_run(text, args.project).resolve(), text)
     if not folders:
         raise SpecError("name the runs to compare, such as dearer_driving,fast_transit")
-    if args.base:
-        base = runs.resolve_run(args.base, args.project).resolve()
-    else:
-        bases = {_own_base(folder).resolve(): name for folder, name in folders.items()}
-        if len(bases) > 1:
-            each = ", ".join(f"{folder.name} of {name}" for folder, name in bases.items())
-            raise SpecError(f"these runs have different base runs ({each}): say which with --base")
-        base = next(iter(bases))
+    base = runs.resolve_run(args.base, args.project).resolve() if args.base else _own_base(folders)
     if base in folders:
         raise SpecError(f"{base} is the run itself; give --base another run, or leave {folders[base]} out")
     names = {folder: runs.called(folder) for folder in (base, *folders)}
@@ -252,12 +276,67 @@ def cmd_compare(args) -> int:
     root = args.project or runs.project_of(first, runs.read(first))
     models = args.models or args.segment is not None or len(folders) > 1 or any(map(study_runs.is_study, folders))
     board = Board(root, {name: folder for folder, name in names.items()}, models)
+    if args.benefits:
+        from .core.compare_benefits import compare_benefits
+
+        asked = [names[f] for f in folders]
+        show("\n".join(compare_benefits(board, names[base], asked, args.segment, args.by, args.anyway)))
+        return 0
     found = compare_many(board, names[base], [names[f] for f in folders], args.segment, args.anyway)
     write(found)
     show("\n".join(lines(found)))
     if not models:
         show(f"\n{mark('quiet', 'what every model chose too: add')} {mark('next', '--models')}")
     return 1 if found.view.said["refused"] or found.view.said["cannot"] else 0
+
+
+def _what_did_what(args) -> int:
+    from .core.settings import extends, segments
+    from .core.split import Split, out_of_reach
+    from .core.split_table import before, lines
+
+    if other := [f for f in ("models", "anyway", "benefits", "by") if getattr(args, f)]:
+        raise SpecError(f"--parts has no --{other[0]}: it says what each change did to the tables of `compare`")
+    if args.at_once is not None and args.at_once < 1:
+        raise NotRun("--at-once is at least 1")
+    scenario, base, flow = _scenario_of(args.run, args.project)
+    project = args.project or runs.find_project() or "."
+    split = Split.of(project, scenario, flow)
+    base = args.base or base
+    if split.parts.wrong:
+        raise SpecError(split.parts.wrong)
+    if refused := split.refused(base):
+        raise NotRun(refused)
+    there, why = split.standing(base)
+    if args.segment and not args.again:
+        filters = segments.one(extends.chain_of(split.root)[0], args.segment).filters
+        if wrong := out_of_reach({name: f for name, f in there.items() if f is not None}, filters):
+            raise SpecError(f"{wrong}: make them again with --again")
+    show("\n".join(before(split, there, why, args.again)))
+    machine = {"memory": args.memory, "cores": args.cores, "at_once": args.at_once, "again": args.again}
+    with split.made(base, **machine) as (board, called):
+        show("\n" + "\n".join(lines(board, called, split, args.segment)))
+    return 0
+
+
+def _scenario_of(given: str, project: str | None) -> tuple[str, Path | None, str | None]:
+    """The scenario that `compare NAME --parts` is about, and the base run and the flow of its run. NAME: that run, or a scenario that
+    was not run yet."""
+    if "," in given:
+        raise SpecError("--parts takes one scenario at a time apart")
+    try:
+        run = runs.resolve_run(given, project)
+    except SpecError:
+        return given, None, None
+    if seeds.is_seeds(run):
+        run = next(iter(seeds.finished(run).values()), run)
+    meta = runs.read(run)
+    if not meta.get("scenario"):
+        raise SpecError(f"{given} is a run of no scenario, so there is nothing to take apart")
+    base = None
+    if meta.get("base_run"):
+        base = Path(runs.project_of(run, meta)) / meta["base_run"]
+    return meta["scenario"], base if base is not None and base.is_dir() else None, meta.get("flow")
 
 
 def add_compare_activitysim(commands: argparse._SubParsersAction) -> None:
@@ -310,16 +389,32 @@ def cmd_compare_activitysim(args) -> int:
     return int(found.unexplained)
 
 
-def _own_base(scenario: Path) -> Path:
-    """The run that a run is compared with when nobody says which: the one that run --base gave, else its flow's own."""
-    home = seeds.set_of(scenario) or scenario  # runs/NAME, of runs/NAME/seed_K too
-    run = seeds.folder_of(home, seeds.read(home)["seeds"][0]) if seeds.is_seeds(home) else scenario
-    meta = study_runs.read(run) if study_runs.is_study(run) else runs.read(run)
-    decl = ProjectDecl.load(runs.project_of(run, meta), flow=meta.get("flow"))
-    base = decl.root / meta["base_run"] if meta.get("base_run") else home.parent / base_name(decl)
-    if not any((base / marker).exists() for marker in runs.MARKERS):
-        raise SpecError(f"there is no base run at {base} to compare {scenario.name} with: run it, or give --base")
-    return base
+def _own_base(folders: dict[Path, str]) -> Path:
+    """The run that these runs, {folder: how it was given}, are compared with when nobody says which: the nearest that all of
+    them are read against."""
+    of = [_read_against(folder) for folder in folders]
+    shared = [base for base in of[0] if all(base in others for others in of)]
+    if not shared:
+        each = ", ".join(f"{bases[0].name} of {name}" for bases, name in zip(of, folders.values()))
+        raise SpecError(f"these runs have different base runs ({each}): say which with --base")
+    there = [base for base in shared if any((base / marker).exists() for marker in runs.MARKERS)]
+    if not there:
+        name = next(iter(folders)).name
+        where = " or ".join(str(base) for base in shared)
+        raise SpecError(f"there is no base run at {where} to compare {name} with: run it, or give --base")
+    return next((base for base in there if base not in folders), there[0])
+
+
+def _read_against(run: Path) -> list[Path]:
+    """The runs that a run may be compared with, the nearest first: the one that run --base gave; else those of the scenarios
+    that it started from, and its flow's own."""
+    home = seeds.set_of(run) or run  # runs/NAME, of runs/NAME/seed_K too
+    one = seeds.folder_of(home, seeds.read(home)["seeds"][0]) if seeds.is_seeds(home) else run
+    meta = study_runs.read(one) if study_runs.is_study(one) else runs.read(one)
+    decl = ProjectDecl.load(runs.project_of(one, meta), flow=meta.get("flow"))
+    if meta.get("base_run"):
+        return [(decl.root / meta["base_run"]).resolve()]
+    return [(home.parent / name).resolve() for name in bases(decl, meta.get("scenario_extends", ()))]
 
 
 def add_list(commands: argparse._SubParsersAction) -> None:
@@ -699,7 +794,11 @@ def add_ui(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser(
         "ui", help="open the project in a local browser app: the run order, each model's utilities and coefficients"
     )
-    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument(
+        "project",
+        nargs="?",
+        help="project folder (default: the project this folder is in; where there is none, a page to open or make one)",
+    )
     p.add_argument("--port", type=int, default=0, help="the port on 127.0.0.1 (default: a free one)")
     p.add_argument("--no-open", action="store_true", help="print the address but do not open a browser")
     p.add_argument("--flow", help="the flow of run: to show, by name (default: the first one in project.yaml)")
@@ -815,6 +914,8 @@ def cmd_lint(args) -> int:
     )
     if not g.problems and not any(others.values()) and args.calibration:
         g.problems += [Problem(p) for p in _lint_calibration(args, g)]
+    if not args.scenario:
+        g.problems += [Problem(p) for p in scenarios.problems(decl.chain)]
     if not g.problems and not any(others.values()):
         show(
             f"{name} {mark('good', 'no problems')} in {_many(len(g.packages), 'package')} and {_many(n_models, 'model')} "
@@ -988,7 +1089,8 @@ def cmd_config(args) -> int:
     options = option_pairs(args.option, "--option")
     check_options(options, decl, "--option")
     rows = extends.config_rows(decl, options)
-    show(f"{mark('strong', f'{decl.name}:')} {decl.root}" + (f" with {decl.scenario.label}" if decl.scenario else ""))
+    files = " over ".join(layer.label for layer in reversed(decl.scenario.layers)) if decl.scenario else ""
+    show(f"{mark('strong', f'{decl.name}:')} {decl.root}" + (f" with {files}" if files else ""))
     for layer in decl.chain[1:]:
         show(mark("quiet", f"extends {layer.label}: {layer.folder}"))
     width = max([len(k) for k, _, _ in rows] + [4])
@@ -1132,7 +1234,8 @@ def add_run(commands: argparse._SubParsersAction) -> None:
         "--base",
         metavar="RUN",
         help="the base run whose final road times and shadow prices a scenario starts from: a run's name or its folder "
-        "(default: the run of its flow without a scenario, base). compare then puts the run beside that one",
+        "(default: the run of the scenario that it starts from, else the run of its flow without a scenario, base). compare "
+        "then puts the run beside that one",
     )
     p.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
     _data_flags(p)
@@ -1305,6 +1408,80 @@ def cmd_study(args) -> int:
     if args.at_once is not None and args.at_once < 1:
         raise NotRun("--at-once is at least 1")
     return run_study(args)
+
+
+def add_find(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "find",
+        help="find the value of one number at which a result is what you want, by running the model",
+        description="Find the value of one number of the project, such as a toll or a cost per mile, at which a result "
+        "is what you want: `choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[DRIVE*]' --is -5%%`. "
+        "Three values run at the same time, then one after another, each nearer, until the result is near enough. "
+        "The answer comes with the range that chance alone gives it. The runs are in runs/NAME/; stopped, the same command "
+        "carries on from them, and another goal for the same number uses them again.",
+    )
+    p.add_argument(
+        "what",
+        metavar="NUMBER",
+        help="what to change: a constant (costPerMile), one number of a table of constants (fare_factor[bus]), or skims by "
+        "name (*_FAR), which are read times the number",
+    )
+    p.add_argument("project", nargs="?", help="the project folder (default: the project this folder is in)")
+    p.add_argument(
+        "--between",
+        nargs=2,
+        required=True,
+        metavar=("LOW", "HIGH"),
+        help="the lowest and the highest value to try, or changes from the project's own as +10%%",
+    )
+    p.add_argument(
+        "--until",
+        required=True,
+        metavar="TABLE[ROWS]",
+        help="the result to watch: a table of the Results screen (a model's or a summary's), and in brackets its rows, "
+        "added up: * is any text, a|b either, a/b one for each column that names the rows, and a nest is all its alternatives",
+    )
+    p.add_argument(
+        "--is",
+        required=True,
+        metavar="GOAL",
+        help="what the result is to be: a change from the base (-5%%, +2000), or the value itself (330000; 12%% of a share)",
+    )
+    p.add_argument("--value", metavar="COLUMN", help="what to watch of the table: count (the default), share, mean ...")
+    p.add_argument(
+        "--within",
+        metavar="NEAR",
+        help="how near is near enough, as 0.1%% or 500. Default: a hundredth of the way to the goal",
+    )
+    p.add_argument("--runs", type=int, default=10, metavar="N", help="the most runs to make (default 10)")
+    p.add_argument("--keep", metavar="SCENARIO", help="write the answer as scenarios/SCENARIO.yaml")
+    p.add_argument("--base", metavar="RUN", help="the saved run to start from (default: the project's own, runs/base)")
+    p.add_argument("--name", help="the folder in runs/ for the runs (default: find- and the number's name)")
+    p.add_argument("--again", action="store_true", help="make every run again, also those that are there")
+    p.add_argument("--flow", help="the flow of run: to run, by name (default: the first one in project.yaml)")
+    p.add_argument(
+        "--at-once",
+        type=int,
+        metavar="N",
+        help="how many runs go at the same time. Default: as many as the memory (--memory) and the cores allow",
+    )
+    p.add_argument(
+        "--memory",
+        metavar="GB|PERCENT",
+        help="the memory all the runs may use together, as for choicegraph run. Default: local.yaml's memory:, else the "
+        "memory available",
+    )
+    p.add_argument("--cores", metavar="N", help=CORES_HELP)
+    p._negative_number_matcher = re.compile(r"^-(\d[\d,]*\.?\d*|\.\d+)%?$")  # -5% is no flag
+    p.set_defaults(fn=cmd_find)
+
+
+def cmd_find(args) -> int:
+    from .core.find import run_find
+
+    if args.at_once is not None and args.at_once < 1:
+        raise NotRun("--at-once is at least 1")
+    return run_find(args)
 
 
 def add_explain(commands: argparse._SubParsersAction) -> None:
@@ -1515,9 +1692,9 @@ def _find_project(args) -> None:
     if not left_out or args.command in ("list", "compare", "status", "skills") or getattr(args, "resume_from", None):
         return
     found = runs.find_project()
-    if found is None:
+    if found is None and args.command != "ui":  # the app opens on its first page, where a project is picked or made
         raise SpecError("no project folder given, and no project.yaml in this folder or above")
-    args.project = str(found)
+    args.project = found and str(found)
 
 
 class _Parser(argparse.ArgumentParser):
@@ -1558,6 +1735,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_compile,
         add_run,
         add_study,
+        add_find,
         add_explain,
         add_coefficients,
         add_spec,
@@ -1578,7 +1756,7 @@ def _wanted_cores(args) -> int | None:
         return None
     try:
         project = runs.project_of(runs.resolve_run(start)) if start else args.project
-        return ProjectDecl.load(project, flow=args.flow).cores
+        return ProjectDecl.load(project, flow=getattr(args, "flow", None)).cores
     except (SpecError, DataError, OSError, KeyError, ValueError):
         return None  # the command reports it
 
@@ -1604,7 +1782,7 @@ def main(argv: list[str] | None = None) -> int:
     args.argv = given  # a run of several scenarios runs each with it
     try:
         _find_project(args)
-        if hasattr(args, "cores"):
+        if hasattr(args, "cores") and getattr(args, "parts", True):  # compare makes runs only with --parts
             code, more = cores.apply(_wanted_cores(args), sys.argv[1:] if argv is None else None)
             if code is not None:  # the command ran again, with every thread pool sized to --cores
                 return code
