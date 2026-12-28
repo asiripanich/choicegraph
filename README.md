@@ -99,6 +99,7 @@ choicegraph graph . -o model.html
 | --- | --- |
 | a slower, step-by-step first run | [Quickstart](https://cg.amarin.dev/dev/quickstart.html) |
 | let an AI agent do it with you | [Agent skills](https://cg.amarin.dev/dev/agent-skills.html): `choicegraph skills install` |
+| ask from an AI chat what a change would do | [Ask from an AI chat](https://cg.amarin.dev/dev/ai-chat.html): `choicegraph mcp` |
 | install, or get the road assignment (AequilibraE) | [Install](https://cg.amarin.dev/dev/install.html) |
 | run a demand and supply loop | [Run the MTC loop example](https://cg.amarin.dev/dev/mtc-loop.html) |
 | bring your own ActivitySim configs | [Import](https://cg.amarin.dev/dev/import-activitysim.html): `choicegraph import activitysim` |

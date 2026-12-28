@@ -8,6 +8,7 @@ import allocation_project as allocation
 import choicegraph
 import departures_project as departures
 import generation_project as generation
+import household_cars_project as cars
 import leg_departures_project as leg_departures
 import od_project as od
 import participation_project as participation
@@ -84,7 +85,7 @@ def test_lint_reports_a_wrong_setting(tmp_path):
 
 def test_lint_reports_a_wrong_park_and_ride_setting(tmp_path):
     rows = [
-        ("{other: 1}", "with: takes pnr: .*; unknown: other"),
+        ("{other: 1}", "with: takes pnr: .* or cars: .*; unknown: other"),
         ("{pnr: {modes: [PNR]}}", "pnr: needs modes, spaces and full"),
         (LOTS.replace("[PNR]", "[PRN]") + "}}", "pnr: modes: 'PRN' is not one of .*; did you mean 'PNR'"),
         (LOTS.replace("[PNR]", "PNR") + "}}", "pnr: modes: lists the park and ride modes"),
@@ -93,6 +94,32 @@ def test_lint_reports_a_wrong_park_and_ride_setting(tmp_path):
     ]
     for i, (with_, says) in enumerate(rows):
         _reports(pnr.make(tmp_path / str(i), with_), says)
+
+
+def test_lint_reports_a_wrong_setting_of_shared_cars(tmp_path):
+    rows = [
+        ("{cars: [DRIVE]}", "with: takes cars: {modes: .*}, not cars: .'DRIVE'"),
+        ("{cars: {mode: [DRIVE]}}", "with: takes cars: {modes: .*; unknown: mode; missing: modes"),
+        ("{cars: {modes: []}}", "with: cars: modes: is a name or a list of names"),
+        ("{cars: {modes: [DRVE]}}", "with: cars: modes: 'DRVE' is not one of .*; did you mean 'DRIVE'"),
+        ("{cars: {modes: [DRIVE], owned: [cars]}}", "with: cars: owned: is one name"),
+        ("{cars: {modes: [DRIVE]}, pnr: {}}", "with: pnr: and cars: do not work together yet"),
+    ]
+    for i, (with_, says) in enumerate(rows):
+        _reports(cars.make(tmp_path / str(i), with_), says)
+
+
+def test_lint_reports_a_model_that_can_not_share_the_cars(tmp_path):
+    never = (
+        "with: cars: the model never reads chooser.car_available; write it in the availability: of each of its modes"
+    )
+    rows = [
+        ({"project": "seed: 1\nmethod: monte_carlo\n"}, "with: cars: .* needs method: eet in project.yaml"),
+        ({"mode": cars.MODE.replace("chooser.car_available and ", "")}, never),
+        ({"mode": cars.OF_ITS_OWN}, never),  # its own hides the one that says whether a car is left
+    ]
+    for i, (made, says) in enumerate(rows):
+        _reports(cars.make(tmp_path / str(i), **made), says)
 
 
 def test_lint_reports_settings_of_a_kind_that_takes_none(tmp_path):
@@ -114,6 +141,12 @@ def test_a_column_that_nothing_makes_is_named_by_lint_and_by_the_run(tmp_path):
                 LOTS.replace("pnr_spaces", "lots") + "}}",
                 "zones.lots",
                 "pnr: names 'lots', which is not a zones column",
+            ),
+            (
+                cars,
+                "{cars: {modes: DRIVE, owned: vans}}",
+                "households.vans",
+                "owned: 'vans' is not a households column",
             ),
         ]
     ):

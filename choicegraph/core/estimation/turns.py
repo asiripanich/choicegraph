@@ -12,6 +12,9 @@ read what is there by then: how much of a person's day is still free, and what t
 A household's vehicles are chosen in rounds too, with no windows: the second sees the first. There the columns that say
 what each vehicle is are empty, and are put back a round at a time (`ModelCall._rounds_on_the_table`).
 
+What a kind works out from what everybody took (whether a car was left for a tour, `Kind.fills`) is there for its own model
+and for those after it.
+
 The order is that of our project's run: a survey project need not list its models. A scheduling model here is any with
 a `sequence:`. What it chose for a tour is the row of its alternatives with the tour's own start and end (its `keep:`
 columns).
@@ -32,6 +35,7 @@ from ...narrow import widen
 from ...spec import ChoiceModel, Sequence
 from ...spec_tree import _refs
 from ..choices import rounds
+from ..packages.depends import stored
 from ..packages.extensions import find_kind
 from ..project import Project
 from ..steps.step_context import StepContext
@@ -59,16 +63,29 @@ class _Scheduler:
 
 
 @dataclass
+class _Filler:
+    """A model of our run whose kind works out columns that the survey may lack."""
+
+    package: PackageDecl
+    step: ModelStep
+    model: Any
+    columns: set[str]  # tours.car_available
+
+
+@dataclass
 class Turns:
     """The turns of our run's models, on the survey's tables."""
 
     ours: Project
     survey: Project
+    # (package, step) of a model that is estimated -> the columns with what its choosers took
+    observed: dict[tuple[str, str], tuple[str, ...]] = field(default_factory=dict)
     order: list[tuple[str, str]] = field(init=False)  # (package, step) of every step of our run
     schedulers: dict[int, _Scheduler] = field(init=False)  # by their place in it
+    fillers: dict[int, _Filler] = field(init=False)
 
     def __post_init__(self) -> None:
-        self.order, self.schedulers = [], {}
+        self.order, self.schedulers, self.fillers = [], {}, {}
         for place, (name, i) in enumerate(self.ours.plan.steps):
             package = self.ours.declarations.packages[name]
             step = package.steps[i]
@@ -77,6 +94,8 @@ class Turns:
                 model, compiled = self.ours._compiled(step)
                 if isinstance(model, ChoiceModel) and model.sequence is not None:
                     self.schedulers[place] = _Scheduler(package, step, model, compiled)
+                if columns := worked_out(self.ours, step):
+                    self.fillers[place] = _Filler(package, step, model, columns)
 
     def before(self, package: str, model: str) -> list[_Scheduler]:
         """The scheduling models whose choices the windows and chains hold when the turn of this one comes. Raises when
@@ -101,10 +120,24 @@ class Turns:
                 for m in [*(s.model for s in before.values()), model]:
                     self._whose(m)
                 rounds.rewind(ctx, model, [s.model for s in before.values()], lambda m: self._scheduled(before[m.name]))
-            hook = find_kind(step.options["kind"]).on_survey if "kind" in step.options else None
-            if hook is not None:
-                hook(StepContext(self.survey, self.survey.declarations.packages[package], step, "micro"), model)
+            reads = self._reads(package, step) if self.fillers else set()
+            for f in (f for place, f in self.fillers.items() if place < turn and f.columns & reads):
+                self._work_out(f.package, f.step, f.model)
+            self._work_out(self.survey.declarations.packages[package], step, model)
             yield
+
+    def _work_out(self, package: PackageDecl, step: ModelStep, model: Any) -> None:
+        """Write what a run would have of a model's rows, where its kind says how."""
+        hook = find_kind(step.options["kind"]).on_survey if "kind" in step.options else None
+        if hook is not None:
+            observed = self.observed.get((package.name, step.label), ())
+            hook(StepContext(self.survey, package, step, "micro"), model, observed)
+
+    def _reads(self, package: str, step: ModelStep) -> set[str]:
+        """The stored columns that a model of the survey project reads, as `tours.start`."""
+        graph, decl = self.survey.graph, self.survey.declarations
+        mine = (t for t in graph.touched if (t.package, graph.nodes[t.step].label) == (package, step.label))
+        return {f"{table}.{column}" for t in mine for table, column in stored(decl, t.reads)}
 
     def _whose(self, model: ChoiceModel) -> None:
         """Raises when nothing says whose hours a model's rows take: every hour would look free."""
@@ -164,6 +197,14 @@ class Turns:
         rows = rows.filter(pl.col(key).is_in(self._rows(s).implode()))
         out = rows.select(pl.col(key).alias("key"), number, option=matched(rows, columns, alternatives, s.step.label))
         return out.drop_nulls().sort(number, maintain_order=True).select("key", "option")
+
+
+def worked_out(ours: Project, step: ModelStep) -> set[str]:
+    """The columns that the kind of a step works out from what a survey's people took (Kind.fills)."""
+    if "kind" not in step.options:
+        return set()
+    model, options = ours._compiled(step)[0], step.own_options(ours.declarations)
+    return set(find_kind(step.options["kind"]).touches("fills", model, options))
 
 
 def kept(project: Project, model: ChoiceModel) -> list[str]:

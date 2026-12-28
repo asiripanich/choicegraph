@@ -274,6 +274,10 @@ class Skims:
         m = self.matrix(name, period)
         return m[orig] if dest is None else m[np.ix_(orig, dest)]
 
+    def block_back(self, name: str, period: str, orig, dest) -> np.ndarray:
+        """The way back of `block`: from each zone of dest to each of orig, in the same shape."""
+        return self.block(name, period, dest, orig).T
+
     def lookup(self, name: str, orig, dest, period) -> np.ndarray:
         return self.gather(name, self.positions(orig), self.positions(dest), period)
 

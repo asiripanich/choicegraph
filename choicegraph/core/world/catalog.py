@@ -304,9 +304,9 @@ class SkimCatalog:
         return [s.store for s in self._sources if s.store is not None]
 
     @property
-    def two_zones(self) -> bool:
-        """The first entry names small zones, laid over its store."""
-        return any(s.small_zones is not None for s in self._sources)
+    def small_zones(self) -> Path | None:
+        """The folder of small zones that an entry lays over its store: there are two zone levels then."""
+        return next((s.small_zones for s in self._sources if s.small_zones is not None), None)
 
     def refresh(self) -> None:
         """Convert the stores' omx files again if they changed since they were made (`SkimSource.refresh`)."""

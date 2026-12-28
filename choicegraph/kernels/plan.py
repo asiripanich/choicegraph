@@ -6,7 +6,7 @@ with and which models they refuse. Hidden from them here: sorting an expression 
 with, one place for expressions that read alike (`Planner`); a value for each row as numbers
 (`as_columns`); the rows of coefficients and which of them a model keeps (`coefficient_rows`); the
 combinations of periods, and the form a skim store's matrices are read in (`by_periods`,
-`example_legs`). Nothing here knows Numba.
+`example_legs`, `SkimTypes`), also those of two zone levels (`small_leg`). Nothing here knows Numba.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from ..evaluator import Evaluator
 from ..expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, UNARY, Op
 from ..spec import Alternative, ChoiceModel
 from ..spec_tree import ALT, Ref, index_nodes, is_param_leaf, split_period
+from ..twozone import TwoZoneSkims
 
 ALT_END = ALT  # the end of a skim leg that is the zone being computed: a logsum's pair, a model's alternative
 
@@ -367,11 +368,15 @@ def by_periods(
         found = [np.flatnonzero(of_pair == c) for c in used]
 
     def matrix(leg: Leg, chooser: int) -> Any:
-        read = skims.transposed if transposed is not None and transposed(leg) else skims.matrix
+        turned = transposed is not None and transposed(leg)
         if leg.pinned:
-            return _leg_arrays(read(leg.name, leg.pinned))
-        groups = periods[leg.period]
-        return _leg_arrays(read(leg.name, str(groups.labels[groups.codes[chooser]])))
+            label = leg.pinned
+        else:
+            groups = periods[leg.period]
+            label = str(groups.labels[groups.codes[chooser]])
+        if isinstance(skims, TwoZoneSkims):
+            return small_leg(skims, leg.name, label, turned)
+        return _leg_arrays((skims.transposed if turned else skims.matrix)(leg.name, label))
 
     calls = []
     for pairs in found:
@@ -404,16 +409,50 @@ def _leg_arrays(m: Any) -> Any:
     return np.ascontiguousarray(m, dtype=np.float64)
 
 
-def example_legs(plan: KernelPlan, coding: Mapping[str, str] | None = None) -> tuple:
-    """The legs of the types a run gives a kernel of `plan` for a skim store: float32 matrices, and
-    `coding` (skim name -> "uint8" or "uint16", as `SkimStore.coding` gives it) the coded ones."""
+_NO_MATRIX = np.zeros((1, 1), dtype=np.float32)  # between large zones, of a skim that only pairs of small zones have
+_NO_MATRIX.flags.writeable = False
+
+
+def small_leg(skims: TwoZoneSkims, name: str, period: str, transposed: bool = False) -> tuple:
+    """What a kernel reads a leg from with two zone levels, without a copy: ((the large zones' matrix,), each small
+    zone's row of it), and for a skim that pairs of small zones have too, ((the matrix,), (the row, where each origin's
+    pairs start, their destinations, their values)). A cell is then what `TwoZoneSkims.gather` gives."""
+    large, at, pairs = skims.parts(name, period, transposed)
+    matrix = (_NO_MATRIX if large is None else _leg_arrays(large),)
+    if pairs is None:
+        return matrix, _closed(at)
+    return matrix, (_closed(at), _closed(pairs.start), _closed(pairs.dest), _closed(pairs.read))
+
+
+def _closed(a: np.ndarray) -> np.ndarray:
+    """A view of `a` that is contiguous and closed to writing, as the arrays that a small zones folder maps are."""
+    return read_only(np.ascontiguousarray(a).view(np.ndarray))
+
+
+@dataclass(frozen=True)
+class SkimTypes:
+    """How a project's skims are kept, which is what its kernels are compiled for."""
+
+    codes: Mapping[str, str] = field(default_factory=dict)  # skim -> "uint8" or "uint16": the coded ones
+    pairs: frozenset[str] | None = None  # with two zone levels, the skims that pairs of small zones have
+
+
+def example_legs(plan: KernelPlan, types: SkimTypes | None = None) -> tuple:
+    """The legs of the types a run gives a kernel of `plan` for skims kept as `types` says (all float32 between one
+    level of zones without it)."""
+    types = types or SkimTypes()
 
     def one(leg: Leg) -> Any:
-        matrix = read_only(np.zeros((1, 1), dtype=np.float32))
-        kind = (coding or {}).get(leg.name)
-        if kind is None:
+        matrix: Any = read_only(np.zeros((1, 1), dtype=np.float32))
+        if (kind := types.codes.get(leg.name)) is not None:
+            matrix = read_only(np.zeros((1, 1), dtype=kind)), read_only(np.zeros(1, dtype=np.float32))
+        if types.pairs is None:
             return matrix
-        return read_only(np.zeros((1, 1), dtype=kind)), read_only(np.zeros(1, dtype=np.float32))
+        ints = read_only(np.zeros(2, dtype=np.int64))
+        if leg.name not in types.pairs:
+            return (matrix,), ints
+        dest, values = read_only(np.zeros(1, dtype=np.int32)), read_only(np.zeros(1, dtype=np.float32))
+        return (matrix,), (ints, ints, dest, values)
 
     return tuple(one(leg) for leg in plan.legs)
 

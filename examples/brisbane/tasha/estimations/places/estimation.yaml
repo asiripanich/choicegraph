@@ -1,0 +1,6 @@
+# Where people go for what they do. It reads how good the ways there are, so accept `ways` first.
+survey: ../../survey
+models:
+  activity_place: {observed: activities.zone_seen, sample: 100}
+parameters:   # each coefficient by itself
+- {rows: {activity_place: "*"}, group: each}

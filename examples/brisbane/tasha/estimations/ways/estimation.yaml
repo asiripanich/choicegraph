@@ -1,0 +1,6 @@
+# How a trip is made, on the trips of the homes where everybody's day is known: with what the home had to offer.
+survey: ../../survey
+models:
+  trip_way: {observed: trips.way_seen}
+parameters:   # each coefficient by itself
+- {rows: {trip_way: "*"}, group: each}

@@ -12,6 +12,7 @@ import threading
 import zlib
 from contextlib import contextmanager
 from datetime import datetime
+from importlib.resources import files
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import quote, urlencode
@@ -364,9 +365,11 @@ def test_formulas_are_edited_added_and_taken_out_with_the_names_that_fit(app, pa
     page.get_by_label("Holds for").select_option(label="Train (train)")
     page.get_by_role("combobox", name="Formula").click()
     page.keyboard.type("distance + 1")
+    page.evaluate(
+        "() => { const ask = requestAnimationFrame; window.requestAnimationFrame = (f) => setTimeout(ask, 300, f); }"
+    )
     page.get_by_role("button", name="Add anyway").click()
-    sees(page, "nothing was written", "main .notice")  # and what was typed is still there to be mended
-    page.wait_for_function("() => document.activeElement.matches('.fline input, .area')")
+    sees(page, "nothing was written", "main .notice")  # and what was typed is still there to be mended, at once
     page.keyboard.press("Control+a")
     page.keyboard.type("od.dist + 1 # A long way")
     page.keyboard.press("Enter")
@@ -820,6 +823,236 @@ def test_every_formula_of_a_starter_is_the_same_once_it_is_typed_letter_by_lette
         return [n, wrong];
     }""")
     assert said[0] > 500 and said[1] == []
+
+
+def number(page, name: str):
+    """A number of the table, by the name of its row and of its column."""
+    return page.locator(f'.sheet .num[aria-label^="{name}"]')
+
+
+def drag(page, start, end) -> None:
+    (x, y), (u, v) = (
+        (b["x"] + b["width"] / 2, b["y"] + b["height"] / 2) for b in (start.bounding_box(), end.bounding_box())
+    )
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(u, v, steps=4)
+    page.mouse.up()
+
+
+def clipped(page, kind: str, text: str = "") -> str:
+    """Copies, cuts or pastes where the keyboard is, with a clipboard of the test's own: a browser without a window may have none."""
+    return page.evaluate(
+        """([kind, text]) => {
+        const held = { getData: () => text, setData: (_, all) => { text = all; } };
+        const event = new Event(kind, { bubbles: true, cancelable: true });
+        document.activeElement.dispatchEvent(Object.defineProperty(event, "clipboardData", { value: held }));
+        return text;
+    }""",
+        [kind, text],
+    )
+
+
+def test_many_numbers_are_changed_at_once_and_taken_back_at_once(app, page, city):
+    csv = city / CSV
+    was = csv.read_bytes()
+    go(page, app, "travel.tour_mode")
+    drag(page, number(page, "Constant, Shared ride"), number(page, "Several parts, Wtp ivt, Bus"))
+    # the numbers that stand for the whole of their row are not in it, as the first column is not
+    assert words(page, ".rbar b") == "5 numbers and 1 blank"
+    page.keyboard.type("x0.5")
+    sees(page, "Enter changes all 5", ".rbar")
+    page.keyboard.press("Enter")
+    sees(page, "5 numbers changed", ".savebar")
+    halved = csv.read_bytes()
+    assert halved == was.replace(b"asc,low,,,-1.5,0.1,0.3,", b"asc,low,,,-0.75,0.05,0.15,").replace(
+        b",0.20,0.16,", b",0.1,0.08,"
+    )
+    assert words(page, ".rbar b") == "5 numbers and 1 blank"  # the same ones: something else can be done with them
+    page.keyboard.type("-9")
+    page.keyboard.press("ControlOrMeta+Enter")
+    sees(page, "6 numbers changed", ".savebar")
+    assert b"asc,low,,,-9,-9,-9," in csv.read_bytes()
+    page.keyboard.press("ControlOrMeta+Z")
+    sees(page, "5 numbers changed", ".savebar")
+    assert csv.read_bytes() == halved
+    page.get_by_role("button", name="Undo", exact=True).click()
+    sees(page, "No changes", ".savebar")
+    assert csv.read_bytes() == was
+    page.get_by_role("button", name="Redo", exact=True).click()
+    sees(page, "5 numbers changed", ".savebar")
+    assert csv.read_bytes() == halved
+    thai = '{key: "ผ", code: "KeyZ", ctrlKey: true, bubbles: true}'  # Ctrl+Z while the keyboard writes Thai
+    page.evaluate(f'document.activeElement.dispatchEvent(new KeyboardEvent("keydown", {thai}))')
+    sees(page, "No changes", ".savebar")
+    assert csv.read_bytes() == was
+
+
+def test_the_bar_of_the_chosen_numbers_adds_to_them_and_says_first_what_they_become(app, page, city):
+    go(page, app, "travel.tour_mode")
+    page.locator('.row[data-term="0"] > .td').nth(2).click(position={"x": 3, "y": 3})  # beside the number of Train
+    page.keyboard.press("Shift+ArrowRight")
+    page.keyboard.press("Shift+ArrowRight")
+    page.keyboard.press("Shift+ArrowLeft")
+    assert words(page, ".rbar b") == "2 numbers"
+    page.get_by_label("What to do with them").select_option(label="Add")
+    page.get_by_label("Add", exact=True).fill("0.25")
+    sees(page, "gives 0.35 to 0.55", ".rbar")
+    page.get_by_role("button", name="Change all 2").click()
+    sees(page, "2 numbers changed", ".savebar")
+    assert "asc,low,,,-1.5,0.35,0.55,,,," in (city / CSV).read_text(encoding="utf-8")
+    assert page.evaluate("document.activeElement.value") == "0.35"  # the keyboard is back in the first of them
+    page.keyboard.press("Escape")
+    assert page.locator(".rbar").count() == 0 and page.evaluate("document.activeElement.value") == "0.35"
+
+
+def test_a_row_is_chosen_by_its_number_and_a_column_by_its_head(app, page, city):
+    go(page, app, "travel.tour_mode")
+    page.locator(".th > .hc", has_text="Walk").click()
+    count = page.locator(".rbar b")
+    assert count.inner_text() == "2 numbers and 3 blanks"  # the constant and B walk dist
+    row = page.locator('.row[data-term="2"] > .rn')
+    row.click()
+    assert count.inner_text() == "1 number and 6 blanks"
+    page.keyboard.press("ControlOrMeta+R")
+    sees(page, "6 numbers changed", ".savebar")
+    assert "b_one_car,,,-0.4,-0.4,-0.4,-0.4,-0.4,-0.4,-0.4,\n" in (city / CSV).read_text(encoding="utf-8")
+    page.keyboard.press("Delete")
+    sees(page, "One is 0 and not blank: its row needs a number.", ".rbar")
+    assert "b_one_car,,,0,,,,,,,\n" in (city / CSV).read_text(encoding="utf-8")
+
+
+def test_numbers_go_to_a_spreadsheet_and_come_back_to_the_rows_of_their_names(app, page, city):
+    csv = city / CSV
+    was = csv.read_text(encoding="utf-8")
+    go(page, app, "travel.tour_mode")
+    page.locator('.row[data-term="2"] > .rn').click()
+    page.locator('.row[data-term="4"] > .rn').click(modifiers=["Shift"])
+    copied = clipped(page, "copy")
+    heads, *rows = [line.split("\t") for line in copied.splitlines()]
+    assert heads == ["", "Drive alone", "Shared ride", "Train", "Bus", "Ferry", "Walk", "Bike"]
+    assert [r[0] for r in rows] == ["B one car", "B pass", "Several parts, B walk dist", "Several parts, Lambda walk"]
+    assert rows[0][1:] == ["-0.4", "", "", "", "", "", ""] and rows[1][1] == "0.8"
+    clipped(page, "paste", copied)
+    sees(page, "The table has these numbers already.", ".rbar")
+    page.keyboard.press("Escape")
+    number(page, "Constant, Bus").click()  # wherever the keyboard is
+    clipped(page, "paste", "\tWalk\tBus\nConstant\t0,5\t0,25\nB walk dist\t-2\t")
+    sees(page, "The table has no row called “B walk dist”.", ".rbar")
+    assert csv.read_text(encoding="utf-8") == was  # all of them or none
+    with page.expect_response(re.compile(r"/api/step\?")):  # the page reads the model again soon after an edit
+        clipped(page, "paste", "\tWalk\tBus\nb_walk_dist\t-2\t\nConstant\t0,5\t0,25\n")
+    page.wait_for_timeout(100)
+    sees(page, "3 numbers changed.", ".rbar")
+    # the constant of walking is one number for every income
+    assert csv.read_text(encoding="utf-8") == was.replace("0.3,,,,", "0.25,,,,").replace(
+        "0.9,-2.5", "0.5,-2.5"
+    ).replace("-1.6", "-2")
+
+
+PASTED = {  # what is pasted from the number of `two` under 1 car on -> what each number becomes, or why none does
+    "5\t6\r\n7\t8\r\n": {1: "5", 2: "6", 3: "7", 4: "8"},
+    "\u22120.5\t(2)": {1: "-0.5", 2: "-2"},
+    "0,5\t1,25": {1: "0.5", 2: "1.25"},
+    "1,234.5\t2": {1: "1234.5"},  # the 2 is there already
+    "1,234": "1,234 can be read in two ways. Copy the numbers without a comma.",
+    "9\tx": "“x” is not a number (two, 2 cars).",
+    "\t9\n\t": {1: "", 2: "9", 3: "", 4: ""},  # blanks are pasted too
+    "5\n6\n7": {1: "5", 3: "6", 0: "7"},
+    "5\t6\t7": "3 columns were copied, and the table has 2 from here on.",
+    "5\n6\n7\n8": "4 rows were copied, and the table has 3 from here on.",
+    "three\t8\t9\nTwo\t6\t7": {1: "6", 2: "7", 3: "8", 4: "9"},
+    "\t2 cars\t1 car\ntwo\t8\t9": {1: "9", 2: "8"},
+    "name\t1\t2\nb_two\t9\t8": {1: "9", 2: "8"},  # as the CSV has them
+    "four\t8\t9": "The table has no row called “four”. Copy the numbers alone to paste them as they stand.",
+    "\t3 cars\ntwo\t9": "The table has no column called “3 cars”. Copy the numbers alone to paste them as they stand.",
+    "two\t9\t": {1: "9", 2: ""},
+    "cost\t-0.2\t-0.3": "cost has one number for several columns, and gets both -0.2 and -0.3.",
+}
+
+
+def test_what_a_spreadsheet_copies_is_read_as_a_person_reads_it(app, page):
+    go(page, app)
+    page.get_by_role("navigation", name="Screens").wait_for()
+    said = page.evaluate(
+        """async (pasted) => {
+        const { fit, rowsOf } = await import("./static/clipboard.js");
+        const heads = ["No car", "1 car", "2 cars"], ids = ["0", "1", "2"];
+        let n = 0;
+        const place = (text, wide = false) => text === null ? null : { cells: [{ cell: n++, text, value: Number(text) }], wide };
+        const cost = place("-0.1", true);  // one number for the whole row
+        const rows = { two: [null, "1", "2"].map((t) => place(t)), three: [null, "3", "4"].map((t) => place(t)), cost: [cost, cost, cost] };
+        const lines = Object.entries(rows).map(([name, places]) => ({ names: [name, `b_${name}`], heads, ids, places }));
+        return pasted.map((text) => {
+            const { to, no } = fit(rowsOf(text), lines, { l0: 0, l1: 0, h0: 1, h1: 1 });
+            return no || [...to].map(([n, { value }]) => [n, value]);
+        });
+    }""",
+        list(PASTED),
+    )
+    assert {text: got if isinstance(got, str) else dict(got) for text, got in zip(PASTED, said, strict=True)} == PASTED
+
+
+@pytest.mark.parametrize(
+    "place",
+    ["auto_ownership", "mandatory_tour_scheduling_work", "cdap|cdap.yaml", "tour_mode_choice", "workplace_location"],
+)
+def test_every_kind_of_table_comes_back_from_a_spreadsheet_as_it_went(starter, page, place):
+    go(page, starter, quote(f"activitysim.{place}"))
+    page.locator(".sheet .num").first.click()
+    page.keyboard.press("ControlOrMeta+A")
+    count = page.locator(".rbar b")
+    count.wait_for()
+    copied = clipped(page, "copy")
+    assert int(count.inner_text().split()[0]) > 20 and len(copied.splitlines()) > 7
+    clipped(page, "paste", copied)
+    sees(page, "The table has these numbers already.", ".rbar")
+
+
+def test_a_phone_has_number_keys_with_a_minus_and_a_way_to_the_next_number(app, browser, city):
+    window = browser.new_context(viewport={"width": 402, "height": 700}, has_touch=True)
+    # Firefox and a computer's WebKit may not say of themselves that they are touched
+    window.add_init_script(
+        """{ const real = matchMedia.bind(window); window.matchMedia = (q) => real(q.replace("(pointer: coarse)", "all")); }"""
+    )
+    page = window.new_page()
+    go(page, app, "travel.tour_mode")
+    keys = page.get_by_role("group", name="Number keys")
+
+    def tap(*names: str) -> None:
+        for name in names:
+            keys.get_by_role("button", name=name, exact=True).tap()
+
+    train = number(page, "Constant, Train")
+    train.tap()
+    assert train.get_attribute("inputmode") == "none"  # the phone's own keys stay away
+    # a finger that swipes the table after that scrolls it, and chooses no numbers
+    for name, kind, held in (
+        ("Constant, Train", "pointerdown", 1),
+        ("B pass", "pointermove", 1),
+        ("B pass", "pointercancel", 0),
+    ):
+        spot = number(page, name).bounding_box()
+        number(page, name).dispatch_event(
+            kind, {"pointerType": "touch", "buttons": held, "clientX": spot["x"] + 9, "clientY": spot["y"] + 9}
+        )
+    assert words(page, ".nname") == "Constant Train" and not page.locator("[data-in]").count()
+    tap("1", "Point", "2", "Change the sign", "5", "Delete", "Next number")
+    sees(page, "Undo", ".npad")
+    assert words(page, ".nname") == "Constant Bus"
+    assert "asc,low,,,-1.5,-1.2,0.3," in (city / CSV).read_text(encoding="utf-8")
+    page.locator('.row[data-term="0"] > .rn').tap()
+    assert words(page, ".nname") == "7 numbers -2.5 to 0.9"
+    tap("Multiply by", "2", "All 6")
+    page.wait_for_function("document.querySelector('.nname').innerText.includes('-5 to 1.8')")
+    assert "asc,low,,,-3,-2.4,0.6," in (city / CSV).read_text(encoding="utf-8")
+    tap("Undo")
+    page.wait_for_function("document.querySelector('.nname').innerText.includes('-2.5 to 0.9')")
+    assert page.evaluate("document.documentElement.scrollWidth") == 402
+    tap("Done")
+    keys.wait_for(state="hidden")
+    sees(page, "1 number changed", ".savebar")
+    window.close()
 
 
 def test_a_comment_after_a_new_term_is_its_name(app, page, city):
@@ -1639,7 +1872,8 @@ def test_the_last_click_is_the_one_that_is_answered(app, page):
     card = page.get_by_role("article", name="tour_mode")
     card.get_by_role("columnheader", name="Chosen when available").wait_for()
     numbers = card.locator("tbody").inner_text()
-    page.get_by_role("button", name="had a 5% chance or more").click()
+    with page.expect_request(re.compile("dashboard/could.*likely=1")):  # it is dimmed before it has asked
+        page.get_by_role("button", name="had a 5% chance or more").click()
     page.wait_for_function("document.querySelector('.cresult.cdim')")
     page.get_by_role("button", name="was available").click()
     page.wait_for_function("!document.querySelector('.cresult.cdim')")
@@ -3987,3 +4221,42 @@ def test_the_project_against_an_activitysim_run_names_the_model_and_the_term(imp
     page.get_by_role("row", name="b_size[alt] * chooser.size").first.get_by_text("0.7 × ").wait_for()
     page.get_by_role("button", name="Open the model").click()
     page.get_by_text("Click any number").wait_for()
+
+
+# ---------------------------------------------------------------------- the chart that `choicegraph mcp` sends to a chat app
+def test_the_chart_in_a_chat_is_drawn_from_what_the_app_hands_it(page):
+    """As the MCP Apps extension has it: the chart greets the app that holds it, gets the answer of the tool, and says how high it is."""
+    html = (files("choicegraph.chat") / "chart.html").read_text(encoding="utf-8")
+    change = {
+        "was": "4.0%",
+        "now": "11.6%",
+        "by": "+7.6",
+        "x": 7.6,
+        "low": 6.9,
+        "high": 8.3,
+        "range": "+6.9 to +8.3 points",
+    }
+    rows = [
+        {"label": "Bike", **change, "clear": True},
+        {"label": "<b>Bus</b>", **change, "x": -0.1, "low": -1, "clear": False},
+    ]
+    part = {"title": "Tours by mode", "kind": "changes", "unit": "points", "rows": rows}
+    chart = {"title": "dearer beside base", "about": "300 households", "run": "dearer", "base": "base", "parts": [part]}
+    page.set_content("<iframe style='width: 100%'></iframe>")
+    page.evaluate(
+        """([html, chart]) => {
+          const frame = document.querySelector("iframe"), tell = (m) => frame.contentWindow.postMessage({ jsonrpc: "2.0", ...m }, "*");
+          addEventListener("message", ({ data }) => {
+            if (data.method === "ui/initialize") tell({ id: data.id, result: { hostContext: { theme: "dark" } } });
+            if (data.method === "ui/notifications/initialized") tell({ method: "ui/notifications/tool-result", params: { structuredContent: chart } });
+            if (data.method === "ui/notifications/size-changed") frame.height = data.params.height;
+          });
+          frame.srcdoc = html;
+        }""",
+        [html, chart],
+    )
+    inside = page.frame_locator("iframe")
+    inside.locator("html[data-theme=dark] h1:text-is('dearer beside base')").wait_for()
+    assert inside.locator("tbody tr:not(.axis) td:first-child").all_inner_texts() == ["Bike", "<b>Bus</b>"]
+    assert inside.locator("td.track circle").count() == 2
+    page.wait_for_function("document.querySelector('iframe').height > 150")

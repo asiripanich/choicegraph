@@ -1,0 +1,16 @@
+# What the survey saw. It is empty where only the suburb of an address is known, and so are places outside the region.
+entities:
+  tours:
+    key: tour_id
+    attrs: [takes_seen]
+    links:
+      destination: {to: zones, missing: ok}
+  trips:
+    key: trip_id
+    attrs: [way_seen]
+    links:
+      origin:      {to: zones, missing: ok}
+      destination: {to: zones, missing: ok}
+  activities:
+    key: activity_id
+    attrs: [zone_seen, where]

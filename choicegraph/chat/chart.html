@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>choicegraph</title>
+<style>
+:root { --ink: #17171c; --mut: #5d5f6b; --line: #e3e3e9; --thin: #ededf2; --zero: #8d8f9d; --run: #1c5fb5; --bg: transparent;
+  --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color-scheme: light; }
+:root[data-theme=dark] { --ink: #ececf1; --mut: #a5a7b4; --line: #3a3b44; --thin: #2b2c34; --zero: #7d7f8d; --run: #7db0ff; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 14px 16px 12px; font: 14px/1.4 var(--sans); color: var(--ink); background: var(--bg); }
+h1 { font-size: 15px; font-weight: 600; margin: 0; }
+h2 { font-size: 13px; font-weight: 600; margin: 16px 0 0; }
+p { margin: 2px 0 0; color: var(--mut); font-size: 12.5px; }
+table { width: 100%; border-collapse: collapse; margin-top: 4px; font-variant-numeric: tabular-nums; }
+th { font-weight: 400; font-size: 12px; color: var(--mut); text-align: right; padding: 4px 0 4px 10px; vertical-align: bottom; overflow-wrap: anywhere; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+td { border-top: 1px solid var(--thin); padding: 5px 0 5px 10px; text-align: right; white-space: nowrap; }
+td:first-child { white-space: normal; width: 30%; min-width: 96px; }
+td.track, th.track { width: 40%; padding-left: 16px; }
+td.track { height: 30px; position: relative; }
+tr.first td { border-top-color: var(--line); }
+tr.apart td { border-top: 1px solid var(--zero); }
+td.track svg { position: absolute; left: 16px; top: 0; width: calc(100% - 16px); height: 100%; overflow: visible; }
+.axis td { border-top: 1px solid var(--line); padding-top: 0; padding-bottom: 0; }
+.axis td.track { height: 18px; }
+.axis text { font-size: 11px; fill: var(--mut); text-anchor: middle; }
+.chance { color: var(--mut); }
+.key { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 8px; font-size: 12px; color: var(--mut); }
+.key svg { display: inline-block; width: 30px; height: 12px; vertical-align: -1px; margin-right: 4px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 8px; }
+.tiles div { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.tiles b { display: block; font-size: 18px; font-weight: 600; }
+.tiles span { font-size: 12px; color: var(--mut); }
+@media (max-width: 520px) { .wide { display: none; } td.track, th.track { width: 44%; } }
+</style>
+</head>
+<body>
+<main id="main" aria-live="polite"></main>
+<script>
+// The chart that `choicegraph mcp` sends with the results of a run, for chat apps that show one (the MCP Apps extension). It draws what
+// chat/results.py made, as the Results screen of `choicegraph ui` does: a dot for a change, a line for the range that chance leaves,
+// a hollow dot where the change could be chance. It asks for nothing: no network, no tool, no storage.
+"use strict";
+const main = document.getElementById("main"), host = window.parent;
+let context = {}, data = null;
+
+function make(tag, attrs, ...inside) {
+  const svg = ["svg", "line", "circle", "rect", "text"].includes(tag);
+  const el = svg ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v !== undefined && v !== null) el.setAttribute(k, v);
+  el.append(...inside.filter((x) => x !== null && x !== undefined));
+  return el;
+}
+
+// ---- the drawing
+function scale(rows) {  // the ends of the axis and its steps, with zero in it
+  const ends = rows.flatMap((r) => [r.x, r.low, r.high]).filter((x) => typeof x === "number");
+  let low = Math.min(0, ...ends), high = Math.max(0, ...ends);
+  if (low === high) { low = -1; high = 1; }
+  const rough = (high - low) / 4, ten = 10 ** Math.floor(Math.log10(rough));
+  const step = ten * [1, 2, 5, 10].find((m) => m * ten >= rough);
+  low = Math.floor(low / step + 1e-9) * step; high = Math.ceil(high / step - 1e-9) * step;
+  const ticks = [];
+  for (let k = Math.round(low / step); k <= Math.round(high / step); k++) ticks.push(k * step);
+  return { at: (x) => `${(3 + 94 * (x - low) / (high - low)).toFixed(2)}%`, ticks, digits: Math.max(0, -Math.floor(Math.log10(step) + 1e-9)) };
+}
+
+const signed = (x, digits) => (x > 0 ? "+" : x < 0 ? "\u2212" : "") + Math.abs(x).toFixed(x ? digits : 0);
+
+function track(row, axis) {
+  const svg = make("svg", { role: "img", "aria-label": `${row.label}: ${row.by}${row.range ? `, range ${row.range}` : ""}` });
+  for (const t of axis.ticks) svg.append(make("line", { x1: axis.at(t), x2: axis.at(t), y1: 0, y2: "100%", stroke: t ? "var(--thin)" : "var(--zero)" }));
+  if (typeof row.x !== "number") return svg;
+  if (typeof row.low === "number") svg.append(make("line", { x1: axis.at(row.low), x2: axis.at(row.high), y1: "50%", y2: "50%", stroke: "var(--run)", "stroke-width": 2, "stroke-opacity": row.clear ? 1 : .45 }));
+  svg.append(make("circle", { cx: axis.at(row.x), cy: "50%", r: 4.5, fill: row.clear === false ? "var(--hollow)" : "var(--run)", stroke: "var(--run)", "stroke-width": 2 }));
+  return svg;
+}
+
+function changes(part) {
+  const axis = scale(part.rows);
+  const head = make("tr", {}, make("th", {}, part.of || ""), make("th", { class: "wide" }, data.base), make("th", { class: "wide" }, data.run),
+    make("th", { class: "track", style: "text-align:left" }, part.unit === "points" ? "Change, in points" : "Change, in percent"), make("th", {}, ""));
+  const body = part.rows.map((r, k) => make("tr", { class: k ? r.apart ? "apart" : null : "first" },
+    make("td", {}, r.label), make("td", { class: "wide" }, r.was), make("td", { class: "wide" }, r.now),
+    make("td", { class: "track" }, track(r, axis)), make("td", { class: r.clear === false ? "chance" : null, title: r.range ? `range ${r.range}` : null }, r.by)));
+  const foot = make("svg", { "aria-hidden": "true" });
+  for (const t of axis.ticks) foot.append(make("text", { x: axis.at(t), y: 13 }, signed(t, axis.digits)));
+  const last = make("tr", { class: "axis" }, make("td", {}, ""), make("td", { class: "wide" }, ""), make("td", { class: "wide" }, ""), make("td", { class: "track" }, foot), make("td", {}, ""));
+  return make("table", {}, make("thead", {}, head), make("tbody", {}, ...body, last));
+}
+
+function values(part) {  // of one run: how much each is
+  const most = Math.max(...part.rows.map((r) => r.x || 0)) || 1;
+  return make("table", {}, make("tbody", {}, ...part.rows.map((r, k) => make("tr", { class: k ? r.apart ? "apart" : null : "first" }, make("td", {}, r.label),
+    make("td", { class: "track" }, make("svg", { "aria-hidden": "true" }, make("rect", { x: 0, y: "25%", height: "50%", rx: 3, width: `${Math.max(0, 100 * (r.x || 0) / most)}%`, fill: "var(--run)" }))),
+    make("td", {}, r.now)))));
+}
+
+const tiles = (part) => make("div", { class: "tiles" }, ...part.rows.map((r) => make("div", {}, make("b", {}, r.now), make("span", {}, r.label))));
+
+function key() {
+  const mark = (clear) => make("svg", {}, make("line", { x1: 0, x2: 30, y1: 6, y2: 6, stroke: "var(--run)", "stroke-width": 2, "stroke-opacity": clear ? 1 : .45 }),
+    make("circle", { cx: 15, cy: 6, r: 4, fill: clear ? "var(--run)" : "var(--hollow)", stroke: "var(--run)", "stroke-width": 2 }));
+  return make("div", { class: "key" }, make("span", {}, mark(true), "a clear change, with the range where it lies 95 times in 100"), make("span", {}, mark(false), "could be chance"));
+}
+
+function draw() {
+  main.replaceChildren();
+  if (!data || !Array.isArray(data.parts)) return;
+  main.append(make("h1", {}, data.title), make("p", {}, data.about));
+  for (const part of data.parts) {
+    if (part.title) main.append(make("h2", {}, part.title));
+    main.append(part.kind === "changes" ? changes(part) : part.kind === "tiles" ? tiles(part) : values(part));
+    if (part.more) main.append(make("p", {}, part.more));
+  }
+  if (data.parts.some((p) => p.kind === "changes")) main.append(key());
+}
+
+// ---- the app around it: JSON-RPC over postMessage
+const send = (message) => host.postMessage({ jsonrpc: "2.0", ...message }, "*");
+
+function dress(given) {
+  context = { ...context, ...given };
+  const dark = context.theme ? context.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const root = document.documentElement, vars = context.styles?.variables || {};
+  root.dataset.theme = dark ? "dark" : "light";
+  if (vars["--font-sans"]) root.style.setProperty("--sans", vars["--font-sans"]);
+  root.style.setProperty("--hollow", vars["--color-background-primary"] || (dark ? "#1f2026" : "#ffffff"));
+}
+
+let told = 0;
+function size() {
+  const height = Math.ceil(document.documentElement.getBoundingClientRect().height);
+  if (height !== told) send({ method: "ui/notifications/size-changed", params: { width: Math.ceil(document.documentElement.clientWidth), height: told = height } });
+}
+
+window.addEventListener("message", (event) => {
+  const m = event.data;
+  if (event.source !== host || !m || m.jsonrpc !== "2.0") return;
+  if (m.id === 1 && !m.method) {
+    dress(m.result?.hostContext);
+    send({ method: "ui/notifications/initialized", params: {} });
+    new ResizeObserver(size).observe(document.documentElement);
+  } else if (m.method === "ui/notifications/tool-result") {
+    data = m.params?.structuredContent || null;
+    draw();
+  } else if (m.method === "ui/notifications/host-context-changed") {
+    dress(m.params);
+  } else if (m.method && m.id !== undefined) {  // ping, and the app that closes the chart
+    const known = ["ping", "ui/resource-teardown"].includes(m.method);
+    send(known ? { id: m.id, result: {} } : { id: m.id, error: { code: -32601, message: `no method ${m.method}` } });
+  }
+});
+dress({});
+send({ id: 1, method: "ui/initialize", params: { protocolVersion: "2026-01-26", appInfo: { name: "choicegraph", version: "1" }, appCapabilities: {} } });
+</script>
+</body>
+</html>

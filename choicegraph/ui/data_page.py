@@ -200,7 +200,7 @@ def _columns(
             "name": name,
             "says": "the id of each row" if name == entity.key else says,
             "unit": held_by.unit if held_by is not None else "",
-            "steps": n.readers if n is not None else 0,
+            "steps": len(n.readers) if n is not None else 0,
             "column": column,
             "made": not column and (numbered or bool(code)),
             "how": "" if column else "the rows get numbers from 0" if numbered else f"{code} makes it" if code else "",

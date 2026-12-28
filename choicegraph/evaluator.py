@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import ast
 from collections.abc import Callable, Iterable
+from dataclasses import replace
+from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -33,12 +35,14 @@ from .spec_tree import (
     VIA_NS,
     ParamRead,
     Ref,
+    _refs,
     attribute_key,
     is_param_leaf,
     leg_by_alternative,
     own_destination,
     param_read,
 )
+from .twozone import TwoZoneSkims
 
 if TYPE_CHECKING:
     from .engine import CompiledModel
@@ -133,6 +137,23 @@ class Evaluator:
         self.drawn = None if drawn is None else np.broadcast_to(drawn, (self.n, self.J))
         self.past_blanks = False  # a blank value in a model whose logsum this one reads does not stop it
 
+    @cached_property
+    def _large_zones(self) -> _LargeZones | None:
+        """What works out expressions of skims between large zones, for a model over every small zone."""
+        skims, orig = self.ctx.skims, self.spec.od.get("orig")
+        if self.drawn is not None or self.spec.alternatives_from != self.ctx.zones or not isinstance(orig, Ref):
+            return None
+        if not isinstance(skims, TwoZoneSkims) or np.asarray(self.od("orig")).dtype.kind not in "iu":
+            return None
+        out = _LargeZones(self, skims)
+        return out if 2 * out.between.J <= self.J else None
+
+    def held(self) -> Iterable[np.ndarray]:
+        """The arrays of values that are kept."""
+        large = self.__dict__.get("_large_zones")
+        for cache in (self._cache, {} if large is None else large.between._cache):
+            yield from (v for v in cache.values() if isinstance(v, np.ndarray))
+
     def take(self, at: slice | np.ndarray) -> Evaluator:
         """The same for some of the choosers (their positions), with values of its own: these are not kept here."""
         cut = lambda a: None if a is None else a[at]
@@ -193,12 +214,12 @@ class Evaluator:
         """A skim between every chooser's origin and every row of the alternatives table, shape (choosers,
         alternatives), read as one block of the matrix (its rows, then its columns) instead of a cell at a time.
         The cells are the ones `lookup` reads. None when the read is not that plain: a drawn sample, more than
-        one period among the choosers, origins that are not whole numbers, or skims with no whole matrix (two
-        zone levels) or that are not `Skims` (a wrapper with its own `lookup`)."""
+        one period among the choosers, origins that are not whole numbers, or skims that are not `Skims` (a wrapper with
+        its own `lookup`)."""
         skims = self._skims(ref)
         if self.alt_ids.ndim != 1:
             return None
-        if not isinstance(skims, Skims) or skims.whole is not skims or not isinstance(period, PeriodGroups):
+        if not isinstance(skims, Skims) or not isinstance(period, PeriodGroups):
             return None
         orig = np.asarray(self.od("orig"))
         if orig.ndim != 1 or orig.dtype.kind not in "iu":
@@ -211,7 +232,7 @@ class Evaluator:
                 return None
             label = str(period.labels[used[0]])
         o, d = skims.positions(orig), skims.positions(np.asarray(self.alt_ids))
-        block = skims.block(ref.skim, label, o, d) if outbound else skims.block(ref.skim, label, d, o).T
+        block = (skims.block if outbound else skims.block_back)(ref.skim, label, o, d)
         return np.asarray(block, dtype=float)
 
     def _skims(self, ref: Ref) -> Skims:
@@ -425,6 +446,8 @@ class Evaluator:
             assert isinstance(node.value, ast.Name)
             return self.resolve(Ref(node.value.id, node.attr), template)
         if isinstance(node, ast.BinOp | ast.UnaryOp | ast.BoolOp | ast.Compare | ast.Call):
+            if template and self._large_zones is not None and self._large_zones.has(node):
+                return self._large_zones.value(node, self)
             return apply_numpy(node, ev)  # operators and functions: one table, expressions.py
         raise SpecError(f"unsupported node {type(node).__name__}")
 
@@ -527,3 +550,53 @@ class Evaluator:
         if not np.isfinite(out).all() or (out < 0).any():
             raise DataError(f"{self.spec.name}: shadow price supply {sp.supply.source!r} must be finite and >= 0")
         return out
+
+
+class _LargeZones:
+    """The expressions of a model over every small zone that read the zone only through skims from or to the chooser's.
+
+    Small zones in one large zone share the value, but for the pairs that the skims list. So an expression is worked out
+    for one small zone of each large one, laid out over them all, and worked out once more at the listed pairs.
+
+    `values` is given to each call and not kept: an evaluator that its own part leads back to would stay in memory with
+    all its arrays until Python looks for such circles."""
+
+    def __init__(self, values: Evaluator, skims: TwoZoneSkims):
+        self.skims, self.od = skims, values.spec.od
+        self.of_chooser = {"chooser", "orig", *values.ctx.relations}
+        at = skims.positions(values.alt_ids)
+        self.column = np.full(len(skims.zone_ids), -1)  # of each zone of the skims, among the alternatives
+        self.column[at] = np.arange(len(at))
+        _, first, self.large = np.unique(skims.large_at[at], return_index=True, return_inverse=True)
+        ctx = replace(values.ctx, skims=skims.unpaired)
+        self.between = Evaluator(values.compiled, ctx, values.choosers, values.unit, drawn=first)
+
+    def has(self, node: ast.AST) -> bool:
+        """Whether an expression reads a zone in no other way than through such skims."""
+        legs = {r for r in _refs(node) if r.ns in SKIM_NS}
+        return (
+            bool(legs)
+            and all({*leg_by_alternative(r.ns, self.od)[:2]} == {"orig", ALT} for r in legs)
+            and all(r in legs or r.ns in self.of_chooser for r in _refs(node))
+        )
+
+    def value(self, node: ast.AST, values: Evaluator) -> np.ndarray:
+        """The expression for every chooser and small zone."""
+        out = np.broadcast_to(self.between.eval(node, True), (values.n, self.between.J))[:, self.large]
+        row, column = self._listed(node, values)
+        if len(row):
+            each = Evaluator(values.compiled, values.ctx, values.choosers[row], values.unit, drawn=column[:, None])
+            out[row, column] = np.asarray(each.eval(node, True))[:, 0]
+        return out
+
+    def _listed(self, node: ast.AST, values: Evaluator) -> tuple[np.ndarray, np.ndarray]:
+        """The (chooser, alternative) that a pair skim the expression reads has a pair for, each once."""
+        small, J = self.skims.small, values.J
+        orig, found = self.skims.positions(values.od("orig")), [np.empty(0, np.int64)]
+        for ref in {r for r in _refs(node) if r.ns in SKIM_NS and r.skim in small.pairs}:
+            out = leg_by_alternative(ref.ns, self.od)[0] == "orig"
+            row, at = (small.pairs[ref.skim] if out else small.transposed(ref.skim)).of(orig)
+            column = self.column[at]
+            found.append((row * J + column)[column >= 0])
+        row, column = np.divmod(np.unique(np.concatenate(found)), J)
+        return row, column
