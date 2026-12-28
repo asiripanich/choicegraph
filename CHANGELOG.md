@@ -15,6 +15,8 @@ can change between releases, and no compatibility shims are kept.
 - **The order of the run is arranged in the browser app.** Its stages are one list, moved by arrows or dragged, and a loop is a box around those it repeats: a stage goes in
   or out over its edge. Loops and flows are added and taken out there too. All of it is written to `run:` in project.yaml, each comment staying with its line
   ([The order of the run](docs/ui-model.md#the-order-of-the-run)).
+- **ActivitySim's models of six regions as an example**, `examples/activitysim`: MTC, MTC extended, ARC, MWCOG, PSRC, SEMCOG and SANDAG. One command downloads a model and its
+  data from the source and makes a project that runs with no edit ([ActivitySim's models](docs/activitysim-models.md)).
 - **An example for fractional runs**, `examples/mtc_segments`: the 5,000 households of prototype_mtc as 1,477 weighted segments, each with the probability
   of every number of cars, and the expected households by zone ([Micro and fractional runs](docs/concepts/micro-fractional.md#try-it-car-ownership-by-segment)).
 - **A run uses every core with nothing set.** It counts the households, the cores and the free memory, and picks one number of blocks for the whole run: as many at once as

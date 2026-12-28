@@ -110,7 +110,7 @@ It lists every choice that differs, and as it uses ActivitySim's own tables and 
 
 ## Which ActivitySim examples import
 
-Each ActivitySim 1.6.0 example below was imported and run on the data that ActivitySim ships with it. Every row converts and
+Each of [these ActivitySim 1.6.0 examples](activitysim-models.md) was run on the data that it ships with. Every row converts and
 every step runs, as imported:
 
 | Example | Rows |
