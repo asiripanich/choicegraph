@@ -484,7 +484,7 @@ def test_a_number_typed_while_the_one_before_makes_its_row_all_equal_is_the_one_
 def test_a_setting_typed_while_the_one_before_is_saved_is_the_one_kept(app, page, city, written, typed):
     file = with_settings(city, "{rounds: 5}")
     go(page, app, "travel.accessibility")
-    type_over(page, written, page.get_by_label("rounds, Value"), typed, "1 thing changed")
+    type_over(page, written, page.get_by_label("Rounds"), typed, "1 thing changed")
     assert f"with: {{rounds: {typed[-1]}}}" in file.read_text(encoding="utf-8")
 
 
@@ -507,6 +507,37 @@ def child(tmp_path):
     """A project of its own that extends the MTC starter."""
     (tmp_path / "project.yaml").write_text("name: kid\nextends: activitysim/mtc\n", encoding="utf-8")
     yield from served(tmp_path)
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_a_step_is_set_with_the_controls_of_its_settings(child, page, tmp_path, width):
+    page.set_viewport_size({"width": width, "height": 900})
+    go(page, child, "activitysim.workplace_location")
+    page.locator(".tabbar").get_by_role("button", name="Settings").click()
+    size = page.locator(".srow", has_text="Zones sampled for each person")
+    size.get_by_role("textbox").fill("50")
+    page.keyboard.press("Enter")
+    size.get_by_text("was 30").wait_for()
+    file = tmp_path / "packages/activitysim/models/workplace_location.yaml"
+    assert "size: 50" in file.read_text(encoding="utf-8")
+    size.get_by_role("button", name="Undo").click()
+    size.get_by_text("activitysim/mtc").wait_for()
+    assert not file.exists()
+    page.get_by_role("switch", name="Make everyone fit").click()  # and the settings of how go with it
+    page.get_by_text("How they are found").wait_for(state="detached")
+    page.get_by_role("switch", name="Make everyone fit").click()
+    page.get_by_role("group", name="How they are found").get_by_role("button", name="DaySim").click()
+    page.locator(".srow", has_text="How they are found").get_by_text("was simulation").wait_for()
+    page.get_by_role("group", name="Memory for one chunk").get_by_role("button", name="Its own").click()
+    memory = page.get_by_role("textbox", name="Memory for one chunk")
+    memory.fill("512")
+    page.keyboard.press("Enter")
+    page.locator(".srow", has_text="Memory for one chunk").get_by_text("was as the run").wait_for()
+    sees(page, "2 things changed", ".savebar")
+    page.locator(".savebar").get_by_text("saving").wait_for(state="detached")
+    said = (tmp_path / "project.yaml").read_text(encoding="utf-8")
+    assert "method: daysim" in said and "chunk_mb: 512" in said
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
 def test_people_per_vehicle_are_of_the_modes_typed_just_before(child, page, monkeypatch):
@@ -1724,6 +1755,69 @@ def test_a_calibration_starts_from_the_app_carries_on_and_shows_each_pass(to_cal
     assert page.url.endswith("#run/calibrate/modes")
 
 
+def test_a_summary_is_made_changed_and_taken_away_with_no_file_opened(app, city, page):
+    """And every run that is there shows it at once."""
+    file = city / "packages" / "travel" / "models" / "summaries.yaml"
+    was = file.read_text(encoding="utf-8")
+    go(page, app, "results?base=base&runs=short_walks")
+    page.get_by_role("button", name="+ New summary").click()
+    page.get_by_label("The rows of").select_option("persons")
+    page.get_by_role("button", name="Spread").click()
+    save = page.get_by_role("button", name="Save the summary")
+    page.get_by_label("The number").fill("age")
+    page.get_by_label("The edges").fill("0, 40")
+    page.get_by_role("cell", name="40 or more").wait_for()  # counted in the run while it is written
+    page.get_by_label("Only where").fill("age >")
+    page.locator(".fit.bad").wait_for()
+    page.get_by_label("Only where").fill("")
+    assert save.is_disabled()  # no name yet
+    page.get_by_label("Name").fill("ages of all")
+    save.click()
+    page.locator("#panel-ages_of_all").wait_for()
+    line = "  ages_of_all: {from: persons, value: age, bins: [0, 40, .inf]}\n"
+    assert file.read_text(encoding="utf-8").replace(line, "") == was
+    page.get_by_role("button", name="Change ages_of_all").click()
+    page.get_by_role("button", name="One number").click()
+    page.get_by_label("What", exact=True).select_option("mean")
+    page.get_by_label("For each").select_option("worker")
+    save.click()
+    sees(page, "ages_of_all", ".cpanel")
+    assert "stat: mean, by: [worker]" in file.read_text(encoding="utf-8")
+    page.get_by_role("button", name="Change ages_of_all").click()
+    page.get_by_role("button", name="Delete").click()
+    page.get_by_role("button", name="Delete it").click()
+    page.get_by_role("button", name="+ New summary").wait_for()
+    assert file.read_text(encoding="utf-8") == was
+
+
+def test_a_summary_is_made_on_a_phone(app, page):
+    page.set_viewport_size({"width": 390, "height": 844})
+    go(page, app, "summary/cars")
+    page.get_by_role("cell", name="One car").wait_for()
+    for kind in ("Spread", "One number", "Shares"):
+        page.get_by_role("button", name=kind).click()
+        assert page.evaluate("document.querySelector('.csetup').scrollWidth <= innerWidth")
+
+
+def test_a_segment_is_changed_and_taken_out_with_no_file_opened(app, city, page):
+    file = city / "segments.yaml"
+    file.write_text("poor:\n  households: income < 60000\n", encoding="utf-8")
+    go(page, app, "results?base=base&runs=short_walks")
+    page.get_by_label("Saved segment").select_option("poor")
+    page.get_by_role("button", name="Change the segment poor").click()
+    page.get_by_label("Segment name").fill("lower income")
+    page.get_by_label("What it is").fill("under 60,000")
+    page.get_by_role("button", name="Save the change").click()
+    page.get_by_role("button", name="Change the segment lower_income").wait_for()
+    assert file.read_text(encoding="utf-8").startswith("lower_income:\n")
+    page.get_by_role("button", name="Remove the filter income < 60000").click()
+    go(page, app, "results?base=base&runs=short_walks&f.households=income %3C 60000")
+    page.get_by_role("button", name="Change the segment lower_income").click()
+    page.get_by_role("button", name="Delete the segment").click()
+    page.get_by_role("button", name="Save as segment").wait_for()  # the filters stay
+    assert not file.exists()
+
+
 def test_an_answer_from_before_a_revert_does_not_bring_the_changes_back(app, page):
     """The project is read again every time something changes, and an old answer may come after a new one."""
     go(page, app, "travel.tour_mode")
@@ -2040,6 +2134,61 @@ def test_stages_are_put_in_a_loop_and_over_its_edge_on_a_phone(three, page):
     assert project.read_bytes() == before
 
 
+def test_a_new_step_gets_a_term_a_rule_and_a_place_in_the_loop_and_runs_with_no_file_opened(looped, page):
+    project = looped.answers.workspace.root
+    go(page, looped)
+    page.get_by_role("button", name="Add a step").click()
+    page.get_by_role("button", name="Add: Yes or no").click()
+    page.wait_for_function("document.activeElement.matches('.aform input')")
+    page.keyboard.type("owns_ebike")
+    page.get_by_label("What it decides").fill("Each person owns an e-bike, or not.")
+    page.get_by_label("Who chooses").select_option("persons")
+    page.get_by_label("Runs after").select_option("travel.tour_mode")  # which is in the loop
+    page.get_by_role("button", name="Add it").click()
+    page.get_by_role("heading", name="owns_ebike").wait_for()
+    sees(page, "Each person owns an e-bike, or not.", "main")
+
+    page.get_by_role("button", name="Add a term").click()
+    page.locator(".sheet textarea").fill("0.02 * chooser.age  # Age")
+    page.get_by_role("button", name="Save", exact=True).click()
+    sees(page, "2 things changed", ".savebar")
+    page.get_by_role("navigation", name="Parts of the model").get_by_role("button", name="Availability").click()
+    page.get_by_role("button", name="Add a rule").click()
+    page.get_by_label("Option").select_option("yes")
+    page.get_by_label("Formula").fill("chooser.age >= 18")
+    page.get_by_role("button", name="Add", exact=True).click()
+    sees(page, "3 things changed", ".savebar")
+    sees(page, "Every step fits", "header")
+
+    page.get_by_role("button", name="Run", exact=True).click()
+    page.get_by_label("Save it as").fill("with_bikes")
+    page.get_by_role("button", name="Start the run").click()
+    page.get_by_role("heading", name="with_bikes finished").wait_for(timeout=90 * SECONDS)
+    out = json.loads((project / "runs/with_bikes/run.json").read_text(encoding="utf-8"))
+    assert out["status"] == "finished"
+
+
+def test_a_step_that_was_taken_out_is_added_again_on_a_phone_and_undone(app, page, city):
+    models, project = city / "packages/travel/models", city / "project.yaml"
+    models.joinpath("shoes.yaml").write_text(
+        "description: What each person walks in.\nas: shoes\nmodel: shoes\nunit: persons\nprobabilities:\n"
+        "  table: shoes.csv\n  match: []\n",
+        encoding="utf-8",
+    )
+    models.joinpath("shoes.csv").write_text("boots,trainers\n1,1\n", encoding="utf-8")
+    before = project.read_bytes()
+    page.set_viewport_size({"width": 390, "height": 800})
+    go(page, app, "add:")
+    page.get_by_role("button", name="Add: shoes").click()
+    sees(page, "It fits here.", ".aform")
+    assert page.evaluate("document.documentElement.scrollWidth") <= 390
+    page.get_by_role("button", name="Add it").click()
+    page.get_by_role("heading", name="shoes").wait_for()
+    page.get_by_role("button", name="Revert this model").click()
+    page.get_by_role("heading", name="Add a step").wait_for()  # the step is out of the run again
+    assert project.read_bytes() == before and models.joinpath("shoes.csv").exists()  # a file that was there stays
+
+
 def test_a_flow_is_added_shown_and_taken_out(looped, page):
     project = looped.answers.workspace.root / "project.yaml"
     before = project.read_bytes()
@@ -2065,7 +2214,8 @@ def test_a_flow_is_added_shown_and_taken_out(looped, page):
     page.locator(".vtabs .sht", has_text="once").click()
     page.get_by_role("button", name="Take out flow once").click()
     page.get_by_text("No changes. Move a stage").wait_for()
-    assert page.locator(".vtabs").count() == 0 and project.read_bytes() == before
+    page.locator(".vtabs").wait_for(state="detached")  # with the next reading of the run order
+    assert project.read_bytes() == before
 
 
 # ------------------------------------------------------------------ the Explain screen (tests/day_project.py)

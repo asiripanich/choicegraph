@@ -4,10 +4,9 @@
 
 **`choicegraph ui` opens a project in your browser, where you read its models, change them, run it and compare the results.**
 
-**Coming from ActivitySim:** a model looks like its spec CSV, a row for each term and a column for each option, but each cell shows the
-coefficient's value and not its name.
+**Coming from ActivitySim:** a model looks like its spec CSV, but each cell shows the coefficient's value and not its name.
 
-**[Try it in your browser](https://cg.amarin.dev/stable/in-your-browser.html)**, with nothing to install. The app is experimental: its screens and what they write may still change.
+**[Try it in your browser](https://cg.amarin.dev/stable/in-your-browser.html)**, with nothing to install. The app is experimental and may still change.
 
 
 ## Open it
@@ -26,7 +25,7 @@ open http://127.0.0.1:52817/?token=...
 | **Models** | [read](#reading-a-model) and [change](#editing-a-model) a model, its [settings and the run order](#settings-and-run-order) |
 | **Scenarios** | [every scenario side by side](https://cg.amarin.dev/stable/ui-scenarios.html): what each one changes, in a sheet that you type in |
 | **Run** | the whole model as [a graph](ui-run.md#the-graph): [start runs or a calibration](ui-run.md), [fit a model to a survey](ui-estimate.md), and see the time of each step on it |
-| **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
+| **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), [summaries of your own](ui-summaries.md), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
 | **Explain** | [the day of one household](ui-results.md#explain), and why its people chose what they did |
 
 On other pages:
@@ -36,7 +35,7 @@ On other pages:
 
 
 <span id="compare"></span>**Read the results**: [runs and households](ui-results.md), [where a scenario changes something, on a map](ui-map.md),
-[what the roads and the transit lines carry](ui-roads.md).
+[what the roads and the transit lines carry](ui-roads.md), [your own summaries and groups](ui-summaries.md).
 
 ## Reading a model
 
@@ -161,7 +160,7 @@ The list at the left folds into a bar: **Steps** on Models, **Runs and decisions
 - A number that several terms or models use says so, because an edit changes them all.
 
 An edit is saved at once, and lint checks the project again when you pause. An edit that the project would not load with, that does not read
-back as meant, or that is of a read-only file is refused with the reason, and nothing is written. So is a number that changed in the file while you typed.
+back as meant, or that is of a read-only file is refused with the reason, and nothing is written.
 
 ### Undo and revert
 
@@ -198,12 +197,10 @@ hand. In a project that owns its files, it is any difference from what the file 
 
 ![school_location with its shadow pricing changed and its menu open; free_parking, moved before the step it needs, has a mark in the run order](https://cg.amarin.dev/stable/_images/ui-steps.png)
 
-- **Settings** are the step's `with:`, and `shadow_pricing` for a step that finds shadow prices. Change a value (written as YAML: `10`, `[1, 2]`),
-  empty it to take it out, or **Add a setting**. One that the extension fills in says **standard value**. A misspelt setting, or one the step does
-  not take, shows under **Does not fit**.
+- **Settings** has a row for each thing the step can be told, with what it does and where its value comes from ([Settings of a step](ui-model.md#settings-of-a-step)).
 - **Move a step**: drag it to another place in its package, or use **Move up** and **Move down** in its **⋯** menu. The steps it cannot go beside
   fade. A step that then reads a column before it is written does not fit.
-- **Move whole stages, or change a loop**: press **Arrange** ([The order of the run](ui-model.md#the-order-of-the-run)).
+- **Move whole stages, or change a loop**: press **Arrange** ([The order of the run](ui-model.md#the-order-of-the-run)). **Add a step** [puts in one more](ui-model.md#add-a-step).
 - **Take out**, in the same menu, takes a step out of the run. It is then listed under the run order, with **Put back**, which also brings its
   settings back. A step that `steps:` in project.yaml adds comes back with **Undo**.
 
@@ -220,7 +217,8 @@ A starter's files are never written. Each edit changes only its own lines, and e
 | a blank cell | its row of the CSV | a copy of the CSV in your package folder |
 | a term, a formula, or **Match by** | the lines of the spec | a copy of the spec in your package folder |
 | an option or a nest | the lines of the spec, and its column or its `mu` row in the CSV | copies of both in your package folder |
-| a setting | `with:` in `models/<step>.yaml`, or in the step's entry in `package.yaml` | the smallest change under `steps:` in project.yaml |
+| a setting of the model, such as its sample | the lines of the spec | a copy of the spec in your package folder |
+| a setting of the step | `models/<step>.yaml`, or the step's entry in `package.yaml` | the smallest change under `steps:` in project.yaml |
 | how shadow prices are found | `steps:` in project.yaml | `steps:` in project.yaml |
 | the place of a step | the list in `package.yaml`, inside its stage | one line of `steps:` in project.yaml: `after:`, `first_in:`, or `null` to take it out |
 | [the order of the run](ui-model.md#the-order-of-the-run), its loops and their [limits](ui-run.md#the-limits-of-a-loop), a flow | `run:` in project.yaml | a copy of `run:` in your project.yaml |

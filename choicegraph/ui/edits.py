@@ -62,6 +62,7 @@ class Change:
     before: str | None  # None: the file did not exist (a copy the edit made)
     after: str | None  # None: the file goes
     copied_from: Path | None = None
+    start: str | None = None  # of a file that the edit makes: what its changes are counted from (None: the copied file)
 
 
 def change(path: Path, edit: Callable[[str], str]) -> Change:
@@ -94,6 +95,7 @@ class Session:
     # a step whose entry in steps: lost a comment -> (the entry's key, project.yaml with the comment, and without)
     lost: dict[str, tuple[str, str, str]] = field(default_factory=dict)
     steps_of: dict[Path, list[str]] = field(default_factory=dict)  # a model's file -> its steps, last seen in the run
+    made_for: dict[Path, str] = field(default_factory=dict)  # a file that adding a step made -> the step
 
     def original(self, path: Path) -> str | None:
         """The file as it was before the app's edits, with the changes made outside the app since; None for a file
@@ -193,8 +195,11 @@ class Session:
             for c in changes:
                 held = self._look(c.path)
                 if held is None:
-                    start = c.before if c.before is not None else _source(c.copied_from)
+                    start = c.start if c.start is not None else _source(c.copied_from)
+                    start = c.before if c.before is not None else start
                     held = self.files[c.path] = _File(start, c.before, start, c.before is None)
+                elif c.before is None and c.start is not None:  # it was there, went, and is made anew
+                    held.original = c.start
                 _store(c.path, c.after)
                 if c.after is not None and c.before is not None:
                     moves = partial(sent_back, held.original) if back else sent_last

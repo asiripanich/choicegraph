@@ -30,8 +30,22 @@ IN_THE_APP = [
     ("constants", r"\*", "#project/constants"),
     ("project", r"coefficients.*", "Models, a number"),
     ("project", r"run\.loop\.(max_iterations|until.*)", "Models, a loop"),
+    ("project", r"run|run\.loop|run\.loop\.(name|steps)", "Models, Arrange"),
     ("project|package", r"steps|steps\.(with|stage)", "Models, Settings, and the run order"),
-    ("model", r"with|shadow_pricing.*", "Models, Settings"),
+    ("model", r"with|(sample|sequence|shadow_pricing|logsum.*|files|skim_sets)(\..*)?", "Models, Settings"),
+    ("model", r"model|type|unit|alternatives_from.*|reasons|allow_zero_probs|labels", "Models, Settings"),
+    (
+        "model",
+        r"group|member(_model|_type)?|order|max_.*|interactions_.*|overflow_model|constraint",
+        "Models, Settings",
+    ),
+    ("model", r"prepare\.(python|adds)", "Models, Settings"),
+    (
+        "project|package",
+        r"steps\.(as|kind|link|then|spec|reads|writes|skims|blocks|chunk_mb|description)",
+        "Models, Settings",
+    ),
+    ("model", r"as|kind|link|then|spec|reads|writes|skims|blocks|chunk_mb|description", "Models, Settings"),
     ("model", r"coefficients|utility|utilities", "Models, Utility"),
     ("model", r"nests", "Models, Nests"),
     ("model", r"available|availability|filter", "Models, Availability"),
@@ -45,28 +59,24 @@ IN_THE_APP = [
         "#calibration/NAME",
     ),
     ("estimation", r".*", "#estimation/NAME"),
+    ("summaries", r"summaries(\.(?!python|reads|summaries).*)?", "#summary/NAME"),
+    ("segments", r".*", "Results, a saved segment"),
 ]
 NOT = [
     ("project", r"name|extends", "shown on the Files page: another starter is another project"),
     ("extension_models", r".*", "the code of an extension, which is no file of a project"),
 ]
 LATER = [  # each goes from here with the pull request that gives it a place
-    ("project", r"run|run\.loop|run\.loop\.(name|average|keep_versions|description|steps)", 728),
-    ("project|package", r"steps\.(?!with$|stage$).*", 728),
+    ("project", r"run\.loop\.(average|keep_versions|description)", 728),
+    ("project|package", r"steps\.(python|model|use|od_matrices.*)", 728),
     ("package", r"(package|description|reads|publishes|entities)(\..*)?", 728),
     ("entities", r".*", 728),
-    (
-        "model",
-        r"(use|python|od_matrices|kind|as|link|then|reads|writes|skims|chunk_mb|blocks|description|spec)(\..*)?",
-        728,
-    ),
-    ("model", r"(like|classes|model|type|unit|od|logsum_inputs|logsums|logsum_via|sequence|sample)(\..*)?", 728),
-    ("model", r"(group|member|member_.*|order|max_.*|interactions.*|overflow_model|constraint|group_option.*)", 728),
-    ("model", r"(chooser|reasons|allow_zero_probs|alternatives_from|files|keys|skim_sets|not_imported)(\..*)?", 728),
-    ("model", r"prepare\.(python|adds)|probabilities\.between|labels", 728),
+    ("model", r"(use|python|od_matrices|like|classes|od|chooser|keys|not_imported|group_option)(\..*)?", 728),
+    ("model", r"member_alternatives|interactions(\..*)?|probabilities\.between", 728),
     ("calibration", r"targets\.warn|targets\.summary\.(description|python|reads|summaries)", 729),
     ("calibration", r"parameters\.link\.(where|damping)", 729),
-    ("segments|summaries|study|parameters", r".*", 729),
+    ("summaries", r"summaries\.(python|reads|summaries)|targets.*", 729),
+    ("study|parameters", r".*", 729),
 ]
 DATA = """
 inputs: {zones: {file: land_use.csv, python: data.py:build, args: {a: 1}}}
@@ -75,7 +85,7 @@ map: {zones: zones.gpkg, layer: zones}
 """
 UNTITLED = {  # kinds of file whose keys have no `title` yet in schema.py -> the issue that brings them
     "package": 728, "entities": 728, "model": 728,
-    "summaries": 729, "segments": 729, "study": 729,
+    "study": 729,
 }  # fmt: skip
 
 
