@@ -11,7 +11,7 @@ import ast
 import re
 from collections.abc import Collection, Container, Iterable
 from dataclasses import dataclass, field, replace
-from functools import partial
+from functools import lru_cache, partial
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
 
@@ -350,14 +350,19 @@ def _every_model(code: list[ast.AST], values: Values) -> bool:
 
 
 def read_code(pkg: PackageDecl, dotted: str) -> Code:
-    """What a python step does, read from its source with ast (it is not run)."""
+    """What a python step does, read from its source with ast (it is not run). The same source gives the same object
+    again, so change none of it."""
     mod, _, fn = dotted.rpartition(".")
     path = pkg.find(f"{mod}.py") if mod else None
+    return Code() if path is None else _read_code(path.read_text(encoding="utf-8"), path, fn)
+
+
+@lru_cache(maxsize=512)  # a lint asks for each step's several times, and each time walks the whole file
+def _read_code(source: str, path: Path, fn: str) -> Code:
+    """read_code for the function `fn` of a file that says `source`."""
     out = Code()
-    if path is None:
-        return out
     try:
-        tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
+        tree = ast.parse(source, str(path))
     except SyntaxError as exc:
         raise SpecError(f"{shown(path)}:{exc.lineno}: this is not Python: {exc.msg}") from None
     func = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == fn), None)

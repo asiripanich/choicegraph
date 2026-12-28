@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Sequence
-from pathlib import Path
+from pathlib import Path, PurePath
 
 from ..core.saved import runs
 from ..core.settings import scenarios
@@ -16,6 +17,14 @@ from . import about, app, change, results
 
 WAIT = 25.0  # seconds that run_scenario and run_status wait for a run to end: a chat gives a tool about a minute
 LOOK = 0.25  # seconds between two looks at a run
+
+
+def _without(folder: PurePath, called: str, message: str) -> str:
+    """A message that calls a folder by another name. Windows writes a path with either slash, and a quoted one with two."""
+    if len(folder.parts) < 2:  # the root of a disk is in every path
+        return message
+    path = r"[\\/]+".join(re.escape(part.strip("\\/")) for part in folder.parts)
+    return re.sub(rf"{path}(?![\w-])", called, message, flags=re.IGNORECASE)
 
 
 class Chat:
@@ -30,8 +39,7 @@ class Chat:
     def clean(self, message: str) -> str:
         """An error without the paths of this computer in it."""
         root = self.workspace.root
-        said = shorter(message, root).replace(str(root), "the project")
-        return said.replace(str(Path.home()), "~")
+        return _without(Path.home(), "~", _without(root, "the project", shorter(message, root)))
 
     # ---------------------------------------------------------------- reading
     def about_project(self) -> str:
