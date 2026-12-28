@@ -2398,7 +2398,7 @@ def test_a_calibration_stopped_past_the_passes_of_its_file_carries_on_with_more(
 def test_what_few_runs_need_is_under_a_fold_that_says_how_much_of_it_is_set(app, page):
     go(page, app, "run")
     page.get_by_role("button", name="Rarely needed").click()
-    page.get_by_text("one each").wait_for()
+    page.get_by_text("needs one each").wait_for()
     assert page.get_by_label("Scenarios start from").count() == 0  # none is ticked
     page.get_by_role("checkbox", name="The project as it is").uncheck()
     page.get_by_role("checkbox", name="short_walks").check()
