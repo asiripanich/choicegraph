@@ -702,7 +702,7 @@ settings:
         standard: {max_iterations: 5, percent_tolerance: 5, fail_threshold: 10, target_threshold: 20}
       daysim:
         name: DaySim
-        says: "Everyone chooses again in each round, with prices that move by how far a zone is off. As ActivitySim's."
+        says: "Everyone chooses again in each round, with prices that move by how far a zone is off. The same as ActivitySim's DaySim method."
         standard: {max_iterations: 5, daysim_absolute_tolerance: 50, daysim_percent_tolerance: 10, percent_tolerance: 5, fail_threshold: 10, size_threshold: 10, scale_targets: true, max_iterations_saved: null}
       ctramp:
         name: CTRAMP
