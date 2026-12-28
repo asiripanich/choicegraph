@@ -189,14 +189,14 @@ def add_compare(commands: argparse._SubParsersAction) -> None:
         "run",
         metavar="run[,run...]",
         help="the scenario's run: its folder or its name, such as dearer_driving; several are printed in one table, a "
-        "column each",
+        "column each, beside a column of the run that they are compared with",
     )
     p.add_argument("project", nargs="?", help="the project folder (default: the one this folder is in)")
     p.add_argument(
         "--base",
         metavar="RUN",
-        help="the run to compare it with (default: the one that run --base gave, else the run of the scenario that it "
-        "starts from, else the run of its flow without a scenario, base)",
+        help="the run to compare it with, or all of several (default: each one with the run that run --base gave, else with "
+        "that of the scenario that it starts from, else with that of its flow without a scenario, base)",
     )
     p.add_argument(
         "--segment",

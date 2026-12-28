@@ -36,7 +36,7 @@ from ...skimstore import ALL as EVERY_PERIOD
 from ...spec_files import reuse_loaded_specs
 from ...spec_tree import SKIM_NS
 from ...yaml_lines import located, shown
-from ..packages.decl import Declarations, PackageDecl
+from ..packages.decl import HOUSEHOLDS, Declarations, PackageDecl
 from ..packages.depends import (
     ALL,
     Dependency,
@@ -267,6 +267,18 @@ def _spec_files(g: SystemGraph, decl: Declarations) -> dict[str, InputDecl]:
     return {t: InputDecl(t, file=path, comment="#", number_rows=True) for t, (path, _) in found.items()}
 
 
+def _another_share(pdecl: ProjectDecl, sample: int) -> list[str]:
+    """What to know of a sample that is so many households, where the scenario reads households of its own."""
+    of = pdecl.scenario
+    if of is None or HOUSEHOLDS not in of.layers[-1].inputs:
+        return []
+    before = f"{of.below[0]}'s" if of.below else "the project's"
+    return [
+        f"sample: {sample} is another share of {of.name}'s own households than of {before}, so `compare` refuses the two "
+        "runs: a percent, such as 10%, is the same share of both"
+    ]
+
+
 def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | None) -> SystemGraph:
     estimated = pdecl.estimated  # a survey project: the models an estimation reads choose nothing in it
     names = packages or pdecl.packages
@@ -274,9 +286,10 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
     all_options = {**pdecl.options, **(options or {})}
     g = SystemGraph(pdecl.name if whole else f"{pdecl.name}: {', '.join(names)}", [], list(names))
     g.report(*option_problems(options or {}, pdecl))
+    sample = None
     if sample_file(all_options, pdecl.root) is None:  # else its ids are read when the run starts
         try:
-            parse_sample(all_options.get(SAMPLE_OPTION), SAMPLE_OPTION)
+            sample = parse_sample(all_options.get(SAMPLE_OPTION), SAMPLE_OPTION)
         except DataError as exc:
             given = SAMPLE_OPTION in (options or {})  # else project.yaml says it
             g.report(str(exc if given else located(SpecError(str(exc)), _project_files(pdecl))))
@@ -328,7 +341,9 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
             for pkg in map(pdecl.with_named, decl.packages.values()):
                 g.notes += coefficient_rows.notes(rows, pkg)
                 g.said_by_run += coefficient_rows.new_keys(rows, pkg)
-            g.notes += g.said_by_run
+        if isinstance(sample, int):
+            g.said_by_run += _another_share(pdecl, sample)
+        g.notes += g.said_by_run
         g.notes += misspelt_folders(pdecl.folders, names)
         g.notes += misspelt_keys(pdecl.chain)
         g.notes += unread_specs(pdecl.folders, decl.packages.values())

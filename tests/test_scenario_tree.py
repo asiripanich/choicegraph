@@ -11,6 +11,7 @@ import pytest
 import choicegraph
 from choicegraph.cli import main
 from choicegraph.core import side_by_side
+from choicegraph.core.lint.graph import describe
 from choicegraph.core.project import Project
 from choicegraph.core.saved import warm
 from choicegraph.core.settings import scenarios
@@ -30,6 +31,21 @@ def tree(tmp_path):
 
 
 # ------------------------------------------------------------------ what the files say together
+def test_a_number_of_households_is_another_share_of_those_that_a_scenario_reads_from_a_file_of_its_own(tree):
+    """`compare` refuses such a pair, so lint and the run say it before. A policy in 2050 has the households of 2050."""
+    project = tree / "project.yaml"
+    project.write_text(project.read_text() + "inputs: {households: {file: today.csv}}\n")
+    (tree / "scenarios" / "2050.yaml").write_text("inputs: {households: {file: those_of_2050.csv}}\n")
+
+    def said(scenario: str | None, sample: int | str) -> list[str]:
+        graph = describe(tree, options={"sample": sample}, scenario=scenario)
+        return [line for line in graph.said_by_run if line in graph.notes]
+
+    [line] = said("2050", 5000)
+    assert line.startswith("sample: 5000 is another share of 2050's own households than of the project's")
+    assert said("2050", "10%") == said("toll", 5000) == said(None, 5000) == []
+
+
 def test_each_file_lies_over_the_one_it_starts_from_as_one_scenario_that_says_it_all(tree):
     (tree / "scenarios" / "flat.yaml").write_text(FLAT)
     flat, rail = (ProjectDecl.load(tree, scenario=name) for name in ("flat", "rail"))
