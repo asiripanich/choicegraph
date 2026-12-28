@@ -147,21 +147,28 @@ def test_what_a_run_would_not_read_is_refused_and_nothing_is_written(city, row, 
     assert text(city, "dearer.yaml") == DEARER
 
 
-def test_skims_are_read_times_a_number_and_tables_from_another_file(region):
+def test_skims_are_read_times_a_number(region):
     put(region, "dearer_driving", "skims/*_FAR", "1.1")
     assert "skims:\n  times:\n    '*_FAR': 1.1\n" in text(region, "dearer_driving.yaml")
-    out = put(region, "dearer_driving", "inputs/zones", "land_use_2050.csv")
-    table = next(r for r in out["sheet"]["rows"] if r["id"] == "inputs/zones")
-    assert table["cells"]["scenario/dearer_driving"]["text"] == "land_use_2050.csv" and table["base"]
+    put(region, "dearer_driving", "skims/*_FAR", "")
+    assert "skims" not in text(region, "dearer_driving.yaml")
+
+
+def test_skims_of_other_files_are_still_read_times_the_number(region):
+    file = region / "scenarios" / "dearer_driving.yaml"
+    file.write_text(file.read_text(encoding="utf-8") + "skims: {times: {'*_FAR': 1.1}}\n", encoding="utf-8")
     out = put(region, "dearer_driving", "skim files/skims", "skims_2050")
     assert {"skims/*_FAR", "skim files/skims"} <= {r["id"] for r in out["sheet"]["rows"]}
     assert "skims: [skims_2050, {times: {'*_FAR': 1.1}}]\n" in text(region, "dearer_driving.yaml")
     out = put(region, "dearer_driving", "skim files/skims", "")
-    assert cells(out["sheet"])["skims/*_FAR"] == {"dearer_driving": "1.1"} and "2050]" not in text(
-        region, "dearer_driving.yaml"
-    )
-    put(region, "dearer_driving", "skims/*_FAR", "")
-    assert "skims" not in text(region, "dearer_driving.yaml")
+    assert cells(out["sheet"])["skims/*_FAR"] == {"dearer_driving": "1.1"}
+    assert "2050]" not in text(region, "dearer_driving.yaml")
+
+
+def test_a_table_is_read_from_another_file(region):
+    out = put(region, "dearer_driving", "inputs/zones", "land_use_2050.csv")
+    table = next(r for r in out["sheet"]["rows"] if r["id"] == "inputs/zones")
+    assert table["cells"]["scenario/dearer_driving"]["text"] == "land_use_2050.csv" and table["base"]
 
 
 def test_a_scenario_that_scales_a_skim_keeps_what_the_project_scales(region):
