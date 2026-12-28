@@ -2920,12 +2920,36 @@ def _read_cells(path: Path) -> pl.DataFrame:
     return pl.read_csv(path, schema_overrides=text).with_columns(pl.col("index", "alt").fill_null(""))
 
 
+@dataclass(frozen=True)
+class Accepting:
+    """What --accept would write: the new text of each file, and the scenario that then goes."""
+
+    edits: fitted.Edits
+    held: fitted.Held
+    right: Callable[[], None]  # raises when the project does not have the calibrated values
+
+    @property
+    def lines(self) -> list[str]:
+        """What is done, a line each."""
+        gone = self.held.path.relative_to(self.edits.decl.root).as_posix()
+        return [*self.edits.lines, f"{gone} taken away: the project itself is calibrated now"]
+
+
 def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
-    """Make the cells a calibration moved the project's own, and take its scenario away. A cell of a CSV in the
+    """Make the cells a calibration moved the project's own (`accepting`), and take its scenario away. Returns what was
+    done, a line each."""
+    it = accepting(decl, cal, run_folder)
+    it.edits.write(it.right)
+    it.held.clear()
+    return it.lines
+
+
+def accepting(decl, cal: Calibration, run_folder: Path) -> Accepting:
+    """What makes the cells a calibration moved the project's own, with nothing written yet. A cell of a CSV in the
     project's folder is written there. A cell of an installed extension's CSV, or of a project this one extends, goes
     to a CSV of changed rows that project.yaml's `coefficients:` names (core.settings.coefficient_rows), and so does a cell
     those rows give already. The cells are read from the run's calibration/cells.csv; a cell whose value is no longer
-    the one the calibration started from is refused, with nothing written. Returns what was done, a line each."""
+    the one the calibration started from is refused."""
 
     said = f"calibrate {cal.name} --accept"
     killed = killed_trial(decl.root, cal.name, run_folder)
@@ -2969,9 +2993,7 @@ def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
         now = Project(ProjectDecl.load(decl.root, flow=decl.flow), build=False)
         fitted.check(now, packages, cells, "after", f"{said}: {fitted.NOT_THERE}")
 
-    edits.write(right)
-    held.clear()
-    return [*lines, f"scenarios/{cal.name}.yaml taken away: the project itself is calibrated now"]
+    return Accepting(edits, held, right)
 
 
 def standing(decl, name: str, run_folder: Path) -> tuple[str, str]:

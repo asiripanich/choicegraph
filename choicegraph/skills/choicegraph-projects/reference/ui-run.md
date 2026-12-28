@@ -115,13 +115,43 @@ parent's `run:` into your project.yaml, and later changes to the parent's run or
 ## A calibration
 
 
-A [calibration](calibration.md) moves numbers of a model until the run meets your targets. Write its file and its targets first
-([how to](calibration.md#1-write-the-calibration)). Then choose **Calibrate it** on the Run tab, beside **Run the model**: the app lists what it finds in `calibrations/`.
-The targets in these pictures are made up.
+A [calibration](calibration.md) moves numbers of a model until the run meets your targets. Choose **Calibrate it** on the Run tab, beside **Run the model**:
+set one up there, start it, read its report and accept its numbers. The targets in these pictures are made up.
+
+### Set one up
+
+
+**+ New calibration** opens a page of three parts. Nothing is written until you press **Make the calibration**.
+
+**1. What it should meet.** Pick a decision of the model, and the page shows what your last run gave. Type what each row should be beside it. The mark on a bar
+is your target:
+
+![a new calibration: each mode of the tours to work with the share that the model gives now, as a number and a bar, and a box with its target](https://cg.amarin.dev/stable/_images/ui-calibrate-new.png)
+
+- **Only where** takes some of the rows, such as `tour_type == 'work'`, and **Apart by** gives each group targets of its own.
+- **Close enough within** is how far the model may be and still count as met.
+- Copy a column from a spreadsheet and paste it in the first box: it fills the boxes below.
+- **Work targets out from a survey project** counts them from [your survey](calibration-targets.md#targets-from-a-survey) instead.
+- A row that you leave empty has no target. Several decisions can be met together: add one below the first.
+
+**2. What may move.** The page suggests the constants of the model behind your targets. **Which of them** opens the rows of a coefficient to click:
+
+![the numbers that may move: a line for each coefficient, and the first one open, with a button for each purpose and each mode](https://cg.amarin.dev/stable/_images/ui-calibrate-moves.png)
+
+- **They move** says how many separate numbers the search has: one for each option, one for all together, or one for each number.
+- **By at most** is how far each may go from where it is now.
+- The line at the bottom counts them. Click it to see every number with its value.
+
+**3. How it searches.** *All at once* suits most calibrations. **Passes, at most** is how many times it may run the model again. **More settings** has the rest, and
+[the calibration file](calibration-file.md) explains each.
+
+**Make the calibration** writes `calibrations/NAME/calibration.yaml` with a CSV for each target, the same files that you could
+[write by hand](calibration.md#1-write-the-calibration). When something does not fit, the page says what, and writes nothing. **Change NAME** on the Run tab opens the same page
+for a calibration you have: a change is written as you leave its box, and your comments in the files stay.
 
 ### Before it starts
 
-![the calibrations of a project, one picked, and what it will do: move 31 numbers of tour_mode_choice, run 31 of 45 steps, compare 23 target rows, again until every row is met. The steps that run in each pass are marked in the graph](https://cg.amarin.dev/stable/_images/ui-calibrate-plan.png)
+![the calibrations of a project, one picked, and what it will do: move 72 numbers of tour_mode_choice, run 31 of 45 steps, compare 21 target rows, again until every row is met. The steps that run in each pass are marked in the graph](https://cg.amarin.dev/stable/_images/ui-calibrate-plan.png)
 
 Pick a calibration to see what it will do:
 
@@ -143,8 +173,8 @@ columns since, they are worked out as you pick the calibration.
 
 Each pass has a bar with how many target rows it met, and the pass that is kept is marked. A calibration started from a shell shows here too.
 
-**See the report** opens [its report](ui-results.md#the-report-of-a-calibration) when it is done. Your project does not change until you accept the
-result, with the command that the report shows. The result is also a run and a scenario of the calibration's name, so you can
+**See the report** opens [its report](ui-results.md#the-report-of-a-calibration) when it is done. Your project does not change until you press
+[**Accept these numbers**](ui-results.md#accept-its-numbers) there. The result is also a run and a scenario of the calibration's name, so you can
 [compare](ui-results.md#compare) it with other runs.
 
 ### When it stopped
