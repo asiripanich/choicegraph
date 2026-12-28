@@ -182,9 +182,8 @@ def test_trips_no_line_joins_are_counted_and_none_walks_the_whole_way():
     assert sum(v for (kind, _), v in riders["all"].items() if kind == "board") == pytest.approx(5)
 
 
-@pytest.mark.parametrize(
-    "changes, error",
-    [
+def test_bad_settings_are_refused():
+    rows = [
         ({"cores": None}, r"needs \['cores'\]"),
         ({"speed": 3}, r"unknown keys \['speed'\]"),
         ({"periods": {"AM": 3}}, "periods: lists the periods"),
@@ -195,9 +194,7 @@ def test_trips_no_line_joins_are_counted_and_none_walks_the_whole_way():
         ({"classes": {"bus": {"lines": "local"}}}, "lines: lists line types"),
         ({"classes": {"bus": {"stops": []}}}, r"unknown keys \['stops'\]"),
         ({"buses": "free"}, "buses: is `assigned`"),
-    ],
-)
-def test_bad_settings_are_refused(changes, error):
+    ]
     good = {
         "matrices": "transit_trips",
         "periods": ["AM"],
@@ -208,8 +205,10 @@ def test_bad_settings_are_refused(changes, error):
     left_out = {"wait": 0.5, "ride_share": 0, "key_within": 0, "scale": 1}
     assert check("p.transit_assign", good) == good | left_out
     assert check("p.transit_assign", good | {"wait": 0.3})["wait"] == 0.3
-    with pytest.raises(SpecError, match=error):
-        check("p.transit_assign", {k: v for k, v in {**good, **changes}.items() if v is not None})
+    for changes, error in rows:
+        with pytest.raises(SpecError, match=error):
+            check("p.transit_assign", {k: v for k, v in {**good, **changes}.items() if v is not None})
+            pytest.fail(f"{changes} was taken")
 
 
 MEASURES = ["total", "in_vehicle", "in_vehicle on heavy_rail", "first_wait", "transfer_wait", "wait"]
@@ -410,9 +409,8 @@ def test_buses_on_roads_take_the_roads_times_plus_their_delay():
         with_road_times(seg, np.array([9]), np.array([4.0]), "p")
 
 
-@pytest.mark.parametrize(
-    "changes, error",
-    [
+def test_bad_transit_skim_settings_are_refused():
+    rows = [
         ({"walk": None}, r"needs \['walk'\]"),
         ({"per_minute": 0}, "per_minute: is a number above 0"),
         ({"ride_share": 2}, "ride_share: is a number from 0 to 1"),
@@ -428,17 +426,17 @@ def test_buses_on_roads_take_the_roads_times_plus_their_delay():
             {"classes": {"bus": {"skims": {"total": "T"}, "perceived": {"ride": {"local": -1}}}}},
             "perceived: ride: maps",
         ),
-    ],
-)
-def test_bad_transit_skim_settings_are_refused(changes, error):
+    ]
     good = {
         "classes": {"bus": {"lines": ["local"], "skims": {"total": "T", "in_vehicle on local, ferry": ["I", "J"]}}},
         "walk": {"speed": 3, "access": 0.75, "transfer": 0.75},
         "per_minute": 100,
     }
     assert check_skims("p.assign", good) == good | {"wait": 0.5, "ride_share": 0, "key_within": 0, "skim_again": 0}
-    with pytest.raises(SpecError, match=error):
-        check_skims("p.assign", {k: v for k, v in {**good, **changes}.items() if v is not None})
+    for changes, error in rows:
+        with pytest.raises(SpecError, match=error):
+            check_skims("p.assign", {k: v for k, v in {**good, **changes}.items() if v is not None})
+            pytest.fail(f"{changes} was taken")
 
 
 def test_a_period_keeps_its_skims_until_a_line_takes_other_minutes(tmp_path):

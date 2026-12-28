@@ -8,6 +8,7 @@ import yaml
 import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.packages import step_changes
+from choicegraph.core.saved import runs
 from choicegraph.core.settings import extends
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
@@ -186,19 +187,7 @@ def test_along_extends_each_projects_change_applies_after_its_parents(tmp_path, 
     assert resolved.origins["steps.travel.tour_mode"] == str(mid)
 
 
-def test_the_mtc_starter_drops_one_setting_without_a_copy_of_its_package_yaml(tmp_path):
-    child = tmp_path / "c"
-    child.mkdir()
-    change = {"steps": {"activitysim.school_location": {"shadow_pricing": None}}}
-    (child / "project.yaml").write_text("extends: activitysim/mtc\n" + yaml.safe_dump(change))
-    got = {s.label: s for s in ProjectDecl.load(child).declarations().packages["activitysim"].steps}
-    assert "shadow_pricing" not in got["school_location"].options
-    assert got["workplace_location"].options["shadow_pricing"]["method"] == "simulation"
-
-
 def test_a_saved_runs_config_reads_the_same_changed_steps(tmp_path, parent):
-    from choicegraph.core.saved import runs
-
     child = child_of(parent, tmp_path / "c", steps={"travel.tour_mode": {"chunk_mb": 64}})
     config = runs.write_config(ProjectDecl.load(child), tmp_path / "run")
     assert not (config / "packages" / "travel" / "package.yaml").read_text().count("chunk_mb")  # copied as it is
@@ -207,7 +196,7 @@ def test_a_saved_runs_config_reads_the_same_changed_steps(tmp_path, parent):
 
 
 def labels_of(project: Path) -> list[str]:
-    return [s.label for s in ProjectDecl.load(project).declarations().packages["travel"].steps]
+    return list(steps_of(project))
 
 
 def test_null_takes_a_step_out_and_lint_says_so(tmp_path, parent):

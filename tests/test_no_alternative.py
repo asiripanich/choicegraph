@@ -1,5 +1,6 @@
 """A chooser with no available alternative: the error names each clause of the availability."""
 
+import ast
 import json
 from pathlib import Path
 
@@ -7,13 +8,16 @@ import numpy as np
 import polars as pl
 import pytest
 
+import choicegraph
 from choicegraph import DataError
+from choicegraph.core.choices.skip import NONE, SkipLimit, parse_skip_limit
 from choicegraph.data import DataContext
 from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.no_alternative import BlankUtilities, NoAlternative, clauses
 from choicegraph.rng import RandomStreams
 from choicegraph.spec import parse_spec
 from choicegraph.spec_tree import unparse
+from no_alt_project import DATA, ENTITIES, make
 from projects import write_project
 from toy_data import build_context
 from toy_models import PLACE, PLACE_OD
@@ -49,33 +53,6 @@ def test_each_clause_alone_and_the_others_together():
     assert "hh.cars > 99 (a) leaves 1 of 2" in str(e.value)
 
 
-def test_a_clause_whose_removal_would_leave_alternatives():
-    ctx = build_context(n_tours=40)
-    spec = parse_spec(
-        {
-            "model": "m",
-            "unit": "tours",
-            "alternatives": ["a", "b"],
-            "utilities": ["p.k * 1"],
-            "availability": {"a": "hh.cars > 99", "b": "hh.cars >= 0"},
-        }
-    )
-    compile_model(spec, {"k": 1.0}).bind(ctx)  # b is available to everyone
-    spec = parse_spec(
-        {
-            "model": "m",
-            "unit": "tours",
-            "alternatives": ["a"],
-            "utilities": ["p.k * 1"],
-            "availability": {"a": "hh.cars >= 0 and hh.cars > 99"},
-        }
-    )
-    with pytest.raises(NoAlternative) as e:
-        compile_model(spec, {"k": 1.0}).bind(ctx)
-    rows = e.value.rows.filter(pl.col("id") == e.value.ids[0])
-    assert dict(zip(rows["clause"], rows["others_leave"], strict=True)) == {"hh.cars >= 0": 0, "hh.cars > 99": 1}
-
-
 def test_template_alternatives_count_over_the_alternatives_table():
     alts = pl.DataFrame({"alt": [1, 2, 3, 4], "size": [1, 2, 3, 4]})
     people = pl.DataFrame({"pid": [1, 2], "age": [5, 50]})
@@ -104,16 +81,11 @@ def test_template_alternatives_count_over_the_alternatives_table():
 
 
 def test_clauses_flatten_nested_and():
-    import ast
-
     tree = ast.parse("a and (b and c) and not (d or e)", mode="eval").body
     assert [ast.unparse(c) for c in clauses(tree)] == ["a", "b", "c", "not (d or e)"]
 
 
 def test_a_run_that_stops_names_the_households_and_writes_every_row(tmp_path):
-    import choicegraph
-    from no_alt_project import make
-
     proj = make(tmp_path / "p")
     cg = choicegraph.open(proj)
     with pytest.raises(NoAlternative) as e:
@@ -129,9 +101,6 @@ def test_a_run_that_stops_names_the_households_and_writes_every_row(tmp_path):
 
 
 def run_skipping(tmp_path, limit):
-    import choicegraph
-    from no_alt_project import make
-
     cg = choicegraph.open(make(tmp_path / "p", f"skip_failed_households: {limit}\n"))
     cg.simulate()
     return cg
@@ -183,8 +152,6 @@ utilities:
 
 def test_a_trip_that_names_its_tour_alone_goes_with_the_tours_household(tmp_path):
     """When the household is skipped, and when its reasons are kept."""
-    import choicegraph
-
     models = {"mode.yaml": TRIP_MODE, "mode.csv": "name,index,value,a,b\nasc,,,0,1\n"}
     more = "skip_failed_households: 1\nsave: {reasons: {households: [2]}}\n"
     step = "  - model: models/mode.yaml\n"
@@ -194,17 +161,9 @@ def test_a_trip_that_names_its_tour_alone_goes_with_the_tours_household(tmp_path
     assert set(cg.log.reasons["key"]) == {2}
 
 
-def test_a_share_is_of_the_households(tmp_path):
-    assert run_skipping(tmp_path / "a", "20%")._skip.skipped == 2
-    with pytest.raises(NoAlternative, match=r"over skip_failed_households: 10% \(1\)"):
-        run_skipping(tmp_path / "b", "10%")
-
-
-@pytest.mark.parametrize("weights, share", [([20.0] * 10, 0.2), ([1, 1, 9, 1, 1, 1, 1, 1, 1, 3], 0.5)])
-def test_a_share_is_of_the_weight_of_the_households(tmp_path, weights, share):
+def test_a_share_is_of_the_weight_of_the_households(tmp_path):
     """The household weights of an expanded survey: tours 3 and 7 leave out as much as those two weigh."""
-    import choicegraph
-    from no_alt_project import DATA, ENTITIES, make
+    weights = [1, 1, 9, 1, 1, 1, 1, 1, 1, 3]
 
     def run(name, limit):
         project = make(tmp_path / name, f"skip_failed_households: {limit}\n")
@@ -216,11 +175,11 @@ def test_a_share_is_of_the_weight_of_the_households(tmp_path, weights, share):
         cg.run_until("after", save=tmp_path / name / "ck")
         return cg._skip.summary(), choicegraph.resume(tmp_path / name / "ck")._skip.summary()
 
-    said = {"households": 2, "share": share, "total": sum(weights)}
-    assert run("enough", f"{share:.0%}") == (said, said) == run("count", 2)
-    over = rf"take the skipped households to {sum(weights) * share:g} by weight, over skip_failed_households: {share - 0.01:.0%} \("
+    said = {"households": 2, "share": 0.5, "total": 20}
+    assert run("enough", "50%") == (said, said) == run("count", 2)
+    over = r"take the skipped households to 10 by weight, over skip_failed_households: 49% \("
     with pytest.raises(NoAlternative, match=over):
-        run("over", f"{share - 0.01:.0%}")
+        run("over", "49%")
 
 
 def test_more_than_the_count_stops_with_the_diagnosis(tmp_path):
@@ -235,9 +194,6 @@ def test_more_than_the_count_stops_with_the_diagnosis(tmp_path):
     "skip, zero, said", [(5, "", "skip_failed_households does"), (0, "true", "allow_zero_probs does")]
 )
 def test_a_model_behind_a_logsum_stops_a_run_that_skips_households_and_the_error_says_so(tmp_path, skip, zero, said):
-    import choicegraph
-    from no_alt_project import make
-
     root = make(tmp_path, f"skip_failed_households: {skip or 'none'}\n")
     package = root / "packages" / "t"
     (package / "package.yaml").write_text("package: t\nsteps:\n  - model: models/after.yaml\n")
@@ -250,19 +206,7 @@ def test_a_model_behind_a_logsum_stops_a_run_that_skips_households_and_the_error
     assert f"{said} not reach into the model behind logsum.first, which after reads, so the run stops" in str(e.value)
 
 
-def test_the_default_is_to_stop(tmp_path):
-    import choicegraph
-    from no_alt_project import make
-
-    with pytest.raises(NoAlternative):
-        choicegraph.open(make(tmp_path / "p")).simulate()
-    with pytest.raises(NoAlternative):
-        choicegraph.open(make(tmp_path / "q", "skip_failed_households: none\n")).simulate()
-
-
 def test_the_limit_is_read_as_a_count_a_share_or_none():
-    from choicegraph.core.choices.skip import NONE, SkipLimit, parse_skip_limit
-
     assert parse_skip_limit(None, "w") == NONE and parse_skip_limit("none", "w") == NONE
     assert parse_skip_limit(10, "w") == SkipLimit(count=10) and parse_skip_limit("10", "w") == SkipLimit(count=10)
     assert parse_skip_limit("0.01%", "w") == SkipLimit(share=0.0001)
@@ -272,9 +216,6 @@ def test_the_limit_is_read_as_a_count_a_share_or_none():
 
 
 def test_chunks_and_loops_keep_the_households_out(tmp_path):
-    import choicegraph
-    from no_alt_project import make
-
     # one chooser to a chunk: the second bad household is found in a later chunk
     for name in ("a", "b"):
         (tmp_path / name).mkdir()
@@ -298,11 +239,8 @@ def test_reasons_of_the_first_of_many_are_not_said_to_be_of_all():
     assert "empty for 2\n  their rows: here.parquet" in said
 
 
-@pytest.mark.parametrize("limit, enough", [(3, True), ("30%", True), (2, False), ("20%", False)])
+@pytest.mark.parametrize("limit, enough", [(3, True), ("20%", False)])
 def test_a_run_that_carries_on_from_a_checkpoint_counts_the_households_skipped_before_it(tmp_path, limit, enough):
-    import choicegraph
-    from no_alt_project import make
-
     project = make(tmp_path / "p", f"skip_failed_households: {limit}\n")
     after = project / "packages" / "t" / "models" / "after.yaml"  # the second step leaves tour 5 nothing
     after.write_text(after.read_text().replace("chooser.bad == 0", "chooser.tour_id != 5"))

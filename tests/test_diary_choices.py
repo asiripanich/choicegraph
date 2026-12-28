@@ -69,6 +69,7 @@ def test_every_choice_of_a_household_is_there_in_the_order_of_the_run_and_only_i
             expected += [(model, *row) for row in log if row[0] in keys]
         _, chosen = chosen_by(run, household)
         assert [(c.model, c.key, c.option, c.chance) for c in chosen] == expected
+        assert all(c.now is None for c in chosen)  # no step changed any since
         seen += len(expected)
     assert seen > 100
 
@@ -153,12 +154,12 @@ def test_the_hour_of_a_trip_that_had_no_other_was_chosen_with_its_tour(chance, w
     assert found == {100: "own", 101: None, 200: None}  # there is no other
 
 
-@pytest.mark.parametrize("hour, when", [(8, "tour"), (17, "tour"), (7, None), (18, None)])
-def test_a_tour_that_was_moved_since_does_not_say_when_its_trips_leave(hour, when):
+def test_a_tour_that_was_moved_since_does_not_say_when_its_trips_leave():
     """To take a child to school, say: the trip is not in the hours that the tour chose."""
-    day = Day(1, [1], 1, [], {100: trip(100, 5, hour=hour)}, {1: [100]}, {})
-    found = behind(day, [picked("tour", Option(hours=(8.0, 17.0)), 10)])[100].when
-    assert (found and found.model) == when
+    tour = picked("tour", Option(hours=(8.0, 17.0)), 10)
+    for hour, when in ((8, tour), (17, tour), (7, None), (18, None)):
+        day = Day(1, [1], 1, [], {100: trip(100, 5, hour=hour)}, {1: [100]}, {})
+        assert behind(day, [tour])[100].when is when, hour
 
 
 def test_who_takes_a_child_to_school_goes_where_the_child_does():
@@ -178,21 +179,21 @@ def test_how_a_trip_goes_is_its_own_choice_or_its_tours():
     assert found[100].how is own and found[101].how is tour
 
 
-@pytest.mark.parametrize("mode, now, given", [("BUS", None, True), ("CAR", "CAR", True), ("CAR", None, False)])
-def test_a_mode_that_a_later_step_changed_has_its_choice_when_that_says_so(mode, now, given):
-    day = Day(1, [1], 1, [], {100: trip(100, 5, mode=mode)}, {1: [100]}, {})
+def test_a_mode_that_a_later_step_changed_has_its_choice_when_that_says_so():
     own = picked("own", Option(value="BUS", column="trip_mode"), 10, 100)
-    own = replace(own, now=now and Option(value=now, column="trip_mode"))
-    assert behind(day, [own])[100].how == (own if given else None)
+    for mode, now, given in (("BUS", None, True), ("CAR", "CAR", True), ("CAR", None, False)):
+        day = Day(1, [1], 1, [], {100: trip(100, 5, mode=mode)}, {1: [100]}, {})
+        its = replace(own, now=now and Option(value=now, column="trip_mode"))
+        assert behind(day, [its])[100].how == (its if given else None), (mode, now)
 
 
 # --------------------------------------------------------------------------- what a later step of the run made of a choice
 HOURS_OF = [(start, end) for start in range(5, 24) for end in range(start, 24)]  # the options of tour_scheduling
 
 
-@pytest.mark.parametrize(
-    "model, option, row, now",
-    [
+def test_what_the_run_has_in_the_place_of_a_choice(run):
+    options = Options(run)
+    for model, option, row, now in (
         ("trip_mode_choice", 1, {"trip_mode": "CAR"}, None),
         ("trip_mode_choice", 1, {"trip_mode": "BUS"}, Option(value="BUS", column="trip_mode")),
         ("trip_mode_choice", 1, {"trip_mode": None}, None),
@@ -208,10 +209,8 @@ HOURS_OF = [(start, end) for start in range(5, 24) for end in range(start, 24)] 
         ("tour_scheduling", HOURS_OF.index((8, 17)), {"start": 9, "end": 17}, Option(hours=(9.0, 17.0))),
         ("tour_scheduling", HOURS_OF.index((8, 17)), {"start": 9, "end": None}, None),
         ("tour_scheduling", HOURS_OF.index((8, 17)), {"start": 9, "end": 7}, None),
-    ],
-)
-def test_what_the_run_has_in_the_place_of_a_choice(run, model, option, row, now):
-    assert Options(run).now(model, option, row) == now
+    ):
+        assert options.now(model, option, row) == now, (model, row)
 
 
 def test_a_yes_or_no_says_enough_of_two_options_only(folder, monkeypatch):
@@ -227,11 +226,6 @@ def test_a_yes_or_no_says_enough_of_two_options_only(folder, monkeypatch):
     info = run.project.log.models["auto_ownership"]
     monkeypatch.setitem(run.project.log.models, "auto_ownership", replace(info, labels=["0", "1"]))
     assert [said(0, True), said(1, True), said(0, False), said(1, False), said(1, None)] == [None, "0", "1", None, None]
-
-
-def test_nothing_is_said_to_be_changed_where_no_step_did(run):
-    for household in (FAMILY, *range(MADE_UP, MADE_UP + 40, 3)):
-        assert {c.now for c in chosen_by(run, household)[1]} == {None}
 
 
 def cars_of_103(option: int, chance: float, rows: pl.DataFrame) -> pl.DataFrame:
@@ -255,10 +249,10 @@ def again(folder: Path, name: str, took: dict[int, tuple[int, float]]) -> OpenRu
     return OpenRun(run)
 
 
-@pytest.mark.parametrize("times", [3, 12])
-def test_a_model_that_chose_again_has_its_last_choice(folder, times):
-    took = {**dict.fromkeys(range(times - 1), (0, 0.0001)), times - 1: (2, 0.19)}
-    _, chosen = chosen_by(again(folder, f"again_{times}", took), 103)
+def test_a_model_that_chose_again_has_its_last_choice(folder):
+    """The twelfth, whose folder comes before that of the third by its name."""
+    took = {**dict.fromkeys(range(11), (0, 0.0001)), 11: (2, 0.19)}
+    _, chosen = chosen_by(again(folder, "again", took), 103)
     cars = [c for c in chosen if c.model == "auto_ownership"]
     assert [(c.took.value, round(c.chance, 4)) for c in cars] == [("2", 0.19)]
 
@@ -420,7 +414,7 @@ def test_a_choice_that_had_no_other_option_is_no_unlikely_one(run, monkeypatch):
 def test_the_list_is_the_same_each_time_it_is_made(run):
     """Many choices of a model have the very same chance."""
     first = all_pages(Finder(run), RARE)
-    assert all(all_pages(Finder(run), RARE) == first for _ in range(12))
+    assert all(all_pages(Finder(run), RARE) == first for _ in range(6))
 
 
 def test_a_chance_of_nothing_is_no_unlikely_choice(folder):

@@ -108,6 +108,11 @@ def test_the_project_has_inputs_run_order_and_specs(tmp_path):
     assert ents["households"]["attrs"] == ["income", "auto_ownership_input", "auto_ownership"]
     assert ents["persons"]["attrs"] == ["age", "free_parking_at_work"]  # household_id is the link
     assert ents["households"]["derived"] == {"income_k": "max(income / 1000, 0)"}  # annotate_households.csv
+    free = yaml.safe_load((out / "packages/activitysim/models/free_parking.yaml").read_text())
+    assert free["unit"] == "persons"
+    assert free["utilities"][0] == "p.coef_age[alt] * (chooser.age > 60)"
+    assert free["prepare"] == {"derived": {"county": "workplace_zone_id.county_id"}}  # the preprocessor, as prepare:
+    assert "p.coef_county[alt] * (chooser.county == 3)" in free["utilities"]
     assert [m.model for m in report.models if m.note.startswith("covered")] == [
         "initialize_landuse",
         "initialize_households",
@@ -180,16 +185,6 @@ def test_models_that_activitysim_gives_one_spec_and_coefficients_are_named(tmp_p
     assert "`- rows: {auto_ownership: NAME, free_parking: NAME}`" in said
 
 
-def test_a_person_model_reads_its_household_by_link_name(tmp_path):
-    out = tmp_path / "out"
-    import_project([make_configs(tmp_path / "configs")], out, name="small")
-    free = yaml.safe_load((out / "packages/activitysim/models/free_parking.yaml").read_text())
-    assert free["unit"] == "persons"
-    assert free["utilities"][0] == "p.coef_age[alt] * (chooser.age > 60)"
-    assert free["prepare"] == {"derived": {"county": "workplace_zone_id.county_id"}}  # the preprocessor, as prepare:
-    assert "p.coef_county[alt] * (chooser.county == 3)" in free["utilities"]
-
-
 def test_a_tour_model_reads_the_configs_periods_and_its_persons_columns(tmp_path):
     """The persons and tours files list no columns, so a column that a spec reads is one of a file: the persons' here."""
     configs = make_configs(tmp_path / "configs")
@@ -213,20 +208,6 @@ def test_a_tour_model_reads_the_configs_periods_and_its_persons_columns(tmp_path
     assert "has_bike" in entities["tours"]["attrs"] and "is_member" not in entities["tours"]["attrs"]
 
 
-def test_rows_left_are_in_the_report_and_lint_fails(tmp_path, capsys):
-    out = tmp_path / "out"
-    report = import_project([make_configs(tmp_path / "configs")], out, name="small")
-    assert [(r.model, r.label) for r in report.rows] == [("free_parking", "util_bad")]
-    text = (out / "import_report.md").read_text()
-    assert "| free_parking | free_parking.csv | util_bad |" in text
-    free = yaml.safe_load((out / "packages/activitysim/models/free_parking.yaml").read_text())
-    assert free["not_imported"][0].startswith("util_bad")
-    with pytest.raises(SpecError, match="util_bad.*import_report.md"):
-        parse_spec(free)
-    assert cli(["lint", str(out)]) == 1
-    assert "not_imported" in capsys.readouterr().out
-
-
 def test_the_first_configs_folder_wins_and_settings_inherit(tmp_path):
     base = make_configs(tmp_path / "configs")
     mp = tmp_path / "configs_mp"
@@ -247,9 +228,10 @@ def test_the_first_configs_folder_wins_and_settings_inherit(tmp_path):
 
 
 def test_a_models_yaml_inherits_as_activitysim_has_it(tmp_path):
-    """From the folder after it, and from there by another name: each key as the first that sets it has it."""
+    """From the folder after it, and from there by another name: each key as the first that sets it has it. A key that one
+    file has twice is as the file's last."""
     yamls = {
-        "a/tours.yaml": "inherit_settings: True\nSPEC: mine.csv\n",
+        "a/tours.yaml": "SPEC: first.csv\ninherit_settings: True\nSPEC: mine.csv\n",
         "b/tours.yaml": "inherit_settings: usual.yaml\nSPEC: b.csv\nCONSTANTS: {speed: 3.5}\n",
         "b/usual.yaml": "CONSTANTS: {speed: 9.0, more: 1.0}\nCOEFFICIENTS: usual.csv\n",
         "c/tours.yaml": "LOGIT_TYPE: MNL\n",
@@ -265,17 +247,17 @@ def test_a_models_yaml_inherits_as_activitysim_has_it(tmp_path):
         cfgs.yaml("own")
 
 
-def test_a_key_written_twice_in_a_config_keeps_its_last_value(tmp_path):
-    (tmp_path / "m.yaml").write_text("SPEC: a.csv\nLOGIT_TYPE: MNL\nSPEC: b.csv\n")
-    assert Configs([tmp_path]).yaml("m") == {"SPEC": "b.csv", "LOGIT_TYPE": "MNL"}
-
-
-def test_the_import_command(tmp_path, capsys):
-    configs = make_configs(tmp_path / "configs")
-    assert cli(["import", "activitysim", str(configs), str(tmp_path / "out"), "--name", "small"]) == 0
-    printed = capsys.readouterr().out
-    assert "3 steps; 1 rows not converted" in printed
-    assert (tmp_path / "out" / "import_report.md").is_file()
+def test_the_import_command_says_which_rows_are_left_and_lint_fails(tmp_path, capsys):
+    out = tmp_path / "out"
+    assert cli(["import", "activitysim", str(make_configs(tmp_path / "configs")), str(out), "--name", "small"]) == 0
+    assert "3 steps; 1 rows not converted" in capsys.readouterr().out
+    assert "| free_parking | free_parking.csv | util_bad |" in (out / "import_report.md").read_text()
+    free = yaml.safe_load((out / "packages/activitysim/models/free_parking.yaml").read_text())
+    assert free["not_imported"][0].startswith("util_bad")
+    with pytest.raises(SpecError, match="util_bad.*import_report.md"):
+        parse_spec(free)
+    assert cli(["lint", str(out)]) == 1
+    assert "not_imported" in capsys.readouterr().out
 
 
 def test_a_file_the_configs_do_not_have_is_reported_not_raised(tmp_path):
@@ -300,60 +282,42 @@ def test_every_skim_file_that_the_configs_list_is_kept(tmp_path):
     assert skims == {"store": "skims", "omx": ["road.omx", "bus_am.omx", "bus_pm.omx"]}
 
 
-@pytest.mark.parametrize(
-    "asim, files, why",
-    [
-        (
-            "auto_ownership_simulate",
-            {"auto_ownership_coefficients.csv": AUTO_COEFS + "coef_new,\n"},
-            "auto_ownership_coefficients.csv: coefficient coef_new has no value",
-        ),
-        (
-            "trip_scheduling_choice",  # its alternatives are made of the longest tour, which this file gives
-            {
-                "trip_scheduling_choice.yaml": "SPEC: trip_scheduling_choice.csv\n",
-                "trip_scheduling_choice.csv": "Description,Expression,stage_one\nlength,main_leg_duration,1\n",
-            },
-            f"tour_departure_and_duration_alternatives.csv {NOT_FOUND}",
-        ),
-        (
-            "trip_purpose",
-            {"trip_purpose.yaml": "PROBS_SPEC: shares.csv\n"},
-            f"shares.csv {NOT_FOUND}",
-        ),
-        (
-            "stop_frequency",
-            {
-                "stop_frequency.yaml": "SEGMENT_COL: primary_purpose\n"
-                "SPEC_SEGMENTS: [{primary_purpose: work, SPEC: stops_work.csv}]\n",
-                "stops_work.csv": "Description,Expression,none,one\nno number to write,1,inf,inf\n",
-            },
-            "cannot read term '1e309'",
-        ),
-        (
-            "stop_frequency",
-            {
-                "stop_frequency.yaml": "SEGMENT_COL: primary_purpose\nSPEC_SEGMENTS:\n"
-                "- {primary_purpose: work, SPEC: stops_work.csv}\n- {primary_purpose: school, SPEC: stops_school.csv}\n",
-                "stops_work.csv": "Description,Expression,none,one\nout,df.outbound,0.5,0.5\n",
-            },
-            f"stops_school.csv {NOT_FOUND}",
-        ),
-        ("compute_accessibility", {}, f"accessibility.csv {NOT_FOUND}"),
-    ],
-)
-def test_a_model_that_cannot_be_converted_is_a_line_of_the_report(tmp_path, asim, files, why):
+def test_a_model_that_cannot_be_converted_is_a_line_of_the_report(tmp_path):
+    stops = "SEGMENT_COL: primary_purpose\nSPEC_SEGMENTS:\n- {primary_purpose: work, SPEC: stops_work.csv}\n"
+    files = {
+        "auto_ownership_coefficients.csv": AUTO_COEFS + "coef_new,\n",
+        "trip_scheduling_choice.yaml": "SPEC: trip_scheduling_choice.csv\n",
+        "trip_scheduling_choice.csv": "Description,Expression,stage_one\nlength,main_leg_duration,1\n",
+        "trip_purpose.yaml": "PROBS_SPEC: shares.csv\n",
+        "stop_frequency.yaml": stops,
+        "stops_work.csv": "Description,Expression,none,one\nno number to write,1,inf,inf\n",
+    }
+    whys = {
+        "auto_ownership_simulate": "auto_ownership_coefficients.csv: coefficient coef_new has no value",
+        # its alternatives are made of the longest tour, which this file gives
+        "trip_scheduling_choice": f"tour_departure_and_duration_alternatives.csv {NOT_FOUND}",
+        "trip_purpose": f"shares.csv {NOT_FOUND}",
+        "stop_frequency": "cannot read term '1e309'",
+        "compute_accessibility": f"accessibility.csv {NOT_FOUND}",
+    }
+    a_segment_less = {
+        "stop_frequency.yaml": stops + "- {primary_purpose: school, SPEC: stops_school.csv}\n",
+        "stops_work.csv": "Description,Expression,none,one\nout,df.outbound,0.5,0.5\n",
+    }
+    more = "".join(f"  - {asim}\n" for asim in list(whys)[1:])
     configs = make_configs(tmp_path / "configs")
-    (configs / "settings.yaml").write_text(SETTINGS.replace("  - free_parking\n", f"  - free_parking\n  - {asim}\n"))
-    for name, text in files.items():
-        (configs / name).write_text(text)
-    out = tmp_path / "out"
-    report = import_project([configs], out)
-    assert asim in report.not_imported and "free_parking" not in report.not_imported
-    line = next(m for m in report.models if m.model == asim)
-    assert line.note == f"not imported: {why}"
-    stub = yaml.safe_load((out / f"packages/activitysim/models/{line.step}.yaml").read_text())
-    assert stub["not_imported"] == [why]
+    (configs / "settings.yaml").write_text(SETTINGS.replace("  - free_parking\n", f"  - free_parking\n{more}"))
+    for given, said in ((files, whys), (a_segment_less, {**whys, "stop_frequency": f"stops_school.csv {NOT_FOUND}"})):
+        for name, text in given.items():
+            (configs / name).write_text(text)
+        out = tmp_path / f"out{len(given)}"
+        report = import_project([configs], out)
+        assert set(report.not_imported) == set(said)  # free_parking is
+        for asim, why in said.items():
+            line = next(m for m in report.models if m.model == asim)
+            assert line.note == f"not imported: {why}"
+            stub = yaml.safe_load((out / f"packages/activitysim/models/{line.step}.yaml").read_text())
+            assert stub["not_imported"] == [why]
 
 
 def test_a_keep_columns_entry_the_data_file_lacks_is_reported(tmp_path):
@@ -379,11 +343,11 @@ def test_a_keep_columns_entry_the_data_file_lacks_is_reported(tmp_path):
     assert not any("keep_columns lists income" in n for n in report.notes)
 
 
-def _with_persons_rows(folder: Path, rows: str) -> Path:
+def _with_persons_rows(folder: Path, rows: str, columns: tuple[str, ...] = ("hours",)) -> Path:
     """make_configs whose persons have weekly hours, and an annotate file with these rows."""
     configs = make_configs(folder)
     settings = yaml.safe_load(SETTINGS)
-    settings["input_table_list"][1]["keep_columns"].append("hours")
+    settings["input_table_list"][1]["keep_columns"] += columns
     (configs / "settings.yaml").write_text(yaml.safe_dump(settings))
     more = "  - {tablename: persons, annotate: {SPEC: annotate_persons, DF: persons}}\n"
     (configs / "initialize_households.yaml").write_text(ANNOTATE_YAML + more)
@@ -400,20 +364,20 @@ OTHER_HOURS = ',other_hours,"np.where(persons.hours != 40, 1, 0)"\n'  # 1 for a 
 SETTLED = "where(not where(hours == 40, True, False), 1, 0)"
 
 
-@pytest.mark.parametrize(
-    "test",
-    [
-        "persons.hours.isna()",
-        "pd.isna(persons.hours)",
-        "np.isnan(persons.hours)",
-        "persons['hours'].fillna(0)",
-        'pd.notna(persons[""hours""])',
-    ],
-)
-def test_a_column_that_a_row_tests_for_a_blank_may_be_one(tmp_path, test):
-    configs = _with_persons_rows(tmp_path / "configs", f'{OTHER_HOURS},tested,"{test}"\n')
-    import_project([configs], tmp_path / "out")
-    assert _derived(tmp_path / "out", "persons")["other_hours"] == SETTLED
+def test_a_column_that_a_row_tests_for_a_blank_may_be_one(tmp_path):
+    tests = {
+        "a": "persons.a.isna()",
+        "b": "pd.isna(persons.b)",
+        "c": "np.isnan(persons.c)",
+        "d": "persons['d'].fillna(0)",
+        "e": 'pd.notna(persons[""e""])',
+    }
+    other = "".join(OTHER_HOURS.replace("hours", c) for c in tests)
+    rows = other + "".join(f',tested_{c},"{test}"\n' for c, test in tests.items())
+    import_project([_with_persons_rows(tmp_path / "configs", rows, tuple(tests))], tmp_path / "out")
+    derived = _derived(tmp_path / "out", "persons")
+    for c, test in tests.items():
+        assert derived[f"other_{c}"] == SETTLED.replace("hours", c), test
 
 
 def test_another_person_that_a_spec_asks_for_may_have_a_blank(tmp_path):
@@ -445,45 +409,44 @@ def test_a_column_with_an_empty_cell_in_the_data_file_may_be_a_blank(tmp_path):
         assert any(n.startswith("households.csv, land_use.csv: not in the data folder") for n in report.notes)
 
 
-@pytest.mark.parametrize(
-    "row, rule",
-    [
-        ("@df.hours < 30", "not isnull(chooser.hours) and chooser.hours < 30"),
-        ("hours != 40", "isnull(chooser.hours) or chooser.hours != 40"),
-        ("@df.hours.fillna(0) < 30", "where(isnull(chooser.hours), 0, chooser.hours) < 30"),
-    ],
-)
-def test_a_999_row_reads_an_empty_cell_of_the_data_file_as_pandas_does(tmp_path, row, rule):
+def _with_999_rows(configs: Path, rows: list[str]) -> None:
+    text = "".join(f'util_off,,"{row}",,-999\n' for row in rows)
+    (configs / "free_parking.csv").write_text(FREE_SPEC.partition("util_bad")[0] + text)
+
+
+def _availability(out: Path) -> dict[str, str]:
+    return yaml.safe_load((out / "packages/activitysim/models/free_parking.yaml").read_text())["availability"]
+
+
+def test_a_999_row_reads_an_empty_cell_of_the_data_file_as_pandas_does(tmp_path):
     """A rule that a blank decides would stop the run."""
+    rules = {
+        "@df.hours < 30": "not isnull(chooser.hours) and chooser.hours < 30",
+        "hours != 40": "isnull(chooser.hours) or chooser.hours != 40",
+        "@df.hours.fillna(0) < 30": "where(isnull(chooser.hours), 0, chooser.hours) < 30",
+    }
     configs = _with_persons_rows(tmp_path / "ex" / "configs", "")
-    (configs / "free_parking.csv").write_text(FREE_SPEC.partition("util_bad")[0] + f"util_off,,{row},,-999\n")
+    _with_999_rows(configs, list(rules))
     (configs.parent / "data").mkdir()
     (configs.parent / "data" / "persons.csv").write_text("PERID,household_id,age,hours\n1,1,30,40\n2,1,8,\n")
     import_project([configs], tmp_path / "out")
-    spec = yaml.safe_load((tmp_path / "out/packages/activitysim/models/free_parking.yaml").read_text())
-    assert spec["availability"] == {"pay": f"not ({rule})"}
+    assert _availability(tmp_path / "out") == {"pay": " and ".join(f"not ({rule})" for rule in rules.values())}
 
 
-@pytest.mark.parametrize(
-    "row, rule",
-    [
-        ("@df.hours < 30", "not isnull(chooser.hours) and chooser.hours < 30"),
-        ("half_hours != 20", "isnull(chooser.half_hours) or chooser.half_hours != 20"),
-        ("@df.workplace_zone_id > 0", "chooser.workplace_zone_id > 0"),  # false for an empty link as it is
-        (
-            "@np.where(df.age > 30, df.workplace_zone_id, 0) > 0",
-            "not isnull({0}) and {0} > 0".format("where(chooser.age > 30, chooser.workplace_zone_id, 0)"),
-        ),
-    ],
-)
-def test_a_999_row_reads_the_blanks_that_the_configs_test_for_or_make_as_pandas_does(tmp_path, row, rule):
+def test_a_999_row_reads_the_blanks_that_the_configs_test_for_or_make_as_pandas_does(tmp_path):
     """No data file is there to say which columns have empty cells."""
+    place = "where(chooser.age > 30, chooser.workplace_zone_id, 0)"
+    rules = {
+        "@df.hours < 30": "not isnull(chooser.hours) and chooser.hours < 30",
+        "half_hours != 20": "isnull(chooser.half_hours) or chooser.half_hours != 20",
+        "@df.workplace_zone_id > 0": "chooser.workplace_zone_id > 0",  # false for an empty link as it is
+        "@np.where(df.age > 30, df.workplace_zone_id, 0) > 0": f"not isnull({place}) and {place} > 0",
+    }
     rows = ",no_hours,persons.hours.isna()\n,half_hours,persons.hours / 2\n"
     configs = _with_persons_rows(tmp_path / "configs", rows)
-    (configs / "free_parking.csv").write_text(FREE_SPEC.partition("util_bad")[0] + f'util_off,,"{row}",,-999\n')
+    _with_999_rows(configs, list(rules))
     import_project([configs], tmp_path / "out")
-    spec = yaml.safe_load((tmp_path / "out/packages/activitysim/models/free_parking.yaml").read_text())
-    assert spec["availability"] == {"pay": f"not ({rule})"}
+    assert _availability(tmp_path / "out") == {"pay": " and ".join(f"not ({rule})" for rule in rules.values())}
 
 
 def test_the_data_file_says_which_columns_have_fractions_and_which_are_true_or_false(tmp_path):

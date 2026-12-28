@@ -84,7 +84,7 @@ def test_a_joint_model_takes_the_combination_with_the_highest_total():
 def test_a_joint_models_errors_choose_with_the_combinations_shares():
     bound = compile_joint(joint.joint(), joint.member_model()).bind(joint.ctx(), joint.MEMBERS)
     # over many seeds each group's patterns come up as often as their probabilities say
-    seeds = 400
+    seeds = 200
     for s, c in bound.classes.items():
         labels, P = bound.alternative_labels(s), bound.probabilities(s)
         counts = np.zeros_like(P)

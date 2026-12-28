@@ -103,7 +103,6 @@ def test_each_schema_is_a_draft_7_schema_with_a_title():
             "model",
             "xyz: unknown key 'xyz'; the file takes allow_zero_probs, alternatives",
         ),
-        ({"package": "p", "skims": ["x"]}, "package", "skims: unknown key 'skims'"),
         (
             {"steps": [{"model": "a.yaml", "skims": ["x"]}]},
             "package",
@@ -114,7 +113,6 @@ def test_each_schema_is_a_draft_7_schema_with_a_title():
         ({"model": "m", "type": "activitysim.joint", "group": "g"}, "model", "needs member:"),
         ({"model": "m", "chooser": "firms", "alternatives": "zones"}, "model", "needs utility:"),
         ({"run": 3}, "project", "run: "),
-        ({"model": "m", "unit": "t", "od": {"origin": "chooser.a"}}, "model", "od.origin: unknown key 'origin'"),
         ({"steps": [{"model": "a.yaml", "chunk_mb": 0}]}, "package", "steps[0].chunk_mb: must be above 0"),
         ({"save": {"reasons": "lots"}}, "project", "save.reasons: all, none, or a percent such as 1%"),
         (

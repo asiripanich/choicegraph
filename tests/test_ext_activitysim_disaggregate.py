@@ -221,33 +221,23 @@ def test_an_edit_to_the_coefficients_of_a_named_steps_model_makes_the_step_stale
         choicegraph.resume(tmp_path / "ck")
 
 
-def test_destination_sample_draws_from_the_sample_model(tmp_path):
-    cg = choicegraph.open(make(tmp_path))
-    cg.world.add("persons", pl.DataFrame({"person_id": [1, 2], "works": [1, 0]}))
-    cg.world.link("persons.household", [1, 2], [1, 1])
-    full = cg.model("work_place", sample="all").logsums()
-    assert full["key"].to_list() == [1]  # the filter keeps the worker
-    assert full["logsum"][0] == pytest.approx(work(1)[0])
-    sampled = cg.model("work_place", sample=2).logsums()  # two draws, with the sampling correction
-    assert sampled["logsum"][0] != pytest.approx(full["logsum"][0])
-    assert cg.model("work_place", sample="run").logsums()["logsum"][0] == pytest.approx(
-        sampled["logsum"][0]
-    )  # the spec's own size: 2
-
-
 def test_a_destination_call_computes_the_sample_or_every_zone(tmp_path):
     cg = choicegraph.open(make(tmp_path))
     cg.world.add("persons", pl.DataFrame({"person_id": [1, 2], "works": [1, 0]}))
     cg.world.link("persons.household", [1, 2], [1, 1])
-    every = cg.model("work_place", sample="all").probabilities()
-    assert every["prob"].sum() == pytest.approx(1.0) and every["alternative"].n_unique() > 2  # all zones
-    drawn = cg.model("work_place", sample=2)
+    every = cg.model("work_place", sample="all")
+    full = every.logsums()
+    assert full["key"].to_list() == [1]  # the filter keeps the worker
+    assert full["logsum"][0] == pytest.approx(work(1)[0])
+    probs = every.probabilities()
+    assert probs["prob"].sum() == pytest.approx(1.0) and probs["alternative"].n_unique() > 2  # all zones
+    drawn = cg.model("work_place", sample=2)  # two draws, with the sampling correction
+    sampled = drawn.logsums()["logsum"][0]
+    assert sampled != pytest.approx(full["logsum"][0])
     assert drawn.probabilities()["prob"].sum() == pytest.approx(1.0)
     assert drawn.utilities().height == 2 and drawn.shares().height <= 2  # two draws, one chooser
-
-
-def test_logsums_errors(tmp_path):
-    cg = choicegraph.open(make(tmp_path))
+    own = cg.model("work_place", sample="run")  # the spec's own size: 2
+    assert own.logsums()["logsum"][0] == pytest.approx(sampled)
     with pytest.raises(SpecError, match="needs the spec's sample"):
         cg.model("shop_place", sample=3)
 

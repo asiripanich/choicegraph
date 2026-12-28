@@ -55,17 +55,13 @@ def test_the_rows_of_activitysims_own_specs(tmp_path):
     assert weights == [("size_SHOPS", "1", 0.5), ("size_SHOPS", "2", 0.0)]
 
 
-@pytest.mark.parametrize(
-    "given, some_jobs",
-    [
-        ("high,1,0,0", "where(chooser.segment == 1, dest.JOBS + dest.SHOPS, 0) > 0"),
-        ("low,1,0.5,0", "where(chooser.segment == 1, 0, dest.JOBS) > 0"),
-    ],
-)
-def test_a_segment_whose_weights_are_all_0_has_no_zone_to_go_to(tmp_path, given, some_jobs):
-    sizes = SIZES.replace(given, given.split(",")[0] + ",0,0,0")
-    got, _ = rewritten(tmp_path, STANDARD, sizes=sizes)
-    assert got.yaml["availability"] == {"zone": some_jobs}
+def test_a_segment_whose_weights_are_all_0_has_no_zone_to_go_to(tmp_path):
+    for given, some_jobs in {
+        "high,1,0,0": "where(chooser.segment == 1, dest.JOBS + dest.SHOPS, 0) > 0",
+        "low,1,0.5,0": "where(chooser.segment == 1, 0, dest.JOBS) > 0",
+    }.items():
+        got, _ = rewritten(tmp_path, STANDARD, sizes=SIZES.replace(given, given.split(",")[0] + ",0,0,0"))
+        assert got.yaml["availability"] == {"zone": some_jobs}, given
 
 
 def test_the_size_term_keeps_its_coefficient_wherever_it_is_read(tmp_path):
@@ -97,17 +93,14 @@ def test_a_999_row_is_a_rule_of_availability_for_the_segments_that_have_it(tmp_p
     assert [(u.label, u.alternative) for u in got.unavailable] == [("far", "zone"), ("near", "zone")]
 
 
-@pytest.mark.parametrize(
-    "row, why",
-    [
-        ("@df['shadow_price_utility_adjustment'],0.5,0.5", "shadow price"),
-        ('"@np.minimum(np.log(df.pick_count/df.prob), 60)",0.5,1', "draws of the sample"),
-        ("@df['size_term'] < 100,-999,-999", "availability: cannot"),
-    ],
-)
-def test_a_row_the_engine_has_no_place_for_is_reported(tmp_path, row, why):
-    got, _ = rewritten(tmp_path, [STANDARD[0], f"odd,,{row}"])
-    assert [label for label, *_ in got.skipped] == ["odd"] and why in got.skipped[0][2]
+def test_a_row_the_engine_has_no_place_for_is_reported(tmp_path):
+    for row, why in {
+        "@df['shadow_price_utility_adjustment'],0.5,0.5": "shadow price",
+        '"@np.minimum(np.log(df.pick_count/df.prob), 60)",0.5,1': "draws of the sample",
+        "@df['size_term'] < 100,-999,-999": "availability: cannot",
+    }.items():
+        got, _ = rewritten(tmp_path, [STANDARD[0], f"odd,,{row}"])
+        assert [label for label, *_ in got.skipped] == ["odd"] and why in got.skipped[0][2], row
 
 
 def test_a_size_term_that_the_configs_do_not_have_stops_the_model(tmp_path):
@@ -146,18 +139,14 @@ def test_shadow_prices_of_ctramp_and_daysim_hold_a_zone_to_its_size_term(tmp_pat
     assert got == {"method": "daysim", **want, "daysim_percent_tolerance": 4}
 
 
-@pytest.mark.parametrize(
-    "columns, supply",
-    [
-        (("JOBS", "JOBS"), "dest.JOBS"),
-        (("JOBS", "SHOPS"), "where(chooser.segment == 1, dest.JOBS, dest.SHOPS)"),
-    ],
-)
-def test_shadow_prices_by_simulation_hold_a_zone_to_the_column_of_the_segment(tmp_path, columns, supply):
-    targets = dict(zip(("low", "high"), columns, strict=True))
-    got = priced(tmp_path, SHADOW_PRICE_METHOD="simulation", TARGET_THRESHOLD=9, workplace_segmentation_targets=targets)
-    want = {"max_iterations": 5, "target_threshold": 9, "segment": "chooser.segment", "supply": supply}
-    assert got == {"method": "simulation", **want}
+def test_shadow_prices_by_simulation_hold_a_zone_to_the_column_of_the_segment(tmp_path):
+    for high, supply in {"JOBS": "dest.JOBS", "SHOPS": "where(chooser.segment == 1, dest.JOBS, dest.SHOPS)"}.items():
+        targets = {"low": "JOBS", "high": high}
+        got = priced(
+            tmp_path, SHADOW_PRICE_METHOD="simulation", TARGET_THRESHOLD=9, workplace_segmentation_targets=targets
+        )
+        want = {"max_iterations": 5, "target_threshold": 9, "segment": "chooser.segment", "supply": supply}
+        assert got == {"method": "simulation", **want}, high
 
 
 def test_a_model_without_shadow_prices_has_no_block(tmp_path):
@@ -166,21 +155,16 @@ def test_a_model_without_shadow_prices_has_no_block(tmp_path):
     assert shadow.block(got, {**YML, "MODEL_SELECTOR": "workplace"}, Configs([tmp_path])) is None
 
 
-@pytest.mark.parametrize(
-    "size, given, why",
-    [
+def test_shadow_prices_that_a_block_cannot_say_are_an_error(tmp_path):
+    for size, given, why in (
         (1, {"SHADOW_PRICE_METHOD": "simulation"}, "workplace_segmentation_targets has no column for .* low, high"),
         (1, {"SHADOW_PRICE_METHOD": "other"}, "'other' is not one of"),
         (0.6, {}, "ctramp method needs .* a coefficient of 1"),
-    ],
-)
-def test_shadow_prices_that_a_block_cannot_say_are_an_error(tmp_path, size, given, why):
-    row = f"size,,@df['size_term'].apply(np.log1p),{size},{size}"
-    with pytest.raises(ImportError_, match=why):
-        priced(tmp_path, [row], **given)
+    ):
+        with pytest.raises(ImportError_, match=why):
+            priced(tmp_path, [f"size,,@df['size_term'].apply(np.log1p),{size},{size}"], **given)
 
 
-@pytest.mark.slow  # the whole of prototype_mtc is imported
 def test_the_report_says_what_the_import_leaves_out(tmp_path):
     """MTC's configs with what a region may change: a coefficient, a distance limit and settings the import does not read."""
     configs = shutil.copytree(asim_configs("prototype_mtc"), tmp_path / "configs")
@@ -192,7 +176,9 @@ def test_the_report_says_what_the_import_leaves_out(tmp_path):
             text = text.replace(old, new)
         (configs / name).write_text(text)
 
-    edit("settings.yaml", ("use_shadow_pricing: False", "use_shadow_pricing: True\nhh_ids: some.csv"))
+    settings = yaml.safe_load((configs / "settings.yaml").read_text())
+    some = {"models": ["school_location", "workplace_location", "trip_scheduling"], "hh_ids": "some.csv"}
+    (configs / "settings.yaml").write_text(yaml.safe_dump({**settings, "use_shadow_pricing": True, **some}))
     edit("trip_scheduling.yaml", ("FAILFIX: choose_most_initial", "FAILFIX: drop_and_cleanup\nlogic_version: 2"))
     edit("workplace_location.yaml", ("MODEL_SELECTOR: workplace", "MODEL_SELECTOR: workplace\nMY_OWN_SETTING: 3"))
     none = "util_no_attractions,"

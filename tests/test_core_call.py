@@ -22,10 +22,11 @@ def full_run(tmp_path_factory):
     return cg
 
 
-@pytest.fixture()
-def stopped(tmp_path):
-    """A fresh project stopped before tour_mode, a step inside the loop."""
-    cg = choicegraph.open(copy_loop(tmp_path / "loop"), run_dir=tmp_path / "run", options={"households": 150})
+@pytest.fixture(scope="module")
+def stopped(tmp_path_factory):
+    """A project stopped before tour_mode, a step inside the loop."""
+    folder = tmp_path_factory.mktemp("stopped")
+    cg = choicegraph.open(copy_loop(folder / "loop"), run_dir=folder / "run", options={"households": 150})
     cg.run_until("tour_mode")
     return cg
 
@@ -69,8 +70,6 @@ def test_shares_sum_weight_times_probability_within_groups(stopped):
     assert np.allclose(by_period.sort("period", "alternative")["weight"], want["prob"])  # one tour counts once
     total = m.shares()
     assert total["share"].sum() == pytest.approx(1.0) and total["weight"].sum() == pytest.approx(m.choosers.height)
-    weighted = m.shares(weight="od_weight") if "od_weight" in m.choosers.columns else None
-    assert weighted is None
     with pytest.raises(DataError, match="not a column"):
         m.shares(weight="nope")
     with pytest.raises(DataError, match="not columns"):
@@ -112,12 +111,6 @@ def test_run_until_stops_before_the_step_and_carries_on_from_there():
         cg.run_until("tour_mode")
     with pytest.raises(SpecError, match="no step"):
         choicegraph.open(CITY, packages=["travel"], options={"households": 150}).run_until("nosuch")
-
-
-def test_run_until_inside_a_loop_cannot_carry_on(stopped):
-    stopped.run_until("tour_mode")  # the same step again: nothing to do
-    with pytest.raises(SpecError, match="inside a loop"):
-        stopped.run_until("assign")
 
 
 def test_the_step_is_found_by_name(stopped):

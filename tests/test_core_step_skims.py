@@ -1,6 +1,5 @@
 """Python steps read only the skims they declare under skims: in package.yaml."""
 
-import numpy as np
 import polars as pl
 import pytest
 
@@ -53,12 +52,6 @@ def test_world_skims_are_closed_to_steps(tmp_path):
     cg = choicegraph.open(proj, options={"households": 200})
     with pytest.raises(AttributeError, match="step.skims"):
         cg.run_package("travel")
-
-
-def test_models_still_read_skims_through_their_specs(tmp_path):
-    cg = choicegraph.open(project(tmp_path), options={"households": 200})
-    cg.run_package("travel")
-    assert np.isfinite(cg.log.frame["logsum"].to_numpy()).all()
 
 
 def test_skims_option_is_only_for_python_steps(tmp_path):

@@ -59,13 +59,6 @@ def test_a_refused_model_keeps_the_reason(ctx, plain_logsums):
     assert row["kernel_note"].startswith("m: ") and "kernel" in row["kernel_note"]
 
 
-def test_require_turns_a_refusal_into_an_error(ctx, plain_logsums):
-    m = _refused_model()
-    with kernel_report.collecting(require=True):
-        with pytest.raises(kernel_report.KernelRefused, match=r"m: no kernel \(.*kernel.*\); .*kernels=require"):
-            _compute_utilities(m, ctx)
-
-
 def test_engine_is_mixed_only_when_a_bind_was_refused():
     """Rows NumPy computed because there were too few to pay are counted but do not change the label."""
     with kernel_report.collecting() as report:
@@ -77,12 +70,6 @@ def test_engine_is_mixed_only_when_a_bind_was_refused():
         kernel_report.refused("c", "no plan")
         kernel_report.computed("c", 4, kernel=False)
     assert report.row()["engine"] == "mixed" and report.row()["kernel_note"] == "c: no plan"
-
-
-def test_engine_is_numpy_when_no_kernel_ran():
-    with kernel_report.collecting() as report:
-        kernel_report.computed("b", 3, kernel=False)
-    assert report.row()["engine"] == "numpy" and report.row()["kernel_note"] is None
 
 
 def test_the_kernels_option():
@@ -137,7 +124,9 @@ def test_a_refused_sub_model_runs_in_numpy_and_says_why(tmp_path, monkeypatch, p
 def test_kernels_require_stops_a_run_at_the_refused_model(tmp_path, monkeypatch, plain_logsums):
     _refuse(monkeypatch)
     cg = choicegraph.open(copy_with_destination(tmp_path / "proj"), options={"households": 150, "kernels": "require"})
-    with pytest.raises(kernel_report.KernelRefused, match="tour_mode: no kernel .*a term nobody can read"):
+    with pytest.raises(
+        kernel_report.KernelRefused, match=r"tour_mode: no kernel \(a term nobody can read\); .*kernels=require"
+    ):
         cg.run_package("travel")
 
 

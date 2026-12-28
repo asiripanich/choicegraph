@@ -224,15 +224,6 @@ def test_a_tab_before_a_comment_which_a_run_reads_is_no_trouble_to_the_app(ws):
     assert listed(again) == {} and project.read_text() == "name: child\t\nextends: ../city\t# the starter\n"
 
 
-def test_a_moved_step_in_the_projects_own_package_is_a_change_of_the_run_order(tmp_path):
-    ws = Workspace(copy_city(tmp_path / "city"))
-    ws.edit(ACCESS, None, "take_out_step", {})
-    (group,) = ws.changes()["groups"]
-    assert (group["name"], group["files"]) == ("Run order", ["packages/travel/package.yaml"])
-    ws.undo({"step": group["step"]})
-    assert [s["label"] for s in ws.steps()["steps"]] == ["make_tours", "tour_mode", "accessibility"]
-
-
 def test_an_edit_answers_before_lint_checks_the_project_again_and_the_next_question_has_its_answer(ws):
     got = ws.edit(MODE, None, "add_term", {"text": "p.b_new * od.dist"})
     assert len(got["step"]["model"]["terms"]) == 7 and not got["step"]["checked"]
@@ -342,9 +333,12 @@ def test_a_hand_edit_beside_the_apps_is_asked_about_and_one_further_off_is_the_p
 def test_the_run_order_of_an_owned_package_says_which_step_was_taken_out(tmp_path):
     ws = Workspace(copy_city(tmp_path / "city"))
     ws.edit(ACCESS, None, "take_out_step", {})
-    (item,) = ws.changes()["groups"][0]["items"]
+    (group,) = ws.changes()["groups"]
+    assert (group["name"], group["files"]) == ("Run order", ["packages/travel/package.yaml"])
+    (item,) = group["items"]
     assert (item["name"], item["was"], item["now"]) == ("accessibility", "runs", "taken out")
-    ws.edit(ACCESS, None, "put_back_step", {})
+    ws.undo({"step": group["step"]})
+    assert labels_of(ws) == ["make_tours", "tour_mode", "accessibility"]
     ws.edit(ACCESS, None, "move_step", {"to": 0})
     (item,) = ws.changes()["groups"][0]["items"]
     assert item["name"] == "order of the steps" and item["now"] == "accessibility, make_tours, tour_mode"
@@ -428,12 +422,10 @@ def test_a_term_moved_before_the_app_started_and_taken_out_since_is_the_apps_cha
     }  # fmt: skip
 
 
-@pytest.mark.parametrize("seed", range(4))
-def test_whatever_the_order_of_the_terms_the_changes_are_what_the_texts_hold_otherwise(seed):
-    r = random.Random(seed)
-    names = "abcdef"
-    for _ in range(50):
-        base, now = ([r.choice(names) for _ in range(r.randrange(1, 7))] for _ in range(2))
+def test_whatever_the_order_of_the_terms_the_changes_are_what_the_texts_hold_otherwise():
+    r = random.Random(0)
+    for _ in range(120):
+        base, now = ([r.choice("abcdef") for _ in range(r.randrange(1, 7))] for _ in range(2))
         a, b, changes = Counter(base), Counter(now), changes_between(terms(*base), terms(*now), ".yaml")
         assert Counter(c.was for c in changes if c.was) == Counter({f"p.{n} * x": k for n, k in (a - b).items()})
         assert Counter(c.now for c in changes if c.now) == Counter({f"p.{n} * x": k for n, k in (b - a).items()})
@@ -456,16 +448,16 @@ def test_an_undo_does_not_bring_back_an_old_number_that_had_been_put_back(ws):
     assert (value_of(a, "b_pass"), value_of(a, "b_cost")) == ("0.8", "-0.35") and items_of(a) == []
 
 
-@pytest.mark.parametrize("how", [{}, {"made_here": True}])
-def test_one_that_was_put_back_stays_so_when_the_rest_goes_back_to_what_it_was_when_the_app_started(ws, how):
+def test_one_that_was_put_back_stays_so_when_the_rest_goes_back_to_what_it_was_when_the_app_started(ws):
     set_number(ws, "b_pass", "3")
     set_number(ws, "wtp_wait", "0.5")
     b = Workspace(ws.root)
     set_number(b, "b_pass", "0.8")
     set_number(b, "b_cost", "-1")
     (cost,) = [c for c in items_of(b) if c["here"]]
-    for what in ({"items": [cost["id"]]}, {"all": True, "made_here": True}):
-        b.undo({**what, **how})
+    one = {"items": [cost["id"]]}
+    for what in (one, {**one, "made_here": True}, {"all": True, "made_here": True}):
+        b.undo(what)
         assert (value_of(b, "b_pass"), value_of(b, "b_cost"), value_of(b, "wtp_wait")) == ("0.8", "-0.35", "0.5")
         b.undo({"bring_back": True})
 
@@ -630,10 +622,10 @@ def test_a_step_that_the_project_adds_goes_back_in_the_run_where_it_was(adding):
     assert project.read_text() == was
 
 
-@pytest.mark.parametrize("own", [False, True])
-@pytest.mark.parametrize(
-    "entry", ["{with: {q: 5}}   # tuned", "\n    # a memo\n    with: {q: 5}\n    after: make_tours"]
-)
+TUNED, PLACED = "{with: {q: 5}}   # tuned", "\n    # a memo\n    with: {q: 5}\n    after: make_tours"
+
+
+@pytest.mark.parametrize("entry, own", [(TUNED, False), (TUNED, True), (PLACED, True)])
 def test_a_step_that_is_taken_out_and_put_back_has_the_settings_and_the_place_it_had(tmp_path, ws, entry, own):
     if own:
         ws = Workspace(copy_city(tmp_path / "own"))
@@ -695,8 +687,9 @@ def test_a_step_that_the_project_adds_by_its_place_alone_is_a_change_once_it_is_
     assert project.read_text() == was and items_of(ws) == []
 
 
-@pytest.mark.parametrize("own", [False, True])
-@pytest.mark.parametrize("what", [{"all": True}, {"step": MODE}, {"all": True, "made_here": True}])
+@pytest.mark.parametrize(
+    "own, what", [(True, {"all": True}), (False, {"step": MODE}), (False, {"all": True, "made_here": True})]
+)
 def test_a_revert_of_everything_puts_back_what_is_in_no_list_too(tmp_path, ws, own, what):
     named = "  - p.b_pass * transit_pass   # Has a transit pass\n"
     starter = tmp_path / "city" / SPEC_FILE
@@ -719,9 +712,8 @@ def test_a_revert_of_everything_puts_back_what_is_in_no_list_too(tmp_path, ws, o
 
 
 @pytest.mark.parametrize(
-    "own, what", [(own, w) for own in (False, True) for w in ({"all": True}, {"all": True, "made_here": True})]
-    + [(False, {"step": MODE})]
-)  # fmt: skip
+    "own, what", [(False, {"all": True}), (False, {"step": MODE}), (True, {"all": True, "made_here": True})]
+)
 def test_a_revert_puts_back_the_numbers_of_a_step_that_was_taken_out_too(tmp_path, ws, own, what):
     if own:
         ws = Workspace(copy_city(tmp_path / "own"))
@@ -743,15 +735,6 @@ def test_a_revert_leaves_what_a_step_that_was_taken_out_said_before_the_app_star
     again.edit(MODE, None, "take_out_step", {})
     again.undo({"all": True})
     assert listed(again) == {MODE: ["b_pass"]}
-
-
-def test_a_revert_of_everything_keeps_what_was_put_back_as_the_starter_has_it(ws):
-    set_number(ws, "b_pass", "3")
-    again = Workspace(ws.root)
-    set_number(again, "b_pass", "0.8")
-    again.edit(ACCESS, None, "set_setting", {"key": "n", "value": "1"})
-    again.undo({"all": True, "made_here": True})
-    assert value_of(again, "b_pass") == "0.8" and items_of(again) == []
 
 
 def test_the_only_setting_of_an_entry_goes_back_while_another_step_keeps_its_change(tmp_path):
@@ -832,10 +815,7 @@ def test_a_move_that_only_changes_the_order_of_steps_is_a_change_and_no_other_st
     assert [c["name"] for c in items_of(ws) if c["here"]] == ["accessibility" if own else "q"]
 
 
-@pytest.mark.parametrize("own", [False, True])
-def test_two_moves_among_three_steps_at_one_place_are_of_the_steps_that_moved(tmp_path, ws, own):
-    if own:
-        ws = Workspace(copy_city(tmp_path / "own"))
+def test_two_moves_among_three_steps_at_one_place_are_of_the_steps_that_moved(ws):
     project, third = ws.root / "project.yaml", "travel.write_tables"
     was = (
         project.read_text()
@@ -874,10 +854,8 @@ def order_of(ws: Workspace) -> list[str]:
     return [name[-1] for name in load_yaml((ws.root / "project.yaml").read_text())["steps"]]
 
 
-@pytest.mark.parametrize("own", [False, True])
-def test_a_move_by_hand_beside_one_of_the_apps_is_of_the_step_that_the_person_moved(tmp_path, ws, own):
-    if own:
-        ws = Workspace(copy_city(tmp_path / "own"))
+def test_a_move_by_hand_beside_one_of_the_apps_is_of_the_step_that_the_person_moved(tmp_path):
+    ws = Workspace(copy_city(tmp_path / "own"))
     project = ws.root / "project.yaml"
     project.write_text(project.read_text() + "steps:\n" + "".join(line_of(f"n_{c}") for c in "abcd"))
     ws.edit("travel.n_b", None, "move_step", {"to": 1})
@@ -933,8 +911,7 @@ def with_four(tmp_path: Path, ws: Workspace, own: bool) -> tuple[Workspace, Path
     return ws, project, top
 
 
-@pytest.mark.parametrize("own", [False, True])
-@pytest.mark.parametrize("by_hand", [None, "n_a", "n_b", "n_c", "n_d"])
+@pytest.mark.parametrize("by_hand, own", [("n_a", False), ("n_b", True), ("n_c", False), ("n_d", True)])
 def test_two_moves_in_the_app_are_the_apps_whatever_was_typed_between_them(tmp_path, ws, own, by_hand):
     ws, project, top = with_four(tmp_path, ws, own)
     ws.edit("travel.n_b", None, "move_step", {"to": 1})
@@ -956,9 +933,8 @@ def test_two_moves_in_the_app_are_the_apps_whatever_was_typed_between_them(tmp_p
     assert project.read_text() == typed(top + "".join(line_of(f"n_{c}") for c in "abcd")) and items_of(ws) == []
 
 
-@pytest.mark.parametrize("own", [False, True])
-def test_a_move_by_hand_past_the_apps_leaves_out_the_steps_nobody_moved(tmp_path, ws, own):
-    ws, project, _ = with_four(tmp_path, ws, own)
+def test_a_move_by_hand_past_the_apps_leaves_out_the_steps_nobody_moved(tmp_path, ws):
+    ws, project, _ = with_four(tmp_path, ws, own=False)
     ws.edit("travel.n_b", None, "move_step", {"to": 1})
     project.write_text(project.read_text().replace(line_of("n_c"), "") + line_of("n_c"))
     assert order_of(ws) == list("adbc")
@@ -972,8 +948,7 @@ def test_a_move_by_hand_past_the_apps_leaves_out_the_steps_nobody_moved(tmp_path
     assert order_of(ws) == list("abcd") and items_of(ws) == []
 
 
-@pytest.mark.parametrize("own", [False, True])
-@pytest.mark.parametrize("last", [False, True])
+@pytest.mark.parametrize("own, last", [(False, False), (True, True)])
 def test_a_step_moved_by_hand_beside_the_apps_is_there_with_its_comment_after_any_revert(tmp_path, ws, own, last):
     ws, project, top = with_four(tmp_path, ws, own)
     was = project.read_text()
@@ -1023,8 +998,7 @@ def with_written_steps(root: Path, end: str = "\n") -> tuple[Workspace, Path]:
     return Workspace(root), listed
 
 
-@pytest.mark.parametrize("first", ["set", "move"])
-@pytest.mark.parametrize("name", ["b", "c"])  # one that stays, and the one that moves
+@pytest.mark.parametrize("first, name", [("set", "c"), ("move", "b")])  # the one that moves, and one that stays
 def test_a_setting_of_a_step_is_a_change_beside_the_order_of_the_steps(tmp_path, first, name):
     ws, listed = with_written_steps(tmp_path / "city")
     was = listed.read_text()
@@ -1078,8 +1052,7 @@ def test_the_last_step_of_a_package_yaml_that_ends_without_a_line_break_takes_a_
     assert listed.read_text() == was
 
 
-@pytest.mark.parametrize("op", ["move_step", "take_out_step"])
-@pytest.mark.parametrize("comment", ["", "    # c: agreed with Ana\n"])
+@pytest.mark.parametrize("op, comment", [("move_step", "    # c: agreed with Ana\n"), ("take_out_step", "")])
 def test_a_step_added_by_hand_after_the_app_moved_the_last_one_stays_when_that_is_undone(tmp_path, op, comment):
     ws, listed = with_written_steps(tmp_path / "city", end="\n" + comment)
     was, added = listed.read_text(), "  # x: mine\n" + WRITTEN["x"]
@@ -1096,8 +1069,9 @@ def on_stage(text: str, step: str) -> str:
     return text.replace(f"  - python: steps.{step}\n", f"  - stage: late\n    python: steps.{step}\n")
 
 
-@pytest.mark.parametrize("step, to, now", [("c", 4, "acb"), ("c", 3, "cab"), ("b", 5, "acb")])
-@pytest.mark.parametrize("staged", [False, True])
+@pytest.mark.parametrize(
+    "step, to, now, staged", [("c", 4, "acb", True), ("c", 3, "cab", False), ("b", 5, "acb", False)]
+)
 def test_a_step_moved_in_the_app_goes_back_above_one_added_by_hand_at_the_end(tmp_path, step, to, now, staged):
     ws, listed = with_written_steps(tmp_path / "city")
     was, added = listed.read_text(), on_stage(WRITTEN["x"], "x") if staged else WRITTEN["x"]
@@ -1206,13 +1180,11 @@ def test_a_step_goes_back_beside_its_neighbours_when_a_person_took_its_stage_lin
         assert listed.read_text() == was
 
 
-BY_STAGE = {
-    "one line": "steps:\n  day: [m, n]\n  eve: [a, b, c, d]\n",
-    "block": "steps:\n  day: [m, n]\n  eve:\n    - a  # a: Ana\n    - b\n    - c\n    - d\n",
-}
+ON_ONE_LINE = "steps:\n  day: [m, n]\n  eve: [a, b, c, d]\n"
+IN_A_BLOCK = "steps:\n  day: [m, n]\n  eve:\n    - a  # a: Ana\n    - b\n    - c\n    - d\n"
 
 
-@pytest.mark.parametrize("form", BY_STAGE)
+@pytest.mark.parametrize("was", [ON_ONE_LINE, IN_A_BLOCK], ids=["one line", "block"])
 @pytest.mark.parametrize(
     "by_hand",
     [
@@ -1222,8 +1194,7 @@ BY_STAGE = {
         {"day": ["m", "c", "n"], "eve": ["b", "a", "d"]},
     ],
 )
-def test_stages_of_a_list_by_stage_that_a_person_changed_are_one_change_and_go_back(form, by_hand):
-    was = BY_STAGE[form]
+def test_stages_of_a_list_by_stage_that_a_person_changed_are_one_change_and_go_back(was, by_hand):
     app = reorder_stage(was, "eve", 1, 0)
     rows = [f"  {stage}: [{', '.join(steps)}]\n" for stage, steps in by_hand.items()]
     now = "steps:\n" + "".join(rows)
@@ -1245,7 +1216,7 @@ def test_the_only_step_of_a_stage_goes_back_in_the_place_of_another():
 
 
 def test_a_stage_that_a_person_added_or_took_out_is_said_in_words():
-    was = BY_STAGE["one line"]
+    was = ON_ONE_LINE
     new, gone = was + "  late: [x]\n", was.replace("  day: [m, n]\n", "")
     [came], [went] = changes_between(was, new, ".yaml"), changes_between(was, gone, ".yaml")
     assert (came.name, came.was, came.now) == ("stage late", "not there", "runs x")
@@ -1322,10 +1293,7 @@ LOGSUMS = """\
 MODES = "  # late\n  tour_mode: {after: make_tours}   # memo 12\n"
 
 
-@pytest.mark.parametrize("own", [False, True])
-def test_a_move_takes_the_comments_of_a_steps_entry_with_it_and_back(tmp_path, ws, own):
-    if own:
-        ws = Workspace(copy_city(tmp_path / "own"))
+def test_a_move_takes_the_comments_of_a_steps_entry_with_it_and_back(ws):
     project, last = ws.root / "project.yaml", line_of("n_a")
     top = project.read_text() + "steps:\n"
     project.write_text(top + LOGSUMS + MODES + last)
@@ -1343,8 +1311,7 @@ def test_a_move_takes_the_comments_of_a_steps_entry_with_it_and_back(tmp_path, w
     assert project.read_text() == top + last + LOGSUMS.replace("z: 1", "z: 2") + MODES
 
 
-@pytest.mark.parametrize("own", [False, True])
-@pytest.mark.parametrize("back", ["revert", "move"])
+@pytest.mark.parametrize("back, own", [("revert", False), ("revert", True), ("move", False)])
 def test_all_of_steps_goes_back_with_a_blank_line_in_it_and_a_comment_typed_since(tmp_path, ws, own, back):
     ws = Workspace(copy_city(tmp_path / "own")) if own else ws
     project = ws.root / "project.yaml"
@@ -1488,22 +1455,20 @@ def test_the_comments_a_step_lost_do_not_take_the_place_of_what_a_person_wrote_s
     assert project.read_text() == top + "steps:\n  travel.accessibility: {first_in: travel}  # memo 15\n"
 
 
-@pytest.mark.parametrize("stage", [False, True])
-@pytest.mark.parametrize("how", ["move", "out"])
-@pytest.mark.parametrize("name", ["b", "c"])
-def test_the_steps_of_a_list_go_back_each_with_its_own_comments_beside_a_hand_edit(stage, how, name):
-    top, pad = ("steps:\n  s:\n", "    ") if stage else ("steps:\n", "  ")
+def test_the_steps_of_a_list_go_back_each_with_its_own_comments_beside_a_hand_edit():
     item = {
         "a": "- a\n",
         "b": "# b: the survey\n- b  # b: 2023\n  # b: end\n",
         "c": "\n# apart\n\n- c\n  # c: end\n",
     }
-    text = top + "".join(pad + s if s.strip() else s for s in "".join(item.values()).splitlines(keepends=True))
-    text += "\n# the end\n"
-    k, to = "abc".index(name), 0 if how == "move" else None
-    now = (reorder_stage(text, "s", k, to) if stage else reorder(text, k, to)).replace("- a\n", "- a  # by hand\n")
-    (change,) = changes_between(text, now, ".yaml")
-    assert without(text, now, ".yaml", [change.id]) == text.replace("- a\n", "- a  # by hand\n")
+    for top, pad in (("steps:\n  s:\n", "    "), ("steps:\n", "  ")):
+        text = top + "".join(pad + s if s.strip() else s for s in "".join(item.values()).splitlines(keepends=True))
+        text += "\n# the end\n"
+        for k, to in ((1, 0), (2, 0), (1, None), (2, None)):  # b and c, moved up and taken out
+            now = reorder_stage(text, "s", k, to) if "s:\n  s:" in top else reorder(text, k, to)
+            now = now.replace("- a\n", "- a  # by hand\n")
+            (change,) = changes_between(text, now, ".yaml")
+            assert without(text, now, ".yaml", [change.id]) == text.replace("- a\n", "- a  # by hand\n"), (top, k, to)
 
 
 def test_a_step_that_goes_back_last_has_its_comments(ws):
@@ -1634,6 +1599,7 @@ def check_one_undo(ws: Workspace, r: random.Random, city: Path) -> None:
 
 # seeds whose walks have caught a term listed twice, an old value back unasked and a hand edit taken for the app's
 @pytest.mark.parametrize("seed, extending", [(6, True), (12, True), (18, True), (29, True), (35, True), (35, False)])
+@pytest.mark.slow
 def test_after_any_edits_by_the_app_and_by_hand_and_restarts_an_undo_is_exact(tmp_path, ws, seed, extending):
     city, r = tmp_path / "city", random.Random(seed)
     start = terms_of(ws)

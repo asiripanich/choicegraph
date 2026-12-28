@@ -14,7 +14,9 @@ from polars.testing import assert_frame_equal
 import choicegraph
 from choicegraph.cli import main
 from choicegraph.core.choices.shadow_targets import ShadowTargets
+from choicegraph.core.steps.step_context import StepContext
 from choicegraph.shadow import same_targets
+from citydata import PACKAGES, copy_city
 from shadow_project import core, make
 
 QUIET = ["-q", "--no-compile"]
@@ -31,6 +33,12 @@ def with_jobs_option(proj):
 def scenario(proj, name, body):
     (proj / "scenarios").mkdir(exist_ok=True)
     (proj / "scenarios" / f"{name}.yaml").write_text(body)
+
+
+def pull(proj, value=1.6):
+    """The scenario `pull`, with another coefficient (1.5 in the base)."""
+    scenario(proj, "pull", "coefficients:\n  workplace_location: pull.csv\n")
+    (proj / "scenarios" / "pull.csv").write_text(f"name,index,value\npull,,{value}\n")
 
 
 def starts(monkeypatch):
@@ -66,8 +74,7 @@ def test_same_targets_keeps_the_zones_whose_target_is_the_same():
 
 def test_a_scenario_starts_from_the_base_runs_prices(tmp_path, capsys, monkeypatch):
     proj = core(tmp_path / "p")
-    scenario(proj, "pull", "coefficients:\n  workplace_location: pull.csv\n")
-    (proj / "scenarios" / "pull.csv").write_text("name,index,value\npull,,1.6\n")
+    pull(proj)
     assert main(["run", str(proj), "--scenario", "pull", "--name", "early", *QUIET]) == 0  # no base yet: afresh
     assert main(["run", str(proj), *QUIET]) == 0
     started = starts(monkeypatch)
@@ -94,8 +101,7 @@ def test_a_scenario_starts_from_the_base_runs_prices(tmp_path, capsys, monkeypat
 
 def test_a_scenario_carried_on_says_when_the_prices_it_started_from_are_of_another_run(tmp_path):
     proj, base = core(tmp_path / "p"), tmp_path / "p" / "runs" / "base" / "run.json"
-    scenario(proj, "pull", "coefficients:\n  workplace_location: pull.csv\n")
-    (proj / "scenarios" / "pull.csv").write_text("name,index,value\npull,,1.6\n")
+    pull(proj)
     assert main(["run", str(proj), *QUIET]) == 0
     ck = ["--scenario", "pull", "--until", "workplace_location", "--out", str(tmp_path / "ck")]
     assert main(["run", str(proj), *ck, *QUIET]) == 0
@@ -141,16 +147,14 @@ def test_a_scenario_that_moves_jobs_starts_those_zones_afresh(tmp_path, monkeypa
 
 def test_the_location_kind_starts_ctramp_from_the_base_and_simulation_afresh(tmp_path, capsys):
     ctramp = make(tmp_path / "c", "method: ctramp, max_iterations: 20")
-    scenario(ctramp, "pull", "coefficients:\n  workplace_location: pull.csv\n")
     # a small pull (1.5 in the base): the row reaches the model's sample too, and a larger one takes as many rounds
-    (ctramp / "scenarios" / "pull.csv").write_text("name,index,value\npull,,1.55\n")
+    pull(ctramp, 1.55)
     assert main(["run", str(ctramp), *QUIET]) == 0
     assert main(["run", str(ctramp), "--scenario", "pull", *QUIET]) == 0
     assert "shadow prices: start from those of runs/base" in capsys.readouterr().out
     assert saved(ctramp, "pull")["iterations"][0] < saved(ctramp, "base")["iterations"][0]
     sim = make(tmp_path / "s", "method: simulation, max_iterations: 10")
-    scenario(sim, "pull", "coefficients:\n  workplace_location: pull.csv\n")
-    (sim / "scenarios" / "pull.csv").write_text("name,index,value\npull,,1.6\n")
+    pull(sim)
     assert main(["run", str(sim), *QUIET]) == 0
     assert main(["run", str(sim), "--scenario", "pull", "--name", "warm", *QUIET]) == 0
     assert main(["run", str(sim), "--scenario", "pull", "--cold", "--name", "cold", *QUIET]) == 0
@@ -158,10 +162,6 @@ def test_the_location_kind_starts_ctramp_from_the_base_and_simulation_afresh(tmp
 
 
 def test_a_choice_among_entities_in_a_loop_starts_from_the_iteration_before(tmp_path, monkeypatch):
-    import choicegraph
-    from choicegraph.core.steps.step_context import StepContext
-    from citydata import PACKAGES, copy_city
-
     city = copy_city(tmp_path / "city", *PACKAGES)
     spec = city / "packages" / "housing" / "models" / "residential_location.yaml"
     spec.write_text(spec.read_text().replace("balance: ceiling", "balance: match"))  # a fit that takes rounds

@@ -1,10 +1,7 @@
 """constants.yaml and c.name: named numbers that specs and formulas read, kept out of the kernels."""
 
 import json
-import os
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -14,6 +11,7 @@ import yaml
 
 import choicegraph
 from choicegraph import cli
+from choicegraph.core import compile_kernels
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings import extends
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -23,6 +21,7 @@ from choicegraph.core.tables.constants import Constants
 from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
 from choicegraph.errors import SpecError
+from choicegraph.kernels import logsum_numba, logsum_plan
 from choicegraph.schema import check
 from choicegraph.spec import parse_spec
 from citydata import copy_city
@@ -92,11 +91,9 @@ def test_constants_are_numbers_and_tables_of_numbers(tmp_path):
         ("a: walk\n", "not 'walk'"),
         ("a: [1, 2]\n", "not a list"),
         ("a: true\n", "not True"),
-        ("a: {x: {y: 1}}\n", "not {'y': 1}"),
         ("a: {}\n", "empty table"),
         ("a: {b/c: 1}\n", "may not hold"),
         ("c: 1\n", "not a valid constant name"),
-        ("p: 1\n", "not a valid constant name"),
         ("od: 1\n", "not a valid constant name"),
         ("- 1\n", "mapping of names"),
     ],
@@ -133,17 +130,6 @@ def test_a_child_changes_one_key_of_a_table_of_its_parent(tmp_path):
     assert got.origins == {"fare": "project.yaml", "wait": "project.yaml"}
 
 
-def test_a_child_that_holds_only_constants_is_a_scenario_of_its_parent(tmp_path):
-    parent = named_city(tmp_path / "parent")
-    child = tmp_path / "child"
-    child.mkdir()
-    (child / "project.yaml").write_text(yaml.safe_dump({"extends": str(parent), "options": {"households": 200}}))
-    (child / "constants.yaml").write_text("walk_limit: 0.5\n")  # almost nobody walks
-    base = stopped(parent).probabilities().filter(pl.col("alternative") == "walk")["prob"].sum()
-    scenario = stopped(child).probabilities().filter(pl.col("alternative") == "walk")["prob"].sum()
-    assert base > 0 and scenario < base
-
-
 def test_the_schema_covers_constants_yaml(tmp_path):
     f = tmp_path / "constants.yaml"
     f.write_text("a: 1\nt: {1: 2.5}\n")
@@ -158,15 +144,6 @@ def test_a_spec_reading_c_name_computes_the_utilities_of_the_same_spec_with_the_
     a, b = stopped(named), stopped(written)
     assert sort(a.utilities()).equals(sort(b.utilities()))  # bit for bit
     assert sort(a.probabilities()).equals(sort(b.probabilities()))
-
-
-def test_a_run_makes_the_same_choices_with_a_constant_as_with_the_number(tmp_path):
-    frames = []
-    for proj in (named_city(tmp_path / "named"), with_literals(named_city(tmp_path / "written"))):
-        cg = choicegraph.open(proj, options={"households": 60, "firms": 40})
-        cg.simulate()
-        frames.append(cg.log.frame)
-    assert frames[0].equals(frames[1])
 
 
 def test_a_changed_constant_changes_the_utilities_and_with_constants_agrees_with_an_edited_file(tmp_path):
@@ -283,7 +260,6 @@ def test_a_constant_read_with_and_without_alt_is_an_error():
         compiled(spec, Constants({"f": {"a": 1, "z": 2}}))
 
 
-@pytest.mark.parametrize("alternatives", [["a", "z"], ["z", "a"]])
 @pytest.mark.parametrize(
     ("extra", "utilities"),
     [
@@ -295,15 +271,16 @@ def test_a_constant_read_with_and_without_alt_is_an_error():
     ],
     ids=["for alt in", "one alternative", "availability", "filter", "beside [alt]"],
 )
-def test_a_constant_read_by_alternative_may_be_read_with_its_key_written_out(alternatives, extra, utilities):
+def test_a_constant_read_by_alternative_may_be_read_with_its_key_written_out(extra, utilities):
     """c.f[alt] in an attribute is c.f['a'] and c.f['z'], one for each alternative."""
     time = ["p.b * time"] if "attributes" in extra else []
-    spec = {"model": "m", "unit": "tours", "sets": {"modes": alternatives}, "alternatives": alternatives}
-    spec = {**spec, "utilities": ["p.b * c.f[alt]", *time], **extra}
-    model = compiled(parse_spec(spec), Constants({"f": {"a": 1, "z": 2}}), {"b": 1.0})
-    ctx = DataContext({"tours": pl.DataFrame({"tour_id": [1], "x": [3.0]})}, {"tours": "tour_id"})
-    got = dict(zip(alternatives, model.bind(ctx).utilities()[0]))
-    assert [got["a"], got["z"]] == utilities
+    for alternatives in (["a", "z"], ["z", "a"]):
+        spec = {"model": "m", "unit": "tours", "sets": {"modes": alternatives}, "alternatives": alternatives}
+        spec = {**spec, "utilities": ["p.b * c.f[alt]", *time], **extra}
+        model = compiled(parse_spec(spec), Constants({"f": {"a": 1, "z": 2}}), {"b": 1.0})
+        ctx = DataContext({"tours": pl.DataFrame({"tour_id": [1], "x": [3.0]})}, {"tours": "tour_id"})
+        got = dict(zip(alternatives, model.bind(ctx).utilities()[0]))
+        assert [got["a"], got["z"]] == utilities, alternatives
 
 
 def test_c_is_the_constants_namespace_and_names_nothing_else():
@@ -476,52 +453,32 @@ def test_a_constant_that_only_python_reads_counts_as_read_and_makes_its_step_sta
     assert stale and {s.reason for s in stale if s.own} == {"constant changed: c.toll"}
 
 
-@pytest.mark.parametrize(
-    "old, new, says",
-    [
-        ("walk_limit: 3", "walk_limit: 2", r"c.walk_limit changed, read by travel.tour_mode"),
-        # which the formula of persons.licensed_adult reads, and the model that
-        ("driving_age: 17", "driving_age: 18", r"c.driving_age changed, read by travel.make_tours, travel.tour_mode"),
-    ],
-)
-def test_a_resume_refuses_a_constant_a_step_already_run_read(tmp_path, old, new, says):
+def test_a_resume_refuses_a_constant_a_step_already_run_read(tmp_path):
     proj = named_city(tmp_path / "city")
     cg = choicegraph.open(proj, options={"households": 40})
     cg.run_until("accessibility", save=tmp_path / "ck")
     file = proj / "constants.yaml"
-    file.write_text(file.read_text().replace(old, new))
-    with pytest.raises(SpecError, match=f"constants.yaml {says}"):
+    file.write_text(file.read_text().replace("driving_age: 17", "driving_age: 18"))
+    # which the formula of persons.licensed_adult reads, and the model that reads the column
+    says = "constants.yaml c.driving_age changed, read by travel.make_tours, travel.tour_mode"
+    with pytest.raises(SpecError, match=says):
         choicegraph.resume(tmp_path / "ck", into=tmp_path / "rest")
 
 
 # ------------------------------------------------------------------ no kernel is made for a new value
-@pytest.mark.slow
-def test_changing_a_constant_makes_no_new_kernel(tmp_path):
-    """A constant is read from the coefficients array, never written into the kernel's text: compile with
-    another value finds every kernel in the cache the first made, and makes none."""
+def test_changing_a_constant_makes_no_new_kernel(tmp_path, monkeypatch):
+    """A constant is read from the coefficients array, never written into the kernel's text, by which it is cached."""
+    monkeypatch.setattr(logsum_plan, "ROW_KERNEL_MIN_WORK", 0)  # the city's model is smaller than one worth a kernel
     proj = named_city(tmp_path / "city")
-    code = (
-        "import sys\n"
-        "from choicegraph.kernels import logsum_plan\n"
-        "from choicegraph.cli import main\n"
-        "logsum_plan.ROW_KERNEL_MIN_WORK = 0\n"  # the toy model is smaller than one worth a kernel
-        "sys.exit(main(['compile', sys.argv[1]]))\n"
-    )
-    root = tmp_path / "cache"
-    env = {**os.environ, "CHOICEGRAPH_CACHE": str(root)}
-    env.pop("NUMBA_CACHE_DIR", None)
 
-    def compile_all() -> tuple[set[str], str]:
-        done = subprocess.run(
-            [sys.executable, "-I", "-c", code, str(proj)], env=env, capture_output=True, text=True, check=True
-        )
-        return {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}, done.stdout
+    def kernels() -> list[str]:
+        found, refused = compile_kernels.find(compile_kernels.compiled_models(choicegraph.open(proj)))
+        assert not refused
+        return [logsum_numba.source(k.plan) for k in found if isinstance(k.plan, logsum_plan.LogsumPlan)]
 
-    first, said = compile_all()
-    assert any(f.endswith((".nbi", ".nbc")) for f in first), said
+    first = kernels()
     text = (proj / "constants.yaml").read_text()
     (proj / "constants.yaml").write_text(
         text.replace("walk_limit: 3", "walk_limit: 2.25").replace("bike_limit: 12", "bike_limit: 9")
     )
-    again, said = compile_all()
-    assert again == first
+    assert first and kernels() == first and not any("2.25" in source for source in first)

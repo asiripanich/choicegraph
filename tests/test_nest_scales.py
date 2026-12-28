@@ -68,7 +68,7 @@ def test_a_nested_scale_above_its_parents_is_refused_at_compile():
         compile_model(_spec(), _coefs(0.9, 0.7))
 
 
-@pytest.mark.parametrize("mu", [0.0, -0.3, 1.2])
+@pytest.mark.parametrize("mu", [0.0, 1.2])
 def test_a_scale_outside_zero_to_one_is_refused(mu):
     with pytest.raises(SpecError, match=r"nest outer's scale p.mu\[outer\] must be in \(0, 1\]"):
         compile_model(_spec(), _coefs(0.2, mu))

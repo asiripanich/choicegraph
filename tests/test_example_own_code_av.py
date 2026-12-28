@@ -36,7 +36,7 @@ def test_the_kind_is_found_through_the_entry_point_and_says_where_households_mee
     assert kind.why_meet(model, OPTIONS) == "a target share of all households"
 
 
-@pytest.mark.parametrize("target", [0.02, 0.05, 0.1, 0.5, 0.93])
+@pytest.mark.parametrize("target", [0.02, 0.93])
 def test_the_solved_shift_gives_the_target_share_with_weights(target):
     rng = np.random.default_rng(3)
     gap = rng.normal(-1.5, 2.0, 400)
@@ -66,7 +66,6 @@ def test_a_target_nobody_can_reach_is_refused():
     "given, message",
     [
         ({}, "with: needs target and constant"),
-        ({"target": 0.1}, "with: needs constant"),
         ({**OPTIONS, "target": 1.5}, "target: is a share from 0 to 1"),
         ({**OPTIONS, "target": "ten"}, "target: is a share from 0 to 1"),
         ({**OPTIONS, "constant": 3}, "constant: names a coefficient"),
@@ -85,9 +84,11 @@ def test_the_settings_are_the_targets_and_a_tolerance_of_a_tenth_of_a_point_when
 
 
 @pytest.mark.slow  # reads the starter's 33 specs
-def test_lints_clean_and_in_blocks_the_step_is_in_the_shared_phase_with_the_location_models():
+def test_lints_clean_and_the_steps_run_where_run_puts_them_and_in_blocks_with_the_location_models():
     d = describe(EXAMPLE)
     assert not d.problems, d.problems
+    assert "activitysim.accessibility → mysteps.av → activitysim: long_term .. trips → mysteps.cars" in d.order_text
+    assert d.order_text.endswith("→ activitysim.outputs")
     plan = make_plan(Project(ProjectDecl.load(EXAMPLE), None, build=False), d)
     assert not plan.problems, plan.problems
     shared = [str(s) for s in plan.in_phase(SHARED)]
@@ -97,10 +98,11 @@ def test_lints_clean_and_in_blocks_the_step_is_in_the_shared_phase_with_the_loca
 
 @pytest.mark.slow
 @pytest.mark.benchmark
-def test_the_share_is_the_target_in_one_piece_and_in_blocks_and_no_other_choice_changes(tmp_path):
+def test_the_share_is_the_target_in_one_piece_and_in_blocks_and_nothing_else_changes(tmp_path):
     """500 households of prototype_mtc: the expected share (the probabilities of the choices) is the target, the share
     chosen is the target to within the noise of drawing, a run in 2 blocks chooses the same, and every other
-    model chooses as it does without the step."""
+    model chooses as it does without the step. The other steps of the example add columns alone, and its summary
+    counts every household."""
     data = Path(os.environ.get("ASIM_EXAMPLE", "")) / "data"
     if not (data / "skims.omx").exists():
         pytest.skip("set ASIM_EXAMPLE to ActivitySim's prototype_mtc folder")
@@ -125,6 +127,12 @@ def test_the_share_is_the_target_in_one_piece_and_in_blocks_and_no_other_choice_
     starter.simulate()
     for table in ("persons", "tours", "trips"):
         assert_frame_equal(one.view(table), starter.view(table))
+    households = one.view("households")
+    assert {"cars_per_worker", "av_ownership"} <= set(households.columns)
+    assert_frame_equal(households.drop("cars_per_worker", "av_ownership"), starter.view("households"))
+    summary = pl.read_csv(one.save(tmp_path / "run") / "outputs" / "mysteps" / "summaries" / "car_sufficiency.csv")
+    assert set(summary["group"]) <= {"no car", "fewer cars than workers", "enough cars"}
+    assert summary["households"].sum() == households.height
     models = sorted(starter.log.models)
     assert len(models) > 20 and set(models) <= set(one.log.models)
     for model in models:

@@ -1,5 +1,7 @@
 """The activitysim extension's starter MTC project."""
 
+import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -75,18 +77,10 @@ def test_use_step_takes_the_extensions_definition():
     assert isinstance(step, ModelStep) and step.target.endswith("auto_ownership.yaml")
     assert step.options["use"] == "activitysim.auto_ownership"
     assert step.options["as"] == "auto_ownership" and step.options["choosers"] == "households"
+    vehicles = steps["vehicle_type_choice"]  # one vehicle at a time
+    assert vehicles.options["use"] == "activitysim.vehicle_type_choice" and vehicles.options["choosers"] == "vehicles"
     work = steps["workplace_location"]
     assert work.options["link"] == "workplace_zone_id" and work.target.endswith("workplace_location.yaml")
-
-
-def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():
-    from choicegraph.core.settings.project_decl import ProjectDecl
-
-    decl = ProjectDecl.load(MTC)
-    step = next(
-        s for s in decl.declarations(decl.packages).packages["activitysim"].steps if s.label == "vehicle_type_choice"
-    )
-    assert step.options["use"] == "activitysim.vehicle_type_choice" and step.options["choosers"] == "vehicles"
 
 
 def test_mandatory_tour_frequency_reads_the_projects_counts_table():
@@ -130,48 +124,6 @@ def test_initialize_vehicles_makes_one_row_per_car(tmp_path):
     assert df["household"].to_list() == [1, 1, 3]
 
 
-def test_joint_tour_frequency_composition_spec_compiles():
-    from choicegraph.engine import compile_model
-    from choicegraph.spec_files import load_spec
-
-    model = load_spec(MTC / "packages/activitysim/models/joint_tour_frequency_composition.yaml")
-    assert model.alternatives_from == "jtfc_alts"
-    compile_model(model)
-
-
-@pytest.mark.slow  # lints every MTC model, about 3 s
-def test_joint_tour_frequency_composition_swaps_in_cleanly(tmp_path):
-    # ready in models/, in place of joint_tour_frequency and joint_tour_composition
-    import shutil
-
-    root = tmp_path / "mtc"
-    shutil.copytree(MTC, root, ignore=shutil.ignore_patterns("__pycache__"))
-    pkg = root / "packages/activitysim/package.yaml"
-    text = pkg.read_text()
-    old = "[joint_tour_frequency, joint_tour_composition, "
-    assert old in text
-    pkg.write_text(text.replace(old, "[joint_tour_frequency_composition, "))
-    d = describe(root)
-    assert not d.problems, d.problems
-
-
-@pytest.mark.slow  # lints every MTC model, about 3 s
-def test_cdap_joint_tour_option_swaps_in_cleanly(tmp_path):
-    # the commented group_option block in cdap.yaml, switched on
-    import re
-    import shutil
-
-    root = tmp_path / "mtc"
-    shutil.copytree(MTC, root, ignore=shutil.ignore_patterns("__pycache__"))
-    spec = root / "packages/activitysim/models/cdap.yaml"
-    text = spec.read_text()
-    block = re.search(r"^# group_option:\n(?:#   .*\n)+", text, re.M)
-    assert block is not None
-    spec.write_text(text.replace(block[0], re.sub(r"^# ", "", block[0], flags=re.M)))
-    d = describe(root)
-    assert not d.problems, d.problems
-
-
 def test_disaggregate_accessibility_is_ready_to_list_and_fits_the_projects_tables(tmp_path):
     import polars as pl
 
@@ -201,15 +153,22 @@ def test_disaggregate_accessibility_is_ready_to_list_and_fits_the_projects_table
     )
 
 
-@pytest.mark.slow  # copies and lints every MTC model, about 7 s
-def test_arcs_trip_timing_lints_clean_in_place_of_trip_scheduling(tmp_path):
-    import shutil
-
-    shutil.copytree(MTC, tmp_path / "mtc", ignore=shutil.ignore_patterns("__pycache__"))
-    steps = tmp_path / "mtc" / "packages" / "activitysim" / "package.yaml"
+@pytest.mark.slow  # lints every MTC model, about 3 s
+def test_the_models_that_are_ready_to_swap_in_lint_clean(tmp_path):
+    root = shutil.copytree(MTC, tmp_path / "mtc", ignore=shutil.ignore_patterns("__pycache__")) / "packages/activitysim"
+    steps, cdap = root / "package.yaml", root / "models/cdap.yaml"
     text = steps.read_text()
-    old = "          trip_scheduling,"
-    assert old in text
-    steps.write_text(text.replace(old, "          trip_scheduling_choice, trip_departure_choice,"))
+    for old, new in (
+        ("[joint_tour_frequency, joint_tour_composition, ", "[joint_tour_frequency_composition, "),
+        ("          trip_scheduling,", "          trip_scheduling_choice, trip_departure_choice,"),  # ARC's
+    ):
+        assert old in text
+        text = text.replace(old, new)
+    steps.write_text(text)
+    # the commented group_option block in cdap.yaml, switched on
+    text = cdap.read_text()
+    block = re.search(r"^# group_option:\n(?:#   .*\n)+", text, re.M)
+    assert block is not None
+    cdap.write_text(text.replace(block[0], re.sub(r"^# ", "", block[0], flags=re.M)))
     d = describe(tmp_path / "mtc")
     assert not d.problems, d.problems

@@ -62,9 +62,8 @@ def test_the_html_page_holds_everything_it_needs():
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("name", ["mtc", "sandag"])
-def test_starter_projects_lint_clean_and_draw_in_every_format(name):
-    g = describe(EXTENSION / "projects" / name)
+def test_a_starter_lints_clean_and_draws_in_every_format():
+    g = describe(EXTENSION / "projects" / "sandag")  # the starter mtc lints clean as the parent of the examples
     assert not g.problems, g.problems
     for draw in FORMATS.values():
         assert draw(g)
@@ -83,7 +82,6 @@ def test_lint_finds_problems(tmp_path):
     assert cli(["lint", str(root)]) == 1
 
 
-@pytest.mark.slow
 def parsers(parser):
     """`parser` and the parser of every command under it."""
     yield parser

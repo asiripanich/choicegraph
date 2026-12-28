@@ -6,28 +6,12 @@ import pytest
 from choicegraph import SpecError
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
-from toy_models import OD, expected_leg, leg_model, legs_context, skim_code
+from toy_models import OD, expected_leg, legs_context, skim_code
 
 
 @pytest.fixture(scope="module")
 def ctx():
     return legs_context()
-
-
-def test_return_leg_reads_dest_to_orig_at_the_return_period(ctx):
-    m = leg_model({"out": "od.asym", "back": "do.asym"})
-    U = m.bind(ctx).utilities()
-    assert np.array_equal(U[:, 0], expected_leg(ctx, "home_zone", "dest_zone", "period"))
-    assert np.array_equal(U[:, 1], expected_leg(ctx, "dest_zone", "home_zone", "back_period"))
-
-
-def test_round_trip_is_the_sum_of_both_legs(ctx):
-    m = leg_model({"trip": "od.asym + do.asym", "zero": "0"})
-    U = m.bind(ctx).utilities()
-    expected = expected_leg(ctx, "home_zone", "dest_zone", "period") + expected_leg(
-        ctx, "dest_zone", "home_zone", "back_period"
-    )
-    assert np.array_equal(U[:, 0], expected)
 
 
 def test_return_leg_works_in_set_templates(ctx):

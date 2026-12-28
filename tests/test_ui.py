@@ -99,22 +99,12 @@ def test_a_model_step_has_its_spec_coefficients_and_who_reads_it(ws):
     assert ws.step("travel.nothing")["error"] == "the run has no step travel.nothing"
 
 
-def test_a_problem_shows_at_the_step_it_is_about_and_no_other(tmp_path):
-    root = copy_city(tmp_path / "city")
-    spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
-    spec.write_text(spec.read_text().replace("p.asc[income_group, alt]", "p.asc[income_group, alt] + make_tours"))
-    ws = Workspace(root)
-    assert {s["label"]: bool(s["problems"]) for s in ws.steps()["steps"]} == {
-        "make_tours": False, "tour_mode": True, "accessibility": False,
-    }  # fmt: skip
-    assert all("tour_mode.yaml" in p for p in ws.step("travel.tour_mode")["problems"])
-
-
-def test_the_projects_problems_name_their_step_and_the_file_without_its_folder(tmp_path):
+def test_a_problem_shows_at_the_step_it_is_about_and_names_the_file_without_its_folder(tmp_path):
     root = copy_city(tmp_path / "city")
     spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
     spec.write_text(spec.read_text().replace("p.b_pass * transit_pass", "p.b_pass * transit_past"))
     ws = Workspace(root)
+    assert [s["label"] for s in ws.steps()["steps"] if s["problems"]] == ["tour_mode"]
     (problem,) = ws.project()["problems"]
     assert problem["steps"] == ["travel.tour_mode"] and problem["text"] == ws.step("travel.tour_mode")["problems"][0]
     assert "(packages/travel/models/tour_mode.yaml" in problem["text"] and str(root) not in problem["text"]

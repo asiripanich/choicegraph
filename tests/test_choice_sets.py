@@ -57,8 +57,10 @@ def of(answer: dict, name: str, part: str = "options") -> dict:
 
 
 # --------------------------------------------------------------------------- the shares
-@pytest.mark.parametrize(("name", "limit"), [("base", 9), ("short_walks", 0.5)])
-@pytest.mark.parametrize("filters", [{}, {"persons": "age > 30", "tours": "period == 'AM'"}])
+@pytest.mark.parametrize(
+    ("name", "limit", "filters"),
+    [("base", 9, {}), ("short_walks", 0.5, {"persons": "age > 30", "tours": "period == 'AM'"})],
+)
 def test_the_shares_are_those_that_the_rules_of_the_spec_give(city, board, name, limit, filters):
     df, got = had(city, name, limit), board.could(name, "tour_mode", filters, CARS)
     if filters:
@@ -173,6 +175,8 @@ def test_many_numbers_fall_in_bands_with_round_ends():
         assert (g.low is None or mine.min() >= g.low) and (g.high is None or mine.max() < g.high)
     miles = grouped(pl.Series("v", np.linspace(0, 1, 500)))[0]
     assert len(miles) == choice_sets.BANDS and not miles[0].whole
+    groups, at = grouped(pl.Series("v", [*map(float, range(40)), *[math.inf] * 20]))
+    assert groups[-1].high is None and (at[-20:] == len(groups) - 1).all()
 
 
 def test_of_many_names_the_most_common_are_a_group_each():
@@ -180,6 +184,9 @@ def test_of_many_names_the_most_common_are_a_group_each():
     groups, at = grouped(names)
     assert [g.value for g in groups] == [*"abcdefg", None] and groups[-1].others == 4
     assert (at == 7).sum() == sum(20 - k for k in range(7, 11))
+    codes = pl.Series("v", [code for code in range(12) for _ in range(20 - code)])  # numbers that stand for names
+    groups, _ = grouped(codes, dict.fromkeys(range(12), "a name"))
+    assert [g.value for g in groups] == [*range(7), None] and groups[-1].others == 5
 
 
 def test_one_number_for_nearly_all_is_a_group_of_its_own():
@@ -188,17 +195,6 @@ def test_one_number_for_nearly_all_is_a_group_of_its_own():
     groups, at = grouped(pl.Series("v", [*range(-9, 0), *[0] * 1000, *range(1, 10)]))
     assert groups == [Group(high=0.0, whole=True), Group(0), Group(low=1.0, whole=True)]
     assert np.bincount(at).tolist() == [9, 1000, 9]
-
-
-def test_numbers_that_stand_for_names_are_no_amounts():
-    codes = pl.Series("v", [code for code in range(12) for _ in range(20 - code)])
-    groups, _ = grouped(codes, dict.fromkeys(range(12), "a name"))
-    assert [g.value for g in groups] == [*range(7), None] and groups[-1].others == 5
-
-
-def test_a_number_without_end_is_in_the_last_band():
-    groups, at = grouped(pl.Series("v", [*map(float, range(40)), *[math.inf] * 20]))
-    assert groups[-1].high is None and (at[-20:] == len(groups) - 1).all()
 
 
 def test_options_come_before_nests_where_there_is_no_room_for_both(city, monkeypatch):

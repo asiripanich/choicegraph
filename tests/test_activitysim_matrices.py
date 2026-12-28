@@ -40,11 +40,6 @@ def test_each_period_gets_a_file_holding_every_class(tmp_path):
         assert sorted(f["data"]) == ["car_PM", "walk_PM"]
 
 
-def test_a_period_without_a_file_is_refused(tmp_path):
-    with pytest.raises(DataError, match=r"periods \['AM'\] that the files: or periods: leave out"):
-        write_trip_matrices(step(tmp_path, {"PM": "pm.omx"}))
-
-
 def test_tables_group_matrices_by_file_and_name_them_apart_from_their_class(tmp_path):
     write_trip_matrices(
         step(

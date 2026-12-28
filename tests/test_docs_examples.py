@@ -33,57 +33,47 @@ def _examples():
             raw = yaml.safe_load(match.group(1))
             if isinstance(raw, dict) and WHOLE & raw.keys() and "model" in (raw := with_names(raw, Path("shown.yaml"))):
                 line = text[: match.start()].count("\n") + 1
-                yield pytest.param(path, raw, id=f"{path.relative_to(DOCS)}:{line}")
+                yield path, line, raw
 
 
-@pytest.mark.parametrize(("path", "raw"), list(_examples()))
-def test_docs_spec_loads(path: Path, raw: dict) -> None:
-    if raw.get("type") == "activitysim.joint":
-        parse_joint_spec(raw)
-    elif "chooser" in raw:
-        parse_entity_choice(raw)
-    else:
+def test_every_spec_in_the_docs_loads() -> None:
+    shown = list(_examples())
+    assert len(shown) >= 10
+    for path, line, raw in shown:
         try:
-            parse_spec(raw, find=lambda name: path.parent / name)
+            if raw.get("type") == "activitysim.joint":
+                parse_joint_spec(raw)
+            elif "chooser" in raw:
+                parse_entity_choice(raw)
+            else:
+                parse_spec(raw, find=lambda name, page=path: page.parent / name)
         except SpecError as error:
             # the CSV of a probabilities: table is not beside the docs page
             if not ("probabilities.table" in str(error) and str(error).endswith("not found")):
-                raise
+                pytest.fail(f"{path.relative_to(DOCS)}:{line}: {error}")
 
 
 def _blocks(page: str) -> list[str]:
     return FENCE.findall((DOCS / page).read_text(encoding="utf-8"))
 
 
-def _on_the_mtc_starter(root: Path, models: dict[str, str], entities: str = "", steps: str = "") -> list:
-    """What lint says of a project that lays these files over the MTC starter's."""
-    package = root / "packages" / "activitysim"
-    (package / "models").mkdir(parents=True)
-    (root / "project.yaml").write_text(f"extends: activitysim/mtc\n{steps}", encoding="utf-8")
-    if entities:
-        (package / "entities.yaml").write_text(entities, encoding="utf-8")
-    for name, text in models.items():
-        (package / "models" / name).write_text(text, encoding="utf-8")
-    return describe(root).problems
-
-
 @pytest.mark.slow  # lint of the MTC starter
-def test_the_telework_models_pass_lint_when_copied(tmp_path: Path) -> None:
+def test_the_telework_models_and_the_file_of_final_tables_pass_lint_when_copied(tmp_path: Path) -> None:
     _, arrangement, duration, entities = _blocks("extensions/activitysim/telework.md")
     steps = "steps:\n  telework_arrangement: {after: cdap}\n  telework_duration: {after: telework_arrangement}\n"
-    models = {
-        "telework_arrangement.yaml": arrangement,
-        "telework_arrangement.csv": "name,index,value,has_in_home,no_in_home\ncoef_asc,,,-0.5,\ncoef_full_time,,,0.3,\n",
-        "telework_duration.yaml": duration,
-        "telework_duration_probs.csv": "ptype,short,long\n1,0.4,0.6\n",
-    }
-    assert _on_the_mtc_starter(tmp_path, models, entities, steps) == []
-
-
-@pytest.mark.slow  # lint of the MTC starter
-def test_the_file_of_final_tables_passes_lint_when_copied(tmp_path: Path) -> None:
-    tables = _blocks("extensions/activitysim/final-tables.md")[1]
-    assert _on_the_mtc_starter(tmp_path, {"write_tables.yaml": tables}) == []
+    package = tmp_path / "packages" / "activitysim"
+    (package / "models").mkdir(parents=True)
+    (tmp_path / "project.yaml").write_text(f"extends: activitysim/mtc\n{steps}", encoding="utf-8")
+    for name, text in {
+        "entities.yaml": entities,
+        "models/telework_arrangement.yaml": arrangement,
+        "models/telework_arrangement.csv": "name,index,value,has_in_home,no_in_home\ncoef_asc,,,-0.5,\ncoef_full_time,,,0.3,\n",
+        "models/telework_duration.yaml": duration,
+        "models/telework_duration_probs.csv": "ptype,short,long\n1,0.4,0.6\n",
+        "models/write_tables.yaml": _blocks("extensions/activitysim/final-tables.md")[1],
+    }.items():
+        (package / name).write_text(text, encoding="utf-8")
+    assert describe(tmp_path).problems == []
 
 
 def test_the_classes_of_od_matrices_load_from_the_file_they_are_shown_in(tmp_path: Path) -> None:
@@ -94,7 +84,3 @@ def test_the_classes_of_od_matrices_load_from_the_file_they_are_shown_in(tmp_pat
     step["classes"] = "classes.yaml#classes"
     _, found = matrices.settings({"od_matrices": step}, "demand", lambda name: tmp_path / name)
     assert list(found["classes"]) == ["car"]  # the others are for another step and for the assignment
-
-
-def test_docs_have_examples() -> None:
-    assert len(list(_examples())) >= 10

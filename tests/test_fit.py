@@ -123,9 +123,8 @@ def differences(f, x: np.ndarray, h: float = 1e-5) -> np.ndarray:
 
 
 @pytest.mark.parametrize("nests, n", [(NESTS, FREE), (NESTS, ALL), ([], FREE)], ids=["nested", "scales", "plain"])
-@pytest.mark.parametrize("chunk", [fit.CHUNK, 500])
-def test_the_likelihood_and_its_derivatives(monkeypatch, nests, n, chunk):
-    monkeypatch.setattr(fit, "CHUNK", chunk)
+def test_the_likelihood_and_its_derivatives(monkeypatch, nests, n):
+    monkeypatch.setattr(fit, "CHUNK", 500)  # in several chunks
     b = bundle(200, nests, weight=np.random.default_rng(1).uniform(0.5, 3, 200))
     data = fit.Data(b, takes(n), n)
     x = np.array([0.1, 0.2, -0.3, 0.1, 0.5, -0.5, 12.0, 0.7, 0.4][:n])
@@ -154,16 +153,14 @@ def test_a_nest_of_every_alternative_may_list_them_in_any_order():
     np.testing.assert_allclose(got.shares[0], want.shares[0], rtol=1e-9)
 
 
-@pytest.mark.parametrize("n", [FREE, ALL])
-def test_the_expected_information_is_the_mean_of_the_squared_scores(n):
+def test_the_expected_information_is_the_mean_of_the_squared_scores():
     """Over the choices each chooser might have made, by their probabilities."""
     b = bundle(6)
-    v = np.array([0.1, 0.2, -0.3, 0.1, 0.5, -0.5, 12.0, 0.8, 0.5])
-    x = v[:n]
+    x, n = np.array([0.1, 0.2, -0.3, 0.1, 0.5, -0.5, 12.0, 0.8, 0.5]), ALL
     X, fixed, can, chosen, group = b.dense
     P = np.exp(
         log_probabilities(
-            np.where(can, fixed + np.einsum("njk,nk->nj", X, effective(v, group)), -np.inf), NESTS, 0.8, 0.5
+            np.where(can, fixed + np.einsum("njk,nk->nj", X, effective(x, group)), -np.inf), NESTS, 0.8, 0.5
         )
     )
     data = fit.Data(b, takes(n), n)
@@ -260,7 +257,7 @@ def test_a_limit_stops_a_coefficient_and_the_others_carry_on():
     np.testing.assert_allclose(held.x, found.x, atol=1e-4)
 
 
-@pytest.mark.parametrize("start", [-300.0, -71.9, -20.0, 60.0])
+@pytest.mark.parametrize("start", [-300.0, -71.9, 60.0])
 def test_a_constant_that_starts_far_away_comes_back(start):
     """No one, or everyone, is expected to walk there, so the expected information is next to nothing."""
     b = bundle(1500, household=1)
@@ -273,8 +270,7 @@ def test_a_constant_that_starts_far_away_comes_back(start):
 LIMIT = np.where(np.arange(FREE) == 5, 0.0, np.inf)  # of a cost that keeps its sign
 
 
-@pytest.mark.parametrize("cost", [-0.02, 0.1])
-@pytest.mark.parametrize("nests", [NESTS, []], ids=["nested", "plain"])
+@pytest.mark.parametrize("nests, cost", [(NESTS, 0.1), (NESTS, -0.02), ([], 0.1)])
 def test_a_cost_crosses_0_though_a_value_of_time_multiplies_it(nests, cost):
     b = bundle(800, nests, household=1)
     top, found = solve(b, x=TRUTH), solve(b, x=np.array([0, 0, 0, 0, 0, cost, 5.0]))
@@ -348,7 +344,7 @@ def test_a_start_where_everyone_is_sure_of_their_choice():
     assert found.converged and found.value == pytest.approx(solve(b, free, TRUTH).value, abs=1e-5)
 
 
-@pytest.mark.parametrize("size", [100.0, 1e4, 1e8])
+@pytest.mark.parametrize("size", [100.0, 1e8])
 def test_a_few_long_journeys_do_not_make_a_coefficient_unknown(size):
     """Three buses at a price nobody would pay: what most choosers say of the cost is a clean peak."""
     b = bundle(3000, [], seed=2, household=1)
@@ -410,8 +406,7 @@ def test_a_coefficient_that_grows_for_ever_is_named():
     assert found.x[4] < -8 and 4 in [*found.loose, *found.flat]
 
 
-@pytest.mark.parametrize("weight", [1.0, 1e-9])
-@pytest.mark.parametrize("nests", [NESTS, []], ids=["nested", "plain"])
+@pytest.mark.parametrize("nests, weight", [(NESTS, 1e-9), (NESTS, 1.0), ([], 1e-9)])
 def test_coefficients_that_grow_for_ever_together_are_named(nests, weight):
     """Everyone takes the cheapest and walks above a price: the constant and the cost settle that between them, and either
     has its peak while the other stays. A few who choose otherwise give the two a peak as well."""

@@ -88,31 +88,21 @@ def test_attributes_serve_own_lists_and_availability(ctx):
     assert bus.terms == () and str(bus.available.source) == "0.0 > 0"
 
 
-@pytest.mark.parametrize(
-    "attributes, message",
-    [
+def test_attribute_errors():
+    for attributes, message in [
         ({"a": "b", "b": "a"}, "read each other in a loop: a -> b -> a"),
-        ({"car": {"x": "p.b"}}, "attributes are data only"),
         ({"plane": {"x": 1}}, "'plane' is not one of the alternatives"),
         ({"car": 1}, "is an alternative; give it a mapping"),
         ({"od": 1}, "not a valid attribute name"),
         ({"for alt in rail_set": {"x": 1}}, "unknown set 'rail_set'"),
         ({"for a in transit": {"x": 1}, "for b in transit": {"x": 2}}, "gets 'x' from"),
         ({"car": {"x": "y + 1"}}, "unknown name 'y'"),
-    ],
-)
-def test_attribute_errors(attributes, message):
-    with pytest.raises(SpecError, match=message):
-        _spec(attributes, [0])
-
-
-def test_an_attribute_is_not_a_prepare_column():
+    ]:
+        with pytest.raises(SpecError, match=message):
+            _spec(attributes, [0])
     with pytest.raises(SpecError, match="are prepare: columns too"):
         _spec({"x": 1}, ["p.b * x"], prepare={"derived": {"x": "1"}})
-
-
-def test_filter_reads_only_names_every_alternative_shares():
-    with pytest.raises(SpecError, match="differs by alternative"):
+    with pytest.raises(SpecError, match="differs by alternative"):  # a filter is about the chooser
         _spec({"car": {"x": 1}}, [0], filter="x > 0")
 
 

@@ -108,9 +108,8 @@ def test_a_python_summary_is_worked_out_on_the_survey_too(city, tours):
     assert got.columns == ["period", "target", "n"] and got["n"].sum() == 200
 
 
-@pytest.mark.parametrize(
-    "targets, survey, problem",
-    [
+def test_what_a_survey_cannot_give_is_said(city):
+    for targets, survey, problem in [
         ("  tour_count: {tolerance: 5%}\n", SURVEY, "a count is of everyone, and the survey's tours have no weights"),
         (MODES, SURVEY.replace("survey\n", "none\n"), "there is no project.yaml in"),
         (MODES, WEIGHTED.replace("expansion", "wait"), "the survey's tours have no wait"),
@@ -126,11 +125,9 @@ def test_a_python_summary_is_worked_out_on_the_survey_too(city, tours):
             "has no rows that this summary counts",
         ),
         (MODES.replace("tolerance: 0.01", "widen: false"), SURVEY, "needs tolerance:"),
-    ],
-)
-def test_what_a_survey_cannot_give_is_said(city, targets, survey, problem):
-    with pytest.raises(ChoicegraphError, match=problem):
-        rows(city, targets, survey)
+    ]:
+        with pytest.raises(ChoicegraphError, match=problem):
+            rows(city, targets, survey)
 
 
 def test_a_survey_that_is_no_project_of_ours_or_lacks_a_file_is_refused(city):

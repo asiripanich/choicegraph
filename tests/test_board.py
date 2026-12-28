@@ -6,6 +6,7 @@ import time
 
 import pytest
 
+from blockdata import city_project
 from choicegraph.cli import main
 from choicegraph.core.packages.decl import PackageDecl
 from choicegraph.core.parallel.processes import _left
@@ -86,16 +87,27 @@ def test_the_time_left_counts_the_blocks_that_wait_and_what_is_left_of_those_tha
     assert _left([120.0], 0, [130.0], 2) == 0 and _left([120.0], 0, [], 2) == 0
 
 
+def lines_of_steps(said: str) -> list[tuple[str, ...]]:
+    return re.findall(r"^\d\d:\d\d:\d\d  (b\d|\S+( \d+, \w+| the loop)?)  +(\d+)/(\d+)  ", said, re.M)
+
+
 @pytest.mark.slow
-@pytest.mark.parametrize("flag", ["", "--verbose"])
-def test_a_run_in_blocks_prints_the_phases_and_blocks_and_with_verbose_every_step(tmp_path, capfd, flag):
+def test_a_loop_in_blocks_prints_its_passes_and_its_log_has_the_rest(tmp_path, capfd):
     project = copy_loop(tmp_path / "loop")
-    assert main(["run", str(project), "--blocks", "2", "--no-compile", *([flag] if flag else [])]) == 0
+    assert main(["run", str(project), "--blocks", "2", "--no-compile"]) == 0
     said = capfd.readouterr().out  # what the blocks print, too
     assert "-> pass 1, blocks" in said and "pass 1, block 2 of 2 done" in said and "peak memory by phase" in said
     assert "pass 1 done in" in said and "the demand has settled" in said and "in 2 blocks, 2 at once" not in said
-    steps = re.findall(r"^\d\d:\d\d:\d\d  (b\d|\S+( \d+, \w+| the loop)?)  +(\d+)/(\d+)  ", said, re.M)
-    assert bool(steps) == bool(flag) == ("block 1 of 2 started" in said) == ("was set by" in said)
-    assert all(int(n) <= int(of) for *_, n, of in steps)
     log = (project / "runs" / "base" / "run.log").read_text()
-    assert "block 1 of 2 started" in log and "was set by" in log and boards.LONG == 10
+    for detail in ("block 1 of 2 started", "was set by"):
+        assert detail in log and detail not in said
+    assert not lines_of_steps(said) and boards.LONG == 10
+
+
+@pytest.mark.slow
+def test_a_run_in_blocks_with_verbose_prints_every_step(tmp_path, capfd):
+    assert main(["run", str(city_project(tmp_path)), "--blocks", "2", "--no-compile", "--verbose"]) == 0
+    said = capfd.readouterr().out
+    steps = lines_of_steps(said)
+    assert steps and all(int(n) <= int(of) for *_, n, of in steps)
+    assert "block 1 of 2 started" in said and "was set by" in said

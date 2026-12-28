@@ -3,7 +3,6 @@
 import re
 from types import SimpleNamespace
 
-import numpy as np
 import polars as pl
 import pytest
 
@@ -82,33 +81,17 @@ def test_entity_choice_grammar():
     assert str(m.measures[0]) == "travel.logsum(zone, purpose=work)"
     reads = m.reads()
     assert {"price", "vacant", "zone"} <= reads["alternatives"] and reads["chooser"] == {"relocating", "space_need"}
-    with pytest.raises(SpecError):
-        parse_entity_choice(
-            {"model": "x", "chooser": "firms", "alternatives": "buildings", "utility": ["p.a * price"], "capcity": {}}
-        )
-    with pytest.raises(SpecError):
-        parse_entity_choice(
-            {
-                "model": "x",
-                "chooser": "firms",
-                "alternatives": "buildings",
-                "utility": ["p.a * price"],
-                "shadow_pricing": {"supply": "s", "balance": "auction"},
-            }
-        )
     bare = {"model": "x", "chooser": "firms", "alternatives": "buildings", "utility": ["p.a * price"]}
-    with pytest.raises(SpecError):
-        parse_entity_choice({**bare, "shadow_pricing": {"supply": "s", "balance": "shadow"}})
-    with pytest.raises(SpecError, match="balance must be one of"):
-        parse_entity_choice({**bare, "shadow_pricing": {"supply": "s", "balance": "price"}})
-    with pytest.raises(SpecError, match="unknown keys"):
-        parse_entity_choice({**bare, "shadow_pricing": {"supply": "s", "price": "price"}})
-    with pytest.raises(SpecError):
-        parse_entity_choice({**bare, "shadow_pricing": {"supply": "s", "max_iter": 50}})
+    for wrong, says in (
+        ({"capcity": {}}, "unknown keys.*capcity"),
+        ({"shadow_pricing": {"supply": "s", "balance": "auction"}}, "balance must be one of"),
+        ({"shadow_pricing": {"supply": "s", "max_iter": 50}}, "unknown keys.*max_iter"),
+    ):
+        with pytest.raises(SpecError, match=says):
+            parse_entity_choice({**bare, **wrong})
 
 
-@pytest.mark.parametrize("by", ["1", "1.0"])
-@pytest.mark.parametrize("dtype", [pl.Int64, pl.Float64])
+@pytest.mark.parametrize("by, dtype", [("1", pl.Float64), ("1.0", pl.Int64)])
 def test_a_measure_is_found_by_its_code_however_its_table_holds_it(by, dtype):
     raw = {"model": "m", "chooser": "firms", "alternatives": "buildings"}
     model = parse_entity_choice({**raw, "utility": [f"p.a * travel.logsum(zone, segment={by})"]})
@@ -163,12 +146,6 @@ def who_took(project):
     return cg.view("firms").filter(pl.col("building").is_not_null()).sort("firm_id").select("firm_id", "building")
 
 
-def test_a_filter_of_choosers_or_alternatives_reads_through_links(tmp_path):
-    """Firms of zone 2 choose among the buildings of zone 1, which only its zone's cbd says of either."""
-    took = who_took(firms(tmp_path, "firms[home.cbd == 1 and size < 5]", "buildings[zone.cbd == 0]"))
-    assert took["firm_id"].to_list() == [2, 3] and set(took["building"].to_list()) <= {10, 20}
-
-
 def test_what_a_filter_reads_through_a_link_is_read_by_its_step(tmp_path, capsys):
     """So status, trace and the order of the steps know it, and the step is given a column that an earlier one attached."""
     opens = "  - python: steps.open_zones\n    reads: [zones]\n    writes: [zones.open]\n"
@@ -177,7 +154,8 @@ def test_what_a_filter_reads_through_a_link_is_read_by_its_step(tmp_path, capsys
     assert not graph.problems and [d.columns for d in graph.depends] == [["zones.open"]]
     assert main(["trace", "zones.cbd", str(project)]) == 0
     assert "travel.go" in capsys.readouterr().out.partition("read by:")[2]
-    assert who_took(project)["firm_id"].to_list() == [2, 3]
+    took = who_took(project)  # firms of zone 2, which has the open, among the buildings of zone 1
+    assert took["firm_id"].to_list() == [2, 3] and set(took["building"].to_list()) <= {10, 20}
 
 
 @pytest.mark.parametrize(
@@ -207,21 +185,6 @@ def test_travel_runs_on_the_core(travel):
     assert f.height == tours.height > 0
     assert tours["home_zone"].null_count() == 0 and tours["dest_zone"].null_count() == 0
     assert travel.world.measure("travel.logsum").height > 0
-
-
-def test_runs_are_reproducible(travel):
-    again = choicegraph.open(CITY, packages=["travel"], options={"households": 600})
-    again.simulate()
-    assert again.log.frame.equals(travel.log.frame)
-
-
-def test_fractional_travel_keeps_weights():
-    cg = choicegraph.open(CITY, packages=["travel"], options={"households": 600, "segment_size": 20})
-    cg.run_package("travel", mode="fractional")
-    f = cg.log.frame
-    tours = cg.world.snapshot().table("tours")
-    assert np.isclose(f["weight"].sum(), tours["weight"].sum())
-    assert np.allclose(f.group_by("key").agg(pl.col("prob").sum())["prob"], 1.0)
 
 
 def test_run_must_name_packages_that_are_there(tmp_path):

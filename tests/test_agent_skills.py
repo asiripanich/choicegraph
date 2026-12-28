@@ -73,6 +73,8 @@ def test_one_target_at_most(tmp_path):
 def test_lint_warns_when_a_project_has_skills_from_another_version(tmp_path, capsys):
     city = copy_city(tmp_path / "city")
     skills.install(city / ".claude" / "skills")
+    assert cli(["lint", str(city)]) == 0
+    assert "warning" not in capsys.readouterr().err
     skill = city / ".claude" / "skills" / "choicegraph-specs" / "SKILL.md"
     skill.write_text(
         re.sub(r"choicegraph-version: .*", "choicegraph-version: 0.0.1", skill.read_text()), encoding="utf-8"
@@ -82,10 +84,3 @@ def test_lint_warns_when_a_project_has_skills_from_another_version(tmp_path, cap
     assert err.count("warning:") == 1
     assert f"from choicegraph 0.0.1, this is {choicegraph.__version__}" in err
     assert f"choicegraph skills install {city}" in err
-
-
-def test_no_warning_when_the_skills_match_this_version(tmp_path, capsys):
-    city = copy_city(tmp_path / "city")
-    skills.install(city / ".claude" / "skills")
-    assert cli(["lint", str(city)]) == 0
-    assert "warning" not in capsys.readouterr().err

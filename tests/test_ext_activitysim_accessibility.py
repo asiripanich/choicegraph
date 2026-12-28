@@ -38,6 +38,10 @@ def project(tmp_path):
 
 
 def test_columns_are_log_one_plus_the_sum_over_destinations(project):
+    g = describe(project)
+    assert not g.problems, g.problems
+    node = next(n for n in g.nodes.values() if n.label == "access")
+    assert "writes zones.near_parking, zones.parking_access" in node.detail
     cg = choicegraph.open(project, options={"households": 50})
     cg.run_package("travel")
     zones = cg.view("zones").sort("zone_id")
@@ -87,10 +91,3 @@ def test_the_processes_of_the_shared_phase_work_out_a_share_of_the_zones_each(pr
     whole.run_package("travel")
     columns = whole.view("zones").select("parking_access", "near_parking").to_numpy()
     assert np.array_equal(np.concatenate([part for _, part in asked]), columns)
-
-
-def test_graph_shows_the_columns_it_writes(project):
-    g = describe(project)
-    assert not g.problems, g.problems
-    node = next(n for n in g.nodes.values() if n.label == "access")
-    assert "writes zones.near_parking, zones.parking_access" in node.detail

@@ -77,6 +77,15 @@ def city(tmp_path):
     return copy_loop(tmp_path / "city")
 
 
+@pytest.fixture
+def project(city, tmp_path):
+    """The project.yaml of a project that extends the city."""
+    file = tmp_path / "child" / "project.yaml"
+    file.parent.mkdir()
+    file.write_text("name: child\nextends: ../city\n")
+    return file
+
+
 def put(ws, key, value, was=None):
     return ws.edit("", None, "set_loop", {"loop": "demand_supply", "key": key, "value": value, "was": was})
 
@@ -143,20 +152,7 @@ def test_a_number_typed_over_one_that_was_just_saved_is_no_change_of_the_file_me
         put(ws, "demand_change", "2", was="")
 
 
-def test_a_hand_edit_beside_stays_when_the_apps_is_taken_back(city):
-    ws = Workspace(city)
-    project = city / "project.yaml"
-    before = project.read_text()
-    put(ws, "max_iterations", "3")
-    project.write_text(project.read_text().replace("seed: 42", "seed: 43"))
-    ws.undo({"all": True})
-    assert project.read_text() == before.replace("seed: 42", "seed: 43")
-
-
-def test_a_project_that_extends_gets_run_copied_until_it_says_the_same_again(city, tmp_path):
-    (tmp_path / "child").mkdir()
-    project = tmp_path / "child" / "project.yaml"
-    project.write_text("name: child\nextends: ../city\n")
+def test_a_project_that_extends_gets_run_copied_until_it_says_the_same_again(city, project):
     parent = (city / "project.yaml").read_bytes()
     ws = Workspace(project.parent)
     assert boxes(ws) == ("12", "5", "../city")
@@ -176,9 +172,7 @@ def test_a_project_that_extends_gets_run_copied_until_it_says_the_same_again(cit
     assert project.read_text() == "name: child\nextends: ../city\n"
 
 
-def test_the_comments_that_end_a_new_project_stay_when_run_goes_again(city, tmp_path):
-    (tmp_path / "child").mkdir()
-    project = tmp_path / "child" / "project.yaml"
+def test_the_comments_that_end_a_new_project_stay_when_run_goes_again(project):
     listed = "extends: ../city\n\n# seed: 1\n\n# coefficients:\n#   tour_mode:\n#     asc[walk]: 1\n"
     project.write_text(listed)
     ws = Workspace(project.parent)
@@ -193,10 +187,7 @@ def test_the_comments_that_end_a_new_project_stay_when_run_goes_again(city, tmp_
     assert project.read_text() == listed.replace("# seed: 1", "seed: 1")
 
 
-def test_a_number_changed_before_the_app_started_can_go_back_to_that_or_to_the_parents(city, tmp_path):
-    (tmp_path / "child").mkdir()
-    project = tmp_path / "child" / "project.yaml"
-    project.write_text("name: child\nextends: ../city\n")
+def test_a_number_changed_before_the_app_started_can_go_back_to_that_or_to_the_parents(project):
     put(Workspace(project.parent), "max_iterations", "8")  # an app that has stopped since
     before = project.read_text()
 

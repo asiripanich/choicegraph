@@ -2,7 +2,9 @@
 the run (`write_tables`): chunked, in ActivitySim's names, and joined from the blocks of a run in blocks."""
 
 import gc
+import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import polars as pl
 import pytest
@@ -11,6 +13,7 @@ from polars.testing import assert_frame_equal
 import choicegraph
 from blockdata import city_project, plan_of, whole_run
 from choicegraph import DataError, SpecError
+from choicegraph._yaml import load_yaml
 from choicegraph.cli import main as cli
 from choicegraph.core.launch import RunRequest
 from choicegraph.core.lint.graph import describe
@@ -20,7 +23,8 @@ from choicegraph.core.parallel import blocks
 from choicegraph.core.saved import runs
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
-from choicegraph.core.steps.outputs import parse_tables
+from choicegraph.core.steps.outputs import column_of, fill_of, parse_tables, written_name
+from choicegraph.extensions.activitysim import projects
 from citydata import add_step, copy_city, copy_loop
 from projects import write_project
 
@@ -58,10 +62,7 @@ def with_tables(proj, tables=TABLES, more=""):
 
 
 def loop_project(tmp_path, tables=TABLES, more=""):
-    proj = copy_loop(tmp_path / "loop")
-    pkg = proj / "packages" / "travel" / "package.yaml"
-    pkg.write_text(pkg.read_text().rstrip("\n") + "\n" + STEP.format(more=more))
-    (proj / "packages" / "travel" / "tables.yaml").write_text(tables)
+    proj = with_tables(copy_loop(tmp_path / "loop", passes=2), tables, more)
     run = proj / "project.yaml"
     run.write_text(run.read_text().rstrip("\n") + "\n  - travel.outputs\n")
     return proj
@@ -76,6 +77,14 @@ def run(proj, out, **options):
 
 def read(out, name):
     return pl.read_parquet(Path(out) / "outputs" / "travel" / f"{name}.parquet")
+
+
+def assert_same_tables(one, many):
+    for name in ("final_households", "tours", "persons", "zones"):
+        a, b = read(one, name), read(many, name)
+        key = a.columns[0]
+        assert a.height > 0
+        assert_frame_equal(a.sort(key), b.sort(key))
 
 
 def test_tables_are_written_in_the_order_and_names_the_file_gives(tmp_path):
@@ -98,7 +107,10 @@ def test_tables_are_written_in_the_order_and_names_the_file_gives(tmp_path):
         .select("tour_id", "tour_mode", "income_group")
         .equals(seen.sort("tour_id").select("tour_id", "tour_mode", "income_group"))
     )
-    assert {"purpose", "period", "weight"} <= set(tours.columns[6:])  # the other stored columns follow
+    derived = cg.declarations.entities["tours"].derived
+    rest = tours.columns[6:]  # the other stored columns follow, then the derived ones
+    assert {"purpose", "period", "weight"} <= set(rest) and {*derived} - {"income_group"} <= set(rest)
+    assert rest == [c for c in rest if c not in derived] + [c for c in rest if c in derived]
     # household_id is the person's household (a link hop), and the logsum is the choice log's
     persons = cg.view("persons").select(pl.col("person_id"), pl.col("household").alias("hh"))
     assert tours.join(persons, left_on="person_id", right_on="person_id")["hh"].equals(tours["household_id"])
@@ -109,20 +121,13 @@ def test_tables_are_written_in_the_order_and_names_the_file_gives(tmp_path):
     e = cg.declarations.entities["persons"]
     assert {e.key, *e.attrs, "household_id", "work_zone_id"} <= set(people.columns)
     assert set(e.derived) <= set(people.columns)  # every column: the derived ones too
+    want = cg.view("persons").sort("person_id")
+    assert people.sort("person_id")["has_transit_pass"].to_list() == want["has_transit_pass"].to_list()
     assert read(out, "zones").columns == ["zone_id", "parking_cost"]
     assert choicegraph.load(out).view("tours").height == tours.height  # still a saved run
 
 
-def test_only_is_false_unless_the_file_says_true():
-    kept = parse_tables({"tours": {"columns": ["tour_id"]}, "persons": {"columns": ["person_id"], "only": True}}, "t")
-    assert kept["tours"]["only"] is False and kept["persons"]["only"] is True
-
-
 def test_fill_writes_a_number_for_an_empty_link_and_a_name_ending_in_id_is_kept(tmp_path):
-    from types import SimpleNamespace
-
-    from choicegraph.core.steps.outputs import column_of, fill_of, written_name
-
     assert fill_of("fill(work_zone, -1)") == ("work_zone", -1) and fill_of("work_zone") is None
     assert column_of("fill(work_zone, -1)") == "work_zone" and column_of("age") == "age"
     stub = SimpleNamespace(
@@ -143,38 +148,12 @@ def test_fill_writes_a_number_for_an_empty_link_and_a_name_ending_in_id_is_kept(
     )
 
 
-def test_a_table_writes_every_column_stored_then_derived_and_columns_only_come_first(tmp_path):
-    out = tmp_path / "out"
-    cg = run(loop_project(tmp_path, "persons:\n  columns: [person_id, licensed_adult]\n"), out)
-    e = cg.declarations.entities["persons"]
-    people = read(out, "persons")
-    assert people.columns[:2] == ["person_id", "licensed_adult"]
-    assert set(e.derived) <= set(people.columns) and {*e.attrs, "household_id", "weight"} <= set(people.columns)
-    rest = list(people.columns[2:])
-    assert rest == [
-        *(c for c in rest if c not in e.derived),
-        *(c for c in rest if c in e.derived),
-    ]  # stored, then derived
-    want = cg.view("persons").sort("person_id")
-    assert people.sort("person_id")["has_transit_pass"].to_list() == want["has_transit_pass"].to_list()
-
-
-def test_a_run_without_the_step_writes_no_tables(tmp_path):
-    proj = copy_loop(tmp_path / "loop")
-    run(proj, tmp_path / "out")
-    assert not list((tmp_path / "out" / "outputs").glob("*/*.parquet"))  # summaries only
-
-
-@pytest.mark.parametrize("chunk_mb", [0.01, 0.1, 1000])
-def test_the_tables_are_the_same_in_any_number_of_chunks(tmp_path, chunk_mb):
+def test_the_tables_are_the_same_in_any_number_of_chunks(tmp_path):
     one = tmp_path / "one"
     run(loop_project(tmp_path / "a", more=", chunk_mb: 100000"), one)
     many = tmp_path / "many"
-    run(loop_project(tmp_path / "b", more=f", chunk_mb: {chunk_mb}"), many)
-    for name in ("final_households", "tours", "persons", "zones"):
-        a, b = read(one, name), read(many, name)
-        key = a.columns[0]
-        assert_frame_equal(a.sort(key), b.sort(key))
+    run(loop_project(tmp_path / "b", more=", chunk_mb: 0.01"), many)
+    assert_same_tables(one, many)
 
 
 PEOPLE = """entities:
@@ -255,30 +234,13 @@ def test_status_lists_the_final_tables_when_a_step_that_writes_the_end_of_a_path
 @pytest.mark.slow
 def test_a_run_in_blocks_writes_the_tables_a_run_of_one_process_writes(tmp_path):
     proj = with_tables(city_project(tmp_path), TABLES)
-    one = whole_run(proj, tmp_path / "one")
+    whole_run(proj, tmp_path / "one")
     plan = plan_of(proj)
     assert not plan.problems, plan.problems
     assert plan.steps[-1].phase == BLOCKS and "the combine phase puts them together" in plan.steps[-1].why
     blocks.run(RunRequest(proj, quiet=True), plan, 3, 2, out=tmp_path / "many")
     assert not (tmp_path / "many" / "blocks").exists()
-    for name in ("final_households", "tours", "persons", "zones"):
-        a, b = read(tmp_path / "one", name), read(tmp_path / "many", name)
-        key = a.columns[0]
-        assert a.height > 0
-        assert_frame_equal(a.sort(key), b.sort(key))
-    assert read(tmp_path / "many", "zones").height == read(tmp_path / "one", "zones").height  # whole, not once a block
-    assert one.log.count() > 0
-
-
-@pytest.mark.slow
-def test_a_loop_run_in_blocks_writes_the_tables_after_the_loop(tmp_path):
-    proj = loop_project(tmp_path)
-    args = ["run", str(proj), "--option", "households=300", "-q", "--no-compile"]
-    assert cli([*args, "--out", str(tmp_path / "one")]) == 0
-    assert cli([*args, "--workers", "2", "--out", str(tmp_path / "two")]) == 0
-    for name in ("final_households", "tours", "persons", "zones"):
-        a, b = read(tmp_path / "one", name), read(tmp_path / "two", name)
-        assert_frame_equal(a.sort(a.columns[0]), b.sort(a.columns[0]))
+    assert_same_tables(tmp_path / "one", tmp_path / "many")  # the zones once, not once a block
 
 
 def test_csv_tables(tmp_path):
@@ -304,9 +266,12 @@ def test_a_run_that_keeps_its_results_only_has_the_outputs_of_a_whole_one_and_no
 
 
 @pytest.mark.slow
-def test_a_run_in_blocks_that_keeps_its_results_only_has_no_state_either(tmp_path):
-    whole, lean = results_only(loop_project(tmp_path), "--blocks", "3")
+def test_a_loop_run_in_blocks_writes_the_tables_after_the_loop_and_no_state_when_it_keeps_its_results_only(tmp_path):
+    proj = loop_project(tmp_path)
+    whole, lean = results_only(proj, "--blocks", "2")
     assert "travel/tours.parquet" in whole and whole == lean
+    run(proj, tmp_path / "one")
+    assert_same_tables(tmp_path / "one", proj / "runs" / "whole")
 
 
 def results_only(proj, *flags) -> tuple[dict, dict]:
@@ -452,33 +417,29 @@ def _written(t, links):
 ASIM_NAME = {"destination_id": "destination", "origin_id": "origin"}
 
 
-def _assert_ids_first(file, written):
+def _assert_columns(t, links, columns):
+    """The listed columns are ActivitySim's names (the rest, stored and derived, fill in), the id columns come first, and
+    a link has the _id suffix, whatever its name in the file (MTC: tours.destination was written as destination)."""
+    file, written = t["file"], _written(t, links)
+    assert not [c for c in written if ASIM_NAME.get(c, c) not in columns], file
     lead = [c for c in ID_FIRST.get(file, []) if c in written]
     assert written[: len(lead)] == lead, f"{file}: id columns first, in this order: {written}"
+    for name, (_, what) in zip(written, t["columns"], strict=True):
+        assert what not in links or name.endswith("_id"), f"{file}: link {what} is written as {name}, not {what}_id"
 
 
-def _assert_links_suffixed(t, links):
-    """A link column is written with the _id suffix, whatever its name in the file (the spec's name is not the written one)."""
-    for name, (_, what) in zip(_written(t, links), t["columns"]):
-        if what in links:
-            assert name.endswith("_id"), f"{t['file']}: link {what} is written as {name}, not {what}_id"
+def _starter(name):
+    """What the write_tables step of a starter lists, and the starter's declarations."""
+    root = Path(projects.__path__[0]) / name
+    file = root / "packages" / "activitysim" / "models" / "write_tables.yaml"
+    return parse_tables(load_yaml(file.read_text()), file.name), ProjectDecl.load(root).declarations(None)
 
 
 @pytest.mark.slow
 def test_the_mtc_starters_final_tables_name_every_column_activitysim_writes(tmp_path):
     """tests/data/asim_final_columns.json: the columns of ActivitySim 1.6.0's final tables on prototype_mtc (200 households)."""
-    import json
-
-    from choicegraph._yaml import load_yaml
-    from choicegraph.extensions.activitysim import projects
-
-    start = Path(projects.__path__[0]) / "mtc"
     asim = json.loads((Path(__file__).parent / "data" / "asim_final_columns.json").read_text())
-    tables = parse_tables(
-        load_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
-        "write_tables.yaml",
-    )
-    decl = ProjectDecl.load(start).declarations(None)
+    tables, decl = _starter("mtc")
     files = {t["file"]: t for t in tables.values()}
     extra = {  # not ActivitySim's output_tables: every column, since users read only outputs/; the key and household first
         "final_vehicles": ["vehicle_id", "household"],
@@ -491,87 +452,18 @@ def test_the_mtc_starters_final_tables_name_every_column_activitysim_writes(tmp_
         t = files[file]
         links = {link.name for link in decl.one_links(t["table"])}
         assert t["table"] == ENTITY.get(file, file.removeprefix("final_"))
-        written = _written(t, links)
-        # the listed columns are ActivitySim's names; the id columns come first, the rest (stored and derived) fill in
-        assert all(ASIM_NAME.get(c, c) in columns for c in written), (
-            f"{file}: {[c for c in written if c not in columns]}"
-        )
-        _assert_ids_first(file, written)
-        _assert_links_suffixed(t, links)
-    assert describe(start).problems == [], describe(start).problems
-
-
-@pytest.mark.slow
-def test_the_sandag_starter_writes_its_output_tables_as_a_step():
-    """The SANDAG starter lists write_tables in its outputs stage, with the tables of its output_tables."""
-    files = {
-        "households",
-        "persons",
-        "tours",
-        "trips",
-        "joint_tour_participants",
-        "vehicles",
-        "land_use",
-        "accessibility",
-    }
-    from choicegraph._yaml import load_yaml
-    from choicegraph.extensions.activitysim import projects
-
-    start = Path(projects.__path__[0]) / "sandag"
-    tables = parse_tables(
-        load_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
-        "write_tables.yaml",
-    )
-    assert {t["file"] for t in tables.values()} == {f"final_{name}" for name in files}
-    assert describe(start).problems == [], describe(start).problems
-    package = load_yaml((start / "packages" / "activitysim" / "package.yaml").read_text())
-    assert package["steps"]["outputs"][-1] == "write_tables"
+        _assert_columns(t, links, columns)
 
 
 @pytest.mark.slow
 def test_the_sandag_starters_final_tables_write_activitysim_columns_ids_first():
     """tests/data/asim_sandag_final_columns.json: the columns of ActivitySim 1.6.0's final tables on the example, of
     50,000 households. Every column the starter lists is one of them, and the id columns come first."""
-    import json
-
-    from choicegraph._yaml import load_yaml
-    from choicegraph.extensions.activitysim import projects
-
-    start = Path(projects.__path__[0]) / "sandag"
     asim = json.loads((Path(__file__).parent / "data" / "asim_sandag_final_columns.json").read_text())
-    tables = parse_tables(
-        load_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
-        "write_tables.yaml",
-    )
-    decl = ProjectDecl.load(start).declarations(None)
-    for t in tables.values():
-        name = t["file"].removeprefix("final_")
-        assert name in asim, name
-        links = {link.name for link in decl.one_links(t["table"])}
-        written = _written(t, links)
-        columns = asim[name]
-        assert all(ASIM_NAME.get(c, c) in columns for c in written), (
-            f"{name}: {[c for c in written if c not in columns]}"
-        )
-        _assert_ids_first(t["file"], written)
-        _assert_links_suffixed(t, links)
-    assert describe(start).problems == [], describe(start).problems
-
-
-@pytest.mark.slow
-@pytest.mark.parametrize("starter", ["mtc", "sandag"])
-def test_the_starters_final_tables_write_every_link_with_its_id_suffix(starter):
-    """A link column of a final table is written as <link>_id, not by the name the spec gives it (MTC: tours.destination
-    was written as destination; it is destination_id now)."""
-    from choicegraph._yaml import load_yaml
-    from choicegraph.extensions.activitysim import projects
-
-    start = Path(projects.__path__[0]) / starter
-    tables = parse_tables(
-        load_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
-        "write_tables.yaml",
-    )
-    decl = ProjectDecl.load(start).declarations(None)
+    tables, decl = _starter("sandag")
+    listed = "households persons tours trips joint_tour_participants vehicles land_use accessibility"
+    assert {t["file"] for t in tables.values()} == {f"final_{name}" for name in listed.split()}
     for t in tables.values():
         links = {link.name for link in decl.one_links(t["table"])}
-        _assert_links_suffixed(t, links)
+        _assert_columns(t, links, asim[t["file"].removeprefix("final_")])
+    assert decl.packages["activitysim"].steps[-1].label == "write_tables"

@@ -98,17 +98,11 @@ def test_two_models_that_choose_for_different_rows_fill_one_column(tmp_path, as_
     assert cg.view("persons").sort("person_id")["going"].to_list() == want
 
 
-@pytest.mark.parametrize(
-    ("as_", "as_second", "message"),
-    [
-        ("going", "{going: go}", "persons.going holds text and these rows are true/false; give one of them another"),
-        ("{going: go}", "going", "persons.going holds true/false and these rows are text; give one of them another"),
-    ],
-)
-def test_a_column_is_not_labels_for_some_rows_and_a_flag_for_others(tmp_path, as_, as_second, message):
+def test_a_column_is_not_labels_for_some_rows_and_a_flag_for_others(tmp_path):
     older, younger = (MODEL.replace("prepare:", f"filter: chooser.age {side} 35\nprepare:") for side in (">=", "<"))
-    with pytest.raises(DataError, match=message):
-        _run(tmp_path, as_, first=older, second=younger, as_second=as_second)
+    says = "persons.going holds text and these rows are true/false; give one of them another"
+    with pytest.raises(DataError, match=says):
+        _run(tmp_path, "going", first=older, second=younger, as_second="{going: go}")
 
 
 @pytest.mark.parametrize("labels", [["car", "bus", "walk"], ["0", "1", "2"], None])

@@ -30,6 +30,8 @@ def test_a_micro_run_lies_within_chance_of_its_probabilities(ran):
     assert by.columns[:2] == ["period", "alternative"] and by.height > got.height
     assert by["z"].abs().max() < 4.5 and 0.5 < by["z"].std() < 1.5  # a spread of about one, not zero or wild
     assert np.allclose(by.group_by("period").agg(pl.col("analytic").sum())["analytic"], 1.0)
+    other = ran.model("tour_mode").with_coefficients({"asc[*/walk]": 3.0, "asc[*/train]": -3.0})
+    assert other.check()["z"].abs().max() > 8  # far from the logged choices
 
 
 def test_a_fractional_run_is_its_probabilities_exactly():
@@ -38,12 +40,6 @@ def test_a_fractional_run_is_its_probabilities_exactly():
     got = cg.model("tour_mode").check()
     assert np.allclose(got["analytic"], got["simulated"], rtol=0, atol=1e-12)
     assert got["z"].abs().max() < 1e-9
-
-
-def test_other_coefficients_show_how_far_the_logged_choices_are(ran):
-    m = ran.model("tour_mode")
-    far = m.with_coefficients({"asc[*/walk]": 3.0, "asc[*/train]": -3.0}).check()
-    assert far["z"].abs().max() > 8 > m.check()["z"].abs().max()
 
 
 def test_an_alternative_nobody_took_still_has_a_row():

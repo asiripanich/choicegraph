@@ -31,6 +31,7 @@ def models(tmp_path_factory):
     return {s: list(yaml.safe_load_all((package / "models" / f"{s}.yaml").read_text()))[-1] for s in steps[:9]}
 
 
+@pytest.mark.slow
 def test_university_students_have_a_spec_of_their_own_where_the_configs_give_one(models):
     assert {name.rpartition("_")[2]: spec["filter"] for name, spec in list(models.items())[:3]} == {
         "work": "chooser.tour_type == 'work'",

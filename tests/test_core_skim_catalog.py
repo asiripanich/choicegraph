@@ -11,9 +11,9 @@ import pytest
 import choicegraph
 from choicegraph.core.project import Project
 from choicegraph.core.steps.team import BlockTeam
-from choicegraph.core.world.catalog import SkimCatalog, SkimSource, build_catalog, parse_catalog
+from choicegraph.core.world.catalog import SkimCatalog, build_catalog, parse_catalog
 from choicegraph.core.world.log import ChoiceLog
-from choicegraph.data import DataContext, Skims
+from choicegraph.data import DataContext
 from choicegraph.errors import DataError, SpecError
 from choicegraph.omx import export_omx
 from choicegraph.skimstore import SkimStoreWriter, store_digest
@@ -102,15 +102,6 @@ def test_a_list_lays_each_store_over_the_ones_before_it(tmp_path):
         build_catalog(parse_catalog(["a", "other"], "p"), tmp_path, {}).current()
 
 
-def test_skims_held_in_memory_are_the_entry():
-    cat = SkimCatalog()
-    base = Skims([1, 2], {("dist", "AM"): np.ones((2, 2))})
-    cat.add(SkimSource(skims=base))
-    assert cat.current() is base
-    rec = cat.record()
-    assert (rec["store"], rec["digest"], rec["iteration"]) == ("in memory", None, None)
-
-
 def test_stores_and_files_are_in_the_folders_a_run_names_and_omx_converts_on_first_use(tmp_path, monkeypatch):
     made = []
 
@@ -141,13 +132,10 @@ def test_build_stores_converts_the_omx_ahead_of_the_first_model(tmp_path, monkey
     cat.build_stores()
     cat.build_stores()  # built: opened already
     assert made == [tmp_path / "inputs" / "store"]
-    build_catalog([("nowhere", [], None)], tmp_path, {}).build_stores()  # nothing to convert: left for the run to say
-
-
-def test_a_missing_store_is_an_error(tmp_path):
-    cat = build_catalog([("nowhere", [], None)], tmp_path, {})
+    missing = build_catalog([("nowhere", [], None)], tmp_path, {})
+    missing.build_stores()  # nothing to convert: left for the run to say
     with pytest.raises(DataError, match="not a skim store"):
-        cat.current()
+        missing.current()
 
 
 def project(tmp_path):
@@ -162,6 +150,7 @@ def test_the_choice_log_records_the_skims_each_model_read(tmp_path):
     cg.run_package("travel")
     early = cg.log.skims
     assert early.height and set(early["store"]) == {"in memory"}  # the skims data.py adds
+    assert early["digest"].null_count() == early["iteration"].null_count() == early.height
     # a store with longer distances, named by project.yaml
     base = cg.world.current_skims()
     with SkimStoreWriter(proj / "inputs" / "skims" / "city", base.zone_ids) as w:

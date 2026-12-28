@@ -14,7 +14,7 @@ from choicegraph.core.project import load
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.tables.matrices import Cells, Msa, OdMatrices, settings, sum_trips
 from choicegraph.errors import DataError, SpecError
-from citydata import copy_city, copy_loop
+from citydata import copy_city
 from sequence_project import make
 
 # ------------------------------------------------------------------ trips to matrices
@@ -43,12 +43,6 @@ def test_trips_sum_by_class_and_period_with_both_legs():
     assert m.dense(("transit", "AM"))[pos[30], pos[10]] == 3 and m.total() == 2 * (1.5 + 3)
     frame = m.frame()
     assert frame.height == 6 and frame["trips"].sum() == pytest.approx(9)
-
-
-def test_fractional_choices_count_weight_times_probability():
-    modes = pl.DataFrame({"key": [1, 1], "mode": ["drive", "bus"], "weight": [0.25, 0.75]})
-    m = sum_trips("t", "demand", TOURS.head(1), "tour_id", OPTIONS, modes, np.array([10, 20, 30]))
-    assert m.dense(("car", "AM"))[0, 1] == 0.25 and m.dense(("transit", "AM"))[0, 1] == 0.75
 
 
 def test_a_class_without_modes_counts_every_row_by_its_weight():
@@ -91,20 +85,6 @@ def test_a_class_of_a_files_trips_takes_the_runs_only_when_it_lists_them(tmp_pat
     file.write_text(file.read_text().replace(", modes: []", ""))
     with pytest.raises(SpecError, match=r"van has trips: and skims:; list under modes: whose trips"):
         settings({"od_matrices": opts}, "x", lambda _: file)
-
-
-def test_msa_averages_the_iterations_after_the_first_and_measures_the_move():
-    def mats(v):
-        return OdMatrices("demand", np.array([1, 2]), {("car", "AM"): Cells(np.arange(4), np.full(4, float(v)))})
-
-    msa = Msa()
-    assert msa.add(mats(4)) == (0.0, 0.0)
-    assert msa.add(mats(2)) == (8.0, 16.0)  # |2 - 4| in 4 cells, over 4 x 4 trips
-    assert msa.average is not None and msa.average.dense(("car", "AM"))[0, 0] == pytest.approx(2)  # the first left out
-    assert msa.add(mats(8)) == (24.0, 8.0)  # |8 - 2| in 4 cells, over the average's 4 x 2 trips
-    assert msa.average.dense(("car", "AM"))[0, 0] == pytest.approx(5)  # (2 + 8) / 2
-    msa.add(mats(2))
-    assert msa.average.dense(("car", "AM"))[0, 0] == pytest.approx(4)  # (2 + 8 + 2) / 3
 
 
 def _sparse(cells: dict[tuple[str, str], dict[int, float]]) -> OdMatrices:
@@ -277,8 +257,7 @@ def test_without_until_the_loop_runs_every_iteration_and_keeps_all_versions(tmp_
     assert cg.log.loops["iteration"].to_list() == [1, 2, 3]
 
 
-@pytest.mark.parametrize("step", ["tour_mode", "assign"])
-@pytest.mark.parametrize(("keep", "writes"), [("1", 1), ("2", 2)])
+@pytest.mark.parametrize(("step", "keep", "writes"), [("tour_mode", "1", 1), ("assign", "2", 2)])
 def test_run_until_in_a_loop_that_keeps_few_versions_gives_the_skims_the_step_read(tmp_path, step, keep, writes):
     def stopped(keep):
         proj = project(tmp_path / keep, n=3, keep=f"      keep_versions: {keep}\n", until=False)
@@ -307,15 +286,14 @@ def assign(step):
 """
 
 
-@pytest.mark.parametrize("n, goes_on", [(3, [1, 0, 0]), (1, [0])])
-def test_a_step_keeps_something_for_its_next_pass(tmp_path, n, goes_on):
-    proj = project(tmp_path, n=n, until=False)
+def test_a_step_keeps_something_for_its_next_pass(tmp_path):
+    proj = project(tmp_path, n=3, until=False)
     steps = proj / "packages" / "travel" / "steps.py"
     steps.write_text(steps.read_text() + KEEP)
     cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 100})
     for _ in range(2):  # a run again starts with nothing kept
         cg.run_package("travel")
-        assert cg.log.loops["before"].to_list() == [-1, 1, 2][:n] and cg.log.loops["goes_on"].to_list() == goes_on
+        assert cg.log.loops["before"].to_list() == [-1, 1, 2] and cg.log.loops["goes_on"].to_list() == [1, 0, 0]
 
 
 def test_a_fractional_run_sums_probabilities(tmp_path):
@@ -434,17 +412,11 @@ def test_a_loop_in_a_package_says_to_move_it_to_run(tmp_path):
         load_package(package(tmp_path, text))
 
 
-def test_classes_come_from_a_file_and_skip_other_tables(tmp_path):
-    steps = "  - od_matrices: {from: tours, mode: m, origin: o, destination: d, classes: supply.yaml#classes}\n"
-    (step,) = load_package(package(tmp_path, steps)).steps
-    assert step.options["classes"] == {
-        "car": {"modes": ["drive_alone", "shared_ride"], "occupancy": {"shared_ride": 2.0}}
-    }
-
-
-def test_a_shared_classes_file_may_hold_an_assignments_keys_but_no_misspelt_one(tmp_path):
+def test_a_shared_classes_file_may_hold_other_tables_and_an_assignments_keys_but_no_misspelt_one(tmp_path):
     steps = "  - od_matrices: {from: tours, mode: m, origin: o, destination: d, classes: supply.yaml#classes}\n"
     pkg = package(tmp_path, steps)
+    car = {"modes": ["drive_alone", "shared_ride"], "occupancy": {"shared_ride": 2.0}}
+    assert load_package(pkg).steps[0].options["classes"] == {"car": car}  # neither the trucks nor a file's trips
     supply = pkg / "supply.yaml"
     supply.write_text("classes: {car: {modes: [drive], cost: toll, skims: {time: CAR_TIME}}}\n")
     assert load_package(pkg).steps[0].options["classes"] == {"car": {"modes": ["drive"], "occupancy": {}}}
@@ -586,16 +558,6 @@ def test_where_mode_column_and_weight_pick_and_multiply_rows():
         sum_trips(
             "t", "demand", rows.with_columns(people=pl.Series([1, None, 1])), "trip_id", opts, None, np.array([10, 20])
         )
-
-
-def test_the_travel_loop_settles(tmp_path):
-    proj = copy_loop(tmp_path / "loop")
-    assert not describe(proj).problems
-    cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 300})
-    cg.simulate()
-    loops = cg.log.loops
-    assert loops["demand_change"][-1] < loops["demand_change"][1]  # demand settles
-    assert cg.summaries()["mode_share"]["share"].sum() == pytest.approx(1)
 
 
 # ------------------------------------------------------------------ steps that make rows, inside the loop

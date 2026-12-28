@@ -90,7 +90,8 @@ def test_ties_in_the_rank_break_by_person_id_not_row_position(tmp_path):
     assert found[0] == found[1] == found[2]
 
 
-@pytest.mark.parametrize("workers", [["1", "2"], 1, [1.0], [True]])
-def test_person_types_are_lists_of_whole_numbers(workers):
-    with pytest.raises(SpecError, match="with: workers: lists person types by their numbers"):
-        cdap.options(None, {"workers": workers, "children": [6]}, None)
+def test_person_types_are_lists_of_whole_numbers():
+    for workers in (["1", "2"], 1, [1.0], [True]):
+        with pytest.raises(SpecError, match="with: workers: lists person types by their numbers"):
+            cdap.options(None, {"workers": workers, "children": [6]}, None)
+            pytest.fail(f"{workers} was taken")

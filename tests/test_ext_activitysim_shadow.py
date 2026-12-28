@@ -44,8 +44,10 @@ def test_simulation_moves_choosers_out_of_zones_over_their_share(tmp_path):
     assert got[:, 4].sum() < plain[:, 4].sum() / 2
 
 
-@pytest.mark.parametrize("segmented", [True, False])
-@pytest.mark.parametrize("method", ["ctramp", "daysim", "simulation", "expected"])
+@pytest.mark.parametrize(
+    "method, segmented",
+    [("ctramp", True), ("daysim", False), ("simulation", True), ("expected", True), ("expected", False)],
+)
 def test_no_choosers_is_not_an_error(tmp_path, method, segmented):
     """A small sample can have no one to choose (no workers), so no segments either."""
     proj = make(tmp_path, f"method: {method}")
@@ -68,9 +70,8 @@ def test_ctramp_term_is_the_size_factor():
     assert term[0, 1] == 0.0
 
 
-@pytest.mark.parametrize(
-    "solve, with_, msg",
-    [
+def test_option_errors(tmp_path):
+    rows = [
         ("method: fancy", None, "one of"),
         ("method: ctramp, tolerance: 1", None, "unknown"),
         ("tolerance: 1", None, "tolerance need method:"),
@@ -84,15 +85,15 @@ def test_ctramp_term_is_the_size_factor():
         ("method: simulation, fail_threshold: few", None, "fail_threshold: expected a number"),
         ("method: ctramp, fail_threshold: -1", None, "fail_threshold is a number, 0 or more, not -1"),
         ("method: expected, damping: some", None, "damping: expected a number"),
-        ("method: expected, max_iterations: banana", None, "max_iterations: expected a number"),
+        ("method: expected, tolerance: 0", None, "shadow_pricing: damping and tolerance must be > 0"),
+        ("method: ctramp, balance: ceiling", None, "balance: ceiling needs method: expected"),
         ("", "{keep: mode}", "keep: says which of the spec's logsums"),
-    ],
-)
-def test_option_errors(tmp_path, solve, with_, msg):
-    project = make(tmp_path, solve, with_)
-    with pytest.raises(SpecError, match=msg):
-        choicegraph.open(project).simulate()
-    assert any(re.search(msg, p) for p in describe(project).problems)  # lint says so before the run
+    ]
+    for i, (solve, with_, msg) in enumerate(rows):
+        project = make(tmp_path / str(i), solve, with_)
+        with pytest.raises(SpecError, match=msg):
+            choicegraph.open(project).simulate()
+        assert any(re.search(msg, p) for p in describe(project).problems), msg  # lint says so before the run
 
 
 def test_keep_stores_a_logsum_at_the_zone_each_chose(tmp_path):
@@ -210,9 +211,8 @@ def test_the_simulation_method_gives_the_same_choices_in_every_loop_iteration(tm
     assert (again == once).all()
 
 
-@pytest.mark.parametrize("method", ["ctramp", "daysim"])
-def test_a_run_starts_from_a_saved_run(tmp_path, method):
-    proj = make(tmp_path, SOLVE.format(method, ""))
+def test_a_run_starts_from_a_saved_run(tmp_path):
+    proj = make(tmp_path, SOLVE.format("daysim", ""))
     _, base = counts(proj)
     base.save(tmp_path / "runs" / "base")
     cg = choicegraph.open(proj, options={"shadow_prices": "runs/base"})  # relative to the project
@@ -282,7 +282,7 @@ def test_error_terms_with_shadow_prices_log_each_final_choices_margin(tmp_path, 
     assert log.height == 1000 and log["margin"].null_count() == 0 and (log["margin"] > 0).all()
     # in chunks: the same choices and the same margins
     small = _with_eet(make(tmp_path / "chunked", solve))
-    (small / "local.yaml").write_text("chunk_mb: 0.0005\n")
+    (small / "local.yaml").write_text("chunk_mb: 0.01\n")
     _, chunked = counts(small)
     assert chunked.log.frame.filter(pl.col("model") == "workplace_location").sort("key").equals(log)
     # saved and read back

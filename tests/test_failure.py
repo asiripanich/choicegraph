@@ -69,16 +69,6 @@ def test_a_run_that_is_not_saved_prints_the_traceback(city, capsys):
     assert "\nTraceback" in said.err and said.err.endswith("KeyError: 'zone'\n")
 
 
-def test_ctrl_c_ends_a_run_with_one_line(city, capsys, monkeypatch):
-    def interrupted(*args, **kwargs):
-        raise KeyboardInterrupt
-
-    monkeypatch.setattr(Project, "simulate", interrupted)
-    assert main(["run", str(city), *OPT]) == 130
-    assert capsys.readouterr().err == "choicegraph run: interrupted\n"
-    assert json.loads((city / "runs" / "base" / "run.json").read_text())["status"] == "stopped"
-
-
 @pytest.mark.parametrize("pressed, code, status", [(True, 130, "stopped"), (False, 1, "failed")])
 def test_a_panic_of_polars_is_a_failure_and_after_ctrl_c_the_interrupt(
     city, ctrl_c, monkeypatch, capsys, pressed, code, status
@@ -94,7 +84,8 @@ def test_a_panic_of_polars_is_a_failure_and_after_ctrl_c_the_interrupt(
     monkeypatch.setattr(Project, "simulate", panics)
     assert main(["run", str(city), *OPT]) == code
     assert json.loads((city / "runs" / "base" / "run.json").read_text())["status"] == status
-    assert ("Python function failed" in capsys.readouterr().err) == (not pressed)
+    err = capsys.readouterr().err
+    assert err == "choicegraph run: interrupted\n" if pressed else "Python function failed" in err
 
 
 def test_a_ctrl_c_that_a_library_loses_stops_the_run_at_the_next_step(city, ctrl_c):

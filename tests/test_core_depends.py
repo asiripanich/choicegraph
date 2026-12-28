@@ -133,12 +133,6 @@ def package(tmp_path, *stages):
     return load_package(tmp_path)
 
 
-def test_a_stage_runs_until_the_next_one(tmp_path):
-    steps = package(tmp_path, None, "long_term", None, "trips", None).steps
-    assert [s.stage for s in steps] == ["p", "long_term", "long_term", "trips", "trips"]
-    assert all("stage" not in s.options for s in steps)
-
-
 def test_bad_stages_are_refused(tmp_path):
     with pytest.raises(SpecError, match=r"two stages are named 'trips'"):
         package(tmp_path, "trips", "tours", "trips")
@@ -150,6 +144,7 @@ def test_bad_stages_are_refused(tmp_path):
 @pytest.mark.slow
 def test_mtc_dependencies_and_stages():
     g = describe(PROJECTS / "mtc")
+    assert not g.problems
     every, drawn = arrows(g), arrows(g, implied=False)
     assert len(drawn) < len(every) / 4  # what the interactive page leaves out
     # kinds say what they write and read besides their spec

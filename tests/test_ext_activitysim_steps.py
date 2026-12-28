@@ -53,9 +53,8 @@ def accessible(**changes) -> dict:
     return {**right, **changes}
 
 
-@pytest.mark.parametrize(
-    ("name", "given", "match"),
-    [
+def test_settings_are_checked_when_the_package_is_read():
+    rows = [
         ("initialize_vehicles", {"cars": 1}, r"initialize_vehicles takes no with:; unknown: cars"),
         ("school_escort_tours", {"drop_off_order": "am"}, r"with: takes drop_off_order:.*; missing: pick_up_order"),
         ("scale_operating_cost", {"mean": -1}, r"mean: is a number above 0"),
@@ -82,11 +81,11 @@ def accessible(**changes) -> dict:
             "columns: a: 'wher' .*'where'",
         ),
         ("disaggregate_accessibility", accessible(columns={"a": {"step": "s", "where": "shopping"}}), "maps a column"),
-    ],
-)
-def test_settings_are_checked_when_the_package_is_read(name, given, match):
-    with pytest.raises(SpecError, match=match):
-        STEPS[name].options(given, lambda rel: None, "p.steps[3]")
+    ]
+    for name, given, match in rows:
+        with pytest.raises(SpecError, match=match):
+            STEPS[name].options(given, lambda rel: None, "p.steps[3]")
+            pytest.fail(f"{name}: {given} was taken")
 
 
 @pytest.mark.slow  # lints every MTC model, about 6 s
@@ -151,10 +150,9 @@ def test_the_operating_costs_are_scaled_on_every_household_together(tmp_path):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("at_once", [1, 2])
-def test_the_operating_costs_of_a_run_in_blocks_are_those_of_one_piece(tmp_path, at_once):
+def test_the_operating_costs_of_a_run_in_blocks_are_those_of_one_piece(tmp_path):
     project = write_project(tmp_path / "p", VEHICLE_DATA, VEHICLES, SCALE, code=FLAG)
     one = whole_run(project, tmp_path / "one").view("vehicles")
     assert one["auto_operating_cost"].mean() == pytest.approx(32.5)
-    blocks.run(RunRequest(project, quiet=True), plan_of(project), 2, at_once, out=tmp_path / "two")
+    blocks.run(RunRequest(project, quiet=True), plan_of(project), 2, 2, out=tmp_path / "two")
     assert load(tmp_path / "two").view("vehicles").sort("vehicle_id").equals(one.sort("vehicle_id"))

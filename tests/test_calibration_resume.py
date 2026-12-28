@@ -2,6 +2,7 @@
 pass (docs/calibration.md)."""
 
 import json
+import shutil
 
 import polars as pl
 import pytest
@@ -101,16 +102,21 @@ def test_one_stopped_past_the_passes_of_its_file_says_how_many_to_allow(city, ca
     assert "choicegraph calibrate modes --resume --passes 3 carries on from there" in capsys.readouterr().out
 
 
-@pytest.fixture()
-def two(city, capsys):
-    """A calibration that used up the two passes it was allowed."""
+@pytest.fixture(scope="module")
+def stopped_after_two(tmp_path_factory):
+    city = calibration_city.make(tmp_path_factory.mktemp("two") / "city")
     _tighter(city)
     file = city / "calibrations" / "modes" / "calibration.yaml"
     file.write_text(file.read_text() + SHORT["newton"])
     assert main(["calibrate", "modes", str(city), "--passes", "2", *OPT]) == 0
     assert _stopped(city).reason == "passes"
-    capsys.readouterr()
     return city
+
+
+@pytest.fixture()
+def two(stopped_after_two, tmp_path):
+    """A calibration that used up the two passes it was allowed."""
+    return shutil.copytree(stopped_after_two, tmp_path / "city")
 
 
 def _refused(city, capsys, *more):
@@ -119,6 +125,7 @@ def _refused(city, capsys, *more):
     return capsys.readouterr().err
 
 
+@pytest.mark.slow
 def test_more_passes_than_the_first_time(two, capsys):
     files = _files(two)
     assert "it has done 2 passes and is allowed 2; --passes 7 gives it five more" in _refused(two, capsys, "--passes=2")

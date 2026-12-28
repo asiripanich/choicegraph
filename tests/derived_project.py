@@ -31,10 +31,6 @@ def some(step):
     GOT["senior"] = step.table("persons")["senior"].to_list()
 
 
-def too_much(step):
-    step.table("persons").select("young")  # not under reads:
-
-
 def by_table(persons):
     GOT["table_step"] = persons.columns
     return {}

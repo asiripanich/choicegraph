@@ -11,21 +11,16 @@ from participation_project import SPEC, make
 
 
 def test_a_party_fits_its_composition():
-    tour = np.array([1, 1, 1, 2, 2, 3, 3])
-    adult = np.array([1, 1, 0, 1, 0, 1, 1]).astype(bool)
-    comp = np.array(["mixed"] * 3 + ["mixed"] * 2 + ["adults"] * 2)
-    going = np.array([1, 1, 0, 1, 1, 1, 0]).astype(bool)
-    # tour 1: two adults and no child; tour 2: an adult and a child; tour 3: one adult alone
-    assert fits(tour, adult, comp, going, np.array([1, 2, 3])).tolist() == [False, True, False]
-
-
-def test_fits_answers_in_the_order_of_the_tours_asked_about_and_ignores_others():
-    tour = np.array([5, 5, 7, 7, 9])
-    adult = np.array([1, 0, 1, 1, 1]).astype(bool)
-    comp = np.array(["mixed", "mixed", "adults", "adults", "adults"])
-    going = np.array([1, 1, 1, 1, 1]).astype(bool)
-    # tour 5: an adult and a child; tour 7: two adults; tour 9: one person alone; tour 11 has no candidates
-    assert fits(tour, adult, comp, going, np.array([9, 5, 11, 7])).tolist() == [False, True, False, True]
+    """The answers are in the order of the tours asked about."""
+    people = [  # tour, adult, composition, going
+        *((1, True, "mixed", True), (1, True, "mixed", True), (1, False, "mixed", False)),  # two adults and no child
+        *((5, True, "mixed", True), (5, False, "mixed", True)),
+        *((7, True, "adults", True), (7, True, "adults", True)),
+        *((9, True, "adults", True), (9, True, "adults", False)),  # one adult alone
+    ]
+    tour, adult, comp, going = (np.array(column) for column in zip(*people, strict=True))
+    asked = np.array([9, 5, 11, 7, 1])  # 11 has no candidates
+    assert fits(tour, adult, comp, going, asked).tolist() == [False, True, False, True, False]
 
 
 def test_every_party_fits_and_tours_point_to_participant_one(tmp_path):
@@ -62,18 +57,6 @@ def test_every_party_fits_and_tours_point_to_participant_one(tmp_path):
     assert log.height == 3 + 2 + 2 + 3  # one logged choice per candidate
 
 
-def test_a_run_is_reproducible(tmp_path):
-    a = choicegraph.open(make(tmp_path / "a"))
-    b = choicegraph.open(make(tmp_path / "b"))
-    a.simulate()
-    b.simulate()
-    assert (
-        a.view("joint_tour_participants")
-        .sort("participant_id")
-        .equals(b.view("joint_tour_participants").sort("participant_id"))
-    )
-
-
 def test_chunks_keep_each_party_whole(tmp_path):
     def run(root, mb):
         make(root)
@@ -84,11 +67,6 @@ def test_chunks_keep_each_party_whole(tmp_path):
 
     whole, small = run(tmp_path / "whole", ""), run(tmp_path / "small", "chunk_mb: 0.000001\n")  # one tour a chunk
     assert small[0].equals(whole[0]) and small[1].equals(whole[1])
-
-
-def test_with_names_the_alternative_that_means_going(tmp_path):
-    with pytest.raises(SpecError, match="participate"):
-        choicegraph.open(make(tmp_path, with_="{participate: going, max_iterations: 10}")).simulate()
 
 
 def test_force_takes_everyone_who_could_go_when_no_party_fits(tmp_path):

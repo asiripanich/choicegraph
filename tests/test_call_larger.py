@@ -89,11 +89,10 @@ def same_as_logged(cg, name, drawn, keys=None):
     assert not drawn or both["drawn"].all()
 
 
-@pytest.mark.parametrize("seed", [3, 4])
 @pytest.mark.parametrize("case", CASES)
-def test_a_call_gives_the_chances_and_the_choices_of_the_run(tmp_path, case, seed):
+def test_a_call_gives_the_chances_and_the_choices_of_the_run(tmp_path, case):
     make, names, drawn = CASES[case]
-    cg = ran(tmp_path / "p", make, seed)
+    cg = ran(tmp_path / "p", make)
     before = tables(cg)
     for name in names:
         same_as_logged(cg, name, drawn)

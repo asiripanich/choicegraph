@@ -1,6 +1,7 @@
 """m.with_coefficients(changes): other coefficients, computed again without reading the tables again."""
 
 import re
+import shutil
 
 import polars as pl
 import pytest
@@ -37,16 +38,20 @@ def sort(df):
     return df.sort("key", "alternative")
 
 
-def test_new_coefficients_give_what_a_fresh_project_on_the_edited_csv_gives(tmp_path):
+@pytest.mark.parametrize("changes", [CHANGES, {"asc[*/drive_alone]": 1.5}], ids=["values", "a blank cell"])
+def test_new_coefficients_give_what_a_fresh_project_on_the_edited_csv_gives(tmp_path, changes):
+    """asc[*/drive_alone] has no cell, so the term is not in the model; giving it one adds the term."""
     folder = project(tmp_path)
-    changed = stopped(folder).with_coefficients(CHANGES)
-    csv = folder / "packages" / "travel" / "models" / "tour_mode.csv"
-    changed.save_coefficients(csv)
+    before = stopped(folder)
+    old = sort(before.probabilities())
+    changed = before.with_coefficients(changes)
+    changed.save_coefficients(tmp_path / "a" / "new folder" / "tour_mode.csv")
+    shutil.copy(tmp_path / "a" / "new folder" / "tour_mode.csv", folder / "packages" / "travel" / "models")
     fresh = stopped(folder)
     assert sort(changed.probabilities()).equals(sort(fresh.probabilities()))  # bit for bit
     assert sort(changed.utilities()).equals(sort(fresh.utilities()))
     assert changed.logsums().equals(fresh.logsums())
-    assert not sort(stopped(project(tmp_path / "again")).probabilities()).equals(sort(fresh.probabilities()))
+    assert not old.equals(sort(fresh.probabilities()))
 
 
 def test_a_change_with_a_key_of_no_row_is_noted(tmp_path):
@@ -89,13 +94,6 @@ def test_the_original_call_is_unchanged_and_changes_chain(tmp_path):
     assert sort(b.probabilities()).equals(sort(before))
     assert a.coefficients().filter(pl.col("name") == "b_cost")["value"].to_list() == [-0.3]
     assert 0 < m.kept_mb < 5
-
-
-def test_a_frame_of_changes_is_the_same_as_a_dict(tmp_path):
-    m = stopped(project(tmp_path))
-    frame = pl.DataFrame({"name": ["asc", "b_cost"], "index": ["low/shared_ride", None], "value": [0.5, -0.3]})
-    a = m.with_coefficients({"asc[low/shared_ride]": 0.5, "b_cost": -0.3})
-    assert sort(a.probabilities()).equals(sort(m.with_coefficients(frame).probabilities()))
 
 
 def test_a_typo_names_the_closest_coefficient(tmp_path):
@@ -176,8 +174,7 @@ def test_a_lone_star_row_is_changed_as_the_file_has_it():
         coef_edit.override_table("m", table, reads, ["bus"], {"a[x]": 5.0})
 
 
-@pytest.mark.parametrize("changed", ["1", "1.0"])
-@pytest.mark.parametrize("held", ["1", "1.0", "1.0|2"])
+@pytest.mark.parametrize("held, changed", [("1", "1.0"), ("1.0", "1"), ("1.0|2", "1")])
 def test_a_change_replaces_the_row_of_its_code_however_the_csv_writes_it(held, changed):
     raw = {"model": "m", "unit": "persons", "alternatives": ["car", "bus"], "utilities": ["p.t[chooser.k, alt]"]}
     csv = pl.DataFrame({"name": ["t", "t"], "index": [held, "*"], "value": [None, None], "car": [2.0, 0.5], "bus": 1.0})
@@ -197,18 +194,6 @@ def test_the_csv_layout_reads_back_to_the_same_table(tmp_path):
     )
 
 
-def test_a_filled_blank_cell_binds_again(tmp_path):
-    """asc[*/drive_alone] has no cell, so the term is not in the model; giving it one adds the term."""
-    m = stopped(project(tmp_path))
-    m.probabilities()
-    a = m.with_coefficients({"asc[*/drive_alone]": 1.5})
-    project(tmp_path / "x")
-    fresh_csv = tmp_path / "x" / "proj" / "packages" / "travel" / "models" / "tour_mode.csv"
-    a.save_coefficients(fresh_csv)
-    assert sort(a.probabilities()).equals(sort(stopped(tmp_path / "x" / "proj").probabilities()))
-    assert not sort(a.probabilities()).equals(sort(m.probabilities()))
-
-
 def test_what_is_not_known_to_be_free_of_a_changed_value_is_worked_out_again(tmp_path):
     """A kept value the recomputing does not recognise is dropped, not trusted."""
     m = stopped(project(tmp_path))
@@ -220,33 +205,19 @@ def test_what_is_not_known_to_be_free_of_a_changed_value_is_worked_out_again(tmp
     assert any(k[0] == "term" for k in new._cache)  # what is data alone stays
 
 
-def test_coefficients_are_saved_in_a_new_folder(tmp_path):
-    path = tmp_path / "calibrated" / "models" / "tour_mode.csv"
-    stopped(project(tmp_path)).save_coefficients(path)
-    assert path.is_file()
-
-
-@pytest.mark.parametrize(
-    "change, says",
-    [
-        (lambda s: "", "is empty; its first line names the columns, such as name,index,value"),
-        (lambda s: s.replace("b_pass,", ",", 1), "a row has no name: "),
-        (lambda s: s.replace("name,", "nam,", 1), "needs a name column"),
-    ],
-)
-def test_a_csv_that_is_not_of_coefficients_says_why(tmp_path, change, says):
+def test_a_csv_that_is_not_of_coefficients_says_why(tmp_path):
     path = tmp_path / "tour_mode.csv"
-    path.write_text(change((CITY / "packages" / "travel" / "models" / "tour_mode.csv").read_text()))
-    with pytest.raises(SpecError, match=re.escape(says)) as e:
-        load_coefficients(path)
-    assert str(path) in str(e.value)
-
-
-def test_a_csv_in_another_encoding_says_so(tmp_path):
-    path = tmp_path / "tour_mode.csv"
-    path.write_bytes("name,index,value,note\nb,,1.0,dépense\n".encode("latin-1"))
-    with pytest.raises(SpecError, match="save it as UTF-8 text"):
-        load_coefficients(path)
+    good = (CITY / "packages" / "travel" / "models" / "tour_mode.csv").read_text()
+    for text, says in (
+        ("", "is empty; its first line names the columns, such as name,index,value"),
+        (good.replace("b_pass,", ",", 1), "a row has no name: "),
+        (good.replace("name,", "nam,", 1), "needs a name column"),
+        ("name,index,value,note\nb,,1.0,dépense\n", "save it as UTF-8 text"),
+    ):
+        path.write_bytes(text.encode("latin-1"))
+        with pytest.raises(SpecError, match=re.escape(says)) as e:
+            load_coefficients(path)
+        assert str(path) in str(e.value)
 
 
 def test_empty_lines_of_a_csv_say_nothing(tmp_path):

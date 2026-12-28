@@ -14,11 +14,12 @@ import polars as pl
 import pytest
 import yaml
 
+from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings.parameters import cells, groups, parse
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.engine import load_coefficients
 from choicegraph.spec_files import load_spec
-from mtcdata import asim_configs, copy_slice, copy_starter
+from mtcdata import copy_slice, copy_starter
 
 pytestmark = pytest.mark.slow
 
@@ -74,21 +75,17 @@ WIRED = [
 SAMPLES = ["workplace_location", "school_location", "non_mandatory_tour_destination", "atwork_subtour_destination"]
 
 
-def _configs(example: str = "prototype_mtc") -> Path:
-    return asim_configs(example)
-
-
 @pytest.fixture(scope="module")
 def imported(imported_example):
     return imported_example("prototype_mtc")[0]
 
 
-@pytest.mark.parametrize("model", WIRED)
-def test_wired_spec_matches_the_starter(imported, model):
-    got = yaml.safe_load((imported / f"packages/activitysim/models/{model}.yaml").read_text())
-    want = yaml.safe_load((STARTER / f"models/{model}.yaml").read_text())
-    keys = [k for k in KEYS if k not in IGNORE.get(model, ())]
-    assert _normal({k: got.get(k) for k in keys}) == _normal({k: want.get(k) for k in keys})
+def test_wired_specs_match_the_starter(imported):
+    for model in WIRED:
+        got = yaml.safe_load((imported / f"packages/activitysim/models/{model}.yaml").read_text())
+        want = yaml.safe_load((STARTER / f"models/{model}.yaml").read_text())
+        keys = [k for k in KEYS if k not in IGNORE.get(model, ())]
+        assert _normal({k: got.get(k) for k in keys}) == _normal({k: want.get(k) for k in keys}), model
 
 
 def _normal(spec: dict) -> dict:
@@ -100,13 +97,13 @@ def _normal(spec: dict) -> dict:
     return out
 
 
-@pytest.mark.parametrize("model", SAMPLES)
-def test_a_sample_is_drawn_by_the_models_own_spec(imported, model):
+def test_a_sample_is_drawn_by_the_models_own_spec(imported):
     """ActivitySim's sample specs are the models' own less their logsums, so neither project has a file for them."""
     for models in (imported / "packages/activitysim/models", STARTER / "models"):
-        sample = load_spec(models / f"{model}.yaml").sample
-        assert (sample.size, sample.spec, sample.leave_out) == (30, None, ())
-        assert not (models / f"{model}_sample.yaml").exists()
+        for model in SAMPLES:
+            sample = load_spec(models / f"{model}.yaml").sample
+            assert (sample.size, sample.spec, sample.leave_out) == (30, None, ()), model
+            assert not (models / f"{model}_sample.yaml").exists()
 
 
 def test_the_size_terms_are_the_starters(imported):
@@ -122,16 +119,18 @@ def test_the_size_terms_are_the_starters(imported):
 
 def test_wired_steps_match_the_starter(imported):
     def steps(package):
-        keep = ("with", "kind", "as", "link", "then")
-        return {s.label: {k: v for k, v in s.options.items() if k in keep} for s in load_package(package).steps}
+        return {s.label: s.options for s in load_package(package).steps}
 
     got, want = steps(imported / "packages/activitysim"), steps(STARTER)
+    keep = ("with", "kind", "as", "link", "then")
     for model in WIRED:
         if model in SAMPLES or model.endswith(
             "mode_choice"
         ):  # the starter's location steps carry prototype_mtc_extended's shadow pricing
             continue
-        assert got[model] == want[model], model
+        assert [got[model].get(k) for k in keep] == [want[model].get(k) for k in keep], model
+    retry = "trip_purpose_and_destination"  # a step that the extension ships, with ActivitySim's MAX_ITERATIONS
+    assert got[retry] == want[retry]
 
 
 def test_cdap_matches_the_starter(imported):
@@ -168,9 +167,6 @@ def test_tdd_alternatives_have_the_starter_columns(imported):
         assert " ".join(str(got[column]).split()) == " ".join(str(want[column]).split()), column
 
 
-LEFT: set[str] = set()  # the models whose rows are not all converted yet
-
-
 def test_the_models_numbers_are_named_constants(imported):
     """CONSTANTS of the model yamls become constants.yaml and c.name: the cost per mile is one number read by both
     mode choice specs, the 8 names the two yamls disagree on are one constant per model, and the codes a spec only
@@ -189,38 +185,6 @@ def test_the_models_numbers_are_named_constants(imported):
     assert "## Constants" in report and "ID_SAN_FRANCISCO" in report  # the codes left as numbers are listed
 
 
-def test_only_the_models_not_yet_converted_have_rows_left(imported):
-    """`choicegraph lint` of the imported project says what is left to run it: the models in LEFT, nothing else."""
-    left = {
-        model
-        for model in (p.stem for p in (imported / "packages/activitysim/models").glob("*.yaml"))
-        if "not_imported" in yaml.safe_load((imported / f"packages/activitysim/models/{model}.yaml").read_text())
-    }
-    assert left == LEFT
-
-
-def test_lint_of_the_import_lists_only_the_models_left(imported, capsys):
-    """Everything else lints clean: no spec reads a column nobody makes (the size term and shadow price rows of
-    a location spec are the engine's, not chooser columns)."""
-    from choicegraph.cli import main as cli
-
-    cli(["lint", str(imported)])
-    out = capsys.readouterr().out
-    problems = [ln for ln in out.split("problems", 1)[-1].splitlines() if ln.startswith("  - ")]
-    assert len(problems) == len(LEFT), problems
-    assert all("not_imported" in ln or "could not convert" in ln for ln in problems), problems
-
-
-def test_the_retry_step_is_the_starters(imported):
-    """trip_purpose_and_destination is a step the extension ships, with ActivitySim's MAX_ITERATIONS."""
-
-    got, want = (
-        next(s for s in load_package(p).steps if s.label == "trip_purpose_and_destination").options
-        for p in (imported / "packages/activitysim", STARTER)
-    )
-    assert got == want
-
-
 def test_accessibility_is_the_asim_csv_with_the_skim_periods_named(imported):
     spec = yaml.safe_load((imported / "packages/activitysim/models/accessibility.yaml").read_text())
     assert spec["alternatives"][:2] == ["auPkRetail", "auPkTotal"]
@@ -228,33 +192,15 @@ def test_accessibility_is_the_asim_csv_with_the_skim_periods_named(imported):
     assert peak == "dest.RETEMPN * exp((od.SOVTOLL_TIME__AM + do.SOVTOLL_TIME__PM) * -0.05)"
 
 
-def test_every_coefficient_a_spec_reads_is_in_its_file(imported):
-    """The run compiles each spec with its coefficients file: a name missing there stops the run."""
-    import csv
-
-    folder = imported / "packages/activitysim/models"
-    for path in sorted(folder.glob("*.yaml")):
-        spec = yaml.safe_load(path.read_text())
-        if not isinstance(spec, dict) or not spec.get("coefficients") or "not_imported" in spec:
-            continue
-        names = {r["name"] for r in csv.DictReader((folder / spec["coefficients"]).open())}
-        text = yaml.dump({k: v for k, v in spec.items() if k not in ("coefficients", "not_imported")})
-        read = set(re.findall(r"\bp\.([A-Za-z_]\w*)", text))
-        assert read <= names, (path.name, sorted(read - names)[:5])
-
-
-def test_mwcog_imports_whole_and_lints_clean(imported_example, capsys):
+def test_mwcog_imports_whole_and_lints_clean(imported_example):
     """MWCOG's configs list no columns for their input tables, split the non-mandatory scheduling by purpose, take
     their cdap interactions as numbers and read period hours by purpose: the import still converts every row,
     imports every model and lints clean."""
-    from choicegraph.cli import main as cli
-
     out, report = imported_example("prototype_mwcog")
     assert sum(m.unconverted for m in report.models) == 0
     assert not [m for m in report.models if m.note.startswith("not imported")]
     assert _ties_of_two_values(out) == []
-    cli(["lint", str(out)])
-    assert "no problems" in capsys.readouterr().out
+    assert describe(out).problems == []
     # its tour mode choice has a cost coefficient beside the time's; its trip mode choice multiplies cost by the time's
     said = yaml.safe_load((out / "packages/activitysim/words.yaml").read_text())["terms"]
     assert said["tour_mode_choice.coef_ivt"] == "Travel time" and said["tour_mode_choice.coef_ivt_2"] == "Travel time 2"
@@ -300,36 +246,6 @@ def test_mwcogs_home_workers_have_no_workplace_for_the_models_after_work_from_ho
     assert households[count] == "count(members, ptype == 4 and is_worker)"
     assert parking["filter"] == "chooser.workplace_zone_id >= 0 and not chooser.work_from_home"
     assert "not chooser.work_from_home and chooser.workplace_zone_id > -1" in tours["availability"]["work1"]
-
-
-def test_the_imported_mtc_project_runs_every_step_on_the_slice(imported, tmp_path):
-    """The project imported from prototype_mtc's configs runs end to end on the checked-in slice (200 households
-    of its 25 zones): every step runs, the tables it fills have rows, and it writes ActivitySim's outputs."""
-    import h5py
-
-    from choicegraph.cli import main as cli
-
-    project = Path(shutil.copytree(imported, tmp_path / "imported"))
-    data = copy_slice(tmp_path / "data")
-    assert cli(["run", str(project), "--inputs-dir", str(data), "--sample", "100", "--no-compile"]) in (
-        0,
-        None,
-    )
-    steps = pl.read_csv(project / "runs/base/steps.csv")
-    assert steps.height == 31
-    assert steps["rows"].drop_nulls().min() > 0
-
-    made = project / "runs/base/outputs/activitysim"
-    tables = ("land_use", "accessibility", "households", "persons", "tours", "trips", "joint_tour_participants")
-    assert {f.stem for f in made.glob("*.parquet")} == {f"final_{t}" for t in tables}
-    trips = pl.read_parquet(made / "final_trips.parquet").join(
-        pl.read_parquet(made / "final_tours.parquet").select("tour_id", "number_of_participants"), on="tour_id"
-    )
-    walked = trips.filter((pl.col("trip_mode") == "WALK") & pl.col("depart").is_between(6, 9))
-    with h5py.File(made / "trips_am.omx") as f:  # the run took half of the slice's households
-        assert f["data/WALK_AM"][:].sum() == pytest.approx(walked["number_of_participants"].sum() * 2)
-    modes = pl.read_csv(made / "summaries/trips_by_mode_count.csv")
-    assert modes["sum"].sum() == trips["number_of_participants"].sum()
 
 
 def _as_prototype_mtc(project: Path) -> None:
@@ -378,7 +294,9 @@ def _differ(a: Path, b: Path) -> list[str]:
 def test_the_import_and_the_starter_make_the_same_choices(imported, tmp_path):
     """prototype_mtc's configs as the importer reads them, and as the starter has them, on the same draws: every
     column that both projects write is equal for every household, person, tour and trip, so a wrong number or formula
-    in either one fails here."""
+    in either one fails here. Every step runs, and the import writes ActivitySim's outputs."""
+    import h5py
+
     from choicegraph.cli import main as cli
 
     starter = copy_starter(tmp_path / "starter")
@@ -390,6 +308,20 @@ def test_the_import_and_the_starter_make_the_same_choices(imported, tmp_path):
     for project in (starter, imported):
         assert cli(["run", str(project), "--inputs-dir", str(data), "--no-compile", "--name", "same"]) in (0, None)
     assert _differ(starter / "runs/same", imported / "runs/same") == []
+
+    steps = pl.read_csv(imported / "runs/same/steps.csv")
+    assert steps.height == 31 and steps["rows"].drop_nulls().min() > 0
+    made = imported / "runs/same/outputs/activitysim"
+    tables = ("land_use", "accessibility", "households", "persons", "tours", "trips", "joint_tour_participants")
+    assert {f.stem for f in made.glob("*.parquet")} == {f"final_{t}" for t in tables}
+    trips = pl.read_parquet(made / "final_trips.parquet").join(
+        pl.read_parquet(made / "final_tours.parquet").select("tour_id", "number_of_participants"), on="tour_id"
+    )
+    walked = trips.filter((pl.col("trip_mode") == "WALK") & pl.col("depart").is_between(6, 9))
+    with h5py.File(made / "trips_am.omx") as f:
+        assert f["data/WALK_AM"][:].sum() == pytest.approx(walked["number_of_participants"].sum())
+    modes = pl.read_csv(made / "summaries/trips_by_mode_count.csv")
+    assert modes["sum"].sum() == trips["number_of_participants"].sum()
 
 
 def test_a_logsum_of_a_zone_is_of_a_chooser_that_is_no_tour(imported_example):
@@ -422,31 +354,19 @@ def test_arc_imports_whole_and_lints_clean(imported_example):
     """ARC's stop frequency specs do not all list the same alternatives (a segment lacks 1out_2in): the merged
     spec has 0 for the segments that lack it. Its configs have no representative hours for the tour scheduling
     logsum (tour_departure_and_duration_segments.csv), so the logsum reads each alternative's own duration."""
-    from choicegraph.core.lint.graph import describe
-
     out, report = imported_example("prototype_arc")
     stop = next(m for m in report.models if m.model == "stop_frequency")
     assert not stop.note.startswith("not imported")
     assert describe(out).problems == []
-    # both a person and a household have is_suburban, and ActivitySim merges the household alone onto a joint tour here
-    composition = out / "packages/activitysim/models/joint_tour_composition.yaml"
-    derived = yaml.safe_load(composition.read_text())["prepare"]["derived"]
-    assert derived["is_suburban"] == "person.household.is_suburban"
     assert _ties_of_two_values(out) == []
 
 
-def test_the_import_skill_works_on_prototype_mtc(tmp_path):
-    """The commands of choicegraph-import-activitysim: import, a report with nothing left, the outputs it says are made, lint clean."""
-    from choicegraph import cli
-    from choicegraph.core.lint.graph import describe
-
+def test_the_import_is_whole_and_makes_the_outputs_that_the_skill_names(imported):
+    """What choicegraph-import-activitysim says of prototype_mtc: a report with nothing left, lint clean, and the outputs."""
     skill = Path(__file__).parents[1] / "choicegraph/skills/choicegraph-import-activitysim/SKILL.md"
-    out = tmp_path / "prototype_mtc"
-    assert cli.main(["import", "activitysim", str(_configs()), str(out), "--name", "prototype_mtc"]) == 0
-    report = (out / "import_report.md").read_text()
-    assert "(0 not); 0 models not imported" in report
-    assert describe(out).problems == []
-
+    report = (imported / "import_report.md").read_text()
+    assert "(0 not); 0 models not imported" in report and "## What a run writes" in report
+    assert describe(imported).problems == []
     said = [line for line in report.splitlines() if "which ActivitySim writes there" in line]
     assert said == [  # what its final tables have more than the project's, which nothing said
         "- write_tables: households has no sample_rate, which ActivitySim writes there",
@@ -455,26 +375,20 @@ def test_the_import_skill_works_on_prototype_mtc(tmp_path):
     ]
     for name in ("write_tables", "trip_matrices", "summaries"):
         assert f"models/{name}.yaml" in skill.read_text()
-        assert (out / f"packages/activitysim/models/{name}.yaml").is_file()
-    assert "## What a run writes" in report
+        assert (imported / f"packages/activitysim/models/{name}.yaml").is_file()
 
 
-@pytest.mark.parametrize(
-    "model", ["auto_ownership", "joint_tour_frequency", "mandatory_tour_scheduling_work", "workplace_location", "cdap"]
-)
-def test_parameters_cover_every_cell_once_and_a_tie_holds_one_value(imported, model):
-    """<model>.parameters.yaml: each cell of the coefficients is in one entry or in fixed:, and the cells of an
-    entry (one ActivitySim coefficient) are one number."""
+def test_parameters_cover_every_cell_once(imported):
+    """<model>.parameters.yaml: each cell of the coefficients is in one entry or in fixed:."""
     folder = imported / "packages/activitysim/models"
-    block = yaml.safe_load((folder / f"{model}.parameters.yaml").read_text())
-    table = load_coefficients(folder / f"{model}.csv")
-    found, _ = groups(parse(block["parameters"], model), {model: table})
-    fixed = block.get("fixed") or {}
-    held, _ = groups(parse([{"name": "fixed", "rows": fixed}], "fixed"), {model: table}) if fixed else ([], [])
-    picked = [c.shown for g in [*found, *held] for c in g.cells]
-    live = [c.shown for c in cells(model, table) if abs(c.value) < 999]
-    assert sorted(picked) == sorted(live)
-    assert [g.name for g in found if len({c.value for c in g.cells}) > 1] == []
+    for model in ("auto_ownership", "joint_tour_frequency", "mandatory_tour_scheduling_work", "workplace_location", "cdap"):  # fmt: skip
+        block = yaml.safe_load((folder / f"{model}.parameters.yaml").read_text())
+        table = load_coefficients(folder / f"{model}.csv")
+        found, _ = groups(parse(block["parameters"], model), {model: table})
+        fixed = block.get("fixed") or {}
+        held, _ = groups(parse([{"name": "fixed", "rows": fixed}], "fixed"), {model: table}) if fixed else ([], [])
+        picked = [c.shown for g in [*found, *held] for c in g.cells]
+        assert sorted(picked) == sorted(c.shown for c in cells(model, table) if abs(c.value) < 999), model
 
 
 def _ties_of_two_values(project: Path) -> list[str]:

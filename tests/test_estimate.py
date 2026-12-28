@@ -119,11 +119,7 @@ def test_an_estimation_from_the_file_to_the_project(city, capsys):
 def test_accept_changes_each_value_where_it_stands(city, capsys):
     """In the CSV of changed rows that gives it, whatever model names it (here the second of two that read
     tour_mode.csv), and in the model's own otherwise. No other line of either changes."""
-    again = (city / SPEC).read_text().replace("model: tour_mode\n", "model: tour_mode_again\n")
-    (city / "packages/travel/models/tour_mode_again.yaml").write_text(again)
-    package = city / "packages/travel/package.yaml"
-    more = "    as: tour_mode\n  - model: models/tour_mode_again.yaml\n    as: again\n"
-    package.write_text(package.read_text().replace("    as: tour_mode\n", more))
+    second_model(city)
     mine = (
         "# ours\nname,index,value\n# cost, from the 2019 study\nb_cost,,-0.2\n# agreed with the client\nwtp_xfer,,4.0\n"
         'b_pass,,0.70\n"asc",* / walk ,0.90\n'
@@ -499,11 +495,7 @@ def test_the_parameters_beside_a_spec_are_the_default(city, capsys):
 
 def test_models_of_one_coefficients_file_are_fitted_together(city, tours, capsys):
     """A second step reads the file of the first: half the tours were asked of each."""
-    again = (city / SPEC).read_text().replace("model: tour_mode\n", "model: tour_mode_again\n")
-    (city / "packages/travel/models/tour_mode_again.yaml").write_text(again)
-    package = city / "packages/travel/package.yaml"
-    more = "    as: tour_mode\n  - model: models/tour_mode_again.yaml\n    as: again\n"
-    package.write_text(package.read_text().replace("    as: tour_mode\n", more))
+    second_model(city)
     ask(city, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\n")
     assert main(["lint", str(city), "--estimation", "modes"]) == 0
     assert (
@@ -528,25 +520,19 @@ def test_models_of_one_coefficients_file_are_fitted_together(city, tours, capsys
     assert table(city)["value"].item() == pytest.approx(-0.35, abs=0.1)
 
 
-@pytest.mark.parametrize(
-    "more, says",
-    [
+def test_mistakes_are_named(city, capsys):
+    unlike = "is no cell of its coefficients file; coefficients like it: b_cost"
+    for more, says in [
         ("parameters: [{rows: {tour_mod: b_cost}}]\n", "did you mean 'tour_mode'"),
-        (
-            "parameters: [{rows: {tour_mode: b_cots}}]\n",
-            "is no cell of its coefficients file; coefficients like it: b_cost",
-        ),
+        ("parameters: [{rows: {tour_mode: b_cots}}]\n", unlike),
         ("parameters: [{rows: {tour_mode: b_cost}, link: {}}]\n", "unknown key 'link'"),
         ("fixed: b_cost\n", "gives a model its row patterns"),
         ("min_choosers: 0\n", "is a whole number from 1"),
         ("parameters: [{rows: {tour_mode: b_cost}, bounds: [0, 1]}]\n", "outside bounds"),
-    ],
-)
-def test_mistakes_are_named(city, capsys, more, says):
-    ask(city, HEAD + more)
-    code = main(["lint", str(city), "--estimation", "modes"])
-    said = capsys.readouterr()
-    assert code in (1, 2) and says in said.out + said.err
+    ]:
+        ask(city, HEAD + more)
+        said, code = lint(city, capsys)
+        assert code in (1, 2) and says in said, more
 
 
 def second_model(city: Path, spec: str = "tour_mode_again", csv: str | None = None) -> None:
@@ -753,20 +739,17 @@ def test_what_the_fit_warns_of():
     assert estimate._warnings(rows, done) == [f"b: {estimate.BEYOND}"]
 
 
-@pytest.mark.parametrize(
-    "text",
-    [
+def test_a_file_named_in_project_yaml_leaves_the_rest():
+    for text in (
         "name: x\n",
         "name: x\ncoefficients:\n",
         "name: x\ncoefficients: {n: n.csv}\n",
         "coefficients:\n    n: n.csv\nname: x\n",
         "coefficients:\n  n: n.csv\n  k: {b: 1}\nname: x\n",
-    ],
-)
-def test_a_file_named_in_project_yaml_leaves_the_rest(text):
-    out = coefficient_rows.named("# why\n" + text, "m", "coefficients/m.csv")
-    assert out.startswith("# why\n") and "m: coefficients/m.csv" in out and "name: x" in out
-    assert ("n: n.csv" in out) == ("n.csv" in text)
+    ):
+        out = coefficient_rows.named("# why\n" + text, "m", "coefficients/m.csv")
+        assert out.startswith("# why\n") and "m: coefficients/m.csv" in out and "name: x" in out, text
+        assert ("n: n.csv" in out) == ("n.csv" in text), text
 
 
 def test_a_project_yaml_that_cannot_be_edited_is_left_alone():
@@ -778,14 +761,11 @@ def test_a_project_yaml_that_cannot_be_edited_is_left_alone():
         coefficient_rows.with_values("coefficients:\n  m:\n    b:\n      1\n", {("m", "b"): 2.0})
 
 
-@pytest.mark.parametrize(
-    "text, want",
-    [
-        ("coefficients:\n  m:\n    b: 1  # why\n", "coefficients:\n  m:\n    file: m.csv\n    b: 2.5  # why\n"),
-        ("coefficients: {n: {b: 1}, m: {b: 1}}\n", "coefficients: {n: {b: 1}, m: {file: m.csv, b: 2.5}}\n"),
-        ("coefficients:\n  m: {bb: 1, 'b': -1.0e-3}\n", "coefficients:\n  m: {file: m.csv, bb: 1, 'b': 2.5}\n"),
-    ],
-)
-def test_the_values_of_a_model_in_project_yaml_change_and_get_a_file(text, want):
-    out = coefficient_rows.with_values(text, {("m", "b"): 2.5})
-    assert coefficient_rows.named(out, "m", "m.csv") == want
+def test_the_values_of_a_model_in_project_yaml_change_and_get_a_file():
+    for text, want in {
+        "coefficients:\n  m:\n    b: 1  # why\n": "coefficients:\n  m:\n    file: m.csv\n    b: 2.5  # why\n",
+        "coefficients: {n: {b: 1}, m: {b: 1}}\n": "coefficients: {n: {b: 1}, m: {file: m.csv, b: 2.5}}\n",
+        "coefficients:\n  m: {bb: 1, 'b': -1.0e-3}\n": "coefficients:\n  m: {file: m.csv, bb: 1, 'b': 2.5}\n",
+    }.items():
+        out = coefficient_rows.with_values(text, {("m", "b"): 2.5})
+        assert coefficient_rows.named(out, "m", "m.csv") == want

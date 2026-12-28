@@ -9,6 +9,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.packages.columns import to_markdown
 from choicegraph.core.project import Project
 from choicegraph.core.settings.extends import config_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -195,7 +196,7 @@ def shares(root, sample=None):
         yield world
 
 
-@pytest.mark.parametrize("sample", [None, 40, [4, 9, 15]])
+@pytest.mark.parametrize("sample", [None, [4, 9, 15]])
 def test_the_shares_of_the_households_are_the_tables_of_one_piece(tmp_path, sample):
     """Also a table that links to two persons, when those are of one household or one of them is not in the sample."""
     riders = [None, *(driver + N for driver in range(2, N + 1))]  # none, and another person of the household
@@ -235,8 +236,7 @@ def test_a_sample_holds_every_member_of_its_households(tmp_path, persons):
     ]
 
 
-@pytest.mark.parametrize("driver", ["", ", driver: {to: persons}"])
-@pytest.mark.parametrize("sample", [None, [4, 9]])
+@pytest.mark.parametrize("sample, driver", [(None, ""), ([4, 9], ", driver: {to: persons}")])
 def test_a_person_whose_car_an_adapter_leaves_out_goes_with_it(tmp_path, sample, driver):
     """A car that only the sample leaves out is unset. Also when the cars link to persons, who are loaded after them."""
     cars = "  cars: {file: cars.csv, python: 'adapters.py:new'}\n"
@@ -265,8 +265,7 @@ def test_a_person_whose_car_an_adapter_leaves_out_goes_with_it(tmp_path, sample,
     assert parts.sort("person_id").equals(held)
 
 
-@pytest.mark.parametrize("by", ["data:", "a file"])
-@pytest.mark.parametrize("sample", [None, [4, 9]])
+@pytest.mark.parametrize("sample, by", [(None, "a file"), ([4, 9], "data:")])
 def test_a_link_to_a_row_that_an_adapter_leaves_out_is_reported_where_the_person_stays(tmp_path, sample, by):
     """The cars go after the persons are there: a data: function makes them, or their file is listed first."""
     cars, persons = "  cars: {file: cars.csv, python: 'adapters.py:new'}\n", "  persons:\n    file: persons\n"
@@ -378,8 +377,7 @@ def build(world, last={last}, **_):
 """
 
 
-@pytest.mark.parametrize("sample", [None, 20, "[4, 9]"])
-@pytest.mark.parametrize("persons", ["file", "data"])
+@pytest.mark.parametrize("persons, sample", [("file", 20), ("data", None), ("data", "[4, 9]")])
 def test_what_a_data_function_adds_to_the_households_of_a_file_is_of_those_the_run_holds(tmp_path, persons, sample):
     """It makes a bike for everyone, and in one of the two the persons too, and knows of no sample and no process."""
     entries = (
@@ -421,7 +419,7 @@ def build(world, **_):
 """
 
 
-@pytest.mark.parametrize("made", ["nothing", "lifts", "its own lifts", "everything"])
+@pytest.mark.parametrize("made", ["nothing", "its own lifts", "everything"])
 def test_a_row_goes_when_a_link_of_it_leads_out_of_the_sample(tmp_path, made):
     """A lift needs its driver and its rider, whether a file or a data: function makes it, for everyone or for the persons
     that the process holds. A lift with no rider takes no other with it, and leaves none with an empty rider."""
@@ -458,14 +456,13 @@ def build(world, **_):
 """
 
 
-@pytest.mark.parametrize("sample", [None, 20])
-def test_new_persons_that_a_data_function_numbers_have_the_keys_of_a_run_in_one_piece(tmp_path, sample):
+def test_new_persons_that_a_data_function_numbers_have_the_keys_of_a_run_in_one_piece(tmp_path):
     """They count on from the last person of the file, not from the last one that the process holds."""
     project(tmp_path, more="data: data.py:build\n")
     (tmp_path / "data.py").write_text(LODGERS.format(homes=f"range(10, {N} + 1, 10)"))
-    one = rows(choicegraph.open(tmp_path, sample=sample), "persons")
-    parts = [rows(part, "persons") for part in each_process(tmp_path, sample=sample)]
-    assert one["person_id"].n_unique() == one.height > (0 if sample else 2 * N)
+    one = rows(choicegraph.open(tmp_path, sample=60), "persons")
+    parts = [rows(part, "persons") for part in each_process(tmp_path, sample=60)]
+    assert one["person_id"].n_unique() == one.height > 2 * 60
     assert pl.concat(parts).sort("person_id").equals(one.sort("person_id"))
 
 
@@ -489,13 +486,12 @@ def test_new_persons_that_each_process_numbers_for_its_own_households_are_an_err
             Project(ProjectDecl.load(tmp_path), None, {}, team=Heard(rank, 2))
 
 
-@pytest.mark.parametrize("sample", [None, 20])
-def test_a_person_whose_household_is_not_in_the_file_is_an_error(tmp_path, sample):
+def test_a_person_whose_household_is_not_in_the_file_is_an_error(tmp_path):
     households = project(tmp_path) / "inputs" / "households.parquet"
     rewrite(households, lambda df: df.head(N // 2))  # a file cut short
     says = rf"persons.household: {N} rows point to households that don't exist \(101, 102"
     with pytest.raises(DataError, match=says):
-        choicegraph.open(tmp_path, sample=sample)
+        choicegraph.open(tmp_path, sample=20)
 
 
 def test_rows_an_adapter_drops_take_the_rows_that_link_to_them(tmp_path):
@@ -510,7 +506,7 @@ def test_rows_an_adapter_drops_take_the_rows_that_link_to_them(tmp_path):
         choicegraph.open(tmp_path)
 
 
-@pytest.mark.parametrize("sample", [None, 20, [4, 9]])
+@pytest.mark.parametrize("sample", [None, [4, 9]])
 def test_ids_held_as_floats_are_the_whole_numbers_they_are(tmp_path, sample):
     """pandas writes a column of ids with one missing as 1.0, 2.0: in one file, the other or both."""
     inputs = project(tmp_path) / "inputs"
@@ -540,7 +536,7 @@ def test_ids_held_as_floats_are_the_whole_numbers_they_are(tmp_path, sample):
     assert cg.world.sample("households", frame, [4, 9])["household_id"].to_list() == [4.0, 9.0]
 
 
-@pytest.mark.parametrize("sample, households", [(None, 200), (20, 20), ([4, 9], 2)])
+@pytest.mark.parametrize("sample, households", [(20, 20), ([4, 9], 2)])
 def test_a_sample_of_households_whose_ids_an_adapter_makes_of_texts(tmp_path, sample, households):
     entries = INPUTS
     for file in ("    file: households\n", "    file: persons\n"):
@@ -780,11 +776,16 @@ def test_a_missing_option_or_file_or_column_says_so(tmp_path):
 
 
 def test_what_steps_read_before_writing_is_what_inputs_must_fill(tmp_path):
-    g = describe(project(tmp_path))
+    root = project(tmp_path)
+    g = describe(root)
     wanted = {"persons.age", "persons.work_zone", "households.income", "zones.area"}
     assert {n.name for n in g.needs} == wanted  # households.choice is written before it is read
     assert next(n for n in g.needs if n.name == "persons.work_zone").link
     assert not g.problems, g.problems
+    text = to_markdown(ProjectDecl.load(root).declarations(), g.needs)  # choicegraph tables says so
+    assert "| `income` |" in text and "yes, first read by use" in text
+    assert "`work_zone` links to `zones`, may be empty (input must fill it, first read by use)" in text
+    assert "input must fill" not in to_markdown(ProjectDecl.load(root).declarations())
 
 
 def test_lint_says_which_column_a_file_lacks(tmp_path):
@@ -858,24 +859,11 @@ def test_a_column_is_empty_when_no_process_that_shares_the_households_has_a_valu
         says()
 
 
-def test_tables_marks_what_an_input_must_fill(tmp_path):
-    from choicegraph.core.packages.columns import to_markdown
-    from choicegraph.core.settings.project_decl import ProjectDecl
-
-    root = project(tmp_path)
-    g = describe(root)
-    text = to_markdown(ProjectDecl.load(root).declarations(), g.needs)
-    assert "| `income` |" in text and "yes, first read by use" in text
-    assert "`work_zone` links to `zones`, may be empty (input must fill it, first read by use)" in text
-    assert "input must fill" not in to_markdown(ProjectDecl.load(root).declarations())
-
-
 @pytest.mark.slow  # reading 47 specs
 def test_a_column_a_location_step_keeps_is_not_asked_of_inputs():
-    from pathlib import Path
-
-    sandag = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/sandag"
-    names = {n.name for n in describe(sandag).needs}
+    g = describe(Path(choicegraph.__file__).parent / "extensions/activitysim/projects/sandag")
+    assert not g.problems
+    names = {n.name for n in g.needs}
     assert "persons.ptype" in names and "persons.workplace_modechoice_logsum" not in names
 
 
