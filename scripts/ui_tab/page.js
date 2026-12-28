@@ -18,7 +18,7 @@ const bar = document.createElement("header");
 bar.className = "in-tab";
 bar.innerHTML = `<p><b>In this tab</b> <span role="status"></span></p><a href="../install.html">Install choicegraph</a><a href="../in-your-browser.html">Back to the docs</a><button type="button" aria-label="Close this bar" title="Close this bar">×</button>`;
 document.body.prepend(bar);
-const READY = "Everything runs in this tab, and nothing is sent anywhere. A reload forgets what you change.";
+const READY = "Everything runs in this tab, and your model stays in it. A reload forgets what you change.";
 let closed = false;
 bar.querySelector("button").onclick = () => { closed = bar.hidden = true; };
 // a bar that was closed comes back for what is wrong and for what the page waits for

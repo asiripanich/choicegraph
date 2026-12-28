@@ -16,6 +16,7 @@ import re
 import threading
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
+from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -92,8 +93,10 @@ class Households:
 
     def map_of(self, run: str) -> dict:
         """The zones as the map draws them: each at its point, `x` to the east and `y` to the north of the middle, and with its
-        shape when the project says under `map:` where the shapes are, as it is now or as the run had it."""
+        shape when the project says under `map:` where the shapes are, as it is now or as the run had it. `globe` says where on
+        the earth 0, 0 is and how many units a degree has, for the streets under the map; without it `unplaced` says why."""
         from ..core.diary import shapes
+        from ..core.diary.places import Globe
 
         now = self.workspace.state().loaded
         r = self._run(run)  # not held: all this stays as it was read, and the first list of a run holds it for seconds
@@ -109,6 +112,8 @@ class Households:
             "shapes": p.shapes,
             "credit": p.credit,
             "why": shorter(p.why, self.workspace.root),
+            "globe": asdict(p.globe) if isinstance(p.globe, Globe) else None,
+            "unplaced": "" if isinstance(p.globe, Globe) else p.globe,
         }
 
     # ------------------------------------------------------------------ the runs
