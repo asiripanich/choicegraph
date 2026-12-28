@@ -351,7 +351,7 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
         for t in g.touched:
             undeclared = [(e, c) for e, c in t.reads if e in decl.entities and c not in (ALL, *known(decl, made, e))]
             here = g.nodes[t.step].label
-            g.lacking += [(Need(e, c, first=here, readers=1), "") for e, c in sorted(undeclared)]
+            g.lacking += [(Need(e, c, first=here, readers=[t.step]), "") for e, c in sorted(undeclared)]
     _check_loops(g)
     _check_order(g, decl, checks)
     _check_logsums(g, pdecl, checks)

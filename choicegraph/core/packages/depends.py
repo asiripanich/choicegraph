@@ -391,7 +391,7 @@ class Need:
     column: str
     link: bool = False  # a link of the entity, not a stored column
     first: str = ""  # the first step that reads it: its node's id, or its label in SystemGraph.needs
-    readers: int = 0  # how many steps read it
+    readers: list[str] = field(default_factory=list)  # the nodes of the steps that read it, in run order
 
     @property
     def name(self) -> str:
@@ -419,6 +419,6 @@ def needed_from_inputs(decl: Declarations, steps: list[Touched]) -> list[Need]:
             if column in e.attrs and e.attrs[column].draw is not None:
                 continue  # a random draw fills it
             n = need.setdefault(pair, Need(entity, column, link is not None, t.step))
-            n.readers += 1
+            n.readers.append(t.step)
         written |= t.writes
     return list(need.values())

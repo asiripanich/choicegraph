@@ -172,7 +172,7 @@ class Kind:
     `choicegraph estimate` computes its utilities alone. The hook writes to the world what a row held before its choice,
     where the survey has the choice in its place; what it writes is undone after the model. observed: the columns of the
     choosers with what each took. `fills(model, options)` lists, as `writes` does, what the hook works out from what
-    everybody took (whether a car was left for a tour): a survey need not hold it for this model.
+    everybody took (whether a car was left for a tour): a survey need not hold it for this model and those after it.
 
     `together(step, model, compiled, observed)` is for a kind whose rows choose as one (a household's members): it
     yields, for a survey, the groups of each size with the combinations of what their members can take, as `Party`s, and

@@ -16,7 +16,7 @@ from choicegraph.core.lint.graph import describe
 from choicegraph.errors import DataError, SpecError
 from choicegraph.extensions.activitysim.cars import number_cars, share_cars
 from choicegraph.testing import LOG_DIGITS
-from household_cars_project import MODE, OF_ITS_OWN, SOME, fits, make, most, run, some_homes, tours_of
+from household_cars_project import CARS, MODE, OF_ITS_OWN, SOME, STEP, fits, make, most, run, some_homes, tours_of
 from surveydata import ask, bundle_of, survey_of, tables_of
 
 TAKES = pl.col("tour_mode").is_in(["DRIVE", "PARK"])
@@ -172,9 +172,9 @@ def surveyed(cg, root, tours: pl.DataFrame, more: str = "", without: tuple[str, 
     return estimation.survey(root, "modes")
 
 
-def cars_there(root) -> dict[int, bool]:
-    """Whether a car was there for each tour that the estimation fits to."""
-    bundle, _ = bundle_of(root, "modes", "tour_mode_choice")
+def cars_there(root, model: str = "tour_mode_choice") -> dict[int, bool]:
+    """Whether a car was there for each tour that the estimation fits a model to."""
+    bundle, _ = bundle_of(root, "modes", model)
     return dict(bundle.choosers.select("tour_id", "car_available").iter_rows())
 
 
@@ -209,16 +209,20 @@ def test_what_a_survey_says_of_the_cars_stays(ran, tmp_path):
     assert cars_there(tmp_path) == dict(expected.iter_rows())
 
 
-def test_a_later_model_that_reads_whether_a_car_was_left_asks_the_survey_for_it(ran, tmp_path):
-    """It is worked out in the turn of the mode choice alone."""
-    for name, without in (("declared", ("car_available",)), ("not", ())):
+@pytest.mark.parametrize("declared", [True, False])
+def test_a_later_model_of_an_estimation_reads_whether_a_car_was_left(ran, tmp_path, declared):
+    """As that of the tours from work does, which shares the spec. One before the mode choice reads a blank in a run."""
+    tours, both = ran.view("tours").drop("car", "car_available", "weight"), "  again: {observed: tours.tour_mode}\n"
+    mine, again = STEP.format(with_=CARS), "  - model: models/again.yaml\n"
+    for name, steps, problems in (("after", mine + again, 0), ("before", again + mine, 1)):
         root = make(tmp_path / name)
-        package, again = root / "packages/travel", MODE.replace("model: tour_mode_choice", "model: again")
-        (package / "models/again.yaml").write_text(again, encoding="utf-8")
-        with (package / "package.yaml").open("a", encoding="utf-8") as f:
-            f.write("  - model: models/again.yaml\n")
-        tours, both = ran.view("tours").drop("car", "car_available"), "  again: {observed: tours.tour_mode}\n"
-        (problem,) = surveyed(ran, root, tours, both, without).problems
-        assert re.search("car_available.*tour_mode_choice makes.* in a run,? and the survey must hold", problem), (
-            problem
-        )
+        package = root / "packages/travel"
+        spec = MODE.replace("model: tour_mode_choice", "model: again")
+        (package / "models/again.yaml").write_text(spec, encoding="utf-8")
+        text = (package / "package.yaml").read_text(encoding="utf-8")
+        (package / "package.yaml").write_text(text.replace(mine, steps), encoding="utf-8")
+        said = surveyed(ran, root, tours, both, ("car_available",) if declared else ()).problems
+        assert len(said) == problems, said
+    assert re.search("car_available.*tour_mode_choice makes.* in a run,? and the survey must hold", said[0]), said
+    there = cars_there(tmp_path / "after")
+    assert there == cars_there(tmp_path / "after", "again") and set(there.values()) == {True, False}
