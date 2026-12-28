@@ -378,7 +378,7 @@ VIDEOS = (
         "1:02",
         "ui-model",
         "Drag a term by its name, copy it with a number of its own, or switch it off and see what it does.",
-        commit="0000000000000000000000000000000000000000",
+        commit="c50a69e676c00fea8827807f89e04b54dc130465",
         section="#move-copy-and-switch-off-terms",
         group="videos-app",
     ),
