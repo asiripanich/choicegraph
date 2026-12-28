@@ -1,11 +1,13 @@
 """Marks for colour in the answers of choicegraph (core.reporting.colour)."""
 
 import io
+import sys
+import warnings
 
 import pytest
 
 from choicegraph.core.reporting.colour import STYLES, bare, mark, pieces, plain, show
-from choicegraph.core.reporting.words import note, problem, rows_of, signed, table
+from choicegraph.core.reporting.words import note, problem, rows_of, signed, table, warnings_as_notes
 
 
 def test_marks_leave_the_words_and_the_columns_as_they_were():
@@ -56,3 +58,18 @@ def test_a_note_and_a_problem_say_what_to_look_at_and_what_to_type():
     ]
     said = problem("- a/b.yaml:12: no such name: DISTT; did you mean 'DIST'? (3 steps)")
     assert [piece for piece in pieces(said) if piece[0]] == [("strong", "a/b.yaml:12"), ("next", "'DIST'")]
+
+
+@pytest.mark.parametrize("out", [_Terminal, io.StringIO])
+def test_a_warning_is_printed_as_a_note_with_no_line_of_code(out, monkeypatch):
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.setattr(sys, "stderr", out())
+    before = warnings.formatwarning
+    with warnings_as_notes():
+        text = warnings.formatwarning(UserWarning("the column is empty"), UserWarning, "steps.py", 876, "call()")
+        other = warnings.formatwarning(RuntimeWarning("overflow"), RuntimeWarning, "steps.py", 876, "call()")
+    assert plain(text) == "note: the column is empty\n"
+    assert ("\x1b[" in text) == (out is _Terminal)
+    assert other == "steps.py:876: RuntimeWarning: overflow\n  call()\n"
+    assert warnings.formatwarning is before

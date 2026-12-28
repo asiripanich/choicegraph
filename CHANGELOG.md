@@ -47,6 +47,8 @@ can change between releases, and no compatibility shims are kept.
   added, and Undo takes the files that it made away again ([Add a step](docs/ui-model.md#add-a-step)).
 - **`probabilities:` with `match: []`, the same shares for every row, stopped the run**, though lint passed it. It draws from the one row of the table now.
 - In the browser app, a rule or an attribute for an option called `yes` or `no` could not be written.
+- **A warning in a run's output is a note.** It is one line, `note: ...`, as the commands print their other notes, and no longer names the line of choicegraph's code that
+  gave it. `explain --shares --analytic` printed such a warning twice.
 - **An example for fractional runs**, `examples/mtc_segments`: the 5,000 households of prototype_mtc as 1,477 weighted segments, each with the probability
   of every number of cars, and the expected households by zone ([Micro and fractional runs](docs/concepts/micro-fractional.md#try-it-car-ownership-by-segment)).
 - **A run uses every core with nothing set.** It counts the households, the cores and the free memory, and picks one number of blocks for the whole run: as many at once as
@@ -203,6 +205,8 @@ can change between releases, and no compatibility shims are kept.
   ([more](docs/studies.md#coefficients-that-you-estimated)). Its results have them as one input, *estimated coefficients*.
 - **Brisbane has a study ready to run**, `how_sure`: how sure is what faster transit changes, with the errors of every model that it fitted and travel times up to 10% off, which is our guess
   ([its forecast with its range](docs/how-sure.md#brisbane-a-forecast-with-its-range)).
+- **A study, or several scenarios or seeds, that was stopped could leave a run behind**: one that was just starting, on Windows or when `kill` reached the command alone, or
+  those that took more than 3 s to stop in the browser app. The command that carried on then met that run in its folder, and said that one of its runs had failed.
 
 ## 0.4.0 (2026-12-28)
 
