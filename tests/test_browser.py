@@ -2120,7 +2120,8 @@ def test_a_flow_is_added_shown_and_taken_out(looped, page):
     page.locator(".vtabs .sht", has_text="once").click()
     page.get_by_role("button", name="Take out flow once").click()
     page.get_by_text("No changes. Move a stage").wait_for()
-    assert page.locator(".vtabs").count() == 0 and project.read_bytes() == before
+    page.locator(".vtabs").wait_for(state="detached")  # with the next reading of the run order
+    assert project.read_bytes() == before
 
 
 # ------------------------------------------------------------------ the Explain screen (tests/day_project.py)
