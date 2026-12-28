@@ -140,7 +140,7 @@ The app works the options out again from the run's tables, skims and coefficient
 
 ## Households
 
-![The day of a household of four: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely](https://cg.amarin.dev/stable/_images/ui-household.png)
+![The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 13:41 and which choices of the day were the least likely](https://cg.amarin.dev/stable/_images/ui-household.png)
 
 The **Households** tab follows one simulated household through its day. Look at a few before you trust the totals of a run, to find a fault in
 a model, or to explain a result.
@@ -151,7 +151,7 @@ a model, or to explain a result.
 - **The panel** says what each person does at that time, and which choices were the least likely.
 - **Click a person** for their day alone, and a place or a trip to see why it was chosen.
 
-[Try it in your browser](https://cg.amarin.dev/stable/in-your-browser.html), with 5,000 households to click through. The family in these pictures is from an earlier run of [Brisbane](https://cg.amarin.dev/stable/brisbane.html).
+[Try it in your browser](https://cg.amarin.dev/stable/in-your-browser.html), with 5,000 households to click through. The family in these pictures is household 1747377 in a run of the [MTC starter](quickstart.md) with `method: eet`.
 
 **What is only drawn.** A run knows the zones of a trip and the hour in which it begins. The minutes inside the hour and the straight lines are the page's.
 
@@ -170,22 +170,29 @@ one says little. When many of one kind look odd in the same way, look at that mo
 
 ### One person
 
-![The boy's day: his way to school on the map, a row each for when, where and how, and his 11 choices in the order they were made](https://cg.amarin.dev/stable/_images/ui-household-person.png)
+![The girl's day: her way to school on the map, a row for when and one for where, a line for walking and one for transit with the trips she makes by each, and her 13 choices in the order they were made](https://cg.amarin.dev/stable/_images/ui-household-person.png)
 
-The panel lists all choices of a person in the order the run made them, each with its chance. An orange diamond marks one in the least likely 1% of its kind. This boy
-goes to school in Bundamba, 24 km from home. Click the choice to see why.
+The panel lists all choices of a person in the order the run made them, each with its chance. An orange diamond marks one in the least likely 1% of its kind. This girl
+goes to school in zone 18, the 15th likeliest of 25 zones. Click the choice to see why.
+
+**How has a line for each mode**, with its icon at the left, so that a trip of a few minutes shows how it was made as well as a long one does. This girl takes transit to
+school and walks home. The lines are always in the same order: walk, transit, car, taxi, bike, and last the modes without an icon of their own, such as a ferry.
+On a busy day no trip is lost:
+
+![A day with 14 trips: under When and Where, a line each for walking, transit, car and taxi, and every trip on the line of its mode](https://cg.amarin.dev/stable/_images/ui-household-modes.png)
+
 
 ### One choice
 
-![Where the boy goes to school: the map with the chance of every zone, dark around his home, and the school far outside of it; the panel with the zone he took and the likeliest others](https://cg.amarin.dev/stable/_images/ui-household-choice.png)
+![Where the girl goes to school: the map with the chance of every zone, dark around her home, and the school outside of it; the panel with the zone she took and the likeliest others](https://cg.amarin.dev/stable/_images/ui-household-choice.png)
 
-- **The box at the top** says how likely the choice was. A run [samples some zones](https://cg.amarin.dev/stable/models/spec.html#sampling-alternatives), here 31, and chooses among these.
+- **The box at the top** says how likely the choice was. A run [samples some zones](https://cg.amarin.dev/stable/models/spec.html#sampling-alternatives), here 10, and chooses among these.
 - **What was available** lists the likeliest zones, and a darker zone on the map has a higher chance. Click one to set it beside the one that was taken.
 
-![Why Bundamba and not South Brisbane: a bar for each part of the utility and one for the random draw, then what would have changed the choice, and small maps of what the chance is made of, with distance on the large map](https://cg.amarin.dev/stable/_images/ui-household-why.png)
+![Why zone 18 and not zone 10: a bar for each part of the utility and one for the random draw, then what would have changed the choice, and small maps of what the chance is made of, with distance on the large map](https://cg.amarin.dev/stable/_images/ui-household-why.png)
 
-- **Why this and not** another one: each bar is a part of the utility, and how far it speaks for one side. Distance speaks for South Brisbane, and the random draw for
-  Bundamba. The draw stands for all that the model does not know about the boy: this is a rare draw, and no fault of the model.
+- **Why this and not** another one: each bar is a part of the utility, and how far it speaks for one side. Distance speaks for zone 10, where she lives, and the random draw for
+  zone 18. The draw stands for all that the model does not know about the girl: this is a rare draw, and no fault of the model.
 - **What would have changed it** says how much more or less one part must count for another choice.
 - **What the chance is made of** has a small map for each part. Click one to see it on the large map.
 

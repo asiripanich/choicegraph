@@ -3,6 +3,13 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## Unreleased
+
+- **Every trip in a person's day shows its mode.** On the Households tab, **How** has a line for each mode that the person uses, with its icon at the left and its name on the
+  line, so that a trip of a few minutes is as clear as a long one. The hours of one person's day are wider, by a tenth on a laptop and by a quarter on a phone, as they
+  no longer share their width with names ([One person](docs/ui-results.md#one-person)).
+- **A taxi has an icon of its own** in the browser app: it had the one of a car.
+
 ## 0.4.0 (2026-12-28)
 
 ### Results that change

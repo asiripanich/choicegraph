@@ -1,12 +1,12 @@
-"""Take the pictures of the Households tab that docs/ui.md shows (docs/ui-household*.png).
+"""Take the pictures of the Households tab that docs/ui-results.md shows (docs/ui-household*.png).
 
     uv run --group browser --with pillow python docs/capture_households.py PROJECT RUN HOUSEHOLD OUT_DIR [CHROMIUM]
 
 RUN is a finished run of PROJECT, HOUSEHOLD the number of one of its households, and CHROMIUM a browser to use instead of
-Playwright's own. The page tells the story of a boy in Brisbane whose school is far away: household 431066 in a run of
-examples/brisbane/calibrated on the people it had before they came from the census. The example makes other people now, so new
-pictures need another household, and docs/ui.md the words for it. The pictures follow the least likely choice of the household,
-which has to be of a place. Nothing in the project changes.
+Playwright's own. The page tells the story of a girl in San Francisco: household 1747377 in a run of a project called myregion,
+the MTC starter (extends: activitysim/mtc) with method: eet, which keeps the random draws, and the shapes of the zones. Another
+household needs other words in docs/ui-results.md. The pictures follow the least likely choice of the household, which has to be
+of a place. Nothing in the project changes.
 """
 
 import re
