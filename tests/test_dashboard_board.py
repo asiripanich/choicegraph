@@ -384,8 +384,8 @@ def test_a_base_of_one_run_beside_several_seeds(city):
 def test_a_run_whose_state_is_gone_is_shown_for_what_it_kept(city, monkeypatch):
     short = "short_walks"
     run = city / "runs" / short
-    kept = SimpleNamespace(everyone=tables_of(run, {}), segments={"low": (LOW, tables_of(run, LOW))})
-    monkeypatch.setattr(boards, "kept", SimpleNamespace(read=lambda folder: kept))
+    have = SimpleNamespace(everyone=tables_of(run, {}), segments={"low": (LOW, tables_of(run, LOW))}, reached={})
+    monkeypatch.setattr(boards.kept, "read", lambda folder: have)
     whole = [Board(city).view("base", ["short_walks"], f) for f in ({}, LOW)]
     edit_meta(run, saved_run=False)
     shutil.rmtree(run / "state")

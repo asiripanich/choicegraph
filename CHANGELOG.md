@@ -190,6 +190,11 @@ can change between releases, and no compatibility shims are kept.
   network write both.
 - **`skills install` and `skills list` find the project** from a folder inside it, as the other commands do. They took the folder they were given in.
 - **`run --scenario` takes a list of any length.** Names of more than 255 letters in all stopped with `File name too long`.
+- **A large run on a Mac no longer stops at its end with "Concurrent access has been detected".** Every run of the whole Bay Area that we made there did, once its results were written: the figures
+  of its dashboard look skims up on several threads at once, in tables of over 200,000 rows, and Numba ended the process. The browser app could stop the same way. Such look-ups wait for each other now.
+  Releases 0.3.0 to 0.4.0 have the fault.
+- **Ctrl-C twice no longer leaves a calibration's last result half put back.** A calibration that is stopped puts its last result back. A second Ctrl-C at that moment, or a second ask of the
+  browser app, left `runs/NAME` half deleted, with the last result in `runs/NAME.before`. It waits until the result is back now. The same holds for a run that stops before its first step.
 
 ### A range on every forecast
 
@@ -203,9 +208,6 @@ can change between releases, and no compatibility shims are kept.
   ([more](docs/studies.md#coefficients-that-you-estimated)). Its results have them as one input, *estimated coefficients*.
 - **Brisbane has a study ready to run**, `how_sure`: how sure is what faster transit changes, with the errors of every model that it fitted and travel times up to 10% off, which is our guess
   ([its forecast with its range](docs/how-sure.md#brisbane-a-forecast-with-its-range)).
-- **A large run on a Mac no longer stops at its end with "Concurrent access has been detected".** Every run of the whole Bay Area that we made there did, once its results were written: the figures
-  of its dashboard look skims up on several threads at once, in tables of over 200,000 rows, and Numba ended the process. The browser app could stop the same way. Such look-ups wait for each other now.
-  Releases 0.3.0 to 0.4.0 have the fault.
 
 ## 0.4.0 (2026-12-28)
 
