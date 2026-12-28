@@ -587,7 +587,7 @@ a box and press Enter:</p>
 </table>
 </div>
 <p>Leave the second box empty to run every pass: the file then says <code class="docutils literal notranslate"><span class="pre">until:</span> <span class="pre">{}</span></code>. A change is listed <a class="reference internal" href="ui.html#undo-and-revert"><span class="std std-ref">with the others</span></a>, with <strong>Undo</strong> and
-<strong>Revert this loop</strong>. The steps of a loop, and new loops, are written in project.yaml.</p>
+<strong>Revert this loop</strong>. <strong>Arrange</strong> changes <a class="reference internal" href="ui-model.html#the-order-of-the-run"><span class="std std-ref">what the loop repeats</span></a>, or adds a loop.</p>
 <p>A project that <a class="reference internal" href="concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">extends</span></a> another may have no <code class="docutils literal notranslate"><span class="pre">run:</span></code> of its own. The first change then copies the
 parent's <code class="docutils literal notranslate"><span class="pre">run:</span></code> into your project.yaml, and later changes to the parent's run order do not reach it. Undo the change while the same app runs, and the copy goes.</p>
 </section>

@@ -9,6 +9,7 @@ import { CalibrationPage } from "./calibrate-setup.js";
 import { ChangeBar } from "./changes.js";
 import { api, focusOn, GONE, labelOf, leave, plural, Stopped } from "./common.js";
 import { writeHash } from "./compare-state.js";
+import { ArrangePage, isRun } from "./arrange.js";
 import { ExplainScreen } from "./households.js";
 import { isLoop, LoopPage } from "./loop.js";
 import { ProblemCount } from "./problems.js";
@@ -22,7 +23,7 @@ import { StepPage } from "./step.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
 
-// #project/PAGE (project-screen.js); #scenarios (scenarios-screen.js); #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP;
+// #project/PAGE (project-screen.js), #project/files/FILE; #scenarios (scenarios-screen.js); #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP;
 // #calibration/NAME, which sets one up, a new one with no name; #results?... (compare-state.js),
 // #explain/RUN/HOUSEHOLD/N/CHOICE (households.js: N is a person's number, 0 for everyone; each part may be left out with those after it),
 // or a step: #package.step or #package.step|its file
@@ -35,7 +36,7 @@ function placeFromHash() {
     of = new URLSearchParams(query || "").get("of") || "";
   } catch (e) { parts = [""]; }  // cut short
   const [head, run, part, n, choice] = parts;
-  if (head === "project") return { screen: "project", page: PAGES.some(([id]) => id === run) ? run : PAGES[0][0] };
+  if (head === "project") return { screen: "project", page: PAGES.some(([id]) => id === run) ? run : PAGES[0][0], file: run === "files" ? parts.slice(2).join("/") : "" };
   if (head === "scenarios") return { screen: "scenarios" };
   if (head === "run" && run === "calibrate") return { screen: "run", calibrates: true, calibration: part || "", picked: n || "", of };
   if (head === "run") return { screen: "run", calibrates: false, calibration: "", picked: run || "", of };
@@ -53,7 +54,8 @@ const resultsAddress = (run) => `results?base=${encodeURIComponent(run)}`;  // t
 const explainAddress = ({ run, id, n, choice }) => ["explain", run, id, n || choice && "0", choice].filter(Boolean).map(encodeURIComponent).join("/");
 
 // what the bar says when nothing is changed: what can be edited in the open tab
-function idleWords(step, tab, loop) {
+function idleWords(step, tab, loop, run) {
+  if (run) return "No changes. Move a stage by its arrows, or drag it.";
   if (loop) return "No changes. Click a number to edit it.";
   const model = step && !step.error && step.model;
   const sheet = model && model.sheet;
@@ -152,7 +154,7 @@ function App() {
     }
   }, [order, place]);
   useEffect(() => {
-    if (!where.id || isLoop(where.id)) return;
+    if (!where.id || isLoop(where.id) || isRun(where.id)) return;
     let stop = false;  // a slow answer about the step before must not replace this one
     const q = `step?id=${encodeURIComponent(where.id)}` + (where.file ? `&file=${encodeURIComponent(where.file)}` : "");
     // while a file does not read (it is being edited by hand) the step stays as it was, with any term being written
@@ -210,13 +212,13 @@ function App() {
       setSaving((n) => n - 1);
     }
   }), [step]);
-  // a limit of a loop of the run order, in project.yaml
-  const loopEdit = useCallback((args) => once(JSON.stringify(args), async () => {
+  // the order of the run, its loops and flows, in run: of project.yaml
+  const runEdit = useCallback((args) => once(JSON.stringify(args), async () => {
     clearTimeout(later.current);
     later.current = null;
     setSaving((n) => n + 1);
     try {
-      const out = await api("edit", { op: "set_loop", ...args });
+      const out = await api("edit", args);
       setChanges(out.changes);
       setNotice(null);
       await loadAll();  // the run order and lint's problems, and the open step again
@@ -228,8 +230,8 @@ function App() {
       setSaving((n) => n - 1);
     }
   }), []);
-  // an edit of a settings file: what the server answers, or null when it was refused. The page of settings is in the answer
-  const settingEdit = useCallback((body) => once(JSON.stringify(body), async () => {
+  // an edit of a settings file: what the server answers, or null when it was refused, which `refused` says where another place than the top of the page is meant
+  const settingEdit = useCallback((body, refused = failed) => once(JSON.stringify(body), async () => {
     clearTimeout(later.current);
     later.current = null;
     setSaving((n) => n + 1);
@@ -241,7 +243,7 @@ function App() {
       later.current = setTimeout(loadAll, 600);  // lint looks once the typing rests
       return out;
     } catch (e) {
-      failed(e);
+      (e.stopped ? failed : refused)(e);
       return null;
     } finally {
       setSaving((n) => n - 1);
@@ -277,7 +279,7 @@ function App() {
     project.looking || (step && step.checked === false) ? "Checking" : problems.length ? `${plural(problems.length, "problem")} found` : "Every step fits"].filter(Boolean).join(". ");
   const skip = () => focusOn(() => { const to = document.querySelector(".page .sheet") || document.querySelector("main"); if (to) to.tabIndex = -1; return to; });
   const frame = (body) => html`<${Stopped.Provider} value=${stopped}><div class="app">
-    <button class="skip" onClick=${skip}>Skip to the ${place.screen === "models" && !isLoop(where.id) ? "table" : "page"}</button>
+    <button class="skip" onClick=${skip}>Skip to the ${place.screen === "models" && !isLoop(where.id) && !isRun(where.id) ? "table" : "page"}</button>
     <${Top} project=${project} problems=${problems} screen=${place.screen} setScreen=${setScreen} open=${open} stopped=${stopped} />
     <p class="unseen" role="status">${stopped ? "" : status}</p>
     ${stopped ? html`<div class="notice" role="alert"><span>${GONE}</span></div>` : null}
@@ -292,7 +294,7 @@ function App() {
   const unread = project.error;
   const notices = html`${notice ? html`<div class="notice" role="alert"><span>${notice}</span><button class="link" onClick=${() => setNotice(null)}>Close</button></div>` : null}`;
   const bar = (group, idle) => html`<${ChangeBar} changes=${unread ? NO_CHANGES : changes} step=${group} saving=${saving > 0} idle=${unread ? "What the project changes shows here once the file reads again." : idle} undo=${undo} />`;
-  if (place.screen === "project") return frame(html`<${ProjectScreen} name=${place.page} visit=${(page) => visit(`project/${page}`)} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open}
+  if (place.screen === "project") return frame(html`<${ProjectScreen} name=${place.page} file=${place.file} visit=${visit} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open}
     notices=${notices} bar=${bar(`page:${place.page}`, "No changes. What you change here is saved at once.")} />`);
   if (place.screen === "scenarios") return frame(html`<${ScenariosScreen} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open} run=${(name) => { setForm({ ...form, things: [`scenario/${name}`], name: "" }); visit("run"); }}
     report=${(run) => visit(resultsAddress(run))} notices=${notices} bar=${bar(null, "No changes. Type in a cell to change what a scenario says.")} />`);
@@ -302,13 +304,14 @@ function App() {
       <main class="page">
         ${notices}
         ${unread ? html`<div class="notice" role="alert"><span><b>The project could not be read.</b> ${unread}<br />${step && !step.error ? "The step below is as it was before. " : ""}The page follows once the file reads again.</span></div>` : null}
-        ${isLoop(where.id) ? loop ? html`<${LoopPage} key=${loop.name} loop=${loop} steps=${order.steps} open=${open} save=${loopEdit} />` :
+        ${isRun(where.id) ? html`<${ArrangePage} reads=${reads} open=${open} stepEdit=${stepEdit} runEdit=${runEdit} counts=${changes.counts} />` :
+          isLoop(where.id) ? loop ? html`<${LoopPage} key=${loop.name} loop=${loop} steps=${order.steps} open=${open} save=${(args) => runEdit({ op: "set_loop", ...args })} />` :
             unread ? null : html`<div class="stopped"><h1>${where.id.slice(5)}</h1><p class="error">The run has no loop of this name.</p></div>` :
           step && step.error && unread ? null : !step ? html`<p class="loading">Reading the step…</p>` :
           step.error ? html`<div class="stopped"><h1>${step.label || step.id || "Step"}</h1><p class="error">${step.error}</p></div>` :
           html`<${StepPage} key=${`${step.id}|${shownFile || ""}`} step=${step} open=${open} edit=${edit} stepEdit=${stepEdit} undo=${undo} changes=${changes} showing=${setTab}
             seeGraph=${() => visit(runAddress(step.id))} />`}
-        ${bar(where.id, idleWords(step, tab, isLoop(where.id)))}
+        ${bar(where.id, idleWords(step, tab, isLoop(where.id), isRun(where.id)))}
       </main>
     </div>`);
 }

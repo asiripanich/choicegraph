@@ -466,7 +466,7 @@ coefficient's value and not its name.</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><strong>Project</strong></p></td>
-<td><p><a class="reference internal" href="ui-project.html"><span class="std std-doc">the settings that hold for every run</span></a>: your data files, the constants, how it runs, what a run keeps, and this computer</p></td>
+<td><p><a class="reference internal" href="ui-project.html"><span class="std std-doc">the settings that hold for every run</span></a>: your data files, the constants, how it runs, what a run keeps, this computer, and the files themselves</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Models</strong></p></td>
 <td><p><a class="reference internal" href="#reading-a-model">read</a> and <a class="reference internal" href="#editing-a-model">change</a> a model, its <a class="reference internal" href="#settings-and-run-order">settings and the run order</a></p></td>
@@ -709,6 +709,7 @@ empty it to take it out, or <strong>Add a setting</strong>. One that the extensi
 not take, shows under <strong>Does not fit</strong>.</p></li>
 <li><p><strong>Move a step</strong>: drag it to another place in its package, or use <strong>Move up</strong> and <strong>Move down</strong> in its <strong>⋯</strong> menu. The steps it cannot go beside
 fade. A step that then reads a column before it is written does not fit.</p></li>
+<li><p><strong>Move whole stages, or change a loop</strong>: press <strong>Arrange</strong> (<a class="reference internal" href="ui-model.html#the-order-of-the-run"><span class="std std-ref">The order of the run</span></a>).</p></li>
 <li><p><strong>Take out</strong>, in the same menu, takes a step out of the run. It is then listed under the run order, with <strong>Put back</strong>, which also brings its
 settings back. A step that <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml adds comes back with <strong>Undo</strong>.</p></li>
 </ul>
@@ -793,7 +794,7 @@ settings back. A step that <code class="docutils literal notranslate"><span clas
 <td><p>the list in <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code>, inside its stage</p></td>
 <td><p>one line of <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml: <code class="docutils literal notranslate"><span class="pre">after:</span></code>, <code class="docutils literal notranslate"><span class="pre">first_in:</span></code>, or <code class="docutils literal notranslate"><span class="pre">null</span></code> to take it out</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ui-run.html#the-limits-of-a-loop"><span class="std std-ref">the limits of a loop</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ui-model.html#the-order-of-the-run"><span class="std std-ref">the order of the run</span></a>, its loops and their <a class="reference internal" href="ui-run.html#the-limits-of-a-loop"><span class="std std-ref">limits</span></a>, a flow</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">run:</span></code> in project.yaml</p></td>
 <td><p>a copy of <code class="docutils literal notranslate"><span class="pre">run:</span></code> in your project.yaml</p></td>
 </tr>
@@ -829,7 +830,7 @@ the line of another step is refused, and says which step to move instead.</p></l
 </section>
 <section id="the-files-stay-the-truth">
 <h2>The files stay the truth<a class="headerlink" href="#the-files-stay-the-truth" title="Link to this heading">¶</a></h2>
-<p>Every edit is a change to a file that you could make by hand, and one made by hand or by an agent shows in the app within a few seconds. A file that does not read is named with its line, and the page goes on once it reads again.</p>
+<p>Every edit is a change to a file that you could make by hand, and one made by hand or by an agent shows in the app within a few seconds. A file that does not read is named with its line, and can be mended on <a class="reference internal" href="ui-project.html#files"><span class="std std-ref">Files</span></a>.</p>
 <p>When the app stops, the page says so and its numbers can only be read. Start it again and open the new address. All it shows is also on the
 <a class="reference internal" href="cli.html"><span class="std std-doc">command line</span></a>, but for the maps, the day of a household and what people could choose.</p>
 </section>

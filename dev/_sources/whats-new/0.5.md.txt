@@ -140,6 +140,14 @@ what the starter says. Type your own value, and the row says what it was, with U
 
 **Try it:** `choicegraph ui`, then **Project**. [Project settings in the app](../ui-project.md) says what is on each of its pages.
 
+**Files**, the last page, shows what all of this wrote: every file of the project, with your lines marked and what they were crossed out above them. **Edit as text**
+changes a file as a whole, and a text that would not load is refused with its line.
+
+```{clips} project-files
+```
+
+![The Files page: project.yaml with its new lines marked](../ui-project-files.png)
+
 ## Your own data, whatever its columns are called
 
 Your survey calls it `hh_id`, and the models read `household_id`. Pick your file on the **Data** page of the Project tab, and the app puts the two side by side, with some of the
@@ -220,6 +228,18 @@ Drag an option to another nest, or add an e-bike that starts with the numbers, t
 ![Two nests picked, and the bar that puts them in a new nest](../ui-nests-edit.png)
 
 **Try it:** `choicegraph ui`, open a mode choice step, then **Nests**. [Build a model in the app](../ui-model.md) shows the rest.
+
+## Arrange the run in the app
+
+What runs when is one list now. Move a stage by its arrows, or drag it over the edge of a loop to put it in or take it out. A loop has its limits on it, and a second flow,
+such as one without the loop for a calibration, is a button away.
+
+```{clips} app-arrange
+```
+
+![The stages of a run from top to bottom, with a box around those that the loop repeats](../ui-arrange.png)
+
+**Try it:** `choicegraph ui`, then **Arrange** over the run order. [Build a model in the app](../ui-model.md#the-order-of-the-run) shows the rest.
 
 ## Every core, with nothing to set
 

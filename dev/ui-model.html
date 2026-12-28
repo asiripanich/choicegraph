@@ -401,7 +401,7 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="build-a-model-in-the-app">
 <h1>Build a model in the app<a class="headerlink" href="#build-a-model-in-the-app" title="Link to this heading">¶</a></h1>
-<p><strong>Change when an option can be chosen, what a term reads, which options there are and how they are nested, without opening a file.</strong>
+<p><strong>Change when an option can be chosen, what a term reads, how the options are nested and what runs when, without opening a file.</strong>
 This page is about the models of <a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a>, whose first page shows how to read one, and change its numbers and terms.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-model.jpg"
@@ -431,6 +431,30 @@ changes no choice, so you see what your own number does.</p></li>
 <li><p><strong>Add an option</strong>, on <strong>Alternatives</strong>: give it a name, and an option to <strong>start from</strong>. The new one then has the same coefficients, rules, attributes and
 nest, and you change what differs. <strong>Take out</strong> removes an option from all of them.</p></li>
 </ul>
+</section>
+<section id="the-order-of-the-run">
+<h2>The order of the run<a class="headerlink" href="#the-order-of-the-run" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-arrange.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/cab51c06761de525e3f76291068a970b38ef7119/videos/app-arrange.mp4" aria-label="Video: Arrange the run, 0:48"></video>
+<figcaption><strong>Video, 0:48.</strong> Move a stage into a loop, and give the project a second flow without it. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The page Arrange the run: a stage to a row, and a box around those that the loop demand_supply repeats, with its two limits" src="_images/ui-arrange.png" /></p>
+<p><strong>Arrange</strong>, over the run order on the <strong>Models</strong> tab, shows the stages of your packages from top to bottom, as
+<a class="reference internal" href="concepts/packages.html#the-order-of-the-run"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">run:</span></code></span></a> in project.yaml has them.</p>
+<ul class="simple">
+<li><p><strong>Move a stage</strong> by its arrows, or drag it. Over the edge of a loop, it goes in or comes out. <strong>Steps</strong> opens a stage, to move the steps within it.</p></li>
+<li><p><strong>A loop</strong> is a box around the stages it repeats, with <a class="reference internal" href="ui-run.html#the-limits-of-a-loop"><span class="std std-ref">the two limits that end it</span></a>. It moves as one. <strong>Take out the loop</strong>
+leaves its stages in the run, each run once. <strong>Put stages in a loop</strong> makes a new one.</p></li>
+<li><p><strong>Take out</strong> a stage, and it is listed under <strong>Not in this run</strong>, with <strong>Put in</strong>.</p></li>
+<li><p><strong>Add a flow</strong> for another way to run the project, such as one without the loop for <a class="reference internal" href="calibration-targets.html#a-project-with-a-demand-and-supply-loop"><span class="std std-ref">a calibration</span></a>.
+It starts as a copy of the one that shows. Each flow is a tab, and the <a class="reference internal" href="ui-run.html"><span class="std std-doc">Run tab</span></a> runs any of them.</p></li>
+</ul>
+<p>Lint checks each new order: a stage that reads a column before it is written gets a mark in the run order at the left, and its step says what is missing.</p>
+</section>
+<section id="what-an-edit-writes">
+<h2>What an edit writes<a class="headerlink" href="#what-an-edit-writes" title="Link to this heading">¶</a></h2>
 <p>Every edit is saved at once to <a class="reference internal" href="ui.html#which-file-an-edit-goes-to"><span class="std std-ref">the files of your project</span></a>, and <a class="reference internal" href="ui.html#undo-and-revert"><span class="std std-ref">Undo</span></a> takes it back. One that
 the model would not load with is refused with the reason, and nothing is written.</p>
 </section>
@@ -494,6 +518,8 @@ the model would not load with is refused with the reason, and nothing is written
 <li><a class="reference internal" href="#">Build a model in the app</a><ul>
 <li><a class="reference internal" href="#formulas">Formulas</a></li>
 <li><a class="reference internal" href="#options-and-nests">Options and nests</a></li>
+<li><a class="reference internal" href="#the-order-of-the-run">The order of the run</a></li>
+<li><a class="reference internal" href="#what-an-edit-writes">What an edit writes</a></li>
 </ul>
 </li>
 </ul>

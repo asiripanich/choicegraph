@@ -413,6 +413,9 @@ then stopped with <code class="docutils literal notranslate"><span class="pre">u
 <li><p><strong>The formulas, options and nests of a model can be changed in the browser app</strong>, not only its terms and numbers. Availability rules, attributes, prepared columns and who
 makes the choice open in the editor that terms have. An option can be added like another one, with its coefficients, rules and nest, or taken out. Options and nests are dragged
 from nest to nest, and a new nest starts at a scale that changes no choice (<a class="reference internal" href="../ui-model.html"><span class="std std-doc">Build a model in the app</span></a>).</p></li>
+<li><p><strong>The order of the run is arranged in the browser app.</strong> Its stages are one list, moved by arrows or dragged, and a loop is a box around those it repeats: a stage goes in
+or out over its edge. Loops and flows are added and taken out there too. All of it is written to <code class="docutils literal notranslate"><span class="pre">run:</span></code> in project.yaml, each comment staying with its line
+(<a class="reference internal" href="../ui-model.html#the-order-of-the-run"><span class="std std-ref">The order of the run</span></a>).</p></li>
 <li><p><strong>An example for fractional runs</strong>, <code class="docutils literal notranslate"><span class="pre">examples/mtc_segments</span></code>: the 5,000 households of prototype_mtc as 1,477 weighted segments, each with the probability
 of every number of cars, and the expected households by zone (<a class="reference internal" href="../concepts/micro-fractional.html#try-it-car-ownership-by-segment"><span class="std std-ref">Micro and fractional runs</span></a>).</p></li>
 <li><p><strong>A run uses every core with nothing set.</strong> It counts the households, the cores and the free memory, and picks one number of blocks for the whole run: as many at once as
@@ -442,9 +445,10 @@ zones makes (a suburb, a county), in the colour of its change in one option of a
 start or end of a tour or trip. A change that could be chance is pale: the seeds say so, or with one run beside one the households that changed. It follows
 the filters and segments, needs shapes or coordinates of the zones, has the <strong>Streets</strong> button of the map on the Explain tab, and shows a run's own numbers when nothing stands beside it
 (<a class="reference internal" href="../ui-map.html"><span class="std std-doc">Where it changes, on a map</span></a>).</p></li>
-<li><p><strong>The browser app has a Project tab, for the settings that hold for every run.</strong> Its four pages are the constants, with the models that read each one; how it runs (the method, the
-seed, the households, what happens to someone with no possible choice, and the options of the project's own code); what a run keeps; and this machine (its memory, its cores and its
-folders, in <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>). A row says whether the value is the starter's, the project's own or the standard one. A change is listed with those of the models, and goes back
+<li><p><strong>The browser app has a Project tab, for the settings that hold for every run.</strong> Its pages are the constants, with the models that read each one; how it runs (the method, the
+seed, the households, what happens to someone with no possible choice, and the options of the project's own code); what a run keeps; this machine (its memory, its cores and its
+folders, in <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>); and the files themselves, each with the lines that the app changed or that a starter's file has otherwise. <strong>Edit as text</strong> changes one as a whole: a text that
+does not load is refused with its line, and so is one whose file changed since it was opened. A row says whether the value is the starter's, the project's own or the standard one. A change is listed with those of the models, and goes back
 with Undo (<a class="reference internal" href="../ui-project.html"><span class="std std-doc">Project settings in the app</span></a>).</p></li>
 <li><p><strong>Bring your own data files in the browser app.</strong> The Project tab opens on a new page, <strong>Data</strong>: the file of each table, and beside each column that the models need the column
 of the file that fills it, with some of its values. Those that look right are taken with one button, and <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> gets the file with its <code class="docutils literal notranslate"><span class="pre">rename:</span></code> and <code class="docutils literal notranslate"><span class="pre">links:</span></code>. The page also names what is not
