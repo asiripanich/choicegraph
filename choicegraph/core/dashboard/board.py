@@ -152,6 +152,7 @@ class Board:
         self._seen: OrderedDict[tuple, _Seen] = OrderedDict()
         self._told: OrderedDict[tuple, list[str]] = OrderedDict()
         self._abouts: OrderedDict[tuple, About] = OrderedDict()
+        self._tells: dict[tuple, bool] = {}  # whether a run can tell who gains (no lock: the list of runs never waits)
         self._summaries: tuple[object, dict[tuple[str, str], Summary]] = (None, {})  # what the files were, and hold
 
     # ---------------------------------------------------------------- questions
@@ -543,8 +544,16 @@ class Board:
             "ended": meta.get("ended"),
             "about": f"{whole}, {luck}",
             "network": run.kind != STUDY and network.has(run.first),  # whether it put its trips on roads or lines
+            "benefits": run.kind != STUDY and self._tells_who_gains(run.first),
             "filters": reached,  # whether any filter reaches it; else only the segments worked out as it ended
         }
+
+    def _tells_who_gains(self, run: Results) -> bool:
+        """Whether a model of the run says what a dollar or a minute is worth."""
+        key = _key(run)
+        if key not in self._tells:
+            self._tells[key] = benefits.told_by(run)
+        return self._tells[key]
 
     def _pair(self, base: Run, run: Run, anyway: bool) -> Beside:
         """Each of the run's seeds with the base's run of that seed. Runs without a common seed are of other people, and

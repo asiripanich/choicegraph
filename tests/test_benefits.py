@@ -191,6 +191,11 @@ def test_it_says_why_nothing_can_be_said(more_runs, asks, why):
     assert why in said["why"] and "total" not in said
 
 
+def test_the_list_of_runs_says_which_can_tell_who_gains(more_runs):
+    can = {r["name"]: r["benefits"] for r in Board(more_runs).runs()}
+    assert can["base"] and can["toll"] and not can["plain"]
+
+
 def test_only_what_a_person_has_all_day_says_who_gains(city_):
     board = Board(city_)
     with pytest.raises(SpecError, match="a filter on tours says nothing of who gains"):

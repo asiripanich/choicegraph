@@ -64,7 +64,8 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
   const single = there && ticked.length === 1 ? state.base : "";
 
   // of a run that did not finish there is only how far it got
-  const possible = (id) => id === "calibration" ? calibrated.length > 0 : id === "how" || (id === "roads" ? !!(run(state.base) || {}).network : ready);
+  const { network, benefits } = run(state.base) || {};
+  const possible = (id) => ({ calibration: calibrated.length > 0, how: true, roads: !!network, gains: ready && !!benefits })[id] ?? ready;
   const look = there && !ready ? "how" : state.look && possible(state.look) ? state.look : single && calibrated.length ? "calibration" : "chose";
   const could = look === "could", map = look === "map", gains = look === "gains";
   const counts = could || map || gains || look === "chose";  // it shows numbers that the filters reach
@@ -225,7 +226,7 @@ function Title({ state, view, more, segment, columns, here, some, question, base
 }
 
 function Looks({ look, possible, go }) {
-  return html`<nav class="vtabs rlooks" aria-label="What to see of these runs">${Object.entries(LOOKS).filter(([id]) => !["calibration", "roads"].includes(id) || possible(id)).map(([id, name]) =>
+  return html`<nav class="vtabs rlooks" aria-label="What to see of these runs">${Object.entries(LOOKS).filter(([id]) => !["calibration", "gains", "roads"].includes(id) || possible(id)).map(([id, name]) =>
     html`<button class="sht" key=${id} aria-current=${look === id ? "true" : "false"} disabled=${!possible(id)} onClick=${() => { if (look !== id) go(id); }}>${name}</button>`)}</nav>`;
 }
 

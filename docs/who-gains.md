@@ -60,7 +60,7 @@ The table is written to `runs/NAME/compare/benefits.csv`, with the low and high 
    out too low, and choicegraph gives none.
 2. **The same households and the same seed** in both runs, as for every [scenario](scenarios.md).
 3. **A model that says what a dollar or a minute is worth.** The MTC and SANDAG starters do, for their trip mode choice, and the [Brisbane](brisbane.md) example does in minutes.
-   For your own, see [below](#say-what-a-dollar-is-worth).
+   For your own, see [below](#say-what-a-dollar-is-worth). The Results tab has **Who gains** only where the base has such a model.
 
 A scenario may change costs, times and constants, and where jobs and homes are. When it changes the coefficients of the mode choice, people like other things than before, and no
 amount of money says how much better off that makes them. choicegraph then says which coefficient it is, and gives no number.

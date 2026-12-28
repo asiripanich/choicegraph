@@ -1323,12 +1323,16 @@ def test_who_gains_is_told_by_group_and_by_where_they_live(tolled, page, width):
     assert page.evaluate("document.documentElement.scrollWidth") == width
 
 
-def test_who_gains_needs_a_scenario_beside_the_base_and_a_model_that_says_what_a_dollar_is(app, page):
-    go(page, app, "results?base=base&show=gains")
+def test_who_gains_needs_a_scenario_beside_the_base(tolled, page):
+    go(page, tolled, "results?base=base&show=gains")
     page.get_by_role("heading", name="Nothing to compare").wait_for()
-    page.get_by_role("checkbox", name="short_walks").check()
-    page.get_by_role("heading", name="Who gains can't be told").wait_for()
-    sees(page, "none of its models says what a dollar or a minute is worth")
+
+
+def test_who_gains_is_no_button_where_no_model_says_what_a_dollar_is(app, page):
+    go(page, app, "results?base=base&runs=short_walks&show=gains")  # an address from elsewhere shows what they chose
+    page.get_by_role("heading", name="short_walks beside base").wait_for()
+    assert page.get_by_role("button", name="What they could choose").count()
+    assert not page.get_by_role("button", name="Who gains").count()
 
 
 def amount(x: float, digits: int, sign: str = "") -> str:

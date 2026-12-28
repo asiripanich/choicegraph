@@ -23,6 +23,7 @@ import ast
 import hashlib
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -43,12 +44,15 @@ from ...machine.spawn import python
 from ...spec import ChoiceModel
 from ..packages.decl import HOUSEHOLDS, Declarations
 from ..packages.depends import to_load
+from ..packages.extensions import package_roots
 from ..panels.levels import above, levels
 from ..panels.source import SkimsOfRun
 from ..project import Project
 from ..saved.asked import even
 from ..saved.beside import other_people
 from ..saved.results import Results
+from ..saved.runs import CONFIG
+from ..settings.extends import package_files
 from ..steps.steps import ModelStep
 from ..world.layout import Layout
 from ..world.links import link_path
@@ -61,6 +65,8 @@ FOLDER = "benefits"  # in the run's state/
 MOST = 100_000  # households that are asked: evenly many of a larger run's, as their answers take minutes
 CHUNK = 10_000  # households whose trips go through the model at once
 WHY = "error: "
+STARTERS = "projects"  # the folder of an installed extension that holds whole projects, not files of its own package
+BLOCK = re.compile(rb"^benefits[ \t]*:", re.MULTILINE)
 NONE = "none of its models says what a dollar or a minute is worth (benefits: in the spec of its trip mode choice)"
 AMOUNTS = ("money", "minutes", "as_before", "as_now")
 SAME = 1e-6  # how far two numbers may be apart that are the same but for rounding
@@ -89,6 +95,17 @@ def model_of(decl: Declarations) -> tuple[str, ModelStep, ChoiceModel] | None:
                 if isinstance(model, ChoiceModel) and model.benefits is not None:
                     return name, step, model
     return None
+
+
+def told_by(run: Results) -> bool:
+    """Whether a spec of the run's packages has a `benefits:` block. The files are searched, not loaded, as this is asked of every
+    run of a project at once; `model_of` reads the block, and `why_not` says what else is missing."""
+    try:
+        roots = [r for name in run.meta.get("packages") or () for r in package_roots(run.folder / CONFIG, name)]
+        files = [(root, rel) for root in roots for rel in package_files(root) if rel.suffix in (".yaml", ".yml")]
+        return any(BLOCK.search((root / rel).read_bytes()) for root, rel in files if rel.parts[0] != STARTERS)
+    except (SpecError, OSError):
+        return False
 
 
 def why_not(base: Results, run: Results) -> str:
