@@ -13,10 +13,10 @@ import hashlib
 import os
 import re
 import threading
-from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -40,6 +40,8 @@ if TYPE_CHECKING:
     from ..core.packages.decl import Declarations, PackageDecl, StepDecl
     from ..core.packages.step_changes import Names
     from ..core.settings.project_decl import ProjectDecl
+    from .given import Given
+    from .model import ModelView
     from .parts import Meaning, Part
 
 SKIP = frozenset({"runs", "inputs", ".git", "__pycache__", ".choicegraph", ".venv", "node_modules"})
@@ -57,6 +59,7 @@ class _Loaded:
     _files: dict[Path, list[str]] | None = None
     _writers: dict[str, list[str]] | None = None
     _listed: dict[str, set[str]] = field(default_factory=dict)  # a package -> Workspace.lists' answer for it
+    given: "Given | None" = None  # what coefficients: says (given.py), once it is asked for
 
     def files(self, ws: "Workspace") -> dict[Path, list[str]]:
         """The files of each step's model and settings -> the steps that read them."""
@@ -443,6 +446,7 @@ class Workspace:
     def step(self, step_id: str, file: str | None = None) -> dict:
         """One step: where it runs, what it reads and writes, whether it fits, its settings, and its model (the
         spec `file`, a path relative to the step's own spec, else the step's own spec)."""
+        from . import numbers
         from .model import read_model, tokens
         from .page import io_tables, sentence
         from .parts import Names, choosers, given_by
@@ -490,7 +494,12 @@ class Workspace:
             out["io"] = io_tables(step, loaded.declarations, loaded.words, feeds, loaded.writers())
             return out
         spec = Path(step.target)
-        own = read_model(spec, lambda name: _coefficients(pkg, spec, name), self._shown(spec))
+
+        def model_of(file: Path) -> "ModelView":
+            rows_of = partial(numbers.rows_of, self, loaded, pkg)
+            return read_model(file, lambda name: _coefficients(pkg, file, name), self._shown(file), rows_of)
+
+        own = model_of(spec)
         folders = tuple(pkg.roots)  # a run looks in all of them, so a project may hold its own copy of one spec only
         files = {spec.name: spec, **{name: named_file(spec, name, folders) for name in own.related}}
         if file is None and "interactions" in own.raw:  # a household's joint choice: open on what each member adds
@@ -498,9 +507,7 @@ class Workspace:
         if (file or spec.name) not in files:
             return {**out, "error": f"{step_id} reads no spec {file}"}
         wanted = files[file or spec.name]
-        view = (
-            own if wanted == spec else read_model(wanted, lambda n: _coefficients(pkg, wanted, n), self._shown(wanted))
-        )
+        view = own if wanted == spec else model_of(wanted)
         out["files"] = [
             {
                 "file": name, "shown": self._shown(f), "owned": self.owned(f), "open": f == wanted,
@@ -546,32 +553,22 @@ class Workspace:
         model["offered"] = names_in.offered(later, {*loaded.decl.inputs, *(n.entity for n in needs)})
         model["brief"] = {k: self._brief(loaded, view.parts, k, v) for k, v in names_in.found.items()}
         model["tree"] = nests_of(view, words)
-        csv = view.coefficients_path and Path(view.coefficients_path).resolve()
+        csv = Path(view.coefficients_path).resolve() if view.coefficients_path else None
         belongs = loaded.files(self)
         model["shared_with"] = [s for s in belongs.get(csv, []) if s != step_id] if csv else []
         model["spec_shared_with"] = [s for s in belongs.get(wanted.resolve(), []) if s != step_id]
         model["owned"] = self.owned(wanted)
         model["overrides"] = self._overrides(pkg, wanted)
-        model["coefficients_owned"] = view.coefficients_path is not None and self.owned(view.coefficients_path)
+        model["coefficients_owned"] = csv is not None and self.owned(csv)
         model["coefficients_overrides"] = None
-        if view.coefficients_path is not None:
-            csv_path = Path(view.coefficients_path)
-            if (own_csv := _own_file(pkg, csv_path)) is not None:  # the cache folder's file: name the package's
-                csv_path = own_csv
-                model["coefficients_changed"] = self._row_files(loaded, pkg, csv_path)
-            model["coefficients_shown"] = self._shown(csv_path)
-            model["coefficients_owned"] = self.owned(csv_path)
-            model["coefficients_overrides"] = self._overrides(pkg, csv_path)
+        if csv:
+            model["coefficients_shown"] = self._shown(csv)
+            model["coefficients_overrides"] = self._overrides(pkg, csv)
+            model["coefficients_changed"] = numbers.over(self, loaded, pkg, csv)
+            if not self.owned(csv):
+                model["numbers_go_to"] = numbers.goes_to(self, loaded, pkg, csv, step.label)
         out["model"] = model
         return out
-
-    def _row_files(self, loaded: _Loaded, pkg: "PackageDecl", csv_path: Path) -> list[dict]:
-        """The files that give rows of this one by coefficients: in project.yaml, a CSV it names or itself, and how many
-        rows each gives."""
-        from ..core.settings import coefficient_rows
-
-        given = coefficient_rows.given(loaded.decl.changed_rows, pkg).get(pkg.relative(csv_path), {})
-        return [{"file": self._shown(f), "rows": n} for f, n in Counter(by.file for by, _ in given.values()).items()]
 
     @staticmethod
     def _brief(loaded: _Loaded, parts: "list[Part]", name: str, meaning: "Meaning") -> str:
@@ -629,8 +626,9 @@ class Workspace:
         return pkg, spec, (_coefficients(pkg, spec, name) if isinstance(name, str) else None)
 
     def edit(self, step_id: str, file: str | None, op: str, args: dict) -> dict:
-        """Make one edit (edits.py), write it, and answer with the step as it now reads and every change so far."""
-        from .edits import ROW_OPS, plan_edit
+        """Make one edit (edits.py, numbers.py), write it, and answer with the step as it now reads and every change so
+        far."""
+        from . import numbers
         from .step_edits import LIST_OPS, SETTING_OPS
 
         if op in SETTING_OPS or op in LIST_OPS:
@@ -640,15 +638,15 @@ class Workspace:
         if op == "set_loop":
             return self._set_loop(args)
         with self._at_once():  # held from reading the files to writing them, so two edits at once are both kept
-            pkg, spec, csv_path = self._spec_of(step_id, file)
-            if (op in ROW_OPS or args.get("rows")) and csv_path is not None and _own_file(pkg, csv_path) is not None:
-                raise EditError(
-                    f"coefficients: in project.yaml changes rows of {csv_path.name}, and the app does not edit those "
-                    f"yet; change them there, or in the CSV that it names"
-                )
-            changes = plan_edit(op, spec, csv_path, pkg, self.root, args)
-            self._write(changes)
+            found = self._spec_of(step_id, file)
+            self._write(numbers.plan(self, self._loaded(), step_id.partition(".")[2], found, op, args))
             return {"step": self.step(step_id, file), "changes": self.changes()}
+
+    def _loaded(self) -> _Loaded:
+        loaded = self.state().loaded
+        if loaded is None:
+            raise EditError(self.state().error or "the project could not be read")
+        return loaded
 
     def _write(self, changes: list[Change]) -> None:
         """Write one edit of a model and read the files again. A copy that the edit made the same as the starter's
@@ -1400,17 +1398,10 @@ def _within(message: str, folder: str, said: str) -> str:
     return re.sub(re.escape(folder) + r"""[\\/]([^\s:,'"()]*)""", lambda m: said + m[1].replace("\\", "/"), message)
 
 
-def _own_file(pkg, csv: Path) -> Path | None:
-    """The package's own coefficients CSV, for one that a run reads in its place since coefficients: in project.yaml
-    changes rows of it; None for any other."""
-    return next((own for own, read in pkg.changed_files().items() if Path(read).resolve() == csv.resolve()), None)
-
-
 def _coefficients(pkg, spec: Path, name: str) -> Path | None:
-    """The coefficients CSV a run reads for the spec: the one with the rows project.yaml changes, else the nearest
-    folder's of the package."""
-    own = named_file(spec, name, tuple(pkg.roots))
-    found = Path(pkg.changed_files().get(own.resolve(), own))
+    """The coefficients CSV that a spec names, in the nearest folder of the package that has it. project.yaml may give
+    some of its numbers (numbers.py)."""
+    found = named_file(spec, name, tuple(pkg.roots))
     return found if found.exists() else None
 
 

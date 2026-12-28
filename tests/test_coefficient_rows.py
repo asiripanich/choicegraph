@@ -129,14 +129,33 @@ def test_a_parents_rows_change_a_file_also_where_the_child_does_not_list_the_mod
     listed = (parent / "packages/travel/package.yaml").read_text().replace("  - model: models/tour_mode.yaml\n", "")
     (low / "packages/travel/package.yaml").write_text(listed)
     assert describe(low).problems == [] and values(low, "b_cost") == [-0.7]
-    # the project's own rows are for the models it lists, and a name that is nowhere is wrong anywhere
+    assert not [n for n in describe(low).notes if "the run has no" in n]  # not said of what another project gives
+    # the project's own numbers stay while its run has no such model, and lint says that they do nothing in it
     (low / "mine.csv").write_text("name,value\nb_cost,-0.9\n")
     (low / "project.yaml").write_text((low / "project.yaml").read_text().replace("{}", "{tour_mode: mine.csv}"))
-    assert [p for p in describe(low).problems if "the project has no model tour_mode" in p]
+    found = describe(low)
+    assert found.problems == [] and values(low, "b_cost") == [-0.9]
+    (note,) = [n for n in found.notes if "the run has no tour_mode" in n]
+    assert note.startswith(f"{low / 'project.yaml'}:")
+    # a name that is nowhere is wrong anywhere
     (low / "project.yaml").write_text(f"extends: {mid}\n")
     (mid / "project.yaml").write_text((mid / "project.yaml").read_text().replace("tour_mode:", "tour_mod:"))
     (problem,) = describe(low).problems
     assert problem.startswith(f"{mid / 'project.yaml'}:3: ") and "no model tour_mod; closest: tour_mode" in problem
+
+
+def test_a_project_keeps_the_numbers_of_a_model_whose_step_it_takes_out(tmp_path):
+    """Taking a step out and putting it back loses nothing, whether project.yaml or package.yaml takes it out."""
+    city = copy_city(tmp_path / "city")
+    project, package = city / "project.yaml", city / "packages/travel/package.yaml"
+    project.write_text(project.read_text() + "coefficients: {tour_mode: {b_cost: -0.7}}\n")
+    whole, listed = project.read_text(), package.read_text()
+    assert [n for n in describe(city).notes if "the run has no" in n] == [] and values(city, "b_cost") == [-0.7]
+    project.write_text(whole + "steps: {tour_mode: null}\n")
+    assert describe(city).problems == [] and [n for n in describe(city).notes if "the run has no tour_mode" in n]
+    project.write_text(whole)
+    package.write_text(listed.replace("  - model: models/tour_mode.yaml\n", ""))
+    assert describe(city).problems == [] and [n for n in describe(city).notes if "the run has no tour_mode" in n]
 
 
 def test_a_row_given_under_two_models_of_a_file_is_an_error(tmp_path, parent):
