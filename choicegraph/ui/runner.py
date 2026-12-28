@@ -138,15 +138,19 @@ def passes_of(folder: Path) -> list[dict]:
 def summarise(path: Path, going: bool = True) -> dict:
     """progress.jsonl as one row per step (package, step number) and pass, in the order the run started them, with how
     many of its processes have started and ended it, its seconds, and the peaks of its processes added up, as steps.csv
-    has them (core.parallel.merge); and the memory held now by the processes that are in a step (each one's latest
-    line). going: whether the run still goes; in one that ended, a step with no end line stopped (a killed process
-    writes none)."""
+    has them (core.parallel.merge); the passes of its loops that have ended; and the memory held now by the processes
+    that are in a step (each one's latest line). going: whether the run still goes; in one that ended, a step with no
+    end line stopped (a killed process writes none).
+    Of a step: seconds, those of its longest process, and until now of one that is in it; held_gb, the most that a process
+    held as it ended it; blocks, how many it runs in (null: not in blocks), and parts, those that have begun: {block,
+    status, seconds}."""
     steps: dict[tuple, dict] = {}
+    passes: dict[tuple, dict] = {}
     memory: dict[str, float] = {}  # where -> the memory its latest line gave
     try:
         text = path.read_text(encoding="utf-8")
     except OSError:
-        return {"steps": [], "memory_gb": None, "processes": 0}
+        return {"steps": [], "passes": [], "memory_gb": None, "processes": 0}
     for line in text.splitlines():
         try:
             e = json.loads(line)
@@ -154,18 +158,25 @@ def summarise(path: Path, going: bool = True) -> dict:
             continue  # a line being written
         where = str(e.get("where") or "")
         part = where.removeprefix(CALIBRATION) if where.startswith(CALIBRATION) else None
+        if e.get("event") == "pass":
+            keep = ("loop", "iteration", "seconds", "demand_change", "converged")
+            passes[part, e.get("loop"), e.get("iteration")] = {"part": part, **{k: e.get(k) for k in keep}}
+            continue
         key = (part, e.get("package"), e.get("step"), e.get("loop"), e.get("iteration"))
         s = steps.setdefault(
             key,
             {"package": e.get("package"), "step": e.get("step"), "name": e.get("name"), "loop": e.get("loop"),
              "iteration": e.get("iteration"), "part": part, "running": {}, "ended": 0, "stopped": 0, "seconds": 0.0,
-             "rows": 0, "peak_gb": None},
+             "rows": 0, "peak_gb": None, "held_gb": None, "blocks": None, "parts": {}},
         )  # fmt: skip
         event = e.get("event")
+        s["blocks"] = e.get("blocks") or s["blocks"]
         if event == "start":
             s["running"][where] = e.get("at")
+            s["parts"][where] = {"status": "running", "seconds": None}
         elif event in ("end", "stopped"):
             s["running"].pop(where, None)
+            s["parts"][where] = {"status": "done" if event == "end" else "stopped", "seconds": e.get("seconds")}
             s["ended" if event == "end" else "stopped"] += 1
             s["seconds"] = max(s["seconds"], float(e.get("seconds") or 0))
             s["rows"] += int(e.get("rows") or 0)
@@ -175,19 +186,49 @@ def summarise(path: Path, going: bool = True) -> dict:
                 s["peak_gb"] = round(so_far + peak, 3) if where and part is None else max(so_far, peak)
         if e.get("memory_gb") is not None:
             memory[where] = float(e["memory_gb"])
+            if event == "end":
+                s["held_gb"] = max(s["held_gb"] or 0.0, memory[where])
     rows = []
     busy: set[str] = set()  # the processes in a step now
     for s in steps.values():
         running = s.pop("running")
         if not going and running:
             s["stopped"] += len(running)
+            for where in running:
+                s["parts"][where]["status"] = "stopped"
             running = {}
+        if running:
+            s["seconds"] = max(s["seconds"], *(_since(at) for at in running.values()))
+        s["parts"] = (
+            sorted(({"block": _block(w), **p} for w, p in s["parts"].items()), key=lambda p: p["block"])
+            if s["blocks"]
+            else []
+        )
         s["status"] = "running" if running else "stopped" if s["stopped"] else "done"
         s["where"] = sorted(running)
         busy |= set(running)
         rows.append(s)
     held = [memory[w] for w in busy if w in memory]
-    return {"steps": rows, "memory_gb": round(sum(held), 2) if held else None, "processes": len(busy)}
+    return {
+        "steps": rows,
+        "passes": list(passes.values()),
+        "memory_gb": round(sum(held), 2) if held else None,
+        "processes": len(busy),
+    }
+
+
+def _since(at: object) -> float:
+    """Seconds since a line of progress.jsonl was written, by its `at`, the local time."""
+    try:
+        return round(max(0.0, (datetime.now() - datetime.fromisoformat(str(at))).total_seconds()), 1)
+    except (ValueError, TypeError):
+        return 0.0
+
+
+def _block(where: str) -> int:
+    """The number of the block that a process is: 2 of "pass 3, block 2"."""
+    found = re.search(r"\bblock (\d+)$", where)
+    return int(found[1]) if found else 0
 
 
 def _meta(folder: Path) -> dict:
@@ -328,10 +369,11 @@ class Runner:
             return []
         return text.replace("\r", "\n").splitlines()[-TAIL:]
 
-    def stop(self) -> dict:
+    def stop(self, name: str | None = None) -> dict:
+        """Stop a run by its name; with none, the one that `status` shows."""
         proc = self.proc
-        if proc is None or proc.poll() is not None:
-            return self._stop_followed()
+        if proc is None or proc.poll() is not None or name not in (None, self.name):
+            return self._stop_followed(name)
         self.told_to_stop = True
 
         def stop(at_once: bool = False) -> None:
@@ -375,12 +417,14 @@ class Runner:
 
         threading.Thread(target=watch, name="choicegraph-ui-stop", daemon=True).start()
 
-    def _going(self) -> tuple[str, int] | None:
-        """(name, process) of the newest run of the project that is going, whoever started it."""
+    def _going(self, name: str | None = None) -> tuple[str, int] | None:
+        """(name, process) of the newest run of the project that is going, whoever started it; name: of that one alone."""
         from ..core.saved import runs
 
         found = []
         for folder in runs.run_folder(self.root, "base").parent.glob("*"):
+            if name not in (None, folder.name):
+                continue
             meta = _meta(folder)
             if meta.get("host") != runs.process()["host"]:
                 continue  # over, or of another machine or container, whose process ids are not ours
@@ -388,10 +432,10 @@ class Runner:
                 found.append((str(meta.get("started")), folder.name, meta["pid"]))
         return max(found)[1:] if found else None
 
-    def _stop_followed(self) -> dict:
-        now = self._going()
-        if self.followed is None or now != self.followed:
-            raise SpecError("no run is going")
+    def _stop_followed(self, asked: str | None) -> dict:
+        now = self._going(asked)
+        if now is None or (asked is None and now != self.followed):
+            raise SpecError("no run is going" if asked is None else f"run {asked} is not going")
         name, pid = now
 
         def stop(at_once: bool = False) -> None:
@@ -401,30 +445,46 @@ class Runner:
             stop()
         except OSError as exc:
             raise SpecError(f"process {pid} could not be stopped: {exc}") from None
-        self._insist(name, lambda: self._going() == now, stop)
+        self._insist(name, lambda: self._going(name) == now, stop)
         return self.status()
 
     def _follow(self) -> dict | None:
         """The run the app follows without having started it, or None."""
-        from ..core.saved import runs, seeds
-
         now = self._going()
         self.followed = now or self.followed  # one that ended stays shown, as the app's own does
-        if self.followed is None:
-            return None
-        name = self.followed[0]
-        folder = runs.run_folder(self.root, name)
+        return None if self.followed is None else self._saved(self.followed[0], now is not None)
+
+    def of(self, name: str) -> dict:
+        """What `status` says, of any run by its name: base, or base/seed_1 for one of several seeds."""
+        from .results import saved_folder
+
+        if self.proc is not None and name == self.name and (now := self.status()).get("name") == name:
+            return now
+        saved_folder(self.root, name)
+        whole = name.partition("/")[0]
+        return self._saved(name, self._going(whole) is not None)
+
+    def _saved(self, name: str, going: bool) -> dict:
+        """What a run's folder says of it."""
+        from ..core.saved import runs, seeds
+
+        whole, _, seed = name.partition("/")
+        folder = runs.run_folder(self.root, whole)
+        if seed:
+            folder /= seed
         meta = _meta(folder)
+        if seed:
+            going = runs.going(meta)
         shown, message, of_seeds = name, meta.get("message"), seeds.is_seeds(folder)
         if of_seeds:  # the seed that started last; its run says what it does
             metas = seeds.run_metas(folder)
             message = next((m["message"] for m in metas.values() if m.get("message")), None)
             if metas:
-                seed = max(metas, key=lambda k: (str(metas[k].get("started")), k))
-                folder = seeds.folder_of(folder, seed)
+                last = max(metas, key=lambda k: (str(metas[k].get("started")), k))
+                folder = seeds.folder_of(folder, last)
                 shown = f"{name}/{folder.name}"
-        status = "running" if now is not None else runs.status(meta)
-        progress = summarise(folder / "progress.jsonl", now is not None)
+        status = "running" if going else runs.status(meta)
+        progress = summarise(folder / "progress.jsonl", going)
         calibrates = any(s["part"] for s in progress["steps"])
         return {
             "started": True,
@@ -433,9 +493,10 @@ class Runner:
             "shown": shown,
             "command": None,
             "flow": _meta(folder).get("flow"),
-            "running": now is not None,
+            "running": going,
             "returncode": None,
-            "seconds": _seconds(meta, now is not None),
+            "seconds": _seconds(meta, going),
+            "peak_gb": meta.get("peak_gb"),
             "status": status,
             "message": message,
             "console": self._tail(folder / "run.log"),
@@ -491,6 +552,7 @@ class Runner:
             "running": going,
             "returncode": code,
             "seconds": seconds,
+            "peak_gb": meta.get("peak_gb") if ours else None,
             "status": status,
             "message": message,
             "console": console,
