@@ -1,0 +1,3 @@
+# AequilibraE puts the run's cars on the roads, and gives the travel times back to the models. ../../project.yaml's run: says when.
+steps:
+  assign: [road_trips, assign]

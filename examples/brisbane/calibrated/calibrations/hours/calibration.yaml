@@ -1,6 +1,7 @@
 # When tours leave, and when they leave for home. After `day`:
 #   choicegraph calibrate hours examples/brisbane/calibrated --sample 20000
 description: the hours of tours, to the survey of 2025 and 2026
+run: {flow: models}    # on the times by car that there are: a loop would change them while the constants move
 targets:
   starts: {file: starts.csv, tolerance: 0.01}
   ends: {file: ends.csv, tolerance: 0.01}
