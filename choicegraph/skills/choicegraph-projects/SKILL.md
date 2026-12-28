@@ -150,10 +150,10 @@ also takes the path of a scenario file kept elsewhere, which ends in `.yaml`.
 2. Run the base and the scenario with the same sample and seed: `choicegraph run .`, then `choicegraph run . --scenario NAME`
    (`--scenario a,b` runs several, at the same time when they fit in memory).
 3. `choicegraph compare NAME` prints the change of every total and summary with its 95% range, from one run of each side.
-   **Report a change with its range. A line marked `?` may be chance: never report it as an effect of the scenario.** One marked `*` (traffic, transit riders) has
-   no range: run both with `--seeds 4` for one (saved to `runs/base/seed_K/` and `runs/NAME/seed_K/`). The range holds chance alone, not how sure the
-   coefficients and inputs are: say so, and see the next section. The tables are in `runs/NAME/compare/`. It stops when the two runs are of different households or seeds. `--models` adds what every model
-   chose, and `choicegraph compare A,B,C` puts several scenarios side by side.
+   **Report a change with its range. A line marked `?` may be chance: never report it as an effect of the scenario.** One marked `*` (traffic, transit
+   riders) has no range: run both with `--seeds 4` for one (saved to `runs/base/seed_K/` and `runs/NAME/seed_K/`). The range holds chance alone, not how
+   sure the coefficients and inputs are: say so, and see the next section. The tables are in `runs/NAME/compare/`. It stops when the two runs are of
+   different households or seeds. `--models` adds what every model chose, and `choicegraph compare A,B,C` puts several scenarios side by side.
 4. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add
    `--segment low_income`: no run is made again (`reference/segments.md`).
 
@@ -176,18 +176,16 @@ vary:
   estimations: [modes]      # every coefficient that this estimation fitted, by the errors of its fit
 ```
 
-`estimations:` needs `estimations/NAME/covariance.csv`, which `choicegraph estimate NAME --accept` writes. Prefer it to a guess for coefficients that were fitted.
-
 1. `choicegraph study NAME --plan` checks it and says how many runs it takes; `choicegraph study NAME --runs 5` tries it.
 2. `choicegraph study NAME` makes the runs. It is a long command: run it in the background, and don't edit the project
    meanwhile. Stopped, it carries on when it is given again without `--again`; a higher `--runs` adds runs.
 3. Report the range beside the project's own value, and what moves it most. **Never report `moved most by` for a line with a
    `?`**, and say which numbers were varied: what the study does not vary is not in the range.
 
-Ask the user for the ranges, or say that they are your own guess: they decide the answer.
+Ask the user for the ranges, or say that they are your own guess: they decide the answer. For coefficients that were fitted prefer `estimations:`, which reads the
+`estimations/NAME/covariance.csv` that `choicegraph estimate NAME --accept` writes.
 
-To see it instead of reading it, the Compare tab of `choicegraph ui` puts several studies side by side: what each one varies,
-the ranges, and each run behind a number.
+To see it, the Compare tab of `choicegraph ui` puts several studies side by side: what each varies, the ranges, and each run behind a number.
 
 ## A calibration
 
