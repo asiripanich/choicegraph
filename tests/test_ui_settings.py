@@ -7,7 +7,12 @@ from pathlib import Path
 
 import pytest
 
+from choicegraph.core.choices.skip import parse_skip_limit
+from choicegraph.core.reporting.progress import HEARTBEAT
+from choicegraph.core.settings.local import Local
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.save import parse as parse_save
+from choicegraph.core.world.store import parse_sample
 from choicegraph.errors import SpecError
 from choicegraph.ui import pages, settings
 from choicegraph.ui.answers import Answers
@@ -311,7 +316,7 @@ def test_every_file_goes_back_byte_for_byte_whether_one_change_a_page_or_all_are
     put(ws, "project.yaml", "save margin", True)
     put(ws, "project.yaml", "method", "monte_carlo")
     assert (child / "project.yaml").read_bytes() == marked.replace(b"seed: 3", b"seed: 7") + (
-        b"save:\r\n  margin: true\r\nmethod: monte_carlo\r\n"
+        b"save:\r\n  reasons: all\r\n  margin: true\r\nmethod: monte_carlo\r\n"
     )
     put(ws, "scenarios/dearer.yaml", "constants fuel", "30")
     put(ws, "scenarios/dearer.yaml", "constants walk_limit", "2")
@@ -328,7 +333,7 @@ def test_every_file_goes_back_byte_for_byte_whether_one_change_a_page_or_all_are
     ws.undo({"items": [items(ws)["constants.fuel"]["id"]]})
     assert (child / "scenarios/dearer.yaml").read_text(encoding="utf-8") == DEARER + "  walk_limit: 2\n"
     ws.undo({"step": "page:run"})
-    assert (child / "project.yaml").read_bytes() == marked + b"save:\r\n  margin: true\r\n"
+    assert (child / "project.yaml").read_bytes() == marked + b"save:\r\n  reasons: all\r\n  margin: true\r\n"
     ws.undo({"all": True})
     assert files_in(child) == before and listed(ws) == {}
     ws.undo({"bring_back": True})
@@ -380,6 +385,131 @@ def test_a_change_made_by_hand_stays_when_the_apps_goes(child):
     ]  # fmt: skip
     ws.undo({"all": True, "made_here": True})
     assert path.read_text(encoding="utf-8") == "options: {fast: 1}\n" + DEARER + "  walk_limit: 2\n"
+
+
+# ---------------------------------------------------------------------- How it runs, What a run keeps, This machine
+def by_key(ws: Workspace, page: str) -> dict[str, dict]:
+    return {".".join(r["path"]): r for g in pages.page(ws, page)["groups"] for r in g["rows"]}
+
+
+def test_the_standard_values_are_those_of_a_project_and_a_machine_that_say_nothing(tmp_path):
+    copy_city(tmp_path / "city")
+    text = "extends: ../city\nsave: {}\n"
+    bare = tmp_path / "bare"
+    bare.mkdir()
+    (bare / "project.yaml").write_text(text, encoding="utf-8")
+    decl, said = ProjectDecl.load(bare), pages.STANDARD["project"]
+    assert (decl.method, decl.save) == (said["method"], parse_save(said["save"], ""))
+    assert decl.options.get("sample") is None is parse_sample(said["sample"], "")
+    assert decl.skip_failed_households == parse_skip_limit(said["skip_failed_households"], "")
+    root = copy_city(tmp_path / "root")
+    (root / "project.yaml").write_text(replaced((root / "project.yaml").read_text(encoding="utf-8"), "seed: 42\n", ""))
+    assert ProjectDecl.load(root).seed == said["seed"]
+    assert (Local().chunk_mb, HEARTBEAT) == (pages.STANDARD["local"]["chunk_mb"], pages.STANDARD["local"]["heartbeat"])
+
+
+def test_a_setting_says_its_value_and_whether_the_project_the_starter_or_nobody_gave_it(child):
+    (child / "project.yaml").write_text(PROJECT + "sample: 1000   # to try\n", encoding="utf-8")
+    (child / "local.yaml").write_text("sample: 50\noptions: {firms: 10}\n", encoding="utf-8")
+    ws = Workspace(child)
+    run, keep, machine = (by_key(ws, page) for page in ("run", "keep", "machine"))
+    got = {k: (r["value"], r["from"], r["written"]) for k, r in {**run, **keep}.items()}
+    assert got == {
+        "method": ("eet", "standard value", False), "seed": (42, "../city", False),
+        "sample": (1000, "this project", True), "skip_failed_households": ("none", "standard value", False),
+        "options.households": (3000, "../city", False), "options.firms": (2000, "../city", False),
+        "save.reasons": ("all", "../city", False), "save.state": (True, "standard value", False),
+        "save.margin": (False, "standard value", False), "save.checkpoints": ("none", "standard value", False),
+    }  # fmt: skip
+    assert run["sample"]["note"] == "to try" and run["sample"]["below"] == "all"
+    assert run["sample"]["warn"] == "This computer takes 50 instead, as This machine says."
+    assert run["options.firms"]["warn"] and not run["options.households"]["warn"]
+    assert run["options.households"]["about"].startswith("micro population size")
+    assert {k: (r["value"], r["from"]) for k, r in machine.items() if r["value"] is not None} == {
+        "chunk_mb": (256, "standard value"), "heartbeat": (120, "standard value"), "sample": (50, "this machine"),
+        "options.households": (3000, "as the project says"), "options.firms": (10, "this machine"),
+    }  # fmt: skip
+    assert machine["sample"]["below"] == 1000 and machine["sample"]["control"]["choices"][0][1].endswith("(1000)")
+
+
+@pytest.mark.parametrize(
+    ("page", "key", "written", "way", "text"),
+    [
+        ("run", "sample", "all", "all", ""), ("run", "sample", 500, "number", "500"),
+        ("run", "sample", "2.5%", "share", "2.5"), ("run", "sample", [3, 5], "ids", "3, 5"),
+        ("run", "sample", "mine.csv", "ids", "mine.csv"), ("run", "skip_failed_households", 10, "number", "10"),
+        ("run", "skip_failed_households", "0.01%", "share", "0.01"), ("keep", "save.reasons", "none", "none", ""),
+        ("keep", "save.reasons", "1%", "share", "1"), ("keep", "save.reasons", {"households": [1, 2]}, "ids", "1, 2"),
+        ("keep", "save.reasons", {"persons": [7]}, "ids", "{persons: [7]}"),
+        ("keep", "save.checkpoints", "all", "all", ""),
+        ("keep", "save.checkpoints", {"steps": "all", "keep": "latest"}, "latest", ""),
+        ("keep", "save.checkpoints", ["travel.tour_mode"], "steps", ["travel.tour_mode"]),
+        ("keep", "save.checkpoints", {"steps": ["tour_mode"], "keep": "latest"}, "", "{steps: [tour_mode], keep: latest}"),
+        ("machine", "chunk_mb", 64, "mb", "64"), ("machine", "sample", 20, "number", "20"),
+    ],
+)  # fmt: skip
+def test_a_setting_with_several_forms_shows_the_one_that_it_has(child, page, key, written, way, text):
+    ws = Workspace(child)
+    file = "local.yaml" if page == "machine" else "project.yaml"
+    out = put(ws, file, key.replace(".", " "), written, page=page)
+    assert out["value"] == written
+    control = by_key(ws, page)[key]["control"]
+    assert (control["way"], control["text"]) == (way, text)
+    box, first = control["box"], {c[0]: c[2] for c in control["choices"]}
+    if isinstance(text, str) and text and box["kind"] != "yaml":  # what the box says is typed, and it is the same again
+        typed = "".join([box["wrap"][0], text, box["wrap"][1]]) if "wrap" in box and "csv" not in text else text
+        assert put(ws, file, key.replace(".", " "), typed, page=page)["value"] == written
+    for value in first.values():  # each form can be picked, as the page does it
+        if value is not None:
+            put(ws, file, key.replace(".", " "), value, page=page)
+
+
+def test_save_over_a_parents_holds_all_of_it_and_goes_once_it_says_the_same(child):
+    ws, before = Workspace(child), files_in(child)
+    put(ws, "project.yaml", "save margin", True, page="keep")
+    assert (child / "project.yaml").read_text(encoding="utf-8") == PROJECT + "save:\n  reasons: all\n  margin: true\n"
+    assert by_key(ws, "keep")["save.reasons"]["from"] == "this project"
+    assert listed(ws) == {"What a run keeps": [("save.margin", "the standard value", "true")]}
+    put(ws, "project.yaml", "save margin", None)
+    assert files_in(child) == before
+    put(ws, "project.yaml", "save reasons", "1%")
+    assert listed(ws) == {"What a run keeps": [("save.reasons", "all", "1%")]}
+    put(ws, "project.yaml", "save reasons", None)  # nobody's, as any project that says nothing
+    assert ProjectDecl.load(child).save.reasons.mode == "none"
+    ws.undo({"all": True})
+    assert files_in(child) == before
+    put(ws, "project.yaml", "save reasons", "1%")
+    put(ws, "project.yaml", "save margin", True)
+    ws.undo({"items": [items(ws)["save.reasons"]["id"]]})
+    assert ProjectDecl.load(child).save.reasons.mode == "all" and ProjectDecl.load(child).save.margin
+    ws.undo({"items": [items(ws)["save.margin"]["id"]]})
+    assert files_in(child) == before
+
+
+def test_an_option_keeps_the_kind_of_its_value_and_one_of_the_projects_own_can_go(child):
+    text = PROJECT + "options:\n  code: '05'   # of the survey\n  fast: true\n"
+    (child / "project.yaml").write_text(text, encoding="utf-8")
+    ws = Workspace(child)
+    code, fast, firms = (by_key(ws, "run")[f"options.{k}"] for k in ("code", "fast", "firms"))
+    assert [r["control"]["kind"] for r in (code, fast, firms)] == ["text", "switch", "number"]
+    assert (code["own"], firms["own"], code["note"]) == (True, False, "of the survey")
+    put(ws, "project.yaml", "options code", "06")
+    put(ws, "project.yaml", "options firms", "50")
+    put(ws, "project.yaml", "options fast", None)
+    assert ProjectDecl.load(child).options == {"households": 3000, "firms": 50, "code": "06"}
+    assert ("options.fast", "true", "not there") in listed(ws)["How it runs"]
+    put(ws, "local.yaml", "options code", "07")
+    assert ProjectDecl.load(child).options["code"] == "07"
+    with pytest.raises(EditError, match="'fats' is not one of project.yaml's options"):
+        put(ws, "local.yaml", "options fats", "1")
+
+
+def test_a_folder_that_is_not_there_is_said_beside_it(child):
+    ws = Workspace(child)
+    put(ws, "local.yaml", "inputs_dir", "elsewhere")
+    assert by_key(ws, "machine")["inputs_dir"]["warn"] == "There is no such folder on this computer."
+    (child / "elsewhere").mkdir()
+    assert not by_key(ws, "machine")["inputs_dir"]["warn"]
 
 
 def test_the_page_asks_for_its_settings_and_writes_them_over_the_server(child):

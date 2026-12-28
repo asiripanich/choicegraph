@@ -1,7 +1,7 @@
 // One setting of the project as a row: its name, its control, what it does, where its value comes from, and Undo. The server
 // says which control, by what the key takes (ui/settings.py), and which rows a page has (ui/pages.py). What holds without the
 // key shows in grey: typing writes the key, and emptying the box takes it out again.
-import { html, useContext, useRef, useState } from "./vendor/preact-htm.js";
+import { html, useContext, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { Box, Stopped, useDraft } from "./common.js";
 import { Steps } from "./shares.js";
 
@@ -37,9 +37,9 @@ export function Setting({ row, changes, set, undo, open }) {
   const [c] = mine;
   const made = mine.some((x) => x.here), noted = mine.every((x) => x.kind === "note");
   // what is picked again as it is without the key: the key goes, unless the file had it before the app
-  const put = (v) => set(row, typeof v !== "string" && c && c.was === null && JSON.stringify(v) === JSON.stringify(row.below) ? null : v);
+  const put = (v, picked) => set(row, picked && c && c.added && JSON.stringify(v) === JSON.stringify(row.below) ? null : v);
   const note = (at) => html`<label class="snote"># <${Box} aria-label=${`The note beside ${row.name}`} placeholder=${at} value=${row.note} save=${(text) => set(row, undefined, { note: text })} /></label>`;
-  const drop = row.own && row.written && !(c && c.was === null);
+  const drop = row.own && row.written && !(c && c.added);  // Undo takes a new one away
   const steps = (row.used || []).filter((id) => id.includes(".")), others = (row.used || []).filter((id) => !id.includes("."));
   return html`<div class=${`srow${mine.length ? " ch" : ""}${row.first === false ? " under" : ""}`}>
     <div class="sname"><span class=${row.mono ? "mono" : ""}>${row.name}</span>
@@ -50,7 +50,7 @@ export function Setting({ row, changes, set, undo, open }) {
       ${row.warn ? html`<p class="warn">${row.warn}</p>` : null}</div>
     <div class="sfrom">${mine.length ? html`<span class="was">${noted ? "note changed" : wasOf(mine, made)}</span>
         <button class="link" aria-label=${`Undo ${row.name}`} onClick=${() => undo({ items: mine.map((x) => x.id), made_here: made })}>Undo</button>` : html`<span class=${row.written ? "own" : ""}>${row.from}</span>`}
-      ${drop ? html`<button class="link" aria-label=${`Delete ${row.name}`} disabled=${row.used.length > 0} title=${row.used.length ? "A model reads it" : ""} onClick=${() => set(row, null)}>Delete</button>` : null}</div></div>`;
+      ${drop ? html`<button class="link" aria-label=${`Delete ${row.name}`} disabled=${(row.used || []).length > 0} title=${(row.used || []).length ? "It is in use" : ""} onClick=${() => set(row, null)}>Delete</button>` : null}</div></div>`;
 }
 
 // what Undo gives back: the value of before the app, or of when it started for one that had been changed before that too
@@ -65,38 +65,67 @@ function wasOf(mine, made) {
 const textOf = (v) => v === null || v === undefined ? "" : typeof v === "string" ? v : JSON.stringify(v);
 
 // The control of a value alone. text: how a box says the value; written: whether it is there, or holds without being
-// written, in grey; save(value): text for what was typed, which the server reads as the key takes it
+// written, in grey; save(value, picked): picked is false for what was typed, a text that the server reads as the key takes it
 export function Control({ control: c, value, text = textOf(value), written = true, edited = false, label, save }) {
   const locked = useContext(Stopped);
-  const box = (kind, more = {}) => html`<${Box} class=${`sbox${kind}${edited ? " edited" : ""}`} aria-label=${label} value=${written ? text : ""} placeholder=${written ? c.empty || "" : text} save=${save} ...${more} />
+  const [picked, setPicked] = useState(null), last = useRef(0);  // {on}: what was just picked shows at once
+  const pick = async (v, on = v) => {
+    const mine = ++last.current;
+    setPicked({ on });
+    await save(v, true);
+    if (last.current === mine) setPicked(null);
+  };
+  const now = picked ? picked.on : c.kind === "ways" ? c.way : value;
+  const box = (kind, more = {}) => html`<${Box} class=${`sbox${kind}${edited ? " edited" : ""}`} aria-label=${label} value=${written ? text : ""} placeholder=${(!written && text) || c.empty || ""} save=${save} ...${more} />
     ${c.unit ? html`<span class="mut sm">${c.unit}</span>` : null}`;
-  const group = (choices, on, pick) => html`<div class="segs framed" role="group" aria-label=${label}>${choices.map(([v, word]) => html`<button class=${`seg${v === on ? " on" : ""}`}
-    aria-pressed=${v === on ? "true" : "false"} disabled=${locked} onClick=${() => { if (v !== on) pick(v); }}>${word}</button>`)}</div>`;
-  if (c.kind === "switch") return html`<button class="switch" role="switch" aria-checked=${value ? "true" : "false"} aria-label=${label} disabled=${locked} onClick=${() => save(!value)}><i></i></button><span class="sm">${value ? c.on : c.off}</span>`;
-  if (c.kind === "buttons") return group(c.choices, value, save);
-  if (c.kind === "ways") return html`${group(c.choices, c.way, (way) => save(c.choices.find((x) => x[0] === way)[2]))}
-    ${c.box ? html`<${Control} control=${c.box} value=${c.text} text=${c.text} written=${written} edited=${edited} label=${label} save=${(t) => save(t && c.box.wrap ? c.box.wrap.join(t) : t)} />` : null}`;
+  const group = (choices, on, take) => html`<div class="segs framed" role="group" aria-label=${label}>${choices.map(([v, word]) => html`<button class=${`seg${v === on ? " on" : ""}`}
+    aria-pressed=${v === on ? "true" : "false"} disabled=${locked} onClick=${() => { if (v !== on) take(v); }}>${word}</button>`)}</div>`;
+  if (c.kind === "switch") return html`<button class="switch" role="switch" aria-checked=${now ? "true" : "false"} aria-label=${label} disabled=${locked} onClick=${() => pick(!now)}><i></i></button><span class="sm">${now ? c.on : c.off}</span>`;
+  if (c.kind === "buttons") return group(c.choices, now, pick);
+  if (c.kind === "ways") return html`<${Ways} control=${c} way=${now} ...${{ group, pick, written, edited, label, save, locked }} />`;
   if (c.kind === "names") return html`<${Names} control=${c} names=${value || []} label=${label} save=${save} locked=${locked} />`;
-  if (c.kind === "list" && !c.free) return html`<select aria-label=${label} class=${edited ? "edited" : ""} disabled=${locked} value=${textOf(value)} onChange=${(e) => save(c.choices[e.target.selectedIndex][0])}>${c.choices.map(([v, word]) => html`<option value=${textOf(v)}>${word}</option>`)}</select>`;
+  if (c.kind === "list" && !c.free) return html`<select aria-label=${label} class=${edited ? "edited" : ""} disabled=${locked} value=${textOf(now)} onChange=${(e) => pick(c.choices[e.target.selectedIndex][0])}>${c.choices.map(([v, word]) => html`<option value=${textOf(v)}>${word}</option>`)}</select>`;
   if (c.kind === "list" || c.kind === "file") {
     const id = `of ${label}`;
     return html`${box(" left wide mono", { list: id })}<datalist id=${id}>${(c.choices || []).map((v) => Array.isArray(v) ? html`<option value=${v[0]}>${v[1]}</option>` : html`<option value=${v}></option>`)}</datalist>`;
   }
   if (c.kind === "number") return box("", { inputmode: "decimal" });
-  return box(` left${c.kind === "yaml" ? " mono" : ""}${c.wide || c.kind === "yaml" ? " wide" : ""}`);
+  return box(` left${c.kind === "yaml" ? " mono" : ""}${c.wide || c.kind === "yaml" || c.kind === "ids" ? " wide" : ""}`);
+}
+
+// One key with several forms, such as all, 1000, 10% or a list of ids: a button for each (a list for more than four), and
+// the box of the one it has. A form with no first value has a box that asks for one, and is written once that is typed
+function Ways({ control: c, way, group, pick, written, edited, label, save, locked }) {
+  const [asked, setAsked] = useState(null);
+  const at = useRef(null);
+  useEffect(() => setAsked(null), [c.way, JSON.stringify(c.text)]);
+  useLayoutEffect(() => { const box = asked && at.current && at.current.querySelector("input, select"); if (box) box.focus(); }, [asked]);
+  const [, , , box] = c.choices.find(([id]) => id === asked) || [null, null, null, way === c.way ? c.box : null];
+  const take = (id) => {
+    const [, , first, asks] = c.choices.find((x) => x[0] === id);
+    setAsked(asks && id !== c.way ? id : null);
+    if (!asks && id !== c.way) pick(first, id);
+  };
+  // ids get the brackets that the file has around them, a share its %; a list with nothing left in it goes
+  const put = (v, picked) => save(Array.isArray(v) ? v.length ? v : null : !v || !box.wrap ? v :
+    box.kind !== "ids" ? box.wrap.join(v) : /^[\d\s,;]+$/.test(v) ? box.wrap.join(v.split(/[\s,;]+/).filter(Boolean).join(", ")) : v, picked);
+  const on = asked || way;
+  return html`${c.choices.length > 4 ? html`<select aria-label=${label} disabled=${locked} value=${on} onChange=${(e) => take(e.target.value)}>${c.choices.map(([id, word]) => html`<option value=${id}>${word}</option>`)}</select>` : group(c.choices, on, take)}
+    ${box ? html`<span class="sway" ref=${at} key=${on}><${Control} control=${box} value=${asked ? null : c.text} text=${asked ? "" : c.text} written=${written || Boolean(asked)} edited=${edited && !asked} label=${label} save=${put} /></span>` : null}`;
 }
 
 function Names({ control: c, names, label, save, locked }) {
   const left = (c.choices || []).filter((n) => !names.includes(n));
-  return html`${names.map((n) => html`<span class="sone mono">${n}<button aria-label=${`Take out ${n}`} disabled=${locked} onClick=${() => save(names.filter((x) => x !== n))}>×</button></span>`)}
+  return html`${names.map((n) => html`<span class="sone mono">${n}<button aria-label=${`Take out ${n}`} disabled=${locked} onClick=${() => save(names.filter((x) => x !== n), true)}>×</button></span>`)}
     ${!c.choices ? html`<${Box} class="sbox left" aria-label=${`Add to ${label}`} placeholder="add a name" value="" save=${(t) => save([...names, t])} />` :
-      left.length ? html`<select aria-label=${`Add to ${label}`} disabled=${locked} value="" onChange=${(e) => { if (e.target.value) save([...names, e.target.value]); }}><option value="">Add…</option>${left.map((n) => html`<option value=${n}>${n}</option>`)}</select>` : null}`;
+      left.length ? html`<select aria-label=${`Add to ${label}`} disabled=${locked} value="" onChange=${(e) => { if (e.target.value) save([...names, e.target.value], true); }}><option value="">Add…</option>${left.map((n) => html`<option value=${n}>${n}</option>`)}</select>` : null}`;
 }
 
 // A row to write for something new: add is what its group can get more of (ui/pages.py). names: those that are taken
 export function AddRow({ add, names, page, post, shown }) {
   const [form, setForm] = useState(null);  // {name, value, note}, or null while it is closed
-  const box = useRef(null);
+  const box = useRef(null), open = form !== null;
+  useLayoutEffect(() => { if (open) { box.current.scrollIntoView({ block: "nearest" }); box.current.querySelector("input").focus(); } }, [open]);
   useDraft(form && (form.name || form.value).trim() ? form.name + form.value : null, add.what);
   const name = form ? form.name.trim() : "";
   const bad = !name ? "" : !/^[A-Za-z_]\w*$/.test(name) ? "A name has letters, digits and _ only." : names.includes(name) ? `There is a ${add.what} ${name} already.` : "";
@@ -106,7 +135,7 @@ export function AddRow({ add, names, page, post, shown }) {
     const out = await post({ op: "set_key", file: add.file, path: [...add.path, name], value: form.value, was: null, page, ...(form.note.trim() ? { note: form.note } : {}) });
     if (out) { setForm(null); shown(out.page); }
   };
-  if (!form) return html`<div class="sadd"><button class="btn" onClick=${() => { setForm({ name: "", value: "", note: "" }); requestAnimationFrame(() => { if (box.current) { box.current.scrollIntoView({ block: "nearest" }); box.current.querySelector("input").focus(); } }); }}>Add ${add.what === "option" ? "an" : "a"} ${add.what}</button></div>`;
+  if (!form) return html`<div class="sadd"><button class="btn" onClick=${() => setForm({ name: "", value: "", note: "" })}>Add ${add.what === "option" ? "an" : "a"} ${add.what}</button></div>`;
   const field = (k, says, cls) => html`<input class=${`sbox ${cls}`} aria-label=${says} placeholder=${says} spellcheck="false" value=${form[k]} onInput=${(e) => setForm({ ...form, [k]: e.target.value })} />`;
   return html`<div class="srow adding" ref=${box} onKeyDown=${(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") save(); if (e.key === "Escape") setForm(null); }}>
     <div class="sname">${field("name", add.name, "left wide mono")}</div><div class="sctl">${field("value", add.value, "")}</div>

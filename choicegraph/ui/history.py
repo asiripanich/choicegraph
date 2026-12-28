@@ -95,6 +95,7 @@ class Item:
     key: list | None = None  # the path in its settings file, of a key
     group: str = ""  # the page of the app that it is listed under
     nothing: str = ""  # what is said where was, now or held is None
+    added: bool = False  # it is a key that its settings file did not have before the app
     path: Path = field(repr=False, default=Path())
     of: str = field(repr=False, default="")  # its id among the changes of its file
     since: list[str] = field(repr=False, default_factory=list)  # the ids among those the app made since it started
@@ -297,7 +298,8 @@ def _setting_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
                 ", ".join(filter(None, [key if title else "", "the note beside it" if c.note else ""])),
                 was, now, rel, c.here, c.older,
                 held if c.here and c.older else None, key=list(c.at) or None, group=group,
-                nothing=settings_changed.said_of_none(kind, c.at), path=c.path, of=of,
+                nothing=settings_changed.said_of_none(kind, c.at), added=c.was is settings_changed.GONE,
+                path=c.path, of=of,
             )
         )  # fmt: skip
     return out

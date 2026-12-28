@@ -24,7 +24,7 @@ from ..core.tables import constants
 from .changes import _entries, _entry_without, _Unlike
 from .edits import EditError
 from .files import as_was, plain, read
-from .settings import GONE, changed, held, kind_of, value_at, with_key, without_key
+from .settings import GONE, REPLACED, changed, held, is_whole, kind_of, value_at, with_key, without_key
 from .step_edits import _comments, flow
 
 if TYPE_CHECKING:
@@ -105,6 +105,7 @@ def _of_file(ws: "Workspace", loaded: "_Loaded", path: Path) -> Iterator[Changed
         return
     notes = [_notes(t) for t in texts]
     if kind == "project":
+        now, then, apps_ = (_with_whole(loaded, x) for x in (now, then, apps_))
         now, then, apps_ = ({k: v for k, v in x.items() if k not in ELSEWHERE} for x in (now, then, apps_))
     base = then
     if kind == "constants":
@@ -125,6 +126,13 @@ def _of_file(ws: "Workspace", loaded: "_Loaded", path: Path) -> Iterator[Changed
         if not any(at == other[: len(at)] for other in others):
             here = apps_said.get(at) == note
             yield Changed(path, at, was_said[at], note, was_said[at], here, not here, note=True)
+
+
+def _with_whole(loaded: "_Loaded", own: dict) -> dict:
+    """What project.yaml says, with the parent's mapping where it has none of its own: one that it writes holds all of
+    the parent's keys too (settings.set_key), and they are no changes."""
+    theirs = loaded.below()
+    return {**own, **{k: theirs[k] for k in REPLACED if k not in own and isinstance(theirs.get(k), dict)}}
 
 
 def _notes(text: str) -> dict[tuple, str]:
@@ -172,7 +180,7 @@ def _alike(a: Any, b: Any) -> bool:
 def said(loaded: "_Loaded", kind: str, at: tuple, value: object) -> str | None:
     """A value as the list of changes says it: what holds for a key of project.yaml that the file does not have, from the
     projects that this one extends, and None where nothing does."""
-    if value is GONE and kind == "project":
+    if value is GONE and kind == "project" and not is_whole(loaded.below(), at):
         value = value_at(loaded.below(), at)
     if value is GONE:
         return None
@@ -183,6 +191,8 @@ def said_of_none(kind: str, at: tuple) -> str:
     """What the list of changes says of a key that is not there."""
     if kind == "scenario" and at:
         return "as the project has it"
+    if kind == "local" and at[:1] and at[0] in ("sample", "options"):
+        return "as the project says"
     named = kind == "constants" or kind == "project" and at[:1] and PAGES.get(str(at[0])) == "data"
     return "not there" if not at or named or str(at[0]) == "options" else "the standard value"
 
@@ -194,9 +204,13 @@ def take_back(ws: "Workspace", loaded: "_Loaded", path: Path, text: str, keys: I
     then = plain(text if original is None else original)
     below = parents(loaded) if kind == "constants" and not made_here else {}
     now, was = plain(text), held(then)
+    whole = _with_whole(loaded, was) if kind == "project" else was
     for at in keys:
-        to = GONE if value_at(below, at) is not GONE else value_at(was, at)
+        to = GONE if value_at(below, at) is not GONE else value_at(whole, at)
         now = _with_as_then(then, now, at, to)
+    for key in whole.keys() - was.keys():  # it says no more than the parent's
+        if held(now).get(key) == whole[key]:
+            now = without_key(now, (key,))
     return as_was(text, now)
 
 
