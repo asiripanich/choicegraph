@@ -139,52 +139,48 @@ $ choicegraph run . --scenario studies/made/high_fuel_007.yaml --out studies/run
 $ choicegraph compare dearer_driving
 dearer_driving beside base
 
-                               base  dearer_driving            change
-seconds                        74.2            96.1    +21.9 (+29.5%)
-peak memory (GB)              0.942           0.971    +0.029 (+3.1%)
-loop passes: demand_supply        3               4       +1 (+33.3%)
-vehicle distance            497,041         472,057   -24,984 (-5.0%)
-vehicle hours                26,416          24,934    -1,483 (-5.6%)
-transit boardings            72,719          72,715    -3.97 (-0.01%)
-trips in the matrices        23,926          23,928     +2.5 (+0.01%)
-person_trips                 24,514          24,511       -3 (-0.01%)
-total_vmt                     963.9           935.0     -28.9 (-3.0%)
-...
+                              base  dearer_driving           change               range
+seconds                       20.4            22.9    +2.5 (+12.3%)                   -  
+peak memory (GB)             0.485           0.479   -0.006 (-1.2%)                   -  
+trips in the matrices       35,716          35,754    +37.8 (+0.1%)                   - *
+tours                       18,868          18,855      -13 (-0.1%)      -0.2% to +0.1% ?
+trips                       47,279          47,192      -87 (-0.2%)     -0.3% to -0.04%  
+person_tours                19,362          19,352      -10 (-0.1%)      -0.2% to +0.1% ?
+person_trips                48,551          48,467      -84 (-0.2%)     -0.3% to -0.03%  
+total_vmt                  244,186         225,189  -18,997 (-7.8%)      -8.7% to -6.9%  
+vmt_per_capita                18.7            17.2    -1.45 (-7.8%)      -8.7% to -6.9%  
+tours_per_household_count     3.87            3.87   -0.002 (-0.1%)      -0.2% to +0.1% ?
+trips_per_household_count     9.71            9.69  -0.0168 (-0.2%)     -0.3% to -0.03%  
 
 trips_by_mode_count (sum)
-  DRIVEALONEFREE                242             231       -11 (-4.5%)
-  SHARED2FREE                   152             150        -2 (-1.3%)
-  SHARED3FREE                   109             104        -5 (-4.6%)
-  WALK                       16,273          16,281       +8 (+0.05%)
-  WALK_HVY                       90              94        +4 (+4.4%)
-  ...
-  and 4 rows that changed less
-
-non_motorized_trip_distance_bins (share)
-  0 to 0.25                   14.8%           14.8%         +0.01 pts
-  1 to 1.25                   14.9%           14.9%         -0.02 pts
-  ...
-
-changes are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts
-one seed each, so a small change may be chance: run them with --seeds 4 to see which are
-9 more tables changed, and 4 did not
-every table is in runs/dearer_driving/compare
+  BIKE                         639             698      +59 (+9.2%)     -1.2% to +19.7% ?
+  DRIVEALONEFREE            18,852          18,433     -419 (-2.2%)      -2.7% to -1.7%  
+  SHARED2FREE                8,881           8,595     -286 (-3.2%)      -4.3% to -2.2%  
+  SHARED3FREE                7,803           7,591     -212 (-2.7%)      -4.2% to -1.2%  
+  TNC_SHARED                   801             874      +73 (+9.1%)     +5.1% to +13.1%  
+  TNC_SINGLE                 1,850           1,933      +83 (+4.5%)      +1.2% to +7.8%  
+  WALK                       5,321           5,593     +272 (+5.1%)      +3.5% to +6.7%  
+  WALK_LOC                   1,914           2,050     +136 (+7.1%)     +3.9% to +10.3%  
+  and 12 rows that changed less
 ```
+
+**Every change has [the range that chance leaves it](#is-the-change-real-or-chance).** A `?` marks a change that may be chance.
 
 The base is the run of the same flow without a scenario (`runs/base`); `--base RUN` names another. `compare` loads no model. It
 writes `runs/<scenario>/compare/`:
 
 | file | what it holds |
 | --- | --- |
-| `summaries/<name>.csv` | every [summary](https://cg.amarin.dev/stable/models/summaries.html) both runs wrote: its group columns, then each value as `<value>_base`, `<value>_scenario` and `<value>_change` |
+| `summaries/<name>.csv` | every [summary](https://cg.amarin.dev/stable/models/summaries.html) both runs wrote: its group columns, then each value as `<value>_base`, `<value>_scenario` and `<value>_change`, and its range as `<value>_low` and `<value>_high` |
 | `trips.csv` | the total of each trip matrix the runs wrote (`.omx`): `file`, `matrix`, `base`, `scenario`, `change` |
 | `roads.csv` | vehicle distance (VMT) and vehicle hours (VHT) by period and over all of them, from the road assignment's `links.parquet` |
 | `transit.csv` | transit boardings, passenger hours and passenger distance by period and line type and over all of them, from the [transit assignment's](https://cg.amarin.dev/stable/extensions/aequilibrae.html#transit-assignment) `transit.parquet` |
 | `runs.csv` | each run's time, peak memory, households skipped and loop passes |
-| `seeds.csv` | with [several seeds](#is-the-change-real-or-chance): each seed's totals |
+| `seeds.csv` | with [several seeds](how-sure.md#when-to-run-several-seeds): each seed's totals |
+| `compare.json` | the runs, and `ranges`: what the ranges are worked out from, what they hold, and which numbers have none, with the command that gives them one |
 
 The printed table starts with the totals. Then come the summaries that changed most, each with the rows that changed most.
-[`--models`](https://cg.amarin.dev/stable/cli.html#compare) adds what every model chose.
+[`--models`](https://cg.amarin.dev/stable/cli.html#compare) adds what every model chose. A loop's run also has its vehicle distance and hours, its transit riders and its passes.
 
 - **A table by zone** is counted, not printed, because one zone holds few trips and moves the most by chance.
 - **Rows are matched** on the summary's group columns (`by:`, `within:`, `share_of:`, or a histogram's `lo` and `hi`). A group that only
@@ -208,26 +204,26 @@ Give the runs with commas between them, and each has a column for its change:
 $ choicegraph compare dearer_driving,fast_transit,free_transit
 dearer_driving, fast_transit and free_transit beside base
 
-                              base  dearer_driving  fast_transit  free_transit
-trips in the matrices       35,716           +0.1%        -0.02%         +0.3%
-tours                       18,868           -0.1%        +0.01%         -0.2%
-trips                       47,279           -0.2%         -0.1%         -0.7%
-person_tours                19,362           -0.1%        +0.01%         -0.2%
-person_trips                48,551           -0.2%         -0.1%         -0.8%
-total_vmt                  244,186           -7.8%         -0.9%         -5.6%
-vmt_per_capita                18.7           -7.8%         -0.9%         -5.6%
-tours_per_household_count     3.87           -0.1%        +0.01%         -0.2%
-trips_per_household_count     9.71           -0.2%         -0.1%         -0.8%
+                              base  dearer_driving      fast_transit      free_transit
+trips in the matrices       35,716           +0.1% *          -0.02% *           +0.3% *
+tours                       18,868      -0.1% ±0.1 ?     +0.01% ±0.1 ?      -0.2% ±0.2 ?
+trips                       47,279      -0.2% ±0.1        -0.1% ±0.1        -0.7% ±0.2  
+person_tours                19,362      -0.1% ±0.1 ?     +0.01% ±0.1 ?      -0.2% ±0.2  
+person_trips                48,551      -0.2% ±0.1        -0.1% ±0.1        -0.8% ±0.2  
+total_vmt                  244,186      -7.8% ±0.9        -0.9% ±0.4        -5.6% ±0.9  
+vmt_per_capita                18.7      -7.8% ±0.9        -0.9% ±0.4        -5.6% ±0.9  
+tours_per_household_count     3.87      -0.1% ±0.1 ?     +0.01% ±0.1 ?      -0.2% ±0.2  
+trips_per_household_count     9.71      -0.2% ±0.1        -0.1% ±0.1        -0.8% ±0.2  
 
 trip_mode_choice (share): 47,279 trips by trip_mode
-  AUTO                       73.4%        -1.8 pts      -0.4 pts      -3.2 pts
-    DRIVEALONEFREE           39.9%        -0.8 pts      -0.3 pts      -2.2 pts
-  NONMOTORIZED               12.4%        +0.7 pts     -0.03 pts      -1.0 pts
-    WALK                     11.1%        +0.6 pts     -0.03 pts      -0.7 pts
-  TRANSIT                     8.6%        +0.7 pts      +0.4 pts      +4.4 pts
-    WALK_HVY                  0.9%        +0.1 pts     +0.04 pts      +0.9 pts
-    WALK_LOC                  4.0%        +0.3 pts      +0.1 pts      +1.9 pts
-  RIDEHAIL                    5.6%        +0.4 pts     -0.05 pts      -0.2 pts
+  AUTO                       73.4%   -1.8 ±0.3 pts     -0.4 ±0.2 pts     -3.2 ±0.4 pts  
+    DRIVEALONEFREE           39.9%   -0.8 ±0.2 pts     -0.3 ±0.1 pts     -2.2 ±0.3 pts  
+  NONMOTORIZED               12.4%   +0.7 ±0.2 pts    -0.03 ±0.1 pts ?   -1.0 ±0.3 pts  
+    WALK                     11.1%   +0.6 ±0.2 pts    -0.03 ±0.1 pts ?   -0.7 ±0.2 pts  
+  TRANSIT                     8.6%   +0.7 ±0.2 pts     +0.4 ±0.1 pts     +4.4 ±0.4 pts  
+    WALK_HVY                  0.9%   +0.1 ±0.1 pts    +0.04 ±0.1 pts ?   +0.9 ±0.2 pts  
+    WALK_LOC                  4.0%   +0.3 ±0.1 pts     +0.1 ±0.1 pts     +1.9 ±0.3 pts  
+  RIDEHAIL                    5.6%   +0.4 ±0.1 pts    -0.05 ±0.1 pts ?   -0.2 ±0.1 pts  
   and 16 alternatives that changed less
 ```
 
@@ -240,58 +236,16 @@ command then ends with 1.
 
 ## Is the change real, or chance?
 
-One run is one set of random draws, and a small change, such as walking up 0.1%, may be only those draws. Run the base
-and the scenario with several seeds, and `compare` gives the range each change lies in:
+One run is one set of random draws, and a small change, such as tours down 0.1%, may be only those draws. So `compare` gives each change a range: other random
+numbers, and other households like these, would leave the change in it 95 times in 100. A change with 0 in its range is marked `?`.
 
-```console
-$ choicegraph run . --seeds 5
-$ choicegraph run . --scenario dearer_driving --seeds 5
-$ choicegraph compare dearer_driving
-```
+**One run of each side is enough.** `compare` sees how differently the households changed, and works the range out from that:
 
-The runs are saved to `runs/base/seed_0` to `seed_4`, and the same under `runs/dearer_driving/`.
 
-Here are 200 households (`--sample 200`) over 4 seeds, in runs named `base_200` and `dearer_200`:
-
-```console
-$ choicegraph compare dearer_200 --base base_200
-dearer_200 beside base_200
-
-                           base_200  dearer_200           change               range
-tours_count                   770.5       768.8    -1.75 (-0.2%)      -0.7% to +0.3% ?
-trips_count                   1,900       1,892     -7.5 (-0.4%)     -0.8% to -0.02%  
-person_tours                  792.5         791     -1.5 (-0.2%)      -0.8% to +0.4% ?
-person_trips                  1,954       1,946     -7.5 (-0.4%)     -0.8% to -0.02%  
-total_vmt                     9,683       9,027   -656.3 (-6.8%)     -10.9% to -2.7%  
-vmt_per_capita                 18.1        16.8    -1.23 (-6.8%)     -11.0% to -2.6%  
-tours_per_household_count      3.96        3.96  -0.0075 (-0.2%)      -0.8% to +0.4% ?
-trips_per_household_count      9.77        9.73  -0.0375 (-0.4%)     -0.8% to -0.02%  
-
-trips_by_mode_count (sum)
-  BIKE                         21.5          26    +4.5 (+20.9%)     +6.8% to +35.1%  
-  DRIVEALONEFREE              736.8         714    -22.8 (-3.1%)      -4.1% to -2.0%  
-  DRIVE_LRF                       8           8                0    -36.3% to +36.3% ?
-  SHARED2FREE                 342.5       348.8    +6.25 (+1.8%)      +1.0% to +2.6%  
-  SHARED3FREE                 291.8       279.2    -12.5 (-4.3%)     -10.4% to +1.8% ?
-  TNC_SHARED                     35        37.2    +2.25 (+6.4%)     -9.9% to +22.8% ?
-  WALK                        242.5       246.5       +4 (+1.6%)      -1.0% to +4.3% ?
-  WALK_LOC                     78.5        85.5       +7 (+8.9%)     +5.2% to +12.6%  
-  and 12 rows that changed less
-
-means over 4 seeds; ? marks a change that may be chance: the range that holds it 95 times in 100 has
-  0 in it
-```
-
-That is enough to say that dearer driving cuts driving: the range of `total_vmt` stays below zero. It says nothing sure of
-the lines with a `?`. More households, or more seeds, narrow the range.
-
-Seed 3 of the scenario is paired with seed 3 of the base. The change is the mean over the pairs, and the range is that mean plus or
-minus Student's t times the standard error of the pairs' changes. It needs 3 seeds or more. In the CSVs each `<value>_change` then
-has `<value>_low` and `<value>_high` beside it.
-
-`--seeds N` runs the project's `seed:` and the ones after it; `--seed K` sets the first, or the seed of one run. A
-sampled run draws its households again with each seed, so the range covers the sample too. `Project.load("runs/base/seed_3")` opens
-the run of one seed, and `compare dearer_driving/seed_3` compares one pair.
+- **Few households give wide ranges.** For a narrower one, run more of them.
+- **A number marked `*` has no range**, such as traffic on the roads. The households alone can't tell it: run both sides
+  [with several seeds](how-sure.md#when-to-run-several-seeds).
+- **It is the range of chance alone.** How sure the coefficients and the inputs are is [another question](how-sure.md), and `choicegraph study` answers it.
 
 ## Why a change is the scenario's
 

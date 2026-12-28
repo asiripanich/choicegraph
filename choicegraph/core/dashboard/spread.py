@@ -11,7 +11,7 @@ seed is from the base's run of that seed; of a draw of the project, from the bas
 project's run with the same draw, as the ranges of the screen are. An effect is what the value (of a scenario, its
 change) goes by when the input goes from near its lowest to near its highest value and the others stay, and `said`
 whether that is more than chance would give (core.saved.study_ranges); `among`: of a choice among names, it is from the
-lowest to the highest, and has no sign. A scenario has the same three of its value as `of_value`.
+lowest to the highest, and has no sign, as that of the estimated coefficients has none. A scenario has the same three of its value as `of_value`.
 
 `inputs` is what a study takes as uncertain, for the card that puts several studies beside each other.
 """
@@ -27,7 +27,7 @@ import polars as pl
 
 from ..saved import study_runs
 from ..saved.study_ranges import NAMED, TOTAL, Grid, changes, is_choice, ranges
-from ..settings.studies import BASE
+from ..settings.studies import BASE, ESTIMATED
 from . import studies
 from .rows import Number, Pair, Shown, plain
 
@@ -63,7 +63,7 @@ def of_study(
         grids[scenario] = Grid(one, [found.runs[i][1] for i in at], line[at][None, :])
     names = {(s, k): f"{folder.name}/{name}" for s, k, name in found.runs}
     drawn = studies.inputs_of(folder)
-    among = {c for c in drawn.columns if is_choice(np.asarray(drawn[c].to_list()))} if drawn is not None else set()
+    among = {c for c in drawn.columns if _no_sign(c, np.asarray(drawn[c].to_list()))} if drawn is not None else set()
     out: dict[str | None, dict] = {}
     for scenario, grid in grids.items():
         its = grid if scenario == BASE else changes(grid, grids[BASE])
@@ -83,9 +83,14 @@ def of_study(
     return out
 
 
+def _no_sign(name: str, x: np.ndarray) -> bool:
+    """Whether the effect of an input has no direction: a choice among names, or many numbers at once."""
+    return name == ESTIMATED or is_choice(x)
+
+
 def _moved_by(grid: Grid, drawn: pl.DataFrame | None, among: Collection[str]) -> dict:
     """What moves the one number of the grid, the largest share first, how much of it they explain, and the draws that
-    takes. among: the inputs that are a choice among names."""
+    takes. among: the inputs whose effect has no sign."""
     said = ranges(grid, studies.given(drawn, [k for k in grid.runs if k]))
     each = said.effects.sort("share", descending=True).select("input", "effect", "share", "chance")
     return {

@@ -168,7 +168,8 @@ def test_a_test_that_ends_its_process_fails_once_and_every_other_runs(tmp_path):
     here = Path(conftest.__file__).parent
     options = ["-c", str(here.parent / "pyproject.toml"), "-pconftest", "-pno:cacheprovider", "-n2", "--runslow"]
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTEST_")} | {"PYTHONPATH": str(here)}
-    command = [sys.executable, "-m", "pytest", *options, "-k", "not group", str(tmp_path)]
+    # Without confcutdir pytest lists every folder above tmp_path, and stops when a file of another program goes from one of them.
+    command = [sys.executable, "-m", "pytest", *options, "-k", "not group", f"--confcutdir={tmp_path}", str(tmp_path)]
     done = subprocess.run(command, env=env, capture_output=True, encoding="utf-8")
     assert re.search(r"\b1 failed, 59 passed\b", done.stdout), done.stdout + done.stderr
     assert re.search(r"crashed while running '[^']*test_one\[7\]'", done.stdout), done.stdout

@@ -11,6 +11,9 @@ import polars as pl
 import pytest
 
 from choicegraph.cli import main
+from choicegraph.core.settings import studies
+from choicegraph.core.settings.drawn import Changes
+from choicegraph.core.settings.project_decl import ProjectDecl
 
 CITY = Path(__file__).resolve().parents[1] / "examples" / "brisbane"
 ESTIMATIONS = sorted(p.name for p in (CITY / "project/estimations").iterdir())
@@ -63,6 +66,17 @@ def test_the_fitted_and_the_calibrated_values_belong_to_the_models_of_a_run(tmp_
     """Of project/ and of calibrated/, which extends it: lint checks the rows of both."""
     assert main(["lint", str(_copy(tmp_path).parent / "calibrated")]) == 0
     assert "no problems" in capsys.readouterr().out
+
+
+def test_the_study_draws_every_number_that_the_estimations_fitted(tmp_path):
+    """Those in the covariance.csv of each are numbers of the calibrated models, also with the study's scenario."""
+    project = _copy(tmp_path).parent / "calibrated"
+    for scenario in (None, "faster_transit"):
+        decl = ProjectDecl.load(project, scenario=scenario)
+        study = studies.read(decl.chain, "how_sure")
+        drawn = Changes.of(study, decl, None).fitted
+        assert sorted(of.name for of, _ in drawn) == ESTIMATIONS
+        assert all(len(mine) >= len(of.rows) for of, mine in drawn)
 
 
 def test_the_people_add_up_to_the_census_of_each_zone(scripts):

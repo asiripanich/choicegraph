@@ -12,7 +12,7 @@ import dashboard_project
 from choicegraph.core.dashboard import where
 from choicegraph.core.dashboard.board import Board
 from choicegraph.core.dashboard.opened import opened
-from choicegraph.core.panels import by_zone
+from choicegraph.core.panels import by_zone, lots
 from choicegraph.core.saved import seeds
 from choicegraph.errors import SpecError
 from dashboard_city import edit_meta, seeds_of, study_of
@@ -120,33 +120,49 @@ def of(rows: dict[int, dict[int, float]]) -> pl.DataFrame:
     return pl.DataFrame(flat, schema={"household": pl.Int64, "place": pl.Int32, "n": pl.Float64}, orient="row")
 
 
+def beside(was: dict[int, dict[int, float]], now: dict[int, dict[int, float]], n: int) -> where.Change:
+    """The change between two runs whose households are those of `was` and `now`."""
+    homes = [np.bincount(lots.lots_of(np.array(list(run))), minlength=lots.LOTS) for run in (was, now)]
+    return where.change([(of(was), of(now))], [homes], n)
+
+
 @pytest.mark.parametrize(("changed", "clear"), [(1, False), (6, False), (7, True), (30, True)])
 def test_a_change_is_clear_when_enough_households_changed_the_same_way(changed, clear):
-    was, now = of({h: {0: 1, 1: 2} for h in range(100)}), of({h: {0: 1 + (h < changed), 1: 2} for h in range(100)})
-    found = where.change([(was, now)], 2)
+    apart = {
+        int(h) for h in np.unique(lots.lots_of(np.arange(3000)), return_index=True)[1][:changed]
+    }  # each in its own lot
+    was, now = {h: {0: 1, 1: 2} for h in range(3000)}, {h: {0: 1 + (h in apart), 1: 2} for h in range(3000)}
+    found = beside(was, now, 2)
     assert found.change.tolist() == [changed, 0, 0, changed] and found.ranged == "households"
     assert found.clear.tolist() == [clear, False, False, clear]
-    if changed > 1:
-        half = seeds.t_value(changed) * changed**0.5
-        assert found.high[0] - found.change[0] == pytest.approx(half)
 
 
 def test_households_that_change_both_ways_say_nothing():
-    was = of({h: {0: 1} for h in range(60)})
-    now = of({h: {0: 2 if h % 2 else 0} for h in range(60)})
-    found = where.change([(was, now)], 1)
-    assert found.change[0] == 0 and not found.clear[0] and found.high[0] > 10
-    moved = of({h: {1: 1} for h in range(60)})  # all go to the other place: none more, and none less, in all
-    there = where.change([(was, moved)], 2)
-    assert there.clear.tolist() == [True, True, False, False] and there.change.tolist() == [-60, 60, 0, 0]
+    was = {h: {0: 1} for h in range(600)}
+    found = beside(was, {h: {0: 2 if h % 2 else 0} for h in range(600)}, 1)
+    assert found.change[0] == 0 and not found.clear[0] and found.high[0] > 25
+    there = beside(
+        was, {h: {1: 1} for h in range(600)}, 2
+    )  # all go to the other place: none more, and none less, in all
+    assert there.clear.tolist() == [True, True, False, False] and there.change.tolist() == [-600, 600, 0, 0]
 
 
-def test_other_people_are_not_paired():
-    """In two runs of different people, household 1 is not the same household."""
-    same = of({h: {0: 1} for h in range(40)})
-    assert not where.change([(same, same)], 1).clear[0]
-    apart = where.change([(same, same)], 1, same_people=False)
-    assert apart.high[0] == pytest.approx(seeds.t_value(80) * 80**0.5)
+def test_the_range_is_from_what_the_lots_of_households_changed(project):
+    got = Board(project).where("base", ["drive"], run="drive", panel="how", key='["DRIVE"]', by="county")
+    homes = pl.read_parquet(project / "runs" / "base" / "state" / "world" / "entity" / "households.parquet")
+    share = np.bincount(lots.lots_of(homes["household_id"].to_numpy()), minlength=lots.LOTS) / homes.height
+    moved = np.zeros((lots.LOTS, 2))
+    for run, sign in (("base", -1), ("drive", 1)):
+        df = trips(project, run, "how = 'DRIVE'")
+        county = df["home_zone"].replace_strict(COUNTY).to_numpy()
+        np.add.at(moved, (lots.lots_of(df["household"].to_numpy()), county), sign * df["weight"].to_numpy())
+    low, high = seeds.from_lots(moved.sum(axis=0), moved - share[:, None] * moved.sum(axis=0))
+    assert (got["low"], got["high"]) == (pytest.approx(low, abs=1e-3), pytest.approx(high, abs=1e-3))
+
+
+def test_the_rounding_of_weights_is_no_change():
+    was, now = {h: {0: 0.1} for h in range(50)}, {h: {0: 0.1 + 1e-12} for h in range(50)}
+    assert not beside(was, now, 1).clear.any()
 
 
 def test_three_seeds_say_it_themselves(copied):
