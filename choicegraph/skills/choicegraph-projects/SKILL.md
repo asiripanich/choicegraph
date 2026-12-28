@@ -16,8 +16,8 @@ Read a reference page when you need its rules, not all of them first:
   `steps:` for one step, `coefficients:` for a few values, `extends:` for another project's files.
 - `reference/run-output.md`: what is in a run's folder, what `save:` keeps, a run that failed; `reference/commands.md`: every command with its options.
 - `reference/inputs.md`: `inputs:`, adapters, random draws, runs on a sample, constants, input checks.
-- `reference/scenarios.md`: write a scenario, compare it, warm starts; `reference/segments.md`: compare runs for a part of the population;
-  `reference/how-sure.md`: the range of a change, what is in it and what is not; `reference/studies.md`: many runs with uncertain numbers drawn.
+- `reference/scenarios.md`: write a scenario, compare it, warm starts; `reference/future-years.md`: a year with its own people and roads, and its policies;
+  `reference/segments.md`: compare runs for a part of the population; `reference/who-gains.md`: what a scenario is worth to people; `reference/how-sure.md`: the range of a change; `reference/studies.md`: many runs with uncertain numbers drawn.
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
 - `reference/calibration.md`: `choicegraph calibrate` step by step; `reference/calibration-targets.md`: targets from a survey or any number,
@@ -141,8 +141,9 @@ coefficients:
     coef_ivt[work]: -0.03   # name[index/alternative]; for many, a CSV beside this file: tour_mode_choice: dearer.csv
 ```
 
-It may also hold `inputs:`, `skims:` and `options:`. It cannot change the seed, method, steps, specs or household sample: that is another project, which
-`extends:` the base. `--scenario` also takes the path of a scenario file kept elsewhere, which ends in `.yaml`.
+It may also hold `inputs:`, `skims:` and `options:`, and start from another scenario with `extends: 2050`: write a future year once, with its own `inputs:` and
+`skims:`, and each policy of that year as a scenario that starts from it (`reference/future-years.md`). It cannot change the seed, method, steps, specs or household
+sample: that is another project, which `extends:` the base. `--scenario` also takes the path of a scenario file kept elsewhere, which ends in `.yaml`.
 
 1. `choicegraph lint . --scenario NAME`.
 2. Run the base and the scenario with the same sample and seed: `choicegraph run .`, then `choicegraph run . --scenario NAME`
@@ -151,14 +152,13 @@ It may also hold `inputs:`, `skims:` and `options:`. It cannot change the seed, 
    **Report a change with its range. A line marked `?` may be chance: never report it as an effect of the scenario.** One marked `*` (traffic, transit
    riders) has no range: run both with `--seeds 4` for one (saved to `runs/base/seed_K/` and `runs/NAME/seed_K/`). The range holds chance alone, not how
    sure the coefficients and inputs are: say so, and see the next section. The tables are in `runs/NAME/compare/`. It stops when the two runs are of
-   different households or seeds. `--models` adds what every model chose, and `choicegraph compare A,B,C` puts several scenarios side by side.
-4. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add
-   `--segment low_income`: no run is made again (`reference/segments.md`).
-5. What must a toll or a fare be to reach a goal? Don't try scenarios by hand: `choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[AUTO]' --is -5%`
-   makes 4 to 10 runs, in the background (`reference/find-a-value.md`). Report the value **with its range**; on exit code 1 no value gives the goal: say the nearest.
+   another sample or seed. `--models` adds what every model chose, and `choicegraph compare A,B,C` puts several scenarios side by side.
+4. **Who gains from it:** `choicegraph compare NAME --benefits`, in money and minutes a day by income, or `--by persons.age` (`reference/who-gains.md`). It needs `method: eet` and a `benefits:` block in the trip mode choice. Report the minutes and the share of income beside the money, and what is left out: costs of the scenario, tolls and fares received, crashes, emissions.
+5. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add `--segment low_income`: no run is made again (`reference/segments.md`). `--parts` says how much each of its changes did, on average over their orders.
+6. What must a toll or a fare be to reach a goal? Don't try scenarios by hand: `choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[AUTO]' --is -5%` makes 4 to 10 runs, in the background (`reference/find-a-value.md`). Report the value **with its range**; on exit code 1 no value gives the goal: say the nearest.
 
-A scenario's loop and shadow prices start from those of `runs/base` when that run matches, and the run says so;
-`--base RUN` names another base run, which `compare` then uses too, and `--cold` starts afresh.
+A scenario's loop and shadow prices start from those of `runs/base`, or of the run of the scenario that it starts from, when that run matches, and `compare` uses
+the same run. `--base RUN` names another base run for both, and `--cold` starts afresh. `--option keep_shadow_prices=true` keeps the base's prices as they are.
 
 ## How sure a result is: a study
 

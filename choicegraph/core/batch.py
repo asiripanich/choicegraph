@@ -546,7 +546,10 @@ def _said(scenario: Scenario) -> str:
             rows.setdefault(named.model, []).append(
                 sorted(json.dumps(r) for r in table.select(sorted(table.columns)).rows())
             )
-    inputs = {t: {"file": entry} if isinstance(entry, str) else entry for t, entry in scenario.inputs.items()}
-    times = None if scenario.scaling is None else scenario.scaling.factors
+    inputs: dict[str, list] = {}  # each scenario that this one starts from may change a part of an entry
+    for layer in scenario.layers:
+        for table_name, entry in layer.inputs.items():
+            inputs.setdefault(table_name, []).append(number({"file": entry} if isinstance(entry, str) else entry))
+    times = None if scenario.scaling is None else scenario.scaling.patterns
     parts = [scenario.constants, rows, inputs, scenario.skims, times, scenario.options]
     return json.dumps([number(p) if isinstance(p, dict) else p for p in parts], sort_keys=True, default=str)

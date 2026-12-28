@@ -1,6 +1,6 @@
 """The Scenarios sheet: a row for each thing that some scenario changes, a column for each scenario, and in a cell what the
-scenario says of it. No cell means as the project has it. The studies stand after the scenarios, and their cells are ranges
-(study_cells.py).
+scenario says of it. No cell means as the scenario has it that it starts from (`below`), or as the project has it. The studies
+stand after the scenarios, and their cells are ranges (study_cells.py).
 
     sheet(ws)          the columns, the rows with their cells, and what no row has yet (`offers`)
     problems(ws)       the scenarios that a run would not start with, and why
@@ -13,8 +13,8 @@ A row's id is its part of the files and its name there:
     inputs/land_use (the file of a table)            options/parking_cost
 
 The edits (workspace.OPS) are set_cell, and new_scenario, describe_scenario, rename_scenario and delete_scenario, which take a
-study's column too, and set_study for what a study says besides its ranges. Each
-changes the lines that it is about, in `scenarios/NAME.yaml` or in the CSV beside it that has the coefficient, and
+study's column too, start_scenario for what a scenario starts from, name_parts for the parts of one, and set_study for what a study says
+besides its ranges. Each changes the lines that it is about, in `scenarios/NAME.yaml` or in the CSV beside it that has the coefficient, and
 settings.write refuses what a run of the scenario would not read. A scenario of a project that this one extends is copied
 into this project at its first edit.
 """
@@ -24,19 +24,21 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..core.find import MARK as FOUND
 from ..core.saved import runs
-from ..core.settings import coefficient_rows, extends, scenarios
+from ..core.settings import coefficient_rows, extends, parts as apart, scenarios
 from ..core.settings.coefficient_rows import FILE
 from ..errors import ChoicegraphError, SpecError
+from ..yaml_lines import key_lines
 from . import settings, study_cells
 from .edits import Change, EditError
 from .files import as_was, plain, read
-from .settings import GONE, change_of, held, note_at, text_of, typed, value_at, with_key, without_key
+from .settings import change_of, held, note_at, text_of, typed, value_at, with_key, without_key
 
 if TYPE_CHECKING:
     from ..core.settings.project_decl import ProjectDecl
@@ -46,7 +48,7 @@ FOLDER = scenarios.FOLDER
 PARTS = CONSTANTS, COEFFICIENTS, SKIMS, SKIM_FILES, INPUTS, OPTIONS = (
     "constants", "coefficients", "skims", "skim files", "inputs", "options",
 )  # fmt: skip
-TIMES = "times"
+TIMES, EXTENDS = "times", scenarios.EXTENDS
 _KEYED = re.compile(r"(.+?)\[(.*)\]")
 _NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 
@@ -80,6 +82,11 @@ class Column:
             return held(self.text)
         except EditError:  # being edited by hand
             return {}
+
+    @property
+    def extends(self) -> str:
+        """The scenario that it starts from; "" for the project."""
+        return str(self.raw.get(EXTENDS) or "")
 
     def csvs(self) -> dict[str, str]:
         """A model -> the CSV of its changed rows."""
@@ -200,6 +207,19 @@ def _columns(ws: "Workspace") -> list[Column]:
     return [column_of(ws, name) for name in scenarios.names(ws._loaded().decl.chain)]
 
 
+def _starts_from(column: Column, columns: list[Column]) -> list[Column]:
+    """The scenarios that one starts from, the nearest first, as far as there are such."""
+    of, out = {c.name: c for c in columns}, [column]
+    while (below := of.get(out[-1].extends)) is not None and below not in out:
+        out.append(below)
+    return out[1:]
+
+
+def _children(name: str, columns: list[Column]) -> list[str]:
+    """The names of the scenarios that start from the one of this name."""
+    return [c.name for c in columns if c.extends == name]
+
+
 # ---------------------------------------------------------------------- what the project has
 class Project:
     """What the project itself says of a row."""
@@ -277,7 +297,8 @@ class Project:
             if len(its) > 1:
                 out["unit"] = f"{len(its)} numbers"
         elif part == SKIMS:
-            factor = self.decl.scaling.factors.get(name) if self.decl.scaling is not None else None
+            factors = self.decl.scaling.factors if self.decl.scaling is not None else {}
+            factor = factors.get(name, next((f for p, f in factors.items() if _within(name, [p])), None))
             out |= {"base": text_of(1.0 if factor is None else factor), "unit": "times"}
         elif part == SKIM_FILES:
             out |= {"name": "the skim files", "base": _stores(self._raw_skims())}
@@ -290,10 +311,41 @@ class Project:
         return out
 
     def _fitting(self, model: str, name: str) -> list[coefficient_rows.Cell]:
-        try:
-            return coefficient_rows.fitting(self.numbers(model), name, model, model)
-        except SpecError:
-            return []
+        if (model, name) not in self._found:
+            try:
+                self._found[model, name] = coefficient_rows.fitting(self.numbers(model), name, model, model)
+            except SpecError:
+                self._found[model, name] = []
+        return self._found[model, name]
+
+    @cached_property
+    def _found(self) -> dict[tuple[str, str], list[coefficient_rows.Cell]]:
+        return {}
+
+    def below(self, column: Column, columns: list[Column]) -> dict[str, dict]:
+        """What a scenario has from those that it starts from, by row, where it says nothing itself: {text, from}."""
+        over: set[str] = set(column.cells())
+        out: dict[str, dict] = {}
+        for one in _starts_from(column, columns):
+            its = one.cells()
+            out |= {
+                row: {"text": cell.text, "from": one.name} for row, cell in its.items() if not self._covered(row, over)
+            }
+            over |= its.keys()
+        return out
+
+    def _covered(self, row: str, over: set[str]) -> bool:
+        """Whether the rows that lie over a row leave nothing of what it says."""
+        part, model, name = parts_of(row)
+        if row in over or part == SKIMS and f"{SKIM_FILES}/skims" in over:  # other stores are read as they are
+            return True
+        above = [other for p, m, other in map(parts_of, over) if (p, m) == (part, model)]
+        if part == SKIMS:
+            return _within(name, above)
+        if part != COEFFICIENTS or not above:
+            return False
+        its = {c.shown for c in self._fitting(model, name)}
+        return bool(its) and its <= {c.shown for other in above for c in self._fitting(model, other)}
 
     def _raw_skims(self) -> object:
         for layer in self.decl.chain:
@@ -346,6 +398,12 @@ _OF_THE_RUN = (
 )  # options that are how the run is made, which a scenario can't change
 
 
+def _within(pattern: str, others: list[str]) -> bool:
+    """Whether every skim that a pattern fits is one that the others fit, as far as their texts say."""
+    parts = [p for other in others for p in other.split("|")]
+    return all(any(fnmatchcase(p, part) for part in parts) for p in pattern.split("|"))
+
+
 def _span(values: list[float]) -> str:
     if not values:
         return ""
@@ -388,9 +446,11 @@ def sheet(ws: "Workspace") -> dict:
     order = {part: k for k, part in enumerate(PARTS)}
     place = {model: k for k, model in enumerate(project.models)}
     rows = []
+    below = {f"scenario/{c.name}": project.below(c, columns) for c in columns}
     for row in sorted(ids, key=lambda r: (order[parts_of(r)[0]], place.get(parts_of(r)[1], len(place)))):
         cells = {column: its[row] for column, its in found.items() if row in its}
-        rows.append({**project.row(row), "cells": cells})
+        theirs = {column: its[row] for column, its in below.items() if row in its}
+        rows.append({**project.row(row), "cells": cells, "below": theirs})
     offers = project.offers()
     return {
         "columns": [*(_head(ws, loaded, c, columns, saved.get(c.name, [])) for c in columns), *varied],
@@ -425,6 +485,11 @@ def _head(ws: "Workspace", loaded: "_Loaded", column: Column, columns: list[Colu
         "files": [column.rel, *(f"{FOLDER}/{f}" for f in _own_csvs(columns, column))],
         "owned": (ws.root / column.rel).is_file(),
         "says": said if isinstance(said, str) else "",
+        "extends": column.extends,
+        "starts": []
+        if made is not None
+        else [c.name for c in columns if c is not column and column not in _starts_from(c, columns)],
+        "children": _children(column.name, columns),
         "from": made,
         "runs": saved,
     }
@@ -643,7 +708,7 @@ def _with_cell(text: str, project: Project, row: str, now: Cell | None, value: s
         return _something(left)
     path = now.path if now is not None else _path(part, model, name)
     if now is None and part == SKIMS:
-        text, path = _with_times(text, project, name)
+        text, path = _with_times(text, name)
     elif part == COEFFICIENTS and isinstance(file := value_at(raw, path[:2]), str):  # beside the CSV that it names
         text = with_key(text, path[:2], {FILE: file}, block=False)
     return _something(with_key(text, path, _value(part, name, value)))
@@ -660,9 +725,8 @@ def _value(part: str, name: str, text: str) -> object:
     return number
 
 
-def _with_times(text: str, project: Project, pattern: str) -> tuple[str, tuple]:
-    """The text with a place for a skim that is read times a number, and that place. times: of a scenario stands in place
-    of the project's, so what the project scales goes along."""
+def _with_times(text: str, pattern: str) -> tuple[str, tuple]:
+    """The text with a place for a skim that is read times a number, and that place."""
     skims = value_at(held(text), (SKIMS,))
     if isinstance(skims, (str, dict)) and _without_times(skims) and TIMES not in skims:
         text = with_key(text, (SKIMS,), [skims, {TIMES: {pattern: 1}}])  # laid over the store
@@ -670,11 +734,7 @@ def _with_times(text: str, project: Project, pattern: str) -> tuple[str, tuple]:
     elif isinstance(skims, list) and _times_at(skims)[1] == len(skims):
         text = with_key(text, (SKIMS,), [*skims, {TIMES: {pattern: 1}}])
         skims = value_at(held(text), (SKIMS,))
-    at = _times_at(skims)
-    if value_at(held(text), at) is GONE and project.decl.scaling is not None:
-        for own, factor in project.decl.scaling.factors.items():
-            text = with_key(text, (*at, own), int(factor) if float(factor).is_integer() else factor)
-    return text, (*at, pattern)
+    return text, (*_times_at(skims), pattern)
 
 
 def _with_stores(text: str, value: str) -> str:
@@ -692,7 +752,8 @@ def _with_stores(text: str, value: str) -> str:
 
 # ---------------------------------------------------------------------- whole scenarios
 def new_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
-    """A new scenario {name}, which changes nothing yet, or as another one is: {name, like}. As a study is: a study."""
+    """A new scenario {name}, which changes nothing yet in the project, or in the one that it starts from: {name, extends}. Or
+    as another one is: {name, like}. As a study is: a study."""
     if like := _study(args.get("like")):
         with ws._at_once():
             name = _free_study(ws, args.get("name"))
@@ -701,8 +762,37 @@ def new_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
     with ws._at_once():
         if not args.get("like"):
             text = "constants: {}\n"
+            if args.get("extends"):
+                text = with_key("", (EXTENDS,), _as_value(column_of(ws, str(args["extends"])).name))
             return _done(ws, [change_of(ws, f"{FOLDER}/{name}.yaml", lambda _: text)], name=name)
         return _done(ws, _as(ws, _column(ws, args["like"]), name), name=name)
+
+
+def _as_value(name: str) -> object:
+    """A name as a file has it: 2050, which YAML reads as a number, needs no quotes where a scenario is named."""
+    return int(name) if name.isdecimal() and str(int(name)) == name else name
+
+
+def start_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
+    """What a scenario starts from: {column, extends}, the name of another one, or "" for the project. What it changes
+    itself stays."""
+    name = str(args.get("extends") or "")
+    with ws._at_once():
+        column, columns = _column(ws, args.get("column")), _columns(ws)
+        if made := _maker(column):
+            raise EditError(f"{column.name} holds what the {made['kind']} {made['name']} found in the project; copy it")
+        if name and (
+            name == column.name or column.name in [c.name for c in _starts_from(column_of(ws, name), columns)]
+        ):
+            is_it = "this scenario itself" if name == column.name else f"a scenario that starts from {column.name}"
+            raise EditError(f"{name} is {is_it}")
+
+        def edit(text: str) -> str:
+            if not name:
+                return _something(without_key(text, (EXTENDS,)))
+            return _something(_on_top(text, EXTENDS, _as_value(name)))
+
+        return _done(ws, _put(ws, _copied(ws, column), column.rel, edit))
 
 
 def _as(ws: "Workspace", column: Column, name: str) -> list[Change]:
@@ -764,19 +854,45 @@ def describe_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> di
         return _done(ws, _put(ws, _copied(ws, column), column.rel, edit))
 
 
+def name_parts(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
+    """What the changes of a scenario are called where the Results screen says what did what, and which of them are one part:
+    {column, parts}. parts: a name -> its changes, as core.settings.parts calls them; {}: each is a part by itself."""
+    given = args.get("parts")
+    parts = apart.parse(given, "parts") if given else {}
+    with ws._at_once():
+        column = _column(ws, args.get("column"))
+
+        def edit(text: str) -> str:
+            rest = without_key(text, (apart.KEY,)) if apart.KEY in held(text) else text
+            if not parts:
+                return rest
+            said = {name: its[0] if len(its) == 1 else list(its) for name, its in parts.items()}
+            return with_key(rest, (apart.KEY,), said)
+
+        return _done(ws, _put(ws, _copied(ws, column), column.rel, edit))
+
+
 def _described(text: str, words: str) -> str:
-    """The description goes on top, where people look for it."""
-    if "description" in held(text):
-        return with_key(text, ("description",), words)
+    return _on_top(text, "description", words)
+
+
+def _on_top(text: str, key: str, value: object) -> str:
+    """The text with a key set to a value: what a scenario is and what it starts from go on top, where people look for them."""
+    raw = held(text)
+    if key in raw:
+        return with_key(text, (key,), value)
     lines = text.splitlines(keepends=True)
     first = next((i for i, x in enumerate(lines) if x.strip() and not x.startswith("#")), len(lines))
-    said = with_key("", ("description",), words)
-    return "".join([*lines[:first], said, *lines[first:]])
+    if key == EXTENDS and "description" in raw and (said := key_lines(text)["description",]) == first + 1:
+        after = [line for (k, *more), line in key_lines(text).items() if not more and line > said]
+        first = min(after, default=len(lines) + 1) - 1
+        lines[-1] = lines[-1].rstrip("\n") + "\n"
+    return "".join([*lines[:first], with_key("", (key,), value), *lines[first:]])
 
 
 def rename_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
-    """Another name for a scenario of the project's own: {column, name}. The studies that run it name it so too. Runs that
-    are saved keep the name they have. A study's column: another name for the study."""
+    """Another name for a scenario of the project's own: {column, name}. The scenarios that start from it, and the studies
+    that run it, name it so too. Runs that are saved keep the name they have. A study's column: another name for the study."""
     if study := _study(args.get("column")):
         with ws._at_once():
             path, name = _own_study(ws, study, "renamed"), _free_study(ws, args.get("name"))
@@ -785,12 +901,15 @@ def rename_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict
     with ws._at_once():
         column = _column(ws, args.get("column"))
         _mine(ws, column, "renamed")
-        studies = [
+        others = [
             change_of(ws, rel, lambda text: _names_it(text, column.name, name))
             for rel in (f"studies/{p.name}" for p in sorted((ws.root / "studies").glob("*.yaml")))
         ]
+        for child in scenarios.children(ws.root / FOLDER, column.name):
+            rel = f"{FOLDER}/{child.name}"
+            others.append(change_of(ws, rel, lambda text: with_key(text, (EXTENDS,), _as_value(name))))
         gone = [Change(p, read(p), None) for p in _files(ws, column)]
-        return _done(ws, [*_as(ws, column, name), *gone, *(c for c in studies if c.before != c.after)], name=name)
+        return _done(ws, [*_as(ws, column, name), *gone, *(c for c in others if c.before != c.after)], name=name)
 
 
 def _names_it(text: str, old: str, new: str) -> str:
@@ -798,9 +917,9 @@ def _names_it(text: str, old: str, new: str) -> str:
         names = value_at(held(text), ("scenarios",))
     except EditError:
         return text
-    if not isinstance(names, list) or old not in names:
+    if not isinstance(names, list) or old not in map(str, names):  # 2050 is a number to YAML
         return text
-    return with_key(text, ("scenarios",), [new if n == old else n for n in names])
+    return with_key(text, ("scenarios",), [_as_value(new) if str(n) == old else n for n in names])
 
 
 def delete_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
@@ -819,6 +938,8 @@ def delete_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict
         ]
         if used:
             raise EditError(f"the study {used[0]} runs {column.name}; take it out there first")
+        if children := _children(column.name, _columns(ws)):
+            raise EditError(f"{children[0]} starts from {column.name}; let it start from another first")
         return _done(ws, [Change(p, read(p), None) for p in _files(ws, column)])
 
 

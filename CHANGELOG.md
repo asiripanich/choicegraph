@@ -5,6 +5,28 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **How much each change of a scenario did.** When a scenario changes several things at once, `choicegraph compare NAME --parts` and **What did what** on the Results tab of the browser app
+  make the few runs that tell the changes apart, and give each its share of the result with the range that chance leaves it. `parts:` in the scenario's file names the changes and
+  puts some together ([What did what?](docs/what-did-what.md)).
+- **Who gains from a scenario, in dollars and minutes a day.** `choicegraph compare NAME --benefits` says what a scenario is worth to the households, for everyone and by income,
+  or by any other column of the households and people with `--by`. The Results tab of the browser app has it as **Who gains**, by group and on a map, where a model has `benefits:`. It is the change of the
+  logsum of the trip mode choice by the rule of a half, needs `method: eet`, and says what it leaves out ([Who gains, and how much](docs/who-gains.md)).
+- **`benefits:` in a spec says how much utility a dollar and a minute are**, and `choicegraph lint` checks it by raising the skims that `check:` names. The trip mode choices of
+  the MTC and SANDAG starters have it, and that of `examples/brisbane` in minutes ([Say what a dollar is worth](docs/who-gains.md#say-what-a-dollar-is-worth)).
+- **`--option keep_shadow_prices=true` gives a scenario the shadow prices of its base run**, as they are, so that nobody changes where they work for the prices alone
+  ([Keep the shadow prices](docs/who-gains.md#keep-the-shadow-prices)).
+- **`cg.model(name, under=other_run)`** computes a model's utilities for one saved run's people with the skims, constants and coefficients of another
+  ([The same people under another run](docs/models/call.md#the-same-people-under-another-run)).
+- **A scenario can start from another one**, with `extends: 2050` in its file, and holds only what it changes. So a future year with its own people, land use and roads is one scenario, and each policy of
+  that year is another. `choicegraph config` names the file of every value. A run starts from the road times and shadow prices of the run of the scenario that its own starts from, `choicegraph compare` puts it beside
+  that run, and several at once go in that order. The Scenarios tab of the browser app has **Starts from** and **New scenario from it**, and shows in grey what comes from the other scenario
+  ([Future years](docs/future-years.md)).
+- **A scenario's `skims: {times: ...}` goes over the project's own one skim at a time.** It took the place of all of it, so a scenario with faster transit lost what the project scales. A scenario that names its own skims still leaves the project's
+  `times:` out.
+- **`choicegraph status` no longer calls a run stale when a setting says the same in other words**: the patterns of `times:` or the keys of `rename:` in another order, or a skim times 1. A run
+  saved before this is called stale once.
+- **`choicegraph lint` reads the file of every scenario**, also without `--scenario`, and reports one that can't be read or that starts from a scenario that is not there.
+- **A study runs a scenario whose name is a number**, such as `scenarios: [2050]`. It refused the number.
 - **`choicegraph find` finds the value of one number at which a result is what you want**: `choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[AUTO]' --is -5%`.
   Three values run at the same time, then one after another, each nearer. The answer has the range that chance leaves it, and `--keep` writes it as a scenario. Every run is
   kept, so a search that was stopped goes on, and another goal uses them again. **Find a value**, on the Scenarios tab of the browser app, does the same with a form and a curve that
@@ -46,6 +68,8 @@ can change between releases, and no compatibility shims are kept.
   added, and Undo takes the files that it made away again ([Add a step](docs/ui-model.md#add-a-step)).
 - **`probabilities:` with `match: []`, the same shares for every row, stopped the run**, though lint passed it. It draws from the one row of the table now.
 - In the browser app, a rule or an attribute for an option called `yes` or `no` could not be written.
+- **A warning in a run's output is a note.** It is one line, `note: ...`, as the commands print their other notes, and no longer names the line of choicegraph's code that
+  gave it. `explain --shares --analytic` printed such a warning twice.
 - **An example for fractional runs**, `examples/mtc_segments`: the 5,000 households of prototype_mtc as 1,477 weighted segments, each with the probability
   of every number of cars, and the expected households by zone ([Micro and fractional runs](docs/concepts/micro-fractional.md#try-it-car-ownership-by-segment)).
 - **A run uses every core with nothing set.** It counts the households, the cores and the free memory, and picks one number of blocks for the whole run: as many at once as
@@ -202,6 +226,8 @@ can change between releases, and no compatibility shims are kept.
   ([more](docs/studies.md#coefficients-that-you-estimated)). Its results have them as one input, *estimated coefficients*.
 - **Brisbane has a study ready to run**, `how_sure`: how sure is what faster transit changes, with the errors of every model that it fitted and travel times up to 10% off, which is our guess
   ([its forecast with its range](docs/how-sure.md#brisbane-a-forecast-with-its-range)).
+- **A study, or several scenarios or seeds, that was stopped could leave a run behind**: one that was just starting, on Windows or when `kill` reached the command alone, or
+  those that took more than 3 s to stop in the browser app. The command that carried on then met that run in its folder, and said that one of its runs had failed.
 
 ## 0.4.0 (2026-12-28)
 

@@ -27,8 +27,10 @@ import dashboard_city
 import day_project
 import filecity
 import network_runs
+import toll_city
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
+from choicegraph.core.dashboard.board import Board
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import to_html
 from choicegraph.core.project import Project
@@ -96,6 +98,15 @@ def city(ran, tmp_path):
 @pytest.fixture
 def app(city):
     yield from served(city)
+
+
+@pytest.fixture(scope="module")
+def tolled(tmp_path_factory):
+    """The test city as it is, and with a toll on what is driven."""
+    root = toll_city.make(tmp_path_factory.mktemp("tolled") / "city")
+    toll_city.run(root, "base")
+    toll_city.run(root, "toll", "toll")
+    yield from served(root)
 
 
 @pytest.fixture
@@ -1130,6 +1141,49 @@ def test_two_runs_are_compared_for_everyone_and_for_a_part(app, page, city):
     assert "f.households=income" in page.url
 
 
+def test_what_each_change_of_a_scenario_did(app, page, city):
+    """Results, "What did what": the runs that tell the changes apart are made on a click, and each change has its share."""
+    file = city / "scenarios/pricing.yaml"
+    file.write_text("constants: {walk_limit: 0.5}\ncoefficients:\n  tour_mode: {b_cost: -1}\n")
+    assert main(["run", str(city), "--scenario", "pricing", *dashboard_city.OPT]) == 0
+    go(page, app, "results?base=base&runs=short_walks")
+    page.get_by_role("button", name="On a map").wait_for()
+    assert not page.get_by_role("button", name="What did what").count()  # it changes one thing
+    go(page, app, "results?base=base&runs=pricing")
+    page.get_by_role("button", name="What did what").click()
+    page.get_by_role("heading", name="Which of the two changes did what?").wait_for()
+    sees(
+        page, "That takes 4 runs. 3 of them are there, so one is still to be made"
+    )  # short_walks is one of its changes alone
+    page.get_by_role("button", name="Find out").click()
+    page.get_by_role("heading", name="Making the runs that tell the two changes apart").wait_for()
+    steps = page.locator(".wf li")
+    steps.first.wait_for(timeout=60 * SECONDS)
+
+    page.get_by_label("The result to show").select_option(label="Walk")
+    page.locator(".cparts p", has_text="Walk: ").wait_for()
+    walk = [
+        dashboard_city.tours(city / "runs" / name).filter(pl.col("mode") == "walk").height
+        for name in ("base", "pricing")
+    ]
+    shown = [int(text.replace(",", "").replace("\u2212", "-")) for text in page.locator(".wf-says b").all_inner_texts()]
+    assert [shown[0], shown[-1]] == walk and abs(sum(shown[:-1]) - walk[1]) <= 2  # each is rounded by itself
+
+    page.get_by_text("Name the changes, or put some together").click()
+    page.get_by_label("The name of b_cost: -1").fill("dearer trips")
+    page.get_by_role("button", name="Save the names").click()
+    page.locator(".wf-name", has_text="Dearer trips").wait_for()  # and no run is made again for it
+    assert "dearer trips: coefficients.tour_mode.b_cost" in file.read_text()
+
+    page.set_viewport_size({"width": 402, "height": 709})
+    wide = "document.querySelector('.main').scrollWidth <= document.querySelector('.main').clientWidth"
+    page.wait_for_function(wide)
+
+    (city / "constants.yaml").write_text("walk_limit: 8\n")  # the base is of another project now
+    page.reload()
+    page.get_by_role("heading", name="Run the project again first").wait_for()
+
+
 def test_a_run_is_ticked_alone_or_beside_others(app, page, city):
     """The project as it is becomes the base, whichever was ticked first; a run alone shows its values, not a change."""
     half = shutil.copytree(city / "runs/short_walks", city / "runs/half")
@@ -1402,6 +1456,59 @@ def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
     page.get_by_role("checkbox", name="short_walks").uncheck()
     page.get_by_role("heading", name="base for low_income", exact=True).wait_for()  # a run alone has its own numbers
     card.get_by_role("heading", name="The most").wait_for()
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_who_gains_is_told_by_group_and_by_where_they_live(tolled, page, width):
+    """The numbers are those of tests/test_benefits.py; here: that the screen has them, in the right places."""
+    said = Board(tolled.answers.workspace.root).gains("base", ["toll"], run="toll", by=("households", "cars"))
+    page.set_viewport_size({"width": width, "height": 900})
+    go(page, tolled, "results?base=base&runs=toll")
+    page.get_by_role("button", name="Who gains").click()
+    card = page.get_by_role("article", name="Who gains")
+    card.get_by_role(
+        "heading", name=f"Households lose ${-said['total']['money']['value']:.2f} a day on average"
+    ).wait_for()
+    card.get_by_role("columnheader", name="Income", exact=True).wait_for()
+    page.get_by_label("Group by").select_option("households.cars")
+    card.get_by_role("columnheader", name="Cars").wait_for()
+    assert "compare toll --base base --benefits --by households.cars" in words(page, ".ccommand")
+    rows = card.locator("tbody tr")
+    for row, group in zip(rows.all(), said["groups"], strict=True):
+        money, minutes = group["money"]["value"], group["minutes"]["value"]
+        assert row.get_by_role("rowheader").inner_text().split() == [
+            group["label"],
+            f"{group['rows']:.0f}",
+            "households",
+        ]
+        cells = [c.inner_text() for c in row.get_by_role("cell").all()]
+        assert cells[-3:-1] == [amount(money, 2, "$"), amount(minutes, 0 if abs(minutes) >= 10 else 1)]
+    assert page.evaluate("document.documentElement.scrollWidth") == width
+
+    page.get_by_role("button", name="On a map", exact=True).last.click()
+    card.get_by_role("listitem").filter(has_text="Zone").first.wait_for()
+    page.get_by_label("Show").select_option("district")
+    page.wait_for_url(re.compile("area=district"))
+    page.reload()  # the address has it all
+    card.get_by_role("listitem").filter(has_text="District").first.wait_for()
+    assert page.evaluate("document.documentElement.scrollWidth") == width
+
+
+def test_who_gains_needs_a_scenario_beside_the_base(tolled, page):
+    go(page, tolled, "results?base=base&show=gains")
+    page.get_by_role("heading", name="Nothing to compare").wait_for()
+
+
+def test_who_gains_is_no_button_where_no_model_says_what_a_dollar_is(app, page):
+    go(page, app, "results?base=base&runs=short_walks&show=gains")  # an address from elsewhere shows what they chose
+    page.get_by_role("heading", name="short_walks beside base").wait_for()
+    assert page.get_by_role("button", name="What they could choose").count()
+    assert not page.get_by_role("button", name="Who gains").count()
+
+
+def amount(x: float, digits: int, sign: str = "") -> str:
+    said = f"{abs(x):.{digits}f}"
+    return f"{'' if float(said) == 0 else chr(0x2212) if x < 0 else '+'}{sign}{said}"
 
 
 def test_zones_put_together_have_one_outline_and_the_point_of_the_zone_in_their_middle(app, page):
@@ -1868,6 +1975,25 @@ def test_a_value_is_found_and_kept_as_a_scenario(app, page, city):
     sees(page, "From the search find-walk_limit")
     page.locator(".scn-from").get_by_role("button", name="See it").click()
     page.locator(".fnd-answer").wait_for()
+
+
+def test_a_scenario_that_starts_from_another_has_its_numbers_in_grey(app, page, city):
+    file = city / "scenarios/shorter.yaml"
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="What to do with short_walks").click()
+    page.get_by_role("menuitem", name="New scenario from it").click()
+    page.get_by_label("Name of the scenario").fill("shorter")
+    page.get_by_role("button", name="Make it").click()
+    sees(page, "from short_walks", ".scn-cell.theirs")
+    box = cell(page, "walk_limit", "shorter")
+    assert file.read_text(encoding="utf-8") == "extends: short_walks\n"
+    assert box.get_attribute("placeholder") == "0.5" and box.input_value() == ""
+    page.get_by_role("button", name="What to do with short_walks").click()
+    assert page.get_by_role("menuitem", name="Delete it").is_disabled()  # another starts from it
+    page.keyboard.press("Escape")
+    page.get_by_label("What shorter starts from").select_option("")
+    page.locator(".scn-cell.theirs").wait_for(state="detached")
+    assert file.read_text(encoding="utf-8") == "constants: {}\n"
 
 
 def test_a_study_is_made_in_the_sheet_run_and_read_with_no_file_opened(app, page, city):

@@ -53,9 +53,6 @@ class Knob:
     part: str  # CONSTANTS or SKIMS
     name: str  # as it was asked for: costPerMile, fare_factor[bus], *_FAR
     own: float  # what it is in the project: of skims, what they are read times
-    rest: tuple[
-        tuple[str, float], ...
-    ] = ()  # of skims: the other numbers under the project's times:, which a scenario repeats
 
     @property
     def id(self) -> str:
@@ -65,7 +62,7 @@ class Knob:
     def changes(self, x: float) -> dict:
         """What a scenario says that gives it the value x."""
         if self.part == SKIMS:
-            return {SKIMS: {TIMES: {**dict(self.rest), self.name: x}}}
+            return {SKIMS: {TIMES: {self.name: x}}}
         name, key = coefficient_rows.split(self.name, self.name)
         return {CONSTANTS: {name: x if key is None else {key: x}}}
 
@@ -97,13 +94,26 @@ def knob(decl: ProjectDecl, asked: str, skims: Sequence[str]) -> Knob:
     if part == SKIMS or any(c in name for c in "*|") or name in skims:
         if not decl.skims:
             raise SpecError(f"{name}: the project has no skims")
-        its = dict(decl.scaling.factors) if decl.scaling is not None else {}
-        own = its.pop(name, 1.0)
-        if skims and not any(_fits(name, s) for s in skims):
-            raise SpecError(f"{name}: the project has no such skim{closest(name.replace('*', ''), sorted(skims))}")
-        return Knob(SKIMS, name, float(own), tuple(its.items()))
+        return Knob(SKIMS, name, _read_times(decl, name, skims))
     have = [*constants, *skims]
     raise SpecError(f"{name}: the project has no constant and no skim of this name{closest(name, have)}")
+
+
+def _read_times(decl: ProjectDecl, name: str, skims: Sequence[str]) -> float:
+    """What the project reads the skims of this name times."""
+    mine = [s for s in skims if _fits(name, s)]
+    if skims and not mine:
+        raise SpecError(f"{name}: the project has no such skim{closest(name.replace('*', ''), sorted(skims))}")
+    if decl.scaling is None:
+        return 1.0
+    if not mine:  # its store is not made yet
+        return float(decl.scaling.patterns.get(name, 1.0))
+    given = decl.scaling.given(mine)
+    by = {float(given.get(s, 1.0)): s for s in reversed(mine)}
+    if len(by) > 1:
+        some = " and ".join(f"{s} times {factor:g}" for factor, s in sorted(by.items(), key=lambda x: x[1])[:2])
+        raise SpecError(f"{name}: the project reads {some}: name skims that it reads times one number")
+    return next(iter(by))
 
 
 def _constant(constants: dict, name: str) -> Knob:

@@ -14,7 +14,7 @@ const CHANCE = { more: "#e9f0fb", less: "#fcefe1" };
 const OWN = VIOLET.slice(1);  // a run's own numbers
 const LISTED = 10, MOST = 200;  // areas in the list at first, and when all of them are asked for
 const EVERY = "all";
-const ZONES = "zones";  // the address, for the zones as they are
+export const ZONES = "zones";  // the address, for the zones as they are
 
 // ---------------------------------------------------------------------- the questions
 // asks: what the address says: {open, pick, at, area}; the map's own question is asked again only for another base
@@ -33,18 +33,21 @@ export function useWhere({ on, page, base, runs, run, made, panel, filters, anyw
 export const mapDecide = (panels, view) => panels.map((p) => ({ ...p, cannot: view && view.panels && view.panels[p.name] || "" }));
 
 // ---------------------------------------------------------------------- the numbers
-// What the map and the list draw of an answer, an entry for each area, or for each zone that has rows:
-// {name, i (its place on the map), was, now, x, lo, hi (in the unit that is shown; x null: a change from zero), clear}
-function read(view, zones, unit) {
+// The areas of an answer, or its zones that have rows: {name, i (its place on the map, -1 for none)}
+export function placesOf(view, zones) {
   const at = new Map(zones.ids.map((id, i) => [id, i]));
   const area = view.areas.find((a) => a.column === view.by);
   return view.ids.map((id, k) => {
     const i = view.by ? k : at.get(id) ?? -1;
     const said = view.by ? view.names[k] : zones.names[i];
     const name = view.by ? /^-?[\d.]+$/.test(said) ? `${area.said} ${said}` : said : said ? `${said}, zone ${id}` : `Zone ${id}`;
-    return { name, i, ...numbers(view, k, unit) };
+    return { name, i };
   });
 }
+
+// What the map and the list draw of an answer, an entry for each of its places: {name, i, was, now, x, lo, hi (in the unit that is
+// shown; x null: a change from zero), clear}
+const read = (view, zones, unit) => placesOf(view, zones).map((place, k) => ({ ...place, ...numbers(view, k, unit) }));
 
 function numbers(of, k, unit) {
   const get = (name) => of[name] && (k === null ? of[name] : of[name][k]);
@@ -137,32 +140,18 @@ function Controls({ view, panel, runs, run, asks, go }) {
 
 function Card({ view, ground, panel, base, asks, some, go, clear }) {
   const alone = view.change === undefined, unit = alone ? "" : asks.unit;
-  const [pinned, pin] = useState(-1);  // places on the map: the area that was clicked, and the one whose row the pointer is on
-  const [over, setOver] = useState(-1);
-  const drawn = !!ground.points;
-  const zones = useMemo(() => view.by && drawn ? joined(ground, inOrder(view.of, ground.ids), view.names) : ground, [ground, view.by, view.of && view.of.area.join(), view.names && view.names.join("|")]);
   const entries = useMemo(() => read(view, view.by ? { ids: [], names: [] } : ground, unit), [view, ground, unit]);
-  const paint = useMemo(() => colours(entries, alone), [entries]);
-  const on = useMemo(() => new Map(entries.map((e) => [e.i, e])), [entries]);
-  const fill = useMemo(() => zones.ids.map((_, i) => on.has(i) ? paint.of(on.get(i)) : null), [zones, paint]);
   const rows = rowsIn(view, panel), total = numbers(view.total, null, unit), nowhere = view.nowhere;
   const option = view.key === null ? null : options(panel).find((o) => o.id === picked(view));
   const area = view.areas.find((a) => a.column === view.by), place = view.places.find((p) => p.name === view.at);
   if (!total.was && !total.now) return html`<section class="ccard cstate"><h2>Nothing to count</h2><p class="mut">None of the ${rows.toLowerCase()} are like this${some ? " under these filters" : ""}.</p>${some ? html`<button class="btn strong" onClick=${clear}>Clear filters</button>` : null}</section>`;
-  const words = { base, run: view.run, unit, alone };
-  const scene = () => [over !== pinned && over >= 0 && { kind: "ring", zone: over, colour: "#17171c", width: 2, passing: true }, pinned >= 0 && { kind: "ring", zone: pinned, colour: "#17171c", width: 3 }];
+  const words = wordsOf({ base, run: view.run, unit, alone });
   const what = `${rows}${option ? `: ${option.says}` : view.key === null ? "" : `: ${view.key.join(", ")}`}`;
   const unclear = alone ? 0 : entries.filter((e) => e.change && !e.clear).length, moved = alone ? 0 : entries.filter((e) => e.change).length;
   return html`<article class="ccard cmap" aria-label="Map">
     <div class="cpanel-head"><div><h2>${what}</h2><p class="mut sm"><span class="mono">${soft(view.panel)}</span>, by zone of ${place.said.toLowerCase()}${area ? `, put together by ${area.said.toLowerCase()}` : ""}</p></div>
       <p class="cmap-total"><strong>${alone ? count(total.was) : saidChange(total.x, unit)}</strong><span class="mut sm">${alone ? "in all" : total.change ? html`in all, ${total.clear ? saidRange(total, unit) : "which could be chance"}` : "no change in all"}</span></p></div>
-    <div class="cmap-both">
-      ${drawn ? html`<div class="cmap-box"><${ZoneMap} zones=${zones} shade=${(i) => fill[i]} shadeKey=${fill} scene=${scene} zoneSays=${(i) => on.has(i) ? tip(on.get(i), words) : zones.names[i] || (view.by ? "" : `Zone ${zones.ids[i]}: none`)}
-          onZone=${(i) => pin(i === pinned ? -1 : i)} says=${`Map of ${what}: ${alone ? "how many" : "the change"} in each ${area ? area.said.toLowerCase() : "zone"}. The list beside it says the same.`}>
-          <${Key} paint=${paint} words=${words} /><//></div>`
-        : html`<p class="mut cmap-none">There is no map here. ${first(ground.why || "nothing says where the zones are")}. The list says the same.</p>`}
-      <${List} entries=${entries} paint=${paint} words=${words} pinned=${pinned} pin=${pin} over=${setOver} on=${on} />
-    </div>
+    <${Places} view=${view} ground=${ground} entries=${entries} words=${words} says=${`Map of ${what}: ${alone ? "how many" : "the change"} in each ${area ? area.said.toLowerCase() : "zone"}. The list beside it says the same.`} />
     ${unclear > moved / 2 ? html`<p class="cwarn sm">In ${whole(unclear)} of the ${whole(moved)} ${area ? "areas" : "zones"} with a change, it could be chance: too few households changed there.${larger(view) ? html` Larger areas tell more: <button class="link" onClick=${() => go({ area: larger(view).column })}>show ${larger(view).said.toLowerCase()} (${larger(view).n})</button>.` : ""}</p>` : null}
     ${nowhere.was || nowhere.now ? html`<p class="mut sm">Not on the map: ${count(alone ? nowhere.was : nowhere.now)} ${rows.toLowerCase()} without such a zone${alone ? "" : `, ${count(nowhere.was)} in ${base}`}.</p>` : null}
     ${alone ? null : html`<p class="mut csmall">A range holds the change 95 times in 100, ${view.ranged === "seeds" ? "as told by the seeds of the runs" : "as told by how many households changed, and by how much"}. Pale: the range has zero in it, so the change could be chance.</p>`}
@@ -178,36 +167,65 @@ export function inOrder({ zones, area }, ids) {
   return ids.map((id) => of.get(id) ?? -1);
 }
 
-function tip(e, { base, run, unit, alone }) {
-  if (alone) return `${e.name}\n${count(e.was)}`;
-  if (!e.change) return `${e.name}\n${count(e.was)} in both`;
-  const range = saidRange(e, unit);
-  return `${e.name}\n${saidChange(e.x, unit)}${range ? ` (${range})` : ""}${e.clear ? "" : "\nCould be chance"}\n${base}: ${count(e.was)}\n${run}: ${count(e.now)}`;
+// What the map, its key and its list say of an entry, where each is a count and its change: {alone (nothing stands beside the base), value, range
+// and tip (of an entry, as text), own (of the one that was clicked), number (of the key), less and more (the ends of the key), title (of the
+// list), none (that nothing is clear, or that nothing changed), nobody (of a zone without an entry)}
+function wordsOf({ base, run, unit, alone }) {
+  const value = (e) => alone ? count(e.was) : saidChange(e.x, unit), range = (e) => alone ? "" : saidRange(e, unit);
+  return {
+    alone, value, range, number: (b) => `${b}${unit === "percent" ? "%" : ""}`, less: alone ? "Few" : "Less", more: alone ? "Many" : "More",
+    tip: (e) => {
+      if (alone) return `${e.name}\n${count(e.was)}`;
+      if (!e.change) return `${e.name}\n${count(e.was)} in both`;
+      return `${e.name}\n${value(e)}${range(e) ? ` (${range(e)})` : ""}${e.clear ? "" : "\nCould be chance"}\n${base}: ${count(e.was)}\n${run}: ${count(e.now)}`;
+    },
+    own: (e) => alone ? count(e.was) : html`${e.change ? value(e) : "No change"}${e.change && range(e) ? html` <span class="mut">(${range(e)})</span>` : ""}<br /><span class="mut sm">${base}: ${count(e.was)}. ${run}: ${count(e.now)}.${!e.change || e.clear ? "" : " Could be chance."}</span>`,
+    title: alone ? "The most" : "The largest clear changes", none: ["No place has a clear change", "No place has a change"], nobody: "none",
+  };
+}
+
+// The map and the list beside it. view: {by, of, names} of the answer; ground: the zones; says: what the map is of, for those who don't see it
+export function Places({ view, ground, entries, words, says }) {
+  const [pinned, pin] = useState(-1);  // places on the map: the area that was clicked, and the one whose row the pointer is on
+  const [over, setOver] = useState(-1);
+  const drawn = !!ground.points;
+  const zones = useMemo(() => view.by && drawn ? joined(ground, inOrder(view.of, ground.ids), view.names) : ground, [ground, view.by, view.of && view.of.area.join(), view.names && view.names.join("|")]);
+  const paint = useMemo(() => colours(entries, words.alone), [entries]);
+  const on = useMemo(() => new Map(entries.map((e) => [e.i, e])), [entries]);
+  const fill = useMemo(() => zones.ids.map((_, i) => on.has(i) ? paint.of(on.get(i)) : null), [zones, paint]);
+  const scene = () => [over !== pinned && over >= 0 && { kind: "ring", zone: over, colour: "#17171c", width: 2, passing: true }, pinned >= 0 && { kind: "ring", zone: pinned, colour: "#17171c", width: 3 }];
+  return html`<div class="cmap-both">
+      ${drawn ? html`<div class="cmap-box"><${ZoneMap} zones=${zones} shade=${(i) => fill[i]} shadeKey=${fill} scene=${scene} zoneSays=${(i) => on.has(i) ? words.tip(on.get(i)) : zones.names[i] || (view.by ? "" : `Zone ${zones.ids[i]}: ${words.nobody}`)}
+          onZone=${(i) => pin(i === pinned ? -1 : i)} says=${says}>
+          <${Key} paint=${paint} words=${words} /><//></div>`
+        : html`<p class="mut cmap-none">There is no map here. ${first(ground.why || "nothing says where the zones are")}. The list says the same.</p>`}
+      <${List} entries=${entries} paint=${paint} words=${words} pinned=${pinned} pin=${pin} over=${setOver} on=${on} />
+    </div>`;
 }
 
 // what the colours say, over the map
-export function Key({ paint, words: { unit, alone } }) {
-  const { ends, less, more, own, chance } = paint, said = (b, sign) => `${sign}${b >= 1 ? whole(b) : b}${unit === "percent" ? "%" : ""}`;
+export function Key({ paint, words: { alone, number = String, less: least = "Less", more: most = "More" } }) {
+  const { ends, less, more, own, chance } = paint, said = (b, sign) => `${sign}${number(Number.isInteger(b) ? whole(b) : b)}`;
   const strip = (scale, sign) => html`<span class="cramp">${scale.map((c, k) => html`<span key=${c}><i style=${{ background: c }}></i>${k < scale.length - 1 && ends[k] !== undefined ? html`<b>${said(ends[k], sign)}</b>` : null}</span>`)}</span>`;
   const back = (scale) => html`<span class="cramp">${[...scale].map((c, k) => ({ c, k })).reverse().map(({ c, k }) => html`<span key=${c}><i style=${{ background: c }}></i>${k > 0 && ends[k - 1] !== undefined ? html`<b>${said(ends[k - 1], "\u2212")}</b>` : null}</span>`)}</span>`;
-  if (alone) return own.length ? html`<div class="ckeys"><div><span>Few</span>${strip(own, "")}<span>Many</span></div></div>` : null;
+  if (alone) return own.length ? html`<div class="ckeys"><div><span>${least}</span>${strip(own, "")}<span>${most}</span></div></div>` : null;
   return html`<div class="ckeys">
-    ${less.length || more.length ? html`<div>${less.length ? html`<span>Less</span>${back(less)}` : null}${more.length ? html`${strip(more, "+")}<span>More</span>` : null}</div>` : html`<div><span>${chance ? "No clear change" : "No change"}</span></div>`}
+    ${less.length || more.length ? html`<div>${less.length ? html`<span>${least}</span>${back(less)}` : null}${more.length ? html`${strip(more, "+")}<span>${most}</span>` : null}</div>` : html`<div><span>${chance ? "No clear change" : "No change"}</span></div>`}
     ${chance ? html`<div><span class="cramp"><span><i style=${{ background: CHANCE.less }}></i></span><span><i style=${{ background: CHANCE.more }}></i></span></span><span>Could be chance</span></div>` : null}</div>`;
 }
 
 // The same numbers as a list, the largest first and the clear ones before the others
 function List({ entries, paint, words, pinned, pin, over, on }) {
   const [all, setAll] = useState(false);
-  const { alone, unit, base, run } = words;
+  const { alone } = words;
   const sorted = useMemo(() => entries.filter((e) => alone ? e.x : e.change).sort((a, b) => b.clear - a.clear || (b.x === null) - (a.x === null) || Math.abs(b.x) - Math.abs(a.x) || Math.abs(b.change) - Math.abs(a.change)), [entries]);
   const clear = sorted.filter((e) => e.clear).length, own = on.get(pinned);
   const shown = sorted.slice(0, all ? MOST : LISTED);
-  return html`<div class="cmap-list"><h3>${alone ? "The most" : clear ? "The largest clear changes" : sorted.length ? "No place has a clear change" : "No place has a change"}</h3>
+  return html`<div class="cmap-list"><h3>${alone || clear ? words.title : words.none[sorted.length ? 0 : 1]}</h3>
     ${own ? html`<div class="cmap-own" role="status"><p><strong>${own.name}</strong> <button class="link" onClick=${() => pin(-1)} aria-label=${`Let go of ${own.name}`}>Close</button></p>
-      <p>${alone ? count(own.was) : html`${own.change ? saidChange(own.x, unit) : "No change"}${own.change && saidRange(own, unit) ? html` <span class="mut">(${saidRange(own, unit)})</span>` : ""}<br /><span class="mut sm">${base}: ${count(own.was)}. ${run}: ${count(own.now)}.${!own.change || own.clear ? "" : " Could be chance."}</span>`}</p></div>` : null}
-    <ol onPointerLeave=${() => over(-1)}>${shown.map((e) => html`<li key=${`${e.i} ${e.name}`}><button class=${e.clear ? "" : "cchance"} aria-pressed=${e.i === pinned && e.i >= 0} disabled=${e.i < 0} title=${tip(e, words)} onPointerEnter=${() => over(e.i)} onClick=${() => pin(e.i === pinned ? -1 : e.i)}>
-      <i style=${{ background: paint.of(e) }}></i><span>${e.name}</span><b>${alone ? count(e.was) : saidChange(e.x, unit)}</b>${alone ? null : html`<small>${e.clear ? saidRange(e, unit) : "could be chance"}</small>`}</button></li>`)}</ol>
+      <p>${words.own(own)}</p></div>` : null}
+    <ol onPointerLeave=${() => over(-1)}>${shown.map((e) => html`<li key=${`${e.i} ${e.name}`}><button class=${e.clear ? "" : "cchance"} aria-pressed=${e.i === pinned && e.i >= 0} disabled=${e.i < 0} title=${words.tip(e)} onPointerEnter=${() => over(e.i)} onClick=${() => pin(e.i === pinned ? -1 : e.i)}>
+      <i style=${{ background: paint.of(e) }}></i><span>${e.name}</span><b>${words.value(e)}</b>${alone ? null : html`<small>${e.clear ? words.range(e) : "could be chance"}</small>`}</button></li>`)}</ol>
     ${sorted.length > LISTED ? html`<button class="link sm" aria-expanded=${all} onClick=${() => setAll(!all)}>${all ? `Show the first ${LISTED} only` : sorted.length > MOST ? `Show the first ${MOST} of ${whole(sorted.length)}` : `Show all ${sorted.length}`}</button>` : null}
   </div>`;
 }

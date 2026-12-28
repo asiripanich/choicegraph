@@ -63,12 +63,12 @@ def test_a_constant_and_one_number_of_a_table_of_them(decl):
     assert bus.changes(2.0) == {"constants": {"fare_factor": {"bus": 2.0}}}
 
 
-def test_skims_keep_the_other_numbers_that_the_project_reads_skims_times(decl):
+def test_skims_start_from_what_the_project_reads_them_times(decl):
     fares = knob(decl, "SOV_FAR", SKIMS)
-    assert fares.own == 1.0
-    assert fares.changes(0.5) == {"skims": {"times": {"SOV_TIME": 1.1, "WLK_FAR": 0.9, "SOV_FAR": 0.5}}}
-    time = knob(decl, "skims/SOV_TIME", SKIMS)
-    assert time.own == 1.1 and time.changes(1.2) == {"skims": {"times": {"WLK_FAR": 0.9, "SOV_TIME": 1.2}}}
+    assert fares.own == 1.0 and fares.changes(0.5) == {"skims": {"times": {"SOV_FAR": 0.5}}}
+    assert [knob(decl, name, SKIMS).own for name in ("skims/SOV_TIME", "*_TIME", "WLK*")] == [1.1, 1.1, 0.9]
+    with pytest.raises(SpecError, match="reads SOV_FAR times 1 and WLK_FAR times 0.9: name skims"):
+        knob(decl, "*_FAR", SKIMS)
 
 
 @pytest.mark.parametrize(

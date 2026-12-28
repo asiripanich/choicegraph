@@ -39,6 +39,7 @@ from ..packages.decl import DEFAULT_CHUNK_MB
 from ..packages.runplan import packages_of, parse_flows
 from ..steps.package_files import step_names
 from ..tables import constants
+from ..world.catalog import take_scaling
 from ..world.inputs import changed
 from . import coefficient_rows, fetch, local, zone_map
 from .options import FLAGS
@@ -333,6 +334,7 @@ def _coefficients(rows: coefficient_rows.Rows, origins: dict[str, str] | str) ->
 
 
 BY_DEFAULT = "(default)"  # where a value came from that no file sets
+KEYS_NAMED = 4  # keys of an entry that are named of those that another file gave
 
 
 def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str]]:
@@ -340,11 +342,13 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
     each option, each inputs: entry, each step change (steps:) and each key of map: on its own row, and each constant of constants.yaml (constants.<name>). An option's source is project.yaml, a project it extends,
     local.yaml, or --option (`overrides`)."""
     resolved = resolve(decl.config)
-    scenario = decl.scenario
+    scenarios = decl.scenario.layers if decl.scenario is not None else ()
     given = [(layer.label, raw.get(INPUTS)) for layer, raw in zip(*chain_of(decl.config))]
-    if scenario is not None and scenario.inputs:
+    for scenario in scenarios:
         given.insert(0, (scenario.label, scenario.inputs))
         resolved.raw[INPUTS] = changed(resolved.raw.get(INPUTS), scenario.inputs)
+    if any(s.skims is not None or s.scaling is not None for s in scenarios):
+        resolved.raw.setdefault("skims", None)
     rows: list[tuple[str, str, str]] = []
     for key, value in resolved.raw.items():
         if key == "options" and isinstance(value, dict):
@@ -358,8 +362,10 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
                 )
         elif key == INPUTS and isinstance(value, dict):
             rows += [
-                (f"{key}.{table}", _value(entry), _input_from(given, table, entry)) for table, entry in value.items()
+                (f"{key}.{table}", _value(entry), _given_by(given, table, entry)) for table, entry in value.items()
             ]
+        elif key == "skims":
+            rows += _skims(value, resolved.origins.get(key, OWN), scenarios)
         elif key in (fetch.KEY, step_changes.KEY, zone_map.KEY) and isinstance(value, dict):
             rows += [
                 (f"{key}.{name}", _value(entry), resolved.origins.get(f"{key}.{name}", OWN))
@@ -368,9 +374,12 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
         else:
             rows.append((key, _value(value), resolved.origins.get(key, OWN)))
     rows += _coefficients(resolved.rows, resolved.origins)
+    below = constants.load(decl.chain) if scenarios else decl.constants
     for name, value in decl.constants.values.items():  # of the chain's constants.yaml: c.name
-        origin = decl.constants.origins.get(name, OWN)
-        rows.append((f"constants.{name}", _value(value), constants.FILE if origin == OWN else origin))
+        origin = below.origins.get(name, OWN)
+        said = [(s.label, s.constants) for s in reversed(scenarios)]
+        said.append((constants.FILE if origin == OWN else origin, below.values))
+        rows.append((f"constants.{name}", _value(value), _given_by(said, name, value)))
     for name in FLAGS:  # sample: of project.yaml, and what local.yaml or a flag says instead
         value = (overrides or {}).get(name, decl.options.get(name))
         if value is not None:
@@ -380,11 +389,7 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
     for name, value in (overrides or {}).items():
         if name not in decl.options and name not in FLAGS:
             rows.append((f"options.{name}", _value(value), "--option"))
-    if scenario is not None:  # the skims it replaces, and the coefficient rows it changes
-        skims = {"skims": scenario.skims} if scenario.skims is not None else {}
-        skims |= {"skims.times": str(scenario.scaling)} if scenario.scaling is not None else {}
-        rows = [(k, _value(skims[k]), scenario.label) if k in skims else (k, v, o) for k, v, o in rows]
-        rows += [(k, _value(v), scenario.label) for k, v in skims.items() if k not in {r[0] for r in rows}]
+    for scenario in scenarios:  # the coefficient rows it changes
         own = {f"{coefficient_rows.KEY}.{named.model}.{named.value[0]}" for named in scenario.rows if named.value}
         rows = [r for r in rows if r[0] not in own] + _coefficients(scenario.rows, scenario.label)
     rows += [(k, _value(v), local.FILE) for k, v in local.read(decl.config).given.items()]  # how this machine runs it
@@ -393,17 +398,30 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
     return rows
 
 
-def _input_from(given: list[tuple[str, dict | None]], table: str, entry: dict) -> str:
-    """The file that changed a table's entry last, and those that gave the keys it left as they were. given: `inputs:` of
-    each, the nearest first."""
-    gave = [(label, own[table]) for label, own in given if own and own.get(table) is not None]
+def _skims(value: object, origin: str, scenarios) -> list[tuple[str, str, str]]:
+    """The stores that skims: names, and each number of its times:, by the file that says it last."""
+    said: dict[str, tuple[object, str]] = {}
+    files = [(origin, *take_scaling(value, origin)), *((s.label, s.skims, s.scaling) for s in scenarios)]
+    for label, stores, scaling in files:
+        if stores is not None:  # they are read as they are, not times the numbers of the files below
+            said = {"skims": (stores, label)}
+        if scaling is not None:
+            said |= {f"skims.times.{pattern}": (factor, label) for pattern, factor in scaling.factors.items()}
+    return [(key, _value(shown), label) for key, (shown, label) in said.items()]
+
+
+def _given_by(given: list[tuple[str, dict | None]], name: str, entry: object) -> str:
+    """The file that changed an entry last, of inputs: or a constant, and those that gave the keys it left as they were.
+    given: what each file says of all of them, the nearest first."""
+    gave = [(label, own[name]) for label, own in given if own and own.get(name) is not None]
     last = gave[0][0]
     others: dict[str, list[str]] = {}
-    for key in entry:
-        by = next(label for label, own in gave if key in (own if isinstance(own, dict) else ("file",)))
+    for key in entry if isinstance(entry, dict) else ():
+        by = next(label for label, own in gave if key in (map(str, own) if isinstance(own, dict) else ("file",)))
         if by != last:
             others.setdefault(by, []).append(f"{key}:")
-    return "; ".join([last, *(f"{', '.join(keys)} {label}" for label, keys in others.items())])
+    many = {label: f" and {len(keys) - KEYS_NAMED} more" * (len(keys) > KEYS_NAMED) for label, keys in others.items()}
+    return "; ".join([last, *(f"{', '.join(keys[:KEYS_NAMED])}{many[by]} {by}" for by, keys in others.items())])
 
 
 def _origin(decl, overrides: dict | None, name: str) -> str:

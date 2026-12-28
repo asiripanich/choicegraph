@@ -271,7 +271,7 @@ def lint(decl: ProjectDecl, knob: Knob, x: float) -> None:
         read = coefficient_rows.split(knob.name, knob.name)[0] in graph.constants_read
     else:
         names = {name for t in graph.touched[: len(graph.plan.steps)] for where, name in t.reads if where == "skims"}
-        read = ALL in names or bool(Scaling({knob.name: x}, "").within(names))
+        read = ALL in names or bool(Scaling({knob.name: x}, "").given(names))
     if not read:
         raise NotRun(f"no step of the run reads {knob.name}, so no result moves with it")
 

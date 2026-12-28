@@ -6,16 +6,21 @@ close to the base's: starting the loop there takes fewer passes than starting fr
 
 `choicegraph run . --scenario NAME` starts the loop from the newest skim version that the base run kept, when that run
 finished with the same seed, flow, packages, mode and options. The base run is runs/base (runs/FLOW for another flow), or
-the run that --base gives. The version is linked into the scenario's own run folder (copied where the disk cannot link),
-so the base can be run again or deleted, and laid over the skims when the loop begins: the steps before the loop read the
-skims the base's read, so their choices stay the base's. `--cold` starts from the project's skims, as the base did. The run
-says on its first lines which it does, and why when it starts cold. run.json keeps it under "warm_start", and the run that
---base gave under "base_run".
+the run that --base gives. Of a scenario that starts from another one (`extends: 2050`) it is that one's run, which is
+nearer: a toll in 2050 starts from the roads of 2050, and from those of today only when 2050 was not run. The version is
+linked into the scenario's own run folder (copied where the disk cannot link), so the base can be run again or deleted, and
+laid over the skims when the loop begins: the steps before the loop read the skims the base's read, so their choices stay the
+base's. `--cold` starts from the project's skims, as the base did. The run says on its first lines which it does, and why
+when it starts cold. run.json keeps it under "warm_start", and the run that --base gave under "base_run".
 
 Shadow prices start warm the same way, a loop or not: each model with shadow prices starts from the
 prices the base saved (state/shadow_prices/), for each zone whose target is the same in the scenario; a zone whose
 target changed (a scenario that moves jobs) starts afresh. A model the scenario leaves alone fits in its first round and
 makes the base's choices. The simulation method always starts afresh. run.json keeps the folder under "warm_prices".
+
+With the option keep_shadow_prices the scenario takes the base's prices as they are and moves none ("kept_prices"): a
+price says how short of jobs or places a zone is, so where it stays, what changes between the two runs is the scenario
+alone. That is what a benefit is measured with (core.dashboard.benefits). A run that cannot have the base's prices stops.
 
 A run that carries on from a checkpoint starts what is left to run where the checkpoint's run did, and a warning says when
 it cannot: the base was run again since, or is gone. What is over at the checkpoint keeps its record.
@@ -25,15 +30,19 @@ from __future__ import annotations
 
 import shutil
 import warnings
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import polars as pl
+
 from ...errors import SpecError
 from ...machine.files import insist
-from ..packages.runplan import DEFAULT_FLOW
+from ..choices.expected import by_simulation
 from ..settings import scenarios
+from ..settings.options import KEEP_PRICES_OPTION
 from ..steps.steps import ModelStep
 from ..tables.stack import link_file
 from ..world.layout import Layout
@@ -42,6 +51,7 @@ from . import runs, seeds
 if TYPE_CHECKING:
     from ..project import Project
     from ..settings.project_decl import ProjectDecl
+    from ..settings.scenarios import Scenario
 
 
 @dataclass(frozen=True)
@@ -93,19 +103,22 @@ class Warm:
     times: WarmStart | None = None  # the road times its first loop starts from; None: the project's skims
     prices: Path | None = None  # the folder of the shadow prices its models start from; None: they start afresh
     lines: tuple[str, ...] = field(default=(), compare=False)  # what the run says of it on its first lines
+    kept: bool = False  # the prices stay as they are there, whatever the scenario does (keep_shadow_prices)
     base: str | None = None  # the run that --base gave, as run.json names it (runs.in_project); None: the default
 
     @classmethod
     def recorded(cls, meta: dict) -> Warm:
         """Where the run started that this run.json is of."""
         times, prices = meta.get("warm_start"), meta.get("warm_prices")
-        return cls(WarmStart(**times) if times else None, Path(prices) if prices else None, base=meta.get("base_run"))
+        folder, kept = Path(prices) if prices else None, bool(meta.get("kept_prices"))
+        return cls(WarmStart(**times) if times else None, folder, kept=kept, base=meta.get("base_run"))
 
     def record(self) -> dict:
         """What run.json keeps of it."""
         return {
             "warm_start": None if self.times is None else self.times.record(),
             "warm_prices": None if self.prices is None else str(self.prices),
+            "kept_prices": self.kept,
             "base_run": self.base,
         }
 
@@ -113,18 +126,25 @@ class Warm:
 COLD = Warm()  # a run with no scenario, or with no base run to start from
 
 
-def base_name(decl) -> str:
-    """The name of the run a scenario's run is compared with and warm started from: its flow's run without the
-    scenario (base, or the flow's name for a flow that is not the default)."""
-    first = next(iter(decl.flows), DEFAULT_FLOW)
-    return runs.DEFAULT_NAME if decl.flow == first else decl.flow
+def bases(decl: ProjectDecl, below: Sequence[str] | None = None) -> list[str]:
+    """The names of the runs that a scenario's run may be compared with and warm started from, the nearest first: the runs
+    of the scenarios that it starts from, and last its flow's run without a scenario (base, or the flow's name for a flow
+    that is not the default). below: the names of those scenarios, when a run's record has them (`scenario_extends`)."""
+    if below is None:
+        below = decl.scenario.below if decl.scenario is not None else ()
+    return [runs.usual_name(decl, name) for name in (*below, None)]
 
 
-def base_run(decl, given: str | None = None) -> Path:
-    """The folder of that run, or of the one --base gave (`Warm.base`): the one with this seed when the base was run
-    with several (run --seeds)."""
-    folder = runs.run_folder(decl.root, base_name(decl)) if given is None else Path(decl.root) / given
-    return seeds.folder_of(folder, decl.seed) if seeds.is_seeds(folder) else folder
+def base_run(decl: ProjectDecl) -> Path:
+    """The folder of the run that a scenario's run is compared with when nobody says which: the nearest of `bases` that there
+    is, or the project's own when none of them is."""
+    folders = [runs.run_folder(decl.root, name) for name in bases(decl)]
+    return next((f for f in folders if any((f / marker).exists() for marker in runs.MARKERS)), folders[-1])
+
+
+def _with_seed(folder: Path, seed: int) -> Path:
+    """The run in the folder, or the one with this seed when it was run with several (run --seeds)."""
+    return seeds.folder_of(folder, seed) if seeds.is_seeds(folder) else folder
 
 
 def find(
@@ -148,9 +168,13 @@ def find(
         return COLD
     was = COLD if ran is None else Warm.recorded(ran)
     given = was.base if base is None else runs.in_project(base, decl.root)
-    folder = base_run(decl, given)
+    if given is not None:
+        folders = [Path(decl.root) / given]
+    else:
+        folders = [runs.run_folder(decl.root, name) for name in bases(decl)]
+    start = _start(project, [_with_seed(folder, decl.seed) for folder in folders], mode, into, was, cold)
+    folder, meta, why = start.folder, start.meta, start.why
     named = runs.in_project(folder, decl.root)
-    meta, why = ({}, "") if cold else _base(project, folder, mode, into)
     again = ran is not None and "started" in meta and _started(meta) > _started(ran)
 
     def afresh(then: object) -> str:
@@ -164,16 +188,26 @@ def find(
     times, prices, lines, moved = was.times, was.prices, [], []
     if _loop_ahead(project):
         off = afresh(was.times)
-        times, line = (None, f"loop: starts from the project's skims{off}") if off else _times(decl, folder, meta)
+        times, line = (None, f"loop: starts from the project's skims{off}") if off else _times(decl, start)
         lines.append(line)
         if was.times is not None and (again or times != was.times):
             moved.append(line)
     saved = Layout.of(folder).shadow
     kept = saved.is_dir() and any(saved.glob("*.parquet"))
-    if (kept or was.prices is not None) and _prices_ahead(project):
+    keep = _keeps(project)
+    if (kept or keep or was.prices is not None) and _prices_ahead(project):
         off = afresh(was.prices) or ("" if kept else f": {named} kept none")
         prices = None if off else saved
-        line = f"start afresh{off}" if off else f"start from those of {named}; --cold starts afresh"
+        if keep and off:
+            raise SpecError(f"{KEEP_PRICES_OPTION}: there are no shadow prices of the base run to keep{off}")
+        if keep and (closed := closed_zones(saved)):
+            raise SpecError(
+                f"{KEEP_PRICES_OPTION}: {named} found the shadow prices of {', '.join(closed)} with method: simulation, which closes "
+                "full zones and leaves no price to keep. Give them method: expected in project.yaml "
+                "(steps: MODEL: {shadow_pricing: {method: expected, fail_threshold: null}}) and run the base again"
+            )
+        line = f"start from those of {named}; --cold starts afresh"
+        line = f"start afresh{off}" if off else f"those of {named}, kept as they are" if keep else line
         lines.append(f"shadow prices: {line}")
         if was.prices is not None and (again or prices is None):
             moved.append(lines[-1])
@@ -184,7 +218,20 @@ def find(
             + "\n  ".join(moved),
             stacklevel=4,  # who called resume
         )
-    return Warm(times, prices, tuple(lines), given)
+    return Warm(times, prices, tuple(lines), keep and prices is not None, given)
+
+
+def closed_zones(prices: Path) -> list[str]:
+    """The models of this folder of shadow prices whose full zones were closed (method: simulation), so that they have none."""
+    return [file.stem for file in sorted(prices.glob("*.parquet")) if by_simulation(pl.read_parquet(file))]
+
+
+def _keeps(project: Project) -> bool:
+    """Whether the option keep_shadow_prices is on."""
+    asked = project.options.get(KEEP_PRICES_OPTION)
+    if asked not in (None, True, False, "true", "false"):
+        raise SpecError(f"{KEEP_PRICES_OPTION}: true or false, not {asked!r}")
+    return asked in (True, "true")
 
 
 def _started(meta: dict) -> datetime:
@@ -208,12 +255,14 @@ def _steps_over(project: Project) -> int:
     return 0 if project._upto is None else project._upto[0]
 
 
-def _times(decl: ProjectDecl, folder: Path, meta: dict) -> tuple[WarmStart | None, str]:
-    """The road times that the base run in `folder` ended on, and the line that says so, or why there are none."""
+def _times(decl: ProjectDecl, start: _Base) -> tuple[WarmStart | None, str]:
+    """The road times that the base run ended on, and the line that says so, or why there are none."""
+    folder, meta = start.folder, start.meta
     named = runs.in_project(folder, decl.root)
     versions = (meta.get("state") or {}).get("skim_versions") or []
-    if decl.scenario is not None and decl.scenario.skims is not None:
-        why = f"{decl.scenario.label} names its own skims, so the base's road times are not its roads'"
+    own = next((layer.label for layer in reversed(start.over) if layer.skims is not None), None)
+    if own is not None:
+        why = f"{own} names its own skims, so the road times of {named} are not its roads'"
     elif not versions and not meta.get("saved_run", True):
         why = (
             f"{named} was run with save: {{state: false}}, so it kept no road times; run it again with "
@@ -233,24 +282,60 @@ def _times(decl: ProjectDecl, folder: Path, meta: dict) -> tuple[WarmStart | Non
     return None, f"loop: starts from the project's skims: {why}"
 
 
-def _base(project: Project, folder: Path, mode: str, into: Path | None) -> tuple[dict, str]:
-    """The base run's run.json, and why a scenario cannot start from it ('' when it can): it must have finished
-    with the scenario's seed, flow, packages, mode and options (but those the scenario sets)."""
+@dataclass(frozen=True)
+class _Base:
+    """A run that a scenario's run may start from."""
+
+    folder: Path
+    meta: dict = field(default_factory=dict)  # its run.json; empty when there is no such run, or nobody asks (--cold)
+    why: str = ""  # why the scenario's run cannot start from it, '' when it can
+    over: tuple[Scenario, ...] = ()  # the files of the scenario that say what is not as that run had it
+
+
+def _start(project: Project, folders: list[Path], mode: str, into: Path | None, was: Warm, cold: bool) -> _Base:
+    """The run that a scenario's run starts from: the first of these folders whose run it can start from; if there is none,
+    the first that has a run, with why not. A run that carries on from another keeps to the one that this started from (was)."""
+    root = project.decl.root
+    kept = [f for f in folders if _started_from(was, f, root)]
+    if cold:
+        return _Base(next((f for f in folders if runs.is_run(f)), folders[-1]))
+    found = [_base(project, folder, mode, into) for folder in kept or folders]
+    return next((b for b in found if not b.why), next((b for b in found if b.meta), found[-1]))
+
+
+def _started_from(was: Warm, folder: Path, root: Path) -> bool:
+    """Whether a run that started so (`Warm.recorded`) took its road times, or its shadow prices, from the run in this folder."""
+    named = runs.in_project(folder, root)
+    return was.prices == Layout.of(folder).shadow or was.times is not None and was.times.base == named
+
+
+def _base(project: Project, folder: Path, mode: str, into: Path | None) -> _Base:
+    """The run in this folder as the one a scenario's run starts from: it must have finished, of the project as it is or of a
+    scenario that this one starts from, with the same seed, flow, packages, mode and options (but those that the files
+    between the two set)."""
     decl, scenario = project.decl, project.decl.scenario
     assert scenario is not None  # only a scenario has a base run
     named = runs.in_project(folder, decl.root)
     if into is not None and Path(into).resolve() == folder.resolve():
-        return {}, f"this run is saved over the base run, {named}"
+        return _Base(folder, why=f"this run is saved over the base run, {named}")
     if not runs.is_run(folder):
-        return {}, f"there is no base run at {named} to start from"
+        return _Base(folder, why=f"there is no base run at {named} to start from")
     meta = runs.read(folder)
     if meta.get("status") != "finished":
-        return meta, f"{named} is {runs.status(meta) or 'unreadable'}, not finished"
+        return _Base(folder, meta, f"{named} is {runs.status(meta) or 'unreadable'}, not finished")
+    over = scenario.layers
     if meta.get("scenario"):
-        ran = meta.get("scenario_file") or scenarios.shown(meta["scenario"])
-        return meta, f"{named} ran {ran}, not the base"
-    theirs = {k: v for k, v in (meta.get("options") or {}).items() if k not in scenario.options}
-    ours = {k: v for k, v in project.options.items() if k not in scenario.options}
+        ran = meta.get("scenario_file") or meta["scenario"]
+        below = [layer.name for layer in over[:-1]]
+        if ran not in below:
+            return _Base(
+                folder, meta, f"{named} ran {scenarios.shown(ran)}, which {scenario.label} does not start from"
+            )
+        over = over[below.index(ran) + 1 :]
+    # a base run may have found the prices that this one keeps
+    own = {KEEP_PRICES_OPTION, *(name for layer in over for name in layer.options)}
+    theirs = {k: v for k, v in (meta.get("options") or {}).items() if k not in own}
+    ours = {k: v for k, v in project.options.items() if k not in own}
     state = meta.get("state") or {}
     for what, was, now in [
         ("seed", meta.get("seed"), decl.seed),
@@ -259,13 +344,13 @@ def _base(project: Project, folder: Path, mode: str, into: Path | None) -> tuple
         ("mode", state.get("mode", "micro"), mode),
     ]:
         if was != now:
-            return meta, f"{named} ran with {what} {was}, this run with {now}"
+            return _Base(folder, meta, f"{named} ran with {what} {was}, this run with {now}")
     theirs, ours = _plain(theirs), _plain(ours)
     differ = sorted(k for k in {*theirs, *ours} if theirs.get(k) != ours.get(k))
     if differ:
         was_, now_ = (", ".join(f"{k}={o.get(k)}" for k in differ) for o in (theirs, ours))
-        return meta, f"{named} ran with {was_}, this run with {now_}"
-    return meta, ""
+        return _Base(folder, meta, f"{named} ran with {was_}, this run with {now_}")
+    return _Base(folder, meta, over=over)
 
 
 def _plain(options: dict) -> dict:
