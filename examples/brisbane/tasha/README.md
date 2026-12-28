@@ -41,6 +41,8 @@ Neither model has seen these homes: they are the third of the survey of 2025 and
 The rest of the survey is there because two parts of one survey are never the same: no model can be expected to come nearer than that.
 `../calibrated` was calibrated in five stages, hours and distances included, and this one in two: how much people do, and how they travel.
 
+All of South East Queensland, 3.8 million people, takes 4 minutes on 4 cores, as long as `../calibrated`, but 8.0 GB of memory where `../calibrated` needs 3.0. With `--blocks 16` it is 4.9 GB and 4 minutes 26 seconds.
+
 ## Make it
 
 From the repository's folder, after [../build.py](../build.py) and [../targets.py](../targets.py):
@@ -70,10 +72,13 @@ uv run --extra aequilibrae python $P/compare.py       # beside ../calibrated/run
 
 ## Known limits
 
-- **Too many tours only to drive someone.** In the survey a child often stays in the car while the parent does an errand. Here the errand
-  comes first, and then the child.
+- **Too many tours only to drive someone**: 151 for every 1,000 people, where the homes kept aside have 118. Most of the extra ones take
+  one child to or from school (57, and 40 in the survey's other homes), a child to a shop, sport or a visit (16, not 3), or an adult
+  (22, not 12). One reason: in the survey, a parent who drives a child to a shop, sport or a visit stays there too 9 times out of 10,
+  and here 7 times.
 - **Lifts by people of other homes** (`RIDE`) and to a station (`KISS_RIDE`) have no driver behind them.
 - **Hours are not calibrated**, and tours from work are the ones of `../calibrated`.
+- **A car left at a station**: the way out and the way back can go through two different stations, as in `../calibrated`.
 - **The cars don't go on the roads yet**: travel times are the survey's.
 
 ## What is in the folder
