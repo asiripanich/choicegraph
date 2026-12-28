@@ -1,0 +1,28 @@
+# How strongly the model reacts to small changes, beside what is known from real life: `choicegraph react` (docs/reactions.md).
+# The ranges are British, from guidance for models like this one. Change them, or name others that suit your region.
+# What a mile of driving costs is a number of each vehicle here, not a constant, so no test changes it.
+dearer_transit:
+  description: Transit fares are 10% higher
+  by: 1.1
+  skims: ["*_FARE"]
+  reacts:
+    transit_trips:
+      summary: trip_mode_choice
+      rows: [TRANSIT]
+      range: [-0.9, -0.2]
+      source: UK Department for Transport, TAG unit M2.1 (November 2025), table 6
+      link: https://www.gov.uk/government/publications/tag-unit-m2-1-variable-demand-modelling
+      note: For changes that have lasted longer than a year.
+slower_driving:
+  description: Driving takes 10% longer
+  by: 1.1
+  skims: ["SOV_*_TIME|HOV2_*_TIME|HOV3_*_TIME"]
+  reacts:
+    car_trips:
+      summary: trip_mode_choice
+      rows: [AUTO]
+      range: [-0.75, 0]
+      source: UK Department for Transport, TAG unit M2.1 (November 2025), table 6
+      link: https://www.gov.uk/government/publications/tag-unit-m2-1-variable-demand-modelling
+      note: The table only says that it should not be stronger than -0.75.
+    car_miles: {summary: total_vmt}

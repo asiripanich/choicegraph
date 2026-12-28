@@ -50,6 +50,7 @@ NAMED = {
     "models.yaml": "extension_models",
     "summaries.yaml": "summaries",
     "segments.yaml": "segments",
+    "reactions.yaml": "reactions",
     "constants.yaml": "constants",
     "calibration.yaml": "calibration",
     "estimation.yaml": "estimation",

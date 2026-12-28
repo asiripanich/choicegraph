@@ -69,5 +69,7 @@ def still(folder: Path, run: dict) -> bool:
 def summary(folder: str | Path) -> dict:
     """What `choicegraph list` shows of a batch as one row, in the shape of a run.json."""
     meta = read(folder)
+    taken = {"seconds": 0.0, "peak_gb": None}  # a run that was there already took no time here
+    meta["runs"] = {name: {**taken, **run} for name, run in meta["runs"].items()}
     out = study_runs.summed_up(meta, meta.get("kind") or "batch")
     return {**out, "scenario": None}
