@@ -1246,6 +1246,7 @@ def test_scenarios_on_a_phone_keep_the_names_in_sight(app, page, city):
     go(page, app, "scenarios")
     box = cell(page, "walk_limit", "short_walks")
     types(page, box, "0.3")
+    sees(page, "was 0.5")
     assert "0.3" in (city / "scenarios/short_walks.yaml").read_text(encoding="utf-8")
     page.locator(".scn").evaluate("e => { e.scrollLeft = 999; }")
     name = page.locator(".scn-row .scn-what", has_text="walk_limit").bounding_box()
