@@ -2127,6 +2127,25 @@ def types(page, box, text: str) -> None:
     settled(page)
 
 
+def test_the_keyboard_stays_in_a_box_while_a_new_scenario_is_made(app, page, city):
+    """Its name takes the keyboard once it is there, and that would lose the rest of what somebody types meanwhile."""
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="New scenario").click()
+    page.get_by_label("Name of the scenario").fill("later")
+    with held_back(page, "/api/edit"):
+        page.get_by_role("button", name="Make it").click()
+        cell(page, "walk_limit", "short_walks").click()
+        page.keyboard.press("Control+a")
+        page.keyboard.type("1")
+    cell(page, "walk_limit", "later").wait_for()
+    page.wait_for_timeout(100)  # a frame or two
+    page.keyboard.type("2.75")
+    page.keyboard.press("Enter")
+    settled(page)
+    sees(page, "was 0.5")
+    assert "walk_limit: 12.75" in (city / "scenarios/short_walks.yaml").read_text(encoding="utf-8")
+
+
 def test_scenarios_are_changed_side_by_side_and_a_new_one_is_made_and_run(app, page, city):
     file, more = city / "scenarios/short_walks.yaml", city / "scenarios/long_walks.yaml"
     go(page, app)
