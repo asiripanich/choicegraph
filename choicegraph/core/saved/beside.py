@@ -18,6 +18,7 @@ import polars as pl
 from ..._yaml import read_yaml
 from ...data import key_text
 from ...errors import SpecError
+from ..packages.decl import HOUSEHOLDS, PERSONS
 from ..reporting.words import and_
 from ..settings import scenarios
 from ..settings.extends import Layer
@@ -52,14 +53,15 @@ class OtherPeople(SpecError):
 
 
 def other_people(a: Results, b: Results) -> str:
-    """Why the runs' choices differ whatever the scenario does ('' when they are of the same people with the same
-    random draws): another sample, or another seed."""
+    """Why the runs' choices differ whatever the scenario does ('' when nothing but the scenario makes them differ): another
+    share of the households in the sample, or another seed."""
     was, now = _sample(a.meta), _sample(b.meta)
     tables = sorted(t for t in {*was, *now} if was.get(t) != now.get(t))
     if tables:
+        same = " (a sample in percent, such as 10%, is the same share of both)" if other_households(a, b) else ""
         return (
             f"{a.name} ran {', '.join(_share(was, t) for t in tables)} and {b.name} "
-            f"{', '.join(_share(now, t) for t in tables)}, so the change between them is mostly the sample's"
+            f"{', '.join(_share(now, t) for t in tables)}, so the change between them is mostly the sample's{same}"
         )
     if a.meta.get("seed") != b.meta.get("seed"):
         return (
@@ -67,6 +69,46 @@ def other_people(a: Results, b: Results) -> str:
             f"change between them is the random draws'"
         )
     return ""
+
+
+def other_households(a: Results, b: Results) -> bool:
+    """Whether the runs are of other households, as those of today and of a future year are: the scenario of one of them reads
+    them, or their people, from files of its own, or one has more of them. The same number names another household then."""
+    was, now = ((s.meta.get("state") or {}).get("project") or {} for s in (a, b))
+    entries = {f"inputs: {table}" for table in (HOUSEHOLDS, PERSONS)}
+    if any(was[k] != now[k] for k in entries & was.keys() & now.keys()):
+        if any(f"inputs: {table}" in entries for s in _apart(a, b)[0] for table in s.inputs):
+            return True
+    if _sample(a.meta) != _sample(b.meta):  # another share of the same ones, as far as their number says
+        return False
+    one, other = homes(a), homes(b)
+    return one is not None and other is not None and one != other
+
+
+def homes(run: Results) -> int | None:
+    """How many households the run had, with those that it skipped; None of one that keeps no tables."""
+    file = Layout(run.folder).world / "entity" / f"{HOUSEHOLDS}.parquet"
+    return pl.scan_parquet(file).select(pl.len()).collect().item() + len(run.skipped()) if file.is_file() else None
+
+
+def said_of_households(pairs: Sequence[tuple[Results, Results]]) -> str:
+    """What to know of these pairs, a base and a run beside it, which are of other households: "2050 has other households than
+    base: 65,000 instead of 50,000. Totals hold that difference; ..."; "" of none."""
+    of: dict[str, tuple[int | None, list[Results]]] = {}
+    for a, b in pairs:
+        of.setdefault(a.name, (homes(a), []))[1].append(b)
+    out, differ = [], False
+    for base, (own, runs_) in of.items():
+        each, one = list(dict.fromkeys(homes(b) for b in runs_)), len(runs_) == 1
+        said = f"{and_([b.name for b in runs_])} {'has' if one else 'have'} other households than {base}"
+        if own is not None and None not in each:
+            many = and_([f"{n:,}" for n in each])
+            said += f", {many} in {'both' if one else 'all'}" if each == [own] else f": {many} instead of {own:,}"
+        differ = differ or each != [own]
+        out.append(said)
+    if differ:
+        out.append("Totals hold that difference; shares and numbers per household or person do not")
+    return ". ".join(out)
 
 
 EDITED = "the project was edited between the two runs: "

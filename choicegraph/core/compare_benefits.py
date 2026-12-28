@@ -35,15 +35,15 @@ def compare_benefits(
     segment: str | None = None,
     by: str | None = None,
     anyway: bool = False,
+    bases: Mapping[str, str] | None = None,
 ) -> list[str]:
     """What each of the runs is worth to the base's people, in lines with marks, and written to each run's folder. by:
-    TABLE.COLUMN, what the groups are of."""
+    TABLE.COLUMN, what the groups are of. bases: run -> the run that it stands beside instead."""
     asked = segments.one(extends.chain_of(board.root)[0], segment) if segment is not None else None
     out: list[str] = []
     for name in names:
-        said = board.gains(
-            base, names, asked.filters if asked else {}, names if anyway else (), name, _column(by) if by else None
-        )
+        of, filters = _column(by) if by else None, asked.filters if asked else {}
+        said = board.gains(base, names, filters, names if anyway else (), name, of, bases=bases)
         assert said is not None  # nobody gives it up here
         if said["why"]:
             raise SpecError(f"{name}: {said['why']}")

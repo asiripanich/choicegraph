@@ -25,7 +25,7 @@ import polars as pl
 
 from ..errors import SpecError
 from .compare import FOLDER, Comparison, clear, read_region, together, totals
-from .dashboard.board import SEEDS, STUDY, Beside, Board, Run, View, written
+from .dashboard.board import SEEDS, STUDY, Beside, Board, View, written
 from .dashboard.rows import Column, Shown, ranges_of
 from .saved import runs, seeds as seed_runs
 from .saved.beside import OtherPeople, retyped, side_by_side, types_in_all, value_of
@@ -47,13 +47,18 @@ class Compared:
 
 
 def compare_many(
-    board: Board, base: str, names: Sequence[str], segment: str | None = None, anyway: bool | Collection[str] = ()
+    board: Board,
+    base: str,
+    names: Sequence[str],
+    segment: str | None = None,
+    anyway: bool | Collection[str] = (),
+    bases: Mapping[str, str] | None = None,
 ) -> Compared:
     """These runs beside the base. segment: one of the project's, by name. anyway: the runs to show although they are of
-    other people than the base's; True for any."""
+    other people than the base's; True for any. bases: run -> the run that it stands beside instead."""
     asked = named(board, segment)
     over = names if anyway is True else anyway or ()
-    view = board.look(base, names, asked.filters if asked else {}, over)
+    view = board.look(base, names, asked.filters if asked else {}, over, bases=bases)
     if not view.beside:
         why = {**{n: str(OtherPeople(w)) for n, w in view.said["refused"].items()}, **view.said["cannot"]}
         raise SpecError(next(iter(why.values())) if len(why) == 1 else _each(why))
@@ -73,19 +78,24 @@ def not_reached(view: View, segment: Segment | None) -> list[str]:
 
 
 def save(
-    board: Board, base: str, names: Sequence[str], segment: str | None = None, anyway: bool | Collection[str] = ()
+    board: Board,
+    base: str,
+    names: Sequence[str],
+    segment: str | None = None,
+    anyway: bool | Collection[str] = (),
+    bases: Mapping[str, str] | None = None,
 ) -> dict[str, Path]:
     """`compare_many`, with its tables written: run -> the folder they are in."""
-    found = compare_many(board, base, names, segment, anyway)
+    found = compare_many(board, base, names, segment, anyway, bases)
     write(found)
     return found.folders
 
 
 def region(board: Board, base: str, name: str, anyway: bool = False) -> Comparison:
     """What a run says of the whole region, beside the base: its roads, transit, trips in the matrices and what it cost."""
-    first, b = board.pair(base, name, anyway)
+    _, b = board.pair(base, name, anyway)
     each = {k: Comparison(a, r) for k, (a, r) in enumerate(b.pairs)}
-    return _as_one(first, b, each, [*b.notes, *board.told(b)])
+    return _as_one(b, each, [*b.notes, *board.told(b)])
 
 
 def write(found: Compared) -> None:
@@ -136,7 +146,7 @@ def _tables(view: View, name: str, b: Beside, segment: Segment | None, out_of_re
                 (c.summaries if s.step is None else c.models)[s.name] = table
             elif s.step is None and (shown.base or column):
                 c.only_one.append(s.name)
-    out = _as_one(view.base, b, each, view.notes.get(name, []))
+    out = _as_one(b, each, view.notes.get(name, []))
     out.range = next(c["range"] for c in view.said["columns"] if c["name"] == name)
     for shown in view.shown if len(b.pairs) < seed_runs.FEWEST else ():
         column = next((c for c in shown.columns if c.name == name), None)
@@ -168,7 +178,7 @@ def _with_ranges(table: pl.DataFrame, shown: Shown, column: Column) -> pl.DataFr
     return table.select(*columns[:at], low, high, *columns[at:])
 
 
-def _as_one(base: Run, b: Beside, each: Mapping[int, Comparison], told: Sequence[str]) -> Comparison:
+def _as_one(b: Beside, each: Mapping[int, Comparison], told: Sequence[str]) -> Comparison:
     """The comparison of a run, from those of its seeds: with what they say of the region, and their means and ranges."""
     for c in each.values():
         c.told = list(told)
@@ -176,9 +186,9 @@ def _as_one(base: Run, b: Beside, each: Mapping[int, Comparison], told: Sequence
         if c.segment is None:
             read_region(c)
         c.totals = totals(c)
-    if not (base.kind == b.run.kind == SEEDS):
+    if not (b.base.kind == b.run.kind == SEEDS):
         return each[0]
-    first, last = (Results(run.folder, {"name": run.name}) for run in (base, b.run))
+    first, last = (Results(run.folder, {"name": run.name}) for run in (b.base, b.run))
     seeds = [int(r.meta.get("seed") or 0) for _, r in b.pairs]
     out = together(first, last, dict(zip(seeds, each.values(), strict=True)), list(told))
     out.left_out = {n: sum(c.left_out[n] for c in each.values()) for n in each[0].left_out}
