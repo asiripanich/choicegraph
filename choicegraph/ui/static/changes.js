@@ -2,13 +2,14 @@
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { fmt, focusOn, labelOf, plural } from "./common.js";
 
+const its = (c) => c.kind === "term" || c.kind === "row" || c.kind === "entry" && /^(attribute|availability|prepared|nest|group) /.test(c.name);  // there, or not
 const shown = (c, v) => {
-  if (v === null || v === undefined) return c.kind === "term" || c.kind === "row" ? "not there" : "the standard value";
+  if (v === null || v === undefined) return its(c) ? "not there" : "the standard value";
   if (v === "") return "blank";
   const n = c.kind === "number" ? Number(v) : NaN;
   return Number.isNaN(n) ? String(v) : fmt(n, 6);
 };
-const gone = (c, v) => v === null && (c.kind === "term" || c.kind === "row") ? "taken out" : shown(c, v);
+const gone = (c, v) => v === null && its(c) ? "taken out" : shown(c, v);
 
 function wordFor(items) {
   return items.every((c) => c.kind === "number" || c.kind === "loop") ? "number" : "thing";

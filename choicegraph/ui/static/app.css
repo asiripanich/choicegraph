@@ -279,6 +279,10 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .value { margin-top: 4px; font-size: 12.5px; }
 .codes { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; font-size: 12.5px; }
 .kv { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) auto; gap: 4px 18px; padding: 7px 0; border-bottom: 1px solid var(--thin); font-size: 13px; }
+@media (max-width: 760px) {  /* a phone: a formula under its name */
+  .kv { grid-template-columns: minmax(0, 1fr) auto; }
+  .kv > .expr, .kv > .kn + .sm { grid-row: 2; grid-column: 1 / -1; }
+}
 .kn { font-size: 12.5px; overflow-wrap: anywhere; }
 .kl { font-size: 12px; color: var(--mut); white-space: nowrap; }
 .ksay { display: block; font: 12.5px var(--sans); color: var(--mut); }
@@ -286,7 +290,13 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .parts .note { padding-left: 0; }
 .parts .where { padding-left: 0; }
 .under { font-size: 13px; padding: 14px 0 3px; }
-.help { padding: 12px 0 0; }
+.adds { gap: 18px; padding: 12px 0; }
+.kn .on { display: block; font-size: 13px; font-weight: 500; }
+.kn > .nk { margin: 0; }
+.kl { display: flex; align-items: baseline; gap: 12px; }
+.parts .det { margin: 0 -20px; padding-left: 20px; }
+.ticks { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0; }
+.newset select { display: block; margin-top: 3px; max-width: 260px; }
 
 /* writing a term, a formula or a setting */
 .editor { padding: 6px 0 4px; }
@@ -338,6 +348,7 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 /* the tree of nests */
 .about { padding: 12px 20px 0; }
 .about .sm { margin-top: 4px; }
+.wide { overflow-x: auto; }
 .tree { position: relative; margin: 8px 0 0; }
 .ln { position: absolute; background: #a9abb8; }
 .nd { position: absolute; height: 42px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--edge-strong); border-radius: 8px; background: #fff; padding: 0 7px 0 11px; }
@@ -349,6 +360,16 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .nw { position: absolute; z-index: 1; left: 0; top: 44px; font-size: 12px; color: var(--bad); font-weight: 600; white-space: nowrap; background: #fff; padding: 0 3px; }
 .lf { position: absolute; height: 24px; line-height: 24px; padding-left: 8px; font-size: 13.5px; white-space: nowrap; }
 .lf .nk { margin-left: 6px; }
+button.lf, button.nn { border: 0; background: transparent; text-align: left; border-radius: 6px; padding-top: 0; padding-bottom: 0; }
+button.lf { padding-right: 8px; }
+button.nn { padding: 0; font-family: inherit; color: inherit; height: 100%; justify-content: center; }
+button.lf:hover, .nd:has(button.nn:hover) { background: #f3f1f8; }
+button.lf[draggable], button.nn[draggable] { cursor: grab; }
+button.lf.on, .nd.on { background: var(--acc-bg); box-shadow: inset 0 0 0 1px var(--acc); }
+.nd.over { border-color: var(--acc); box-shadow: 0 0 0 3px #d9c5fb; }
+.nbar { position: sticky; top: 0; z-index: 2; min-height: 44px; padding: 7px 20px; background: #fff; }
+.nbar .txt { width: 130px; }
+p.nbar { padding-top: 12px; }
 
 /* a step that is not a choice model */
 .flow { min-width: 860px; display: grid; grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); padding: 16px 20px 6px; align-items: start; }
@@ -383,6 +404,7 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 
 /* the changes */
 .savebar { flex: none; display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 6px 20px; border-top: 1px solid var(--line); font-size: 13px; background: #fff; }
+.page > .savebar { margin-top: auto; }  /* at the bottom while the step is read too, so that a click does not miss it */
 .savebar.dirty { background: var(--acc-bg); }
 .chlist { flex: none; max-height: 34vh; overflow: auto; border-top: 1px solid var(--line); padding: 6px 20px 10px; font: 12.5px/1.7 var(--mono); }
 .chg { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: baseline; font-family: var(--sans); font-size: 13px; padding-top: 6px; }

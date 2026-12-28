@@ -5,6 +5,11 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The formulas, options and nests of a model can be changed in the browser app**, not only its terms and numbers. Availability rules, attributes, prepared columns and who
+  makes the choice open in the editor that terms have. An option can be added like another one, with its coefficients, rules and nest, or taken out. Options and nests are dragged
+  from nest to nest, and a new nest starts at a scale that changes no choice ([Build a model in the app](docs/ui-model.md)).
+- **An example for fractional runs**, `examples/mtc_segments`: the 5,000 households of prototype_mtc as 1,477 weighted segments, each with the probability
+  of every number of cars, and the expected households by zone ([Micro and fractional runs](docs/concepts/micro-fractional.md#try-it-car-ownership-by-segment)).
 - **A run uses every core with nothing set.** It counts the households, the cores and the free memory, and picks one number of blocks for the whole run: as many at once as
   the cores (up to 8) and the memory allow. 500,000 households of the MTC starter take 139 s on 4 cores, where one piece takes 294 s, and 4.3 GB of memory, where one piece takes 2.9 GB. The choices
   are the same. The first lines of the run say what it picked and why ([What a run picks](docs/workers-memory-chunks.md#what-a-run-picks)).
@@ -40,6 +45,13 @@ can change between releases, and no compatibility shims are kept.
   line, so that a trip of a few minutes is as clear as a long one. The hours of one person's day are wider, by a tenth on a laptop and by a quarter on a phone, as they
   no longer share their width with names ([One person](docs/ui-results.md#one-person)).
 - **A taxi has an icon of its own** in the browser app: it had the one of a car.
+- In the browser app, the bar with **Revert all** jumped down as a model opened, so a quick click could miss it, and an answer from before a revert could put the reverted
+  changes back on the page until the next edit.
+- **A calibration is set up in the browser app.** **+ New calibration** on the Run tab shows what the model gives now, with a box for the target of each row beside it, suggests
+  which numbers may move, and writes the files of `calibrations/NAME/`. The same page changes a calibration that the project has, and comments in its files stay. A target from
+  a survey can be set there too ([Set one up](docs/ui-run.md#set-one-up)).
+- **A calibration is accepted in the browser app.** **Accept these numbers** on its report writes what `choicegraph calibrate NAME --accept` writes, and each number is then in the
+  changes list, with Undo ([Accept its numbers](docs/ui-results.md#accept-its-numbers)).
 - **The browser app shows any ActivitySim region as it shows the Bay Area**, as the next five lines say. No model chooses otherwise.
 - **A project says how each mode is drawn**: `looks:` in its `words.yaml` has `walk`, `bike`, `car`, `taxi` or `transit` for a mode
   ([What a project can tell the page](docs/ui-results.md#what-a-project-can-tell-the-page)). A mode without words goes by the nest that it is in, and the transit modes of
@@ -51,6 +63,12 @@ can change between releases, and no compatibility shims are kept.
   the labels of how long a stop lasts.
 - **The SANDAG starter has the summaries of the MTC starter**, among them the distance driven per person, and its trips have their length. Its final tables
   hold every column of the project, so they have new ones: 13 of trips, and one each of tours and persons.
+- **The Brisbane example makes its own traffic.** The cars of a run of `examples/brisbane/calibrated` go on the roads, with vans, trucks and cars from the towns around
+  the region, and everybody chooses again with the new travel times, until under 1% of the car trips change. The whole region, 3.78 million
+  people, takes 33 minutes and 4.0 GB on 4 cores, and a car trip then takes as long as in the travel survey, to about a minute at every distance.
+  Its models are calibrated again on those times. `--flow models` runs them once without the roads
+  ([Its own traffic](docs/brisbane-roads.md)).
+- **`compare` no longer says that the skims changed** beside a scenario that only takes them times a number, in a project with several files of skims.
 - **See what every road and every transit line carries, on a map.** The Results tab of the browser app has a new part, **Roads and transit**, for runs that assign their
   trips: a road is as wide as its vehicles and as dark as it is full, a transit line as wide as its riders, at each time of day or over the whole day, in one run or as the change from
   the base. Beside the map are the longest full stretches, the busiest lines or the largest changes, and a click on a road or a line gives its numbers in both runs

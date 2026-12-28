@@ -47,12 +47,12 @@ function Answer({ model, trail, open, step, follow, back, close }) {
   </div>`;
 }
 
-// one entry of the spec as written: its name, its expression, its line in the file
-export function PartRow({ part, name, says, ask, on, children }) {
-  return html`<div class="kv" data-part=${part.index}>
-    <span class="mono kn">${name}</span>
+// one entry of the spec as written: its name, its expression, its line in the file. change: opens it to be edited, as label
+export function PartRow({ part, name, says, ask, on, children, change, label }) {
+  return html`<div class="kv" data-part=${part.index} data-id=${`${part.section}|${part.under}|${part.name}`}>
+    <span class=${typeof name === "string" ? "mono kn" : "kn"}>${name}</span>
     <span class="expr">${part.tokens.length ? html`<${Tokens} term=${part} ask=${ask} on=${on} />` : part.text}
       ${says ? html`<span class="ksay">${says}</span>` : null}${children}</span>
-    <span class="kl" title="Its line in the file">line ${part.line}</span>
+    <span class="kl"><span title="Its line in the file">line ${part.line}</span>${change ? html`<button class="link sm" aria-label=${`Edit: ${label}`} onClick=${change}>Edit</button>` : null}</span>
   </div>`;
 }

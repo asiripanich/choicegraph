@@ -83,6 +83,13 @@ export const Fold = ({ name, at, shown, show }) => html`<button class="fold" ari
 // puts the keyboard on what find() gives, once the page shows the last change
 export const focusOn = (find) => requestAnimationFrame(() => { const to = find(); if (to) to.focus(); });
 
+// the box that has the keyboard when a form opens: ref=${useFirst()}
+export function useFirst() {
+  const box = useRef(null);
+  useEffect(() => { if (box.current) box.current.focus(); }, []);
+  return box;
+}
+
 // a number as the table shows it: three decimals, or two digits of a small one
 export function fmt(v, digits = 3) {
   if (v === null || v === undefined || Number.isNaN(v)) return "";
@@ -122,6 +129,8 @@ export function hourName(h) {
 }
 
 export const stageName = (s) => { const t = (s || "steps").replace(/_/g, " "); return t[0].toUpperCase() + t.slice(1); };
+// an example of a name, in capitals where the model's own options are
+export const inCase = (model, name) => model.options.length && model.options[0].code === model.options[0].code.toUpperCase() ? name.toUpperCase() : name;
 export const labelOf = (id) => id.slice(id.indexOf(".") + 1);
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 // a long name may break after an underscore

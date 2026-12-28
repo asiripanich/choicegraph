@@ -16,7 +16,9 @@ from choicegraph.extensions.aequilibrae import roads as r, transit as t
 
 CORES = 4
 PERIODS = "EA", "AM", "MD", "PM", "EV"
-# The survey's 137,000 car trips took 3 minutes to get in, out and parked, and this many times the time on empty roads
+# The survey's 137,000 car trips took 3 minutes to get in, out and parked, and this many times the time on empty roads. The run of
+# calibrated/ starts from these times, and keeps only the night's: its own cars make the others
+IN_AND_OUT = 3
 SLOWER = {"EA": 1.14, "AM": 1.31, "MD": 1.24, "PM": 1.37, "EV": 1.14}
 WALK_KMH, TO_BUS, TO_TRAIN, CHANGE = 4.8, 1.2, 2.0, 0.5  # the farthest walks to a stop and between stops, in km
 FELT = {"walk": 2, "wait": 2, "transfer": 5}  # a minute's walk or wait feels like two on board, a change like five
