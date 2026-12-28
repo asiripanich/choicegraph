@@ -7,3 +7,7 @@
 /calibrated/calibrations/*/*.csv
 /survey/calibrate/
 /survey/test/
+/tasha/inputs/
+/tasha/survey/inputs/
+/tasha/scenarios/
+/tasha/calibrations/*/*.csv

@@ -8,17 +8,20 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 
 ```text
 usage: choicegraph [-h] [--version]
-                   {graph,ui,lint,estimate,config,list,compare,compare
+                   {graph,ui,mcp,lint,estimate,config,list,compare,compare
                    activitysim,calibrate,new,copy,promote,import,trace,status,compile,run,study,find,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,ui,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,promote,import,trace,status,compile,run,study,find,explain,coefficients,spec,tables,schema,skills}
+  {graph,ui,mcp,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,promote,import,trace,status,compile,run,study,find,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     ui                  open the project in a local browser app: the run order, each model's
                         utilities and coefficients
+    mcp                 let an AI program on this computer, such as the Claude desktop app, read a
+                        project's totals, write scenarios and run them (Model Context Protocol;
+                        needs choicegraph[mcp])
     lint                check declarations, models, links and measures without loading data
     estimate            experimental: fit a model's coefficients to what a survey's people chose
     config              print what project.yaml resolves to, each value with the file it came from
@@ -98,6 +101,22 @@ options:
   --port PORT  the port on 127.0.0.1 (default: a free one)
   --no-open    print the address but do not open a browser
   --flow FLOW  the flow of run: to show, by name (default: the first one in project.yaml)
+```
+
+### choicegraph mcp
+
+```text
+usage: choicegraph mcp [-h] [--flow FLOW] [project]
+
+Let an AI program on this computer use a project: it reads totals, writes new scenarios and runs
+them. The program starts this command by itself; type it in a terminal to read how to connect one.
+
+positional arguments:
+  project      project folder (default: the project this folder is in)
+
+options:
+  -h, --help   show this help message and exit
+  --flow FLOW  the flow of run: to use, by name (default: the first one in project.yaml)
 ```
 
 ### choicegraph lint
@@ -207,14 +226,15 @@ usage: choicegraph compare [-h] [--base RUN] [--segment NAME] [--models] [--anyw
 
 positional arguments:
   run[,run...]         the scenario's run: its folder or its name, such as dearer_driving; several
-                       are printed in one table, a column each
+                       are printed in one table, a column each, beside a column of the run that
+                       they are compared with
   project              the project folder (default: the one this folder is in)
 
 options:
   -h, --help           show this help message and exit
-  --base RUN           the run to compare it with (default: the one that run --base gave, else the
-                       run of the scenario that it starts from, else the run of its flow without a
-                       scenario, base)
+  --base RUN           the run to compare it with, or all of several (default: each one with the
+                       run that run --base gave, else with that of the scenario that it starts
+                       from, else with that of its flow without a scenario, base)
   --segment NAME       compare a part of the population: a segment of the project's segments.yaml,
                        such as low_income; the tables have every model's choices too, and go to
                        runs/NAME/compare/SEGMENT

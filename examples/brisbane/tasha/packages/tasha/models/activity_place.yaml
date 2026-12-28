@@ -1,0 +1,56 @@
+# Where someone goes for an activity: between the place that they come from and the one that they go to next, by what is planned so far.
+unit: activities
+alternatives_from: zones
+od: {orig: chooser.origin, primary: chooser.destination, period: chooser.period}
+logsums: {way_in: trip_way.yaml, way_out: trip_way.yaml}
+sample: {size: 30}
+prepare:
+  derived:
+    origin: previous
+    destination: next
+    direct_km: skim('CAR_DIST', 'MD', previous, next)
+    from_home: previous == person.home_zone_id and next == person.home_zone_id
+    # what trip_way reads. Nobody of the home was asked for a lift yet: whether one could come is whether someone else has a licence
+    purpose: where(activity_type == 'business', 'work', activity_type)
+    leaves: begins
+    period: where(begins < 360, 'EA', where(begins < 540, 'AM', where(begins < 900, 'MD', where(begins < 1140, 'PM', 'EV'))))
+    joint: together
+    may_drive: not person.household.no_cars and (together or person.licence)
+    lift: not person.household.no_cars and not together and person.household.num_drivers > person.licence * 1
+    asked: "False"
+    extra: "0"
+    special: "True"
+    age: person.age
+    female: person.female
+    no_cars: person.household.no_cars
+    hhsize: person.household.hhsize
+    after_covid: person.household.after_covid
+    cheap_fares: person.household.cheap_fares
+    home: person.home_zone_id
+keys:
+  activity_type: {from: chooser.activity_type, values: [business, escort, shopping, eatout, othmaint, social, othdiscr]}
+attributes:
+  detour: od.CAR_DIST + dp.CAR_DIST - chooser.direct_km    # from home and back, both ways
+utilities:
+- p.km_0_4[activity_type] * min(detour, 4)
+- p.km_4_20[activity_type] * clip(detour - 4, 0, 16)
+- p.km_20_50[activity_type] * clip(detour - 20, 0, 30)
+- p.km_50_up[activity_type] * max(detour - 50, 0)
+- p.joint_0_20 * (chooser.joint * min(detour, 20))
+- p.joint_20_up * (chooser.joint * max(detour - 20, 0))
+- p.on_the_way * ((not chooser.from_home) * log(1 + max(detour, 0)))
+- p.near_start * ((not chooser.from_home) * log(1 + od.CAR_DIST))
+- p.near_end * ((not chooser.from_home) * log(1 + dp.CAR_DIST))
+- p.home_zone[activity_type] * (dest.zone_id == chooser.home)
+- >-
+  log(1 + p.size_shops[activity_type] * dest.shops + p.size_food[activity_type] * dest.food + p.size_errands[activity_type] * dest.errands + p.size_leisure[activity_type] * dest.leisure + p.size_schools[activity_type] * dest.schools + p.size_offices[activity_type] * dest.offices + p.size_residents[activity_type] * dest.residents)
+- p.ways * logsum.way_in
+- p.ways * logsum.way_out
+labels:
+  distance: [CAR_DIST]
+  places to go: [shops]
+  ease of travel: [ways]
+  home zone: [home_zone]
+availability: dest.in_use
+logsum_inputs:
+  way_out: {origin: alt.zone_id}    # the way to each zone, and from there to the next place

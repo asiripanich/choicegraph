@@ -7,6 +7,7 @@ import shutil
 import pytest
 
 import network_runs
+from choicegraph.chat.results import told
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.dashboard import Dashboard, do
 from choicegraph.ui.workspace import Workspace
@@ -45,6 +46,12 @@ def test_every_question_is_about_the_run_that_each_stands_beside(answers):
     for bases, base in ((None, "base"), (OWN, "2050")):
         assert said(answers, "dashboard/map", bases, run=POLICY, **WALKING)["base"] == base
         assert said(answers, "dashboard/gains", bases, run=POLICY)["base"] == base
+
+
+def test_a_chat_is_told_the_same(answers):
+    of_2050, of_policy = (told(answers.dashboard, run).text for run in ("2050", POLICY))
+    assert ", beside base (" in of_2050 and "\nNote: 2050 has other households than base, 120 instead of 80." in of_2050
+    assert ", beside 2050 (" in of_policy and "Note:" not in of_policy
 
 
 @pytest.mark.parametrize("wrong", ['["2050"]', '{"2050": 1}', "2050,", "nonsense"])

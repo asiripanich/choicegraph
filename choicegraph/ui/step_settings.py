@@ -554,7 +554,7 @@ def _with(s: _Step) -> list[_Group]:
     own = _Group("Its own settings", "", [])
     out = [own]
     names = [k for k in dict.fromkeys([*given, *written, *filled]) if k != rest]
-    names += [k for k, w in said.items() if isinstance(w, dict) and k not in names and _offered(w) and _takes_it(s, k)]
+    names += [k for k, w in said.items() if k not in names and _offered(w) and _takes_it(s, k)]
     for key in names:
         now, below = written.get(key, GONE), given.get(key, GONE)
         value = now if now is not GONE else below if below is not GONE else filled.get(key, GONE)
@@ -563,7 +563,8 @@ def _with(s: _Step) -> list[_Group]:
         if isinstance(value, dict) and value:
             word = _words_of(said, key)
             group = _Group(word["name"], word["says"], [])
-            for inner, v in value.items():
+            more = [k.removeprefix(f"{key}.") for k, w in said.items() if k.startswith(f"{key}.") and _offered(w)]
+            for inner, v in {**value, **{k: GONE for k in more if k not in value}}.items():
                 at = (key, str(inner))
                 under = value_at(below, (str(inner),)) if isinstance(below, dict) else GONE
                 there = value_at(now, (str(inner),)) if isinstance(now, dict) else GONE
@@ -574,18 +575,18 @@ def _with(s: _Step) -> list[_Group]:
     return out
 
 
-def _offered(word: dict) -> bool:
+def _offered(word: Any) -> bool:
+    """Whether words.yaml says enough of a setting to show it where nobody gives it."""
+    if not isinstance(word, dict):
+        return False
     return "standard" in word and not isinstance(word["standard"], dict) or "takes" in word
 
 
 def _takes_it(s: _Step, key: str) -> bool:
-    """Whether a setting that nobody gives is one of the step itself, and not of a mapping in it (pnr: modes:), nor one
+    """Whether a setting that nobody gives is one of the step itself, and not of a mapping in it (pnr.modes), nor one
     that the extension sets."""
     fixed = s.step.options.get("with") or {}
-    inner = {"modes", "spaces", "full", "tolerance", "resample", "sample_rate", "max_iterations"}
-    if str(s.step.options.get("kind") or "").endswith(".mode") and key in inner:
-        return False
-    return key not in fixed or not s.step.has_spec
+    return "." not in key and (key not in fixed or not s.step.has_spec)
 
 
 def _with_places(s: _Step) -> tuple[dict, dict, Any, Any]:
@@ -613,7 +614,7 @@ def _with_places(s: _Step) -> tuple[dict, dict, Any, Any]:
 
 
 def _of_with(s: _Step, at: tuple[str, ...], now: Any, below: Any, filled: Any, file: str, path: tuple) -> _Row:
-    word = _words_of(s.said, at[-1])
+    word = _words_of(s.said, *at)
     alone = now is GONE and below is GONE  # else what the step is run with is what they say
     standard = filled if alone and filled is not GONE else word.get("standard", GONE)
     value = next((v for v in (now, below, standard) if v is not GONE), GONE)
@@ -632,8 +633,10 @@ def _of_with(s: _Step, at: tuple[str, ...], now: Any, below: Any, filled: Any, f
     return row
 
 
-def _words_of(said: dict, key: str) -> dict:
-    word = said.get(key)
+def _words_of(said: dict, *at: str) -> dict:
+    """What words.yaml says of a setting; of one in a mapping, under both names (pnr.modes) or its own."""
+    key = at[-1]
+    word = said.get(".".join(at), said.get(key))
     word = dict(word) if isinstance(word, dict) and not isinstance(word.get("standard"), dict) else {"says": word or ""}
     return {"name": plain_name(key) if key.isidentifier() else key, "says": "", **word}
 

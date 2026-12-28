@@ -3,7 +3,7 @@
 // plain name, the line that says what is wrong, and Save.
 import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import * as caret from "./caret.js";
-import { fmt, plural, tint } from "./common.js";
+import { fmt, keyOf, plural, tint } from "./common.js";
 import { GLYPH, Icon, piece, Pill, shown } from "./pills.js";
 import { readBy, suggest } from "./suggest.js";
 import { callAround, join, noteIn } from "./syntax.js";
@@ -53,8 +53,8 @@ export function FormulaBox({ names, ed, put, parts, view, term, bad, hint, docke
     const el = input.current, start = !el.selectionStart && !el.selectionEnd, end = el.selectionStart === el.value.length, ctrl = e.ctrlKey || e.metaKey;
     const stop = (does) => { e.preventDefault(); e.stopPropagation(); does(); };
     if (e.isComposing) return null;
-    if (ctrl && e.key.toLowerCase() === "a") return stop(() => go(caret.chooseAll(names, ed), true));
-    if (ctrl && e.key.toLowerCase() === "z") return stop(() => { const old = past.current.pop(); if (old) go(old, true); });
+    if (ctrl && keyOf(e) === "a") return stop(() => go(caret.chooseAll(names, ed), true));
+    if (ctrl && keyOf(e) === "z") return stop(() => { const old = past.current.pop(); if (old) go(old, true); });
     if (ctrl && e.code === "Space") return stop(() => { setShut(false); setSel(0); });
     if (ctrl && e.key === "Enter") return stop(() => done("enter", true));
     if (open && e.key === "ArrowDown") return stop(() => setSel((at + 1) % items.length));

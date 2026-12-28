@@ -1,0 +1,298 @@
+"""`choicegraph mcp`: what an AI chat is told of a project, the scenarios that it writes, its runs and their results, and the tools as
+the Model Context Protocol has them."""
+
+import asyncio
+import shutil
+import subprocess
+import sys
+import threading
+from collections.abc import Callable
+from pathlib import Path, PureWindowsPath
+from types import SimpleNamespace
+
+import pytest
+
+from choicegraph.chat import app, connect, results
+from choicegraph.chat.chat import Chat, _without
+from choicegraph.errors import ChoicegraphError
+from choicegraph.ui import running
+from choicegraph.ui.server import App
+from choicegraph.ui.workspace import Workspace
+from citydata import copy_city, copy_loop
+
+SECRET = "acme-region"  # the project's folder, which no answer names
+CONSTANTS = "fuel: 18.29    # cents a kilometre\nwait_by_area: {1: 5.5, 2: 9.5}\nnone: 0\n"
+SEGMENTS = "poor: {description: Income under 60000, households: income < 60000}\n"
+
+
+def make(folder: Path, copy: Callable[[Path], Path] = copy_city) -> Path:
+    root = copy(folder / SECRET)
+    (root / "constants.yaml").write_text(CONSTANTS, encoding="utf-8")
+    (root / "segments.yaml").write_text(SEGMENTS, encoding="utf-8")
+    return root
+
+
+@pytest.fixture
+def chat(tmp_path) -> Chat:
+    return Chat(make(tmp_path))
+
+
+shares_the_runs = pytest.mark.xdist_group("chat")  # so that `ran` is made once
+
+
+@pytest.fixture(scope="module")
+def ran(tmp_path_factory) -> tuple[Chat, str]:
+    """A chat that wrote a scenario and ran it, with what it was told of the run: the project's own run went first."""
+    chat = Chat(make(tmp_path_factory.mktemp("chat"), copy_loop), wait=60)
+    chat.write_scenario(
+        "dearer", "Costs weigh twice as much", [{"id": "coefficients/tour_mode/b_cost", "value": "+100%"}]
+    )
+    return chat, chat.run_scenario("dearer", sample="300")
+
+
+# --------------------------------------------------------------------------- the project
+def test_the_project_is_told_by_the_ids_that_a_change_takes(chat):
+    chat.write_scenario("dearer", "Dearer fuel.", [{"id": "constants/fuel", "value": "+50%"}])
+    said = chat.about_project()
+    assert "- constants/fuel = 18.29: cents a kilometre" in said and "constants/wait_by_area[2] = 9.5" in said
+    assert "- dearer: Dearer fuel. Changes: constants/fuel was 18.29, now 27.435." in said
+    assert "- poor: Income under 60000" in said and "none yet" in said  # no run
+    assert "coefficients/tour_mode/" in chat.coefficients("tour_mode") and "b_cost = -0.35" in chat.coefficients(
+        "tour_mode"
+    )
+    with pytest.raises(ChoicegraphError, match="about_project lists them"):
+        chat.coefficients("tour_moed")
+
+
+@pytest.mark.parametrize(
+    "path", ["C:\\Users\\kim\\acme", "C:/Users/kim/acme", "C:\\\\Users\\\\kim\\\\acme", "c:\\users\\kim/acme"]
+)
+def test_a_path_of_windows_is_hidden_however_it_is_written(path):
+    folder = PureWindowsPath("C:\\Users\\kim\\acme")
+    assert _without(folder, "the project", f"no run '{path}/runs/x': base") == "no run 'the project/runs/x': base"
+
+
+# --------------------------------------------------------------------------- a scenario
+def test_a_scenario_is_written_with_its_numbers_worked_out(chat):
+    said = chat.write_scenario(
+        "mix",
+        "Fuel up,\nshorter waits",
+        [
+            {"id": "constants/fuel", "value": "+50%"},
+            {"id": "constants/wait_by_area", "value": "-20%"},
+            {"id": "coefficients/tour_mode/b_cost", "value": "-0.5"},
+        ],
+    )
+    assert "- constants/fuel goes from 18.29 to 27.435 (Fuel, cents a kilometre)" in said
+    assert "wait_by_area[1] from 5.5 to 4.4, wait_by_area[2] from 9.5 to 7.6" in said
+    assert (chat.workspace.root / "scenarios" / "mix.yaml").read_text(encoding="utf-8") == (
+        "description: Fuel up, shorter waits\nconstants:\n  fuel: 27.435\n  wait_by_area:\n    1: 4.4\n    2: 7.6\n"
+        "coefficients:\n  tour_mode:\n    b_cost: -0.5\n"
+    )
+
+
+FUEL = {"id": "constants/fuel", "value": "+50%"}
+
+
+@pytest.mark.parametrize(
+    ("name", "changes", "why"),
+    [
+        ("dearer", [FUEL], "has a scenario dearer already"),
+        ("../up", [FUEL], "is made of letters"),
+        ("new", [], "changes nothing"),
+        ("new", [FUEL, {"id": "constants/feul", "value": "1"}], "no constant feul.*fuel"),
+        ("new", [FUEL, FUEL], "changed twice"),
+        ("new", [{"id": "constants/fuel", "value": "50%"}], "a share with its sign"),
+        ("new", [{"id": "constants/fuel", "value": "nan"}], "a share with its sign"),
+        ("new", [{"id": "constants/fuel", "value": "-120%"}], "less than nothing"),
+        ("new", [{"id": "constants/fuel", "value": "18.29"}], "leaves constants/fuel as it is"),
+        ("new", [{"id": "constants/none", "value": "+10%"}], "a share of 0 is 0"),
+        ("new", [{"id": "coefficients/tour_mode/b_cots", "value": "1"}], "no coefficient b_cots"),
+        ("new", [{"id": "options/seed", "value": "1"}], "is nothing to change"),
+        ("new", [{"id": "skims/TIME", "value": "0.5"}], "the skims are not made yet|no skim is named"),
+    ],
+)
+def test_a_scenario_that_is_refused_leaves_no_file(chat, name, changes, why):
+    chat.write_scenario("dearer", "Dearer", [FUEL])
+    before = sorted(chat.workspace.root.rglob("*"))
+    with pytest.raises(ChoicegraphError, match=why):
+        chat.write_scenario(name, "x", changes)
+    assert sorted(chat.workspace.root.rglob("*")) == before
+
+
+# --------------------------------------------------------------------------- runs and results
+@pytest.mark.slow
+@shares_the_runs
+def test_a_scenario_is_run_beside_the_project_and_read_against_it(ran):
+    chat, said = ran
+    assert said.startswith("dearer finished in ")
+    told = chat.results("dearer")
+    assert "dearer (" in told.text and ", beside base (" in told.text and "It holds 300 households." in told.text
+    [mode] = chat.results("dearer", table="tour_mode").chart["parts"]
+    car = next(r for r in mode["rows"] if r["x"] < 0 and r["clear"])
+    assert (
+        f"went from {car['was']} to {car['now']} ({car['by']} points, range {car['range'].removesuffix(' points')})"
+        in (chat.results("dearer", table="tour_mode").text)
+    )
+    assert "of the segment poor" in chat.results("dearer", segment="poor").text
+    assert chat.results("base").chart["parts"][0]["kind"] == "tiles"  # it stands alone
+    for wrong, why in (
+        ({"run": "none"}, "no finished run"),
+        ({"run": "base", "table": "x"}, "no table"),
+        ({"run": "base", "segment": "x"}, "no segment"),
+    ):
+        with pytest.raises(ChoicegraphError, match=why):
+            chat.results(**wrong)
+
+
+@pytest.mark.slow
+@shares_the_runs
+def test_the_run_that_all_are_read_against_is_not_made_again(ran):
+    chat, _ = ran
+    with pytest.raises(ChoicegraphError, match="has a finished run, base"):
+        chat.run_scenario()
+    with pytest.raises(ChoicegraphError, match="leave sample out"):
+        chat.run_scenario("dearer", sample="100")
+    with pytest.raises(ChoicegraphError, match="no run base that this chat started is going"):
+        chat.stop_run("base")
+
+
+@pytest.mark.slow
+@shares_the_runs
+def test_a_run_that_failed_says_where_and_keeps_the_reason_here(ran, tmp_path):
+    root = shutil.copytree(ran[0].workspace.root, tmp_path / SECRET)
+    failed = '{"status": "failed", "message": "household 123456 has no zone", "seconds": 2}'
+    (root / "runs" / "dearer" / "run.json").write_text(failed, encoding="utf-8")
+    said = Chat(root).run_status("dearer")
+    assert "dearer failed" in said and "runs/dearer/run.log" in said and "123456" not in said
+
+
+@pytest.mark.slow
+@shares_the_runs
+def test_no_answer_holds_a_place_a_handful_of_people_or_a_path(ran):
+    chat, _ = ran
+    names = [r["name"] for r in chat.dashboard.view("base", ["dearer"], {})["panels"]]
+    said = [chat.about_project(), chat.results("dearer").text, chat.run_status("base")]
+    assert SECRET not in "".join(said) and str(chat.workspace.root.parent) not in "".join(said)
+    assert chat.clean(f"{chat.workspace.root}/scenarios/x.yaml: wrong") == "scenarios/x.yaml: wrong"
+    private = {"by_zone": False, "by": ["home_zone"], "kind": "stat", "alternatives": []}
+    assert results._private(private) and results._private({**private, "by": ["household_id"]})
+    assert not results._private({**private, "by": ["tour_mode"]}) and names
+    few = {"value": "count", "whole": True, "rows": 300}
+    assert results._few(few, {"values": {"": 3, "dearer": 19}}, "dearer")
+    assert not results._few(few, {"values": {"": 3, "dearer": 20}}, "dearer")
+
+
+# --------------------------------------------------------------------------- the app
+@pytest.fixture
+def pages(tmp_path, monkeypatch) -> list[str]:
+    """The addresses that a browser was asked to open, in place of one; the apps of this computer are those of the test."""
+    opened: list[str] = []
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setattr(app, "in_browser", lambda url: opened.append(url) or True)
+    return opened
+
+
+@pytest.mark.slow
+@shares_the_runs
+def test_the_app_opens_on_the_results_of_a_run(ran, pages):
+    chat, _ = ran
+    said = [chat.open_app("dearer"), chat.open_app("base"), chat.open_app()]
+    chat.app.close()
+    assert "on the results of dearer beside base. It runs until this AI program is closed." in said[0]
+    assert "on the results of base. " in said[1] and "browser. " in said[2]
+    front = pages[2]
+    assert pages[:2] == [f"{front}#results?base=base&runs=dearer", f"{front}#results?base=base"]  # one app
+    assert not any(hidden in text for text in said for hidden in ("token", "http", "127.0.0.1", SECRET))
+    with pytest.raises(ChoicegraphError, match="no run 'half': .*dearer"):
+        chat.open_app("half")
+
+
+def test_a_run_without_results_opens_on_the_run_screen(chat, pages):
+    folder = chat.workspace.root / "runs" / "broken"
+    folder.mkdir(parents=True)
+    (folder / "run.json").write_text('{"name": "broken", "status": "failed"}', encoding="utf-8")
+    assert "on the Run screen of broken, which has no results" in chat.open_app("broken")
+    chat.app.close()
+    assert pages[0].endswith("#run?of=broken")
+
+
+def test_an_app_that_already_runs_on_the_project_is_the_one_that_opens(chat, pages, tmp_path):
+    root, folder = chat.workspace.root, tmp_path / "config/choicegraph/running"
+    there = App(Workspace(root))
+    with running.noted(there):
+        threading.Thread(target=there.serve_forever, daemon=True).start()
+        [file] = folder.iterdir()
+        assert sys.platform == "win32" or file.stat().st_mode & 0o077 == 0  # it holds the token
+        assert "until this AI program" not in chat.open_app()
+        assert running.address(root, flow="other") is None and running.address(root.parent) is None
+        killed = folder / "1.json"
+        killed.write_text(file.read_text(encoding="utf-8"), encoding="utf-8")
+        assert running.address(root) == there.url and not killed.exists()
+        there.shutdown()
+    there.server_close()
+    assert pages == [there.url] and not list(folder.iterdir())
+
+
+def test_a_browser_gets_the_address_where_no_other_user_can_read_it(chat, tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    asked = []
+    monkeypatch.setattr(
+        app.subprocess, "run", lambda argv, **how: asked.append((argv, how)) or SimpleNamespace(returncode=1)
+    )
+    with pytest.raises(ChoicegraphError, match="no browser could be opened"):
+        chat.open_app()
+    chat.app.close()
+    [(argv, how)] = asked
+    assert "token=" in how["input"] and not any("token=" in part for part in argv)
+    assert how["stdout"] == how["stderr"] == subprocess.DEVNULL  # the protocol's own channel is standard output
+
+
+def test_an_app_that_can_open_no_port_says_what_to_do(chat, pages, monkeypatch):
+    def refused(project):
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(app, "App", refused)
+    with pytest.raises(ChoicegraphError, match="Operation not permitted.*choicegraph ui"):
+        chat.open_app()
+    chat.app.close()
+    assert not pages
+
+
+# --------------------------------------------------------------------------- the protocol
+@pytest.mark.slow
+@shares_the_runs
+def test_the_server_answers_as_the_protocol_has_it(ran):
+    """An app that draws charts gets the numbers of one beside the text; another gets how to draw them."""
+    from mcp import Client
+    from mcp.client import advertise
+
+    from choicegraph.chat.server import build
+
+    async def talk(*extensions):
+        async with Client(build(ran[0]), extensions=extensions) as client:
+            tools = {t.name: t for t in (await client.list_tools()).tools}
+            page = (await client.read_resource(tools["results"].meta["ui"]["resourceUri"])).contents[0]
+            wrong = await client.call_tool("results", {"run": f"{ran[0].workspace.root}/runs/x"})
+            return tools, page, wrong, await client.call_tool("results", {"run": "dearer"})
+
+    tools, page, wrong, plain = asyncio.run(talk())
+    writes = [name for name, tool in tools.items() if not tool.annotations.read_only_hint]
+    assert writes == ["write_scenario", "run_scenario", "stop_run", "open_app"]
+    assert page.mime_type == "text/html;profile=mcp-app" and "ui/initialize" in page.text
+    assert wrong.is_error and SECRET not in wrong.content[0].text
+    assert plain.structured_content is None and "draw each change as a dot" in plain.content[0].text
+    draws = advertise("io.modelcontextprotocol/ui", {"mimeTypes": ["text/html;profile=mcp-app"]})
+    *_, drawn = asyncio.run(talk(draws))
+    assert drawn.structured_content == ran[0].results("dearer").chart
+    assert "do not draw them again" in drawn.content[0].text
+
+
+def test_a_person_who_starts_it_reads_how_to_connect_a_program(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    root = make(tmp_path)
+    assert connect.serve(root) == 0
+    said = capsys.readouterr().out
+    assert (
+        '"mcpServers"' in said and "claude mcp add choicegraph -- " in said and str(root) in said.replace("\\\\", "\\")
+    )

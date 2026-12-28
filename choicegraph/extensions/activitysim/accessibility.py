@@ -51,11 +51,13 @@ def accessibility(step, model, compiled):
         for i, one in enumerate(ones):
             # in blocks of origin zones that fit the step's chunk_mb: zones x zones at once is the
             # peak of a small run
-            each, done = CompiledModel(one, compiled.coefficients, allow_stranded=True), 0
-            for bound in step.chunks(each, data, table[origins]):
-                sums = _summed(bound.utilities())
-                out[done : done + len(sums), i] = sums
-                done += len(sums)
+            each, zones_from = CompiledModel(one, compiled.coefficients, allow_stranded=True), table[origins]
+            like = each.like_origins(data, zones_from)
+            if like is not None:  # once for each large zone
+                zones_from = zones_from[like[0]]
+            found = [_summed(bound.utilities()) for bound in step.chunks(each, data, zones_from)]
+            sums = np.concatenate([np.empty(0), *found])
+            out[:, i] = sums if like is None else sums[like[1]]
         return np.log1p(out)
 
     found = step.team.divide(f"accessibility {model.name}", table.height, columns)

@@ -11,7 +11,7 @@ import { Shares, sharesWarning } from "./shares.js";
 import { countSettings, StepSettings } from "./step-settings.js";
 import { Spec } from "./vocab.js";
 
-export function StepPage({ step, open, edit, stepEdit, undo, changes, showing, seeGraph }) {
+export function StepPage({ step, open, edit, stepEdit, undo, turn, changes, showing, seeGraph }) {
   const model = step.model;
   const file = ((step.files || []).find((f) => f.open) || {}).file || null;
   const here = `${step.id}|${file || ""}`;
@@ -111,11 +111,11 @@ export function StepPage({ step, open, edit, stepEdit, undo, changes, showing, s
         at === "settings" ? html`<div class="sheet"><${StepSettings} step=${step} edit=${edit} undo=${undo} changes=${changes} open=${open} /></div>` :
         at === "alternatives" ? html`<${Options} model=${model} find=${find} edit=${edit} />` :
         PARTS[at] ? html`<${Formulas} key=${at} model=${model} section=${at} find=${find} open=${open} step=${step} edit=${edit} />` :
-        !sheet ? html`<${Sheet} step=${{ ...step, model: { ...model, sheet: EMPTY } }} edit=${edit} open=${open} find=${find} picked=${picked} changes=${changes} />` :
+        !sheet ? html`<${Sheet} step=${{ ...step, model: { ...model, sheet: EMPTY } }} edit=${edit} open=${open} find=${find} picked=${picked} changes=${changes} turn=${turn} />` :
         sheet.shape === "shares" ? html`<${Shares} step=${step} edit=${edit} undo=${undo} open=${open} find=${find} finder=${finder} changes=${changes} />` :
-        sheet.shape === "together" ? html`<${Together} step=${step} edit=${edit} find=${find} changes=${changes} />` :
+        sheet.shape === "together" ? html`<${Together} step=${step} edit=${edit} find=${find} changes=${changes} turn=${turn} />` :
         sheet.shape === "fixed" ? html`<${Fixed} step=${step} />` :
-        html`<${Sheet} step=${step} edit=${edit} open=${open} find=${find} picked=${picked} changes=${changes} />`}`}`}<//>`;
+        html`<${Sheet} step=${step} edit=${edit} open=${open} find=${find} picked=${picked} changes=${changes} turn=${turn} />`}`}`}<//>`;
 }
 
 // a spec with no terms yet

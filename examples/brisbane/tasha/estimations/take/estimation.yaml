@@ -1,0 +1,6 @@
+# What a tour takes from home. It reads how good the ways without a car are, so accept `ways` first.
+survey: ../../survey
+models:
+  take: {observed: tours.takes_seen}
+parameters:   # each coefficient by itself
+- {rows: {take: "*"}, group: each}

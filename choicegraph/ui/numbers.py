@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -31,6 +32,7 @@ from .edits import (
     _number,
     _rows,
     _written,
+    edit_cells,
     edit_rows,
     own_change,
     plan_edit,
@@ -245,21 +247,31 @@ def _less(ws: "Workspace", loaded: "_Loaded", pkg: "PackageDecl", csv: Path, wan
 
 def _in_csv(text: str, cells: Sequence[tuple[Row, str, str]]) -> str:
     """The text of a model's own CSV with these cells set, or a row taken out (column "")."""
-    for row, column, value in cells:
-        text, line = _line_for(text, row)
-        if line:
-            op, values = ("set_cells", {column: value}) if column else ("delete_row", {})
-            text = edit_rows(text, op, line, None, values)
+    for row, _, _ in cells:
+        text, _ = _line_for(text, row)  # one row for each key from here on, where a row for several has one of them
+    found = [(_line_for(text, row)[1], column, value) for row, column, value in cells]
+    text = edit_cells(text, [{"line": n, "column": c, "value": v} for n, c, v in found if n and c])
+    for line in sorted({n for n, column, _ in found if n and not column}, reverse=True):
+        text = edit_rows(text, "delete_row", line, None, {})
     return text
+
+
+@lru_cache(maxsize=4)
+def _rows_by_name(text: str) -> dict[str, list[Row]]:
+    """The rows of a CSV's text. An edit of many numbers asks for each of them."""
+    by: dict[str, list[Row]] = {}
+    for row in rows_in(text)[1]:
+        by.setdefault(row.name, []).append(row)
+    return by
 
 
 def _line_for(text: str, row: Row) -> tuple[str, int]:
     """The text of a CSV and the line of a row in it, once a row for several keys that has it is written as one for each;
     0 when the CSV does not have it."""
     keys = set(index_patterns(row.index.strip()))
-    for r in rows_in(text)[1]:
+    for r in _rows_by_name(text).get(row.name, []):
         have = index_patterns(r.index.strip())
-        if r.name != row.name or not keys & set(have):
+        if not keys & set(have):
             continue
         if keys == set(have):
             return text, r.line
