@@ -78,7 +78,7 @@ def _said(index: Index, about: About, found: CouldChoose) -> dict:
         table, name = found.by
         unit = next((c["unit"] for c in index.columns(table) if c["name"] == name), "")
         by, says = {"table": table, "column": name, "unit": unit}, index.meaning(table, name)
-        groups += [{**_group(g, says), "rows": c.rows} for g, c in zip(found.groups, found.lines[1:], strict=True)]
+        groups += [{**group_said(g, says), "rows": c.rows} for g, c in zip(found.groups, found.lines[1:], strict=True)]
     return {
         "homes": list(sets.homes),
         "model": sets.model,
@@ -97,7 +97,7 @@ def _said(index: Index, about: About, found: CouldChoose) -> dict:
     }
 
 
-def _group(group: Group, says: Mapping[object, str]) -> dict:
+def group_said(group: Group, says: Mapping[object, str]) -> dict:
     if group.empty:
         return {"empty": True}
     if group.others:

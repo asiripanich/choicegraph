@@ -79,10 +79,17 @@ class ShadowTargets:
         out = np.bincount(cell, weights=result.weight, minlength=S * Z).astype(float).reshape(S, Z)
         return self._team.sum("shadow: modelled", out)
 
+    @property
+    def kept(self) -> bool:
+        """Whether the prices stay as the base run ended on them, so that no round moves them (the option
+        keep_shadow_prices, core.saved.warm)."""
+        return self._ctx.project.warm.kept
+
     def saved_prices(self, *, scaled: bool, who: str = "") -> np.ndarray | None:
         """The prices to start from, (segments, zones) and nan where none is saved; None when nothing is. They are
         those of the loop's iteration before; else of the run folder that the shadow_prices option names; else, in a
-        scenario's run, of the base run, for each zone whose target is the same in the scenario. scaled: whether this
+        scenario's run, of the base run, for each zone whose target is the same in the scenario, or for all where they are
+        `kept`. scaled: whether this
         method scales the targets to the choosers (shadow.same_targets). who: starts the message about a folder with
         another method's prices."""
         saved = self._saved(scaled, who)
@@ -101,8 +108,12 @@ class ShadowTargets:
             return self._of_method(pl.read_parquet(path), f"{who}{path}")
         base = project.warm.prices
         if base is None or not (base / file).exists():
+            if self.kept:
+                raise DataError(f"{self.model}: keep_shadow_prices: the base run has no prices of it to keep")
             return None
         saved = pl.read_parquet(base / file)
+        if self.kept:
+            return self._of_method(saved, f"{self.model}: keep_shadow_prices: the base run")
         if saved["method"].unique().to_list() != [self.method]:  # the base solved it another way: start afresh
             return None
         return same_targets(saved, self.segments, self.zone_ids, self.target, scaled=scaled)

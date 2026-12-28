@@ -209,6 +209,15 @@ VIDEOS = (
         "Made with the development version, December 2026",
     ),
     Video(
+        "policies",
+        "Test policies on a whole region",
+        "1:52",
+        "bay-area-policies",
+        "Close a bridge, charge cars downtown, build a rail line, move jobs and homes: six answers beside what a planner expected.",
+        "Runs of all 2.9 million households on a laptop with 36 GB of memory, December 2026",
+        commit="15bce1be94c535e5235124888b9fdacd3e34b0f6",
+    ),
+    Video(
         "brisbane",
         "A model of Brisbane, from open data",
         "2:54",
@@ -479,6 +488,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "start-without-a-terminal",
+        "Start without a terminal",
+        "0:51",
+        "ui-start",
+        "Open a project, make one from a starter, or import one from ActivitySim: the app's first page does it.",
+        commit="da7d3b0e2719f93a155ab8286df5de913a6f957d",
+        group="videos-app",
+    ),
+    Video(
         "run-only-what-changed",
         "Run only what changed",
         "0:50",
@@ -569,6 +587,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "app-gains",
+        "Who gains, and how much",
+        "1:17",
+        "who-gains",
+        "What a scenario is worth to people, in dollars, in minutes and as a share of income, by group and on a map.",
+        commit="f304a1d5a956be46d071b0a48106f3ecb86fe113",
+        group="videos-app",
+    ),
+    Video(
         "app-roads",
         "See what the roads and transit lines carry",
         "1:13",
@@ -644,6 +671,15 @@ VIDEOS = (
         "One person's day has a line for each mode, so that a trip of a few minutes says how it was made.",
         commit="3f369af92860e13294f16a0fb5fe05484f0eb716",
         section="#one-person",
+        group="videos-app",
+    ),
+    Video(
+        "find-a-value",
+        "Find the value that meets a goal",
+        "0:51",
+        "find-a-value",
+        "What must driving cost, so that there are 5% fewer car trips? The model runs until it is there, and the value is kept as a scenario.",
+        commit="b074bfbac301b76dd88d0ab06bcab876f2723c02",
         group="videos-app",
     ),
     Video(

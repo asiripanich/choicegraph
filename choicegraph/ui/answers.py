@@ -1,4 +1,5 @@
-"""What the app answers its page, however the question comes: over HTTP (server.py), or inside a browser tab.
+"""What the app answers the page of a project, however the question comes: over HTTP (server.py), or inside a browser tab. The
+first page, which opens and makes projects, has answers of its own (start.py).
 
     GET project         the project: name, parents, flows, lint's problems
     GET steps           the run order
@@ -17,6 +18,7 @@
     GET settings?page=  one page of the project's own settings: constants (pages.py)
     GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
                              scenarios/numbers?model=   the coefficients that a row can be of (scenario_sheet.py)
+    GET find/start      what a search for a value can change and watch; find/search?name=: one, and its runs so far (find.py)
     GET files           every file of the project, and in how many lines each differs (files_page.py)
     GET file?name=      one of them, line by line
     GET signature       changes when a file of the project changes; the page asks every two seconds
@@ -52,7 +54,7 @@
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
                              open: {step, file}: answers that step again too
     POST run            start what the Run form asks for (commands.py): `choicegraph run` and `choicegraph study`, one after the
-                             other, or `choicegraph calibrate`; replace: the saved runs that they may replace. dry: only say the
+                             other, `choicegraph calibrate`, or `choicegraph find` ({find: {...}}); replace: the saved runs that they may replace. dry: only say the
                              commands, how many runs they make and which saved runs make way
     POST stop           stop all that the app was asked to run; {name}: that run alone, and the others go on
 
@@ -63,8 +65,9 @@ with nothing written and the reason for the page to show.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from http import HTTPStatus
+from typing import Any
 
 from ..errors import ChoicegraphError, SpecError
 from . import (
@@ -76,6 +79,7 @@ from . import (
     estimation_edit,
     estimation_setup,
     files_page,
+    find,
     households,
     network,
     pages,
@@ -90,6 +94,20 @@ def error(status: int, why: str) -> tuple[int, str]:
     return status, json.dumps({"error": why})
 
 
+def said(answer: Callable[[str, Any], object], route: str, given: Any) -> tuple[int, str]:
+    """What `answer` gives to a route, or why it can't."""
+    try:
+        value = answer(route, given)
+        text = json.dumps(value, default=str)
+    except ChoicegraphError as exc:
+        return error(HTTPStatus.CONFLICT, str(exc))
+    except Exception as exc:
+        return error(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")
+    if value is None:
+        return error(HTTPStatus.NOT_FOUND, f"no route {route}")
+    return HTTPStatus.OK, text
+
+
 class Answers:
     def __init__(self, workspace: Workspace) -> None:
         self.workspace = workspace
@@ -99,24 +117,11 @@ class Answers:
 
     def to_question(self, route: str, query: Mapping[str, str]) -> tuple[int, str]:
         """The answer to GET `route`."""
-        return self._said(self._asked, route, query)
+        return said(self._asked, route, query)
 
     def to_order(self, route: str, body: dict) -> tuple[int, str]:
         """The answer to POST `route`, once it is done."""
-        return self._said(self._done, route, body)
-
-    @staticmethod
-    def _said(answer, route: str, given) -> tuple[int, str]:
-        try:
-            value = answer(route, given)
-            text = json.dumps(value, default=str)
-        except ChoicegraphError as exc:
-            return error(HTTPStatus.CONFLICT, str(exc))
-        except Exception as exc:
-            return error(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")
-        if value is None:
-            return error(HTTPStatus.NOT_FOUND, f"no route {route}")
-        return HTTPStatus.OK, text
+        return said(self._done, route, body)
 
     def _asked(self, route: str, query: Mapping[str, str]) -> object:
         ws, name = self.workspace, query.get("name", "")
@@ -172,6 +177,8 @@ class Answers:
             return calibration_setup.ask(ws, self.dashboard.board, rest, query)
         if first == "estimation":
             return estimation_setup.ask(ws, rest, query)
+        if first == "find":
+            return find.ask(ws, self.dashboard.board, rest, query)
         if first == "summary":
             return summary_edit.ask(ws, self.dashboard.board, rest, query)
         if first == "network":

@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Any
 from .. import schema
 from .._yaml import SOLVE_KEYS, load_yaml
 from ..errors import SpecError
+from ..worth import UNITS
 from .edits import EditError, change, own_change
 from .files import plain, read
 from .settings import GONE, row_of, text_of, typed, value_at
@@ -33,7 +34,7 @@ if TYPE_CHECKING:
     from ..core.packages.decl import PackageDecl, StepDecl
     from .workspace import Workspace, _Loaded
 
-PROJECT, STEPS, PRICES = "project.yaml", "steps", "shadow_pricing"
+PROJECT, STEPS, PRICES, WORTH = "project.yaml", "steps", "shadow_pricing", "benefits"
 OPTION = "group_option"  # of a joint choice: what all choose at once
 EXPECTED = "expected"  # the core's way to find shadow prices, and what holds there without a key
 FOUND = {EXPECTED: {"name": "Expected demand", "says": "", "standard": {"max_iterations": 200, "damping": 1, "tolerance": 0.005}}}  # fmt: skip
@@ -41,7 +42,7 @@ FEW = 7  # a mapping of this many plain values or fewer is a row for each, a lon
 # keys of a spec that have a place of their own in the app: the other tabs of the step, and the groups below
 ELSEWHERE = frozenset(
     "utilities utility interactions alternatives sets nests availability available attributes keys "
-    "filter od probabilities group_option sample shadow_pricing sequence prepare".split()
+    "filter od probabilities group_option sample shadow_pricing sequence prepare benefits".split()
 )
 RARE = frozenset(  # what one hardly ever changes: behind "Show the others" until it is set
     "model unit alternatives_from files skim_sets coefficients labels logsum_inputs logsum_via logsums description "
@@ -138,11 +139,13 @@ def _groups(s: _Step) -> list[_Group]:
         sample, prices = _sample(s), _shadow(s)
         out += [*([sample] if "sample" in raw else []), *([prices] if PRICES in raw else []), _rounds(s), *_with(s)]
         out += [*([] if "sample" in raw else [sample]), *([] if PRICES in raw else [prices])]
-        model, together = _model(s), _option_of_all(s)
-        if together.title == model.title:
-            model.rows += together.rows
-            together = _Group("", "", [])
-        out += [together, model]
+        model, own = _model(s), []
+        for group in (_option_of_all(s), _worth(s)):
+            if group.title == model.title:
+                model.rows += group.rows
+            else:
+                own.append(group)
+        out += [*own, model]
     else:
         out += _with(s)
     return [g for g in (*out, _step(s)) if g.rows]
@@ -487,6 +490,32 @@ def _option_of_all(s: _Step) -> _Group:
         _of_spec(s, spec, (OPTION, key), **({"control": controls[key]} if key in controls else {})) for key in takes
     ]
     return _Group("A choice of all together", "Beside what each one does.", rows)
+
+
+def _worth(s: _Step) -> _Group:
+    """What a dollar and a minute are worth to the choosers, of which Results makes who gains. Only a model that says it has a
+    group of it; in another it is one of the rarer rows of the model."""
+    spec = _spec(s)
+    if WORTH not in spec.takes:
+        return _Group("", "", [])
+    if value_at(spec.raw, (WORTH,)) is GONE:  # it is added whole, as half of it says nothing
+        says = "What a dollar and a minute are to a chooser, such as {minutes: -p.b_time, check: {minutes: {TIME: 1}}}. Results then says who gains from a scenario."
+        return _Group("The model", "", [_of_spec(s, spec, (WORTH,), says=says, rare=True, control={"kind": "yaml", "empty": "not said"})])  # fmt: skip
+    rows = []
+    for key in spec.takes[WORTH]["properties"]:
+        for unit in UNITS if key == "check" else ("",):
+            path = (WORTH, key, unit) if unit else (WORTH, key)
+            row = _of_spec(s, spec, path, rare=value_at(spec.raw, path) is GONE)
+            if unit:
+                row.json |= {
+                    "name": f"Skims to check the {'dollar' if unit == 'money' else 'minute'} with",
+                    "says": f"How {'many dollars' if unit == 'money' else 'many minutes'} one of the skim is, such as "
+                    f"{'{TOLL: 0.01} for cents' if unit == 'money' else '{TIME: 1}'}.",
+                }
+            if unit or key in UNITS:
+                row.json["control"] = {"kind": "yaml"}
+            rows.append(row)
+    return _Group("Who gains", "What a dollar and a minute are worth to a chooser. Results makes of it who gains from a scenario.", rows)  # fmt: skip
 
 
 def _reasons(value: Any) -> dict:

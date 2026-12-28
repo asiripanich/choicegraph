@@ -489,6 +489,19 @@ time`, so explain, the design matrix and the compiled kernel all keep working.
 Parameters inside a data transform, such as `boxcox(od.dist, p.lambda_walk)`, are
 fixed when the model is bound to data.
 
+## What a dollar is worth
+
+`benefits:` says how much utility one dollar and one minute are to a chooser, and names skims that lint checks it with. One
+model of a project may have it, the mode choice of trips, and `choicegraph compare NAME --benefits` then says who gains from a
+scenario ([how to write it](https://cg.amarin.dev/stable/who-gains.html#say-what-a-dollar-is-worth)).
+
+```yaml
+benefits:
+  money: -p.cost
+  minutes: -p.time
+  check: {money: {TOLL: 0.01}, minutes: {CAR_TIME: 1}}
+```
+
 ## Sampling alternatives
 
 With many zones, computing a mode logsum for every zone and every chooser is the slow

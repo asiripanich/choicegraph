@@ -80,6 +80,7 @@ from .spec_tree import (
     unparse,
     without,
 )
+from .worth import Benefits, parse_benefits
 
 if TYPE_CHECKING:
     import polars as pl
@@ -314,6 +315,7 @@ class ChoiceModel:
     # the project's constants (core.tables.constants.Constants) c.name reads; set by the project, None for a spec on its
     # own
     constants: Constants | None = field(default=None, compare=False, repr=False)
+    benefits: Benefits | None = None  # how much utility a dollar and a minute are (worth.py); no choice reads it
 
     # ---- introspection used by the engine and by tooling -----------------
     # the utilities: items as written
@@ -358,6 +360,7 @@ class ChoiceModel:
         exprs += [a.available for a in self.alternatives if a.available is not None]
         exprs += [] if self.filter is None else [self.filter]
         exprs += [] if self.shadow_pricing is None else [self.shadow_pricing.supply]
+        exprs += [] if self.benefits is None else self.benefits.exprs
         return tuple(dict.fromkeys(read for expr in exprs for read in expr.param_reads))
 
     def parameter_names(self) -> set[str]:
@@ -389,6 +392,8 @@ class ChoiceModel:
             refs |= self.shadow_pricing.supply.refs
             if self.shadow_pricing.segment:
                 refs.add(self.shadow_pricing.segment)
+        for e in [] if self.benefits is None else self.benefits.exprs:
+            refs |= e.refs
         return refs
 
 
@@ -428,6 +433,7 @@ _NOT_WITH_PROBABILITIES = (
     "shadow_pricing",
     "alternatives_from",
     "od",
+    "benefits",
 )
 
 
@@ -723,6 +729,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         alt_from = alts[0]
         alt_table = build_grid(raw["alternatives_from"], alt_from, f"{where}.alternatives_from")
     shadow_price = _parse_shadow_price(raw.get("shadow_pricing"), name, shared_names, keys)
+    benefits = parse_benefits(raw.get("benefits"), name, shared_names, keys)
     prepare = _parse_prepare(raw.get("prepare"), f"{where}.prepare")
     if prepare:
         clash = sorted(attributes.names & (set(prepare.derived) | set(prepare.adds)))
@@ -754,6 +761,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         reasons=_parse_model_reasons(raw.get("reasons"), where),
         files=_parse_files(raw.get("files"), f"{where}.files"),
         logsum_via=_parse_logsum_via(raw.get("logsum_via"), od, f"{where}.logsum_via"),
+        benefits=benefits,
     )
     _check_via(model, where)
     check_labels(model, attributes.names)

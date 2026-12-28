@@ -228,17 +228,19 @@ function Day({ h, n, choice, zones, clock, open, again }) {
   const panel = useRef(null), go = useRef(open);
   go.current = open;
   const house = `${h.run}|${h.id}`, key = `${house}|${n}|${choice ? choice.id : ""}`;
-  const was = useRef({ house, key });
+  const was = useRef({ house, key, n, choice });
   useLayoutEffect(() => {
     if (was.current.key === key) return;
-    const other = was.current.house !== house, box = panel.current, page = box.closest(".hh"), head = box.firstElementChild;
-    was.current = { house, key };
+    const other = was.current.house !== house, back = !choice && was.current.choice && was.current.n === n, box = panel.current, page = box.closest(".hh"), head = box.firstElementChild;
+    was.current = { house, key, n, choice };
     box.scrollTop = 0;
     if (document.activeElement === document.body) box.focus({ preventScroll: true });  // what was pressed is not there any more
     if (page.scrollHeight <= page.clientHeight) return;
-    // in a small window it is the page that scrolls: to its top for another household, down to the head of the panel only for a choice
+    // in a small window it is the page that scrolls: to its top for another household, down to the head of the panel only for a choice.
+    // Back from one the panel stays before the reader: WebKit goes to the top of the page by itself when the long text of a choice goes
     const past = head.getBoundingClientRect().top < page.getBoundingClientRect().top, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (other) page.scrollTop = 0;
+    else if (back) head.scrollIntoView();
     else if (choice || past) head.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
   }, [key]);
   const person = n ? h.people[n - 1] : null, there = zones.fresh ? zones.answer : null;
