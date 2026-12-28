@@ -1,0 +1,9 @@
+description: every bus, train, tram and ferry 20% quicker, and a wait 20% shorter
+skims:
+  times:
+    TRANSIT_RIDE: 0.8
+    TRANSIT_WAIT: 0.8
+    PARK_OUT_RIDE: 0.8
+    PARK_OUT_WAIT: 0.8
+    PARK_BACK_RIDE: 0.8
+    PARK_BACK_WAIT: 0.8

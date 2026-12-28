@@ -860,6 +860,10 @@ STUDY = obj(
                     "by model, its coefficients: a name for all its rows, or name[key/alternative]",
                 ),
                 "options": described(_RANGES, "options of the project, each with values:"),
+                "estimations": described(
+                    {"type": "array", "items": STR},
+                    "estimations whose coefficients are drawn together, by the errors of the fit",
+                ),
             },
             description="what varies from run to run, under the headings of a scenario file",
         ),

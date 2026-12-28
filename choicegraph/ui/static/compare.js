@@ -25,12 +25,13 @@ export function Decisions({ panels, columns, rank, order, current, open, faded }
   const changed = panels.filter((p) => rank.of.some((c) => (p.biggest[c.name] || {}).change));
   const unnamed = !changed.length ? "None of these changed." : changed.every((p) => p.few) ? "Only tables of fewer than 500 rows changed."
     : changed.every((p) => p.few || p.by_zone) ? "Only tables by zone, or of fewer than 500 rows, changed." : "No change is large enough to name.";
+  const unsure = changed.some((p) => !p.few && !p.by_zone && rank.of.some((c) => { const big = p.biggest[c.name] || {}; return big.change && !big.clear; }));
   const study = rank.of.length > 0 && rank.of.every((c) => c.kind === "study");
   const says = !columns.length ? "In run order. A click opens one."
     : rank.own ? `${says_}, each with the farthest that the study's inputs move it.`
     : !rank.ranged ? any ? `${says_}, each with its largest change. A hollow mark could be chance.` : `In run order. ${unnamed}`
     : study ? any ? `${says_}, each with its largest change that goes ${drawnWords(rank.of[0]).same}.` : "In run order. No change goes the same way in every draw."
-    : any ? `${says_}, each with its largest clear change.` : "In run order. No change is clear yet.";
+    : any ? `${says_}, each with its largest clear change.` : `In run order. ${unsure ? "No change is clear yet." : unnamed}`;
   const item = (p) => {
     const big = columns.length ? largest(p, rank) : null;
     return html`<button key=${p.name} class="step" aria-current=${p.name === current ? "true" : "false"} disabled=${!!p.cannot} title=${p.cannot ? `${p.name}: ${p.cannot}` : big ? `${big.column.label}: ${big.label}, ${big.text}` : null} onClick=${() => open(p.name)}>
@@ -67,7 +68,7 @@ export function Numbers({ view, ask, columns, rank, base, state, go, open, chart
       <div class="cviews" role="group" aria-label="What the charts show">${Object.entries(VIEWS).filter(([k]) => !alone || k !== "change").map(([k, name]) => html`<button aria-pressed=${shows === k} onClick=${() => go({ view: k })}>${name}</button>`)}</div>
       ${one ? html`<button class="btn cevery" onClick=${() => go({ open: "" })}>Every decision</button>` : alone ? null : html`<label class="mut sm">Order <select value=${state.order} onChange=${(e) => go({ order: e.target.value })}>
         <option value="run">Run order</option><option value="moved">${rank.title}</option></select></label>`}
-      <${Legend} columns=${columns} base=${base} view=${shows} open=${!!one} />
+      <${Legend} columns=${columns} base=${base} view=${shows} open=${!!one} own=${view.panels.some((p) => (p.alternatives || []).some((r) => r.spans[""]))} />
     </div>
     <section class=${one ? "cpanels one" : "cpanels"} aria-label="Decisions">${panels.map(panel)}</section>
     ${!one && zones.length ? html`<${ByZone} zones=${zones} panel=${panel} />` : null}
@@ -161,6 +162,7 @@ export function Beside({ base, made, columns, anyway, filtered }) {
       ${v.told.length ? html`<div class="fit bad">${run} and ${base} were told different things, so not every change is the scenario's:<ul>${v.told.map((t) => html`<li>${t}</li>`)}</ul></div>` : null}
       ${out.length ? html`<div class="fit bad">Households that a run skipped are left out of both: ${out.map(([k, n]) => `${n} by ${k}`).join(", ")}.</div>` : null}
       ${tables.length ? null : html`<p class="mut">These runs have none of these.</p>`}
+      ${tables.length && columns.some((c) => c.run === run && c.n < 3) ? html`<p class="mut sm">These changes have no range, as the households alone can't tell it. Run both with <span class="mono">--seeds 4</span> for one.</p>` : null}
       ${tables.map(([k, t]) => html`<h3>${TABLES[k]}</h3>${t.total ? html`<${Table} t=${{ columns: Object.keys(t.total), rows: [Object.values(t.total)], height: 1 }} changes=${true} />
         <details class="ceach"><summary>Each of the ${whole(t.height)} matrices, by mode and period</summary><${Table} t=${t} changes=${true} /></details>` : html`<${Table} t=${t} changes=${true} />`}`)}`}
   </details>`;
