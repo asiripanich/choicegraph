@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shlex
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -37,6 +38,7 @@ def setup(root: Path, flow: str | None = None) -> str:
     own = shutil.which("choicegraph", path=str(Path(sys.executable).parent))
     command = [own] if own else [sys.executable, "-m", "choicegraph"]
     argv = [*command, "mcp", str(root), *(["--flow", flow] if flow else [])]
+    typed = subprocess.list2cmdline(argv) if sys.platform == "win32" else shlex.join(argv)
     entry = {"command": argv[0], "args": argv[1:]}
     return "\n".join(
         [
@@ -47,9 +49,9 @@ def setup(root: Path, flow: str | None = None) -> str:
             json.dumps({"mcpServers": {NAME: entry}}, indent=2),
             "",
             mark("strong", "Claude Code") + ": type this in the folder that you work in",
-            f"claude mcp add {NAME} -- {shlex.join(argv)}",
+            f"claude mcp add {NAME} -- {typed}",
             "",
             mark("strong", "Another program") + ": add a local (stdio) server with this command",
-            shlex.join(argv),
+            typed,
         ]
     )
