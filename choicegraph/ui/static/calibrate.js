@@ -4,7 +4,7 @@ import { html, useState } from "./vendor/preact-htm.js";
 import { apart, Sample, value } from "./calibration.js";
 import { first, labelOf, plural, soft } from "./common.js";
 import { given, Rare } from "./run-rare.js";
-import { useWould } from "./run-would.js";
+import { useStart, useWould } from "./run-would.js";
 
 const passes = (n) => `${n} ${n === 1 ? "pass" : "passes"}`;
 
@@ -15,9 +15,6 @@ export function CalibrateForm({ list, name, pick, what, form, setForm, runs, hol
   const [asking, setAsking] = useState(null);  // the saved run that a second click replaces
   const ask = { calibration: name, name: form.as.trim(), sample: form.sample, passes: form.passes, cores: form.cores, options: given(form.options) };
   const { would, wrong, sure } = useWould(name ? ask : null, reads);
-  const more = html`<button class="btn" onClick=${() => setUp("")}>+ New calibration</button>`;
-  if (!list.length) return html`<div><p>A calibration moves the numbers that you pick until the model gives the shares that you ask for, such as those of a survey.</p>
-    <p class="mut">This project has none yet.</p><div class="run-tools">${more}</div></div>`;
   const last = (n) => runs.find((r) => r.name === n && r.calibration);
   const chosen = list.find((c) => c.name === name);
   const set = (k) => (e) => { setAsking(null); setForm({ ...form, [k]: e.target.value }); };
@@ -29,6 +26,10 @@ export function CalibrateForm({ list, name, pick, what, form, setForm, runs, hol
     await send({ ...ask, replace: replaces ? to : null }, { ...form, as: "" });
   };
   const trouble = !chosen ? [`This project has no calibration ${name}.`] : chosen.error ? [chosen.error] : what ? what.problems : [];
+  const off = lint || trouble.length > 0 || !what || !what.plan || Boolean(wrong), press = useStart(ask, sure, off, start);
+  const more = html`<button class="btn" onClick=${() => setUp("")}>+ New calibration</button>`;
+  if (!list.length) return html`<div><p>A calibration moves the numbers that you pick until the model gives the shares that you ask for, such as those of a survey.</p>
+    <p class="mut">This project has none yet.</p><div class="run-tools">${more}</div></div>`;
   return html`<div>
     <ul class="saved cpick" aria-label="Calibrations">${list.map((c) => html`<li class=${c.name === name ? "picked" : ""}>
       <button aria-pressed=${c.name === name ? "true" : "false"} onClick=${() => { setAsking(null); pick(c.name); }}><span class="mono">${c.name}</span>
@@ -50,7 +51,7 @@ export function CalibrateForm({ list, name, pick, what, form, setForm, runs, hol
     <p class="mut">${would && !wrong ? html`Runs <span class="mono">${would.commands[0]}</span>, the same as from a shell. ` : ""}It saves to <span class="mono">runs/${to}</span>${replaces ? html`, <strong>replacing the result saved there</strong>` : ""}. Your project does not change until you accept the result.</p>
     ${asking && replaces ? html`<div class="notice" role="alert"><span>The result saved in <span class="mono">runs/${to}</span> is replaced once this one finishes. If you stop it, the saved result comes back.</span>
       <button class="btn" onClick=${() => setAsking(null)}>Keep it</button></div>` : null}
-    <div class="run-tools"><button class="btn strong" disabled=${lint || trouble.length > 0 || !what || !what.plan || !sure || Boolean(wrong)} onClick=${start}>${asking && replaces ? `Replace runs/${to}` : chosen && chosen.stopped ? "Start again from pass 1" : "Start the calibration"}</button></div>
+    <div class="run-tools"><button class="btn strong" disabled=${off} onClick=${press}>${asking && replaces ? `Replace runs/${to}` : chosen && chosen.stopped ? "Start again from pass 1" : "Start the calibration"}</button></div>
   </div>`;
 }
 
