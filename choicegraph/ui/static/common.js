@@ -107,15 +107,8 @@ export function useAway(box, close) {
 export const Fold = ({ name, at, shown, show }) => html`<button class="fold" aria-expanded=${shown ? "true" : "false"} onClick=${() => show(!shown)}>
   <b>${shown ? "Close" : name}</b><span>${shown ? "" : at}</span></button>`;
 
-// puts the keyboard on what find() gives, once the page shows the last change; not when the person has gone to a box meanwhile,
-// where the keys that come next belong
-export function focusOn(find) {
-  const from = document.activeElement;
-  requestAnimationFrame(() => {
-    const at = document.activeElement, to = find();
-    if (to && (at === from || !at || !at.matches("input, textarea, select"))) to.focus();
-  });
-}
+// puts the keyboard on what find() gives, once the page shows the last change
+export const focusOn = (find) => requestAnimationFrame(() => { const to = find(); if (to) to.focus(); });
 
 // the box that has the keyboard when a form opens: ref=${useFirst()}
 export function useFirst() {
