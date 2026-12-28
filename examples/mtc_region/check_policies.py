@@ -185,7 +185,10 @@ def main() -> None:
             look += not good
             told = f"{before[figure]:>14,.1f} {now[figure]:>14,.1f} {change:>+8.1f}%"
             print(f"  {'ok  ' if good else 'LOOK'}  {figure:<26}{told}   expected {low:+g} to {high:+g}%")
-    print(f"\n{look} to look at" if look else "\neverything as expected")
+    if not names:
+        print("\nno scenario has finished yet")
+    else:
+        print(f"\n{look} to look at" if look else "\neverything as expected")
 
 
 if __name__ == "__main__":
