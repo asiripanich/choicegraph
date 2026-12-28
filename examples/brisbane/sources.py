@@ -28,6 +28,7 @@ COLUMNS = {
         "subtype",
         "class",
         "subclass",
+        "names",
         "connectors",
         "speed_limits",
         "access_restrictions",
@@ -39,8 +40,11 @@ COLUMNS = {
 
 
 def checksum(path: Path) -> str:
-    """The SHA-256 of a file; of a cut of Overture's, that of its sorted ids, as the file itself differs with the writer."""
+    """The SHA-256 of a file; of a cut of Overture's, that of its sorted ids, as the file itself differs with the writer. Nothing for
+    a cut that an older version of this script made, without all the columns."""
     if path.suffix == ".parquet":
+        if not any(set(columns) <= set(pq.read_schema(path).names) for columns in COLUMNS.values()):
+            return ""
         ids = sorted(pq.read_table(path, columns=["id"])["id"].to_pylist())
         return hashlib.sha256("\n".join(ids).encode()).hexdigest()
     with path.open("rb") as f:

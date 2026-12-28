@@ -169,6 +169,107 @@ def test_people_leave_the_car_at_a_station_near_home(scripts):
     assert (back["DRIVE"][work, home], back["RIDE"][work, home]) == (10, 35)
 
 
+def _road(rows: list[tuple[int, int, str, float]], **more: object) -> pl.DataFrame:
+    """Links that go both ways: from, to, class and kilometres, at a kilometre a minute."""
+    rows = rows + [(b, a, kind, km) for a, b, kind, km in rows]
+    links = pl.DataFrame(rows, schema=["from_node", "to_node", "class", "km"], orient="row")
+    about = {"name": None, "ramp": False, "one_way": False, "toll": 0.0, "capacity": 100.0, "alpha": 0.15} | more
+    kind = {"name": pl.String}
+    return links.with_columns(
+        link_id=pl.int_range(1, len(rows) + 1), free_flow_time=pl.col("km"), empty_time=pl.col("km"),
+        **{k: pl.lit(v, dtype=kind.get(k)) for k, v in about.items()},
+    )  # fmt: skip
+
+
+def test_the_pieces_of_a_road_between_two_junctions_become_one(scripts):
+    """Zones 1 and 2 with three pieces of road between them, and a side street at the second joint."""
+    pytest.importorskip("aequilibrae")
+    import loads
+    import numpy as np
+
+    links = _road(
+        [(1, 11, "zone", 1), (11, 12, "primary", 2), (12, 13, "primary", 3), (13, 2, "zone", 1), (13, 3, "zone", 4)]
+    )
+    made, part_of = loads.joined(links, np.array([1, 2, 3]))
+    ways = {(a, b): km for a, b, km in made.select("from_node", "to_node", "km").iter_rows()}
+    assert ways == {(a, b): km for x, y, km in ((1, 13, 6), (13, 2, 1), (13, 3, 4)) for a, b in ((x, y), (y, x))}
+    ids = dict(part_of.iter_rows())
+    assert ids[1] == ids[2] == ids[3] != ids[6]  # there, and the way back is another road
+
+
+def test_a_road_keeps_its_joint_where_the_capacity_changes(scripts):
+    pytest.importorskip("aequilibrae")
+    import loads
+    import numpy as np
+
+    links = _road([(1, 11, "primary", 1), (11, 2, "primary", 1)])
+    narrow = links.with_columns(
+        capacity=pl.when(pl.col("from_node") + pl.col("to_node") == 13).then(50.0).otherwise(100.0)
+    )
+    assert len(loads.joined(links, np.array([1, 2]))[0]) == 2
+    assert len(loads.joined(narrow, np.array([1, 2]))[0]) == 4
+
+
+def test_a_street_that_no_way_goes_over_is_left_out(scripts):
+    pytest.importorskip("aequilibrae")
+    import loads
+    import numpy as np
+
+    links = _road([(1, 11, "primary", 1), (11, 2, "primary", 1), (11, 12, "residential", 9), (12, 2, "residential", 9)])
+    kept = loads.taken(links, np.array([1, 2]))
+    assert set(kept["class"]) == {"primary"} and len(kept) == 4
+
+
+def test_a_toll_is_paid_once_each_way(scripts):
+    """A tunnel of two pieces, and a motorway with a toll point in the middle one of its three."""
+    pytest.importorskip("aequilibrae")
+    import geopandas as gpd
+    import loads
+
+    road, point, dollars = next(t for t in loads.TOLLS if t[1])
+    at = gpd.GeoSeries(gpd.points_from_xy([point[0]], [point[1]]), crs=4326).to_crs(loads.METRES).iloc[0]
+    nodes = pl.DataFrame({"node": range(11, 15), "x": [at.x + 1000 * (k - 1.5) for k in range(4)], "y": [at.y] * 4})
+    links = _road([(11, 12, "motorway", 1), (12, 13, "motorway", 1), (13, 14, "motorway", 1)], name=road).drop("toll")
+    paid = loads.tolls(links, nodes).group_by(pl.col("from_node") < pl.col("to_node")).agg(pl.col("toll").sum())
+    points = [t[2] for t in loads.TOLLS if t[0] == road]
+    assert paid["toll"].to_list() == pytest.approx([sum(points) * loads.MINUTES] * 2)
+    tunnel, _, dollars = next(t for t in loads.TOLLS if not t[1])
+    links = _road([(11, 12, "motorway", 1), (12, 13, "motorway", 3)], name=tunnel).drop("toll")
+    made = loads.tolls(links, nodes)
+    assert made["toll"].sum() == pytest.approx(2 * dollars * loads.MINUTES)
+    assert made["toll"][0] == pytest.approx(dollars * loads.MINUTES / 4)
+
+
+def test_trucks_start_and_end_where_the_homes_and_the_jobs_are(scripts):
+    pytest.importorskip("aequilibrae")
+    import numpy as np
+    import traffic
+
+    zones = pl.DataFrame({"jobs": [100.0, 0.0, 1000.0]})
+    minutes = np.array([[2.0, 10, 20], [10, 2, 15], [20, 15, 2]])
+    made = traffic.commercial(
+        zones, np.array([50.0, 500, 0]), pl.Series(["retail", "mining", "health", "health"]), minutes
+    )
+    a_job = (0.888 + 1.110 + 2 * 0.437) / 4
+    ends = np.array([100 * a_job + 50 * 0.251, 500 * 0.251, 1000 * a_job])
+    assert made["VANS"].sum(0) == pytest.approx(ends, rel=1e-4)
+    assert made["VANS"].sum(1) == pytest.approx(ends, rel=1e-4)
+
+
+def test_people_from_around_the_region_come_in_at_its_edge(scripts):
+    """Three zones in a row, 10 km apart, and a town 5 km before the first: its cars all start there, however far they go."""
+    pytest.importorskip("aequilibrae")
+    import numpy as np
+    import traffic
+
+    zones = pl.DataFrame({"x": [0.0, 10_000, 20_000], "y": [0.0] * 3, "residents": [1000, 1000, 1000]})
+    km = np.abs(np.subtract.outer(np.arange(3), np.arange(3))) * 10.0
+    town = pl.DataFrame({"x": [-5000.0], "y": [0.0], "people": [500]})
+    trips = traffic.outside(zones, town, lambda far: 1e-5 / far, km, km)
+    assert trips[0] == pytest.approx([0, 5 / (6.25 + 10), 5 / (6.25 + 20)])
+    assert (trips == trips.T).all() and trips[1, 2] == 0
+
+
 def test_the_jobs_add_up_to_the_census_and_the_council(scripts):
     import jobs
 

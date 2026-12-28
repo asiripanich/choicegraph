@@ -1,0 +1,13 @@
+# Everybody takes the quickest way, tolls included, and the way gets slower as it fills, until nobody has a quicker one.
+with:
+  matrices: road_trips
+  # How many hours' room a period's traffic has. Fewer than it lasts, as the traffic is not spread evenly over it: the square of a period's car trips
+  # over the sum of the squares of each hour's, in a run
+  periods: {EA: 1.0, AM: 2.6, MD: 5.3, PM: 3.4, EV: 3.6}
+  links: {time: empty_time, capacity: capacity, distance: km}
+  bpr: {alpha: alpha, beta: 4}
+  classes: classes.yaml#classes
+  algorithm: bfw
+  gap: 2.0e-3
+  max_iterations: 100
+  cores: 4
