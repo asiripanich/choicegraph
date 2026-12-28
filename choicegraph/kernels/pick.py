@@ -7,8 +7,10 @@ draw is a binary search, so k draws cost k log J, not k J."""
 import numba
 import numpy as np
 
+from .every_core import every_core
 
-@numba.njit(parallel=True, cache=True, nogil=True)
+
+@every_core
 def inverse_cdf(P, U, out, blocks):
     n, J = P.shape
     k = U.shape[1]
@@ -33,7 +35,7 @@ def inverse_cdf(P, U, out, blocks):
                 out[i, d] = lo if lo < J else 0  # 0 when none passes, as argmax does
 
 
-@numba.njit(parallel=True, cache=True, nogil=True)
+@every_core
 def sample_rows(C, Q, row, U, k, at, counts, prob):
     """rng.sample_rows: chooser i makes its first k[i] draws of U[i] from row row[i] of the
     running shares C. The draws are sorted in place, so a chooser costs k log J."""

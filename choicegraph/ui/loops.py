@@ -1,8 +1,10 @@
-"""The two limits of a loop in project.yaml's `run:`: its most passes (`max_iterations`) and when it stops before them
-(`until: {demand_change}`), which the page shows in percent. Nothing else of `run:` is edited here.
+"""The settings of a loop in project.yaml's `run:`: its most passes (`max_iterations`), when it stops before them
+(`until: {demand_change}`), which the page shows in percent, how many versions of the skims it keeps (`keep_versions`)
+and what it is for (`description`). Its place and its steps are arrange.py's.
 
-An edit replaces the number where it stands, so every other line and comment stays. `until:` is added under
-`max_iterations:` when the loop has none, and taken out, its comments kept, when the box is left blank. A project that
+An edit replaces the value where it stands, so every other line and comment stays. A key is added under
+`max_iterations:` when the loop has none. Left blank, `until:` stays with nothing in it, its comments kept, and another
+key that the app added goes again. A project that
 takes `run:` from one it extends gets that block copied to its own project.yaml with the new number, since a project's
 `run:` replaces its parent's whole; the copy goes again once it says what the parent's says.
 
@@ -20,7 +22,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 import yaml
 
 from .._yaml import compose, load_yaml
-from ..core.packages.runplan import DEFAULT_FLOW, LoopEntry, parse_flows
+from ..core.packages.runplan import DEFAULT_FLOW, LoopDecl, LoopEntry, parse_flows
 from ..errors import SpecError
 from .edits import Change, EditError, change
 from .files import plain, read
@@ -30,11 +32,13 @@ if TYPE_CHECKING:
     from .workspace import Workspace, _Loaded
 
 PROJECT = "project.yaml"
-PASSES, UNDER = "max_iterations", "demand_change"
-NAMES = {PASSES: "most passes", UNDER: "stop once demand moves under"}
+PASSES, UNDER, KEPT, SAYS = "max_iterations", "demand_change", "keep_versions", "description"
+NAMES = {PASSES: "most passes", UNDER: "stop once demand moves under", KEPT: "versions of the skims kept", SAYS: "what the loop is for"}  # fmt: skip
+STANDARD: dict[str, Any] = {KEPT: 2, SAYS: ""}  # what holds for a loop that does not write the key
+ALL = "all"
 GROUP = "loop:"  # what the list of changes files a loop's numbers under: loop:<name>, beside the steps' ids
 
-Limits = dict[tuple[str, str], dict[str, Any]]  # (flow, loop) -> {max_iterations: n, demand_change: share or None}
+Limits = dict[tuple[str, str], dict[str, Any]]  # (flow, loop) -> each key of NAMES: what holds
 
 
 class Parent(NamedTuple):
@@ -45,9 +49,18 @@ class Parent(NamedTuple):
     limits: Limits
 
 
+def settings_of(loop: LoopDecl) -> dict[str, Any]:
+    return {
+        PASSES: loop.max_iterations,
+        UNDER: loop.demand_change,
+        KEPT: ALL if loop.keep_versions is None else loop.keep_versions,
+        SAYS: " ".join(loop.description.split()),
+    }
+
+
 def limits_of(flows: dict) -> Limits:
     return {
-        (name, e.settings.name): {PASSES: e.settings.max_iterations, UNDER: e.settings.demand_change}
+        (name, e.settings.name): settings_of(e.settings)
         for name, entries in flows.items()
         for e in entries
         if isinstance(e, LoopEntry)
@@ -75,26 +88,34 @@ def inherited(ws: "Workspace", loaded: "_Loaded") -> str | None:
     return parent.label if parent and _limits(read(ws.root / PROJECT)) is None else None
 
 
-def shown(value: float | int | None, key: str) -> str:
-    """A limit as its box on the page holds it: passes as they are, a share of demand in percent."""
+def shown(value: Any, key: str) -> str:
+    """A setting as its box on the page holds it: as it is, and a share of demand in percent."""
     if value is None:
         return ""
-    return str(value) if key == PASSES else f"{value * 100:.10g}"
+    return f"{value * 100:.10g}" if key == UNDER else str(value)
 
 
-def said(value: float | int | None, key: str) -> str:
-    """A limit as the list of changes says it."""
+def said(value: Any, key: str) -> str:
+    """A setting as the list of changes says it."""
     if value is None:
         return "off"
-    return shown(value, key) + ("%" if key == UNDER else "")
+    return shown(value, key) + ("%" if key == UNDER else "") or "nothing"
 
 
-def typed(text: str, key: str) -> float | int | None:
+def typed(text: str, key: str) -> Any:
     """What was typed into a box, as project.yaml holds it: None to stop at no share of demand."""
     text = text.strip()
     if key == PASSES:
         if not (text.isascii() and text.isdigit() and int(text) >= 1):
             raise EditError(f"the most passes is a whole number of 1 or more, not {text or 'blank'}")
+        return int(text)
+    if key == SAYS:
+        return " ".join(text.split())
+    if key == KEPT:
+        if text in ("", ALL):
+            return text or STANDARD[KEPT]
+        if not (text.isascii() and text.isdigit() and int(text) >= 1):
+            raise EditError(f"how many versions to keep is a whole number of 1 or more, or all, not {text}")
         return int(text)
     text = text.removesuffix("%").strip()
     if not text:
@@ -141,14 +162,14 @@ def _put(text: str, start: int, end: int, new: str) -> str:
     return text[:start] + new + text[end:]
 
 
-def _added_under(text: str, loop: Any, value: float) -> str:
-    """The text with `until:` written after the loop's `max_iterations:`."""
+def _added_under(text: str, loop: Any, name: str, value: Any) -> str:
+    """The text with a key of the loop written after its `max_iterations:`."""
     key, passes = next((k, v) for k, v in loop.value if k.value == PASSES)
-    until = f"until: {flow({UNDER: value})}"
+    entry = f"{name}: {flow(value)}"
     if loop.flow_style:
-        return _put(text, passes.end_mark.index, passes.end_mark.index, f", {until}")
+        return _put(text, passes.end_mark.index, passes.end_mark.index, f", {entry}")
     lines = (text if text.endswith("\n") else text + "\n").splitlines(keepends=True)
-    lines.insert(passes.end_mark.line + 1, " " * key.start_mark.column + until + "\n")
+    lines.insert(passes.end_mark.line + 1, " " * key.start_mark.column + entry + "\n")
     return "".join(lines)
 
 
@@ -167,10 +188,10 @@ def _emptied(text: str, loop: Any) -> str:
     return "".join(lines)
 
 
-def _without_until(text: str, flow_name: str, name: str) -> str:
-    """The text without the loop's `until:`, which the app added: for taking that back."""
+def _without(text: str, flow_name: str, name: str, written: str) -> str:
+    """The text without a key of the loop that the app added: for taking that back."""
     loop = _node(text, _loop_of(load_yaml(text), flow_name, name)[0])
-    key, value = next((k, v) for k, v in loop.value if k.value == "until")
+    key, value = next((k, v) for k, v in loop.value if k.value == written)
     start, stop = key.start_mark.index, value.end_mark.index
     if loop.flow_style:
         before = text[:start].rstrip()
@@ -184,21 +205,26 @@ def _without_until(text: str, flow_name: str, name: str) -> str:
     return "".join(lines)
 
 
-def set_limit(text: str, flow_name: str, name: str, key: str, value: float | int | None) -> str:
-    """project.yaml's text with one limit of a loop set (None: no share of demand stops it), and every other line as
+def set_limit(text: str, flow_name: str, name: str, key: str, value: Any) -> str:
+    """project.yaml's text with one setting of a loop set (None: no share of demand stops it), and every other line as
     it was."""
     raw = load_yaml(text)
     path, body = _loop_of(raw, flow_name, name)
-    held = body.get(PASSES) if key == PASSES else (body.get("until") or {}).get(UNDER)
+    held = (body.get("until") or {}).get(UNDER) if key == UNDER else body.get(key, STANDARD.get(key))
     if held == value:
         return text
     want = copy.deepcopy(raw)
     mine = _loop_of(want, flow_name, name)[1]
     loop = _node(text, path)
-    if key == PASSES:
-        mine[PASSES] = value
-        node = _value(loop, PASSES)
-        out = _put(text, node.start_mark.index, node.end_mark.index, str(value))
+    if key != UNDER:
+        mine[key] = value
+        node = _value(loop, key)
+        if node is None:
+            out = _added_under(text, loop, key, value)
+        elif getattr(node, "style", None) in ("|", ">"):  # a text of several lines
+            out = _put(text, node.start_mark.index, node.end_mark.index, flow(value) + "\n")
+        else:
+            out = _put(text, node.start_mark.index, node.end_mark.index, flow(value))
     elif value is None:
         mine["until"] = {}
         out = _emptied(text, loop)
@@ -214,7 +240,7 @@ def set_limit(text: str, flow_name: str, name: str, key: str, value: float | int
             colon = text.index(":", next(k for k, _ in loop.value if k.value == "until").end_mark.index) + 1
             out = _put(text, colon, colon, " " + flow({UNDER: value}))
         else:
-            out = _added_under(text, loop, value)
+            out = _added_under(text, loop, "until", {UNDER: value})
     try:
         got = load_yaml(out)
     except yaml.YAMLError:
@@ -285,7 +311,8 @@ def edited(
             if held[key] == new:
                 return text
             text = with_run(text, parent)
-        return without_needless_run(set_limit(text, flow_name, name, key, new), before, parent)
+        text = _settled(set_limit(text, flow_name, name, key, new), before, parent, flow_name, name, key)
+        return without_needless_run(text, before, parent)
 
     return change(path, edit)
 
@@ -333,14 +360,25 @@ def changed(ws: "Workspace", loaded: "_Loaded") -> list[Changed]:
     return out
 
 
-def _writes_until(before: str, parent: Parent | None, flow_name: str, name: str) -> bool:
-    """Whether the loop had an `until:` line before the app wrote: in project.yaml, or in the parent's."""
+def _writes(before: str, parent: Parent | None, flow_name: str, name: str, key: str) -> bool:
+    """Whether the loop had the key before the app wrote: in project.yaml, or in the parent's."""
     text = plain(before)
     if _limits(text) is None:
         if parent is None:
             return False
         text = parent.text
-    return "until" in _loop_of(load_yaml(text), flow_name, name)[1]
+    try:
+        return key in _loop_of(load_yaml(text), flow_name, name)[1]
+    except EditError:  # a loop that the app made
+        return False
+
+
+def _settled(text: str, before: str, parent: Parent | None, flow_name: str, name: str, key: str) -> str:
+    """The text without a key that the app added and that says no more than its absence does."""
+    body = _loop_of(load_yaml(text), flow_name, name)[1]
+    if key not in STANDARD or body.get(key) != STANDARD[key] or _writes(before, parent, flow_name, name, key):
+        return text
+    return _without(text, flow_name, name, key)
 
 
 def take_back(ws: "Workspace", loaded: "_Loaded", text: str, items: list, made_here: bool) -> str:
@@ -356,6 +394,7 @@ def take_back(ws: "Workspace", loaded: "_Loaded", text: str, items: list, made_h
             raise EditError("the change is not there any more; the list has been read again")
         value = c.held if made_here else c.was
         text = set_limit(text, flow_name, name, key, value)
-        if value is None and not _writes_until(before, parent, flow_name, name):
-            text = _without_until(text, flow_name, name)
+        if value is None and not _writes(before, parent, flow_name, name, "until"):
+            text = _without(text, flow_name, name, "until")
+        text = _settled(text, before, parent, flow_name, name, key)
     return without_needless_run(text, before, parent)
