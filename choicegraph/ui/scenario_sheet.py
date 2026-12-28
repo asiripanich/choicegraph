@@ -322,7 +322,8 @@ class Project:
 
     def below(self, column: Column, columns: list[Column]) -> dict[str, dict]:
         """What a scenario has from those that it starts from, by row, where it says nothing itself: {text, from}."""
-        over, out = set(column.cells()), {}
+        over: set[str] = set(column.cells())
+        out: dict[str, dict] = {}
         for one in _starts_from(column, columns):
             its = one.cells()
             out |= {

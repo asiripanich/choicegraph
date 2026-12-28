@@ -191,7 +191,7 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
 
     # the project with each scenario; one that another starts from goes before it
     read = {f"scenario/{each}": ProjectDecl.load(root, flow=flow, scenario=each) for each in of["scenario"]}
-    read = dict(sorted(read.items(), key=lambda it: len(it[1].scenario.below)))
+    read = dict(sorted(read.items(), key=lambda it: len(warm.bases(it[1]))))
     saves = {}  # what each one is -> its usual name
     if BASE in things:
         saves[BASE] = runs.default_name(decl)
