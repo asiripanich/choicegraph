@@ -88,6 +88,7 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
   const graph = drawing && !drawing.error ? drawing : null;
   const here = new Set(order.steps.map((s) => s.id));  // the steps the Models screen can open
   const steps = plan && plan.order ? plan.order.steps : [];
+  const it = run && plan && plan.order ? read(run, plan.order) : null;
 
   // ---- the drawing
   const box = useRef(null), drawn = useRef(null), now = useRef(null);
@@ -95,31 +96,36 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
   const node = (id) => graph && Object.keys(graph.ids).find((k) => graph.ids[k] === id) || id || null;
   const pick = (id) => see(id, of, calibrates ? aim : null);
   now.current = { picked: node(picked), pick: (at) => pick(at ? graph.ids[at] || at : ""), open: (at) => open(graph.ids[at]), opens: (at) => here.has(graph.ids[at]), look: () => setFollow(false) };
-  useEffect(() => {
+  // All of it before the page is painted, as the panel is: else the two are of different runs for a moment.
+  useLayoutEffect(() => {
+    box.current.dataset.form = home && asks ? "open" : "";  // on a phone the panel is over the graph, only when it is asked for
+    box.current.dataset.home = home ? calibrates ? "wide" : "form" : it && run.calibration ? "calibration" : "";
+    box.current.dataset.state = it ? it.status : "";
+  });
+  useLayoutEffect(() => {
     if (!graph) return;
     if (drawn.current) { drawn.current.update(graph.graph, graph.marks); return; }
     drawn.current = drawGraph(box.current, graph.graph, { picked: node(picked), marks: graph.marks, parts, onPick: (at) => now.current.pick(at), open: (at) => now.current.open(at), opens: (at) => now.current.opens(at) });
     for (const e of ["wheel", "touchmove"]) box.current.querySelector(".g-draw").addEventListener(e, () => now.current.look(), { passive: true });
   }, [graph]);
-  useEffect(() => { if (drawn.current) drawn.current.pick(node(picked)); }, [picked, graph]);
+  useLayoutEffect(() => { if (drawn.current) drawn.current.pick(node(picked)); }, [picked, graph]);
   useEffect(() => {  // the drawing picks by itself, so a way back that comes before the page has heard of that pick changes nothing here: tell it again
     const back = () => setTimeout(() => { if (drawn.current) drawn.current.pick(now.current.picked); });
     addEventListener("hashchange", back);
     return () => { removeEventListener("hashchange", back); if (drawn.current) drawn.current.stop(); drawn.current = null; };
   }, []);
 
-  const it = run && plan && plan.order ? read(run, plan.order) : null;
   const shown = view || (it && (it.goes || it.broke) ? "now" : "all");
   const again = home && calibrates && what && what.plan ? new Set(what.plan.again) : null;
   const times = again ? new Map(steps.map((s) => [s.id, again.has(s.id) ? { is: "again", text: "each pass", title: "Each pass of the calibration runs it again" } : { is: "never", title: "It runs once" }])) :
     it ? rowsOf(it, steps, shown, rows, before && plan.order && shown === "now" ? longest(read(before, plan.order)) : 0) : new Map();
   const busy = it ? nowIn(it) : [], broke = it ? failedIn(it) : null;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!drawn.current || !graph) return;
     drawn.current.run(new Map(Object.entries(graph.ids).map(([at, id]) => [at, times.get(id)]).filter(([, r]) => r)));
     if (follow && busy.length && it.goes) drawn.current.see(node(busy[0]));
   });
-  useEffect(() => { if (broke && drawn.current) drawn.current.see(node(broke)); }, [broke, name, graph]);
+  useLayoutEffect(() => { if (broke && drawn.current) drawn.current.see(node(broke)); }, [broke, name, graph]);
 
   // ---- what the reader does
   const send = async (body, next) => {
@@ -140,11 +146,6 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
   const ask = (on) => { setAsks(on); if (on && picked) pick(""); };
   const tell = { it, name, row, busy, broke, last, pick, see: seeResults, open: (id) => open(id), here, ask };
   const cut = run && run.calibration && !run.running ? (list || []).find((c) => c.name === run.name && c.stopped) : null;  // it can be carried on
-  useLayoutEffect(() => {
-    box.current.dataset.form = home && asks ? "open" : "";  // on a phone the panel is over the graph, only when it is asked for
-    box.current.dataset.home = home ? calibrates ? "wide" : "form" : it && run.calibration ? "calibration" : "";
-    box.current.dataset.state = it ? it.status : "";
-  });
   return html`<main class="page graphpage">
     ${error ? html`<div class="notice" role="alert"><span>${error}</span><button class="link" onClick=${() => setError(null)}>Close</button></div>` : null}
     ${drawing && drawing.error ? html`<div class="notice" role="alert"><span><b>The project could not be read.</b> ${drawing.error}<br />The page follows once the file reads again.</span></div>` : null}

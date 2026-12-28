@@ -185,9 +185,9 @@ When a number is no longer what the calibration started from, the page says whic
 
 ## Households
 
-![The day of a household of four: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely](ui-household.png)
+![The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely](ui-household.png)
 
-The **Households** tab follows one simulated household through its day. Look at a few before you trust the totals of a run, to find a fault in
+The **Households** tab follows one simulated household through its day. Look at a few before you trust a run, to find a fault in
 a model, or to explain a result.
 
 ```{raw} html
@@ -199,7 +199,7 @@ a model, or to explain a result.
 - **The panel** says what each person does at that time, and which choices were the least likely.
 - **Click a person** for their day alone, and a place or a trip to see why it was chosen.
 
-[Try it in your browser](in-your-browser.md), with 5,000 households to click through. The family in these pictures is from an earlier run of [Brisbane](brisbane.md).
+[Try it in your browser](in-your-browser.md), with 5,000 households to click through. The family in these pictures is household 1747146 in a run of the [MTC starter](quickstart.md) with `method: eet`.
 
 <details>
 <summary>What is only drawn, and why more cars can be out than a household owns</summary>
@@ -218,27 +218,40 @@ only trips that take a car of the household for certain, as when someone drives 
 **Find a household** takes a number, or a part of the name of the place they live in. The list has three orders: **Least likely** (the household with the least
 likely choice of each kind first), **Most trips** and **Number**.
 
+<details>
+<summary>What the least likely choices tell you</summary>
+
 **Rare means rare for its kind.** A choice is set beside all others that the same model made in the run. One in 100 is always among the least likely 1%, so a single
 one says little. When many of one kind look odd in the same way, look at that model.
 
+</details>
+
 ### One person
 
-![The boy's day: his way to school on the map, a row each for when, where and how, and his 11 choices in the order they were made](ui-household-person.png)
+![The woman's day: her trips on the map, a line each for walking and transit, and her 36 choices in order](ui-household-person.png)
 
-The panel lists all choices of a person in the order the run made them, each with its chance. An orange diamond marks one in the least likely 1% of its kind. This boy
-goes to school in Bundamba, 24 km from home. Click the choice to see why.
+The panel lists all choices of a person in the order the run made them, each with its chance. An orange diamond marks one in the least likely 1% of its kind. This woman
+works in zone 19, the 22nd likeliest of 25. Click the choice to see why.
+
+**How has a line for each mode**, so that a short trip says how it was made. This woman walks to three places, takes transit to work and back, and walks again. On a busier day:
+
+![A day with 14 trips, each on the line of its mode: walk, transit, car or taxi](ui-household-modes.png)
+
+```{raw} html
+:file: _generated/showcase/video-every-trips-mode.html
+```
 
 ### One choice
 
-![Where the boy goes to school: the map with the chance of every zone, dark around his home, and the school far outside of it; the panel with the zone he took and the likeliest others](ui-household-choice.png)
+![Where the woman goes to work: the map with the chance of every zone, dark around her home, and her work outside of it; the panel with the zone she took and the likeliest others](ui-household-choice.png)
 
-- **The box at the top** says how likely the choice was. A run [samples some zones](models/spec.md#sampling-alternatives), here 31, and chooses among these.
+- **The box at the top** says how likely the choice was. A run [samples some zones](models/spec.md#sampling-alternatives), here 13, and chooses among these.
 - **What was available** lists the likeliest zones, and a darker zone on the map has a higher chance. Click one to set it beside the one that was taken.
 
-![Why Bundamba and not South Brisbane: a bar for each part of the utility and one for the random draw, then what would have changed the choice, and small maps of what the chance is made of, with distance on the large map](ui-household-why.png)
+![Why zone 19 and not zone 2: a bar for each part of the utility and one for the random draw, then what would have changed the choice, and small maps of what the chance is made of, with distance on the large map](ui-household-why.png)
 
-- **Why this and not** another one: each bar is a part of the utility, and how far it speaks for one side. Distance speaks for South Brisbane, and the random draw for
-  Bundamba. The draw stands for all that the model does not know about the boy: this is a rare draw, and no fault of the model.
+- **Why this and not** another one: each bar is a part of the utility, and how far it speaks for one side. The jobs speak for zone 2, and the random draw for
+  zone 19. The draw stands for all that the model does not know about the woman: this is a rare draw, and no fault of the model.
 - **What would have changed it** says how much more or less one part must count for another choice.
 - **What the chance is made of** has a small map for each part. Click one to see it on the large map.
 
