@@ -1025,7 +1025,7 @@ def lookup_probabilities(df: pl.DataFrame, lookup: Lookup, where: str, choosers:
     missing = [k for k in keys if k not in df.columns]
     if missing:
         raise SpecError(f"{where}: {choosers} have no columns {missing} to match the table on")
-    asked = df.select(keys)
+    asked = df.select(pl.int_range(pl.len(), dtype=pl.UInt32).alias("_row"), *keys)
     for c in lookup.match:
         if df.schema[c] == pl.Null:  # as a table is that no step has given a row, in a block or a small sample
             asked = asked.with_columns(pl.col(c).cast(rows.schema[c]))
@@ -1036,7 +1036,8 @@ def lookup_probabilities(df: pl.DataFrame, lookup: Lookup, where: str, choosers:
             raise SpecError(
                 f"{where}: column {c} of {Path(lookup.table).name} does not read as {choosers}.{c} ({df.schema[c]})"
             ) from None
-    found = asked.with_row_index("_row").join(rows, on=list(lookup.match), how="inner")
+    # with no key to match, every row is beside every row of the table
+    found = asked.join(rows, on=list(lookup.match), how="inner") if lookup.match else asked.join(rows, how="cross")
     for col, lo, hi in lookup.between:
         found = found.filter((pl.col(col) >= pl.col(lo)) & (pl.col(col) <= pl.col(hi)))
     counts = found.group_by("_row").len()

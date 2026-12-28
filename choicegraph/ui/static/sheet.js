@@ -368,8 +368,10 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   let tables;
   if (sheet.shape === "hours") tables = html`<${Hours} sheet=${sheet} hours=${hours} picked=${picked} cellsOf=${cellsOf} numbers=${numbers} number=${number} rowOf=${rowOf} matches=${matches} words=${words} />`;
   else {
+    const few = sheet.rows.length <= 8;  // a small table shows all it has, such as the constant of a new model at 0
     const kept = sheet.rows.filter((some) => {
       if (words) return matches(some);
+      if (few) return true;
       const refs = sheet.refs[some[0]];
       const zero = refs.length === 1 && isZero(refs[0]) && !some.includes(selected);
       if (zero) hidden++;

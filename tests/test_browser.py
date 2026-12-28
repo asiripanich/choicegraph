@@ -2075,6 +2075,61 @@ def test_stages_are_put_in_a_loop_and_over_its_edge_on_a_phone(three, page):
     assert project.read_bytes() == before
 
 
+def test_a_new_step_gets_a_term_a_rule_and_a_place_in_the_loop_and_runs_with_no_file_opened(looped, page):
+    project = looped.answers.workspace.root
+    go(page, looped)
+    page.get_by_role("button", name="Add a step").click()
+    page.get_by_role("button", name="Add: Yes or no").click()
+    page.wait_for_function("document.activeElement.matches('.aform input')")
+    page.keyboard.type("owns_ebike")
+    page.get_by_label("What it decides").fill("Each person owns an e-bike, or not.")
+    page.get_by_label("Who chooses").select_option("persons")
+    page.get_by_label("Runs after").select_option("travel.tour_mode")  # which is in the loop
+    page.get_by_role("button", name="Add it").click()
+    page.get_by_role("heading", name="owns_ebike").wait_for()
+    sees(page, "Each person owns an e-bike, or not.", "main")
+
+    page.get_by_role("button", name="Add a term").click()
+    page.locator(".sheet textarea").fill("0.02 * chooser.age  # Age")
+    page.get_by_role("button", name="Save", exact=True).click()
+    sees(page, "2 things changed", ".savebar")
+    page.get_by_role("navigation", name="Parts of the model").get_by_role("button", name="Availability").click()
+    page.get_by_role("button", name="Add a rule").click()
+    page.get_by_label("Option").select_option("yes")
+    page.get_by_label("Formula").fill("chooser.age >= 18")
+    page.get_by_role("button", name="Add", exact=True).click()
+    sees(page, "3 things changed", ".savebar")
+    sees(page, "Every step fits", "header")
+
+    page.get_by_role("button", name="Run", exact=True).click()
+    page.get_by_label("Save it as").fill("with_bikes")
+    page.get_by_role("button", name="Start the run").click()
+    page.get_by_role("heading", name="with_bikes finished").wait_for(timeout=90 * SECONDS)
+    out = json.loads((project / "runs/with_bikes/run.json").read_text(encoding="utf-8"))
+    assert out["status"] == "finished"
+
+
+def test_a_step_that_was_taken_out_is_added_again_on_a_phone_and_undone(app, page, city):
+    models, project = city / "packages/travel/models", city / "project.yaml"
+    models.joinpath("shoes.yaml").write_text(
+        "description: What each person walks in.\nas: shoes\nmodel: shoes\nunit: persons\nprobabilities:\n"
+        "  table: shoes.csv\n  match: []\n",
+        encoding="utf-8",
+    )
+    models.joinpath("shoes.csv").write_text("boots,trainers\n1,1\n", encoding="utf-8")
+    before = project.read_bytes()
+    page.set_viewport_size({"width": 390, "height": 800})
+    go(page, app, "add:")
+    page.get_by_role("button", name="Add: shoes").click()
+    sees(page, "It fits here.", ".aform")
+    assert page.evaluate("document.documentElement.scrollWidth") <= 390
+    page.get_by_role("button", name="Add it").click()
+    page.get_by_role("heading", name="shoes").wait_for()
+    page.get_by_role("button", name="Revert this model").click()
+    page.get_by_role("heading", name="Add a step").wait_for()  # the step is out of the run again
+    assert project.read_bytes() == before and models.joinpath("shoes.csv").exists()  # a file that was there stays
+
+
 def test_a_flow_is_added_shown_and_taken_out(looped, page):
     project = looped.answers.workspace.root / "project.yaml"
     before = project.read_bytes()
@@ -2100,7 +2155,8 @@ def test_a_flow_is_added_shown_and_taken_out(looped, page):
     page.locator(".vtabs .sht", has_text="once").click()
     page.get_by_role("button", name="Take out flow once").click()
     page.get_by_text("No changes. Move a stage").wait_for()
-    assert page.locator(".vtabs").count() == 0 and project.read_bytes() == before
+    page.locator(".vtabs").wait_for(state="detached")  # with the next reading of the run order
+    assert project.read_bytes() == before
 
 
 # ------------------------------------------------------------------ the Explain screen (tests/day_project.py)
