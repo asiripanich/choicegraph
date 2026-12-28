@@ -587,8 +587,8 @@ that rests on few observations, is named under the table:</p>
 </section>
 <section id="households">
 <h2>Households<a class="headerlink" href="#households" title="Link to this heading">¶</a></h2>
-<p><img alt="The day of a household of four: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely" src="_images/ui-household.png" /></p>
-<p>The <strong>Households</strong> tab follows one simulated household through its day. Look at a few before you trust the totals of a run, to find a fault in
+<p><img alt="The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely" src="_images/ui-household.png" /></p>
+<p>The <strong>Households</strong> tab follows one simulated household through its day. Look at a few before you trust a run, to find a fault in
 a model, or to explain a result.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/households.jpg"
@@ -602,7 +602,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <li><p><strong>The panel</strong> says what each person does at that time, and which choices were the least likely.</p></li>
 <li><p><strong>Click a person</strong> for their day alone, and a place or a trip to see why it was chosen.</p></li>
 </ul>
-<p><a class="reference internal" href="in-your-browser.html"><span class="std std-doc">Try it in your browser</span></a>, with 5,000 households to click through. The family in these pictures is from an earlier run of <a class="reference internal" href="brisbane.html"><span class="std std-doc">Brisbane</span></a>.</p>
+<p><a class="reference internal" href="in-your-browser.html"><span class="std std-doc">Try it in your browser</span></a>, with 5,000 households to click through. The family in these pictures is household 1747146 in a run of the <a class="reference internal" href="quickstart.html"><span class="std std-doc">MTC starter</span></a> with <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>.</p>
 <details>
 <summary>What is only drawn, and why more cars can be out than a household owns</summary>
 <p><strong>What is only drawn.</strong> A run knows the zones of a trip and the hour in which it begins. The minutes inside the hour and the straight lines are the page's.</p>
@@ -614,26 +614,37 @@ only trips that take a car of the household for certain, as when someone drives 
 <p><img alt="The list of households, the least likely choices first: each row has the people, the place they live in, the choice it is listed for with its chance, the trips and the cars" src="_images/ui-household-find.png" /></p>
 <p><strong>Find a household</strong> takes a number, or a part of the name of the place they live in. The list has three orders: <strong>Least likely</strong> (the household with the least
 likely choice of each kind first), <strong>Most trips</strong> and <strong>Number</strong>.</p>
+<details>
+<summary>What the least likely choices tell you</summary>
 <p><strong>Rare means rare for its kind.</strong> A choice is set beside all others that the same model made in the run. One in 100 is always among the least likely 1%, so a single
 one says little. When many of one kind look odd in the same way, look at that model.</p>
+</details>
 </section>
 <section id="one-person">
 <h3>One person<a class="headerlink" href="#one-person" title="Link to this heading">¶</a></h3>
-<p><img alt="The boy's day: his way to school on the map, a row each for when, where and how, and his 11 choices in the order they were made" src="_images/ui-household-person.png" /></p>
-<p>The panel lists all choices of a person in the order the run made them, each with its chance. An orange diamond marks one in the least likely 1% of its kind. This boy
-goes to school in Bundamba, 24 km from home. Click the choice to see why.</p>
+<p><img alt="The woman's day: her trips on the map, a line each for walking and transit, and her 36 choices in order" src="_images/ui-household-person.png" /></p>
+<p>The panel lists all choices of a person in the order the run made them, each with its chance. An orange diamond marks one in the least likely 1% of its kind. This woman
+works in zone 19, the 22nd likeliest of 25. Click the choice to see why.</p>
+<p><strong>How has a line for each mode</strong>, so that a short trip says how it was made. This woman walks to three places, takes transit to work and back, and walks again. On a busier day:</p>
+<p><img alt="A day with 14 trips, each on the line of its mode: walk, transit, car or taxi" src="_images/ui-household-modes.png" /></p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/every-trips-mode.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/3f369af92860e13294f16a0fb5fe05484f0eb716/videos/every-trips-mode.mp4" aria-label="Video: Every trip&#x27;s mode, in one look, 0:49"></video>
+<figcaption><strong>Video, 0:49.</strong> One person&#x27;s day has a line for each mode, so that a trip of a few minutes says how it was made. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
 </section>
 <section id="one-choice">
 <h3>One choice<a class="headerlink" href="#one-choice" title="Link to this heading">¶</a></h3>
-<p><img alt="Where the boy goes to school: the map with the chance of every zone, dark around his home, and the school far outside of it; the panel with the zone he took and the likeliest others" src="_images/ui-household-choice.png" /></p>
+<p><img alt="Where the woman goes to work: the map with the chance of every zone, dark around her home, and her work outside of it; the panel with the zone she took and the likeliest others" src="_images/ui-household-choice.png" /></p>
 <ul class="simple">
-<li><p><strong>The box at the top</strong> says how likely the choice was. A run <a class="reference internal" href="models/spec.html#sampling-alternatives"><span class="std std-ref">samples some zones</span></a>, here 31, and chooses among these.</p></li>
+<li><p><strong>The box at the top</strong> says how likely the choice was. A run <a class="reference internal" href="models/spec.html#sampling-alternatives"><span class="std std-ref">samples some zones</span></a>, here 13, and chooses among these.</p></li>
 <li><p><strong>What was available</strong> lists the likeliest zones, and a darker zone on the map has a higher chance. Click one to set it beside the one that was taken.</p></li>
 </ul>
-<p><img alt="Why Bundamba and not South Brisbane: a bar for each part of the utility and one for the random draw, then what would have changed the choice, and small maps of what the chance is made of, with distance on the large map" src="_images/ui-household-why.png" /></p>
+<p><img alt="Why zone 19 and not zone 2: a bar for each part of the utility and one for the random draw, then what would have changed the choice, and small maps of what the chance is made of, with distance on the large map" src="_images/ui-household-why.png" /></p>
 <ul class="simple">
-<li><p><strong>Why this and not</strong> another one: each bar is a part of the utility, and how far it speaks for one side. Distance speaks for South Brisbane, and the random draw for
-Bundamba. The draw stands for all that the model does not know about the boy: this is a rare draw, and no fault of the model.</p></li>
+<li><p><strong>Why this and not</strong> another one: each bar is a part of the utility, and how far it speaks for one side. The jobs speak for zone 2, and the random draw for
+zone 19. The draw stands for all that the model does not know about the woman: this is a rare draw, and no fault of the model.</p></li>
 <li><p><strong>What would have changed it</strong> says how much more or less one part must count for another choice.</p></li>
 <li><p><strong>What the chance is made of</strong> has a small map for each part. Click one to see it on the large map.</p></li>
 </ul>
