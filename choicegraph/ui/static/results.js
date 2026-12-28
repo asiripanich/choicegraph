@@ -21,9 +21,10 @@ import { boxOf, Runs, useSavedRuns } from "./results-runs.js";
 const PAGE = Math.random().toString(36).slice(2);  // this page, so that the server can drop its older questions
 let asked = 0;  // the questions so far, which goes on when the screen is left and opened again
 
+// summary(name): the page of a summary, "" for a new one.
 // visit(address, replace): opens an address of the page; replace: in place of the one that is open. openStep(id): a step on the Models
 // screen; calibrate(name): the Run screen with that calibration; accepted(changes): the numbers of one are the project's own; toRun(): the Run screen; seeTimes(run): the times of a run there
-export function ResultsScreen({ hash, visit, signature, openStep, calibrate, accepted, toRun, seeTimes }) {
+export function ResultsScreen({ hash, visit, signature, summary, openStep, calibrate, accepted, toRun, seeTimes }) {
   const state = readHash(hash);
   const shown = useRef([]);  // the runs that are asked for
   const { runs, saved, error: unlisted, look: readAgain } = useSavedRuns(shown);
@@ -150,7 +151,7 @@ export function ResultsScreen({ hash, visit, signature, openStep, calibrate, acc
       <${Fold} name="Runs and decisions" at=${ticked.join(", ")} shown=${listed} show=${setListed} />
       <${Runs} runs=${runs} saved=${saved} ticked=${ticked} state=${state} view=${fresh ? view : null} columns=${columns} gone=${gone} toggle=${toggle} only=${only} rebase=${rebase}
         anyway=${(name) => go({ anyway: [...state.anyway, name] })} />
-      ${decisions ? html`<${Decisions} panels=${decisions} columns=${could || map ? [] : columns} rank=${rank} order=${state.order} current=${current} open=${open} faded=${!fresh} />` : null}
+      ${decisions ? html`<${Decisions} panels=${decisions} columns=${could || map ? [] : columns} rank=${rank} order=${state.order} current=${current} open=${open} faded=${!fresh} summary=${could || map ? null : summary} />` : null}
     </aside>
     <main class="main" aria-busy=${wait}>
       ${there ? html`<div class="rtop">
@@ -175,7 +176,7 @@ export function ResultsScreen({ hash, visit, signature, openStep, calibrate, acc
       ${counts && wrong.length ? html`<${Wrong} wrong=${wrong} levels=${view.levels} filters=${state.filters} drop=${mend} />` : null}
       ${!numbers ? null : could ? html`<${Could} runs=${[state.base, ...here]} run=${lookedAt} asks=${state} found=${found} go=${go} some=${some} clear=${clear} />`
         : map ? html`<${OnMap} base=${state.base} runs=${mapped} run=${onMap} asks=${state} found=${where} panels=${view.panels} go=${go} some=${some} clear=${clear} />` : html`<div class=${fresh ? "cresult" : "cresult cdim"} inert=${!fresh}>
-        <${Numbers} view=${view} ask=${{ base: state.base, runs: here, filters: state.filters, anyway: state.anyway, made }} columns=${columns} rank=${rank} base=${shortBase} state=${state} go=${go} open=${open} charts=${charts} runs=${runs} clear=${clear} />
+        <${Numbers} view=${view} ask=${{ base: state.base, runs: here, filters: state.filters, anyway: state.anyway, made }} columns=${columns} rank=${rank} base=${shortBase} state=${state} go=${go} open=${open} charts=${charts} runs=${runs} clear=${clear} summary=${summary} />
         ${columns.length ? html`<${Beside} key=${state.base} base=${state.base} made=${made} columns=${columns} anyway=${state.anyway} filtered=${some} />` : null}
         <${Written} names=${ticked.filter((n) => !isStudy(n))} views=${views} filtered=${some} /></div>`}
     </main>

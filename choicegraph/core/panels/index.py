@@ -20,7 +20,7 @@ from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property, partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 import numpy as np
 import polars as pl
@@ -46,6 +46,8 @@ from .panels import Panel, Panels, panels
 
 if TYPE_CHECKING:
     from ..project import Project
+
+T = TypeVar("T")
 
 HELD = 24  # filters whose answers are kept: as bits, a byte for eight rows
 ASKED = 48  # questions whose tables are kept
@@ -118,6 +120,8 @@ class Index:
         self._filters: OrderedDict[tuple[str, str], np.ndarray] = OrderedDict()  # the rows each kept, as bits
         self._answers: OrderedDict[tuple, dict[str, Table]] = OrderedDict()
         self._sets: dict[str, Sets] = {}  # panel -> what its choosers could choose, once asked for
+        self._own: tuple[Panels, _Made] | None = None  # what the run's own project asks for, once there is more
+        self._later: dict[str, Panel] = {}  # the summaries that the project has got or changed since (`also`)
         self._grouped_by: dict[str, tuple[str, str] | None] = {}  # panel -> how to group them where nobody says
 
     @classmethod
@@ -234,14 +238,17 @@ class Index:
             at = hung(self.decl, read, level)
             sides = {"parent": at.parent, "row": at.row, "other": at.other}
             out.hangs[table] = {k: put(a) for k, a in sides.items() if a is not None}
+        self._code(out, its)
+
+    def _code(self, out: _Made, its: list[tuple[str, Panel]]) -> None:
         for name, panel in its:
             try:
                 out.panels[name] = coded.coded(
-                    panel.summary, read, name, self._arrays, self._skims, self.decl.constants
+                    panel.summary, self._columns, name, self._arrays, self._skims, self.decl.constants
                 )
             except _CANNOT as exc:
                 out.left_out[name] = _line(exc)
-        read.rest()
+        self._columns.rest()
 
     def _of_everyone(self, panel: Panel) -> pl.DataFrame:
         """The panel's table under no filter."""
@@ -285,6 +292,52 @@ class Index:
         made = self._made
         there = {name: p for name, p in self._asked_for.shown.items() if name not in made.left_out}
         return Panels(there, {**self._asked_for.left_out, **made.left_out})
+
+    def also(self, its: Mapping[tuple[str, str], Summary]) -> None:
+        """Have these summaries too, (package, name) -> what the project says of it now. One of a name that the run's own project
+        had takes the place of that one, unless it is Python's or a Python summary takes it. They stay in memory: the
+        run's folder holds the panels of its own project."""
+        if self._own is None:
+            self._own = self._asked_for, self._made
+        asked_for, made = self._own
+        taken = {name for p in asked_for.shown.values() for name in p.summary.summaries}
+        had = {name: p for name, p in asked_for.shown.items() if p.step is None}
+        models = asked_for.shown.keys() - had.keys()
+        want: dict[str, Panel] = {}
+        for (package, _), s in its.items():
+            told = package in self.project.packages and s.table in self.decl.entities
+            if not told or s.kind == "python" or s.name in taken | models:
+                continue
+            if s.name not in had or repr(had[s.name].summary) != repr(s):  # with what it says of itself
+                text = self.meaning(str(s.table), s.share_of) if s.share_of else {}
+                want[s.name] = Panel(s.name, package, s, text=text)
+        if repr(want) == repr(self._later):
+            return
+        if not isinstance(self._arrays, OnTop):
+            self._arrays = OnTop(self._arrays)
+        self._later, self._asked_for = want, Panels({**asked_for.shown, **want}, asked_for.left_out)
+        self._made = out = dataclasses.replace(
+            made,
+            panels=_without(made.panels, want),
+            everyone=_without(made.everyone, want),
+            counts=_without(made.counts, want),
+            left_out=_without(made.left_out, want),
+            apart=_without(made.apart, want),
+        )
+        self._answers.clear()
+        self.__dict__.pop("_summaries", None)
+        for name, panel in want.items():
+            table = str(panel.entity)
+            if table not in out.heights:  # no table that hangs on the households, and no panel was of it
+                self._make_table(out, table, [(name, panel)])
+            else:
+                self._code(out, [(name, panel)])
+            if name in out.left_out:
+                continue
+            t = self._counted(table, [panel], None)[name]
+            out.everyone[name], out.counts[name] = merged(panel.summary, [t.frame]), t.rows or 0
+            apart = self._apart({name: out.everyone[name]}, {})
+            out.apart |= {each: self._arrays.put(a) for each, a in apart.items()}
 
     # ---------------------------------------------------------------- filters
     def masks(self, filters: Mapping[str, str], without: Collection[int] = ()) -> Masks:
@@ -745,6 +798,10 @@ class Index:
 
 
 # ---------------------------------------------------------------- what is kept in the run's folder
+def _without(its: dict[str, T], names: Collection[str]) -> dict[str, T]:
+    return {name: x for name, x in its.items() if name not in names}
+
+
 def _said(made: _Made) -> dict[str, Any]:
     """All of it but the tables, as plain values."""
     codes = {name: [c.codes, c.values] for name, c in made.panels.items()}

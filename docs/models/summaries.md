@@ -1,6 +1,6 @@
 # Summaries and targets
 
-A package's `models/summaries.yaml` says what every run reports.
+A package's `models/summaries.yaml` says what every run reports. [The browser app](../ui-summaries.md) writes a summary for you, and shows its table while you do.
 
 **Coming from ActivitySim:** this file does the job of `summarize.csv`, which the importer does not convert. Each
 summary is one line of YAML, and `choicegraph compare` reads them to put a scenario beside its base.
@@ -29,6 +29,10 @@ tables.
 | distribution | `value`, `bins`, optional `by` | `count` and `share` in each bin |
 | statistic by group | `stat`, `value`, optional `by` | `count`, and the `sum`, `mean`, `min` or `max` of `value`; `stat: count` takes no `value` |
 | Python | `python`, and `reads` or `summaries` | anything else: the function takes the tables under `reads:` and the package's summaries under `summaries:` as its arguments, by name, and returns one table |
+
+Each also takes a `description:`, a few words that the Results screen shows beside it.
+
+On the Results screen and in `choicegraph compare`, a run that was saved before you wrote a summary has it too, counted from the run's own tables: the first three kinds need no new run.
 
 The first three take `from:`, the table as the run ends, and `where:`, an expression for
 the rows to take. `value:` and `where:` are [expressions](spec.md) over the table's
