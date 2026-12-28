@@ -457,7 +457,7 @@ def test_the_map_of_a_run_made_before_the_block(tmp_path):
     assert [len(rings) for rings in got["shapes"]] == [1] * 9 and not got["why"]
     assert (got["unit"], got["credit"]) == ("metres", "Zones: us") and None not in got["points"]["x"]
     assert status(root / "runs" / "base").stale == []  # nothing of the run hangs on it
-    with ThreadPoolExecutor(1) as pool, screen._run("base"):  # it is there while the list of the households is made
+    with ThreadPoolExecutor(1) as pool, screen.opened("base"):  # it is there while the list of the households is made
         assert pool.submit(seen).result(timeout=10) == got
 
     write(file, {1: square(10.0, 50.0, 0.1), 2: square(10.1, 50.0, 0.1)}, "TAZ")  # it is read again when it changes

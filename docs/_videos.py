@@ -600,6 +600,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "explain-a-whole-model",
+        "Explain a whole model",
+        "0:58",
+        "ui-whole-model",
+        "Few tours drive alone: what sets them apart, and how many more would if parking counted half. A slider makes the choices again.",
+        commit="86c4dd343e23ce3bb7dbdc266fd283a4131c69d1",
+        group="videos-app",
+    ),
+    Video(
         "households",
         "Follow a household through its day",
         "1:44",
@@ -626,6 +635,16 @@ VIDEOS = (
         "in-your-browser",
         "One page holds the app, a project and Python: change a number, run the 45 steps and compare, with nothing to install.",
         commit="fe367e586fdb5038b45c4389e983153175f28774",
+        group="videos-app",
+    ),
+    Video(
+        "download-this-project",
+        "Take your model home from the browser",
+        "0:50",
+        "in-your-browser",
+        "What you changed in the browser tab, as a zip that opens on your computer and makes the same choices.",
+        commit="58f8696d5efbaccc39f6a23d4d7d20ce27604795",
+        section="#download-this-project",
         group="videos-app",
     ),
     Video(

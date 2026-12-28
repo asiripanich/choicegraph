@@ -154,6 +154,10 @@ class Board:
         self._abouts: OrderedDict[tuple, About] = OrderedDict()
         self._summaries: tuple[object, dict[tuple[str, str], Summary]] = (None, {})  # what the files were, and hold
 
+    def also(self, name: str, folder: Path) -> None:
+        """Know one more run that is not in the project's runs folder."""
+        self._elsewhere[name] = folder
+
     # ---------------------------------------------------------------- questions
     def runs(self) -> list[dict]:
         """Every finished run of the project: its name, its kind (run, seeds or study), its scenario and what it is of. After
@@ -337,6 +341,18 @@ class Board:
     def rows(self, run: str, table: str, filters: Mapping[str, str] | None = None) -> tuple[int, int]:
         """How many rows of the table the filters keep in the run, and how many it has."""
         return self._of_table(run, table, lambda i: i.rows(i.masks(dict(filters or {})))[table])
+
+    def kept(self, run: str, table: str, filters: Mapping[str, str]) -> tuple[pl.Series, pl.Series]:
+        """The keys of the rows of the table that the filters keep in the run, and those of the households they are of."""
+
+        def ask(index: Index) -> tuple[pl.Series, pl.Series]:
+            mask = index.masks(segments.parse("filter", dict(filters)).filters).get(table)
+            rows = np.arange(index.heights[table]) if mask is None else np.flatnonzero(mask)
+            homes = index.households_of(table)[rows]
+            top = next(name for name, level in index.tree.items() if level.parent is None)
+            return index.keys(table)[rows], index.keys(top)[homes[homes >= 0]]
+
+        return self._of_table(run, table, ask)
 
     def notes(self, run: str, filters: Mapping[str, str]) -> list[str]:
         """What a person may not have meant in filters that can be read, as the run has it: `Index.notes`."""
@@ -678,18 +694,16 @@ class Board:
         if extra:
             raise SpecError(f"{_cannot_leave_out(run, len(extra))} that other runs skipped")
         have = kept.read(run.folder)
-        tables = (
-            have.everyone
-            if not asked
-            else next((t for f, t in have.segments.values() if segments.same(f, asked)), None)
-        )
-        if tables is None:
+        sets = {kept.EVERYONE: ({}, have.everyone), **have.segments}
+        name = next((n for n, (f, _) in sets.items() if segments.same(f, asked)), None)
+        if name is None:
             raise SpecError(
                 f"{run.name} keeps no tables (save: {{state: false}}), so a filter reaches it only as a segment that was "
                 "saved before it ran: save this filter as a segment, and run it again"
             )
         shown, decl = _declared(run)
-        return _Seen(shown, decl, tables, run.folder, levels(decl))
+        reached = have.reached.get(name, kept.Reached({}, {}))
+        return _Seen(shown, decl, sets[name][1], run.folder, levels(decl), reached.rows, reached.lots)
 
     def _sides(self, study: Run, asked: Mapping[str, str]) -> list:
         """The study's columns: the project as it is, then each scenario it ran."""
