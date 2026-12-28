@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..no_alternative import NoAlternative
@@ -40,7 +41,7 @@ class ChoiceInWords:
             its = space.read(self.part, c.model, c.key)
             every = space.read(self.part, c.model, c.key, every_zone=True) if self._draws(c) else None
         except space.CANNOT as exc:
-            why = self._because(c, exc)
+            why = because(c.model, exc, self.r.root)
             return {**out, "why": why, "notes": [], "turns": None, "neighbours": near, "reach": reach}
         return {
             **out,
@@ -51,14 +52,6 @@ class ChoiceInWords:
             "neighbours": near,
             "reach": reach,
         }
-
-    def _because(self, c: Choice, exc: BaseException) -> str:
-        """Why the model cannot be worked out again, in one line."""
-        if isinstance(exc, NoAlternative):  # as the run did not stop at it
-            return "Steps after this model changed what it read"
-        lines = [line.strip(" -") for line in str(exc).splitlines()] or [""]
-        said = " ".join(lines[: 1 + lines[0].endswith(":")])  # some errors have the reason on a line of its own
-        return sentence(shorter(said.removeprefix(f"{c.model}: "), self.r.root))
 
     def _draws(self, c: Choice) -> bool:
         from ..core.diary import space
@@ -110,10 +103,8 @@ class ChoiceInWords:
         return {"moved": said, "still": still}
 
     def _part(self, c: Choice, label: str) -> str:
-        """A part of the utility in words. One without a label in the spec goes by the name of its coefficient."""
-        step, terms = self.r.options.step(c.model), self.words.terms
-        said = terms.get(f"{c.model if step is None else step.label}.{label}") or terms.get(label)
-        return sentence(said or (label if " " in label else plain_name(label)))
+        step = self.r.options.step(c.model)
+        return part_in_words(self.words, c.model if step is None else step.label, label)
 
     def _neighbours(self, c: Choice) -> dict | None:
         """Where those who live in the same zone went, by the same model of the run."""
@@ -151,6 +142,21 @@ class ChoiceInWords:
         """A column of the zones in words, as those for `orig.` or `dest.` in an expression say it."""
         said = (self.words.data.get(f"{end}.{column}") for end in ("orig", "dest"))
         return sentence(next(filter(None, said), "")) or self.words.name(column)
+
+
+def part_in_words(words: Words, step: str, label: str) -> str:
+    """A part of the utility in words. One without a label in the spec goes by the name of its coefficient."""
+    said = words.terms.get(f"{step}.{label}") or words.terms.get(label)
+    return sentence(said or (label if " " in label else plain_name(label)))
+
+
+def because(model: str, exc: BaseException, root: Path) -> str:
+    """Why a model cannot be worked out again, in one line."""
+    if isinstance(exc, NoAlternative):  # as the run did not stop at it
+        return "Steps after this model changed what it read"
+    lines = [line.strip(" -") for line in str(exc).splitlines()] or [""]
+    said = " ".join(lines[: 1 + lines[0].endswith(":")])  # some errors have the reason on a line of its own
+    return sentence(shorter(said.removeprefix(f"{model}: "), root))
 
 
 def _finite(value: float | None) -> float | None:

@@ -14,6 +14,7 @@ This page shows how to read these two tabs of [the browser app](ui.md).
 | how long each step took, and what an edit makes out of date | [How it ran](#how-it-ran) |
 | whether a calibration met its targets | [The report of a calibration](#the-report-of-a-calibration) |
 | why one person chose this | [Explain](#explain) |
+| why few take an option | [A whole model](ui-whole-model.md) |
 
 ## Results
 
@@ -198,8 +199,8 @@ When a number is no longer what the calibration started from, the page says whic
 
 ![The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely](ui-household.png)
 
-<span id="households"></span>The **Explain** tab follows one simulated household through its day. Look at a few before you trust a run, to find a fault in
-a model, or to explain a result. In a terminal, [`choicegraph explain`](explain.md) says why a choice was made.
+<span id="households"></span>The **Explain** tab follows one simulated household through its day. Look at a few before you trust a run, or to explain a result.
+In a terminal, use [`choicegraph explain`](explain.md).
 
 ```{raw} html
 :file: _generated/showcase/video-households.html

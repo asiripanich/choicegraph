@@ -39,6 +39,9 @@ can change between releases, and no compatibility shims are kept.
 - **The browser app runs only what changed.** Its Run form carries on from a saved run that kept checkpoints, as `choicegraph run --from` does: it says what an edit changed, marks the
   steps that run again on the graph and takes the others from the run. A run that failed is carried on from where it got to. The run.json of such a run says which one it
   carries on from, under `carried_on` ([Run only what changed](docs/ui-run.md#run-only-what-changed)).
+- **The Explain tab of the browser app explains a whole model**, as `choicegraph explain` does: what sets those who took an option apart from those who could have and did not, and
+  how many would switch if a part of the utility, such as parking or a fare, counted for more or less, with a slider. Filters keep one group of people. A choice of one person and
+  an option under What people could choose link to it ([Explain a whole model](docs/ui-whole-model.md)).
 - **What the members of a household gain by doing the same can be added in the browser app**, for two or three people of some types or for the whole household, and the choice that all
   of them make at once has its settings there ([What a household does together](docs/ui-model.md#what-a-household-does-together)). So does how many versions of the skims a loop
   keeps, and what the loop is for ([The limits of a loop](docs/ui-run.md#the-limits-of-a-loop)).
@@ -119,6 +122,9 @@ can change between releases, and no compatibility shims are kept.
 - **Every trip in a person's day shows its mode.** On the Explain tab, **How** has a line for each mode that the person uses, with its icon at the left and its name on the
   line, so that a trip of a few minutes is as clear as a long one. The hours of one person's day are wider, by a tenth on a laptop and by a quarter on a phone, as they
   no longer share their width with names ([One person](docs/ui-results.md#one-person)).
+- **The app in a browser tab gives you the project as a zip.** **Download this project**, on the black bar and on the Files page, has every change that you made. Unzip it on a
+  computer with choicegraph and open it with `choicegraph ui`: it makes the same choices. Saved runs are not in it
+  ([Take your model home](docs/in-your-browser.md#take-your-model-home)).
 - **A taxi has an icon of its own** in the browser app: it had the one of a car.
 - In the browser app, the bar with **Revert all** jumped down as a model opened, so a quick click could miss it, and an answer from before a revert could put the reverted
   changes back on the page until the next edit.
@@ -183,6 +189,11 @@ can change between releases, and no compatibility shims are kept.
   network write both.
 - **`skills install` and `skills list` find the project** from a folder inside it, as the other commands do. They took the folder they were given in.
 - **`run --scenario` takes a list of any length.** Names of more than 255 letters in all stopped with `File name too long`.
+- **A large run on a Mac no longer stops at its end with "Concurrent access has been detected".** Every run of the whole Bay Area that we made there did, once its results were written: the figures
+  of its dashboard look skims up on several threads at once, in tables of over 200,000 rows, and Numba ended the process. The browser app could stop the same way. Such look-ups wait for each other now.
+  Releases 0.3.0 to 0.4.0 have the fault.
+- **Ctrl-C twice no longer leaves a calibration's last result half put back.** A calibration that is stopped puts its last result back. A second Ctrl-C at that moment, or a second ask of the
+  browser app, left `runs/NAME` half deleted, with the last result in `runs/NAME.before`. It waits until the result is back now. The same holds for a run that stops before its first step.
 
 ### A range on every forecast
 
@@ -196,9 +207,6 @@ can change between releases, and no compatibility shims are kept.
   ([more](docs/studies.md#coefficients-that-you-estimated)). Its results have them as one input, *estimated coefficients*.
 - **Brisbane has a study ready to run**, `how_sure`: how sure is what faster transit changes, with the errors of every model that it fitted and travel times up to 10% off, which is our guess
   ([its forecast with its range](docs/how-sure.md#brisbane-a-forecast-with-its-range)).
-- **A large run on a Mac no longer stops at its end with "Concurrent access has been detected".** Every run of the whole Bay Area that we made there did, once its results were written: the figures
-  of its dashboard look skims up on several threads at once, in tables of over 200,000 rows, and Numba ended the process. The browser app could stop the same way. Such look-ups wait for each other now.
-  Releases 0.3.0 to 0.4.0 have the fault.
 
 ## 0.4.0 (2026-12-28)
 

@@ -45,7 +45,7 @@ from ..choices.entity_choice import EntityChoice
 from ..choices.models import ExtensionModel
 from ..choices.rounds import Windowed
 from ..choices.sets import sets
-from ..choices.switch import Switches, switches
+from ..choices.switch import TIMES, Switches, switches
 from ..choices.weigh import Weighed, weigh
 from ..packages.decl import STREAM_CHUNK_MB, PackageDecl
 from ..packages.extensions import Kind, find_kind
@@ -873,14 +873,20 @@ class ModelCall:
         some = lambda b: sets(b, choices, lines, least)
         return pl.concat(self._each(some, choices["key"].implode(), chunks=True))
 
-    def switches(self, choices: pl.DataFrame, change: dict[str, float] | None = None, turns: bool = False) -> Switches:
+    def switches(
+        self,
+        choices: pl.DataFrame,
+        change: dict[str, float] | None = None,
+        turns: bool = False,
+        stops: Sequence[float] = TIMES,
+    ) -> Switches:
         """These choices of the log (key, option, prob, margin) made again with the run's own random draws and parts of the
         utility that count for more or less (core.choices.switch)."""
         if self.entity is not None:
             raise SpecError(f"{self.spec.name}: a choice among entities cannot be made again")
         stream = self.project.streams.step(self.spec.name)
         keys = choices["key"].implode()
-        return Switches.together(self._each(lambda b: switches(b, choices, stream, change, turns), keys))
+        return Switches.together(self._each(lambda b: switches(b, choices, stream, change, turns, stops), keys))
 
     def with_coefficients(self, changes) -> ModelCall:
         """The same call with other coefficients, with utilities computed again without reading the tables or

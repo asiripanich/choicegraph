@@ -2,9 +2,11 @@
 stopped, and its choices are those of a run outside. Python comes from Pyodide's address on the web, or from the folder that the
 variable PYODIDE names. What needs no browser is in tests/test_ui_tab.py."""
 
+import json
 import os
 import sys
 import threading
+import zipfile
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -12,6 +14,8 @@ from pathlib import Path
 import pytest
 
 import day_project
+from choicegraph.ui.answers import Answers
+from choicegraph.ui.workspace import Workspace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ui_tab"))
 import build  # found on the path set above
@@ -24,6 +28,11 @@ SAME = """async (run) => {
   if (!said.panels) return [0, said];
   const rows = said.panels.flatMap((p) => p.alternatives.map((a) => [p.name, a.label, a.values[""] ?? 0, a.values[run] ?? 0]));
   return [rows.length, rows.filter(([, , was, now]) => Math.abs(was - now) > 1e-9)];
+}"""
+
+SHARES = """async (run) => {
+  const said = await (await fetch(`/api/dashboard?base=${run}&runs=&filters=${encodeURIComponent("{}")}`)).json();
+  return said.panels.flatMap((p) => p.alternatives.map((a) => [p.name, a.label, a.values[""] ?? 0]));
 }"""
 
 WARNED = """async (run) => (await (await fetch(`/api/dashboard?base=base&runs=${run}&filters=${encodeURIComponent("{}")}`)).json()).warned"""
@@ -155,6 +164,20 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
     ends(page, "run-3")
     assert page.evaluate(SAME, "run-3")[1]  # it chose otherwise
 
+    with page.expect_download() as got:  # the bar is closed: the Files page has the button too
+        page.evaluate("location.hash = 'project/files'")
+        page.get_by_role("button", name="Download this project").click()
+    assert got.value.suggested_filename == "myregion.zip"
+    with zipfile.ZipFile(got.value.path()) as whole:
+        whole.extractall(tmp_path / "home")
+    mine = tmp_path / "home" / "myregion"
+    assert not (mine / "runs").exists()
+    day_project.run(mine, "run-3")  # on this computer, with the change: every share is that of the tab
+    status, text = Answers(Workspace(mine)).to_question("dashboard", {"base": "run-3", "runs": "", "filters": "{}"})
+    here = {(p["name"], a["label"]): a["values"][""] for p in json.loads(text)["panels"] for a in p["alternatives"]}
+    there = {(name, label): value for name, label, value in page.evaluate(SHARES, "run-3")}
+    assert status == 200 and len(here) > 10 and there == pytest.approx(here, abs=1e-9)
+
     page.evaluate("location.hash = 'results?base=base&runs=run-3&show=map&open=trip_mode_choice'")
     card = page.get_by_role("article", name="Map")
     card.get_by_role("listitem").first.wait_for()  # where it did, counted zone by zone
@@ -186,6 +209,10 @@ def test_on_a_phone_the_one_python_does_the_run_too(opened, tmp_path):
     waited = page.evaluate("waited")  # a second press of Start was refused then
     assert waited and not any(waited)  # a bar that was closed stays closed
     page.wait_for_selector("text=Try again then")
+    with page.expect_download() as got:
+        page.evaluate("location.hash = 'project/files'")
+        page.get_by_role("button", name="Download this project").click()
+    assert got.value.suggested_filename == "myregion.zip"
     assert page.locator("text=/run-3\\s*(running|finished)/").count() == 0
     rows, other = page.evaluate(SAME, "run-2")
     assert (rows > 10, other) == (True, [])
