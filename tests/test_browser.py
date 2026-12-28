@@ -3409,6 +3409,7 @@ def test_a_phone_shows_all_of_it_one_thing_under_the_other(shaped, page):
 
     go(page, shaped, address("base", WORKERS))
     sees(page, CREDIT, ".zm-credit")
+    assert page.locator("header").bounding_box()["height"] < 80  # the name of the project, and the tabs under it
     in_sight(page.get_by_role("button", name="Zoom in"))
     in_sight(page.get_by_role("slider", name="Time of day"))
     fits()

@@ -1084,6 +1084,7 @@ details.summary summary { cursor: pointer; }
   .rail { width: 190px; }
   .top { height: auto; min-height: 52px; flex-wrap: wrap; padding: 6px 12px; }
   .ext { display: none; }
+  .brand:has(+ .others) { display: none; }  /* else the header takes a row more */
 }
 
 /* the Results screen: the runs, and how they went */

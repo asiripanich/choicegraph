@@ -27,6 +27,9 @@ from outside the region, and ride hail and taxis on the roads. A run needs it to
 The models have ActivitySim's constants. Add `--calibrated` for the ones that were calibrated to MTC's targets of 2015
 ([what changes](#calibrated-to-the-regions-surveys)).
 
+To try projects and policies on it (tolls, fares, a rail line, a closed bridge, more and fewer jobs), see
+[POLICIES.md](POLICIES.md): seventeen scenarios, made by one command.
+
 `build.py` downloads and checks the data (a download that stops goes on from where it
 stopped), draws the sample, builds the road and transit network tables, brings the shapes of the zones (3 MB) for the maps of
 `choicegraph ui`, and writes `WORK/project`: a project
