@@ -470,6 +470,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "run-only-what-changed",
+        "Run only what changed",
+        "0:50",
+        "ui-run",
+        "Change a number of one model. Twelve of 45 steps run again, and the others are taken from the run you have.",
+        commit="053178c08274b9cd5facdbc06d3af1f5f909337a",
+        section="#run-only-what-changed",
+        group="videos-app",
+    ),
+    Video(
         "set-up-a-calibration",
         "Set up a calibration in the browser",
         "1:09",

@@ -291,7 +291,7 @@ class Runner:
             aim, carried = self._aim(str(args.get("calibration") or ""), folder if args.get("resume") else None)
             self._make_way(asked, args.get("replace"))
             self.jobs = [Job(command) for command in asked]
-            self.flow = aim.flow or "" if aim else str(args.get("flow") or "").strip()
+            self.flow = aim.flow or "" if aim else asked[0].flow or str(args.get("flow") or "").strip()
             limit = aim and int(str(args.get("passes") or "").strip() or aim.passes)
             self.calibration = {"name": aim.name, "limit": limit, "passes": [], "from": carried} if aim else None
             self.followed = None
@@ -495,8 +495,8 @@ class Runner:
         goes, its output, and its steps so far. That one is the first that goes, else the last that ended; or a run that the app
         follows.
         going: whether any is still to end. shown: the run whose steps they are, name/seed_K in a run of several seeds. seconds: None
-        until it has begun. calibration: of a calibration, its passes so far (from: the one it carried on from). put_back: the run it
-        was to replace is there again."""
+        until it has begun. carried_on: {run, after}: the saved run whose steps it took, up to that one. calibration: of a
+        calibration, its passes so far (from: the one it carried on from). put_back: the run it was to replace is there again."""
         going = self.running()  # asked before the files are read: what an ended run left there is final
         if not going:
             followed = self._follow()
@@ -677,6 +677,7 @@ class Runner:
             "peak_gb": peak,
             "message": message,
             "study": how,
+            "carried_on": _meta(folder).get("carried_on"),
             "console": self._tail(folder / "run.log"),
             "progress": _failed_steps(progress, status),
             "calibration": {"name": None, "limit": None, "passes": passes_of(folder), "from": None}
@@ -709,6 +710,7 @@ def _blank(name: str, going: bool, status: str | None) -> dict:
         "progress": summarise(Path("")),
         "calibration": None,
         "study": None,
+        "carried_on": None,
         "put_back": False,
     }
 
