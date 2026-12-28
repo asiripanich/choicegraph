@@ -51,6 +51,27 @@ steps:
   write_trip_matrices: Writes the trip matrices to OMX files.
   trip_distances: Looks up how far each trip goes, by the mode it uses.
   write_tables: Writes the final tables of the run, with ActivitySim's column names.
+  disaggregate_accessibility: How well each kind of person in each zone can reach work, school and the rest.
+  joint_tour_frequency_composition: Each household chooses its joint tours and who is on them, in one choice. In place of the two that do.
+  trip_scheduling_choice: Each half tour chooses how many hours its stops take. With trip_departure_choice, in place of trip_scheduling.
+  trip_departure_choice: Each trip chooses the hour it leaves, within the hours that trip_scheduling_choice gave.
+  work_from_home: Each worker chooses to work from home for good, or not.
+  telecommute_frequency: Each worker chooses how many days a week to work at home.
+  telecommute_status: Says who works at home on the day of the run.
+  av_ownership: Each household chooses whether to own a self-driving car.
+  transponder_ownership: Each household chooses whether to have a toll pass.
+  transit_pass_subsidy: Each worker and student is offered a transit pass at a lower price, or not.
+  transit_pass_ownership: Each person chooses whether to own a transit pass.
+  scale_operating_cost: Works out the cost of driving, for a mix of cars that drive themselves and cars that do not.
+  nearest_external_station: Finds the way out of the region that is the nearest to each zone.
+  external_worker_identification: Each worker works in the region, or outside it.
+  external_workplace_location: Each worker with a job outside the region chooses the station they leave it by.
+  external_joint_tour_identification: Each joint tour stays in the region, or leaves it.
+  external_joint_tour_destination: Each joint tour that leaves the region chooses a station.
+  external_non_mandatory_identification: Each other tour stays in the region, or leaves it.
+  external_non_mandatory_destination: Each other tour that leaves the region chooses a station.
+  mandatory_tour_scheduling_univ: Each university tour chooses when to leave and when to get back.
+  parking_location_choice: Each car trip to a busy zone chooses the zone it parks in.
 
 # The question that each choice of a step answers, for the Households screen.
 asks:

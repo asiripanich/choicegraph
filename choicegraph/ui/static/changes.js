@@ -2,7 +2,7 @@
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { fmt, focusOn, labelOf, plural } from "./common.js";
 
-const its = (c) => c.kind === "run" || c.kind === "term" || c.kind === "row" || c.kind === "entry" && /^(attribute|availability|prepared|nest|group) /.test(c.name);  // there, or not
+const its = (c) => ["run", "step", "term"].includes(c.kind) || c.kind === "row" || c.kind === "entry" && /^(attribute|availability|prepared|nest|group) /.test(c.name);  // there, or not
 const shown = (c, v) => {
   if (v === null || v === undefined) return its(c) ? "not there" : "the standard value";
   if (v === "") return "blank";

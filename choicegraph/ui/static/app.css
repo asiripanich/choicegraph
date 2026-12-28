@@ -163,6 +163,19 @@ button.nofit { text-decoration: underline dotted; text-underline-offset: 3px; }
 .aform .txt { display: block; width: 210px; margin-top: 3px; }
 .aform p { flex-basis: 100%; }
 .abtns { margin-top: 14px; }
+/* the page that adds a step */
+.addstep { padding: 6px 20px 24px; max-width: 960px; }
+.addstep h3 { font-size: 13.5px; font-weight: 600; margin: 18px 0 0; }
+.addrow { display: grid; grid-template-columns: minmax(150px, 250px) minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--thin); }
+.addrow:last-child { border-bottom: 0; }
+.addrow .nm { font-weight: 500; overflow-wrap: anywhere; }
+.addrow .says { margin: 0; }
+.addrow .nm.mono { font-size: 12.5px; font-weight: 400; }
+.addstep .aone .aform { margin: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--soft); max-width: none; }
+.addstep .aone .aform:last-child { border-bottom: 0; }
+.aform .long { flex: 1 1 320px; }
+.aform .long .txt { width: 100%; }
+.aform ul { flex-basis: 100%; margin: 0; padding-left: 18px; color: var(--bad); font-size: 13px; overflow-wrap: anywhere; }
 @media (max-width: 760px) {
   .arrange { padding: 6px 10px 20px; }
   .ar { grid-template-columns: minmax(0, 1fr) auto; padding: 9px 10px; }
@@ -174,6 +187,10 @@ button.nofit { text-decoration: underline dotted; text-underline-offset: 3px; }
   .as { grid-template-columns: minmax(0, 1fr) auto auto; padding: 5px 10px; gap: 10px; }
   .as .t { overflow-wrap: anywhere; }
   .aform label, .aform .txt { width: 100%; }
+  .addstep { padding: 2px 10px 20px; }
+  .addrow { grid-template-columns: minmax(0, 1fr) auto; }
+  .addrow .says { grid-column: 1; }
+  .addrow .btn { grid-column: 2; grid-row: 1 / span 2; min-height: 42px; }
 }
 
 .fold { display: none; }

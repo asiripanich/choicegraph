@@ -210,7 +210,7 @@ def _rewritten(text: str, path: tuple, held: dict, want: dict, add: Any = None) 
             if not lines[end - 1].endswith("\n"):
                 lines[end - 1] += "\n"
             for k in new:
-                said = add(indent, k, want[k]) if add else [f"{indent}{k}: {flow(want[k])}\n"]
+                said = add(indent, k, want[k]) if add else [f"{indent}{flow(k)}: {flow(want[k])}\n"]
                 edits.append((end, end, said))
 
     node: Any = compose(text)
@@ -883,7 +883,7 @@ def set_value(text: str, path: tuple[str, ...], value: object) -> str:
 
 def _added(indent: str, key: object, value: object) -> list[str]:
     """The lines of a new entry of a spec: a mapping as a block."""
-    said = _block({key: value}) if isinstance(value, dict) else [f"{key}: {flow(value)}"]
+    said = _block({key: value}) if isinstance(value, dict) else [f"{flow(key)}: {flow(value)}"]
     return [f"{indent}{s}\n" for s in said]
 
 
@@ -905,9 +905,9 @@ def _block(value: dict) -> list[str]:
     out: list[str] = []
     for k, v in value.items():
         if isinstance(v, dict) and v:
-            out += [f"{k}:", *(f"  {s}" for s in _block(v))]
+            out += [f"{flow(k)}:", *(f"  {s}" for s in _block(v))]
         else:
-            out.append(f"{k}: {flow(v)}")
+            out.append(f"{flow(k)}: {flow(v)}")
     return out
 
 

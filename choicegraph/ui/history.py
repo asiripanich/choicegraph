@@ -40,7 +40,7 @@ from .changes import (
 from .edits import Change, EditError
 from .files import as_was, plain, read
 from .given import Number, starter_of
-from .step_edits import TAKE_OUT, _steps_as_block, flow, set_step_change
+from .step_edits import TAKE_OUT, _steps_as_block, flow, label_of, set_step_change
 
 if TYPE_CHECKING:
     from .workspace import Workspace, _Loaded
@@ -60,7 +60,7 @@ class Item:
 
     id: str
     steps: list[str]  # the steps it changes, the one it is listed under first
-    kind: str  # number, text, row, term, entry, setting, place, loop or run
+    kind: str  # number, text, row, term, entry, setting, place, step, loop or run
     name: str
     at: str  # which alternative, purpose or type a number is for
     was: str | None
@@ -415,18 +415,23 @@ Parts = dict[str, dict[str, tuple]]  # a step -> the key of each thing its entry
 def _parts(ws: "Workspace", loaded: "_Loaded", text: str, other: Parts | None = None, mine: str | None = None) -> Parts:
     """What steps: says in a text of project.yaml. other: what it says in another, to compare with: a mapping that
     stands where the other has one value is one thing here too, a step that only the other adds is taken out here, and
-    one that only this adds is no change. A place that both say in the same words is another one when the order of the
+    one that only this adds is a change if the app adds it. A place that both say in the same words is another one when the order of the
     entries, in which they apply, makes the run another: what the step runs beside now is then said after `now`.
     mine: the text as the app alone would have it, when it is not this one."""
     entries = entries_of(ws, loaded, text)
     if other is None:
         return {sid: dict(_entry_parts(ws, loaded, sid, entry)) for sid, entry in entries.items()}
     out: Parts = {sid: {"": OUT} for sid, p in other.items() if _adds(ws, loaded, sid, p) and sid not in entries}
+    apps = entries if mine is None else entries_of(ws, loaded, mine)
     for sid, entry in entries.items():
         theirs = other.get(sid, {})
         said = dict(_entry_parts(ws, loaded, sid, entry, theirs.keys()))
-        out[sid] = said if _adds(ws, loaded, sid, theirs) or not _adds(ws, loaded, sid, said) else {}
-    apps = entries if mine is None else entries_of(ws, loaded, mine)
+        if _adds(ws, loaded, sid, theirs) or not _adds(ws, loaded, sid, said):
+            out[sid] = said
+        elif sid in apps and PLACE in said:  # the app added it
+            out[sid] = {**said, PLACE: ("step", "the step", None, said[PLACE][3])}
+        else:
+            out[sid] = {}
     for sid, beside in _moved_by_order(ws, loaded, entries, out, other, list(apps)).items():
         out[sid][PLACE] = (*out[sid][PLACE], beside)
     return out
@@ -611,8 +616,37 @@ def take_back(
     if wanted is None:
         out = [path for path, steps in ws.session.steps_of.items() if path not in bases and (every or step in steps)]
         made += [c for path in out for c in _out_of_the_run(ws, loaded, path)]
+    made = _with_its_files(ws, loaded, made)
     some = [n for i in items for n in i.numbers]
     return numbers.take_back(ws, loaded, made, some, step, every, made_here)
+
+
+def _with_its_files(ws: "Workspace", loaded: "_Loaded", made: list[Change]) -> list[Change]:
+    """These changes, and of a step that the app added and that they take out, the files that the app made for it: not one
+    that someone else wrote in, or that another step reads."""
+    left: dict[str, set[str]] = {}  # a package -> the steps that its list, or steps:, still names
+    for c in made:
+        if c.path == ws.root / PROJECT:
+            before, after = (set(entries_of(ws, loaded, t or "")) for t in (c.before, c.after))
+            left[PROJECT] = before - after
+        elif c.path.name == PACKAGE:
+            before, after = ({f"{c.path.parent.name}.{x}" for x in _names(t)} for t in (c.before, c.after))
+            left[str(c.path)] = before - after
+    gone = {sid for names in left.values() for sid in names}
+    files = [
+        path
+        for path, sid in ws.session.made_for.items()
+        if sid in gone and path.exists() and ws.session.mine(path) == read(path)
+        if set(loaded.files(ws).get(path.resolve(), [sid])) <= gone
+    ]
+    return [c for c in made if c.path not in files] + [Change(path, read(path), None) for path in files]
+
+
+def _names(text: str | None) -> list[str]:
+    """The steps that a package.yaml lists by name, in every stage."""
+    steps = (load_yaml(plain(text or "")) or {}).get("steps") or []
+    listed = [x for items in steps.values() for x in items] if isinstance(steps, dict) else steps
+    return [label_of(x) for x in listed]
 
 
 def _out_of_the_run(ws: "Workspace", loaded: "_Loaded", path: Path) -> list[Change]:
