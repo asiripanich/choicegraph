@@ -205,6 +205,9 @@ class Project:
         self._held = saved_state.Held(self.declarations)  # the columns, windows and chains the steps so far made
         self._saved_from: Path | None = None  # the shadow_prices folder of the run a loaded project was read from
         self._saved_run: Path | None = None  # the folder of the saved run a project was loaded from
+        self._carried_on: dict | None = (
+            None  # the run and the step whose checkpoint it goes on from (checkpoints.origin)
+        )
         self._read_back: dict | None = None  # its run.json, when it was loaded to be read, not carried on from
         self._ran: list[str] = []  # the packages run so far, for the summaries
         self._files: dict[str, str] = {}  # table -> the hash of the file that a model's spec names for it
@@ -1131,9 +1134,8 @@ class Project:
     def save(self, folder: str | Path | None = None, reuse: Any = None, final: bool = True) -> Path:
         """The world, the choice log and the view columns, so a run can be
         queried later (choicegraph explain) without running it again, the run's
-        summaries as outputs/<package>/summaries/<name>.csv, each step's time and memory as steps.csv,
-        and graph.html. With save: {state: false}, a finished run has
-        nothing in state/ but the shadow prices, which always go in
+        summaries as outputs/<package>/summaries/<name>.csv and each step's time and memory as steps.csv.
+        With save: {state: false}, a finished run has nothing in state/ but the shadow prices, which always go in
         state/shadow_prices/<model>.parquet, for a later run to start from.
         reuse: what core.saved.checkpoints keeps of the checkpoint before, so tables a step did not
         change are linked to its files and not written again.
@@ -1264,6 +1266,7 @@ class Project:
             "flow": self.decl.flow,  # the flow of run: the run ran (resume and status read it back)
             **runs.scenario_record(self.decl),
             **self.warm.record(),
+            **({} if self._carried_on is None else {"carried_on": self._carried_on}),
             "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
             "saved_run": kept,
             "options": self.options,
@@ -1294,13 +1297,10 @@ class Project:
     def _write_results(
         self, folder: Path, merged: dict[str, dict[str, pl.DataFrame]] | None = None
     ) -> dict[str, dict[str, pl.DataFrame]]:
-        """The summaries (in outputs/<package>/summaries/) and graph.html (the run's step graph, at the top, to open beside what
-        `choicegraph status` says), from the run as it stands. The tables are a step's (core.steps.outputs).
+        """The summaries (in outputs/<package>/summaries/), from the run as it stands. The tables are a step's
+        (core.steps.outputs).
         merged: the summaries a run in blocks added up from its blocks (core.parallel.combine). Returns the summaries of
         each package."""
-        from .lint.render import to_html  # here to avoid an import cycle
-
-        (Path(folder) / "graph.html").write_text(to_html(self.graph), encoding="utf-8")
         written = self._summaries_by_package(merged)
         for package, tables in written.items():
             summaries = Layout(folder).summaries(package)
@@ -1368,13 +1368,16 @@ class Project:
         Python module) is refused, naming the file and the step; core.saved.resume says what is covered."""
         folder = Path(folder).absolute()
         if into is None:
-            return cls._resume(folder)
+            project = cls._resume(folder)
+            project._carried_on = checkpoints.origin(folder)
+            return project
         into = Path(into).absolute()
         replaced = runs.prepare(into, protect=(folder,))
         try:
             # first of all, as a run that stops while the checkpoint is read is one that a later run may replace
             runs.Record.start(into, runs.project_of(folder), into.name, None, git=False)
             project = cls._resume(folder, into)
+            project._carried_on = checkpoints.origin(folder)
         except BaseException:
             runs.clear(runs.real(into))
             if replaced is not None:

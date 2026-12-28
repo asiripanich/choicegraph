@@ -282,7 +282,7 @@ These were decided by the project owner. Don't change them without being asked.
   Code that takes `model:` or `coefficients:` from a file itself reads it with `_yaml.model_file` or `read_spec_yaml`, or through
   `_yaml.with_names`, which fill in the two names that a file leaves out. A starter, an example or an import leaves out what is the default:
   those two names, the one alternative of an `alternatives_from:` table, and the spec of a sample that is the model's own without its logsums.
-- `kernels/plan.py` is what the plans of both kernels share and `kernels/runtime.py` compiles and runs them; `*_plan.py` and `*_numba.py` add
+- `kernels/plan.py` is what the plans of both kernels share and `kernels/runtime.py` compiles and runs them; a loop with `numba.prange` is made with `kernels/every_core.py`, never with `parallel=True`; `*_plan.py` and `*_numba.py` add
   only what is their own. `zonesample.draw` is the only way to draw the sample of a model with `sample:`, and
   `spec_files.load_sample_spec` the only way to get the model that draws it (`spec.own_sample` where `sample:` names no spec).
 - Everything also runs without Numba, in NumPy, as it does in a browser tab. `kernels.worth.pays(n, least)` says whether a kernel computes n things:

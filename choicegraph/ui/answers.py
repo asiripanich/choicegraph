@@ -23,6 +23,7 @@
     GET signature       changes when a file of the project changes; the page asks every two seconds
     GET changes         what the project changes in its models and steps, one change at a time (history.py)
     GET runs            the saved runs, what the Run form can tick, and what the app was asked to run (runner.py)
+    GET carry?run=      what carrying on from a saved run would run again after an edit, and what it takes from it (carry.py)
     GET study?name=     what a study would run, and how much of it is there (studying.py)
     GET progress?name=  how a saved run went, or goes: its steps with their times, the passes of its loops, its log (runner.py)
     GET run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py), and
@@ -32,6 +33,9 @@
     GET households?run=&sort=&page=   the households of a saved run, a page of them, for the Explain screen (households.py)
     GET household?run=&id=   one of them: its people, their trips and stays, its cars, and every choice behind them
     GET choice?run=&id=&choice=   one of these choices: all that it was made from, and what would have changed it
+    GET model?run=&model=&option=&filters=   the models of a saved run, and one of them: its options, and who took each (whole_model.py)
+    GET model/apart     what sets those who took an option apart from those who could have
+    GET model/what-if   who would take another option if a part of the utility counted for more, or for less
     GET map?run=        where the run's zones are, and what they are called
     GET network?base=&run=&anyway=   what the roads and the transit lines carry in one run, or in two, by period (network.py)
     GET network/at?what=&of=   one of them: a link, the lines at one place, or a line, and who uses it
@@ -68,6 +72,7 @@ from . import (
     add_step,
     calibration_edit,
     calibration_setup,
+    carry,
     dashboard,
     estimation_edit,
     estimation_setup,
@@ -154,6 +159,8 @@ class Answers:
                 return {"changes": ws.changes()}
             case "runs":
                 return ws.runs()
+            case "carry":
+                return carry.ahead(ws, query.get("run", ""))
             case "study":
                 return studying.ahead(ws, name)
             case "progress":

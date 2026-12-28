@@ -6,11 +6,12 @@ import { api, first, plural } from "./common.js";
 import { CalibrateForm } from "./calibrate.js";
 import { EstimateForm } from "./estimate.js";
 import { Problems, ToGet } from "./problems.js";
+import { OnlyChanged, StartAt, withPlaces } from "./run-from.js";
 import { StudyDraws } from "./study-run.js";
 
 // what the form holds: the things that are ticked, and what its boxes say; an empty one is as the project says. as, passes: a
-// calibration's. more: whether the machine's part is open
-export const FORM = { things: ["base"], name: "", flow: "", sample: "", seed: "", seeds: "", memory: "", workers: "", at_once: "", cores: "", checkpoint: "", again: false, more: false, as: "", passes: "" };
+// calibration's. from: the saved run to carry on from, for only what changed (run-from.js). more: whether the machine's part is open
+export const FORM = { things: ["base"], name: "", flow: "", sample: "", seed: "", seeds: "", memory: "", workers: "", at_once: "", cores: "", checkpoint: "", again: false, from: "", more: false, as: "", passes: "" };
 
 // what stops a run before it starts: plan is {problems, to_get, error} of its flow, null while it is read
 export const blocked = (plan) => !plan || Boolean(plan.error) || plan.problems.length > 0 || plan.to_get.length > 0;
@@ -33,22 +34,27 @@ export function useWould(ask, reads) {
 }
 
 // data: the saved runs, and the things that can be ticked; flows, chosen: those of run:, and the one to run; reads: changes with the
-// files of the project; here: the steps that can be opened; send(body, form): start it, and what the form holds then;
+// files of the project; what: what carrying on from form.from would do; here: the steps that can be opened; send(body, form): start it, and what the form holds then;
 // calibrates: null, or {list, name, what} of the calibrations; calibrate(name): show one (null: a run); setUp(name): the page to change one, or to make one with no name; estimates: whether the
 // estimations show; estimate(name): the page of one, to make one with no name, and here with none said; toStudy: to the studies; close: back to the run
 // that is shown, when there is one
-export function RunForm({ data, form, setForm, plan, flows, chosen, reads, open, here, send, calibrates, calibrate, setUp, estimates, estimate, toStudy, close }) {
+export function RunForm({ data, form, what, setForm, plan, flows, chosen, reads, open, here, send, calibrates, calibrate, setUp, estimates, estimate, toStudy, close }) {
   const problems = plan && !plan.error ? plan.problems : [], lacks = plan && !plan.error ? plan.to_get : [];
   const before = html`
     ${plan && plan.error ? html`<div class="fit bad">The project does not read, so a run would not start: ${plan.error}</div>` : null}
     ${problems.length ? html`<div class="fit bad">Lint found ${plural(problems.length, "problem")}${flows.length > 1 ? ` in flow ${chosen}` : ""}, so a run would stop before it starts.
       <${Problems} problems=${problems} open=${open} here=${here} /></div>` : null}
     ${lacks.length ? html`<${ToGet} items=${lacks} />` : null}`;
+  const places = withPlaces(data.runs), from = places.some((r) => r.name === form.from) ? form.from : "";
+  const saved = `${reads} ${data.runs.map((r) => `${r.name} ${r.status} ${r.started}`)}`;
   const tab = (on, go, label) => html`<button class="sht" aria-current=${on ? "true" : "false"} onClick=${() => { if (!on) go(); }}>${label}</button>`;
   return html`${close ? html`<button class="g-close" aria-label="Close" onClick=${close}>×</button>` : null}
     <nav class="vtabs" aria-label="What to start">${tab(!calibrates && !estimates, () => calibrate(null), "Run the model")}${tab(Boolean(calibrates), () => calibrate(""), "Calibrate it")}${tab(Boolean(estimates), () => estimate(), "Estimate it")}</nav>
     ${estimates ? html`<${EstimateForm} signature=${reads} show=${estimate} />` : before}
-    ${estimates ? null : !calibrates ? html`<${Runs} ...${{ data, form, setForm, flows, chosen, reads: `${reads} ${data.runs.map((r) => `${r.name} ${r.status} ${r.started}`)}`, send, toStudy, stopped: blocked(plan) }} />` :
+    ${estimates ? null : !calibrates ? html`
+      ${data.several && data.runs.some((r) => r.times) ? html`<${StartAt} runs=${places} from=${from} pick=${(name) => setForm({ ...form, from: name, name: "" })} keep=${() => setForm({ ...form, checkpoint: "all", more: true })} kept=${form.checkpoint === "all" || data.holds.checkpoint} />` : null}
+      ${from ? html`<${OnlyChanged} ...${{ runs: places, what, form, setForm, holds: data.holds, reads: saved, send, stopped: blocked(plan) }} />` :
+        html`<${Runs} ...${{ data, form, setForm, flows, chosen, reads: saved, send, toStudy, stopped: blocked(plan) }} />`}` :
       calibrates.list ? html`<${CalibrateForm} list=${calibrates.list} name=${calibrates.name} pick=${calibrate} what=${calibrates.what} form=${form} setForm=${setForm} runs=${data.runs}
         send=${send} lint=${blocked(plan)} open=${open} here=${here} setUp=${setUp} />` : html`<p>Reading…</p>`}`;
 }

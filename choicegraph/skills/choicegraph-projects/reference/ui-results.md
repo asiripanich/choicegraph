@@ -15,6 +15,7 @@ This page shows how to read these two tabs of [the browser app](ui.md).
 | how long each step took, and what an edit makes out of date | [How it ran](#how-it-ran) |
 | whether a calibration met its targets | [The report of a calibration](#the-report-of-a-calibration) |
 | why one person chose this | [Explain](#explain) |
+| why few take an option | [A whole model](ui-whole-model.md) |
 
 ## Results
 
@@ -132,7 +133,7 @@ The app works the options out again from the run's tables, skims and coefficient
 
 ![Three runs side by side: when each ran, how long it took, its memory and disk, how many of its steps are out of date, and the seconds of every step with the difference from the base](https://cg.amarin.dev/stable/_images/ui-results-how.png)
 
-- **One run**: under **Since this run**, the steps that an edit made since makes out of date, as [`choicegraph status`](https://cg.amarin.dev/stable/cli.html#status) says, and then the time,
+- **One run**: under **Since this run**, the steps that an edit made since makes out of date, and [**Run only what changed**](ui-run.md#run-only-what-changed). Then the time,
   rows and peak memory of every step.
 - **Several runs**: a column for each. The small number beside a step is the difference from the base.
 - **A run of several seeds** has the average of its seeds for each step, and the highest peak.
@@ -186,8 +187,8 @@ When a number is no longer what the calibration started from, the page says whic
 
 ![The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely](https://cg.amarin.dev/stable/_images/ui-household.png)
 
-<span id="households"></span>The **Explain** tab follows one simulated household through its day. Look at a few before you trust a run, to find a fault in
-a model, or to explain a result. In a terminal, [`choicegraph explain`](explain.md) says why a choice was made.
+<span id="households"></span>The **Explain** tab follows one simulated household through its day. Look at a few before you trust a run, or to explain a result.
+In a terminal, use [`choicegraph explain`](explain.md).
 
 
 - **The map** has a line for each trip in the colour of the person who makes it, and [streets](inputs.md#streets-under-the-map) below.

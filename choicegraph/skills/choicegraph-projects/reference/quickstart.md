@@ -67,8 +67,8 @@ to run all 5,000.
 
 The run is saved in `runs/base/`. What you open is in `runs/base/outputs/`, one folder for each package that
 writes some: ActivitySim's final tables (`final_trips` and the rest, as Parquet) and the trip matrices in
-`outputs/activitysim/`, its summaries as CSV files in `outputs/activitysim/summaries/`. Beside `outputs/` are a
-`graph.html` of the steps and the time and memory of each step. Look inside the folder for the file names.
+`outputs/activitysim/`, its summaries as CSV files in `outputs/activitysim/summaries/`. Beside `outputs/`,
+`steps.csv` has the time and memory of each step. Look inside the folder for the file names.
 
 ```console
 $ choicegraph list

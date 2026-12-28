@@ -342,6 +342,18 @@ class Board:
         """How many rows of the table the filters keep in the run, and how many it has."""
         return self._of_table(run, table, lambda i: i.rows(i.masks(dict(filters or {})))[table])
 
+    def kept(self, run: str, table: str, filters: Mapping[str, str]) -> tuple[pl.Series, pl.Series]:
+        """The keys of the rows of the table that the filters keep in the run, and those of the households they are of."""
+
+        def ask(index: Index) -> tuple[pl.Series, pl.Series]:
+            mask = index.masks(segments.parse("filter", dict(filters)).filters).get(table)
+            rows = np.arange(index.heights[table]) if mask is None else np.flatnonzero(mask)
+            homes = index.households_of(table)[rows]
+            top = next(name for name, level in index.tree.items() if level.parent is None)
+            return index.keys(table)[rows], index.keys(top)[homes[homes >= 0]]
+
+        return self._of_table(run, table, ask)
+
     def notes(self, run: str, filters: Mapping[str, str]) -> list[str]:
         """What a person may not have meant in filters that can be read, as the run has it: `Index.notes`."""
         with self._lock:
@@ -492,16 +504,19 @@ class Board:
         rates = {t: r for t, r in (meta.get("sample_rates") or {}).items() if r != 1}
         whole = ", ".join(f"{100 * r:.3g}% of {t}" for t, r in rates.items()) or "all households"
         luck, reached = f"seed {meta.get('seed')}", all(r.meta.get("saved_run", True) for r in run.each.values())
+        scenarios: list[str] = []
         if run.kind == SEEDS:
             luck = f"{len(run.each)} seeds"
         if run.kind == STUDY:
             study = study_runs.read(run.folder)
             luck, reached = _several(_draws(study), "draw"), False
             meta = {**meta, "scenario": None, "ended": study.get("ended")}
+            scenarios = [s for s, draws in study_runs.by_draw(study).items() if s != study_runs.BASE and 0 in draws]
         return {
             "name": run.name,
             "kind": run.kind,
             "scenario": meta.get("scenario"),
+            "scenarios": scenarios,  # of a study: those that have a column each, beside that of its project as it is
             "ended": meta.get("ended"),
             "about": f"{whole}, {luck}",
             "network": run.kind != STUDY and network.has(run.first),  # whether it put its trips on roads or lines
