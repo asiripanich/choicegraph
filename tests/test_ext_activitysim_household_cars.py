@@ -12,6 +12,7 @@ from polars.testing import assert_frame_equal
 import choicegraph
 from blockdata import assert_same_choices, check_same_run, in_blocks, whole_run
 from choicegraph.core.estimation import estimation
+from choicegraph.core.lint.graph import describe
 from choicegraph.errors import DataError, SpecError
 from choicegraph.extensions.activitysim.cars import number_cars, share_cars
 from choicegraph.testing import LOG_DIGITS
@@ -117,6 +118,36 @@ def test_tours_without_hours_and_cars_that_are_no_number_are_refused(tmp_path):
         run(make(tmp_path / "hours", homes=[(1, [(7, 12, 1.0), (8, None, 1.0)])]))
     with pytest.raises(SpecError, match="'auto_ownership' is not a households column with how many cars a home has"):
         run(make(tmp_path / "cars", homes=[("two", [(7, 12, 1.0)])]))
+
+
+WHEN = """
+model: when
+unit: tours
+coefficients: modes.csv
+logsums: {modes: modes.yaml}
+prepare: {derived: {licence: person.licence}}
+alternatives: [EARLY, LATE]
+attributes: {EARLY: {early: 1}}
+utilities: [early * p.sure * logsum.modes]
+"""
+
+
+def test_lint_names_a_model_that_reads_the_logsum_before_the_cars_are_shared(tmp_path):
+    """Whether a car was left is blank then, in tours that the run makes, and it says itself what holds."""
+    root = make(tmp_path)
+    package = root / "packages/travel"
+    (package / "steps.py").write_text("def plan(world):\n    pass\n", encoding="utf-8")
+    (package / "models/when.yaml").write_text(WHEN, encoding="utf-8")
+    steps = (package / "package.yaml").read_text(encoding="utf-8")
+    first = "steps:\n  - {python: steps.plan, reads: [persons], writes: [tours]}\n  - model: models/when.yaml\n"
+    (package / "package.yaml").write_text(steps.replace("steps:\n", first), encoding="utf-8")
+    assert describe(root).problems == []  # data: may have it
+    (root / "project.yaml").write_text("run: [travel]\ninputs: {households: h.csv, persons: p.csv}\n", encoding="utf-8")
+    (said,) = [p for p in describe(root).problems if "car_available" in p]
+    assert "when: the logsum of modes reads tours.car_available, which tour_mode_choice fills" in said
+    own = WHEN.replace("person.licence}", "person.licence, car_available: person.household.auto_ownership > 0}")
+    (package / "models/when.yaml").write_text(own, encoding="utf-8")
+    assert not any("car_available" in p for p in describe(root).problems)
 
 
 # --------------------------------------------------------------------------- a call, and a survey

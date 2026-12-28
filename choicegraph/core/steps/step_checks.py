@@ -759,6 +759,9 @@ class StepChecks:
                 self.check_refs(f"{where} {model.name} logsum of {name}: logsum_via", as_lots, _own(lots, given) - each)
                 detail.append(f"with a {lots.name} for each destination")
             self.check_refs(f"{where} {model.name} logsum", as_chooser, refs)
+            asked = {r.name for r in refs if r.ns == "chooser"} - self.own.get(model.choosers, set())
+            file = Path(model.logsums[name]).resolve()
+            self.touched.by_logsum |= {(file, model.choosers, column) for column in asked}
             if name not in wanted:
                 self.report(f"{where} {model.name}: logsums: names {name}, but no utility reads logsum.{name}")
             self.check_logsums(where, sub, [], (*seen, model.name))

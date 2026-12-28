@@ -205,7 +205,8 @@ In a terminal, use [`choicegraph explain`](explain.md).
 
 **What is only drawn.** A run knows the zones of a trip and the hour in which it begins. The minutes inside the hour and the straight lines are the page's.
 
-**2 cars out, owns 1** is no mistake of the page: each person chooses how to travel without asking who else has the car. The row counts
+**2 cars out, owns 1** is no mistake of the page: each person chooses how to travel without asking who else has the car, unless the model
+lets a household [share its cars](https://cg.amarin.dev/stable/extensions/activitysim/household-cars.html). The row counts
 only trips that take a car of the household for certain, as when someone drives alone.
 
 </details>
@@ -295,7 +296,7 @@ The page needs none of these, and says more with them:
 | `asks:` in a [`words.yaml`](ui.md#plain-names) | what a step decides, such as *Where to go to school* | the [plain name](ui.md#plain-names) of the step |
 | `labels:` in a model | the [parts of its utility](https://cg.amarin.dev/stable/models/spec.html#labels), for the bars and the small maps | a part for each coefficient, with its plain name |
 | `minutes`, a derived column of the trips | how long each trip takes | every trip is drawn ten minutes long |
-| `uses_car`, a derived column of the trips | whether a trip takes a car of the household for certain | no row for the cars |
+| `uses_car`, a derived column of the trips | whether a trip takes a car of the household for certain; `tour.car > 0` where a household [shares its cars](https://cg.amarin.dev/stable/extensions/activitysim/household-cars.html) | no row for the cars |
 | `clock`, a derived column of the trips | the hour at which a period begins, where the periods are not hours | no times and no timeline: the trips are a list |
 
 The steps and modes of ActivitySim have their words already. For a step or a mode of your own, write them in `packages/activitysim/words.yaml`:

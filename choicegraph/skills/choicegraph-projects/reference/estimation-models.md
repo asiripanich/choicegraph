@@ -129,6 +129,11 @@ models:
 A stop is chosen on the way to the end of its leg, so trip destination reads the time from there to where the leg ends. Give
 the trips their own start (`trips.origin`), and `trips.school_escort`, true or false, when the project has escorting.
 
+### The car of a tour
+
+Where a household [shares its cars](https://cg.amarin.dev/stable/extensions/activitysim/household-cars.html), the mode choice knows whether one was left for each tour. The
+survey need not say it: it follows from who else was out with a car at that time.
+
 ## Choices made together
 
 Two models choose for several people at once: the household's day patterns (`activitysim.cdap`) and who goes on a joint tour

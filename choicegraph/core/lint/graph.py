@@ -354,6 +354,7 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
             g.lacking += [(Need(e, c, first=here, readers=1), "") for e, c in sorted(undeclared)]
     _check_loops(g)
     _check_order(g, decl, checks)
+    _check_logsums(g, pdecl, checks)
     g.to_get = to_get(g, decl, pdecl, all_options)
     g.needs = [replace(n, first=g.nodes[n.first].label) for n in needed_from_inputs(decl, g.touched)]
     if whole:
@@ -496,6 +497,32 @@ def _check_order(g: SystemGraph, decl: Declarations, checks: dict[str, StepCheck
                 continue
             first = g.nodes[g.touched[min(made)].step].label
             said = f"{g.nodes[t.step].label}: reads {entity}.{column}, which {first} makes, a step that runs after it"
+            g.problems.append(_at_step(Problem(said, step=t.step), checks))
+
+
+def _check_logsums(g: SystemGraph, pdecl: ProjectDecl, checks: dict[str, StepChecks]) -> None:
+    """A step that reads the logsum of a model whose own step runs later, where the model reads a column that only that step
+    fills (whether a car was left for a tour). In a table that the run makes it is blank until then."""
+    steps = [checks[t.step].step for t in g.touched]
+    specs = [Path(step.target).resolve() if step.has_spec else None for step in steps]
+    fills: dict[tuple[str, str], list[int]] = {}
+    for k, t in enumerate(g.touched):
+        for pair in t.writes:
+            fills.setdefault(pair, []).append(k)
+    for k, t in enumerate(g.touched):
+        for file, table, column in sorted(t.by_logsum):
+            by = fills.get((table, column), [])
+            if (
+                not by or by[0] <= k or any(specs[b] != file for b in by)
+            ):  # nothing fills it, or an earlier or other step
+                continue
+            if not t.in_plan or pdecl.data or table in pdecl.inputs:
+                continue
+            here, maker = g.nodes[t.step].label, g.nodes[g.touched[by[0]].step].label
+            said = (
+                f"{here}: the logsum of {file.stem} reads {table}.{column}, which {maker} fills, a step that runs after it; "
+                f"say what it is until then under prepare: derived:, as {column}: ..."
+            )
             g.problems.append(_at_step(Problem(said, step=t.step), checks))
 
 

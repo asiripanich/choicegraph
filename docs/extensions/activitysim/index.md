@@ -23,6 +23,7 @@ The MTC starter runs them in stages, from long-term choices down to single trips
 | [Coverage](coverage.md) | every model ActivitySim 1.6.0 registers, how choicegraph runs it, how it was checked, and the gaps |
 | [Location models and accessibility](location-models.md) | workplace, school and destination choice with sampling, shadow pricing, and disaggregate accessibility |
 | [Vehicles](vehicles.md) | vehicle type choice and vehicle allocation |
+| [Cars of a household](household-cars.md) | who has the car when, so that none is in two places at once |
 | [Telework](telework.md) | who works at home for some hours of the day, and for how long |
 | [Park and ride](park-and-ride.md) | which lot a tour drives to, full lots, and the lots in destination choice |
 | [School escorting](school-escorting.md) | the three escorting choices and the tours and trips they make |
@@ -129,6 +130,7 @@ the tour frequency alternatives. Specs choose among a table with
 coverage
 location-models
 vehicles
+household-cars
 telework
 park-and-ride
 school-escorting

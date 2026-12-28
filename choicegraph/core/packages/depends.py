@@ -33,6 +33,7 @@ import ast
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ...errors import DataError, SpecError
@@ -85,6 +86,8 @@ class Touched:
     # what the link paths under its with: lead to. It may read them, or a text only looks like a path, so that status goes
     # by them and nothing has to fill them
     pointed: Names = field(default_factory=set)
+    # what a model whose logsum it reads asks of its choosers, and they have stored: (the file of its spec, table, column)
+    by_logsum: set[tuple[Path, str, str]] = field(default_factory=set)
 
     def read(self, where: str, names: Iterable[str]) -> None:
         self.reads |= {(where, n) for n in names}
