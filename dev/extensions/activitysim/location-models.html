@@ -439,14 +439,14 @@ with a spec of its own).</p>
 shadow pricing when the step asks for it (see <a class="reference internal" href="kinds.html#location"><span class="std std-ref">location</span></a> under Kinds).
 The spec says what each zone supplies, per segment:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">shadow_pricing</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">method</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">simulation</span>
 <span class="w">  </span><span class="nt">segment</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">chooser.school_segment</span>
 <span class="w">  </span><span class="nt">supply</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;</span>
 <span class="w">    </span><span class="no">where(chooser.school_segment == 3, dest.COLLFTE + dest.COLLPTE,</span>
 <span class="w">          </span><span class="no">where(chooser.school_segment == 2, dest.HSENROLL, dest.AGE0519))</span>
 </pre></div>
 </div>
-<p>and <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">simulation</span></code> in that block turns it on. Without a method the step is a plain destination choice,
-as in both prototype examples.
+<p><code class="docutils literal notranslate"><span class="pre">method:</span></code> turns it on, and both starters use <code class="docutils literal notranslate"><span class="pre">simulation</span></code>. Without a method the step is a plain destination choice.
 <a class="reference internal" href="../../models/shadow-pricing.html"><span class="std std-doc">Shadow pricing</span></a> explains each method, and the core's
 expected method.</p>
 <p><a class="reference internal" href="park-and-ride.html"><span class="std std-doc">Park and ride</span></a> lot choice is a location model too, with the lot as the zone the tour passes through.</p>
@@ -572,7 +572,7 @@ value of time (<code class="docutils literal notranslate"><span class="pre">vot_
 draws put in, and every destination's utilities computed, the logsums of all 600 made-up households
 matched ActivitySim 1.6.0's to 1e-7 for work, shopping and other discretionary tours,
 after taking prototype_mtc_extended's 10% off employment for external workers (the MTC
-project keeps prototype_mtc's full employment). Given the same made-up logsums, the
+project keeps full employment in its size terms, and takes 10% off in the supply of its shadow pricing). Given the same made-up logsums, the
 values merged onto all 5,000 households matched ActivitySim's to 1e-14, the 164 left
 empty included.</p>
 </section>

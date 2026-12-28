@@ -470,8 +470,8 @@ prototype_mtc runs without it; uncomment it to run it. Its member spec
 <code class="docutils literal notranslate"><span class="pre">cdap_joint_tour_coefficients.csv</span></code>. On 2,000 MTC households over 3 seeds, every joint
 utility matches ActivitySim's for households of 2 to 5 members (largest difference 7e-15),
 with the two inputs below at 0 on both sides.
-Two terms are left at 0: shopping accessibility, which comes from disaggregate
-accessibility (off in the MTC project), and the work tour logsum, which nothing feeds CDAP yet.</p>
+The MTC project leaves two terms at 0: shopping accessibility, which comes from disaggregate accessibility (off there), and
+the work tour logsum. The SANDAG project has both.</p>
 </section>
 <section id="departures">
 <h2>departures<a class="headerlink" href="#departures" title="Link to this heading">¶</a></h2>
@@ -551,8 +551,8 @@ the types.
 <code class="docutils literal notranslate"><span class="pre">link:</span> <span class="pre">{person:</span> <span class="pre">point_person}</span></code> links the new rows to whatever the chooser's column
 names, so a household's joint tours belong to its point person. The kind runs the
 spec's <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> block first, so that column can come from it.</p>
-<p>The extension defines <code class="docutils literal notranslate"><span class="pre">activitysim.mandatory_tour_frequency</span></code> with all of these
-options but <code class="docutils literal notranslate"><span class="pre">counts:</span></code>, and the MTC project's spec has one table (<code class="docutils literal notranslate"><span class="pre">files:</span> <span class="pre">{mtf_alts:</span> <span class="pre">...}</span></code>), so the step needs no
+<p>The extension defines <code class="docutils literal notranslate"><span class="pre">activitysim.mandatory_tour_frequency</span></code> with the options
+it needs but <code class="docutils literal notranslate"><span class="pre">counts:</span></code>, and the MTC project's spec has one table (<code class="docutils literal notranslate"><span class="pre">files:</span> <span class="pre">{mtf_alts:</span> <span class="pre">...}</span></code>), so the step needs no
 settings: <code class="docutils literal notranslate"><span class="pre">mandatory_tour_frequency</span></code> in package.yaml is all of it.</p>
 <p><code class="docutils literal notranslate"><span class="pre">slots:</span></code> takes the place of <code class="docutils literal notranslate"><span class="pre">types:</span></code> when each alternative lists its rows one at a
 time, as joint tour frequency with composition's alternatives do. Each key names a
@@ -629,7 +629,8 @@ settings and their defaults are ActivitySim's names in lower case: <code class="
 <code class="docutils literal notranslate"><span class="pre">balance:</span> <span class="pre">match</span></code> only.</p>
 <p><code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{keep:</span> <span class="pre">{workplace_modechoice_logsum:</span> <span class="pre">tour_mode_choice}}</span></code> also stores, on each
 chooser, that logsum of the spec's <code class="docutils literal notranslate"><span class="pre">logsums:</span></code> at the zone chosen
-(<code class="docutils literal notranslate"><span class="pre">MODE_CHOICE_LOGSUM_COLUMN_NAME</span></code>), for a later model to read.</p>
+(<code class="docutils literal notranslate"><span class="pre">MODE_CHOICE_LOGSUM_COLUMN_NAME</span></code>), for a later model to read.
+<code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{logsum_as:</span> <span class="pre">workplace_location_logsum}</span></code> stores the logsum of the location model itself (<code class="docutils literal notranslate"><span class="pre">DEST_CHOICE_LOGSUM_COLUMN_NAME</span></code>).</p>
 <ul class="simple">
 <li><p>ctramp multiplies each zone's size term by a factor that starts at 1 and becomes
 factor × (1 + (target / modelled − 1) × damping). The spec's size term must be
@@ -674,7 +675,9 @@ one before. Every iteration uses the same draws, so if the skims didn't change, 
 choices don't either;</p></li>
 <li><p>a run starts from an earlier run's prices when it names that run's folder, relative to
 the project: <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">.</span> <span class="pre">--option</span> <span class="pre">shadow_prices=runs/base</span></code>. Several scenarios
-can read one base run at the same time.</p></li>
+can read one base run at the same time;</p></li>
+<li><p>a scenario's run starts from the prices of its base run, for each zone whose target is the same in the scenario.
+<code class="docutils literal notranslate"><span class="pre">--cold</span></code> turns this off.</p></li>
 </ul>
 <p>A zone or segment the saved prices don't have starts as usual. <code class="docutils literal notranslate"><span class="pre">max_iterations_saved</span></code>
 limits the iterations from saved prices (ActivitySim's <code class="docutils literal notranslate"><span class="pre">MAX_ITERATIONS_SAVED</span></code>); left
@@ -682,6 +685,11 @@ out, it is <code class="docutils literal notranslate"><span class="pre">max_iter
 <p>The simulation method always starts afresh. It closes zones once they are over their
 share, and most are closed by the end, so its last state says nothing about where the
 next run should start.</p>
+</section>
+<section id="mode">
+<h2>mode<a class="headerlink" href="#mode" title="Link to this heading">¶</a></h2>
+<p>Tour mode choice: a plain choice, and with <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{pnr:</span> <span class="pre">...}</span></code> the tours at a full park and ride lot choose again
+(<a class="reference internal" href="park-and-ride.html#when-a-lot-is-full"><span class="std std-ref">when a lot is full</span></a>).</p>
 </section>
 <section id="od">
 <h2>od<a class="headerlink" href="#od" title="Link to this heading">¶</a></h2>
@@ -737,7 +745,7 @@ is set (the chooser table must declare <code class="docutils literal notranslate
 mode only.</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">trip_destination</span><span class="p">:</span><span class="w">                    </span><span class="c1"># the extension's models.yaml</span>
 <span class="w">  </span><span class="nt">choosers</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">trips</span>
-<span class="w">  </span><span class="nt">filter</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">chooser.trip_num &lt; chooser.trip_count</span>
+<span class="w">  </span><span class="nt">filter</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">chooser.trip_num &lt; chooser.trip_count and not chooser.school_escort</span>
 <span class="w">  </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stops</span>
 <span class="w">  </span><span class="nt">link</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">destination</span>
 <span class="w">  </span><span class="nt">with</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">round</span><span class="p">:</span><span class="w"> </span><span class="nv">trip_num</span><span class="p p-Indicator">,</span><span class="nt"> leg</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">tour</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">outbound</span><span class="p p-Indicator">],</span><span class="nt"> next</span><span class="p">:</span><span class="w"> </span><span class="nv">origin</span><span class="p p-Indicator">}</span>
@@ -809,6 +817,7 @@ mode only.</p>
 <li><a class="reference internal" href="#generation">generation</a></li>
 <li><a class="reference internal" href="#leg-departures">leg_departures</a></li>
 <li><a class="reference internal" href="#location">location</a></li>
+<li><a class="reference internal" href="#mode">mode</a></li>
 <li><a class="reference internal" href="#od">od</a></li>
 <li><a class="reference internal" href="#participation">participation</a></li>
 <li><a class="reference internal" href="#start-end">start_end</a></li>

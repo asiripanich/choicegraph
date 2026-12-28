@@ -452,11 +452,15 @@ the same result.</p>
 <tbody>
 <tr class="row-even"><td><p>logsum kernel</p></td>
 <td><p>sub-model logsums over sampled pairs, or pairs of periods</p></td>
-<td><p>destination and location models, trip destination's return legs, scheduling</p></td>
+<td><p>destination and location models, trip destination's return legs, scheduling, and models with named alternatives, such as mode choice and stop frequency</p></td>
 </tr>
 <tr class="row-odd"><td><p>utility kernel</p></td>
 <td><p>utilities over an alternatives table</p></td>
 <td><p>destinations, tour frequency, vehicle type, scheduling</p></td>
+</tr>
+<tr class="row-even"><td><p>sample kernel</p></td>
+<td><p>the utilities of a sample model over every zone, and its draws</p></td>
+<td><p>models with <code class="docutils literal notranslate"><span class="pre">sample:</span></code></p></td>
 </tr>
 </tbody>
 </table>
@@ -558,8 +562,8 @@ this too, unless <code class="docutils literal notranslate"><span class="pre">--
 <details>
 <summary>Adding a value or a model to a kernel</summary>
 <ol class="arabic simple">
-<li><p>Teach the plan the new value: in <code class="docutils literal notranslate"><span class="pre">plan.py</span></code> for both kernels, in <code class="docutils literal notranslate"><span class="pre">utility_plan.py</span></code> or <code class="docutils literal notranslate"><span class="pre">logsum_plan.py</span></code> for one.</p></li>
-<li><p>Write its source in <code class="docutils literal notranslate"><span class="pre">source.py</span></code>, so both kernels share it. A source compiles and runs on every core
+<li><p>Teach the plan the new value: in <code class="docutils literal notranslate"><span class="pre">plan.py</span></code> for all kernels, in <code class="docutils literal notranslate"><span class="pre">utility_plan.py</span></code> or <code class="docutils literal notranslate"><span class="pre">logsum_plan.py</span></code> for one.</p></li>
+<li><p>Write its source in <code class="docutils literal notranslate"><span class="pre">source.py</span></code>, so the kernels share it. A source compiles and runs on every core
 through <code class="docutils literal notranslate"><span class="pre">runtime.CompiledKernel</span></code>.</p></li>
 <li><p>Report which engine ran through <code class="docutils literal notranslate"><span class="pre">report.computed</span></code> or <code class="docutils literal notranslate"><span class="pre">refused</span></code>.</p></li>
 <li><p>Show that no choice changed: run the MTC project with the kernel off and on, and

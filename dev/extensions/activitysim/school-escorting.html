@@ -410,8 +410,8 @@ back (<code class="docutils literal notranslate"><span class="pre">activitysim.s
 (<code class="docutils literal notranslate"><span class="pre">child1</span></code> to <code class="docutils literal notranslate"><span class="pre">child3</span></code>: students under 16 with a mandatory day, youngest first) and to the
 adults who could take them (<code class="docutils literal notranslate"><span class="pre">chauf1</span></code>, <code class="docutils literal notranslate"><span class="pre">chauf2</span></code>), as ActivitySim's
 determine_escorting_participants ranks them. Each choice is an <code class="docutils literal notranslate"><span class="pre">escort_alts</span></code> row
-(ActivitySim's school_escorting_alts.csv: which bundle each child is in and which
-chauffeur takes each bundle, 1 or 2 for ride share, 3 or 4 for a pure escort tour),
+(ActivitySim's school_escorting_alts.csv: which bundle each child is in and who
+takes each child: 0 nobody, 1 or 3 a ride share with chauffeur 1 or 2, 2 or 4 a pure escort tour of chauffeur 1 or 2),
 linked as <code class="docutils literal notranslate"><span class="pre">households.school_escorting_outbound</span></code>, <code class="docutils literal notranslate"><span class="pre">school_escorting_inbound</span></code> and <code class="docutils literal notranslate"><span class="pre">school_escorting_outbound_cond</span></code>.
 Later stages read earlier choices through those links (<code class="docutils literal notranslate"><span class="pre">school_escorting_outbound.chauf1</span></code>).</p>
 <p>The MTC specs come from <code class="docutils literal notranslate"><span class="pre">benchmarks/activitysim/scripts/asim_school_escorting.py</span></code>, which

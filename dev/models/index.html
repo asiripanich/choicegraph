@@ -456,7 +456,7 @@ can also <a class="reference internal" href="../concepts/changing-a-project.html
 </section>
 <section id="where-python-is-allowed">
 <h2>Where Python is allowed<a class="headerlink" href="#where-python-is-allowed" title="Link to this heading">¶</a></h2>
-<p>Python runs in four places only, each named in a YAML file:</p>
+<p>Python runs only where a YAML file names it:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -476,6 +476,12 @@ can also <a class="reference internal" href="../concepts/changing-a-project.html
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="summaries.html"><span class="std std-doc">summary functions</span></a></p></td>
 <td><p>a summary that YAML can't say</p></td>
+</tr>
+<tr class="row-even"><td><p>a model step's <a class="reference internal" href="../concepts/packages.html#packages"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">then:</span></code></span></a>, with <code class="docutils literal notranslate"><span class="pre">reads:</span></code> and <code class="docutils literal notranslate"><span class="pre">writes:</span></code></p></td>
+<td><p>work with the choices that the model just made</p></td>
+</tr>
+<tr class="row-odd"><td><p>the project's <a class="reference internal" href="../concepts/packages.html#projects"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">data:</span></code> function</span></a></p></td>
+<td><p>load more data after <code class="docutils literal notranslate"><span class="pre">inputs:</span></code></p></td>
 </tr>
 </tbody>
 </table>

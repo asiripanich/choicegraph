@@ -419,7 +419,7 @@ of every number of cars, and the expected households by zone (<a class="referenc
 the cores (up to 8) and the memory allow. 500,000 households of the MTC starter take 139 s on 4 cores, where one piece takes 294 s, and 4.3 GB of memory, where one piece takes 2.9 GB. The choices
 are the same. The first lines of the run say what it picked and why (<a class="reference internal" href="../workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">What a run picks</span></a>).</p>
 <ul>
-<li><p>It is in one piece when blocks would save little time (under about 34,000 households on 4 cores), and when they could change a result: a mean or a rank that the project's own Python works out
+<li><p>It is in one piece when blocks would save little time (under about 33,000 households on 4 cores), and when they could change a result: a mean or a rank that the project's own Python works out
 from every row, rows of an input that link two households, or <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{checkpoints:</span> <span class="pre">...}</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--workers</span></code>, <code class="docutils literal notranslate"><span class="pre">--blocks</span></code>, <code class="docutils literal notranslate"><span class="pre">--memory</span></code> and <code class="docutils literal notranslate"><span class="pre">--cores</span></code> still overrule it. <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">1</span></code> runs one block at a time.</p></li>
 </ul>
@@ -495,6 +495,7 @@ its trips by income and purpose (<a class="reference internal" href="../extensio
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">map:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> takes <code class="docutils literal notranslate"><span class="pre">nodes:</span></code></strong>, a CSV or Parquet file with the place of each node of the network, in degrees or in the coordinates of the zones' file. The map of the
 roads needs it, and no run reads it. A column <code class="docutils literal notranslate"><span class="pre">name</span></code> in the files of the links and the transit lines says what the app calls them. The scripts of the Bay Area's
 network write both.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">skills</span> <span class="pre">install</span></code> and <code class="docutils literal notranslate"><span class="pre">skills</span> <span class="pre">list</span></code> find the project</strong> from a folder inside it, as the other commands do. They took the folder they were given in.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--scenario</span></code> takes a list of any length.</strong> Names of more than 255 letters in all stopped with <code class="docutils literal notranslate"><span class="pre">File</span> <span class="pre">name</span> <span class="pre">too</span> <span class="pre">long</span></code>.</p></li>
 </ul>
 <section id="a-range-on-every-forecast">

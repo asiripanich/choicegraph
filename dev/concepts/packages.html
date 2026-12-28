@@ -659,6 +659,7 @@ of these ways:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>packages/travel/
   package.yaml          which steps run, in order
   entities.yaml         entities and links the package uses
+  words.yaml            plain names for the browser app, optional
   models/
     make_tours.yaml     one file for each step: its settings, and a model's spec
     tour_mode.yaml      + tour_mode.csv, its coefficients
@@ -745,7 +746,7 @@ the column true for who chose <code class="docutils literal notranslate"><span c
 <li><p><code class="docutils literal notranslate"><span class="pre">link:</span> <span class="pre">work_zone</span></code>: link the chooser to the entity it chose, such as the zone of a destination model (<code class="docutils literal notranslate"><span class="pre">alternatives_from:</span> <span class="pre">zones</span></code>). It overwrites
 the link of that name that the chooser has: <code class="docutils literal notranslate"><span class="pre">link:</span> <span class="pre">home_zone</span></code> moves a household.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">then:</span> <span class="pre">steps.post_vacancies</span></code>: call a Python function with the result.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">chunk_mb:</span> <span class="pre">200</span></code>: run in chunks of 200 MB, in place of the project's <code class="docutils literal notranslate"><span class="pre">chunk_mb:</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">chunk_mb:</span> <span class="pre">200</span></code>: run in chunks of 200 MB, in place of the <code class="docutils literal notranslate"><span class="pre">chunk_mb:</span></code> of <a class="reference internal" href="../cli.html#local-yaml"><span class="std std-ref">local.yaml</span></a>.</p></li>
 </ul>
 <details>
 <summary>What a step's name stands for, and what else package.yaml can hold</summary>

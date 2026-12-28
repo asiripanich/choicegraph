@@ -108,10 +108,10 @@ purpose code (`purpose1`, `purpose2`) and a party code (`party1`, `party2`). The
 project carries SANDAG's spec, coefficients and alternatives; to run it, list
 `joint_tour_frequency_composition` in package.yaml in place of the two above. There is no alternative without a tour,
 since SANDAG's households choose only when CDAP gave them a joint tour
-(`has_joint_tour`, from CDAP's joint tour option, see cdap below); the MTC step, which
+(`has_joint_tour`, from CDAP's joint tour option, see [cdap](kinds.md#cdap)); the MTC step, which
 runs CDAP without that option, uses `participates_in_jtf_model` instead.
 `shopping_accessibility` and `othdiscr_accessibility` come from disaggregate
-accessibility. The MTC project leaves that step off (see Disaggregate accessibility), and
+accessibility. The MTC project leaves that step off (see [Disaggregate accessibility](location-models.md#disaggregate-accessibility)), and
 the spec sets them to 0, as it was when checked against ActivitySim. A few of SANDAG's
 terms read a column other than their name says (the spec's header lists them); they are
 kept as written. On 2,000 MTC households over 3 seeds, the utilities matched those

@@ -581,7 +581,7 @@ probability                   <span class="cg-t-taken">2.4%</span>              
 <span class="cg-t-quiet">10 more options were less likely and 8 were not available.</span>
 </pre></div></div>
 <p>The names of the parts come from the model's <a class="reference internal" href="models/spec.html#labels"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">labels:</span></code></span></a>. The MTC starter's models of mode, destination, car
-ownership, the day, joint tour participation and vehicle allocation have them. A part without a label goes by its coefficient.</p>
+ownership, the day, joint tour participation, vehicle type and vehicle allocation have them. A part without a label goes by its coefficient.</p>
 </section>
 <section id="who-chooses-this-and-who-doesn-t">
 <span id="who-chooses-this-and-who-doesnt"></span><h2>Who chooses this, and who doesn't?<a class="headerlink" href="#who-chooses-this-and-who-doesn-t" title="Link to this heading">¶</a></h2>
@@ -738,7 +738,8 @@ listed.</p></li>
 <li><p><strong><a class="reference internal" href="#choices-that-hang-together">Choices that hang together</a></strong> are each made again with the others as they were: a person's day with the
 days of the rest of the household, a tour's hours with those of the person's other tours, a workplace with the shadow prices of the run.
 When a part changes for everyone, a run gives other numbers, and the answer says so.</p></li>
-<li><p><strong>It needs <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code></strong> (the default), whose draws belong to a chooser and an option. Choices that the saved
+<li><p><strong>It needs a run with <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code></strong>, whose draws belong to a chooser and an option. That is what a project has when it says
+nothing. The MTC and SANDAG starters say <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">monte_carlo</span></code>: take that line out of <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> and run again. Choices that the saved
 tables can't make again are left as they were and counted in a note.</p></li>
 <li><p>Repeat <code class="docutils literal notranslate"><span class="pre">--what-if</span></code> to change several parts at once: <code class="docutils literal notranslate"><span class="pre">--what-if</span> <span class="pre">parking=2</span> <span class="pre">--what-if</span> <span class="pre">fare=0</span></code>.</p></li>
 </ul>
@@ -748,7 +749,7 @@ tables can't make again are left as they were and counted in a note.</p></li>
 <h2>Choices that hang together<a class="headerlink" href="#choices-that-hang-together" title="Link to this heading">¶</a></h2>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/explain-more.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/cd16a9ce9e4ce2bee858255b32a27bec0d6b7ba4/videos/explain-more.mp4" aria-label="Video: Explain choices that hang together, 1:14"></video>
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/ab5fd6ff8199e1c049457f20a5bf41bc6afd2ddb/videos/explain-more.mp4" aria-label="Video: Explain choices that hang together, 1:14"></video>
 <figcaption><strong>Video, 1:14.</strong> Why a teenager stays at home when the others do, and four more models that explain answers for. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
@@ -875,7 +876,7 @@ Compared with <span class="cg-t-other">veh_num1</span>:
 </pre></div></div>
 <p>A party that does not fit its tour is drawn again, and so are the trips of half a tour when one of them finds no hour. The chances are those of
 one draw. So the number who took an option may differ from the number the model expected, and the answer says so.</p>
-<p>These answers are from a run of the MTC starter with 5,000 households.</p>
+<p>These answers are from a run of the MTC starter with 5,000 households and <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>.</p>
 </details>
 </section>
 <section id="what-to-ask-about">
@@ -898,7 +899,7 @@ one draw. So the number who took an option may differ from the number the model 
 <td><p>who takes this option and who doesn't</p></td>
 </tr>
 <tr class="row-odd"><td><p>nothing</p></td>
-<td><p>every option, with how many took it and how many the model expected</p></td>
+<td><p>the ten options taken most, with how many took each and how many the model expected</p></td>
 </tr>
 </tbody>
 </table>
@@ -963,7 +964,7 @@ adds a note when some differ, or when a choice can't be made again:</p>
 <li><p><strong>A later step changed a column the model reads.</strong> The note counts the choices this touches. For
 the others the answer is exact. <code class="docutils literal notranslate"><span class="pre">--detail</span></code> names the columns and the steps that wrote them.</p></li>
 <li><p><strong>Tour start and end times are exact</strong>, though later steps change what these models read: the run
-<a class="reference internal" href="concepts/choice-log.html#on-disk"><span class="std std-ref">keeps it</span></a>. This needs a run made with choicegraph 0.3 or later.</p></li>
+<a class="reference internal" href="concepts/choice-log.html#on-disk"><span class="std std-ref">keeps it</span></a>.</p></li>
 <li><p><strong>Shadow prices of the <code class="docutils literal notranslate"><span class="pre">simulation</span></code> method</strong>, which closes zones as they fill up. A run keeps only the prices it ended
 with, so such a model is explained without them.</p></li>
 </ul>

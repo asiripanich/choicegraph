@@ -690,12 +690,12 @@ if there is one. <code class="docutils literal notranslate"><span class="pre">ru
 <td><p>goes back in place</p></td>
 </tr>
 <tr class="row-odd"><td><p>fails later</p></td>
-<td><p>stays in <code class="docutils literal notranslate"><span class="pre">runs/NAME.before</span></code>, until a run of that name finishes</p></td>
+<td><p>stays in <code class="docutils literal notranslate"><span class="pre">runs/NAME.before</span></code> until a run of that name finishes, or is deleted if it had failed too</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>Only a folder that holds a <code class="docutils literal notranslate"><span class="pre">run.json</span></code> is ever replaced, and a run that still goes is refused. The name of a run can't end in <code class="docutils literal notranslate"><span class="pre">.before</span></code>.</p>
+<p>Only a folder that holds a <code class="docutils literal notranslate"><span class="pre">run.json</span></code>, or the <code class="docutils literal notranslate"><span class="pre">seeds.json</span></code> of several seeds, is ever replaced, and a run that still goes is refused. The name of a run can't end in <code class="docutils literal notranslate"><span class="pre">.before</span></code>.</p>
 </section>
 <section id="what-a-run-keeps">
 <h2>What a run keeps<a class="headerlink" href="#what-a-run-keeps" title="Link to this heading">¶</a></h2>
@@ -704,7 +704,7 @@ if there is one. <code class="docutils literal notranslate"><span class="pre">ru
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">save</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">reasons</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1%</span><span class="w">            </span><span class="c1"># whose reasons to keep, for `choicegraph explain`; default: none</span>
 <span class="w">  </span><span class="nt">checkpoints</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">all</span><span class="w">       </span><span class="c1"># save the run after each step, to carry on from; default: none</span>
-<span class="w">  </span><span class="nt">state</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span><span class="w">           </span><span class="c1"># keep the results only, not what `state/` holds to read back; default: true</span>
+<span class="w">  </span><span class="nt">state</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">            </span><span class="c1"># false keeps the results only, not what `state/` holds to read back; default: true</span>
 <span class="w">  </span><span class="nt">margin</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">           </span><span class="c1"># keep how far ahead of the runner-up each choice came; default: false</span>
 </pre></div>
 </div>
@@ -726,7 +726,7 @@ if there is one. <code class="docutils literal notranslate"><span class="pre">ru
 <td><p><a class="reference internal" href="models/call.html#checkpoints-as-the-run-goes"><span class="std std-ref">checkpoints</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">state</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code> or <code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code>, or <code class="docutils literal notranslate"><span class="pre">false</span></code>, which does not go with <code class="docutils literal notranslate"><span class="pre">checkpoints</span></code></p></td>
 <td><p>below</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">margin</span></code></p></td>
@@ -747,7 +747,7 @@ in <code class="docutils literal notranslate"><span class="pre">state/</span></c
 <li><p>It can't be loaded, explained or carried on from. The message says so.</p></li>
 <li><p>The <a class="reference internal" href="ui-results.html#compare"><span class="std std-ref">Results screen</span></a> of <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> shows it for everyone and for the segments that <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code> had when it ran (kept
 in <code class="docutils literal notranslate"><span class="pre">outputs/panels.parquet</span></code>), but under no other filter.</p></li>
-<li><p>A scenario's loop can't <a class="reference internal" href="scenarios.html#memory-and-time"><span class="std std-ref">start from its road times</span></a>. Keep the base run whole, and only
+<li><p>A scenario's loop can't <a class="reference internal" href="scenarios.html#starting-from-the-base-run"><span class="std std-ref">start from its road times</span></a>. Keep the base run whole, and only
 the results of its scenarios.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">compare</span></code> can't leave out the households that either run skipped.</p></li>
 </ul>

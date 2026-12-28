@@ -585,10 +585,10 @@ purpose code (<code class="docutils literal notranslate"><span class="pre">purpo
 project carries SANDAG's spec, coefficients and alternatives; to run it, list
 <code class="docutils literal notranslate"><span class="pre">joint_tour_frequency_composition</span></code> in package.yaml in place of the two above. There is no alternative without a tour,
 since SANDAG's households choose only when CDAP gave them a joint tour
-(<code class="docutils literal notranslate"><span class="pre">has_joint_tour</span></code>, from CDAP's joint tour option, see cdap below); the MTC step, which
+(<code class="docutils literal notranslate"><span class="pre">has_joint_tour</span></code>, from CDAP's joint tour option, see <a class="reference internal" href="kinds.html#cdap"><span class="std std-ref">cdap</span></a>); the MTC step, which
 runs CDAP without that option, uses <code class="docutils literal notranslate"><span class="pre">participates_in_jtf_model</span></code> instead.
 <code class="docutils literal notranslate"><span class="pre">shopping_accessibility</span></code> and <code class="docutils literal notranslate"><span class="pre">othdiscr_accessibility</span></code> come from disaggregate
-accessibility. The MTC project leaves that step off (see Disaggregate accessibility), and
+accessibility. The MTC project leaves that step off (see <a class="reference internal" href="location-models.html#disaggregate-accessibility"><span class="std std-ref">Disaggregate accessibility</span></a>), and
 the spec sets them to 0, as it was when checked against ActivitySim. A few of SANDAG's
 terms read a column other than their name says (the spec's header lists them); they are
 kept as written. On 2,000 MTC households over 3 seeds, the utilities matched those

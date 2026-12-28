@@ -697,7 +697,7 @@ add, such as <code class="docutils literal notranslate"><span class="pre">sample
 <section id="shadow-prices">
 <h2>Shadow prices<a class="headerlink" href="#shadow-prices" title="Link to this heading">¶</a></h2>
 <p>Configs with <code class="docutils literal notranslate"><span class="pre">use_shadow_pricing:</span> <span class="pre">True</span></code> give a project that uses shadow prices from its first run, by any of ActivitySim's three
-methods. The block has the settings that its method reads, by their names in lower case:</p>
+methods. The block has the settings that are not the defaults (<code class="docutils literal notranslate"><span class="pre">DAMPING_FACTOR</span></code> is <code class="docutils literal notranslate"><span class="pre">damping</span></code>):</p>
 <div class="cg-figure">
 <svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 300" role="img" aria-label="How the import carries shadow prices over. On the left, shadow_pricing.yaml of ActivitySim: the method, its settings, and the column of jobs or school places that each segment is held to. On the right, the shadow_pricing block that the import writes in school_location.yaml: the same method and settings by their names in lower case, the segment, and the supply as one expression over the segments. A setting that is at its default is left out.">
   <defs><marker id="cg-ashead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -739,7 +739,7 @@ methods. The block has the settings that its method reads, by their names in low
 </div>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/shadow-prices.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/shadow-prices.mp4" aria-label="Video: Shadow prices come over too, 1:09"></video>
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/ab5fd6ff8199e1c049457f20a5bf41bc6afd2ddb/videos/shadow-prices.mp4" aria-label="Video: Shadow prices come over too, 1:09"></video>
 <figcaption><strong>Video, 1:09.</strong> The import writes ActivitySim&#x27;s shadow pricing settings into each location model, and the zones fill as well. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>

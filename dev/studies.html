@@ -664,7 +664,7 @@ draw, as many runs at once as fit <a class="reference internal" href="scenarios.
 the others.</p></li>
 <li><p><strong>Want a narrower answer?</strong> <code class="docutils literal notranslate"><span class="pre">--runs</span> <span class="pre">200</span></code> adds 100 runs to the 100 that are there.</p></li>
 <li><p><strong>Changed the project, or a range?</strong> Runs of two different projects can't be put together, so the command names what
-changed and stops. <code class="docutils literal notranslate"><span class="pre">--again</span></code> makes them all again. An edit while the study runs stops it too: undo the edit to carry
+changed and stops, also when it is the version of choicegraph. <code class="docutils literal notranslate"><span class="pre">--again</span></code> makes them all again. An edit while the study runs stops it too: undo the edit to carry
 on. (A change to the input data itself is not noticed.)</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">study</span></code></strong> alone lists the project's studies.</p></li>
 </ul>
@@ -861,8 +861,6 @@ that changed has none until runs were made with its new filters.</p></li>
 let the study say <code class="docutils literal notranslate"><span class="pre">keep:</span> <span class="pre">runs</span></code>: it then answers any filter, for the disk that whole runs take, and takes longer the
 first time.</p></li>
 <li><p><strong>A mistake in <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code></strong> stops the study before its first run, or after it when only the data can show it.</p></li>
-<li><p><strong>A study from before segments</strong> has the project's summaries for everyone, but no table of a model. <code class="docutils literal notranslate"><span class="pre">--again</span></code> gives it
-all of them.</p></li>
 </ul>
 </section>
 <section id="the-columns-of-the-files">

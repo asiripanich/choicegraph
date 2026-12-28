@@ -469,12 +469,12 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <section id="the-picture">
 <h2>The picture<a class="headerlink" href="#the-picture" title="Link to this heading">¶</a></h2>
 <div class="cg-figure">
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-label="How a run is split. Phase 1, shared: one process with every household runs the steps where households meet. Phase 2, blocks: households are split into B blocks, each a process, and N run at a time. Phase 3, combine: the blocks' files are merged and trip matrices added up. Inside a block, each step works through its choosers one chunk at a time, each chunk kept within chunk_mb. A run that fits the memory budget is one block, one process.">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-label="How a run is split. Phase 1, shared: every household, in one process or N, runs the steps where households meet. Phase 2, blocks: households are split into B blocks, each a process, and N run at a time. Phase 3, combine: the blocks' files are merged and trip matrices added up. Inside a block, each step works through its choosers one chunk at a time, each chunk kept within chunk_mb. A small run is one piece, one process.">
   <defs><marker id="cg-wmchead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
   <rect class="cg-box" x="24" y="40" width="168" height="136" rx="10"/>
   <text class="cg-name" x="38" y="66" text-anchor="start">1  Shared</text>
-  <text class="cg-sub" x="38" y="88" text-anchor="start">one process,</text>
-  <text class="cg-sub" x="38" y="104" text-anchor="start">every household</text>
+  <text class="cg-sub" x="38" y="88" text-anchor="start">every household,</text>
+  <text class="cg-sub" x="38" y="104" text-anchor="start">in one process or N</text>
   <text class="cg-sub" x="38" y="128" text-anchor="start">steps where households</text>
   <text class="cg-sub" x="38" y="144" text-anchor="start">meet: shadow prices,</text>
   <text class="cg-sub" x="38" y="160" text-anchor="start">capacity, match</text>
@@ -498,8 +498,8 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
   <text class="cg-sub cg-strong" x="510.0" y="126" text-anchor="middle">block 4</text>
   <text class="cg-sub" x="510.0" y="144" text-anchor="middle">waits</text>
   <path class="cg-bracket" d="M226,88 L226,80 L410,80 L410,88"/>
-  <text class="cg-sub" x="318.0" y="74" text-anchor="middle">N at a time: --workers</text>
-  <text class="cg-sub" x="232" y="228" text-anchor="start">B blocks in all: --memory picks B</text>
+  <text class="cg-sub" x="318.0" y="74" text-anchor="middle">N at a time, as the cores allow</text>
+  <text class="cg-sub" x="232" y="228" text-anchor="start">B blocks in all, as the memory allows</text>
   <path class="cg-arrow" d="M548,108 L566,108" marker-end="url(#cg-wmchead)"/>
   <rect class="cg-box" x="568" y="40" width="168" height="136" rx="10"/>
   <text class="cg-name" x="582" y="66" text-anchor="start">3  Combine</text>
@@ -593,7 +593,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <ul class="simple">
 <li><p><strong>As many blocks at once as the cores</strong>, up to 8, in the fewest blocks that keep the memory within 85% of the budget. With less memory
 the blocks get smaller before fewer run at once. Each costs 6 to 9 seconds to start.</p></li>
-<li><p><strong>One piece, when blocks would save little time</strong>: a run on one core, or one of fewer than about 34,000 households on 4 cores (80,000 on 2).</p></li>
+<li><p><strong>One piece, when blocks would save little time</strong>: a run on one core, or one of fewer than about 33,000 households on 4 cores (80,000 on 2).</p></li>
 <li><p><strong>One piece, when blocks could change a result</strong>: where a Python step of your own <a class="reference internal" href="models/write-your-own-step.html#blocks-and-chunks"><span class="std std-ref">works out one number from every
 row</span></a>, where rows of an input link two households, or where project.yaml asks for checkpoints.
 A run that finds such rows late begins again in one piece, and says so.</p></li>
@@ -684,10 +684,11 @@ file and road assignment.</p></li>
 <p>Some steps can't run in blocks, such as one that counts the choices of every household into the zones. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">--blocks</span></code>
 names each of them, why, and whether <code class="docutils literal notranslate"><span class="pre">blocks:</span> <span class="pre">1</span></code> lets it run (<a class="reference internal" href="models/write-your-own-step.html#blocks-and-chunks"><span class="std std-ref">what a step of your own may do</span></a>).</p>
 <p>A row goes with one household, the one its first link leads to. A row that also links to a person of another household,
-such as a lift with a driver and a rider, may be in one block and what it links to in another. With
-<code class="docutils literal notranslate"><span class="pre">--workers</span></code> such a row of an input file stops the run. With <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> or <code class="docutils literal notranslate"><span class="pre">--memory</span></code> the run goes on, and what a step
-reads through the link is empty. Use <code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">1</span></code> for a project whose models read through one.</p>
-<p>With <code class="docutils literal notranslate"><span class="pre">--workers</span></code>, a run also stops when persons of several households move to one new household (a care home, say) before
+such as a lift with a driver and a rider, may be in one block and what it links to in another. Such a row of an
+input file can't be used when several blocks run at once. A run that picked its blocks itself starts again in one piece when that fits
+the memory, and stops when it does not. With <code class="docutils literal notranslate"><span class="pre">--workers</span></code> the run stops. With <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> alone the blocks run one after another:
+the run goes on, and what a step reads through the link is empty. Use <code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">1</span></code> for a project whose models read through one.</p>
+<p>The same goes when persons of several households move to one new household (a care home, say) before
 the blocks: each process holds some of the movers, and the household is in one block. <code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">1</span></code> runs the project in one
 piece, whatever the memory, also one with a step that can't run in blocks.</p>
 <p>A python summary that reads a household table keeps the columns it reads whole in the combine phase. Name the columns it needs

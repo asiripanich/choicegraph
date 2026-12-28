@@ -404,7 +404,7 @@
 <p>What a user needs is on <a class="reference internal" href="../skims.html"><span class="std std-doc">The skim store</span></a> and <a class="reference internal" href="../two-zone.html"><span class="std std-doc">Two zone levels</span></a>. This page is the design under them.</p>
 <section id="the-files-of-a-store">
 <h2>The files of a store<a class="headerlink" href="#the-files-of-a-store" title="Link to this heading">¶</a></h2>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>&lt;store&gt;/manifest.json            format, shape, dtype, zone ids, the data file, matrices (offset, dtype), source
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>&lt;store&gt;/manifest.json            shape, dtype, zones, the data file, when it was made, source, matrices (offset, dtype)
 &lt;store&gt;/zones.npy                zone ids in matrix row order
 &lt;store&gt;/skims.bin                every matrix, each starting at a multiple of 16,384 bytes, then the tables of values
 &lt;store&gt;/transposed/&lt;digest&gt;/&lt;NAME&gt;__&lt;PERIOD&gt;.npy   a matrix transposed, made the first time a kernel needs it
@@ -441,8 +441,8 @@ that of the store's manifest.</p></li>
 zones into positions of large ones, reads the store, and lays the pairs over the answer.
 Pairs are rows sorted by origin and destination: where each origin starts, the
 destinations, and one array per skim. A lookup is a binary search in one origin's row.</p>
-<p>Both evaluation paths go through it. The NumPy engine calls <code class="docutils literal notranslate"><span class="pre">lookup()</span></code>. The compiled kernel
-reads a few origins at a time with <code class="docutils literal notranslate"><span class="pre">block()</span></code>.</p>
+<p>The NumPy engine calls <code class="docutils literal notranslate"><span class="pre">lookup()</span></code>, and a step that reads whole rows of zones calls <code class="docutils literal notranslate"><span class="pre">block()</span></code>. The compiled kernels read
+whole matrices only, so NumPy computes the models of a two-zone project that read skims.</p>
 <section id="sampling-among-small-zones">
 <h3>Sampling among small zones<a class="headerlink" href="#sampling-among-small-zones" title="Link to this heading">¶</a></h3>
 <p>Drawing a sample computes utilities for every alternative for every chooser. Among 25,000 small zones that
@@ -476,8 +476,7 @@ warning. At a region's size that is too slow, so the spec should be changed.</p>
 also the same ones, number for number, as computing utilities for every small zone gives. Otherwise each zone
 is drawn as often, by other random numbers.</p>
 <p>Computing utilities for the large zones for a block of choosers keeps within about 64 MB, plus one row of
-25,000 for each group in the block. A result by zone (<code class="docutils literal notranslate"><span class="pre">attractions()</span></code>, <code class="docutils literal notranslate"><span class="pre">branch()</span></code>) is spread
-back over every zone, so it holds one number for each chooser and zone.</p>
+25,000 for each group in the block.</p>
 </section>
 <section id="alternatives-rejected">
 <h3>Alternatives rejected<a class="headerlink" href="#alternatives-rejected" title="Link to this heading">¶</a></h3>

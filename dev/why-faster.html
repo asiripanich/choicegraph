@@ -515,8 +515,8 @@ to compile, and choicegraph <a class="reference internal" href="performance.html
 compiles one function per spec row, and choicegraph one per alternative
 (<a class="reference internal" href="develop/kernels.html"><span class="std std-doc">why</span></a>).</p></li>
 </ul>
-<p>The cost is a slower first run: compiling is paid once per checkout and cached after that, so
-a run on a new machine pays the compile once.</p>
+<p>The cost is a slower first run: compiling is paid once on each machine and cached after that. Every project and
+version on the machine shares the cache.</p>
 </details>
 <details>
 <summary>2. Impossible options are skipped, not given a huge negative number</summary>

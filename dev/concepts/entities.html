@@ -640,6 +640,8 @@ not checked, so a project can add types one at a time.</p></li>
 reports a spec or a formula that compares the column with any other value, such as
 <code class="docutils literal notranslate"><span class="pre">ptype</span> <span class="pre">==</span> <span class="pre">9</span></code>.</p></li>
 <li><p><strong>missing: ok</strong> allows rows with no value. Without it, a missing value is an error.</p></li>
+<li><p><strong>draw</strong> fills the column with a random number for each row, <code class="docutils literal notranslate"><span class="pre">{normal:</span> <span class="pre">vot}</span></code> or <code class="docutils literal notranslate"><span class="pre">{uniform:</span> <span class="pre">name}</span></code>
+(<a class="reference internal" href="../models/inputs.html#random-inputs"><span class="std std-ref">random inputs</span></a>).</p></li>
 <li><p><strong>unit</strong> and <strong>description</strong> are for readers.</p></li>
 <li><p><strong>checks</strong> are formulas that every row should meet. They are written like derived
 columns, so they can follow links and count related rows; put quotes around a formula

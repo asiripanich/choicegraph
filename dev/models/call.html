@@ -461,8 +461,8 @@ with the extension's overlay. <code class="docutils literal notranslate"><span c
 default) every zone, <code class="docutils literal notranslate"><span class="pre">&quot;run&quot;</span></code> the sample the run draws for it (the same draws, since they
 are keyed by chooser), or a number to draw that many with the spec's sample model. A
 destination model is the case where choosers times zones is large, so a call on every
-zone works in chunks that fit the step's <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code> (256 MB when neither the step nor the
-project sets one), whatever the number of choosers:</p>
+zone works in chunks that fit the step's <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code> (256 MB when neither the step nor
+<code class="docutils literal notranslate"><span class="pre">local.yaml</span></code> sets one), whatever the number of choosers:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">logsums()</span></code> and <code class="docutils literal notranslate"><span class="pre">shares()</span></code> stream over the chunks and hold one at a time.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">utilities(keys=[...])</span></code>, <code class="docutils literal notranslate"><span class="pre">probabilities(keys=[...])</span></code> and <code class="docutils literal notranslate"><span class="pre">terms(key)</span></code> bind only the
@@ -506,8 +506,8 @@ error says to pass <code class="docutils literal notranslate"><span class="pre">
 </div>
 <p>A choice among entities (<code class="docutils literal notranslate"><span class="pre">chooser:</span></code>, <code class="docutils literal notranslate"><span class="pre">alternatives:</span></code>) has its utilities computed on the same tables the run
 reads, with the capacity constants the balance finds on them, so the utilities include the
-shadow price or the price premium the run would settle on. Shadow prices of the
-<code class="docutils literal notranslate"><span class="pre">location</span></code> kind (ActivitySim school and work location) come with model kinds.</p>
+shadow price or the price premium the run would settle on. For the shadow prices of the
+<code class="docutils literal notranslate"><span class="pre">location</span></code> kind (ActivitySim's school and work location), see <a class="reference internal" href="#model-kinds">model kinds</a>.</p>
 </section>
 </section>
 <section id="model-kinds">
@@ -960,6 +960,7 @@ side by side a <code class="docutils literal notranslate"><span class="pre">run_
 <li><p>No checkpoint is made inside a loop, or after the run's last step, which is the finished run.</p></li>
 <li><p>Checkpoints as the run goes do not go with <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{state:</span> <span class="pre">false}</span></code>, and need
 the run's folder to put them in (not <code class="docutils literal notranslate"><span class="pre">--no-save</span></code>). <code class="docutils literal notranslate"><span class="pre">--until</span></code> saves one checkpoint and cannot go with <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>.</p></li>
+<li><p>A run that makes checkpoints is in one piece, so it can take longer than one <a class="reference internal" href="../workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">in blocks</span></a>.</p></li>
 </ul>
 </section>
 </section>

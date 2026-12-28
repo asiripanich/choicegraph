@@ -413,7 +413,7 @@ own, see <a class="reference internal" href="import-check.html#check-that-it-cho
 </thead>
 <tbody>
 <tr class="row-even"><td><p><strong>Same random draws</strong>, 10,000 households, every step</p></td>
-<td><p>20 of 24 steps give exactly ActivitySim's choices. The other 4 differ in a few choices (7 to 55), all because of ActivitySim. The check also found two small choicegraph bugs, now fixed</p></td>
+<td><p>20 of 24 steps give exactly ActivitySim's choices. The other 4 differ in a few choices (7 to 55), all because of ActivitySim.</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Whole region</strong>, 2.9 million households, 10 choicegraph runs against 1 ActivitySim run</p></td>
 <td><p>About 3,780 figures compared. Four causes explain every gap; with them removed, the gaps are no bigger than chance. Two more runs on 28 December show nothing new</p></td>
@@ -435,11 +435,7 @@ scheduling, tour mode and trip mode choices (logsums within 1e-6).
 <a class="reference internal" href="import-check.html#check-that-it-chooses-the-same"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">activitysim</span></code></span></a> makes the same check on your own
 project. With it the MTC starter and six imported examples were checked again on 28 December, and everything that differs but one
 logsum is again a fault of ActivitySim's (<a class="reference internal" href="import-check.html#what-is-left-in-activitysim-s-examples"><span class="std std-ref">the results</span></a>).</p>
-<p>The check found two real bugs in choicegraph's MTC starter, fixed in
-<a class="reference external" href="https://github.com/asiripanich/choicegraph/pull/437">PR 437</a>: school location computed its
-logsum for the wrong period (3% of school choices moved), and the logsum for at-work
-subtours left drive-to-transit available (19 of 2,954 choices moved). Four steps still differ, because of
-ActivitySim:</p>
+<p>Four steps differ, because of ActivitySim:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -478,8 +474,7 @@ ActivitySim run, a very small real gap could still hide in the noise.</p>
 <ol class="arabic simple">
 <li><p><strong>ActivitySim takes a school pick-up of two or more children to the wrong school.</strong>
 28,253 tours in the full run. ActivitySim never visits the first school, so its escort tours are shorter:
-3.39 miles on average against 3.44 in choicegraph, which visits every school and leaves no trip chain broken. The ten runs were made
-before <a class="reference external" href="https://github.com/asiripanich/choicegraph/pull/438">PR 438</a> and still jumped from one school to the other.</p></li>
+3.39 miles on average against 3.44 in choicegraph, which visits every school and leaves no trip chain broken.</p></li>
 <li><p><strong>ActivitySim copies escort trip modes the wrong way.</strong> The driver takes the mode of the last child
 whose trip comes after the driver's in the trips table, and the children keep their own. Walk is 11.79% of trips in ActivitySim and 11.05% in
 choicegraph. Leave out escorted trips and no mode share differs by more than 0.024 points.</p></li>
@@ -531,9 +526,9 @@ purposes together and no stop purpose differs.</p></li>
 <p>Where chance alone would give 56 figures over 3 standard errors, the run has 99 and, with the four
 causes removed, 57. Over 5 it is 36 against 3 expected, then 3. Over 8 it is 21, then none.</p>
 <p><strong>Checked again on 28 December 2026.</strong> Two more runs of the whole region, at commit <code class="docutils literal notranslate"><span class="pre">fd82262</span></code>, give the same picture: 98 figures over 3
-standard errors, 55 over 4, 37 over 5 and 22 over 8. What moved since the ten runs comes from the two fixes made after them,
-<a class="reference external" href="https://github.com/asiripanich/choicegraph/pull/437">PR 437</a> and <a class="reference external" href="https://github.com/asiripanich/choicegraph/pull/438">PR 438</a>. A third
-run with both taken out differs from the ten by chance alone: 50 figures over 3, 8 over 4, 2 over 5 and none over 8.</p>
+standard errors, 55 over 4, 37 over 5 and 22 over 8. The ten runs are of the earlier
+commit <code class="docutils literal notranslate"><span class="pre">6069dc1</span></code>, which skipped a leg of escort tours to two schools and gave at-work subtours another logsum. A third run, with those two
+differences put back, differs from the ten by chance alone: 50 figures over 3, 8 over 4, 2 over 5 and none over 8.</p>
 <details>
 <summary>One figure per model, ActivitySim against choicegraph</summary>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -623,9 +618,9 @@ run with both taken out differs from the ten by chance alone: 50 figures over 3,
 <summary>What the v0.1.0 benchmark showed</summary>
 <p>In the <a class="reference internal" href="performance.html#v0-1-0-benchmark"><span class="std std-ref">benchmark</span></a>, with 100,000 households, the counts agree within 0.5%.</p>
 <ul class="simple">
-<li><p><strong>ActivitySim's stop frequency step has a bug</strong> that explains the 0.3 to 0.4% trip gap (choicegraph makes 949,399 trips against 953,082). It looks up a household's shopping and maintenance tour counts by person ID, so they are usually missing. The times above were measured with the bug in place. The benchmark fix is <a class="reference external" href="https://github.com/asiripanich/choicegraph/pull/430">PR 430</a> (issue 429).</p></li>
+<li><p><strong>ActivitySim's stop frequency step has a bug</strong> that explains the 0.3 to 0.4% trip gap (choicegraph makes 949,399 trips against 953,082). It looks up a household's shopping and maintenance tour counts by person ID, so they are usually missing. The <a class="reference internal" href="performance.html#v0-1-0-benchmark"><span class="std std-ref">times</span></a> were measured with the bug in place. The whole-region runs of ActivitySim have it repaired (<a class="reference external" href="https://github.com/asiripanich/choicegraph/issues/429">issue 429</a>).</p></li>
 <li><p><strong>Joint tour participants are 3.7% lower in choicegraph</strong> (15,819 against 16,427). The stop frequency bug cannot cause this, because stop frequency runs after the joint tour models. Those models give the same choices as ActivitySim's on the same draws, so the gap is chance.</p></li>
-<li><p><strong>SANDAG skipped 12 of 50,000 households (0.02%)</strong> in the choicegraph run. A trip with no parking zone in walking distance stopped the whole run; ActivitySim only drops that trip's parking choice. Fixed since by <a class="reference external" href="https://github.com/asiripanich/choicegraph/pull/427">PR 427</a>, so the SANDAG times above are from the run before the fix.</p></li>
+<li><p><strong>SANDAG skipped 12 of 50,000 households (0.02%)</strong> in the choicegraph run. A trip with no parking zone in walking distance stopped the whole run; ActivitySim only drops that trip's parking choice.</p></li>
 </ul>
 </details>
 <details>

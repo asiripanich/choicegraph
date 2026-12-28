@@ -408,7 +408,7 @@ times back as a new <a class="reference internal" href="../skims.html#skim-versi
 the next iteration. The same step can skim the transit lines on those roads
 (<a class="reference internal" href="#transit-skims">transit skims</a>), and another assigns transit trips to the lines
 (<a class="reference internal" href="#transit-assignment">transit assignment</a>), to count each line's riders.</p>
-<p><strong>Coming from ActivitySim:</strong> ActivitySim writes trip matrices for an assignment tool that runs outside it.
+<p><strong>Coming from ActivitySim:</strong> ActivitySim writes trip matrices for an outside assignment tool.
 Here the assignment is a step of the run, so the models and the assignment repeat inside one
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span></code>.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"choicegraph[aequilibrae]"</span>
@@ -428,7 +428,7 @@ nodes numbered by their zone id. The project declares its own columns:</p>
 <span class="nt">entities</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">links</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">link_id</span>
-<span class="w">    </span><span class="nt">attrs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">free_flow_time</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">capacity</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">toll_AM</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">toll_PM</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">attrs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">free_flow_time</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">capacity</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">distance</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">toll_AM</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">toll_PM</span><span class="p p-Indicator">]</span>
 </pre></div>
 </div>
 <p>and <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> names the file (Parquet or CSV):</p>
@@ -557,8 +557,8 @@ its gap gives a warning.</p>
 </div>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="../_static/video/faster-loop.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/faster-loop.mp4" aria-label="Video: A faster loop, 1:15"></video>
-<figcaption><strong>Video, 1:15.</strong> Roads go on from the last pass, and transit is worked out again only where buses changed. Measured on a cloud machine with 4 cores, December 2026; the voice is computer-generated,
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/ab5fd6ff8199e1c049457f20a5bf41bc6afd2ddb/videos/faster-loop.mp4" aria-label="Video: Each pass starts from the last one, 1:14"></video>
+<figcaption><strong>Video, 1:14.</strong> Roads go on from the last pass, and transit is worked out again only where buses changed. Measured on a cloud machine with 4 cores, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="../videos.html">All videos</a></figcaption>
 </figure>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -649,6 +649,7 @@ can hide car trips that still move.</p>
 <span class="w">  </span><span class="nt">truck</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">trips</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">SMALL_TRUCKS</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">LARGE_TRUCKS</span><span class="p p-Indicator">],</span><span class="nt"> cost</span><span class="p">:</span><span class="w"> </span><span class="s">"truck_toll_{period}"</span><span class="p p-Indicator">,</span><span class="nt"> pce</span><span class="p">:</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># no trips of the models, and no skims</span>
 </pre></div>
 </div>
+<p>Declare <code class="docutils literal notranslate"><span class="pre">truck_toll_AM</span></code> and <code class="docutils literal notranslate"><span class="pre">truck_toll_PM</span></code> on the links too.</p>
 <ul class="simple">
 <li><p>A class with <code class="docutils literal notranslate"><span class="pre">trips:</span></code> alone takes none of the run's trips. One that writes skims as well says <code class="docutils literal notranslate"><span class="pre">modes:</span> <span class="pre">[]</span></code>.</p></li>
 <li><p>They are the same in every pass of a loop, and <code class="docutils literal notranslate"><span class="pre">demand_change</span></code> doesn't count them.</p></li>

@@ -8,7 +8,7 @@ the next iteration. The same step can skim the transit lines on those roads
 ([transit skims](#transit-skims)), and another assigns transit trips to the lines
 ([transit assignment](#transit-assignment)), to count each line's riders.
 
-**Coming from ActivitySim:** ActivitySim writes trip matrices for an assignment tool that runs outside it.
+**Coming from ActivitySim:** ActivitySim writes trip matrices for an outside assignment tool.
 Here the assignment is a step of the run, so the models and the assignment repeat inside one
 `choicegraph run`.
 
@@ -33,7 +33,7 @@ nodes numbered by their zone id. The project declares its own columns:
 entities:
   links:
     key: link_id
-    attrs: [free_flow_time, capacity, toll_AM, toll_PM]
+    attrs: [free_flow_time, capacity, distance, toll_AM, toll_PM]
 ```
 
 and `inputs:` in `project.yaml` names the file (Parquet or CSV):
@@ -174,6 +174,8 @@ classes:
     skims: {time: CAR_TIME, distance: CAR_DIST}
   truck: {trips: [SMALL_TRUCKS, LARGE_TRUCKS], cost: "truck_toll_{period}", pce: 2}   # no trips of the models, and no skims
 ```
+
+Declare `truck_toll_AM` and `truck_toll_PM` on the links too.
 
 - A class with `trips:` alone takes none of the run's trips. One that writes skims as well says `modes: []`.
 - They are the same in every pass of a loop, and `demand_change` doesn't count them.

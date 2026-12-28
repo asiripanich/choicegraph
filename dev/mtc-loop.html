@@ -1426,7 +1426,7 @@ Compared with <span class="cg-t-other">DRIVEALONEFREE</span>:
 <h2>The same in Python<a class="headerlink" href="#the-same-in-python" title="Link to this heading">¶</a></h2>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">choicegraph</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">cg</span>
 
-<span class="n">done</span> <span class="o">=</span> <span class="n">cg</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"WORK/project"</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="s2">"WORK/run"</span><span class="p">)</span>  <span class="c1"># as `choicegraph run` does, in blocks when memory asks for them</span>
+<span class="n">done</span> <span class="o">=</span> <span class="n">cg</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"WORK/project"</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="s2">"WORK/run"</span><span class="p">)</span>  <span class="c1"># as `choicegraph run` does, in blocks when they help</span>
 <span class="n">project</span> <span class="o">=</span> <span class="n">done</span><span class="o">.</span><span class="n">load</span><span class="p">()</span>
 
 <span class="n">project</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">loops</span>  <span class="c1"># one row per iteration</span>
@@ -1438,7 +1438,8 @@ Compared with <span class="cg-t-other">DRIVEALONEFREE</span>:
 <section id="what-it-needs-and-what-it-leaves-out">
 <h2>What it needs and what it leaves out<a class="headerlink" href="#what-it-needs-and-what-it-leaves-out" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><strong>Memory grows with the households</strong>, unless <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">the run takes them in blocks</span></a>. All 2.9 million households took
+<li><p><strong>Memory grows with the households</strong> in a run of one piece. A large run goes
+<a class="reference internal" href="workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">in blocks</span></a> by itself. All 2.9 million households took
 76 minutes and 6.5 GB on 4 cores with <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">4</span> <span class="pre">--blocks</span> <span class="pre">12</span></code>
 (<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region">figures</a>).</p></li>
 <li><p><strong>School and workplace location run without shadow pricing</strong> unless <code class="docutils literal notranslate"><span class="pre">build.py</span></code> is given <code class="docutils literal notranslate"><span class="pre">--shadow-pricing</span></code>. With it the

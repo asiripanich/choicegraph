@@ -496,7 +496,7 @@ prints the same options.</p>
 <td><p>says where a column comes from and which steps use it</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#compile"><code class="docutils literal notranslate"><span class="pre">compile</span></code></a></p></td>
-<td><p>YAML only</p></td>
+<td><p>YAML and the skims</p></td>
 <td><p>builds the kernels the project's models need, so that runs start warm</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#explain"><code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
@@ -660,8 +660,8 @@ your path. A flag is written in full: <code class="docutils literal notranslate"
 <p>On a terminal, what a command prints is in colour, and a colour means the same in every command:</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/terminal-colours.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/a0b2e06b72f3e8a85461b3b1a3bd38a1dc0b937e/videos/terminal-colours.mp4" aria-label="Video: What the colours in the terminal mean, 1:11"></video>
-<figcaption><strong>Video, 1:11.</strong> Green, red, yellow, light blue and dim mean the same in every command, and a file gets plain text. Recorded with the development version, December 2026; the voice is computer-generated,
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/ab5fd6ff8199e1c049457f20a5bf41bc6afd2ddb/videos/terminal-colours.mp4" aria-label="Video: What the colours in the terminal mean, 1:06"></video>
+<figcaption><strong>Video, 1:06.</strong> Green, red, yellow, light blue and dim mean the same in every command, and a file gets plain text. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-good">done in 60.8 s</span>      it worked
@@ -749,7 +749,7 @@ name for a misspelt one:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> my_project
 <span class="go">my_project: </span><span class=" -Cg -Cg-Bad">3 problems</span>
 <span class="go">  - packages/travel/models/tour_mode.yaml:33: travel.steps[1] tour_mode: reads person.has_transit_pas, which persons does not declare; did you mean '</span><span class=" -Cg -Cg-Next">has_transit_pass</span><span class="go">'?</span>
-<span class="go">  - packages/travel/package.yaml:11: travel.steps[2] accessibility: reads 'zonez', which is not a table, a declared measure, od_matrices.NAME or log</span>
+<span class="go">  - packages/travel/package.yaml:11: travel.steps[2] accessibility: reads 'zonez', which is not a table, a table.column, a declared measure, od_matrices.NAME or log</span>
 <span class="go">  - packages/travel/models/tour_mode.yaml:50: travel.steps[1]: tour_mode.nests.auto: give the nest's members, as a list or the name of a set</span>
 </pre></div>
 </div>
@@ -786,11 +786,11 @@ the file it came from. It loads no data.</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">config</span> examples/mtc_small
 <span class="go">mtc_small: examples/mtc_small</span>
 <span class="go">extends activitysim/mtc: .../extensions/activitysim/projects/mtc</span>
-<span class="go">  method             eet                                                    project.yaml</span>
-<span class="go">  skims              skims.omx                                              activitysim/mtc</span>
-<span class="go">  inputs.households  {"file": "households", "rename": {"HHID": "househol…   activitysim/mtc</span>
-<span class="go">  inputs.links       {"file": "network/links", "python": "adapters.py:r…   project.yaml</span>
-<span class="go">  seed               0                                                      (default)</span>
+<span class="go">  method             eet                                                           project.yaml</span>
+<span class="go">  skims              skims.omx                                                     activitysim/mtc</span>
+<span class="go">  inputs.households  {"file": "households", "rename": {"HHID": "household_id", "…  activitysim/mtc</span>
+<span class="go">  inputs.links       {"file": "network/links", "python": "adapters.py:region_lin…  project.yaml</span>
+<span class="go">  seed               0                                                             (default)</span>
 <span class="go">  ...</span>
 </pre></div>
 </div>
@@ -804,6 +804,7 @@ project's own project.yaml, a parent, <code class="docutils literal notranslate"
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">new</span> my_city <span class="na">--from</span> mtc
 <span class="go">made my_city: a copy of mtc; its models and their coefficients are in my_city/packages</span>
 <span class="go">next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph lint</span>
+<span class="go">agent skills (for writing specs and projects): choicegraph skills install my_city copies them to match this version</span>
 </pre></div>
 </div>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -840,6 +841,8 @@ project's own project.yaml, a parent, <code class="docutils literal notranslate"
 <h3>Hold only what you change<a class="headerlink" href="#hold-only-what-you-change" title="Link to this heading">¶</a></h3>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">new</span> my_city <span class="na">--extends</span> mtc
 <span class="go">made my_city: extends mtc, and holds only what you change</span>
+<span class="go">next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph lint</span>
+<span class="go">agent skills (for writing specs and projects): choicegraph skills install my_city copies them to match this version</span>
 </pre></div>
 </div>
 <p>Its <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> says <code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">activitysim/mtc</span></code>, so the starter is read each time.</p>
@@ -1035,8 +1038,8 @@ exits with 1 when the check finds a problem, a model has no chooser it can use o
 <p>Lists the project's saved runs, one line each. The runs of several seeds, or of a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a>, are one line with their count.</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">list</span>
 <span class="go">name            status    started           seconds  peak GB  sample  scenario        seed  disk</span>
-<span class="go">base            finished  2026-12-16 09:12  612.0    6.4      50000   -               0     1.8 GB</span>
-<span class="go">dearer_driving  finished  2026-12-16 10:30  598.0    6.4      50000   dearer_driving  0     1.8 GB</span>
+<span class="go">base            finished  2026-12-16 09:12  612.4    6.4      50000   -               0     1.8 GB</span>
+<span class="go">dearer_driving  finished  2026-12-16 10:30  598.1    6.4      50000   dearer_driving  0     1.8 GB</span>
 </pre></div>
 </div>
 <p>A run whose process is gone without writing its end shows as <code class="docutils literal notranslate"><span class="pre">stopped</span></code>. To delete a run, delete its folder: <code class="docutils literal notranslate"><span class="pre">rm</span> <span class="pre">-r</span> <span class="pre">runs/NAME</span></code>.</p>
@@ -1373,7 +1376,7 @@ and builds the skim store if it is not there yet.</p>
 <td><p><a class="reference internal" href="workers-memory-chunks.html#cores-cores"><span class="std std-ref">the most cores</span></a>, threads and processes together. Give it in a container with a limit on processor time</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code></p></td>
-<td><p><a class="reference internal" href="workers-memory-chunks.html#workers-workers"><span class="std std-ref">run N blocks of households at once</span></a>, instead of <a class="reference internal" href="workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">as many as the cores and the memory allow</span></a>. Not with <code class="docutils literal notranslate"><span class="pre">--from</span></code>, <code class="docutils literal notranslate"><span class="pre">--until</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code></p></td>
+<td><p><a class="reference internal" href="workers-memory-chunks.html#workers-workers"><span class="std std-ref">run N blocks of households at once</span></a>, instead of <a class="reference internal" href="workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">as many as the cores and the memory allow</span></a>. <code class="docutils literal notranslate"><span class="pre">auto</span></code>: as many as the cores, however small the run. Not with <code class="docutils literal notranslate"><span class="pre">--from</span></code>, <code class="docutils literal notranslate"><span class="pre">--until</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">B</span></code></p></td>
 <td><p><a class="reference internal" href="workers-memory-chunks.html#blocks-blocks"><span class="std std-ref">the number of blocks</span></a>, instead of the one that the run picks</p></td>
@@ -1560,7 +1563,7 @@ prints the range of each main result and the input that moves it most. <a class=
 <td><p>how many runs go at the same time (default: as many as fit the memory and the cores)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">GB</span></code></p></td>
-<td><p>the memory all its runs may use together</p></td>
+<td><p>the memory all its runs may use together, in GB or as a percent of the machine's</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--flow</span></code>, <code class="docutils literal notranslate"><span class="pre">--sample</span></code>, <code class="docutils literal notranslate"><span class="pre">--inputs-dir</span></code>, <code class="docutils literal notranslate"><span class="pre">--skims-dir</span></code>, <code class="docutils literal notranslate"><span class="pre">--option</span></code>, <code class="docutils literal notranslate"><span class="pre">--cores</span></code></p></td>
 <td><p>for every run (<a class="reference internal" href="#every-command">shared flags</a>)</p></td>

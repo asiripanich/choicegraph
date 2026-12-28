@@ -557,9 +557,10 @@ say</span></a>), <code class="docutils literal notranslate"><span class="pre">us
 can be for a few rows of a summary. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks the file against the summary.</p>
 <p>Every run of a project with targets prints a line for each and writes
 <code class="docutils literal notranslate"><span class="pre">outputs/&lt;package&gt;/targets/&lt;name&gt;.csv</span></code>:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>targets: work_tour_modes: 13 of 20 target rows inside; furthest: DRIVEALONEFREE is 0.4717 against 0.3784 (tolerance 0.01)
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>targets: work_tour_modes: 13 of 20 target rows inside (1 more not used); furthest: DRIVEALONEFREE is 0.472 against 0.378 (tolerance 0.0129)
 </pre></div>
 </div>
+<p>The tolerance is 0.0129 and not 0.01, because 5,610 observations can't say it closer.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
