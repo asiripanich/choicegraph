@@ -136,10 +136,10 @@ function Form({ start, form, setForm, go, reads }) {
   const chip = (on, press, label, group) => html`<button class=${`fnd-chip${group ? " group" : ""}`} aria-pressed=${on ? "true" : "false"} onClick=${press}>${label}</button>`;
   const group = (label, its) => its.length ? html`<optgroup label=${label}>${its.map((t) => html`<option value=${t.name}>${t.said}</option>`)}</optgroup>` : null;
   return html`<section class="fnd-form" aria-label="What to find">
-    <label class="fnd-row"><span>Change</span><span><input class="fnd-box mono" list="fnd-numbers" value=${form.what} placeholder="a constant, or skims as *_FAR" onInput=${(e) => pick(e.target.value)} />
+    <label class="fnd-row"><span>Change</span><span><input class="fnd-box mono" aria-label="Change" list="fnd-numbers" value=${form.what} placeholder="a constant, or skims as *_FAR" onInput=${(e) => pick(e.target.value)} />
       <datalist id="fnd-numbers">${start.numbers.map((n) => html`<option value=${n.name}>${n.says || n.base}</option>`)}${start.skims.map((n) => html`<option value=${n}>a skim, read times the number</option>`)}</datalist>
       ${own ? html`<small>${number ? `${own} now${number.says ? `, ${number.says}` : ""}` : `read times ${own} now`}</small>` : null}</span></label>
-    <label class="fnd-row"><span>Until</span><span><select class="fnd-box" value=${form.table} onChange=${(e) => put({ table: e.target.value, picked: [], value: "" })}>
+    <label class="fnd-row"><span>Until</span><span><select class="fnd-box" aria-label="Until" value=${form.table} onChange=${(e) => put({ table: e.target.value, picked: [], value: "" })}>
       <option value="">a result…</option>${group("Summaries", start.tables.filter((t) => !t.model))}${group("What each model chose", start.tables.filter((t) => t.model))}</select>
       ${table && table.says ? html`<small>${table.says}</small>` : null}</span></label>
     ${table && table.values.length > 1 ? html`<div class="fnd-row"><span></span><div class="segs framed" role="group" aria-label="What to watch">${table.values.map((v) => html`<button class=${`seg${v === value ? " on" : ""}`} aria-pressed=${v === value ? "true" : "false"} onClick=${() => put({ value: v })}>${VALUES[v] || v}</button>`)}</div></div>` : null}
@@ -147,11 +147,11 @@ function Form({ start, form, setForm, go, reads }) {
       return html`<div class="fnd-row" key=${`${table.name} ${i}`}><span>${part.said}</span><div class="fnd-chips" role="group" aria-label=${part.said}>
         ${nests.length > 1 ? html`<p>${nests.map(([n, says]) => chip(part.choices.every((c) => c.nest !== n || mine.includes(c.key)), () => nest(part.choices, i, n), says, true))}</p>` : null}
         <p>${part.choices.map((c) => chip(mine.includes(c.key), () => toggle(i, [c.key], !mine.includes(c.key)), c.said))}</p></div></div>`; }) : null}
-    <label class="fnd-row"><span>Is</span><span><input class="fnd-box" value=${form.is} placeholder=${value === "share" ? "\u22122%, or 12%" : "\u22125%, or +2,000"} onInput=${set("is")} />
+    <label class="fnd-row"><span>Is</span><span><input class="fnd-box" aria-label="Is" value=${form.is} placeholder=${value === "share" ? "\u22122%, or 12%" : "\u22125%, or +2,000"} onInput=${set("is")} />
       ${chosen && base !== null ? html`<small>${shown(base, value)} now${goal === null ? "" : `, so ${shown(goal, value)}`}</small>` : html`<small>a change from now, or the value itself</small>`}</span></label>
     <div class="fnd-row"><span>Between</span><span class="fnd-two"><input class="fnd-box mono" aria-label="The lowest value" inputmode="decimal" value=${form.low} onInput=${set("low")} /> and <input class="fnd-box mono" aria-label="The highest value" inputmode="decimal" value=${form.high} onInput=${set("high")} /></span></div>
     <button class="r-fold" aria-expanded=${form.more ? "true" : "false"} onClick=${() => setForm({ ...form, more: !form.more })}><i aria-hidden="true">${form.more ? "▾" : "▸"}</i> How near, and how many runs</button>
-    ${form.more ? html`<label class="fnd-row"><span>Near enough</span><span><input class="fnd-box" value=${form.within} placeholder="a hundredth of the way there" onInput=${set("within")} /><small>0.1%, or a number such as 500</small></span></label>
+    ${form.more ? html`<label class="fnd-row"><span>Near enough</span><span><input class="fnd-box" aria-label="Near enough" value=${form.within} placeholder="a hundredth of the way there" onInput=${set("within")} /><small>0.1%, or a number such as 500</small></span></label>
       <label class="fnd-row"><span>Runs at most</span><span><input class="fnd-box" inputmode="numeric" value=${form.runs} placeholder="10" onInput=${set("runs")} /></span></label>
       <label class="fnd-again"><input type="checkbox" checked=${form.again} onChange=${(e) => put({ again: e.target.checked })} /> Make runs again that are there already</label>` : null}
     ${wrong && ask ? html`<div class="fit bad" role="alert">${minus(wrong)}</div>` : null}${error ? html`<div class="fit bad" role="alert">${error}</div>` : null}
@@ -212,15 +212,19 @@ function Search({ name, reads, post, run, go }) {
 const and = (all) => all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}` : all[0];
 
 function Going({ it, n }) {
-  const now = it.going_now || [];
+  const now = it.next || [];
   return html`<div class="fnd-state"><p role="status"><i class="fnd-dot" aria-hidden="true"></i>${!now.length ? "Choosing the next value…" : now.length > 1 ? `Runs ${and(now.map((_, k) => n + k + 1))} go, at ${and(now.map(figures))}` : `Run ${n + 1} goes, at ${figures(now[0])}`}</p></div>`;
 }
 
+// whether chance alone could put the answer almost anywhere between the limits
+const isWide = ({ end, between: [low, high] }) => end.low !== null && end.high - end.low > (high - low) / 2;
+
 function Answer({ it, end, n }) {
   const { best } = end, gives = `${shown(best.y, it.value)}, ${change(best.y, it)}`;
-  const took = html`<p class="mut">${plural(n, "run")}${it.seconds ? `, ${it.seconds < 100 ? `${Math.round(it.seconds)} seconds` : `${Math.round(it.seconds / 60)} minutes`}` : ""}</p>`;
+  const took = html`<p class="mut">${plural(n, "run")}${it.made < n ? `, ${n - it.made} of them there before` : ""}${it.seconds ? `, ${it.seconds < 100 ? `${Math.round(it.seconds)} seconds` : `${Math.round(it.seconds / 60)} minutes`}` : ""}</p>`;
   if (end.how === "met") return html`<div class="fnd-answer"><strong>${figures(best.x)}</strong>
-    <p>${end.low === null ? "" : `between ${figures(end.low)} and ${figures(end.high)}, `}now ${figures(it.own)}</p><p>gives ${gives}</p>${took}</div>`;
+    <p>${end.low === null ? "" : `between ${figures(end.low)} and ${figures(end.high)}, `}now ${figures(it.own)}</p><p>gives ${gives}</p>${took}
+    ${isWide(it) ? html`<p class="fnd-wide">Chance leaves it this wide with so few households. A run of more of them says it closer.</p>` : null}</div>`;
   const why = {
     short: html`<b>No value between ${figures(it.between[0])} and ${figures(it.between[1])} gives it.</b> The nearest is ${figures(best.x)}, which gives ${gives}.`,
     several: html`<b>More than one value gives it:</b> about ${and(end.crossings.map((c) => figures(c[2])))}. Look again on the two sides of the one that you want.`,
@@ -266,7 +270,7 @@ function Curve({ it, end }) {
   }, []);
   const percent = isPercent(it.is) && it.base, share = it.value === "share";
   const of = (y) => percent ? 100 * (y / it.base - 1) : share ? 100 * y : y;  // what the axis at the left counts
-  const points = [...it.points, ...(it.points.some((p) => p.own) ? [] : [])].sort((a, b) => a.x - b.x), going = it.going_now || [];
+  const points = [...it.points].sort((a, b) => a.x - b.x), going = it.next || [];
   const ys = [...points.flatMap((p) => p.low === null ? [p.y] : [p.low, p.high]), it.goal, it.base].map(of);
   const xs = [...points.map((p) => p.x), ...it.between];
   const pad = (Math.max(...ys) - Math.min(...ys) || 1) * 0.06;
@@ -274,6 +278,7 @@ function Curve({ it, end }) {
   const X = (x) => LEFT + (x - vx.a) / (vx.b - vx.a) * (width - LEFT - RIGHT), Y = (y) => TOP + (vy.b - of(y)) / (vy.b - vy.a) * (HIGH - TOP - FOOT);
   const flat = (v) => TOP + (vy.b - v) / (vy.b - vy.a) * (HIGH - TOP - FOOT);
   const made = it.points.filter((p) => !p.own), number = (p) => made.indexOf(p) + 1;
+  const inside = (x) => Math.min(width - RIGHT, Math.max(LEFT, x));
   const best = end && end.how === "met" ? end.best : null, isBest = (p) => best && !p.own && p.x === best.x;
   const goalRight = X(vx.b) - 4, crowded = points.some((p) => X(p.x) > goalRight - 60 && Math.abs(Y(p.y) - Y(it.goal)) < 22);
   const says = `${nameOf(it.knob)} against ${it.until}: ${points.map((p) => `${figures(p.x)} gives ${shown(p.y, it.value)}`).join(", ")}. The goal is ${shown(it.goal, it.value)}.`;
@@ -282,7 +287,7 @@ function Curve({ it, end }) {
     ${vy.ticks.map((t) => html`<line class="grid" x1=${LEFT} x2=${width - RIGHT} y1=${flat(t)} y2=${flat(t)} /><text class="ax" x=${LEFT - 8} y=${flat(t) + 4} text-anchor="end">${percent ? `${signed(t, digits(Math.abs(t), vy.digits))}%` : share ? `${digits(t, vy.digits)}%` : digits(t, vy.digits)}</text>`)}
     ${vx.ticks.map((t) => html`<text class="ax" x=${X(t)} y=${HIGH - FOOT + 20} text-anchor="middle">${digits(t, vx.digits)}</text>`)}
     <text class="ax mono" x=${(LEFT + width - RIGHT) / 2} y=${HIGH - 6} text-anchor="middle">${nameOf(it.knob)}</text>
-    ${end && best && end.low !== null ? html`<rect class="range" x=${X(end.low)} width=${Math.max(2, X(end.high) - X(end.low))} y=${TOP} height=${HIGH - TOP - FOOT} />` : null}
+    ${end && best && end.low !== null ? html`<rect class="range" x=${inside(X(end.low))} width=${Math.max(2, inside(X(end.high)) - inside(X(end.low)))} y=${TOP} height=${HIGH - TOP - FOOT} />` : null}
     ${going.map((x) => html`<line class="going" x1=${X(x)} x2=${X(x)} y1=${TOP} y2=${HIGH - FOOT} />`)}
     <line class="goal" x1=${LEFT} x2=${width - RIGHT} y1=${Y(it.goal)} y2=${Y(it.goal)} /><text class="goal" x=${crowded ? LEFT + 5 : goalRight} y=${Y(it.goal) - 7} text-anchor=${crowded ? "start" : "end"}>the goal</text>
     <polyline class="line" points=${points.map((p) => `${X(p.x)},${Y(p.y)}`).join(" ")} />

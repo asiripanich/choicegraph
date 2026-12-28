@@ -1369,7 +1369,7 @@ def add_find(commands: argparse._SubParsersAction) -> None:
         "memory available",
     )
     p.add_argument("--cores", metavar="N", help=CORES_HELP)
-    p._negative_number_matcher = re.compile(r"^-(\d[\d,]*\.?\d*|\.\d+)%?$")  # type: ignore[attr-defined]  # -5% is no flag
+    p._negative_number_matcher = re.compile(r"^-(\d[\d,]*\.?\d*|\.\d+)%?$")  # -5% is no flag
     p.set_defaults(fn=cmd_find)
 
 

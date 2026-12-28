@@ -11,16 +11,19 @@ import pytest
 import yaml
 
 from choicegraph.cli import main
-from choicegraph.core import find
+from choicegraph.core import find, side_by_side
 from choicegraph.core.find_ask import Knob, Wanted, Watched
 from choicegraph.core.find_search import JUMPS, MET, SEVERAL, SHORT, TIRED
 from choicegraph.core.launch import NotRun
+from choicegraph.core.panels.index import Table
 from choicegraph.core.panels.panels import Panel
-from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.reporting import colour
+from choicegraph.core.saved import batches
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.tables.summaries import Summary
 from choicegraph.errors import SpecError
 from citydata import copy_city
+from dashboard_city import make
 
 COST = Knob("constants", "costPerMile", 20.0)
 
@@ -43,7 +46,6 @@ class StandIn:
     made: list[list[float]] = field(default_factory=list)
     folder: Path = Path("runs/find-costPerMile")
     base: Path = Path("runs/base")
-    start: Path = Path("runs/base")
 
     def __enter__(self):
         return self
@@ -72,19 +74,27 @@ class StandIn:
         self.about |= about
 
     def measure(self, name, panel, keys, value):
-        base = self.result(20.0)
-        y = base + self.loop if name == self.start.name else self.result(self.names[name])
-        ends = (None, None) if self.chance is None else (y - base - self.chance, y - base + self.chance)
-        return SimpleNamespace(base=base, value=y, change=y - base, low=ends[0], high=ends[1])
+        base, y = self.result(20.0), self.result(self.names[name])
+        return SimpleNamespace(
+            base=base, value=y, range=self.chance and (y - base - self.chance, y - base + self.chance)
+        )
 
     @property
     def board(self):
         panel = Panel("mode", "travel", Summary("mode", "share_of", table="trips", share_of="mode"), "mode")
-        frame = pl.DataFrame({"mode": ["CAR", "BUS"], "count": [1000.0, 200.0], "share": [0.83, 0.17]})
-        return SimpleNamespace(everyone=lambda run: [(panel, SimpleNamespace(frame=frame))])
+
+        def table(cars):
+            return Table(pl.DataFrame({"mode": ["CAR", "BUS"], "count": [cars, 200.0]}), 2)
+
+        shown = SimpleNamespace(
+            panel=panel, columns=[SimpleNamespace(pairs=[(table(1000.0), table(1000.0 - self.loop))])]
+        )
+        return SimpleNamespace(look=lambda *_: SimpleNamespace(shown=[shown]), also=lambda *_: None)
 
 
-def search(goal: str = "-5%", between=(20.0, 80.0), most: int = 10, tolerance: float = 0.5, result=fewer_cars) -> find.Search:
+def search(
+    goal: str = "-5%", between=(20.0, 80.0), most: int = 10, tolerance: float = 0.5, result=fewer_cars
+) -> find.Search:
     kind, amount = ("percent", float(goal[:-1]) / 100) if goal.endswith("%") else ("value", float(goal))
     return find.Search(
         COST,
@@ -118,7 +128,7 @@ def test_what_the_app_reads_of_it():
     assert (said["knob"], said["own"], said["until"], said["is"]) == ("constants/costPerMile", 20.0, "mode[CAR]", "-5%")
     assert said["goal"] == pytest.approx(950.0) and said["end"]["how"] == MET
     assert [p["x"] for p in said["points"]][:4] == [20.0, 40.0, 60.0, 80.0] and said["points"][0]["own"]
-    assert "going" not in said
+    assert "next" not in said
 
 
 def test_a_stopped_search_goes_on_from_its_runs():
@@ -156,7 +166,12 @@ def test_a_run_that_failed_stops_the_search_and_says_why():
 @pytest.mark.parametrize(
     "result, goal, how, says",
     [
-        (fewer_cars, "-50%", SHORT, "nothing from 20 to 80 gives it. The nearest, costPerMile 80, gives 870.6, -12.94%"),
+        (
+            fewer_cars,
+            "-50%",
+            SHORT,
+            "nothing from 20 to 80 gives it. The nearest, costPerMile 80, gives 870.6, -12.94%",
+        ),
         (lambda x: 1000.0 + (x - 50) ** 2, "1200", SEVERAL, "about .*, about .*Give --between around one of them"),
         (lambda x: 1000.0 if x < 47 else 900.0, "950", JUMPS, "1,000 at .* and 900 at .*, with nothing between"),
     ],
@@ -256,3 +271,29 @@ def test_a_run_is_named_by_its_value():
     assert find.run_name(Knob("constants", "fare[bus]", 1.0), -2.0) == "fare-bus-minus-2"
     with pytest.raises(SpecError):
         find.limits(COST, ("a", "2"))
+
+
+# --------------------------------------------------------------------------- with the model
+@pytest.mark.slow
+def test_the_model_itself_is_brought_to_a_goal(tmp_path, monkeypatch, capsys):
+    """Fewer walk as the longest walk gets shorter; the runs are made in this process."""
+
+    def run_all(todo, machine, *, began, ended, **_):
+        for run in todo:
+            began(run)
+            run.code = main(run.argv)
+            ended(run)
+
+    monkeypatch.setattr(side_by_side, "run_all", run_all)
+    root = make(tmp_path / "city")
+    words = ["find", "walk_limit", str(root), "--between", "1", "9", "--until", "tour_mode[walk]"]
+    assert main([*words, "--is", "-30%", "--within", "10%", "--keep", "fewer_walks"]) == 0
+    out = capsys.readouterr().out
+    assert "until tour_mode[walk] (count) is -30%" in out and "kept as" in out
+    batch = batches.read(root / "runs" / "find-walk_limit")
+    said = batch["about"]["find"]
+    assert said["end"]["how"] == MET and abs(said["end"]["best"]["y"] / said["base"] - 0.7) <= 0.1
+    assert said["end"]["low"] <= said["end"]["best"]["x"] <= said["end"]["high"]
+    made = len(batch["runs"])
+    assert main([*words, "--is", "-30%", "--within", "10%"]) == 0  # nothing is made again
+    assert len(batches.read(root / "runs" / "find-walk_limit")["runs"]) == made

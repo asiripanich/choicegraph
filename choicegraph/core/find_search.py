@@ -103,18 +103,20 @@ class End:
 
 def after(points: Sequence[Point], goal: Goal) -> list[float] | End:
     """The values to run next, or how the search ended. points: in the order that they were made, the project's own with them
-    when its value is known. Those outside the limits count for nothing: an earlier search in the same place left them."""
+    when its value is known. Of those outside the limits, which an earlier search left, only their number counts: where enough are
+    known and the goal lies between two of those inside, the search aims at once."""
+    there = sum(not p.own for p in points)
     points = [p for p in points if goal.lowest <= p.x <= goal.highest]
     made = [p for p in points if not p.own]
     if made and goal.met(best := min(made, key=lambda p: abs(goal.gap(p)))):
         return _found(best, points, goal)
-    lack = FIRST - len(made)
-    if first := spread([p.x for p in points], goal, lack):  # also the limits, for a search that others were made for
-        return first
+    crossings = _crossings(points, goal)
+    if there < FIRST or not crossings:  # also the limits, for a search that others were made for
+        if first := spread([p.x for p in points], goal, FIRST - there):
+            return first
     aimed = made[FIRST:]
     if aimed and goal.by_chance(aimed[-1]):
         return _found(aimed[-1], points, goal)
-    crossings = _crossings(points, goal)
     if not crossings:
         return End(SHORT, best)
     if len(crossings) > 1:

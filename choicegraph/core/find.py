@@ -29,7 +29,7 @@ import yaml
 from ..errors import SpecError
 from . import find_ask, find_search
 from .batch import Asked, Batch, asked
-from .dashboard.rows import keys_for
+from .dashboard.rows import keys_for, measured
 from .find_ask import Knob, Wanted, Watched, show, show_change
 from .find_search import End, Goal, Point
 from .launch import NotRun, refuse_unready
@@ -37,6 +37,7 @@ from .lint.graph import describe
 from .packages.depends import ALL
 from .reporting.colour import mark, show as say
 from .reporting.words import note
+from .saved.batches import START
 from .settings import coefficient_rows, scenarios
 from .settings.fitted import written_by
 from .settings.project_decl import ProjectDecl
@@ -44,6 +45,7 @@ from .world.catalog import Scaling, held_skims, store_folders
 
 FIND = "find"  # the search's own part of batch.json, and the kind of its batch
 MARK = "# written by choicegraph find"  # the first line of a scenario that keeps an answer
+ENDED = "the base as it ended"  # on the batch's board: START may be the base once more, from where it ended
 SAID = {
     find_search.SHORT: "not reached",
     find_search.SEVERAL: "more than one value gives it",
@@ -66,6 +68,8 @@ class Search:
     tolerance: float = 0.0
     loop: float = 0.0  # what two runs of the same project differ by, as its loop ends before it has quite settled
     points: tuple[Point, ...] = ()
+    made: int = 0  # the runs of them that this search made: the others were there
+    seconds: float = 0.0
     end: End | None = None
 
     @property
@@ -89,6 +93,8 @@ class Search:
             "tolerance": self.tolerance,
             "loop": self.loop,
             "points": [asdict(p) for p in self.points],
+            "made": self.made,
+            "seconds": round(self.seconds),
             "end": None
             if end is None
             else {
@@ -104,7 +110,6 @@ class Search:
 # --------------------------------------------------------------------------- the command
 def run_find(args) -> int:
     """Search, and say what was found. The exit code is 1 when a run failed or no value was found."""
-    began = time.perf_counter()
     decl = ProjectDecl.load(args.project, flow=args.flow)
     knob = find_ask.knob(decl, args.what, skims_of(decl))
     between = limits(knob, args.between)
@@ -129,11 +134,10 @@ def run_find(args) -> int:
         for line in lines(search, batch.base.name):
             say(line)
         end = follow(batch, search)
-    made = sum(not p.own for p in search.points)
     say("")
     for line in answer(search):
         say(line)
-    say(f"{made} runs in {batch.folder}, {time.perf_counter() - began:.0f} s")
+    say(f"{runs_said(search)}, {search.seconds:.0f} s, in {batch.folder}")
     if end.how != find_search.MET or end.best is None:
         return 1
     if args.keep:
@@ -144,18 +148,21 @@ def run_find(args) -> int:
 
 def _asked(batch: Batch, knob: Knob, between: tuple[float, float], args) -> Search:
     """What was asked, with the table that it watches as the base has it."""
-    table, rows = find_ask.split_watched(args.until)
-    tables = {panel.name: (panel, found) for panel, found in batch.board.everyone(batch.base.name)}
-    if table not in tables:
+    name, rows = find_ask.split_watched(args.until)
+    batch.board.also(ENDED, batch.base)
+    tables = {
+        s.panel.name: (s.panel, s.columns[0].pairs[0]) for s in batch.board.look(START, [ENDED]).shown if s.columns
+    }
+    start, before = tables[name][1] if name in tables else (None, None)
+    if start is None or before is None:
         from .._near import closest
 
-        raise SpecError(f"--until {args.until}: the base has no table {table}{closest(table, list(tables))}")
-    panel, found = tables[table]
-    watched = find_ask.watched(panel, found.frame, keys_for(panel, [found]), rows, args.value)
+        raise SpecError(f"--until {args.until}: the base has no table {name}{closest(name, list(tables))}")
+    panel = tables[name][0]
+    watched = find_ask.watched(panel, start.frame, keys_for(panel, [start]), rows, args.value)
     wanted = find_ask.wanted(getattr(args, "is"), watched.value)
-    search = Search(knob, watched, wanted, between, args.within, args.runs)
-    first = batch.measure(batch.start.name, watched.panel, watched.keys, watched.value)
-    search.base, search.loop = first.value, abs(first.value - first.base)
+    first = measured(start, before, panel, watched.keys, watched.value)
+    search = Search(knob, watched, wanted, between, args.within, args.runs, base=first.base, loop=abs(first.change))
     if wanted.of(search.base) == search.base:
         raise SpecError(f"--is {wanted.text}: {watched.said} is that in the base already")
     if not search.base and wanted.kind == "percent":
@@ -167,6 +174,7 @@ def _asked(batch: Batch, knob: Knob, between: tuple[float, float], args) -> Sear
 
 def follow(batch: Batch, search: Search) -> End:
     """Run the values that the search asks for until it ends. Each run is read as it is made, so the app sees them come."""
+    began = time.perf_counter()
     earlier = _earlier(batch, search.knob)
     values = [x for x in earlier if batch.find(_run_of(search.knob, x)) is not None]
     if batch.about.get(FIND) and not _same(batch.about[FIND], search):  # another question: its own runs come on top
@@ -177,13 +185,15 @@ def follow(batch: Batch, search: Search) -> End:
     while True:
         batch.say(**{FIND: search.about()})
         next_ = find_search.after(search.points, search.goal)
+        search.seconds = time.perf_counter() - began
         if isinstance(next_, End):
             search.end = next_
             batch.say(**{FIND: search.about()})
             return next_
-        batch.say(**{FIND: {**search.about(), "going": next_}})
+        batch.say(**{FIND: {**search.about(), "next": next_}})
         for p in _measured(batch, search, next_):
             search.points = (*search.points, p)
+            search.made += 1
             say(_line(search, p))
 
 
@@ -203,7 +213,7 @@ def _measured(batch: Batch, search: Search, values: Sequence[float]) -> list[Poi
     out = []
     for x, run in each.items():
         m = batch.measure(run.name, search.watched.panel, search.watched.keys, search.watched.value)
-        ends = (None, None) if m.low is None or m.high is None else (m.base + m.low, m.base + m.high)
+        ends = (None, None) if m.range is None else (m.base + m.range[0], m.base + m.range[1])
         out.append(Point(x, m.value, *ends))
     return out
 
@@ -217,7 +227,7 @@ def _earlier(batch: Batch, knob: Knob) -> list[float]:
     before = batch.about.get(FIND) or {}
     if before.get("knob") != knob.id:
         return []
-    return [p["x"] for p in before.get("points", []) if not p["own"]] + list(before.get("going", []))
+    return [p["x"] for p in before.get("points", []) if not p["own"]] + list(before.get("next", []))
 
 
 def _same(before: dict, search: Search) -> bool:
@@ -323,6 +333,12 @@ def lines(search: Search, base: str) -> list[str]:
     return [*out, ""]
 
 
+def runs_said(search: Search) -> str:
+    count = sum(not p.own for p in search.points)
+    before = count - search.made
+    return f"{count} runs{f', {before} of them there before' if before else ''}"
+
+
 def _line(search: Search, p: Point) -> str:
     value = search.watched.value
     chance = "" if p.low is None or p.high is None else f" ± {show((p.high - p.low) / 2, value)}"
@@ -341,6 +357,10 @@ def answer(search: Search) -> list[str]:
         out = [f"{mark('good', f'{knob.name} {end.best.x:g}')} {gives}"]
         if end.low is not None and end.high is not None:
             out.append(f"by chance alone it could be from {end.low:.4g} to {end.high:.4g}")
+            if end.high - end.low > (search.between[1] - search.between[0]) / 2:
+                out.append(
+                    note("chance leaves it this wide with so few households; a run of more of them says it closer")
+                )
         return out
     out = [f"{mark('bad', SAID[end.how])}: "]
     low, high = search.between

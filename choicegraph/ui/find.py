@@ -54,7 +54,11 @@ def start(ws: "Workspace", board: "Board") -> dict:
     tables: list[dict] = []
     try:
         found = board.everyone(base)
-        tables = [_table(loaded.words, panel, t.frame, keys_for(panel, [t])) for panel, t in found if 0 < t.frame.height <= MOST]
+        tables = [
+            _table(loaded.words, panel, t.frame, keys_for(panel, [t]))
+            for panel, t in found
+            if 0 < t.frame.height <= MOST
+        ]
     except (ChoicegraphError, OSError, ValueError) as exc:
         why = str(exc)
     return {
@@ -79,6 +83,7 @@ def _table(words: "Words", panel: "Panel", frame, keys: Sequence[str]) -> dict:
     bins = s.kind == "bins"
     named = list(keys[:-1]) if bins else list(keys)
     values = [c for c in VALUES if c in frame.columns and c not in keys and frame[c].dtype.is_numeric()]
+    usual = find.find_ask.usual_value(panel, values) if values else ""
     parts: list[dict] = [{"said": plain_name(k.rpartition(".")[2]), "choices": []} for k in named]
     if bins:
         parts[-1]["said"] = plain_name(str(s.value or "").partition("(")[0] or "Value")
@@ -94,9 +99,17 @@ def _table(words: "Words", panel: "Panel", frame, keys: Sequence[str]) -> dict:
                 if bins and last:
                     said = _bin(row["lo"], row["hi"])
                 else:
-                    said = plain_value(words, row[column], str(panel.text.get(row[column], row[column])) if last else str(row[column]), column, step)
+                    said = plain_value(
+                        words,
+                        row[column],
+                        str(panel.text.get(row[column], row[column])) if last else str(row[column]),
+                        column,
+                        step,
+                    )
                 nest = str(panel.groups.get(row[column], "")) if last and not bins else ""
-                parts[k]["choices"].append({"key": text, "said": said, "nest": nest, "nest_said": words.name(nest, step) if nest else ""})
+                parts[k]["choices"].append(
+                    {"key": text, "said": said, "nest": nest, "nest_said": words.name(nest, step) if nest else ""}
+                )
             at.append(places[k][text])
         rows.append({"at": at, "of": {v: row[v] for v in values}})
     return {
@@ -105,7 +118,7 @@ def _table(words: "Words", panel: "Panel", frame, keys: Sequence[str]) -> dict:
         "says": words.steps.get(step) or words.tables.get(panel.name, ""),
         "model": panel.step is not None,
         "bins": bins,
-        "values": values,
+        "values": sorted(values, key=lambda v: v != usual) if values else [],
         "parts": parts,
         "rows": rows,
     }
@@ -120,8 +133,8 @@ def searches(root: str | Path) -> list[dict]:
     """The project's searches, the newest first."""
     out = []
     for folder in runs.run_folder(root, None).parent.glob("*"):
-        if batches.is_batch(folder) and find.FIND in (said := batches.read(folder)):
-            out.append((str(said.get("started")), {"name": folder.name, "status": said.get("status"), **said[find.FIND]}))
+        if batches.is_batch(folder) and find.FIND in (about := (said := batches.read(folder))["about"]):
+            out.append((str(said.get("started")), {"name": folder.name, **about[find.FIND]}))
     return [it for _, it in sorted(out, key=lambda o: o[0], reverse=True)]
 
 
@@ -132,7 +145,8 @@ def search(ws: "Workspace", name: str) -> dict:
     mine = any(name in job.command.makes for job in ws.runner.jobs)  # the app started it last
     told = ws.runner.of(name) if mine else {}
     said = batches.read(folder) if name and batches.is_batch(folder) else {}
-    if not told and find.FIND not in said:
+    asked = (said.get("about") or {}).get(find.FIND)
+    if not told and asked is None:
         raise SpecError(f"there is no search {name}")
     status = told["status"] if told else runs.status(said)
     return {
@@ -140,8 +154,7 @@ def search(ws: "Workspace", name: str) -> dict:
         "status": status,
         "going": bool(told["running"] if told else runs.going(said)),
         "why": (told.get("message") or said.get("message")) if status == "failed" else None,
-        "seconds": told.get("seconds") or said.get("seconds"),
-        **(said.get(find.FIND) or {"points": [], "end": None}),
+        **(asked or {"points": [], "end": None}),
         "kept": [c.stem for c in sorted((ws.root / scenario_sheet.FOLDER).glob("*.yaml")) if find.kept_from(c) == name],
     }
 

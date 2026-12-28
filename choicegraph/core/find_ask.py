@@ -24,6 +24,7 @@ from .._near import closest
 from ..data import key_text
 from ..errors import SpecError
 from .panels.panels import Panel
+from .saved.results import value_shown
 from .settings import coefficient_rows
 from .settings.project_decl import ProjectDecl
 from .tables.constants import FILE as CONSTANTS_FILE
@@ -150,13 +151,19 @@ def split_watched(asked: str) -> tuple[str, str]:
     return found[1], found[2] or ""
 
 
+def usual_value(panel: Panel, numbers: Sequence[str]) -> str:
+    """The value that a table is watched by when nobody says which: of shares how many there are, which add up over groups of
+    another size, else what the Results screen shows."""
+    return COUNT if COUNT in numbers and SHARE in numbers else value_shown(numbers, panel.summary.stat)
+
+
 def watched(panel: Panel, frame: pl.DataFrame, keys: Sequence[str], rows: str, value: str | None) -> Watched:
     """The rows of a table that the pattern fits, and the value to watch. frame: the table in the base; keys: the columns that
     name its rows; value: None for the usual one, the count where a table has it."""
     numbers = [c for c in frame.columns if c not in keys and frame[c].dtype.is_numeric()]
     if not numbers:
         raise SpecError(f"{panel.name} has no number to watch")
-    chosen = value or next((v for v in (COUNT, "sum", "mean") if v in numbers), numbers[0])
+    chosen = value or usual_value(panel, numbers)
     if chosen not in numbers:
         raise SpecError(f"{panel.name} has no {chosen}; it has {', '.join(numbers)}")
     there = [tuple(row) for row in frame.select(keys).iter_rows()] if keys else [()] * frame.height

@@ -263,7 +263,9 @@ def _find(root: Path, args: dict, several: bool) -> Command:
     from ..core import find, find_ask
 
     if not several:
-        raise SpecError("a browser tab has one process, and a search needs several. choicegraph on your own computer does it")
+        raise SpecError(
+            "a browser tab has one process, and a search needs several. choicegraph on your own computer does it"
+        )
     decl = ProjectDecl.load(root)
     knob = find_ask.knob(decl, _text(args, "what"), find.skims_of(decl))
     low, high = _text(args, "low"), _text(args, "high")
