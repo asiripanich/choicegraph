@@ -25,6 +25,8 @@ from ..world.inputs import read_input
 
 MANY = 2000  # rows of a file of alternatives that are given a text each
 
+HOURS = ("start", "end", "depart", "first_depart")  # the columns that a schedule fills, each with a period of the day
+
 Name = tuple[str, str]  # a table and a column of it
 
 
@@ -52,7 +54,8 @@ class Meanings:
                 continue
             if model.alternatives_table is not None:
                 files.setdefault(table, model.alternatives_table)
-            if step.as_column is not None and step.as_column[1] is None:
+            # a model that splits the time of a trip among its stops has a table of lengths, and fills `depart` with a period
+            if step.as_column is not None and step.as_column[1] is None and step.as_column[0] not in HOURS:
                 chosen.setdefault((model.choosers, step.as_column[0]), table)
         for link in decl.links.values():
             if not link.many:

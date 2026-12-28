@@ -17,7 +17,7 @@ from .workspace import shorter
 if TYPE_CHECKING:
     from ..core.diary.choices import Behind, Choice
     from ..core.diary.day import Day, Trip
-    from ..core.diary.options import Option
+    from ..core.diary.options import Option, Options
     from ..core.diary.places import Places
     from ..core.project import Project
     from .households import OneRun
@@ -34,6 +34,7 @@ LOOKS = (
     ("car", r"\b(car|cars|drives?|driving|share|shared|auto|sov|hov\d?)\b"),
 )
 ADULT = 18
+KINDS = ("ptype", "person_type", "pemploy", "employment")  # the columns that may say what kind of person one is
 
 
 class DayInWords:
@@ -73,7 +74,7 @@ class DayInWords:
         table = self.r.run.tables.people
         if table is None:
             return []
-        rows, key = self.r.run.rows(self.part, table, ()), self.r.run.decl.entities[table].key
+        rows, key = self.r.run.rows(self.part, table, ("age", *KINDS)), self.r.run.decl.entities[table].key
         each = {row[key]: row for row in rows.iter_rows(named=True)}
         out = []
         for person in self.day.people:
@@ -95,16 +96,17 @@ class DayInWords:
 
     def _name(self, table: str, row: Mapping[str, Any], n: int) -> str:
         """Man, 47; Girl, 9; Person 2 where the run does not say."""
-        sex = str(self._text(table, "sex", row.get("sex")) or "").strip().lower()
+        column = next((name for name in row if name.lower() == "sex"), "sex")
+        sex = self._means(table, column, row.get(column)).strip().lower()
         adult, age = _adult(row), row.get("age")
         kinds = {"male": ("Boy", "Man"), "man": ("Boy", "Man"), "female": ("Girl", "Woman"), "woman": ("Girl", "Woman")}
         who = kinds[sex][adult is not False] if sex in kinds else f"Person {n}"
         return who if age is None else f"{who}, {age:g}" if isinstance(age, int | float) else f"{who}, {age}"
 
     def _about(self, table: str, row: Mapping[str, Any]) -> str:
-        """What the project says a person is: the first of these columns whose codes it has words for."""
-        for name in ("ptype", "person_type", "pemploy", "employment"):
-            if (value := row.get(name)) is not None and (said := self._text(table, name, value)):
+        """What a person is: the first of these columns whose codes the project or words.yaml has words for."""
+        for name in KINDS:
+            if (value := row.get(name)) is not None and (said := self._means(table, name, value)):
                 return sentence(said)
         return ""
 
@@ -149,6 +151,11 @@ class DayInWords:
         if about is None or value is None:
             return ""
         return str({key_text(code): said for code, said in about.codes.items()}.get(key_text(value)) or "")
+
+    def _means(self, table: str, column: str, value: object) -> str:
+        """What the project says a value means, else what words.yaml says."""
+        said = self._text(table, column, value)
+        return said or str(self.words.codes.get(column, {}).get(key_text(value)) or "")
 
     # ------------------------------------------------------------------ the day
     def _tour(self, tour: Any) -> dict:
@@ -195,7 +202,7 @@ class DayInWords:
         if value is None:
             return None
         says = self._purpose(table, column, value)
-        return {"is": value, "says": says, "look": look_of(says)}
+        return {"is": value, "says": says, "look": look(self.words, self.r.options, value, says)}
 
     def _zone(self, zone: int | None) -> int | None:
         if zone is not None:
@@ -227,13 +234,28 @@ class DayInWords:
             "now": None if now == said else now,  # two options may have the same words
             "zone": took.zone,
             "hours": took.hours,
-            "look": look_of(said) if took.column in ("trip_mode", "tour_mode") else None,
+            "look": look(self.words, self.r.options, took.value, said)
+            if took.column in ("trip_mode", "tour_mode")
+            else None,
             "chance": c.chance,
             "below": round(c.below, 5),
         }
 
 
 # --------------------------------------------------------------------------- words
+def look(words: Words, options: Options, mode: str, says: str) -> str:
+    """How a mode is drawn: as words.yaml says under `looks:`, else by its words. The name of a mode without words may mislead
+    (WALK_PRMTRN is a train), so there the nest it is in goes first."""
+    if (own := words.looks.get(mode)) in dict(LOOKS):
+        return str(own)
+    named = " " not in says or says != sentence(plain_name(mode))
+    nests = (look_of(words.name(nest)) for nest in options.nests.get(mode, ()))
+    nest = next(
+        (found for found in nests if found in ("transit", "taxi", "car")), ""
+    )  # one named for walking may hold bikes
+    return (look_of(says) or nest) if named else (nest or look_of(says))
+
+
 def look_of(says: str) -> str:
     """How a mode is drawn: "" for one whose words say none of these."""
     said = says.lower()

@@ -4,18 +4,20 @@ what a ratio divides by what."""
 from __future__ import annotations
 
 import ast
-from collections.abc import Mapping, Sequence
+import math
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 
 import polars as pl
 
 from ..._yaml import model_file
-from ...errors import ChoicegraphError
+from ...errors import ChoicegraphError, SpecError
 from ...spec_files import named_file
 from ..packages.decl import HOUSEHOLDS, Declarations
 from ..panels.levels import Level, above
-from ..panels.meaning import way
+from ..panels.meaning import HOURS, way
 from ..panels.panels import Panel
 from ..saved.results import MANY
 from ..steps.steps import ModelStep
@@ -23,7 +25,8 @@ from ..tables import expr as cexpr
 from ..world.inputs import read_input
 from ..world.links import partitioned_entities
 
-HOURS = ("start", "end", "depart", "first_depart")  # the columns that a schedule fills
+DEPART, CLOCK = "depart", "clock"  # columns of the trips: the period one leaves in, and the hour at which that begins
+PERIODS = 200  # more than a day has, in periods of a quarter of an hour
 DAY = 24  # a schedule whose last period is a later one counts in half hours, or less; before noon, in parts of a day
 
 
@@ -59,6 +62,28 @@ class About:
         places |= {k.name: _place(k.name) for k in decl.links.values() if k.source in homes and k.target in zones}
         return cls(decl, clock, places)
 
+    @cached_property
+    def hours(self) -> Mapping[int, float]:
+        """Each period of the schedules -> the hour of the day at which it begins, 7.5 for half past seven. A project that counts
+        in hours needs nothing for it. One that counts otherwise has a derived column `clock` on its trips, of `depart`
+        alone; without it nothing says when its trips are, and this is empty."""
+        for name, entity in self.decl.entities.items():
+            if CLOCK in entity.derived and self.decl.link(name, "origin") is not None:
+                return self._begin(name, entity.derived[CLOCK])
+        return {hour: float(hour) for hour in range(DAY + 1)} if self.clock else {}
+
+    def _begin(self, trips: str, formula: str) -> dict[int, float]:
+        periods = pl.DataFrame({DEPART: range(PERIODS)})
+        try:
+            hour = cexpr.to_polars(cexpr.parse(formula), constants=self.decl.constants).cast(pl.Float64)
+            begins = periods.select(hour.alias(CLOCK))[CLOCK].to_list()
+        except pl.exceptions.PolarsError as exc:
+            raise SpecError(
+                f"{CLOCK} of {trips} says at what hour each period begins, from {DEPART} alone: {formula} "
+                f"does not ({str(exc).splitlines()[0]})"
+            ) from None
+        return {period: hour for period, hour in enumerate(begins) if hour is not None and math.isfinite(hour)}
+
     def place(self, table: str | None, column: str) -> str | None:
         """What a zone in this column is to the row (home, workplace); None for a column that holds no zone."""
         if table is not None and self.decl.resolve_path(table, column) is not None:
@@ -73,9 +98,16 @@ class About:
         numbered = len(keys) == 1 and all(isinstance(at[0], int) for at in rows)
         return panel.summary.kind == "python" and numbered and len(rows) > MANY
 
-    def clocks(self, keys: Sequence[str]) -> list[int]:
-        """Which of the columns that name a panel's rows hold an hour of the day."""
-        return [k for k, key in enumerate(keys) if self.clock and key.rpartition(".")[2] in HOURS]
+    def clocks(self, keys: Sequence[str], rows: Iterable[Sequence[object]]) -> dict[int, dict[int, float]]:
+        """Of the columns that name a panel's rows, those that hold a period of the day: column -> each period in the rows ->
+        the hour at which it begins. {} where nothing says it."""
+        found = [k for k, key in enumerate(keys) if key.rpartition(".")[2] in HOURS]
+        try:
+            hours = self.hours if found else {}
+        except SpecError:  # the Households screen says what is wrong with it; here the periods have their numbers
+            return {}
+        held = [(k, {at[k] for at in rows if k < len(at)}) for k in found] if hours else []
+        return {k: {v: hours[v] for v in its if isinstance(v, int) and v in hours} for k, its in held}
 
     def measured(self, panel: Panel) -> dict | None:
         """What the bins of a panel are of, by the name that a model's spec or a table has for it, and its unit where
