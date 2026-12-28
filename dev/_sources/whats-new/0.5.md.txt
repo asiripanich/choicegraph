@@ -1,7 +1,7 @@
 # What's new in 0.5
 
-**A forecast says how sure it is. The browser app changes the numbers, rules, nests and options of a model and the settings of the project, sets a calibration up, and shows
-where the time of a run goes, one run or many side by side, where on the map a scenario changes something, what every road and transit line carries, and how every trip of a
+**A forecast says how sure it is. The browser app changes the numbers, rules, nests and options of a model and the settings of the project, puts every scenario in one sheet, sets a calibration
+up, and shows where the time of a run goes, one run or many side by side, where on the map a scenario changes something, what every road and transit line carries, and how every trip of a
 person's day was made, for any ActivitySim region.** **And Brisbane makes its own traffic.** Version 0.5 is not released yet: what is on this page is on the main branch, and the
 [roadmap](../roadmap.md) says what else is on its way.
 
@@ -103,6 +103,18 @@ what the starter says. Type your own value, and the row says what it was, with U
 ![The Constants page of the Project tab: costPerMile is 21, it was 18.29, and the models that read it are named beside it](../ui-project.png)
 
 **Try it:** `choicegraph ui`, then **Project**. [Project settings in the app](../ui-project.md) says what is on each of its four pages.
+
+## Scenarios side by side
+
+The new Scenarios tab is one sheet: a row for each thing that some scenario changes, a column for each scenario, and your project's own value first. An empty
+cell is as the project has it. Type in a cell and it is saved, or empty it to go back. New scenarios, copies and names are a click away, and so is a run.
+
+```{clips} scenarios-side-by-side
+```
+
+![Three scenarios side by side: one has another price of driving, one reads the transit times 0.8 times, and one has another coefficient that was just changed](../ui-scenarios.png)
+
+**Try it:** `choicegraph ui`, then **Scenarios**. [Scenarios side by side](../ui-scenarios.md) says how to read and change the sheet.
 
 ## Set up a calibration with no file to write
 

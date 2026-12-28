@@ -268,6 +268,7 @@
 <li class="toctree-l1 has-children"><a class="reference internal" href="../ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../ui-project.html">Project settings in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-model.html">Build a model in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-scenarios.html">Scenarios side by side</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-run.html">Run and calibrate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and households</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-map.html">Where it changes, on a map</a></li>
@@ -400,8 +401,8 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-5">
 <span id="whats-new-in-05"></span><h1>What's new in 0.5<a class="headerlink" href="#what-s-new-in-0-5" title="Link to this heading">¶</a></h1>
-<p><strong>A forecast says how sure it is. The browser app changes the numbers, rules, nests and options of a model and the settings of the project, sets a calibration up, and shows
-where the time of a run goes, one run or many side by side, where on the map a scenario changes something, what every road and transit line carries, and how every trip of a
+<p><strong>A forecast says how sure it is. The browser app changes the numbers, rules, nests and options of a model and the settings of the project, puts every scenario in one sheet, sets a calibration
+up, and shows where the time of a run goes, one run or many side by side, where on the map a scenario changes something, what every road and transit line carries, and how every trip of a
 person's day was made, for any ActivitySim region.</strong> <strong>And Brisbane makes its own traffic.</strong> Version 0.5 is not released yet: what is on this page is on the main branch, and the
 <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else is on its way.</p>
 <section id="a-range-on-every-forecast">
@@ -537,6 +538,19 @@ what the starter says. Type your own value, and the row says what it was, with U
 </div>
 <p><img alt="The Constants page of the Project tab: costPerMile is 21, it was 18.29, and the models that read it are named beside it" src="../_images/ui-project.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Project</strong>. <a class="reference internal" href="../ui-project.html"><span class="std std-doc">Project settings in the app</span></a> says what is on each of its four pages.</p>
+</section>
+<section id="scenarios-side-by-side">
+<h2>Scenarios side by side<a class="headerlink" href="#scenarios-side-by-side" title="Link to this heading">¶</a></h2>
+<p>The new Scenarios tab is one sheet: a row for each thing that some scenario changes, a column for each scenario, and your project's own value first. An empty
+cell is as the project has it. Type in a cell and it is saved, or empty it to go back. New scenarios, copies and names are a click away, and so is a run.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-scenarios.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/eb947de97c66bcfa4c4b1ddd3b5a6ee67e6f4b64/videos/scenarios-side-by-side.mp4" aria-label="Play the video: Scenarios side by side, 0:51">
+<img src="../_static/video/scenarios-side-by-side.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Scenarios side by side</strong> <span>0:51</span></figcaption></figure>
+</div>
+<p><img alt="Three scenarios side by side: one has another price of driving, one reads the transit times 0.8 times, and one has another coefficient that was just changed" src="../_images/ui-scenarios.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Scenarios</strong>. <a class="reference internal" href="../ui-scenarios.html"><span class="std std-doc">Scenarios side by side</span></a> says how to read and change the sheet.</p>
 </section>
 <section id="set-up-a-calibration-with-no-file-to-write">
 <h2>Set up a calibration with no file to write<a class="headerlink" href="#set-up-a-calibration-with-no-file-to-write" title="Link to this heading">¶</a></h2>
@@ -754,6 +768,7 @@ said in the travel survey, to about a minute, and no number was moved to make it
 <li><a class="reference internal" href="#the-model-and-its-times-on-one-page">The model and its times on one page</a></li>
 <li><a class="reference internal" href="#change-every-number-of-a-model">Change every number of a model</a></li>
 <li><a class="reference internal" href="#the-settings-of-your-project-in-the-app">The settings of your project in the app</a></li>
+<li><a class="reference internal" href="#scenarios-side-by-side">Scenarios side by side</a></li>
 <li><a class="reference internal" href="#set-up-a-calibration-with-no-file-to-write">Set up a calibration with no file to write</a></li>
 <li><a class="reference internal" href="#every-trip-s-mode">Every trip's mode</a></li>
 <li><a class="reference internal" href="#your-region-in-the-app">Your region in the app</a></li>

@@ -24,6 +24,8 @@ Here it is one file with only the changes.
 :file: _generated/showcase/video-scenarios.html
 ```
 
+[The browser app](ui-scenarios.md) shows every scenario side by side, and writes these files as you type.
+
 ## Write one
 
 `examples/mtc_small/scenarios/dearer_driving.yaml` makes driving dearer:
