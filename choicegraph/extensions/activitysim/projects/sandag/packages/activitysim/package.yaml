@@ -20,4 +20,4 @@ steps:
                     atwork_subtour_mode_choice]
   trips: [stop_frequency, school_escort_trips, trip_purpose, trip_destination, trip_purpose_and_destination,
           trip_scheduling, trip_mode_choice, school_escort_trip_modes, parking_location_choice]
-  outputs: [trip_matrices, write_trip_matrices, write_tables]
+  outputs: [trip_matrices, write_trip_matrices, trip_distances, write_tables]

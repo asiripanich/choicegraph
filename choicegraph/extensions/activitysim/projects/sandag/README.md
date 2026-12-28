@@ -118,3 +118,8 @@ On the first 50,000 households of the sample (`--sample 50000`; 4 vCPU, 16 GB cl
 project runs every model, through parking location and the trip matrices, in about 4.3 minutes with a peak of 2.4 GB
 (318,000 trips). Trip destination takes the longest (65 s). Summing the trips into matrices and writing the 25 files takes 1.5 seconds and
 adds nothing to the peak. ABM3 has no summarize step, so this is the whole resident model.
+
+## Summaries
+
+`models/summaries.yaml` has the summaries of the MTC starter, for `choicegraph compare` and the Compare tab of `choicegraph ui`: trips by mode, purpose and
+half hour, and the distance driven, in all, per person and by zone.

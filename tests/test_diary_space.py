@@ -107,6 +107,10 @@ def test_the_second_tour_of_a_day_chooses_among_the_hours_that_the_first_left(ru
     assert {options.of("tour_scheduling", option).hours for option in its.options} == left and 0 < len(left) < 190
 
 
+def test_an_option_of_a_nested_logit_knows_its_nest(run):
+    assert Options(run).nests == {"CAR": ["MOTOR"], "BUS": ["MOTOR"]}
+
+
 def test_which_models_draw_a_sample_of_the_zones(run):
     options = Options(run)
     draws = {model for model in run.project.log.models if space.draws_zones(run, options, model)}

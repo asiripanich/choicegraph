@@ -252,9 +252,9 @@ def test_a_row_is_said_in_words():
     names = {"SHARED2FREE": "Share, 2", "othdiscr": "Leisure", "shopping": "Shopping"}
     words = Words(names=names, codes={"ptype": {"1": "full-time worker"}})
 
-    def said(by, *rows, kind="share_of", clock=()):
+    def said(by, *rows, kind="share_of", clock=None):
         made = [{"key": key, "parts": parts} for key, *parts in rows]
-        panel = {"alternatives": made, "groups": [], "by": by, "step": None, "kind": kind, "clock": clock}
+        panel = {"alternatives": made, "groups": [], "by": by, "step": None, "kind": kind, "clock": clock or {}}
         _name_rows(words, panel)
         return [row["said"] for row in made]
 
@@ -268,13 +268,20 @@ def test_a_row_is_said_in_words():
     assert said(["zone", "purpose"], ([-1, "othdiscr"], "no workplace", "othdiscr")) == ["no workplace, Leisure"]
     # hours, where the server says that they are
     hours = [([h, "shopping"], str(h), "shopping") for h in (0, 7, 12, 23)]
-    assert said(["start", "purpose"], *hours, clock=[0]) == [
+    assert said(["start", "purpose"], *hours, clock={0: {h: h for h in (0, 7, 12, 23)}}) == [
         "midnight, Shopping",
         "7 am, Shopping",
         "noon, Shopping",
         "11 pm, Shopping",
     ]
     assert said(["start", "purpose"], hours[1]) == ["7, Shopping"]
+    halves = {9: 7.0, 10: 7.5, 20: 12.5, 44: 24.5}
+    assert said(["depart"], *(([h], str(h)) for h in halves), clock={0: halves}) == [
+        "7 am",
+        "7:30 am",
+        "12:30 pm",
+        "12:30 am",
+    ]
     # how many of each thing
     assert said(["tours"], ([17], "shopping 1, othdiscr 2"), ([3], "zone 1")) == ["1 shopping, 2 leisure", "zone 1"]
 

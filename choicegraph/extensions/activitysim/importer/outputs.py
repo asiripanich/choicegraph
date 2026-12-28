@@ -22,6 +22,7 @@ from choicegraph.core.tables.summaries import Summary, parse_summaries
 from choicegraph.errors import SpecError
 
 from .configs import Configs, extension_yaml
+from .day import COLUMNS as DAY_COLUMNS
 from .report import ModelLine, Report
 from .tables import TABLES, Tables
 from .translator import ImportError_
@@ -345,7 +346,10 @@ def _tables(
         columns += _zones_chosen(entity, decl, columns)
         listed = {c if isinstance(c, str) else next(iter(c)) for c in columns}
         mine = entities.get(entity) or {}
-        helpers = {*tables.needed.get(entity, ()), *((PERIOD, *TRIP_COLUMNS) if entity == "trips" else ())}
+        helpers = {
+            *tables.needed.get(entity, ()),
+            *((PERIOD, *TRIP_COLUMNS, *DAY_COLUMNS) if entity == "trips" else ()),
+        }
         helpers |= {c for c in mine.get("derived") or () if c.startswith("n_")}  # the import's own names for counts
         rest = [c for c in (*(mine.get("attrs") or ()), *(mine.get("derived") or ())) if c not in {*listed, *helpers}]
         if name == "accessibility":
