@@ -184,6 +184,9 @@ can change between releases, and no compatibility shims are kept.
   ([more](docs/studies.md#coefficients-that-you-estimated)). Its results have them as one input, *estimated coefficients*.
 - **Brisbane has a study ready to run**, `how_sure`: how sure is what faster transit changes, with the errors of every model that it fitted and travel times up to 10% off, which is our guess
   ([its forecast with its range](docs/how-sure.md#brisbane-a-forecast-with-its-range)).
+- **A large run on a Mac no longer stops at its end with "Concurrent access has been detected".** Every run of the whole Bay Area that we made there did, once its results were written: the figures
+  of its dashboard look skims up on several threads at once, in tables of over 200,000 rows, and Numba ended the process. The browser app could stop the same way. Such look-ups wait for each other now.
+  Releases 0.3.0 to 0.4.0 have the fault.
 
 ## 0.4.0 (2026-12-28)
 
