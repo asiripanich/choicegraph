@@ -153,7 +153,8 @@ class WholeModel:
         still = [part["says"] for part in parts if not any(part["moved"])]
         parts = [part for part in parts if any(part["moved"])]
         exact = len(asked.choices) <= what_if.MOST
-        return {**out, "why": "", "parts": parts, "still": still, **self._about(notes, read, exact)}
+        every = round(self.r.everyone.choices(self.model, self.kept)["weight"].sum())
+        return {**out, "why": "", "of": every, "parts": parts, "still": still, **self._about(notes, read, exact)}
 
     # ------------------------------------------------------------------ in words
     def _moved(self, moved: pl.DataFrame) -> dict:

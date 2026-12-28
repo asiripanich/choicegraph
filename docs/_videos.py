@@ -21,7 +21,7 @@ from typing import Any
 RAW = "https://raw.githubusercontent.com/asiripanich/choicegraph/"
 DECEMBER = "eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc"  # the commit that holds the videos of December 2026
 CHECKED = "ab5fd6ff8199e1c049457f20a5bf41bc6afd2ddb"  # that holds the ten made again for the docs of 0.6
-REMADE = "8b123a9422e5c7336ec3f9d90b6ec69420333ff7"  # that holds getting-started and read-a-model
+REMADE = "8b123a9422e5c7336ec3f9d90b6ec69420333ff7"  # that holds read-a-model
 
 
 @dataclass(frozen=True)
@@ -55,10 +55,10 @@ VIDEOS = (
     Video(
         "getting-started",
         "Getting started",
-        "3:22",
+        "3:46",
         "quickstart",
-        "Install it, run a model, follow a household through its day on a map, and try a change.",
-        commit=REMADE,
+        "Install it, run a model, tour the browser app, follow a household through its day on a map, and try a change.",
+        commit="6544c5480f2926ea61e0b549f3878102f042317a",
     ),
     Video(
         "import",
