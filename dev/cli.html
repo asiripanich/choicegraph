@@ -591,6 +591,9 @@ your path. A flag is written in full: <code class="docutils literal notranslate"
 <tr class="row-odd"><td><p>130</p></td>
 <td><p>was stopped with Ctrl-C</p></td>
 </tr>
+<tr class="row-even"><td><p>141</p></td>
+<td><p>stopped as nothing read its output any more, such as <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">list</span> <span class="pre">|</span> <span class="pre">head</span> <span class="pre">-3</span></code></p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -723,7 +726,8 @@ is a key written twice.</p></li>
 <li><p><strong>The names</strong>: entities, links, attributes, measures, and the columns that specs and Python steps read. It reads the source of
 a Python step and does not run it.</p></li>
 <li><p><strong>Mistakes that look fine and quietly do nothing.</strong> Steps that no flow runs are a problem. These are notes: a coefficient row
-that no term reads, and a spec that no step reads in a project that extends another. So is a scheduling model with no
+that no term reads, and, in a project that extends another, a spec or a CSV of coefficients that nothing reads and a folder of
+<code class="docutils literal notranslate"><span class="pre">packages/</span></code> with nearly the name of a package that runs. So is a scheduling model with no
 <a class="reference internal" href="models/group-and-scheduling.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">keep:</span></code></span></a> whose choosers have columns for the times it chooses.</p></li>
 <li><p><strong>The files that are there.</strong> Lint reads the header of each file under <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> and the list of matrices of each
 <a class="reference internal" href="skims.html"><span class="std std-doc">skim store</span></a>, and names the <a class="reference internal" href="models/inputs.html#what-the-models-need-from-inputs"><span class="std std-ref">columns</span></a>, tables and skims that a step
@@ -1443,7 +1447,8 @@ and builds the skim store if it is not there yet.</p>
 <p><code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--from</span> <span class="pre">runs/base</span> <span class="pre">--name</span> <span class="pre">base2</span></code> carries on from a run that saved checkpoints. Leave the project out, and give the new run a name
 of its own: the old run is left as it was. Without <code class="docutils literal notranslate"><span class="pre">--resume-after</span></code>, it looks at <a class="reference internal" href="#status"><code class="docutils literal notranslate"><span class="pre">status</span></code></a> and starts at the latest checkpoint before the
 first stale step. It does nothing when no step is stale, and stops when no checkpoint is early enough. It is refused when
-something changed that a step of the checkpoint ran with.</p>
+something changed that a step of the checkpoint ran with, and when only a new run can take in what <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> declares
+now (<a class="reference internal" href="models/call.html#carrying-on-from-a-checkpoint"><span class="std std-ref">a new column of the inputs, another <code class="docutils literal notranslate"><span class="pre">draw:</span></code></span></a>).</p>
 <section id="the-project-s-own-options">
 <span id="the-projects-own-options"></span><h3>The project's own options<a class="headerlink" href="#the-project-s-own-options" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">name=value</span></code> sets a name under <code class="docutils literal notranslate"><span class="pre">options:</span></code> in project.yaml, one in braces in its <code class="docutils literal notranslate"><span class="pre">inputs:</span></code>, or an argument of its <code class="docutils literal notranslate"><span class="pre">data:</span></code>

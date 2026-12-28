@@ -528,7 +528,7 @@ such as a CSV that two models share.</p>
 <td><p>which chooser columns hold the origin, destination and periods for skim lookups</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">logsums</span></code></p></td>
-<td><p>the models whose logsums the utilities read, each by its spec file beside this one: <code class="docutils literal notranslate"><span class="pre">logsums:</span> <span class="pre">{tour_mode:</span> <span class="pre">tour_mode.yaml}</span></code>; one spec may serve under two names (<code class="docutils literal notranslate"><span class="pre">logsums:</span> <span class="pre">{mode_out:</span> <span class="pre">trip_mode.yaml,</span> <span class="pre">mode_back:</span> <span class="pre">trip_mode.yaml}</span></code>)</p></td>
+<td><p>the models whose logsums the utilities read, each by its spec file beside this one: <code class="docutils literal notranslate"><span class="pre">logsums:</span> <span class="pre">{tour_mode:</span> <span class="pre">tour_mode.yaml}</span></code>; one spec may serve under two names (<code class="docutils literal notranslate"><span class="pre">logsums:</span> <span class="pre">{mode_out:</span> <span class="pre">trip_mode.yaml,</span> <span class="pre">mode_back:</span> <span class="pre">trip_mode.yaml}</span></code>). It is worked out over every alternative, so that spec has no <code class="docutils literal notranslate"><span class="pre">sample:</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">logsum_via</span></code></p></td>
 <td><p>in a mode choice: the spec that draws the zone on the way (<code class="docutils literal notranslate"><span class="pre">od:</span> <span class="pre">{via:</span> <span class="pre">...}</span></code>), such as a park and ride lot, for each row where another model reads this one's logsum (<a class="reference internal" href="../extensions/activitysim/park-and-ride.html#let-destination-choice-see-the-lots"><span class="std std-ref">park and ride</span></a>)</p></td>
@@ -1057,6 +1057,8 @@ without a period serves every period. See <a class="reference internal" href="..
 <li><p>A key is a data reference of the chooser (<code class="docutils literal notranslate"><span class="pre">chooser.x</span></code>, or a linked entity's
 <code class="docutils literal notranslate"><span class="pre">hh.x</span></code>). Its name stands for it inside a parameter's <code class="docutils literal notranslate"><span class="pre">[...]</span></code>, in utilities, nest
 scales and <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code>, and nowhere else.</p></li>
+<li><p>So <code class="docutils literal notranslate"><span class="pre">p.b[dest.area_type]</span></code> is refused in a destination model: the zone is what the chooser
+picks. Write a term per value: <code class="docutils literal notranslate"><span class="pre">p.b_cbd</span> <span class="pre">*</span> <span class="pre">(dest.area_type</span> <span class="pre">==</span> <span class="pre">'cbd')</span></code>.</p></li>
 <li><p>With <code class="docutils literal notranslate"><span class="pre">values:</span></code>, the list of every value the data takes, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks
 the coefficients file before any data is read: each value needs a matching row,
 with a cell for every alternative that has the term, and no row may name another
@@ -1256,8 +1258,8 @@ match.</p>
 <li><p>Compiled once on a machine (about 10 s for a 21-mode nested logit) and kept in
 <code class="docutils literal notranslate"><span class="pre">~/.cache/choicegraph</span></code>, or the folder <code class="docutils literal notranslate"><span class="pre">CHOICEGRAPH_CACHE</span></code> names, for the user alone
 (see <a class="reference internal" href="../performance.html#compiled-kernels"><span class="std std-ref">compiled kernels</span></a>).</p></li>
-<li><p>Computed with NumPy instead: a logsum model with <code class="docutils literal notranslate"><span class="pre">alternatives_from:</span></code>, a <code class="docutils literal notranslate"><span class="pre">sample:</span></code> or
-<code class="docutils literal notranslate"><span class="pre">logsums:</span></code> of its own, the leg to the primary destination (<code class="docutils literal notranslate"><span class="pre">dp.</span></code>),
+<li><p>Computed with NumPy instead: a logsum model with <code class="docutils literal notranslate"><span class="pre">alternatives_from:</span></code> or <code class="docutils literal notranslate"><span class="pre">logsums:</span></code>
+of its own, the leg to the primary destination (<code class="docutils literal notranslate"><span class="pre">dp.</span></code>),
 <a class="reference internal" href="../two-zone.html"><span class="std std-doc">two zone levels</span></a>, or fewer than 4,096 pairs.</p></li>
 <li><p>To check: each model step's row in <code class="docutils literal notranslate"><span class="pre">steps.csv</span></code> has <code class="docutils literal notranslate"><span class="pre">engine</span></code> (<code class="docutils literal notranslate"><span class="pre">kernel</span></code>, <code class="docutils literal notranslate"><span class="pre">numpy</span></code> or
 <code class="docutils literal notranslate"><span class="pre">mixed</span></code>) and, when a kernel was refused, <code class="docutils literal notranslate"><span class="pre">kernel_note</span></code> with the reason.
@@ -1276,7 +1278,7 @@ This holds for draws with replacement and for a Poisson sample, with shadow pric
 (<code class="docutils literal notranslate"><span class="pre">log(1</span> <span class="pre">+</span> <span class="pre">p.size_X[purpose]</span> <span class="pre">*</span> <span class="pre">dest.X</span> <span class="pre">+</span> <span class="pre">...)</span></code>) is computed once per segment and zone,
 not per chooser.</p></li>
 <li><p>A skim from each zone to the chooser's own (<code class="docutils literal notranslate"><span class="pre">dp.DIST</span></code>) is read along a row of a
-transposed copy of the matrix, kept next to it as <code class="docutils literal notranslate"><span class="pre">transposed/&lt;NAME&gt;__&lt;PERIOD&gt;.npy</span></code>
+transposed copy of the matrix, kept next to it as <code class="docutils literal notranslate"><span class="pre">transposed/&lt;digest&gt;/&lt;NAME&gt;__&lt;PERIOD&gt;.npy</span></code>
 and shared by every scenario on the store through the page cache.</p></li>
 <li><p>A model with shadow prices, or one that samples by <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">poisson</span></code>, computes its
 sample model the same way.</p></li>

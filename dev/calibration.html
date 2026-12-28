@@ -763,7 +763,8 @@ result. A calibration of a name that is still running is refused.</p>
 <ul class="simple">
 <li><p><strong>The coefficients.</strong> A shift goes on only if its cells hold the values it started from. If you accepted the result or edited
 the CSV since, that shift would count twice, so it starts from 0. When that is so for every shift, <code class="docutils literal notranslate"><span class="pre">--resume</span></code> is refused.</p></li>
-<li><p><strong>The calibration.</strong> If its targets, its method, its limits or the run's options are not as they were, the output names what
+<li><p><strong>The calibration.</strong> If its targets, its method, its limits, a summary under <code class="docutils literal notranslate"><span class="pre">watch:</span></code> or the run's options are not as
+they were, the output names what
 changed. Only the shifts are taken over.</p></li>
 <li><p><strong>Everything else.</strong> The pass that is run once more must give the values it gave before. If it does not, the project or its
 data has changed, and only the shifts are taken over.</p></li>

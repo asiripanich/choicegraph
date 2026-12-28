@@ -591,8 +591,9 @@ a table, write only the keys that change: <code class="docutils literal notransl
 <section id="see-what-is-replaced">
 <h3>See what is replaced<a class="headerlink" href="#see-what-is-replaced" title="Link to this heading">¶</a></h3>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">lint</span></code> and the first lines of a run list the parents, the files that your project replaces or adds, and the steps it changes. They say
-&quot;delete it&quot; of a file that is the same as the one it replaces.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">lint</span></code> lists the parents. It says &quot;delete it&quot; of a file that is the same as the one it replaces, and names a file that nothing reads,
+as one with a misspelt name. <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--verbose</span></code> and the first lines of a run's <code class="docutils literal notranslate"><span class="pre">run.log</span></code> also list the files that your project replaces or
+adds, and the steps it changes.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span> <span class="pre">PROJECT</span></code> prints every value with the file it came from (a project.yaml, local.yaml or <code class="docutils literal notranslate"><span class="pre">--option</span></code>), and runs nothing.</p></li>
 <li><p>A saved run opens without its parents: its <code class="docutils literal notranslate"><span class="pre">config/</span></code> holds the resolved project.yaml (no <code class="docutils literal notranslate"><span class="pre">extends:</span></code>), the resolved constants.yaml and each
 package file as it was used. run.json lists the parents.</p></li>

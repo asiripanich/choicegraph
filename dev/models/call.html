@@ -805,7 +805,7 @@ since;</p></li>
 <li><p>it reads the skim version the log says the model read (a loop's last iteration sees the
 version before it), and says so if that version is no longer on disk;</p></li>
 <li><p>it warns, naming the columns and steps, when a step after the model wrote a column the
-model reads. A model whose <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> runs Python gets a softer warning, as what that
+model reads, or the model's own step did once it had chosen (its <code class="docutils literal notranslate"><span class="pre">link:</span></code>, or a <code class="docutils literal notranslate"><span class="pre">then:</span></code> that sets new prices). A model whose <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> runs Python gets a softer warning, as what that
 function reads is not known. <code class="docutils literal notranslate"><span class="pre">m.warnings</span></code> keeps the same texts.</p></li>
 </ul>
 <p>Not saved: random streams (a draw depends only on the seed, the step and the chooser), and,
@@ -872,7 +872,9 @@ that is what a checkpoint is for. A run order or step list that changed before t
 checkpoint is refused too, and so is a package added to <code class="docutils literal notranslate"><span class="pre">run:</span></code> that declares a table or a column the checkpoint does
 not have, as a run reads its tables when it starts (one that declares none runs with the rest), and a setting of the whole run in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, such as <code class="docutils literal notranslate"><span class="pre">seed:</span></code>,
 <code class="docutils literal notranslate"><span class="pre">method:</span></code>, <code class="docutils literal notranslate"><span class="pre">options:</span></code>, <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> or <code class="docutils literal notranslate"><span class="pre">skims:</span></code>, unless the command gave it.</p></li>
-<li><p><strong>Not covered:</strong> what <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> declares, and what is in the input data. After an edit to a derived column the
+<li><p><strong>What only a new run can take in is refused too</strong>, as a run reads its tables when it starts: a column or a link that
+<code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> declares since and that a step reads from the inputs, and another <a class="reference internal" href="inputs.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">draw:</span></code></span></a> of a column.</p></li>
+<li><p><strong>Not covered:</strong> the rest of what <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> declares, and what is in the input data. After an edit to a derived column the
 resume runs, and <a class="reference internal" href="../cli.html#status"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code></span></a> lists the saved steps that read the column as it was, or may have. A skim store that was changed or made again, and a
 skim version that the run wrote and that is gone or differs, are a warning, not a refusal.</p></li>
 <li><p><strong>What the run keeps</strong> is up to <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> as it is now (<a class="reference internal" href="../run-output.html#what-a-run-keeps"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">save:</span></code></span></a>),

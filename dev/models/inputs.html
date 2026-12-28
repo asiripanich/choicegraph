@@ -665,7 +665,7 @@ and every sentence is also on screen. <a href="../videos.html">All videos</a></f
 <tbody>
 <tr class="row-even"><td><p>GeoJSON</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">.geojson</span></code>, <code class="docutils literal notranslate"><span class="pre">.json</span></code></p></td>
-<td><p></p></td>
+<td><p>in degrees; one in metres or feet shows without a scale</p></td>
 </tr>
 <tr class="row-odd"><td><p>Shapefile</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">.shp</span></code></p></td>
@@ -694,7 +694,7 @@ not. Lint says so.</p></li>
 </ul>
 <p>A zone's dot, and one that has no shape in the file, stands where the zones table says: in its columns <code class="docutils literal notranslate"><span class="pre">x</span></code> and <code class="docutils literal notranslate"><span class="pre">y</span></code>, or <code class="docutils literal notranslate"><span class="pre">lon</span></code> and <code class="docutils literal notranslate"><span class="pre">lat</span></code>.</p>
 <p>The path starts at the project folder. <code class="docutils literal notranslate"><span class="pre">id:</span></code> can be left out when the property has the name of the zones table's key, or when the number is the
-shape's own <code class="docutils literal notranslate"><span class="pre">id</span></code> in a GeoJSON file. A project that extends another writes only the keys that change, and shows the shapes of the other while it
+shape's own <code class="docutils literal notranslate"><span class="pre">id</span></code> in a GeoJSON file (not where these only count the shapes from 0, as <code class="docutils literal notranslate"><span class="pre">to_json</span></code> of GeoPandas writes them). A project that extends another writes only the keys that change, and shows the shapes of the other while it
 has no file of its own at that path. The <a class="reference internal" href="../quickstart.html"><span class="std std-doc">MTC starter</span></a> has a <code class="docutils literal notranslate"><span class="pre">map:</span></code> for MTC's zones.</p>
 </section>
 </section>

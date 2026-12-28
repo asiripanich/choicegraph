@@ -395,7 +395,7 @@
 <span class="sd">    &lt;store&gt;/zones.npy       zone ids, in matrix row order (from the OMX mapping)</span>
 <span class="sd">    &lt;store&gt;/skims.bin       every matrix, back to back, each starting at a multiple of 16,384 bytes;</span>
 <span class="sd">                            then every coded matrix's table of values (float32, 64-byte aligned)</span>
-<span class="sd">    &lt;store&gt;/transposed/&lt;NAME&gt;__&lt;PERIOD&gt;.npy   a matrix with its axes swapped, made when a kernel first asks</span>
+<span class="sd">    &lt;store&gt;/transposed/&lt;digest&gt;/&lt;NAME&gt;__&lt;PERIOD&gt;.npy   a matrix with its axes swapped, made when a kernel first asks</span>
 <span class="sd">    &lt;store&gt;/.lock           held by the process that is writing the store, so that two never do at once</span>
 
 <span class="sd">One data file, so a run holds one file handle for the whole store however many matrices it reads</span>
@@ -420,6 +420,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">mmap</span>
@@ -439,7 +440,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">CodedMatrix</span><span class="p">,</span> <span class="n">Skims</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataError</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.machine.files</span><span class="w"> </span><span class="kn">import</span> <span class="n">insist</span><span class="p">,</span> <span class="n">note_mapped</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.machine.files</span><span class="w"> </span><span class="kn">import</span> <span class="n">delete</span><span class="p">,</span> <span class="n">insist</span><span class="p">,</span> <span class="n">note_mapped</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.machine.limits</span><span class="w"> </span><span class="kn">import</span> <span class="n">ensure_open_files</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.machine.locks</span><span class="w"> </span><span class="kn">import</span> <span class="n">lock_file</span>
 
@@ -490,7 +491,8 @@
         <span class="n">mf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">folder</span> <span class="o">/</span> <span class="s2">"manifest.json"</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">mf</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
             <span class="k">raise</span> <span class="n">DataError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">folder</span><span class="si">}</span><span class="s2"> is not a skim store (no manifest.json)"</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">manifest</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">mf</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span>
+        <span class="n">written</span> <span class="o">=</span> <span class="n">mf</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">manifest</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_digest</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">written</span><span class="p">),</span> <span class="n">_digest</span><span class="p">(</span><span class="n">written</span><span class="p">)</span>
         <span class="k">if</span> <span class="s2">"data"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">manifest</span><span class="p">:</span>  <span class="c1"># the layout before skims.bin: one .npy per matrix</span>
             <span class="k">raise</span> <span class="n">DataError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mf</span><span class="si">}</span><span class="s2">: this skim store has one file per matrix; rebuild it from its OMX file with convert_omx"</span>
@@ -590,10 +592,16 @@
         <span class="n">held</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_transposed</span>
         <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">held</span><span class="p">:</span>
             <span class="n">source</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cells</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">period</span><span class="p">)</span>  <span class="c1"># not times its number: every run on the store shares the file</span>
-            <span class="n">path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">folder</span> <span class="o">/</span> <span class="s2">"transposed"</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">__</span><span class="si">{</span><span class="n">key</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">.npy"</span>
+            <span class="c1"># under the store's own digest: another store put in this folder may have files older than the ones here</span>
+            <span class="n">made</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">folder</span> <span class="o">/</span> <span class="s2">"transposed"</span>
+            <span class="n">path</span> <span class="o">=</span> <span class="n">made</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">_digest</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">__</span><span class="si">{</span><span class="n">key</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">.npy"</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="n">_newer</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data_path</span><span class="p">):</span>
-                    <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+                        <span class="k">for</span> <span class="n">left</span> <span class="ow">in</span> <span class="nb">set</span><span class="p">(</span><span class="n">made</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*"</span><span class="p">))</span> <span class="o">-</span> <span class="p">{</span><span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="p">}:</span>  <span class="c1"># by the store that was here before</span>
+                            <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">OSError</span><span class="p">):</span>  <span class="c1"># another process has it no longer, or uses it still</span>
+                                <span class="n">delete</span><span class="p">(</span><span class="n">left</span><span class="p">)</span>
+                    <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
                     <span class="n">_write_transposed</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
                 <span class="n">found</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">mmap_mode</span><span class="o">=</span><span class="s2">"r"</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">source</span><span class="o">.</span><span class="n">shape</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]:</span>
@@ -911,8 +919,12 @@
 <a class="viewcode-back" href="../../api/skims.html#choicegraph.skimstore.store_digest">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">store_digest</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Short content id of a store's manifest, for run logs."""</span>
-    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">((</span><span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"manifest.json"</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">12</span><span class="p">]</span></div>
+    <span class="k">return</span> <span class="n">_digest</span><span class="p">((</span><span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"manifest.json"</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_digest</span><span class="p">(</span><span class="n">manifest</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">manifest</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">12</span><span class="p">]</span>
 
 
 <span class="c1"># ------------------------------------------------------------------ writing</span>

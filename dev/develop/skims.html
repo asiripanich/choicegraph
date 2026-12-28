@@ -396,7 +396,7 @@
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>&lt;store&gt;/manifest.json            format, shape, dtype, zone ids, the data file, matrices (offset, dtype), source
 &lt;store&gt;/zones.npy                zone ids in matrix row order
 &lt;store&gt;/skims.bin                every matrix, each starting at a multiple of 16,384 bytes, then the tables of values
-&lt;store&gt;/transposed/&lt;NAME&gt;__&lt;PERIOD&gt;.npy   a matrix transposed, made the first time a kernel needs it
+&lt;store&gt;/transposed/&lt;digest&gt;/&lt;NAME&gt;__&lt;PERIOD&gt;.npy   a matrix transposed, made the first time a kernel needs it
 </pre></div>
 </div>
 <p>One data file, so a run holds one file handle for the store however many matrices it reads. A file for each matrix would need more
@@ -418,7 +418,8 @@ process or any other on the store, maps it.</p>
 <ul class="simple">
 <li><p>It is made under a temporary name and renamed whole, so scenarios started together cannot see half of it.</p></li>
 <li><p>A store that cannot be written to gives the caller a copy held in memory instead.</p></li>
-<li><p>A data file newer than a transpose makes it again.</p></li>
+<li><p>A data file newer than a transpose makes it again, and so does another store copied into the folder: <code class="docutils literal notranslate"><span class="pre">&lt;digest&gt;</span></code> is
+that of the store's manifest.</p></li>
 <li><p>The files are not in the manifest, so they are not copied by <code class="docutils literal notranslate"><span class="pre">local_copy</span></code> or counted in its digest.</p></li>
 </ul>
 </section>

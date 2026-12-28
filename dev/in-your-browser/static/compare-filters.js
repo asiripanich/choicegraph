@@ -13,28 +13,29 @@ const REACH = {
 };
 const GROUPS = { inputs: "From the inputs", areas: "Areas", models: "Made by a model" };
 
-// what the values of a column mean and the unit of its numbers, {says, unit}, by run and column, for the chips
+// what the values of a column mean and the unit of its numbers, {says, unit}, by run, when it was made and column, for the chips
 const meanings = new Map();
 
-function useMeaning(run, table, column) {
-  const key = `${run}|${table}|${column}`;
+function useMeaning(run, made, table, column) {
+  const key = `${run}|${made}|${table}|${column}`;
   const [, seen] = useState(0);
   useEffect(() => {
     if (!run || !column || meanings.has(key)) return;
     meanings.set(key, null);  // asked once
     api(`dashboard/values?run=${q(run)}&table=${q(table)}&column=${q(column)}`).then(
-      (v) => { learn(run, table, column, v); seen((n) => n + 1); }, () => {});
+      (v) => { learn(key, v); seen((n) => n + 1); }, () => {});
   }, [key]);
   return meanings.get(key);
 }
-function learn(run, table, column, v) {
-  meanings.set(`${run}|${table}|${column}`, {
+function learn(key, v) {
+  meanings.set(key, {
     unit: v.unit || "", says: new Map((v.values || []).filter((x) => x.said !== String(x.value)).map((x) => [x.value, x.said])),
   });
 }
 
 // ---------------------------------------------------------------------- the segment and its levels
-export function Who({ run, levels, columns, filters, segments, fresh, wrong, setFilters, saving, setSaving, onSaved }) {
+// run: the base, and made: when it was made, which tells one from the run that had its name before
+export function Who({ run, made, levels, columns, filters, segments, fresh, wrong, setFilters, saving, setSaving, onSaved }) {
   const [edit, setEdit] = useState(null);  // {table, at}: the filter being written; at -1 for a new one
   const [more, setMore] = useState(false);
   const back = useRef(null);  // where the focus goes when the editor closes
@@ -55,11 +56,12 @@ export function Who({ run, levels, columns, filters, segments, fresh, wrong, set
   const written = (table, list) => { const level = back.current && back.current.closest(".clevel"); if (level) addButton(level).focus(); set(table, list); };
   useEffect(() => { if (edit && !levels.some((l) => l.table === edit.table)) setEdit(null); }, [levels]);
   useEffect(() => { if (saving) setEdit(null); }, [saving]);
+  useEffect(() => setEdit(null), [JSON.stringify(filters)]);  // the back button too: the filter that is written was one of the old ones
   const { main, others } = line(levels);
   const hidden = others.filter((l) => !filters[l.table]);
   const rest = more ? others : others.filter((l) => filters[l.table]);
   const longest = Math.max(...main.map((l) => levelName(l.table).length + 2 * whole(l.rows).length + 4));  // a head's letters
-  const box = (l, i) => html`<${Level} key=${l.table} level=${l} columns=${columns} run=${run} filters=${filters} arrow=${i > 0} fresh=${fresh} wrong=${wrong[l.table]}
+  const box = (l, i) => html`<${Level} key=${l.table} level=${l} columns=${columns} run=${run} made=${made} filters=${filters} arrow=${i > 0} fresh=${fresh} wrong=${wrong[l.table]}
     open=${edit && edit.table === l.table ? edit : null} start=${start} drop=${(at) => set(l.table, chips(filters[l.table]).filter((_, k) => k !== at))} />`;
   return html`<section class="ccard cwho" aria-label="Who and what to count">
     <div class="cwho-head">
@@ -75,7 +77,7 @@ export function Who({ run, levels, columns, filters, segments, fresh, wrong, set
     <div class=${`clevels${longest > 24 ? " long" : ""}`} style=${{ "--n": main.length }}>${main.map(box)}</div>
     ${rest.length ? html`<div class="clevels small" aria-label="More tables">${rest.map((l) => box(l, 0))}</div>` : null}
     ${hidden.length ? html`<button class="link sm cmoretables" aria-expanded=${more} onClick=${() => setMore(!more)}>${more ? "Fewer tables" : `More tables: ${hidden.map((l) => rowsOf(l.table)).join(", ")}`}</button>` : null}
-    ${edit ? html`<${Editor} key=${`${edit.table}|${edit.at}`} run=${run} table=${edit.table} at=${edit.at} filters=${filters} wrong=${wrong} set=${written} close=${close} />` : null}
+    ${edit ? html`<${Editor} key=${`${edit.table}|${edit.at}`} run=${run} made=${made} table=${edit.table} at=${edit.at} filters=${filters} wrong=${wrong} set=${written} close=${close} />` : null}
     ${saving && some ? html`<${SaveSegment} filters=${filters} close=${() => setSaving(false)} onSaved=${(name) => { setSaving(false); onSaved(name); }} />` : null}
   </section>`;
 }
@@ -83,7 +85,7 @@ export function Who({ run, levels, columns, filters, segments, fresh, wrong, set
 // the button of a level that is always there, where the keyboard goes on
 const addButton = (level) => level.querySelector(".btn.small");
 
-function Level({ level, columns, run, filters, arrow, fresh, wrong, open, start, drop }) {
+function Level({ level, columns, run, made, filters, arrow, fresh, wrong, open, start, drop }) {
   const { table, kept, rows } = level;
   const own = chips(filters[table]);
   const above = fresh && level.narrowed_by.length > 0;
@@ -97,7 +99,7 @@ function Level({ level, columns, run, filters, arrow, fresh, wrong, open, start,
     ${arrow ? html`<svg class=${`carrow${above ? " lit" : ""}`} viewBox="0 0 21 12" aria-hidden="true"><path d="M2 6h14M12 2l5 4-5 4" /></svg>` : null}
     <div class="clevel-head"><h3>${name}</h3><span class="cnum"><strong>${whole(kept)}</strong> <span class="mut">of ${whole(rows)}</span></span></div>
     <div class="ctrack" aria-hidden="true"><i style=${{ width: `${kept ? Math.max(0.5, 100 * kept / rows) : 0}%` }}></i></div>
-    ${own.map((c, i) => html`<${Chip} key=${c.text} chip=${c} run=${wrong ? null : run} table=${table} edit=${start(table, i)} drop=${without(i)} open=${open && open.at === i} />`)}
+    ${own.map((c, i) => html`<${Chip} key=${c.text} chip=${c} run=${wrong ? null : run} made=${made} table=${table} edit=${start(table, i)} drop=${without(i)} open=${open && open.at === i} />`)}
     ${wrong ? html`<p class="error sm" role="alert">${wrong.replace(`${table}: `, "")}</p>` : null}
     <p class="mut csmall">${reach}</p>
     ${fresh && differ.length ? html`<p class="clevel-runs">${differ.map(({ c, d, w }) => html`<span key=${c.name} class=${d.clear ? "clear" : ""} title=${`${c.label}: ${whole(level.values[c.name])} ${name.toLowerCase()} kept, ${w.text}, ${w.note}`}><${Mark} slot=${c.slot} hollow=${!d.clear} /><span class="sr-only">${c.label} </span>${w.text}</span>`)}</p>` : null}
@@ -105,8 +107,8 @@ function Level({ level, columns, run, filters, arrow, fresh, wrong, open, start,
   </div>`;
 }
 
-function Chip({ chip, run, table, edit, drop, open }) {
-  const { says, unit } = useMeaning(run, table, chip.column) || {};
+function Chip({ chip, run, made, table, edit, drop, open }) {
+  const { says, unit } = useMeaning(run, made, table, chip.column) || {};
   const text = chipText(chip, says, unit);
   return html`<div class="cchip"><button class="cchip-text" aria-expanded=${open} aria-label=${`Change the filter ${chip.text}`} title=${chip.text} onClick=${edit}>
       ${chip.column ? html`<span class="mono mut">${soft(chip.column)}</span><br />${text}` : html`<span class="mono">${soft(chip.text)}</span>`}</button>
@@ -130,7 +132,7 @@ function matching(columns, wanted) {
   });
 }
 
-function Editor({ run, table, at, filters, wrong, set, close }) {
+function Editor({ run, made, table, at, filters, wrong, set, close }) {
   const list = chips(filters[table]);
   const was = at >= 0 ? list[at] : null;
   const rest = list.filter((_, i) => i !== at);
@@ -141,7 +143,7 @@ function Editor({ run, table, at, filters, wrong, set, close }) {
   const [writing, setWriting] = useState(!!was && (!was.column || !!wrong[table]));
   const [text, setText] = useState(was ? was.text : "");  // the expression, as the choices below write it or as it is typed
   const [error, setError] = useState(null);
-  const [count, setCount] = useState(null);  // {text, kept} or {text, error}: what the server says of the expression
+  const [told, setCount] = useState(null);  // {of, kept} or {of, error}: what the server says of the expression, and the question
   const search = useRef(null);
   const box = useRef(null);
   const cols = useRef(null);
@@ -149,9 +151,16 @@ function Editor({ run, table, at, filters, wrong, set, close }) {
   const others = Object.fromEntries(Object.entries(filters).filter(([t]) => !wrong[t]));  // the others that can be read: the values are counted under these
   if (rest.length) others[table] = joined(rest); else delete others[table];
   const name = rowsOf(table);
+  const of = JSON.stringify([run, made, text]);  // the base can change while a filter is written
+  const count = told && told.of === of ? told : null;
 
   useEffect(() => {
-    api(`dashboard/columns?run=${q(run)}&table=${q(table)}`).then((d) => setColumns(d.columns), (e) => setError(String(e.message || e)));
+    let stop = false;
+    api(`dashboard/columns?run=${q(run)}&table=${q(table)}`).then(
+      (d) => { if (!stop) { setColumns(d.columns); setError(null); } }, (e) => { if (!stop) setError(String(e.message || e)); });
+    return () => { stop = true; };
+  }, [run, made]);
+  useEffect(() => {
     if (search.current) search.current.focus();
     if (box.current) box.current.scrollIntoView({ block: "nearest" });
   }, []);
@@ -164,9 +173,9 @@ function Editor({ run, table, at, filters, wrong, set, close }) {
     let stop = false;
     const under = JSON.stringify({ ...others, [table]: joined([...rest, { text }]) });
     const timer = setTimeout(() => api(`dashboard/rows?run=${q(run)}&table=${q(table)}&filters=${q(under)}`).then(
-      (d) => { if (!stop) setCount({ text, ...d }); }, (e) => { if (!stop) setCount({ text, error: String(e.message || e) }); }), 250);
+      (d) => { if (!stop) setCount({ of, ...d }); }, (e) => { if (!stop) setCount({ of, error: String(e.message || e) }); }), 250);
     return () => { stop = true; clearTimeout(timer); };
-  }, [text]);
+  }, [of]);
 
   const wanted = find.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const found = wanted.length ? matching(columns || [], wanted) : Object.entries(GROUPS).map(([g, title]) => ({ title, all: (columns || []).filter((c) => c.group === g), link: g === "areas" }));
@@ -175,7 +184,7 @@ function Editor({ run, table, at, filters, wrong, set, close }) {
     if (c.name !== column) { setColumn(c.name); setText(was && was.column === c.name ? was.text : ""); }
   };
   const about = (columns || []).find((c) => c.name === column);
-  const good = text.trim() && count && count.text === text && !count.error;
+  const good = text.trim() && count && !count.error;
   const apply = () => { if (good) { const next = [...list]; next.splice(at >= 0 ? at : list.length, at >= 0 ? 1 : 0, { text: text.trim() }); set(table, next); } };
   return html`<div class="ceditor" ref=${box} role="group" aria-label=${was ? `Change a filter on ${name}` : `Filter ${name}`} onKeyDown=${(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
     <div class="ccols">
@@ -203,31 +212,32 @@ function Editor({ run, table, at, filters, wrong, set, close }) {
       ${!writing && about && (about.group === "models" || about.steps.length) ? html`<p class="cown sm">A model makes this${about.steps.length ? html` (<span class="mono">${among(about.steps)}</span>)` : null}, so each run uses its own. The rows kept can differ between runs.</p>` : null}
       ${writing ? html`<label class="cwrite"><span class="mut sm">Written like the <span class="mono">where:</span> of a summary. A column on the left adds its name.</span>
           <textarea ref=${typed} class="txt" rows="3" spellcheck="false" value=${text} placeholder="income < 50000 or hhsize > 4" onInput=${(e) => setText(e.target.value)}></textarea></label>`
-        : column ? html`<${Choices} key=${column} run=${run} table=${table} column=${column} unit=${about ? about.unit : ""} others=${others} was=${was && was.column === column ? was : null} write=${setText} />`
+        : column ? html`<${Choices} key=${column} run=${run} made=${made} table=${table} column=${column} unit=${about ? about.unit : ""} others=${others} was=${was && was.column === column ? was : null} write=${setText} />`
         : html`<p class="mut">Pick a column on the left to see what it holds.</p>`}
-      ${text.trim() && count && count.text === text && count.error ? html`<p class="error sm" role="alert">${count.error}</p>` : null}
-      ${text.trim() && count && count.text === text ? (count.notes || []).map((n) => html`<p class="sm cwarn" role="status">${n}</p>`) : null}
+      ${text.trim() && count && count.error ? html`<p class="error sm" role="alert">${count.error}</p>` : null}
+      ${text.trim() && count ? (count.notes || []).map((n) => html`<p class="sm cwarn" role="status">${n}</p>`) : null}
       <div class="cfoot"><span class="mono cexpr">${text}</span>
-        <span class="mut sm" role="status">${!text.trim() ? "" : count && count.text === text ? count.error ? "" : `Keeps ${whole(count.kept)} ${name}` : "Counting…"}</span>
+        <span class="mut sm" role="status">${!text.trim() ? "" : count ? count.error ? "" : `Keeps ${whole(count.kept)} ${name}` : "Counting…"}</span>
         <button class="btn" onClick=${close}>Cancel</button><button class="btn strong" disabled=${!good} onClick=${apply}>Apply filter</button></div>
     </div>
   </div>`;
 }
 
 // the values of a column with their rows, or from and to for a number with many
-function Choices({ run, table, column, unit, others, was, write }) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
+function Choices({ run, made, table, column, unit, others, was, write }) {
+  const [got, setGot] = useState(null);  // {of, data} or {of, error}, and the run it is of
   const [on, setOn] = useState(was && was.values || []);
   const [none, setNone] = useState(!!(was && was.empty));  // only the rows without a value
   const [ends, setEnds] = useState({ from: was && was.from ? String(was.from.value) : "", to: was && was.to ? String(was.to.value) : "" });
   const [find, setFind] = useState("");
+  const of = `${run}|${made}|${table}|${column}`;
   useEffect(() => {
     let stop = false;
     api(`dashboard/values?run=${q(run)}&table=${q(table)}&column=${q(column)}&filters=${q(JSON.stringify(others))}`).then(
-      (d) => { if (!stop) { learn(run, table, column, d); setData(d); } }, (e) => { if (!stop) setError(String(e.message || e)); });
+      (data) => { if (!stop) { learn(of, data); setGot({ of, data }); } }, (e) => { if (!stop) setGot({ of, error: String(e.message || e) }); });
     return () => { stop = true; };
-  }, []);
+  }, [of]);
+  const { data, error } = got && got.of === of ? got : {};
   if (error) return html`<p class="error sm" role="alert">${error}</p>`;
   if (!data) return html`<p class="mut sm">Reading its values…</p>`;
   // rows that no filter on a value keeps
