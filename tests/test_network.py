@@ -184,6 +184,60 @@ def test_a_question_about_nothing_is_refused(project, what, of):
     assert ask(project, "network/at", base="base", what=what, of=of)[0] == 409
 
 
+# --------------------------------------------------------------------------- who uses them
+@pytest.fixture(scope="module")
+def split(project, tmp_path_factory):
+    """The same project, whose runs say who makes the trips."""
+    root = shutil.copytree(project, tmp_path_factory.mktemp("who") / "project")
+    network_runs.used(root / "runs" / "base")
+    network_runs.used(root / "runs" / "cheap", scale=2)
+    return root
+
+
+def test_each_groups_share_of_the_whole_network(split, project):
+    assert ask(project, "network", base="base")[1]["splits"] == {}  # its runs don't say
+    got = ask(split, "network", base="base", run="cheap")[1]["splits"]
+    income, purpose = got["roads"]
+    assert [v["value"] for v in income["values"]] == ["1", "2"]  # by their numbers
+    assert [v["value"] for v in purpose["values"]] == ["work", "shopping"]  # the largest first
+    assert purpose["values"][0]["said"] == "Work"
+    low = (0.5 * 900 + 0.1 * 200 + 0.3 * 500 + 0.2 * 70) / (900 + 200 + 500 + 50 + 70)
+    assert income["values"][0]["share"]["cheap"]["AM"] == pytest.approx(low)
+    riders = got["transit"][0]["values"][0]["share"]["base"]
+    assert riders["all"] == pytest.approx((0.6 * 40 + 0.5 * 8 + 0.1 * 100) / 148)
+
+
+def test_one_group_on_every_road_and_line(split):
+    got = ask(split, "network/who", base="base", run="cheap", what="roads", by="income", value="1")[1]["links"]
+    assert got["cheap"]["AM"]["id"] == ["1", "2", "3", "4", "9"]
+    assert got["base"]["AM"]["part"] == [450, 20, 150, 0, 14] and got["cheap"]["AM"]["all"] == [
+        1800,
+        400,
+        1000,
+        100,
+        140,
+    ]
+    assert got["cheap"]["PM"]["sampled"] == [30, 80, 40, 5, 7]
+    got = ask(split, "network/who", base="base", what="transit", by="income", value="1")[1]
+    pieces, lines = got["pieces"]["base"]["AM"], got["lines"]["base"]["AM"]
+    assert dict(zip(pieces["id"], pieces["part"], strict=True)) == {"11-12-bus": 22, "12-13-bus": 15, "12-13-rail": 10}
+    assert dict(zip(lines["id"], lines["all"], strict=True)) == {"b1": 40, "b2": 8, "r": 100}
+    assert ask(split, "network/who", base="base", what="ships", by="income", value="1")[0] == 409
+
+
+@pytest.mark.parametrize(
+    ("what", "of", "low", "sampled"),
+    [("link", "1", 450, 45), ("piece", "11-12-bus", 22, 22), ("line", "b1", 24, 24)],
+)
+def test_who_uses_one_road_and_one_line(split, what, of, low, sampled):
+    who = ask(split, "network/at", base="base", what=what, of=of)[1]["who"]
+    assert who["amount"]["base"]["income"]["1"]["AM"] == pytest.approx(low)
+    assert who["sampled"]["base"]["income"]["1"]["AM"] == pytest.approx(sampled)
+    assert sum(who["amount"]["base"]["purpose"][v]["AM"] for v in ("work", "shopping")) == pytest.approx(
+        sum(who["amount"]["base"]["income"][v]["AM"] for v in "12")
+    )
+
+
 def test_a_road_just_below_a_threshold_does_not_reach_it():
     assert _rounded(np.array([[0.8996, 0.9, 1.1363, np.nan]]), "full") == [[89.9, 90, 113.6, None]]
 

@@ -86,6 +86,14 @@ class Results:
         """What the transit assignment wrote, a row for each piece of a line and period (transit.parquet)."""
         return self._written("transit.parquet")
 
+    def road_users(self) -> pl.DataFrame | None:
+        """Who drives on each link, where the run says so: vehicles by period, split and value (road_users.parquet)."""
+        return self._written("road_users.parquet")
+
+    def transit_users(self) -> pl.DataFrame | None:
+        """Who rides on each piece of a line (transit_users.parquet)."""
+        return self._written("transit_users.parquet")
+
     def _written(self, name: str) -> pl.DataFrame | None:
         files = sorted((self.folder / "outputs").glob(f"*/{name}"))
         return pl.concat([pl.read_parquet(p) for p in files], how="diagonal_relaxed") if files else None

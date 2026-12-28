@@ -9,7 +9,7 @@ from typing import Any
 
 from choicegraph.extend import ExtensionStep, Library, SpecError, read_yaml
 
-from . import roads, transit
+from . import roads, transit, users
 
 AEQUILIBRAE = (
     Library("aequilibrae", "AequilibraE", "choicegraph[aequilibrae]", mac_first="brew install libomp"),
@@ -48,6 +48,14 @@ def _settings(assigns: bool) -> Callable[[dict, Callable[[str], Path | None], st
         return roads.check(f"{where} ({name})", opts)
 
     return options
+
+
+def _users_settings(given: dict, find: Callable[[str], Path | None], where: str) -> dict:
+    """The settings of the assignment whose volumes the step splits, and the matrices with by:."""
+    opts = {k: v for k, v in _classes(dict(given), find, where).items() if k != "transit"}  # it skims nothing
+    if "matrices" not in opts:
+        raise SpecError(f"{where}: aequilibrae.road_users needs matrices:, the od_matrices step with by:")
+    return roads.check(f"{where} (road_users)", opts)
 
 
 def _transit_settings(given: dict, find: Callable[[str], Path | None], where: str) -> dict:
@@ -91,6 +99,15 @@ STEPS = {
         _reads,
         _writes,
         "skims of the empty roads, so that every model reads skims of one network",
+        libraries=AEQUILIBRAE,
+    ),
+    "road_users": ExtensionStep(
+        users.road_users,
+        _users_settings,
+        lambda opts: ["links", f"od_matrices.{opts['matrices']}"],
+        lambda opts: [],
+        "split the volume of each road by who makes the trips, from the paths of the last road assignment",
+        skims=_given_trips,
         libraries=AEQUILIBRAE,
     ),
     "transit_assign": ExtensionStep(

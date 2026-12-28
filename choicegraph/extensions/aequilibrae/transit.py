@@ -29,6 +29,8 @@ The run folder's outputs/<package>/transit.parquet holds, for each piece of a li
 line runs in, its minutes (and distance, when transit_segments has one) and the riders who board at its
 first node, get off at its last, and ride it (load), in all and by class. `choicegraph compare` sums
 boardings, passenger hours and passenger distance from it.
+When the matrices have by: (core.tables.matrices), outputs/<package>/transit_users.parquet says who rides: a row for each piece,
+period and value, with its boardings, load and `sampled`, about how many riders of the run the load stands for.
 Transit times don't change with the riders (there is no crowding), so the step writes no skims: the road
 assignment writes them, on the roads it found (roads.py, `transit:`; skim_transit below).
 
@@ -51,7 +53,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import DataError, SpecError, StepContext, positions
+from choicegraph.extend import DataError, OdMatrices, SpecError, StepContext, positions
 
 _SETTINGS = {"matrices", "periods", "classes", "walk", "cores"}
 _DEFAULTS = {"wait": 0.5, "ride_share": 0.0, "key_within": 0.0}  # the settings that may be left out
@@ -665,23 +667,33 @@ def assign_transit(step: StepContext) -> None:
 
     scale, wait, cores = float(opts["scale"]), float(opts["wait"]), int(opts["cores"])
     out: list[pl.DataFrame] = []
+    users: list[pl.DataFrame] = []
     stranded: dict[str, float] = {}
     for period in opts["periods"]:
         pieces = timed(period)
         graph = transit_graph(pieces, period, near, zones, wait)
-        riders = {}
+        riders: dict[str, np.ndarray] = {}
+        groups: dict[tuple[str, str], np.ndarray] = {}
         for name in opts["classes"]:
             how = riding(opts, name)
-            usable, m = graph.usable(how.lines), demand.get((name, period))
-            m = np.zeros((len(zones),) * 2) if m is None else m * scale
+            usable, whole = graph.usable(how.lines), demand.get((name, period))
+            m = np.zeros((len(zones),) * 2) if whole is None else whole * scale
             alone = np.zeros_like(m, dtype=bool)
             if how.key and m.sum() > 0:  # riders take the key lines alone where the skims say they do
                 alone = transit_skims(graph, how, [], cores)[1]
-            riders[name], lost = assign_class(graph, m * ~alone, usable, how.perceived, cores)
-            if how.key:
-                on_key, lost_too = assign_class(graph, m * alone, usable & graph.usable(how.key), how.perceived, cores)
-                riders[name], lost = riders[name] + on_key, lost + lost_too
+            riders[name], lost = _ride(graph, m, alone, usable, how, cores)
             stranded[name] = stranded.get(name, 0.0) + lost
+            for by, its in demand.split(name, period).items():
+                # a search for each zone where trips end: the group with the most of them is what the others leave
+                left = riders[name]
+                *few, most = sorted(its, key=lambda v: len(np.unique(its[v].cell % len(zones))))
+                for value in few:
+                    got = _ride(graph, demand.full(its[value]) * scale, alone, usable, how, cores)[0]
+                    left = left - got
+                    groups[by, value] = groups.get((by, value), 0.0) + got
+                groups[by, most] = groups.get((by, most), 0.0) + np.maximum(left, 0.0)
+        if groups:
+            users.append(_users(graph.edges, groups, period, _rows_a_trip(demand, period) / scale))
         minutes = pieces.select("segment_id", "minutes")
         out.append(_by_segment(graph.edges, riders, period).join(minutes, on="segment_id", how="left"))
     first = ["segment_id", "line", "type", "period", "from_node", "to_node", "minutes"]
@@ -691,6 +703,8 @@ def assign_transit(step: StepContext) -> None:
     )
     table = table.select(*first, pl.exclude(first))
     table.write_parquet(step.outputs / "transit.parquet")
+    if users:
+        pl.concat(users).write_parquet(step.outputs / "transit_users.parquet")
     lost = sum(stranded.values())
     if lost > 0:
         warnings.warn(
@@ -700,6 +714,42 @@ def assign_transit(step: StepContext) -> None:
         )
     if step.loop:
         step.report(boardings=float(table["boardings"].sum()))
+
+
+def _ride(
+    graph: Graph, trips: np.ndarray, alone: np.ndarray, usable: np.ndarray, how: Riding, cores: int
+) -> tuple[np.ndarray, float]:
+    """assign_class on the lines `usable` allows, or where `alone` says so on the class's key lines."""
+    got, lost = assign_class(graph, trips * ~alone, usable, how.perceived, cores)
+    if not how.key:
+        return got, lost
+    on_key, more = assign_class(graph, trips * alone, usable & graph.usable(how.key), how.perceived, cores)
+    return got + on_key, lost + more
+
+
+def _rows_a_trip(demand: OdMatrices, period: str) -> float:
+    """How many rows of the run a trip of its matrices stands for in the period, before scale:."""
+    trips = sum(c.trips.sum() for (_, when), c in demand.sparse.items() if when == period)
+    return sum(n for (_, when), n in demand.rows.items() if when == period) / max(float(trips), 1e-9)
+
+
+def _users(edges: pl.DataFrame, groups: dict[tuple[str, str], np.ndarray], period: str, sampled: float) -> pl.DataFrame:
+    """Boardings and load of each group on each piece of a line, for the pieces that it rides."""
+    named = {f"g{i}": group for i, group in enumerate(groups)}
+    wide = _by_segment(edges, {k: groups[group] for k, group in named.items()}, period)
+    out = []
+    for k, (by, value) in named.items():
+        of = wide.select(
+            "segment_id",
+            pl.lit(period).alias("period"),
+            pl.lit(by).alias("by"),
+            pl.lit(value).alias("value"),
+            pl.col(f"boardings_{k}").cast(pl.Float32).alias("boardings"),
+            pl.col(f"load_{k}").cast(pl.Float32).alias("load"),
+            (pl.col(f"load_{k}") * sampled).cast(pl.Float32).alias("sampled"),
+        )
+        out.append(of.filter(pl.max_horizontal("boardings", "load") > 1e-6))
+    return pl.concat(out)
 
 
 def _by_segment(edges: pl.DataFrame, riders: dict[str, np.ndarray], period: str) -> pl.DataFrame:

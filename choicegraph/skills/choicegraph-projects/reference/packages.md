@@ -32,7 +32,8 @@ inputs:
   persons:    {file: persons, rename: {PERID: person_id}}
 ```
 
-The other keys are there when you need them. `choicegraph new` writes the most common ones into `project.yaml` as comments.
+The other keys are there when you need them. `choicegraph new` writes the most common ones into `project.yaml` as comments, and the
+[Project tab](ui-project.md) of the browser app changes the seed, the method, the sample, `save:` and `options:` for you.
 
 | you want | write |
 | --- | --- |

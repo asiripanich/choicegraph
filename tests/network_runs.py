@@ -51,6 +51,49 @@ def assigned(run: Path, scale: float = 1.0, transit: bool = True) -> None:
     pl.DataFrame(pieces, schema=schema, orient="row").write_parquet(folder / "transit.parquet")
 
 
+# who uses them: low income people's share of each road and each line, the rest have a high income; and of every link and line a quarter shops
+LOW = {1: 0.5, 2: 0.1, 3: 0.3, 4: 0.0, 9: 0.2}
+LOW_RIDERS = {"b1": 0.6, "b2": 0.5, "r": 0.1}
+SAMPLED = 0.1  # trips of the run for each vehicle; a rider is one
+
+
+def used(run: Path, scale: float = 1.0) -> None:
+    """Who makes the trips of `assigned`."""
+    folder = run / "outputs" / "roads"
+
+    def split(low: float) -> dict[tuple[str, str], float]:
+        return {
+            ("income", "1"): low,
+            ("income", "2"): 1 - low,
+            ("purpose", "work"): 0.75,
+            ("purpose", "shopping"): 0.25,
+        }
+
+    links = [
+        (link, period, *group, share * volume[at] * scale, share * volume[at] * SAMPLED)
+        for link, (_, _, volume, _) in LINKS.items()
+        for at, period in enumerate(PERIODS)
+        for group, share in split(LOW[link]).items()
+    ]
+    columns = ["link_id", "period", "by", "value", "vehicles", "sampled"]
+    pl.DataFrame(links, schema=columns, orient="row").write_parquet(folder / "road_users.parquet")
+    pieces = [
+        (
+            segment,
+            period,
+            *group,
+            share * on * scale / (1 + at),
+            share * load * scale / (1 + at),
+            share * load / (1 + at),
+        )
+        for segment, (line, _, _, _, on, load) in SEGMENTS.items()
+        for at, period in enumerate(PERIODS)
+        for group, share in split(LOW_RIDERS[line]).items()
+    ]
+    columns = ["segment_id", "period", "by", "value", "boardings", "load", "sampled"]
+    pl.DataFrame(pieces, schema=columns, orient="row").write_parquet(folder / "transit_users.parquet")
+
+
 def places(root: Path, more: str = "") -> None:
     """Give the project the places of the nodes. more: what else `map:` says."""
     (root / "inputs").mkdir(exist_ok=True)

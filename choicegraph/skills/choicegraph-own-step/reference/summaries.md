@@ -35,8 +35,8 @@ tables.
 The first three take `from:`, the table as the run ends, and `where:`, an expression for
 the rows to take. `value:` and `where:` are [expressions](https://cg.amarin.dev/stable/models/spec.html) over the table's
 columns: its attributes, derived columns, the choices a step wrote with `as:` and the
-columns python steps made. A column of a linked row, such as the household's income,
-needs a derived column.
+columns python steps made. A column of a linked row, such as the household's income, and a count or a sum of other rows
+need a derived column.
 
 Every row counts its `weight` column, or 1. So a table with weights and one with a row
 per person give the same summaries.

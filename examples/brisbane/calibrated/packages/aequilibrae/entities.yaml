@@ -1,0 +1,5 @@
+# The columns of road_links.parquet beyond the extension's from_node and to_node. ../../../loads.py makes them.
+entities:
+  links:
+    key: link_id    # one row a direction
+    attrs: [km, empty_time, capacity, alpha, toll]

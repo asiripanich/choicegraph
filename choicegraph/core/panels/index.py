@@ -33,10 +33,10 @@ from ..packages.decl import HOUSEHOLDS
 from ..packages.depends import read_by, stored, to_load
 from ..settings.segments import compared_with, filter_tree
 from ..tables import expr as cexpr
-from ..tables.summaries import compute, merged
+from ..tables.summaries import Summary, compute, merged
 from ..world.layout import Layout
 from . import arrays, by_zone, choice_sets, coded, columns, counting, lots, meaning, offered, source
-from .arrays import Arrays, InFolder, InMemory
+from .arrays import Arrays, InFolder, InMemory, OnTop
 from .choice_sets import Group, Sets
 from .coded import Coded
 from .columns import Columns
@@ -576,6 +576,23 @@ class Index:
                 its = lots.under(self._lots(level.parent), self._hung(table).parent)
             made.lots[table] = self._arrays.put(its)
         return self._arrays.get(made.lots[table])
+
+    def worked_out(self, s: Summary) -> pl.DataFrame:
+        """The table of a summary that is none of the run's panels, and no Python one, of every row. Nothing of it is kept."""
+        kept, table = OnTop(self._arrays), str(s.table)
+        if table not in self._made.heights:
+            raise SpecError(f"the run has no table {table!r}; try {', '.join(self._made.heights)}")
+        c = coded.coded(s, self._columns, s.name, kept, self._skims, self.decl.constants)
+        self._columns.rest()
+        weight = self._arrays.get(self._made.weights[table]) if table in self._made.weights else None
+        if c.codes is None:
+            counts = counting.every_row(self._made.heights[table], None, weight)
+        else:
+            values = None if c.values is None else kept.get(c.values)
+            extremes = values is not None and s.stat in ("min", "max")
+            asked = counting.Asked(kept.get(c.codes), len(c.groups), values, extremes)
+            counts = counting.counted([asked], None, weight)[0]
+        return merged(s, [coded.share(s, c.groups, counts)])
 
     def reached(self, panel: Panel) -> bool:
         """Whether filters narrow the panel: it counts rows of a table that belongs to households, or is worked out in

@@ -7,6 +7,7 @@ repository (`git clone`, then `uv sync`), because the example folders are not in
 |---|---|---|
 | [`mtc_region`](#mtc_region) | the MTC models with a road assignment loop on the whole Bay Area, 50,000 households | [Run the MTC loop example](mtc-loop.md) |
 | [`mtc_small`](#mtc_small) | the same loop, small: 25 zones of San Francisco, 5,000 households | [The small version](mtc-loop.md#the-small-version) |
+| [`mtc_segments`](#mtc_segments) | car ownership on weighted segments of households, in a fractional run | [Micro and fractional runs](concepts/micro-fractional.md) |
 | [`mtc_estimation`](#mtc_estimation) | the coefficients of the MTC models fitted to a survey, ActivitySim's own estimation example | [Estimation](estimation.md) |
 | [`brisbane`](#brisbane) | a new city from open data: survey, map and timetable to fitted and calibrated models and a run of the whole region | [Brisbane, step by step](brisbane.md) |
 | [`own_code`](#own_code) | the MTC models plus a Python step, a summary and an extension kind of the project's own | [Write your own step](models/write-your-own-step.md), [Writing an extension](develop/extensions.md) |
@@ -63,6 +64,25 @@ $ uv run choicegraph run WORK/project --out WORK/run
 transit in every pass, shadow prices, the traffic that households don't make, and
 [the whole region](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region).
 
+## mtc_segments
+
+**What it shows.** A [fractional run](concepts/micro-fractional.md): each row is a segment of households that are alike, and
+gets the probability of every number of cars. The models are accessibility and car ownership of the MTC starter, on the
+5,000 households of prototype_mtc, which become 1,477 segments.
+
+**What to look at.** `adapters.py`, which makes the segments, and `packages/report/`, which adds up the expected households
+by zone.
+
+**How to run it.** [Its README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_segments#readme) downloads the data (4 MB) to the
+project's `inputs/`, then:
+
+```console
+$ uv run choicegraph run examples/mtc_segments --mode fractional --name base
+```
+
+**Expected output.** A second or two once the skim store is built. `runs/base/outputs/report/summaries/cars.csv` has 3,206
+households with no car, 1,723 with one and 72 with two or more.
+
 ## mtc_estimation
 
 **What it shows.** [Estimation](estimation.md) from a survey's own files: 2,000 households of San Francisco with 5,778 tours and
@@ -93,10 +113,11 @@ trip_mode_choice: 67 of 264 coefficients fitted to 14,194 choosers
 ## brisbane
 
 **What it shows.** How a city that has no model gets one, from files that anyone can download: a household travel survey, the
-street map and a transit timetable of South East Queensland. Its roads don't yet carry its own traffic, so nothing here is a forecast.
+street map and a transit timetable of South East Queensland. Its own trips make the traffic on
+its roads. No traffic count has tested them yet, so nothing here is a forecast.
 
 **What to look at.** `project/` has the models' specs, eight `estimations/` and the fitted `coefficients/`; `calibrated/` the five
-`calibrations/` and the constants that they moved, with a scenario of faster transit and
+`calibrations/`, the constants that they moved, the loop with the roads, a scenario of faster transit and
 [a study of how sure it is](how-sure.md#brisbane-a-forecast-with-its-range).
 
 **How to run it.**
@@ -105,10 +126,10 @@ street map and a transit timetable of South East Queensland. Its roads don't yet
 $ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --with fastexcel==0.22.0 \
     python examples/brisbane/build.py
 $ uv run choicegraph estimate modes examples/brisbane/project
-$ uv run choicegraph run examples/brisbane/calibrated --sample 100000
+$ uv run --extra aequilibrae choicegraph run examples/brisbane/calibrated --sample 100000 --flow models    # without the loop
 ```
 
-**Expected output.** The build downloads 430 MB and takes about 7 minutes on 4 cores, the estimation a minute and a half and the run a
+**Expected output.** The build downloads 430 MB and takes about 10 minutes on 4 cores, the estimation a minute and a half and the run a
 minute. [Brisbane, step by step](brisbane.md) explains each part, and [this page](brisbane-calibration.md) sets the region beside
 households, tickets and a census it has not seen.
 

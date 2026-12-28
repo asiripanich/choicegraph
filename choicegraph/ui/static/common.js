@@ -39,7 +39,7 @@ export function useDraft(text, what = "term") {
 
 // A box of text: Enter, or leaving it, saves what is typed, and Escape drops it. As a number of the sheet (Num): what is typed
 // stays there when an answer or another's edit of the file comes in. begins: told when the typing starts
-export function Box({ value, save, begins, ...more }) {
+export function Box({ value, save, begins, tag = "input", ...more }) {
   const [text, setText] = useState(null);  // what is typed and not confirmed yet; null when nothing is
   const [sent, setSent] = useState(null);  // what is confirmed and not in the file yet
   const own = useRef(null);
@@ -55,7 +55,7 @@ export function Box({ value, save, begins, ...more }) {
     await save(text.trim());
     if (saves.current === mine) setSent(null);
   };
-  return html`<input ref=${own} spellcheck="false" readonly=${locked} value=${text === null ? now : text} onInput=${type} onBlur=${put}
+  return html`<${tag} ref=${own} spellcheck="false" readonly=${locked} value=${text === null ? now : text} onInput=${type} onBlur=${put}
     onKeyDown=${(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { setText(null); requestAnimationFrame(() => own.current && own.current.blur()); } }} ...${more} />`;
 }
 
@@ -82,6 +82,13 @@ export const Fold = ({ name, at, shown, show }) => html`<button class="fold" ari
 
 // puts the keyboard on what find() gives, once the page shows the last change
 export const focusOn = (find) => requestAnimationFrame(() => { const to = find(); if (to) to.focus(); });
+
+// the box that has the keyboard when a form opens: ref=${useFirst()}
+export function useFirst() {
+  const box = useRef(null);
+  useEffect(() => { if (box.current) box.current.focus(); }, []);
+  return box;
+}
 
 // a number as the table shows it: three decimals, or two digits of a small one
 export function fmt(v, digits = 3) {
@@ -122,6 +129,8 @@ export function hourName(h) {
 }
 
 export const stageName = (s) => { const t = (s || "steps").replace(/_/g, " "); return t[0].toUpperCase() + t.slice(1); };
+// an example of a name, in capitals where the model's own options are
+export const inCase = (model, name) => model.options.length && model.options[0].code === model.options[0].code.toUpperCase() ? name.toUpperCase() : name;
 export const labelOf = (id) => id.slice(id.indexOf(".") + 1);
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 // a long name may break after an underscore

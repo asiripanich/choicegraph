@@ -21,12 +21,47 @@ A later model can split each row into one row per option (weight times
 probability), take an expected value, or sum weight times probability by zone into
 matrices.
 
+The log then holds one row per chooser and option, and `shares()` gives the same kind of table as a micro run.
+
+## Try it: car ownership by segment
+
+The example `examples/mtc_segments` in the repository groups the 5,000 households of ActivitySim's prototype_mtc into
+1,477 segments of households that are alike, and gives each the probability of every number of cars. In a copy of the
+repository, this brings the example's data (4 MB, once) and runs it:
+
 ```console
-$ choicegraph run tests/data/city --packages travel --mode fractional --option segment_size=50
+$ curl -fsSL --create-dirs --output-dir examples/mtc_segments/inputs --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
+$ choicegraph run examples/mtc_segments --mode fractional --name base
 ```
 
-The log then holds one row per chooser and option, and `shares()` gives the same
-kind of table as a micro run.
+```{raw} html
+:file: ../_generated/showcase/fractional-cars.html
+```
+
+The run ends with two tables in `runs/base/outputs/report/summaries/`: the expected households with each number of cars,
+for every zone together (`cars.csv`) and for each (`cars_by_zone.csv`). No draws are made, so a second run gives the
+same numbers, and what differs between two scenarios is all from the scenario.
+
+Grouping the households changes little here: against the same run on all 5,000 one by one, no total moves by more than
+1.2 households.
+
+<details>
+<summary>How the example is put together</summary>
+
+It `extends: activitysim/mtc`, so the data and coefficients are the MTC starter's, and it holds only what differs:
+
+- **The segments.** `adapters.py` groups the households by what the utility of car ownership tells apart: home zone,
+  drivers, workers, children and young adults by age, and income band. It keeps one household of each group, with its
+  people, and writes the group's size in the column `weight`. `entities.yaml` says `weight: true` for households.
+  Your own segments are made the same way, or read from a file that has one row per segment.
+- **The run order.** Accessibility and car ownership only. Every other model of the starter needs one choice for
+  each chooser.
+- **The model.** The starter's car ownership, under a step name of its own, so that it writes no column of one choice.
+  One term is left out, the time a car saves on the way to work, which needs each worker's workplace.
+- **The report.** A Python step adds up each segment's households times its probabilities, by zone, from the choice
+  log.
+
+</details>
 
 ## Choosing between them
 

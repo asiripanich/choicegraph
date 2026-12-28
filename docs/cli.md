@@ -167,7 +167,7 @@ mtc_small: not on this machine yet, and a run needs it:
       .../.venv/bin/python .../benchmarks/aequilibrae/network.py .../inputs/network/cache .../inputs/network/links.parquet
   - missing: inputs/network/transit_segments and inputs/network/walk_links. To bring the transit lines, run:
       .../.venv/bin/python .../benchmarks/aequilibrae/transit.py .../inputs/network/cache .../inputs/network
-  - AequilibraE is not installed, and aequilibrae.free_flow, aequilibrae.assign and aequilibrae.transit_assign need it. To install it, run:
+  - AequilibraE is not installed, and aequilibrae.free_flow, aequilibrae.assign, aequilibrae.transit_assign and aequilibrae.road_users need it. To install it, run:
       uv sync --inexact --project ... --extra aequilibrae
 mtc_small: no problems in 2 packages and 33 models (names and links checked; data is not loaded)
 ```
@@ -648,7 +648,8 @@ that is missing.
 
 ## local.yaml
 
-A file at the project root, not in Git, with this machine's settings. Every key may be left out:
+A file at the project root, not in Git, with this machine's settings. The browser app has them under [This machine](ui-project.md#this-machine).
+Every key may be left out:
 
 ```yaml
 inputs_dir: ~/data/mtc     # the folder of the input files, instead of the project's inputs/

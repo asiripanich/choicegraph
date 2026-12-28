@@ -141,7 +141,8 @@ Only a folder that holds a `run.json`, or the `seeds.json` of several seeds, is 
 
 ## What a run keeps
 
-A run writes the results that its `run:` lists. `save:` in `project.yaml` says what it keeps beside them:
+A run writes the results that its `run:` lists. `save:` in `project.yaml` says what it keeps beside them, or pick it
+[in the browser app](ui-project.md#what-a-run-keeps):
 
 ```yaml
 save:

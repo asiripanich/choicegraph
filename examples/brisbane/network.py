@@ -20,7 +20,7 @@ from zones import METRES
 
 FIRST_NODE = 10_001  # the zones have the numbers below
 PERIODS = {"EA": (0, 6), "AM": (6, 9), "MD": (9, 15), "PM": (15, 19), "EV": (19, 28)}  # hours of the day: from, to
-# speed in km/h where the map says none, and vehicles an hour in one direction
+# speed in km/h where the map says none
 SPEED = {
     "motorway": 100,
     "trunk": 80,
@@ -29,15 +29,6 @@ SPEED = {
     "tertiary": 60,
     "unclassified": 60,
     "residential": 50,
-}
-CAPACITY = {
-    "motorway": 4000,
-    "trunk": 3000,
-    "primary": 1800,
-    "secondary": 1400,
-    "tertiary": 1000,
-    "unclassified": 700,
-    "residential": 500,
 }
 SLOWER = {"residential": 0.8, "living_street": 0.7}  # nobody drives a street of houses at its limit
 # seconds lost at a joint of streets, by the class of the road one is on: signals, giving way, turning
@@ -117,7 +108,13 @@ def roads(streets: gpd.GeoDataFrame, cut: pd.DataFrame, nodes: pd.DataFrame, zon
     ways = {}
     for heading in ("forward", "backward"):
         ways[heading] = drivable & ~streets["access_restrictions"].map(lambda r, h=heading: _denied(r, h))
-    c = cut.assign(speed=speed.to_numpy()[cut["row"]], capacity=kind.map(CAPACITY).fillna(300).to_numpy()[cut["row"]])
+    say = {
+        "speed": speed,
+        "name": streets["names"].map(lambda n: n["primary"] if n else None),
+        "ramp": streets["subclass"] == "link",
+        "one_way": ways["forward"] != ways["backward"],
+    }
+    c = cut.assign(**{what: column.to_numpy()[cut["row"]] for what, column in say.items()})
     c["lost"] = c["class"].map(JOINT).fillna(2.0) / 60
     go = c[ways["forward"].to_numpy()[c["row"]]].rename(columns={"a": "from_node", "b": "to_node"})
     back = c[ways["backward"].to_numpy()[c["row"]]].rename(columns={"b": "from_node", "a": "to_node"})
@@ -133,11 +130,13 @@ def roads(streets: gpd.GeoDataFrame, cut: pd.DataFrame, nodes: pd.DataFrame, zon
     local = links[~links["class"].isin(NOT_WALKED)]
     doors = nodes[nodes["node"].isin(local["from_node"])]
     connect = _connect(zones, doors, 4, 20.0)
-    connect = connect.assign(**{"class": "zone", "speed": 20.0, "capacity": 99999.0})
+    connect = connect.assign(**{"class": "zone", "speed": 20.0, "name": None, "ramp": False, "one_way": False})
     connect["free_flow_time"] = connect["km"] / 20 * 60
     links = pd.concat([links, connect], ignore_index=True)
     links["link_id"] = np.arange(1, len(links) + 1)
-    return links[["link_id", "from_node", "to_node", "class", "km", "speed", "capacity", "free_flow_time"]]
+    return links[
+        ["link_id", "from_node", "to_node", "class", "name", "ramp", "one_way", "km", "speed", "free_flow_time"]
+    ]
 
 
 def _connect(zones: pl.DataFrame, doors: pd.DataFrame, how_many: int, speed: float) -> pd.DataFrame:

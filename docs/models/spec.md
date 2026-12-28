@@ -120,8 +120,8 @@ A model with `alternatives_from:` has one utility for every alternative, so its
 values per chooser and alternative.
 
 :::{note}
-**Planned for the grammar:** `bands()` and `cut()`, and aggregates over related rows such as `count(members, worker)`.
-A [derived column](../concepts/entities.md#links-to-many-rows) counts related rows today.
+**Planned for the grammar:** `bands()` and `cut()`. An attribute can't count related rows, `count(members, worker)`: make that a column in
+[`prepare:`](prepare.md#the-prepare-block).
 :::
 
 ## Utilities
