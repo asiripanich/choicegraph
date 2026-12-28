@@ -442,6 +442,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "how-sure-is-your-forecast",
+        "How sure is your forecast?",
+        "0:54",
+        "ui-studies",
+        "Type how far off a number may be, run the model many times, and see how far each result can move.",
+        commit="d82e77b98e4021977c15be7954390d469cd32b38",
+        group="videos-app",
+    ),
+    Video(
         "run-tab",
         "Run your model and see where the time goes",
         "1:07",

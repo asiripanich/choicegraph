@@ -1,11 +1,12 @@
 // The form of the Run screen, in the panel of the graph: what to start. The project as it is, its scenarios and its studies are
-// ticked together. The server says which commands that makes, how many runs, and which saved runs make way (ui/commands.py):
+// ticked together, and a ticked study shows what it draws (study-run.js). The server says which commands that makes, how many runs, and which saved runs make way (ui/commands.py):
 // it shows before anything starts. A calibration is started by itself (calibrate.js), and so is an estimation (estimate.js).
 import { html, useEffect, useState } from "./vendor/preact-htm.js";
 import { api, first, plural } from "./common.js";
 import { CalibrateForm } from "./calibrate.js";
 import { EstimateForm } from "./estimate.js";
 import { Problems, ToGet } from "./problems.js";
+import { StudyDraws } from "./study-run.js";
 
 // what the form holds: the things that are ticked, and what its boxes say; an empty one is as the project says. as, passes: a
 // calibration's. more: whether the machine's part is open
@@ -34,9 +35,9 @@ function useWould(ask, reads) {
 // data: the saved runs, and the things that can be ticked; flows, chosen: those of run:, and the one to run; reads: changes with the
 // files of the project; here: the steps that can be opened; send(body, form): start it, and what the form holds then;
 // calibrates: null, or {list, name, what} of the calibrations; calibrate(name): show one (null: a run); setUp(name): the page to change one, or to make one with no name; estimates: whether the
-// estimations show; estimate(name): the page of one, to make one with no name, and here with none said; close: back to the run
+// estimations show; estimate(name): the page of one, to make one with no name, and here with none said; toStudy: to the studies; close: back to the run
 // that is shown, when there is one
-export function RunForm({ data, form, setForm, plan, flows, chosen, reads, open, here, send, calibrates, calibrate, setUp, estimates, estimate, close }) {
+export function RunForm({ data, form, setForm, plan, flows, chosen, reads, open, here, send, calibrates, calibrate, setUp, estimates, estimate, toStudy, close }) {
   const problems = plan && !plan.error ? plan.problems : [], lacks = plan && !plan.error ? plan.to_get : [];
   const before = html`
     ${plan && plan.error ? html`<div class="fit bad">The project does not read, so a run would not start: ${plan.error}</div>` : null}
@@ -47,14 +48,14 @@ export function RunForm({ data, form, setForm, plan, flows, chosen, reads, open,
   return html`${close ? html`<button class="g-close" aria-label="Close" onClick=${close}>×</button>` : null}
     <nav class="vtabs" aria-label="What to start">${tab(!calibrates && !estimates, () => calibrate(null), "Run the model")}${tab(Boolean(calibrates), () => calibrate(""), "Calibrate it")}${tab(Boolean(estimates), () => estimate(), "Estimate it")}</nav>
     ${estimates ? html`<${EstimateForm} signature=${reads} show=${estimate} />` : before}
-    ${estimates ? null : !calibrates ? html`<${Runs} ...${{ data, form, setForm, flows, chosen, reads: `${reads} ${data.runs.map((r) => `${r.name} ${r.status} ${r.started}`)}`, send, stopped: blocked(plan) }} />` :
+    ${estimates ? null : !calibrates ? html`<${Runs} ...${{ data, form, setForm, flows, chosen, reads: `${reads} ${data.runs.map((r) => `${r.name} ${r.status} ${r.started}`)}`, send, toStudy, stopped: blocked(plan) }} />` :
       calibrates.list ? html`<${CalibrateForm} list=${calibrates.list} name=${calibrates.name} pick=${calibrate} what=${calibrates.what} form=${form} setForm=${setForm} runs=${data.runs}
         send=${send} lint=${blocked(plan)} open=${open} here=${here} setUp=${setUp} />` : html`<p>Reading…</p>`}`;
 }
 
 const BOXES = ["sample", "seed", "seeds", "memory", "workers", "at_once", "cores", "checkpoint"];
 
-function Runs({ data, form, setForm, flows, chosen, reads, send, stopped }) {
+function Runs({ data, form, setForm, flows, chosen, reads, send, toStudy, stopped }) {
   const [asking, setAsking] = useState(null);  // the saved runs that a second click replaces
   const things = data.things.filter((t) => form.things.includes(t.id) && !t.wrong);
   const studies = things.filter((t) => t.draws !== null), models = things.filter((t) => t.draws === null);
@@ -89,6 +90,7 @@ function Runs({ data, form, setForm, flows, chosen, reads, send, stopped }) {
   return html`
     ${data.things.length > 1 ? html`<h4>What to run</h4><ul class="r-ticks">${data.things.map(tick)}</ul>` : null}
     ${would && ask && would.no_base ? html`<p class="r-hint">There is no run of the project as it is yet to compare with. Tick it too: it goes first, and the scenarios start from the road times that it ends on.</p>` : null}
+    ${studies.map((t) => html`<${StudyDraws} key=${`${t.id} draws`} name=${t.name} alone=${things.length === 1} reads=${reads} change=${toStudy} />`)}
     ${stale.map((t) => html`<div class="fit bad" key=${t.id}>The runs saved in <span class="mono">${run(would.saves[t.id])}</span> are not what this study would make now: ${would.studies[t.name].changed}.
       <label class="r-again"><input type="checkbox" checked=${form.again} onChange=${(e) => put({ again: e.target.checked })} /> Make all its runs again</label></div>`)}
     ${flows.length > 1 ? html`<label class="r-field"><span>Flow</span><select value=${chosen} onChange=${set("flow")}>

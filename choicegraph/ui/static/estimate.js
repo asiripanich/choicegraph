@@ -4,7 +4,7 @@
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { MovesEntry, Pattern } from "./calibrate-moves.js";
 import { numeric, useAsked } from "./calibrate-setup.js";
-import { api, Box, first, kept, plural, useKept } from "./common.js";
+import { api, Box, first, kept, Pick, plural, Tick, useKept, useSent } from "./common.js";
 import { Found } from "./estimate-report.js";
 
 const EMPTY = { name: "", description: "", survey: "", models: [] };  // models: [{name, written: {observed, weight, sample}}]
@@ -99,14 +99,18 @@ function Made({ name, signature, go, saved, runs }) {
     look();
     return () => { stop = true; clearTimeout(timer); };
   }, [goes]);
-  const send = async (op, more) => {
+  const write = async (op, more) => {
     try {
       const out = await api("estimation", { op, name, ...more });
       setError(null);
       saved(out.changes);
-      setTimes((n) => n + 1);
       return true;
     } catch (e) { setError(String(e.message || e)); return false; }
+  };
+  const send = async (op, more) => {  // what was typed shows until the page has read it
+    const done = await write(op, more);
+    if (done) { setTimes((n) => n + 1); await got.next(); }
+    return done;
   };
   const run = async (body) => { try { setError(null); setFit(await api("estimate", body)); setTab("result"); } catch (e) { setError(String(e.message || e)); } };
   if (!it) return html`<main class="page csetup"><p class="loading">${got.error || "Reading the estimation…"}</p></main>`;
@@ -118,7 +122,7 @@ function Made({ name, signature, go, saved, runs }) {
       <span class="right row-gap"><button class="btn" onClick=${() => setGoing(!going)}>Delete</button>
         ${goes && mine ? html`<button class="btn" onClick=${() => run({ stop: true })}>Stop</button>` : html`<button class="btn strong" disabled=${!ready || goes} title=${goes ? `The estimation ${fit.name} is going` : ""} onClick=${() => run({ name })}>${has ? "Fit it again" : "Start the fit"}</button>`}</span></div>
     ${going ? html`<div class="notice" role="alert"><span>The files of <span class="mono">estimations/${name}</span> are deleted. What it found stays in <span class="mono">runs/${name}</span>, and so do values that were accepted.</span>
-      <button class="btn" onClick=${async () => { if (await send("delete")) go(null); }}>Delete it</button><button class="btn" onClick=${() => setGoing(false)}>Keep it</button></div>` : null}
+      <button class="btn" onClick=${async () => { if (await write("delete")) go(null); }}>Delete it</button><button class="btn" onClick=${() => setGoing(false)}>Keep it</button></div>` : null}
     ${it.error ? html`<div class="fit bad" role="alert"><b>The file does not read.</b> ${it.error}</div>` : html`
       <${Box} data-words class="cs-say" aria-label="What it is for" placeholder="What it is for, in one line" value=${it.description} save=${(v) => send("key", { path: ["description"], value: v })} />
       <nav class="vtabs" aria-label="Parts">${pick("setup", "Set-up")}${pick("result", "Result")}</nav>
@@ -161,9 +165,9 @@ function WhichSurvey({ path, start, said, save }) {
   const rows = said && !said.error ? said.holds : [];
   return html`<section class="cs-part" aria-label="The survey"><h2><i>1</i>The survey</h2>
     <p class="mut">A project of its own, which holds what people said they did: its households, persons, tours and trips.</p>
-    <div class="es-survey">${start.surveys.length ? html`<select aria-label="Survey" value=${other ? OTHER : path} onChange=${(e) => { const v = e.target.value; setTyping(v === OTHER); if (v !== OTHER) save(v); }}>
-      ${start.surveys.map((s) => html`<option value=${s.path}>${s.name}</option>`)}<option value=${OTHER}>Another folder…</option></select>` : null}
-      ${other ? html`<${Box} class="cbox wide mono" aria-label="The survey's folder, from the project's" placeholder="../survey_2023" value=${known ? "" : path} save=${(v) => { setTyping(false); return v && save(v); }} />` : null}
+    <div class="es-survey">${start.surveys.length ? html`<${Pick} aria-label="Survey" value=${other ? OTHER : path} save=${(v) => { setTyping(v === OTHER); return v !== OTHER && save(v); }}>
+      ${start.surveys.map((s) => html`<option value=${s.path}>${s.name}</option>`)}<option value=${OTHER}>Another folder…</option></${Pick}>` : null}
+      ${other ? html`<${Box} class="cbox wide mono" aria-label="The survey's folder, from the project's" placeholder="../survey_2023" value=${known ? "" : path} save=${async (v) => { if (!v || await save(v) !== false) setTyping(false); }} />` : null}
       ${rows.length ? html`<span class="mut sm">It has ${rows.join(", ")}.</span>` : null}</div>
     ${said && said.error ? html`<p class="cs-why" role="alert">${said.error}</p>` : null}
     ${!start.surveys.length ? html`<p class="mut sm">No survey project was found beside this one. It is a folder with a <span class="mono">project.yaml</span> that says <span class="mono">extends:</span> this project, and the survey's tables under <span class="mono">inputs:</span>.</p>` : null}</section>`;
@@ -181,11 +185,12 @@ function Models({ models, start, tables, ops }) {
 }
 
 function ModelCard({ m, of, tables, save, drop, up, down }) {
+  const [w, send] = useSent(m.written, save);
   const its = of || { said: m.name, choosers: "", observed: null };
-  const has = tables[its.choosers], w = m.written;
+  const has = tables[its.choosers];
   const own = its.observed && /^\w+\.\w+$/.test(its.observed) ? its.observed.split(".")[1] : null;
   const lacks = !w.observed && has && (own ? !has.includes(own) : Boolean(its.needs));
-  const put = (key, v) => { const next = { ...w }; if (v === null || v === "") delete next[key]; else next[key] = v; return save(next); };
+  const put = (key, v) => { const next = { ...w }; if (v === null || v === "") delete next[key]; else next[key] = v; return send(next); };
   const column = (key, label, none) => has ? html`<select aria-label=${label} value=${w[key] || ""} onChange=${(e) => put(key, e.target.value)}><option value="">${none}</option>${has.map((c) => html`<option value=${`${its.choosers}.${c}`}>${its.choosers}.${c}</option>`)}
       ${w[key] && !has.includes(w[key].split(".")[1]) ? html`<option value=${w[key]}>${w[key]}</option>` : null}</select>` :
     html`<${Box} class="cbox wide mono" aria-label=${label} placeholder=${none} value=${w[key] || ""} save=${(v) => put(key, v)} />`;
@@ -239,7 +244,7 @@ function Parts({ it, start, survey, send }) {
     <section class="cs-part" aria-label="More settings"><button class="link" aria-expanded=${more ? "true" : "false"} onClick=${() => setMore(!more)}>${more ? "Fewer settings" : "More settings"}</button>
       ${more ? html`<div class="cs-rows">
         <label><span>A number needs at least<small>This many choices that ask for more of it, and as many for less. With fewer it stays as it is.</small></span><${Box} class="cbox" inputmode="numeric" placeholder=${String(start.standard.min_choosers)} value=${it.raw.min_choosers === undefined ? "" : String(it.raw.min_choosers)} save=${(v) => send("key", { path: ["min_choosers"], value: numeric(v) })} /></label>
-        <label><span>Hold one weight of each size term<small>The others are then relative to it. Without it they have no scale of their own.</small></span><input type="checkbox" checked=${it.hold_size_unit} onChange=${(e) => send("key", { path: ["hold_size_unit"], value: e.target.checked ? null : false })} /></label></div>` : null}</section>`;
+        <label><span>Hold one weight of each size term<small>The others are then relative to it. Without it they have no scale of their own.</small></span><${Tick} value=${it.hold_size_unit} save=${(on) => send("key", { path: ["hold_size_unit"], value: on ? null : false })} /></label></div>` : null}</section>`;
 }
 
 // the numbers that the file beside a model holds, such as those of an import that ActivitySim does not estimate either

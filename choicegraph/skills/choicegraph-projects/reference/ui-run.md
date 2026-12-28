@@ -21,7 +21,7 @@ To fit a model to a survey, see [Estimate in the app](ui-estimate.md).
 |---|---|
 | **The project as it is** | one run, `base` |
 | **a [scenario](scenarios.md)** | one run with its changes, under its own name |
-| **a [study](studies.md)** | many runs, each with other numbers: the form says how many. It keeps the ones that are there already |
+| **a [study](ui-studies.md#run-it)** | many runs, each with other numbers: the form says how many. It keeps the ones that are there already |
 
 The project as it is goes first, because the scenarios [start from the road times](scenarios.md#starting-from-the-base-run) that it ends on and are compared with it.
 Several scenarios go [at the same time](scenarios.md#memory-and-time) where the memory and the cores allow.

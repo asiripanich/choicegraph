@@ -70,6 +70,7 @@ IN_THE_APP = [
         "#calibration/NAME",
     ),
     ("estimation", r".*", "#estimation/NAME"),
+    ("study", r".*", "#scenarios"),
     ("summaries", r"summaries(\.(?!python|reads|summaries).*)?", "#summary/NAME"),
     ("segments", r".*", "Results, a saved segment"),
 ]
@@ -89,7 +90,7 @@ LATER = [  # each goes from here with the pull request that gives it a place
     ("calibration", r"targets\.warn|targets\.summary\.(description|python|reads|summaries)", 729),
     ("calibration", r"parameters\.link\.(where|damping)", 729),
     ("summaries", r"summaries\.(python|reads|summaries)|targets.*", 729),
-    ("study|parameters", r".*", 729),
+    ("parameters", r".*", 729),
 ]
 DATA = """
 inputs: {zones: {file: land_use.csv, python: data.py:build, args: {a: 1}}}
@@ -101,9 +102,6 @@ BY_ITS_PAGE = {
     "entities",
     "model",
 }  # the page of a step or of a table names each of its rows (their own tests)
-UNTITLED = {  # kinds of file whose keys have no `title` yet in schema.py -> the issue that brings them
-    "study": 729,
-}  # fmt: skip
 
 
 def keys_of(kind: str) -> list[str]:
@@ -206,10 +204,4 @@ def test_every_key_has_a_title_which_the_rows_and_the_list_of_changes_show():
         later = any(named(kinds, keys, kind, key) for kinds, keys, _ in [*NOT, *LATER])
         if kind not in ("constants", *BY_ITS_PAGE) and not later and not any(its):
             without.setdefault(kind, []).append(key)
-    assert without.keys() <= UNTITLED.keys(), without
-    done = [
-        kind
-        for kind in UNTITLED
-        if all(settings.schema_at(kind, tuple(k.split("."))).get("title") for k in keys_of(kind))
-    ]
-    assert not done, "take these out of UNTITLED"
+    assert not without

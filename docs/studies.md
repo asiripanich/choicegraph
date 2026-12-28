@@ -17,7 +17,7 @@ base or for a scenario against it.
 
 ## Write one
 
-A study is one file, `studies/NAME.yaml` in the project:
+In [the browser app](ui-studies.md) a study is a column that you type ranges in, and no file to write. Without the app, it is one file, `studies/NAME.yaml` in the project:
 
 ```yaml
 # studies/fares_and_fuel.yaml
