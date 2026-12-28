@@ -180,7 +180,9 @@ def test_a_project_edited_between_the_runs_is_said(city):
 
 
 def test_a_table_that_only_one_run_has_or_works_out_in_another_way(city):
-    """A scenario may add a summary; an edited project may have another one of the same name."""
+    """Runs of a project whose summaries were edited between them, and which now has none of these."""
+    now = city / "packages" / "travel" / "models" / "summaries.yaml"
+    now.write_text(now.read_text().replace("  cars: {from: households, share_of: cars}\n", ""))
     summaries = city / "runs" / "short_walks" / "config" / "packages" / "travel" / "models" / "summaries.yaml"
     text = summaries.read_text().replace(
         "cars: {from: households, share_of: cars}", "cars: {from: persons, stat: count}"
@@ -194,6 +196,37 @@ def test_a_table_that_only_one_run_has_or_works_out_in_another_way(city):
     assert list(rows(view, "cars")["no car"]["values"]) == [""]
     back = Board(city).view("short_walks", ["base"])  # the other way around
     assert rows(back, "ages")["0 to 40"]["values"] == {"": ages["0 to 40"]["values"]["short_walks"]}
+
+
+def test_runs_already_made_have_the_summaries_that_the_project_has_got_since(city):
+    board = Board(city)
+    was = rows(board.view("base", ["short_walks"]), "cars")
+    assert set(was) == {"no car", "one car", "two cars", "three cars"}
+    summaries = city / "packages" / "travel" / "models" / "summaries.yaml"
+    text = summaries.read_text()
+    changed = text.replace(
+        "cars: {from: households, share_of: cars}", "cars: {from: households, share_of: cars, where: cars > 0}"
+    )
+    summaries.write_text(
+        changed
+        + "  ages: {from: persons, value: age, bins: [0, 40, .inf]}\n  no_such: {from: persons, share_of: hats}\n"
+    )
+    for one in (
+        board,
+        Board(city),
+        Board(city, models=False),
+    ):  # one that is open, a new one, and what `compare` prints
+        view = one.view("base", ["short_walks"])
+        ages, cars = rows(view, "ages"), rows(view, "cars")
+        assert set(ages) == {"0 to 40", "40 and more"} and set(ages["0 to 40"]["values"]) == {"", "short_walks"}
+        assert set(cars) == {"one car", "two cars", "three cars"} and not view["warned"]
+        assert "hats" in view["left_out"]["no_such"]
+    people = rows(board.view("base", ["short_walks"], filters={"persons": "age < 40"}), "ages")
+    assert people["0 to 40"]["values"][""] == 1
+    summaries.write_text("summaries: [")  # being edited by hand: the runs show what they had
+    assert rows(board.view("base", ["short_walks"]), "cars") == was
+    summaries.write_text(text)
+    assert rows(board.view("base", ["short_walks"]), "cars") == was
 
 
 def test_a_run_that_is_replaced_or_vanishes_while_the_board_is_open(city):

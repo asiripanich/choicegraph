@@ -377,6 +377,28 @@ def test_a_segment_is_shown_before_it_is_written(app, segments_file):
     assert view["segment"] == "poor" and view["command"] == "choicegraph compare dearer --base base --segment poor"
 
 
+def test_a_segment_gets_another_name_and_is_taken_out_with_no_file_opened(app, segments_file):
+    segments_file.write_text(
+        "# who we look at\npoor:  # all of them\n  households: income < 60000\nold:\n  persons: age > 64\n"
+    )
+
+    def do(**what):
+        plan = ask(app, "/segment", {**what, "dry": True})[1]
+        return ask(app, "/segment", {**what, "seen": plan.get("seen")})
+
+    status, said = do(name="low", was="poor", filters={"households": "income < 60000"}, description="under 60,000")
+    assert status == 200 and "- poor:  # all of them" in said["lines"]
+    text = "# who we look at\nlow:  # all of them\n  households: income < 60000\n  description: under 60,000\nold:\n  persons: age > 64\n"
+    assert segments_file.read_text() == text
+    view = ask(app, "?base=base&runs=dearer&filters={}")[1]
+    assert {s["name"]: s["own"] for s in view["segments"]} == {"low": True, "old": True}
+    assert "already" in do(name="old", was="low", filters={"households": "income < 60000"})[1]["error"]
+    assert "no segment 'rich'" in do(was="rich")[1]["error"] and segments_file.read_text() == text
+    assert do(was="low")[0] == 200 and segments_file.read_text() == "# who we look at\nold:\n  persons: age > 64\n"
+    segments_file.write_text("old:\n  persons: age > 64\n")
+    assert do(was="old")[0] == 200 and not segments_file.exists()
+
+
 def test_a_segment_is_not_written_into_a_file_that_changed_under_it(app, segments_file):
     segments_file.write_bytes(b"# who we look at\r\npoor:\r\n  households: income < 20000  # a year\r\n")
     what = {"name": "poor", "filters": POOR}

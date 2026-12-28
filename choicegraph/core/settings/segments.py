@@ -445,6 +445,13 @@ def has(text: str, name: str) -> bool:
     return bool(text.strip()) and (name,) in key_lines(text)
 
 
+def renamed(text: str, name: str, now: str) -> str:
+    """The text of a segments.yaml with another name for one of its segments, on the line where it stands."""
+    rows, at = text.split("\n"), key_lines(text)[(name,)] - 1
+    rows[at] = re.sub(r"""^("[^"]*"|'[^']*'|[^\s:]+)(?=\s*:)""", lambda _: _scalar(now, key=True), rows[at], count=1)
+    return "\n".join(rows)
+
+
 def put(text: str, segment: Segment, replace: bool = False, file: str = FILE) -> str:
     """The text of a segments.yaml with the segment at its end or, with `replace`, in the place of the one of its name there.
     Everything else in the file stays as it is, and so do the comments in the segment and the filters that do not change.
