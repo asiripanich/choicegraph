@@ -98,6 +98,12 @@ can change between releases, and no compatibility shims are kept.
   a survey can be set there too ([Set one up](docs/ui-run.md#set-one-up)).
 - **A calibration is accepted in the browser app.** **Accept these numbers** on its report writes what `choicegraph calibrate NAME --accept` writes, and each number is then in the
   changes list, with Undo ([Accept its numbers](docs/ui-results.md#accept-its-numbers)).
+- **An estimation is set up, fitted and accepted in the browser app.** **Estimate it** on the Run tab picks the survey, the models and which of their numbers are fitted, starts
+  the fit, and shows what it found: how much better the choices are explained, the share of each option in the survey and in the model before and after, and how sure each number
+  is. **Accept these numbers** writes what `choicegraph estimate NAME --accept` writes, and each number is then in the changes list, with Undo.
+  The numbers that stay are listed too, those that an import from ActivitySim holds (`constrain` T) among them, and **Fit it** lets one go
+  ([Estimate in the app](docs/ui-estimate.md)).
+- **`choicegraph estimate` writes `shares.csv`**, the share of each option in the survey, in the model as it was and in the model as fitted ([its files](docs/estimation.md)).
 - **The browser app shows any ActivitySim region as it shows the Bay Area**, as the next five lines say. No model chooses otherwise.
 - **A project says how each mode is drawn**: `looks:` in its `words.yaml` has `walk`, `bike`, `car`, `taxi` or `transit` for a mode
   ([What a project can tell the page](docs/ui-results.md#what-a-project-can-tell-the-page)). A mode without words goes by the nest that it is in, and the transit modes of

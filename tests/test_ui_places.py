@@ -28,6 +28,7 @@ IN_THE_APP = [
     ("project", r"save.*", "#project/keep"),
     ("local", r".*", "#project/machine"),
     ("constants", r"\*", "#project/constants"),
+    ("package|entities", r"entities(?!\.links\.many$).*", "Project, Tables and columns"),
     ("project", r"coefficients.*", "Models, a number"),
     ("project", r"run\.loop\.(max_iterations|until.*)", "Models, a loop"),
     ("project", r"run|run\.loop|run\.loop\.(name|steps)", "Models, Arrange"),
@@ -58,6 +59,7 @@ IN_THE_APP = [
         r"(?!targets\.warn|targets\.summary\.(description|python|reads|summaries)|parameters\.link\.(where|damping)).*",
         "#calibration/NAME",
     ),
+    ("estimation", r".*", "#estimation/NAME"),
 ]
 NOT = [
     ("project", r"name|extends", "shown on the Files page: another starter is another project"),
@@ -66,13 +68,13 @@ NOT = [
 LATER = [  # each goes from here with the pull request that gives it a place
     ("project", r"run\.loop\.(average|keep_versions|description)", 728),
     ("project|package", r"steps\.(python|model|use|od_matrices.*)", 728),
-    ("package", r"(package|description|reads|publishes|entities)(\..*)?", 728),
-    ("entities", r".*", 728),
+    ("package", r"(package|description|reads|publishes)(\..*)?", 728),
+    ("package|entities", r"entities\.links\.many", 728),
     ("model", r"(use|python|od_matrices|like|classes|od|chooser|keys|not_imported|group_option)(\..*)?", 728),
     ("model", r"member_alternatives|interactions(\..*)?|probabilities\.between", 728),
     ("calibration", r"targets\.warn|targets\.summary\.(description|python|reads|summaries)", 729),
     ("calibration", r"parameters\.link\.(where|damping)", 729),
-    ("segments|summaries|study|estimation|parameters", r".*", 729),
+    ("segments|summaries|study|parameters", r".*", 729),
 ]
 DATA = """
 inputs: {zones: {file: land_use.csv, python: data.py:build, args: {a: 1}}}
@@ -81,7 +83,7 @@ map: {zones: zones.gpkg, layer: zones}
 """
 UNTITLED = {  # kinds of file whose keys have no `title` yet in schema.py -> the issue that brings them
     "package": 728, "entities": 728, "model": 728,
-    "summaries": 729, "segments": 729, "study": 729, "calibration": 729, "estimation": 729, "parameters": 729,
+    "summaries": 729, "segments": 729, "study": 729,
 }  # fmt: skip
 
 
