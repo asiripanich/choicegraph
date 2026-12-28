@@ -908,6 +908,52 @@ def test_the_form_of_a_run_says_what_it_would_do_before_it_does(app, page, city)
     sees(page, "choicegraph run . --sample 25% --seeds 3 --checkpoint all", ".r-cmd")
 
 
+def test_after_an_edit_only_what_changed_runs_again_and_stands_beside_the_run_it_came_from(app, page, city):
+    go(page, app, "run")
+    changed = page.get_by_role("radio", name=re.compile("^Only what changed"))
+    changed.wait_for()
+    assert changed.is_disabled()  # no saved run kept a place to carry on from
+    page.get_by_role("button", name="Keep places in the next run").click()
+    sees(page, "choicegraph run . --name run-2 --checkpoint all", ".r-cmd")
+    page.get_by_role("button", name="Start the run").click()
+    page.get_by_role("heading", name="run-2 finished").wait_for(timeout=90 * SECONDS)
+
+    edit = city / "packages/travel/models/tour_mode.csv"
+    edit.write_text(edit.read_text(encoding="utf-8").replace("b_cost,,-0.35", "b_cost,,-0.9"), encoding="utf-8")
+    go(page, app, "results?base=run-2&show=how")
+    page.get_by_role("button", name="Run only what changed").click()
+    sees(page, "2 steps run again, from tour mode on", ".r-carry")
+    assert "coefficients changed: tour_mode.csv" in words(page, ".g-panel")
+    kept = page.get_by_role("button", name=re.compile("^make tours"))
+    again = page.get_by_role("button", name=re.compile("^tour mode,"))
+    assert (kept.get_attribute("data-run"), again.get_attribute("data-run")) == ("never", "again")
+    sees(page, "choicegraph run --from runs/run-2 --name run-3", ".r-cmd")
+    page.set_viewport_size({"width": 390, "height": 800})
+    assert page.evaluate("document.documentElement.scrollWidth") == 390
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.get_by_role("button", name="Run 2 steps again").click()
+    page.get_by_role("heading", name="run-3 finished").wait_for(timeout=90 * SECONDS)
+    sees(page, "1 step was taken from run-2. Its name is grey.", ".g-panel")
+    assert kept.get_attribute("data-run") == "never" and again.get_attribute("data-run") == "done"
+    page.get_by_role("button", name="Compare with run-2").click()
+    page.get_by_role("heading", name="run-3 beside run-2").wait_for()
+
+
+def test_a_run_that_stopped_is_carried_on_from_its_panel(app, page, city):
+    steps = city / "packages/travel/steps.py"
+    lacks = "def accessibility(step):\n    if (step.project.decl.root / 'no_roads').exists():\n        raise ValueError('no roads')"
+    steps.write_text(steps.read_text(encoding="utf-8").replace("def accessibility(step):", lacks), encoding="utf-8")
+    (city / "no_roads").touch()
+    assert main(["run", str(city), "--name", "short", "--checkpoint", "all", *dashboard_city.OPT]) == 1
+    go(page, app, "run?of=short")
+    (city / "no_roads").unlink()
+    page.get_by_role("button", name="Carry on from there").click()
+    sees(page, "failed at accessibility. What it had done till then is not lost.", ".r-carry")
+    page.get_by_role("button", name="Run 1 step again").click()
+    page.get_by_role("heading", name="short-2 finished").wait_for(timeout=90 * SECONDS)
+    sees(page, "2 steps were taken from short. Their names are grey.", ".g-panel")
+
+
 def test_on_a_phone_the_first_run_can_be_started(app, page, city):
     shutil.rmtree(city / "runs")
     page.set_viewport_size({"width": 390, "height": 800})

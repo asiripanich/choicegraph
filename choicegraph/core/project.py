@@ -205,6 +205,9 @@ class Project:
         self._held = saved_state.Held(self.declarations)  # the columns, windows and chains the steps so far made
         self._saved_from: Path | None = None  # the shadow_prices folder of the run a loaded project was read from
         self._saved_run: Path | None = None  # the folder of the saved run a project was loaded from
+        self._carried_on: dict | None = (
+            None  # the run and the step whose checkpoint it goes on from (checkpoints.origin)
+        )
         self._read_back: dict | None = None  # its run.json, when it was loaded to be read, not carried on from
         self._ran: list[str] = []  # the packages run so far, for the summaries
         self._files: dict[str, str] = {}  # table -> the hash of the file that a model's spec names for it
@@ -1264,6 +1267,7 @@ class Project:
             "flow": self.decl.flow,  # the flow of run: the run ran (resume and status read it back)
             **runs.scenario_record(self.decl),
             **self.warm.record(),
+            **({} if self._carried_on is None else {"carried_on": self._carried_on}),
             "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
             "saved_run": kept,
             "options": self.options,
@@ -1368,13 +1372,16 @@ class Project:
         Python module) is refused, naming the file and the step; core.saved.resume says what is covered."""
         folder = Path(folder).absolute()
         if into is None:
-            return cls._resume(folder)
+            project = cls._resume(folder)
+            project._carried_on = checkpoints.origin(folder)
+            return project
         into = Path(into).absolute()
         replaced = runs.prepare(into, protect=(folder,))
         try:
             # first of all, as a run that stops while the checkpoint is read is one that a later run may replace
             runs.Record.start(into, runs.project_of(folder), into.name, None, git=False)
             project = cls._resume(folder, into)
+            project._carried_on = checkpoints.origin(folder)
         except BaseException:
             runs.clear(runs.real(into))
             if replaced is not None:
