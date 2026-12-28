@@ -1,9 +1,7 @@
-// The Run screen, which starts `choicegraph run` or `choicegraph calibrate` (calibrate.js) and follows it, and the Results screen, which opens a saved run.
+// The Run screen, which starts `choicegraph run` or `choicegraph calibrate` (calibrate.js) and follows it.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { api, labelOf, plural, soft, stageName } from "./common.js";
-import { beside, start, writeHash } from "./compare-state.js";
+import { api, plural, soft, stageName } from "./common.js";
 import { CalibrateForm, CarryOn, Going } from "./calibrate.js";
-import { Calibration } from "./calibration.js";
 import { Problems, ToGet } from "./problems.js";
 
 // ---------------------------------------------------------------------- the Run screen
@@ -135,25 +133,25 @@ export function RunScreen({ project, order, open, seeResults, form: typed, setFo
     <aside class="side" aria-label="Saved runs">
       <h3>Saved runs</h3>
       ${!data ? html`<p class="mut">Reading…</p>` : data.runs.length ? html`<${SavedRuns} runs=${data.runs} show=${seeResults} />` : html`<p class="mut">No saved runs yet.</p>`}
-      <p class="mut">These are the folders under <span class="mono">runs/</span>, as <span class="mono">choicegraph list</span> lists them. Click one to see its results, or put several side by side on the Compare screen.</p>
+      <p class="mut">These are the folders under <span class="mono">runs/</span>, as <span class="mono">choicegraph list</span> lists them. Click one to see its results. There, tick more to compare them.</p>
     </aside>
   </div>`;
 }
 
-const chipOf = (outcome) => `chip ${outcome === "finished" ? "good" : outcome === "running" || outcome === "checkpoint" ? "" : "bad"}`;
+export const chipOf = (outcome) => `chip ${outcome === "finished" ? "good" : outcome === "running" || outcome === "checkpoint" ? "" : "bad"}`;
 
-// the saved runs, each a button that opens the run; a run that goes, and the row of several seeds or of a study, open nothing
-function SavedRuns({ runs, show, picked }) {
+// the saved runs, each a button that opens it on the Results screen, if there is something to show of it
+function SavedRuns({ runs, show }) {
   const row = (r) => html`<span class="mono">${r.name}</span> <span class=${chipOf(r.outcome)}>${r.status}</span>
     <span class="mut sm">${[r.started && r.started.replace("T", " ").slice(0, 16), r.seconds != null && fmtSeconds(r.seconds),
       r.peak_gb != null && `${r.peak_gb} GB peak`, r.mb != null && `${r.mb} MB`].filter(Boolean).join(" · ")}</span>
     ${r.calibration ? html`<span class="mut sm">${r.calibration.met} of ${r.calibration.rows} target rows met</span>` : null}
     ${r.message ? html`<span class="mut sm">${r.message}</span>` : null}`;
-  return html`<ul class="saved">${runs.map((r) => html`<li class=${r.name === picked ? "picked" : ""}>
+  return html`<ul class="saved">${runs.map((r) => html`<li>
     ${r.opens ? html`<button title=${`Open runs/${r.name}`} onClick=${() => show(r.name)}>${row(r)}</button>` : html`<div>${row(r)}</div>`}</li>`)}</ul>`;
 }
 
-function fmtSeconds(t) {
+export function fmtSeconds(t) {
   if (t < 9.95) return `${t.toFixed(1)} s`;
   const s = Math.round(t), m = Math.floor(s / 60);
   return s < 60 ? `${s} s` : m < 60 ? `${m} min ${s % 60} s` : `${Math.floor(m / 60)} h ${m % 60} min`;
@@ -188,12 +186,12 @@ function RunSteps({ order, here, progress, open, again }) {
 }
 
 // which pass a step belongs to: of a calibration, and of a loop
-const passOf = (s) => [s.part && (s.iteration ? `calibration ${s.part}` : s.part), s.iteration && `pass ${s.iteration}`].filter(Boolean).join(", ");
+export const passOf = (s) => [s.part && (s.iteration ? `calibration ${s.part}` : s.part), s.iteration && `pass ${s.iteration}`].filter(Boolean).join(", ");
 
 // where a step runs, in a run of several processes: "pass 2, block 1" is said as "block 1" beside the pass
 const places = (s) => s.where.map((w) => w.replace(/^(calibration )?pass \d+( again)?(, |$)/, "")).filter(Boolean).join(", ");
 
-const PEAK = html`<th class="r" title="The most memory of its own the step's process held; in a run in blocks, that of every process added up">peak</th>`;
+export const PEAK = html`<th class="r" title="The most memory of its own the step's process held; in a run in blocks, that of every process added up">peak</th>`;
 
 // what the run prints wraps, but not the lines of its table of steps, whose columns stand under each other
 function RunNow({ run, carry, stop, stopping, seeResults, open, here }) {
@@ -230,8 +228,7 @@ function RunNow({ run, carry, stop, stopping, seeResults, open, here }) {
   </section>`;
 }
 
-// ---------------------------------------------------------------------- the Results screen
-// One saved run: its steps, its summaries, what an edit made stale. Its button Compare opens the Compare screen with it.
+// ---------------------------------------------------------------------- a table as a file has it
 function num(x) {
   if (x === null || x === undefined || x === "") return "";
   if (typeof x !== "number") return String(x);
@@ -258,106 +255,4 @@ export function Table({ t, changes }) {
       return html`<td class=${number ? `r mono${chg && v > 0 ? " up" : chg && v < 0 ? " down" : ""}` : ""}>${chg ? signed(v) : num(v)}</td>`;
     })}</tr>`)}</tbody></table>
     ${t.height > t.rows.length ? html`<p class="mut sm">the first ${t.rows.length} of ${t.height.toLocaleString()} rows</p>` : null}</div>`;
-}
-
-// signature: changes with the project's files, and with it what is stale of the open run; picked: the name of the open run (empty: none), which the app keeps; part: "steps" for a calibration's run itself; compare(address): opens the Compare screen; calibrate(name): the Run screen with that calibration
-export function ResultsScreen({ signature, open, picked, part, setPicked, compare, calibrate }) {
-  const [list, setList] = useState(null);
-  const [whole, setWhole] = useState([]);  // the finished runs as the Compare screen has them
-  const [view, setView] = useState(null);
-  const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let stop = false;
-    const tick = () => api("runs").then((d) => { if (!stop) setList(d.runs); }, (e) => { if (!stop) setError(String(e.message || e)); });
-    tick();
-    const timer = setInterval(tick, 4000);
-    return () => { stop = true; clearInterval(timer); };
-  }, []);
-  const stampOf = (r) => `${r.name} ${r.started} ${r.status}`;  // another run of the same name is read again
-  const all = list && list.map(stampOf).join("|");
-  useEffect(() => {
-    if (!list) return;
-    let stop = false;
-    api("dashboard/runs").then((d) => { if (!stop) setWhole(d.runs); }, () => {});
-    return () => { stop = true; };
-  }, [all]);
-  const done = (list || []).filter((r) => r.outcome === "finished" && r.opens);
-  const run = picked || (done.length ? (done.find((r) => r.name === "base") || done[0]).name : "");
-  const row = (list || []).find((r) => r.name === run);
-  useEffect(() => {
-    if (!list || !run) return;
-    let stop = false;  // a slow answer about the run picked before must not replace this one
-    setBusy(true);
-    setError(null);
-    api(`run?name=${encodeURIComponent(run)}`).then((v) => { if (!stop) { setView(v); setBusy(false); } },
-      (e) => { if (!stop) { setError(String(e.message || e)); setView(null); setBusy(false); } });
-    return () => { stop = true; };
-  }, [run, row && stampOf(row), !list, signature]);
-  const study = start(whole);  // where there is nothing to open: a study beside its own run
-  return html`<div class="cols results-cols">
-    <aside class="rail" aria-label="Saved runs">
-      <h2>Saved runs</h2>
-      <p class="hint">Click a run to open it.</p>
-      ${!list ? html`<p class="mut">Reading…</p>` : html`<${SavedRuns} runs=${list} picked=${run} show=${(name) => setPicked(name)} />`}
-    </aside>
-    <main class="main">
-      ${error ? html`<div class="notice" role="alert"><span>${error}</span><button class="btn" onClick=${() => setError(null)}>Close</button></div>` : null}
-      ${list && !run ? html`<section class="card"><h2>${list.length ? "No finished runs yet" : "No runs yet"}</h2>
-        <p class="mut">Once a run has finished, its summaries and its time per step are here.${list.some((r) => r.opens) ? " Click a run to see how far it got." : ""}</p>
-        <div class="run-tools"><button class="btn strong" onClick=${() => { location.hash = "run"; }}>Go to Run</button>
-          ${study.places.length ? html`<button class="btn" onClick=${() => compare(writeHash(study))}>Compare ${study.places.join(", ")} with the project as it is</button>` : null}</div></section>` : null}
-      ${busy && !(view && view.name === run) ? html`<p class="mut">Reading the run…</p>` : !view ? null : html`<${OneRun} v=${view} open=${open} pair=${beside(whole, run)} compare=${compare} calibrate=${calibrate} part=${part} show=${(p) => setPicked(run, p)} />`}
-    </main>
-  </div>`;
-}
-
-// pair: what the Compare screen opens with for this run, or null where nothing can stand beside it
-function OneRun({ v, open, pair, compare, calibrate, part, show }) {
-  const m = v.meta;
-  const finished = m.status === "finished";
-  const going = m.status === "running";
-  const report = v.calibration && part !== "steps";
-  const tab = (to, name) => html`<button class="sht" aria-current=${(part === "steps") === (to === "steps") ? "true" : "false"} onClick=${() => show(to)}>${name}</button>`;
-  return html`<div>
-    <h1 class="step-name">runs/${v.name}</h1>
-    <div class="facts">
-      <span class=${chipOf(m.status)}>${m.status}</span>
-      ${m.started ? html`<span class="chip">started ${m.started.replace("T", " ").slice(0, 16)}</span>` : null}
-      ${m.seconds != null ? html`<span class="chip">${fmtSeconds(m.seconds)}</span>` : null}
-      ${m.peak_gb != null ? html`<span class="chip">${m.peak_gb} GB peak</span>` : null}
-      ${v.scenario ? html`<span class="chip">scenario ${v.scenario}</span>` : null}
-      ${m.flow && m.flow !== "default" ? html`<span class="chip">flow ${m.flow}</span>` : null}
-      ${pair ? html`<button class="btn" onClick=${() => compare(writeHash(pair))}>Compare with ${pair.with}</button>` : null}
-      ${v.calibration ? html`<button class="btn" onClick=${() => calibrate(v.calibration.name)}>Calibrate again</button>` : null}
-    </div>
-    ${m.message ? html`<div class="fit bad why">${m.message}</div>` : null}
-    ${v.calibration ? html`<nav class="vtabs" aria-label="Parts of this run">${tab("", "Calibration")}${tab("steps", "Summaries and steps")}</nav>` : null}
-    ${report ? html`<${Calibration} key=${v.name} c=${v.calibration} open=${open} compare=${pair ? () => compare(writeHash(pair)) : null} />` : html`
-    ${finished ? html`<section class="card">
-      <h2>Since this run</h2>
-      ${v.error ? html`<p class="error">${v.error}</p>` : v.stale.length || v.gone.length ? html`
-        <p>Edits since this run make ${v.stale.length} step${v.stale.length === 1 ? "" : "s"} stale. A rerun recomputes ${v.stale.length === 1 ? "it" : "them"}.</p>
-        <ul class="links">${v.stale.map((s) => html`<li><button onClick=${() => open(s.step)}>${labelOf(s.step)}</button>
-          <span class=${s.own ? "" : "mut"}> ${s.reason}</span></li>`)}
-          ${v.gone.map((g) => html`<li class="mut">${g}: no longer in the project</li>`)}</ul>` :
-        html`<div class="fit good">Nothing changed since: the files and settings of every step are as they were.</div>`}
-      <p class="mut sm">From <span class="mono">choicegraph status</span>: the specs, coefficients, code, constants and settings each step ran with. The inputs and skims are not checked.</p>
-    </section>` : null}
-    <section class="card">
-      <h2>Summaries</h2>
-      ${going ? html`<p class="mut">This run is still going: its summaries are written last. <button class="link" onClick=${() => { location.hash = "run"; }}>Follow it on the Run screen</button></p>` :
-        v.summaries.length ? v.summaries.map((t) => html`<details class="summary" open=${v.summaries.length <= 4}>
-        <summary><span class="mono">${t.name}</span> <span class="mut sm">${t.package}, ${t.height} row${t.height === 1 ? "" : "s"}</span></summary>
-        <${Table} t=${t} /></details>`) : html`<p class="mut">${finished ? "The run wrote no summaries. A package lists them in its summaries.yaml." : "The run ended before its summaries, which are written last."}</p>`}
-    </section>
-    <section class="card">
-      <h2>Time per step</h2>
-      ${going && v.steps.length ? html`<p class="mut">So far, when this page read the run.</p>` : null}
-      ${v.steps.length ? html`<table class="run-table"><thead><tr><th>step</th><th class="r">seconds</th><th class="r">rows</th>${PEAK}</tr></thead>
-        <tbody>${v.steps.map((s) => html`<tr><td class="mono">${s.name}${passOf(s) ? html` <span class="mut">${passOf(s)}</span>` : null}${s.parts > 1 ? html` <span class="mut">(${s.parts} parts)</span>` : null}${s.status !== "stopped" ? null : going ? html` <span class="mut">running now</span>` : html` <span class="error">${m.status} here</span>`}</td>
-          <td class="r mono">${s.seconds.toFixed(1)}</td><td class="r mono">${s.rows ? s.rows.toLocaleString() : ""}</td><td class="r mono">${s.peak_gb != null ? `${s.peak_gb} GB` : ""}</td></tr>`)}</tbody></table>` :
-        html`<p class="mut">${going ? "No step has begun yet." : "No step ran."}</p>`}
-    </section>`}
-  </div>`;
 }

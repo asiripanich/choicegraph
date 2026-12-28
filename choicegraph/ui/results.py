@@ -58,14 +58,17 @@ def read_csv(path: Path, limit: int = ROWS) -> dict:
 
 
 def saved_folder(root: Path, name: str) -> Path:
-    """A saved run's folder, by its name: base, or base/seed_0 for one run of several seeds."""
-    from ..core.saved import runs, seeds
+    """A saved run's folder, by its name: base, or base/seed_0 for one run of several seeds, or fares/base_000 for a study's
+    own run of the project as it is."""
+    from ..core.saved import runs, seeds, study_runs
 
-    of, _, seed = name.partition("/")
+    of, _, part = name.partition("/")
     folder = runs.run_folder(root, of)
-    if seed:
-        folder /= seed if seed in {f"{seeds.PREFIX}{k}" for k in seeds.run_metas(folder)} else "nothing"
-    if not (folder / "run.json").exists():
+    if part == study_runs.FIRST and study_runs.is_study(folder):
+        folder = study_runs.run_folder(folder, part)
+    elif part:
+        folder /= part if part in {f"{seeds.PREFIX}{k}" for k in seeds.run_metas(folder)} else "nothing"
+    if not (runs.is_run(folder) or seeds.is_seeds(folder)):
         raise SpecError(f"there is no saved run {name!r}")
     return folder
 
@@ -91,13 +94,48 @@ def _steps(folder: Path) -> list[dict]:
     return list(out.values())
 
 
+def _seeds_view(root: Path, name: str, folder: Path, graph: "SystemGraph | None") -> dict:
+    """A run of several seeds as one: how it went as a whole, and of each step the average of its seeds and the highest
+    peak. An edit makes the same steps stale for every seed, so the first says which. Each seed has its own summaries."""
+    from ..core.saved import seeds
+
+    meta = seeds.summary(folder)
+    done = [f"{name}/{seeds.PREFIX}{k}" for k in seeds.finished(folder)]
+    first = run_view(root, done[0], graph) if done else {"steps": [], "stale": [], "gone": [], "error": None}
+    each: dict[tuple, list[dict]] = {}
+    for seed in done:
+        for s in _steps(saved_folder(root, seed)):
+            each.setdefault((s["package"], s["name"], s["loop"], s["iteration"]), []).append(s)
+    steps = [
+        {
+            **same[0],
+            "seconds": sum(s["seconds"] for s in same) / len(same),
+            "rows": round(sum(s["rows"] for s in same) / len(same)),
+            "peak_gb": max((s["peak_gb"] for s in same if s["peak_gb"] is not None), default=None),
+        }
+        for same in each.values()
+    ]
+    keep = ("status", "outcome", "started", "ended", "seconds", "peak_gb", "seed")
+    return {
+        "name": name,
+        "meta": {k: meta.get(k) for k in keep if meta.get(k) is not None},
+        "scenario": meta.get("scenario"),
+        "seeds": len(done),
+        "steps": steps,
+        "summaries": [],
+        **{k: first[k] for k in ("stale", "gone", "error")},
+    }
+
+
 def run_view(root: Path, name: str, graph: "SystemGraph | None" = None) -> dict:
     """One saved run: what run.json says, its steps, its summaries, and what an edit made stale. graph: the project's
     (core.status)."""
-    from ..core.saved import runs
+    from ..core.saved import runs, seeds
     from ..core.world.layout import Layout
 
     folder = saved_folder(root, name)
+    if seeds.is_seeds(folder):
+        return _seeds_view(root, name, folder, graph)
     meta = runs.read(folder)
     meta["status"] = runs.status(meta)  # stopped, when its process is gone and wrote no end
     summaries = []
