@@ -227,6 +227,17 @@ def test_a_browser_gets_the_address_where_no_other_user_can_read_it(chat, tmp_pa
     assert how["stdout"] == how["stderr"] == subprocess.DEVNULL  # the protocol's own channel is standard output
 
 
+def test_an_app_that_can_open_no_port_says_what_to_do(chat, pages, monkeypatch):
+    def refused(project):
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(app, "App", refused)
+    with pytest.raises(ChoicegraphError, match="Operation not permitted.*choicegraph ui"):
+        chat.open_app()
+    chat.app.close()
+    assert not pages
+
+
 # --------------------------------------------------------------------------- the protocol
 def test_the_server_answers_as_the_protocol_has_it(ran):
     """An app that draws charts gets the numbers of one beside the text; another gets how to draw them."""

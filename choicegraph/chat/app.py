@@ -7,11 +7,13 @@ import sys
 import threading
 from urllib.parse import quote, urlencode
 
+from ..errors import SpecError
 from ..machine import interrupt
 from ..ui import running
 from ..ui.server import App
 from ..ui.workspace import Workspace
 
+BY_HAND = "The person can type `choicegraph ui .` in the project's folder."
 OPENS_IN = 30.0  # seconds that the computer has to open its browser
 # In a process of its own, as a browser may write to standard output, which here belongs to the protocol. The address holds the
 # app's token, so it goes in over standard input: the arguments of a process can be read by all who use the computer.
@@ -34,7 +36,13 @@ class Opened:
                 if there := running.address(self.root, self.flow):
                     return there, False
                 # a project read for itself, so that stop_run knows the runs of the chat from those that a person starts in the app
-                self._app = App(Workspace(self.root, flow=self.flow))
+                project = Workspace(self.root, flow=self.flow)
+                try:
+                    self._app = App(project)
+                except OSError as exc:  # such as an AI program that lets what it starts open no port
+                    raise SpecError(
+                        f"the app can't start from here, as no port of this computer can be opened ({exc.strerror}). {BY_HAND}"
+                    ) from None
                 self._serves = threading.Thread(
                     target=self._serve, args=(self._app,), name="choicegraph-ui", daemon=True
                 )

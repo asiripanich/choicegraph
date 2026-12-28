@@ -117,9 +117,7 @@ class Chat:
                 where, place = f", on the Run screen of {run}, which has no results", app.run_page(run)
         address, own = self.app.address()
         if not app.in_browser(address + place):
-            raise SpecError(
-                "no browser could be opened from here: the person can type `choicegraph ui .` in the project's folder"
-            )
+            raise SpecError(f"no browser could be opened from here. {app.BY_HAND}")
         ends = " It runs until this AI program is closed." if own else ""
         return f"Opened the choicegraph app in the person's browser{where}.{ends} You can't see what they do there."
 
