@@ -1,0 +1,85 @@
+$ choicegraph compare slower_roads WORK/arc --models
+slower_roads beside base
+
+                                     base  slower_roads          change              range
+seconds                              13.4          13.3    -0.1 (-0.7%)                  -  
+peak memory (GB)                    0.719         0.716  -0.003 (-0.4%)                  -  
+trips in the matrices             161,345       159,116  -2,229 (-1.4%)                  - *
+tours                               6,349         6,283     -66 (-1.0%)     -2.2% to +0.2% ?
+trips                              17,729        17,433    -296 (-1.7%)     -2.9% to -0.4%  
+person_tours                        6,865         6,780     -85 (-1.2%)    -2.4% to -0.03%  
+person_trips                       19,168        18,795    -373 (-1.9%)     -3.3% to -0.6%  
+
+trip_mode_choice (share): 17,729 trips by trip_mode
+  AUTO                              85.5%         84.2%        -1.3 pts   -1.8 to -0.7 pts  
+    DRIVEALONEFREE                  44.9%         44.5%        -0.4 pts   -1.0 to +0.2 pts ?
+    SHARED3FREE                     16.5%         15.7%        -0.8 pts   -1.4 to -0.2 pts  
+  NONMOTORIZED                       9.7%         10.7%        +1.0 pts   +0.4 to +1.5 pts  
+    BIKE                             1.0%          1.2%        +0.2 pts  -0.02 to +0.4 pts ?
+    WALK                             8.7%          9.5%        +0.8 pts   +0.2 to +1.3 pts  
+  TRANSIT                            0.5%          0.5%       +0.04 pts   -0.1 to +0.2 pts ?
+  SCHOOL                             4.3%          4.6%        +0.3 pts  +0.03 to +0.5 pts  
+  and 7 alternatives that changed less
+
+trip_destination (share): 5,031 trips by distance
+  0 to 1                            39.2%         41.3%        +2.0 pts   +1.2 to +2.9 pts  
+  1 to 2                            26.6%         26.0%        -0.7 pts   -1.6 to +0.3 pts ?
+  2 to 5                            28.8%         27.9%        -0.9 pts   -1.9 to +0.1 pts ?
+  5 to 10                            5.0%          4.6%        -0.4 pts   -1.0 to +0.2 pts ?
+  10 to 20                           0.3%          0.3%        -0.1 pts   -0.2 to +0.1 pts ?
+  20 to 50                           0.0%          0.0%               0                  -  
+  50 and more                        0.0%          0.0%               0                  -  
+
+stop_frequency (share): 6,349 tours by stop_frequency
+  0out_0in                          52.8%         53.5%        +0.7 pts  -0.02 to +1.4 pts ?
+  0out_1in                          17.0%         16.7%        -0.3 pts   -0.8 to +0.3 pts ?
+  0out_2in                           3.8%          4.0%        +0.1 pts   -0.1 to +0.4 pts ?
+  1out_0in                          10.3%         10.5%        +0.3 pts   -0.2 to +0.7 pts ?
+  1out_1in                           5.3%          4.7%        -0.6 pts   -0.9 to -0.2 pts  
+  2out_0in                           2.3%          2.2%        -0.1 pts   -0.3 to +0.1 pts ?
+  2out_2in                           0.5%          0.4%        -0.1 pts  -0.2 to +0.03 pts ?
+  3out_0in                           1.1%          1.1%        -0.1 pts   -0.3 to +0.1 pts ?
+  and 8 alternatives that changed less
+
+tour_mode_choice (share): 5,753 tours by tour_mode
+  AUTO                              85.5%         84.4%        -1.2 pts   -1.8 to -0.6 pts  
+    SHARED2FREE                     29.0%         28.6%        -0.4 pts   -1.2 to +0.5 pts ?
+    SHARED3FREE                     25.4%         24.6%        -0.9 pts   -1.6 to -0.1 pts  
+  NONMOTORIZED                       7.0%          7.8%        +0.8 pts   +0.3 to +1.3 pts  
+    BIKE                             1.3%          1.5%        +0.2 pts   -0.1 to +0.4 pts ?
+    WALK                             5.7%          6.3%        +0.6 pts   +0.2 to +1.1 pts  
+  TRANSIT                            0.8%          0.8%       +0.01 pts   -0.2 to +0.2 pts ?
+  SCHOOL                             6.6%          7.0%        +0.4 pts  +0.03 to +0.7 pts  
+  and 6 alternatives that changed less
+
+tour_mode_to_trip_mode (count): 17,729 trips by tour_mode, trip_mode
+  BIKE, BIKE                          173           202    +29 (+16.8%)    -3.4% to +36.9% ?
+  DRIVEALONEFREE, DRIVEALONEFREE    6,117         5,995    -122 (-2.0%)    -4.0% to +0.02% ?
+  SCHOOL_BUS, SCHOOL_BUS              762           796     +34 (+4.5%)    -1.3% to +10.2% ?
+  SHARED2FREE, DRIVEALONEFREE       1,331         1,283     -48 (-3.6%)     -8.6% to +1.4% ?
+  SHARED2FREE, SHARED2FREE          3,505         3,434     -71 (-2.0%)     -5.7% to +1.6% ?
+  SHARED3FREE, DRIVEALONEFREE         509           471     -38 (-7.5%)    -14.1% to -0.8%  
+  SHARED3FREE, SHARED3FREE          2,924         2,740    -184 (-6.3%)     -9.9% to -2.6%  
+  WALK, WALK                        1,301         1,398     +97 (+7.5%)    -0.5% to +15.5% ?
+  and 16 rows that changed less
+
+trips_by_purpose_count (sum): 17,729 trips by primary_purpose
+  atwork                            1,538         1,543      +5 (+0.3%)     -4.7% to +5.4% ?
+  escort                            2,201         2,144     -57 (-2.6%)     -6.5% to +1.3% ?
+  othdiscr                          1,996         2,053     +57 (+2.9%)     -3.2% to +8.9% ?
+  othmaint                          1,859         1,810     -49 (-2.6%)    -10.1% to +4.8% ?
+  school                            3,289         3,328     +39 (+1.2%)     -1.3% to +3.7% ?
+  shopping                          2,044         1,868    -176 (-8.6%)    -15.8% to -1.4%  
+  social                              524           484     -40 (-7.6%)    -20.6% to +5.4% ?
+  work                              4,858         4,707    -151 (-3.1%)     -4.7% to -1.5%  
+  and 2 rows that changed less
+
+changes are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts
+? marks a change that may be chance: other random numbers, and other households like these, would
+  leave it in a range that has 0 in it (95 times in 100, worked out from how differently these
+  households changed)
+* has no range, as the households alone can't tell it: running both with --seeds 4 gives it one
+chance is all that these ranges hold, and not how sure the coefficients and the inputs are:
+  choicegraph study makes the range of those
+27 more tables changed, and 1 did not
+every table is in WORK/arc/runs/slower_roads/compare

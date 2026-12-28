@@ -1,0 +1,28 @@
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 196" role="img" aria-label="Bus and Metrorail are separate modes; the two together serve few zone pairs and commuter rail none">
+<text class="cg-value" x="232.0" y="16.0" text-anchor="start">zone pairs with service, of 2,809</text>
+<text class="cg-value" x="608.0" y="16.0" text-anchor="start">walk-to-transit trips</text>
+<text class="cg-name" x="4.0" y="43.0" text-anchor="start">Bus only</text>
+<text class="cg-value" x="4.0" y="59.0" text-anchor="start">WALK_AB</text>
+<rect x="232.0" y="37.0" width="294.3" height="18.0" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text class="cg-value" x="534.3" y="51.0" text-anchor="start">2,756</text>
+<rect x="608.0" y="37.0" width="36.6" height="18.0" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text class="cg-value" x="652.6" y="51.0" text-anchor="start">215</text>
+<text class="cg-name" x="4.0" y="83.0" text-anchor="start">Metrorail only</text>
+<text class="cg-value" x="4.0" y="99.0" text-anchor="start">WALK_MR</text>
+<rect x="232.0" y="77.0" width="294.3" height="18.0" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text class="cg-value" x="534.3" y="91.0" text-anchor="start">2,756</text>
+<rect x="608.0" y="77.0" width="100.0" height="18.0" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text class="cg-value" x="716.0" y="91.0" text-anchor="start">587</text>
+<text class="cg-name" x="4.0" y="123.0" text-anchor="start">Bus and Metrorail</text>
+<text class="cg-value" x="4.0" y="139.0" text-anchor="start">WALK_BM</text>
+<rect x="232.0" y="117.0" width="4.9" height="18.0" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text class="cg-value" x="244.9" y="131.0" text-anchor="start">46</text>
+<rect x="608.0" y="117.0" width="0.0" height="18.0" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text class="cg-value" x="616.0" y="131.0" text-anchor="start">0</text>
+<text class="cg-name" x="4.0" y="163.0" text-anchor="start">Commuter rail</text>
+<text class="cg-value" x="4.0" y="179.0" text-anchor="start">WALK_CR</text>
+<rect x="232.0" y="157.0" width="0.0" height="18.0" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text class="cg-value" x="240.0" y="171.0" text-anchor="start">0</text>
+<rect x="608.0" y="157.0" width="0.0" height="18.0" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text class="cg-value" x="616.0" y="171.0" text-anchor="start">0</text>
+</svg>
