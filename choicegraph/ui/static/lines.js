@@ -11,11 +11,20 @@ const FAR = 6;  // px that the mouse goes with its button down before it takes a
 const MARKS = ["drop", "after", "dragging"];
 const drawn = () => new Promise((go) => setTimeout(go));  // the table shows by then what was set
 
+// The term that has the text one was held with, wherever it is now: the nearest when several have it, null for none
+export function placeOf(terms, held) {
+  if (!held || held.text === null) return null;
+  const away = (t) => Math.abs(t.index - held.index);
+  const same = terms.filter((t) => t.text === held.text).sort((a, b) => away(a) - away(b));
+  return same.length ? same[0].index : null;
+}
+
 class Lines {
   near = new Map();  // the first term of a row -> {some: its terms, of: the rows it can change places with, up, down: those beside it}
   dragged = false;  // the click that comes with letting a row go is none
   #turn = Promise.resolve();  // an edit waits until the one before is in the table
   #busy = 0;
+  #pressed = new Set();  // the buttons whose edits wait or are on their way
 
   begin() { this.near = new Map(); }
   table(of) { of.forEach((some, k) => this.near.set(some[0], { some, of, up: of[k - 1], down: of[k + 1] })); }
@@ -27,11 +36,11 @@ class Lines {
     const { range } = this, { l0, l1 } = range.on && range.by !== "columns" ? range.box : { l0: 0, l1: -1 };
     return [...new Set(range.lines.slice(l0, l1 + 1).map((x) => x.term))];
   }
-  // for a key: these, or the one that the keyboard is in. own: the row that the mouse is on, which takes the others along where whole ones
-  // are chosen and it is one of them
+  // for a key: these, or the one that the keyboard is in. own: the first term of the row that the mouse is on, which takes the others
+  // along where whole ones are chosen and it is one of them
   #mine(own = null) {
-    const { range, chosen } = this, at = own || (range.on ? null : document.activeElement.closest("[data-own]")), t = at && Number(at.dataset.own);
-    const some = own && !(range.by === "rows" && chosen.includes(t)) ? [t] : range.on ? chosen : at ? [t] : [];
+    const { range, chosen } = this, at = own === null && !range.on ? document.activeElement.closest("[data-own]") : null;
+    const some = own !== null && !(range.by === "rows" && chosen.includes(own)) ? [own] : range.on ? chosen : at ? [Number(at.dataset.own)] : [];
     return some.map((x) => this.near.get(x)).filter(Boolean);
   }
   own(i) {  // the row that has a term, on the page
@@ -54,6 +63,18 @@ class Lines {
     }).finally(() => { this.#busy--; });
     this.#turn = turn.catch(() => {});
     return turn;
+  }
+  // What the mouse means, of the terms that are on, or off: gives where these are once its turn comes, as the edits before may move them
+  #meant(some, of = "terms") {
+    const held = some.map((i) => this.model[of][i]);
+    return () => [...new Set(held.map((t) => placeOf(this.model[of], t)))].filter((i) => i !== null);
+  }
+  // A button of these terms. Pressed twice before its edit is done, it is pressed once: there may be another term that reads the same
+  #press(op, some, of, plan) {
+    const meant = this.#meant(some, of), name = JSON.stringify([op, some, some.map((i) => this.model[of][i].text)]);
+    if (this.#pressed.has(name)) return;
+    this.#pressed.add(name);
+    this.#edit(() => { const at = meant(); return at.length ? plan(at) : null; }).finally(() => this.#pressed.delete(name));
   }
   #said(terms) {
     const at = document.activeElement;
@@ -90,12 +111,12 @@ class Lines {
       this.#light(rows.map((r) => now.indexOf(r.some[0])));
     } };
   }
-  // rows change places with the one above them (-1) or below them (1). By then a row that was meant may be another one: the keyboard is
-  // in it
+  // rows change places with the one above them (-1) or below them (1). own: the first term of the row whose button is pressed; a key is
+  // for the row that the keyboard is in by then
   move(step, own = null) {
-    const at = this.#busy ? null : own;
+    const meant = own === null ? () => [null] : this.#meant([own]);
     this.#edit(() => {
-      const rows = this.#mine(at), to = rows.length && rows.every((r) => r.of === rows[0].of) && (step < 0 ? rows[0].up : rows.at(-1).down);
+      const rows = meant().flatMap((t) => this.#mine(t)), to = rows.length && rows.every((r) => r.of === rows[0].of) && (step < 0 ? rows[0].up : rows.at(-1).down);
       return to ? this.#put(rows, to[0], step > 0) : null;
     });
   }
@@ -118,10 +139,18 @@ class Lines {
       return at ? this.#on("switch_on", Number(at.dataset.off)) : this.#off(this.#mine().flatMap((r) => r.some));
     });
   }
-  // by a button. Not while an edit is on its way: its place may be another's by then
-  off(terms) { if (!this.#busy) this.#edit(() => this.#off(terms)); }
-  on(k) { if (!this.#busy) this.#edit(() => this.#on("switch_on", k)); }
-  drop(k) { if (!this.#busy) this.#edit(() => this.#on("delete_off", k)); }
+  off(some) { this.#press("off", some, "terms", (at) => this.#off(at)); }
+  on(k) { this.#press("on", [k], "off", ([at]) => this.#on("switch_on", at)); }
+  drop(k) { this.#press("drop", [k], "off", ([at]) => this.#on("delete_off", at)); }
+  remove(i) {  // the keyboard goes to the row that then has its place
+    this.#press("remove", [i], "terms", ([at]) => {
+      const now = this.model.terms.map((t) => t.index).filter((x) => x !== at);
+      return { op: "delete_term", args: this.#said([at])[0], now, then: (stays) => {
+        const names = [...this.range.root.querySelectorAll("[data-own] .tb")], name = names.find((el) => Number(el.closest("[data-own]").dataset.own) >= at) || names.at(-1);
+        if (name && stays()) focusNow(name);
+      } };
+    });
+  }
 
   // ---------------------------------------------------------------- the keyboard and the mouse
   key(e) {
@@ -132,7 +161,7 @@ class Lines {
     if (e.repeat && this.#busy) return true;
     if (!moves) this.toggle();
     else if (!e.shiftKey) this.move(name === "ArrowUp" ? -1 : 1);
-    else if (!this.#busy) { const [r] = this.#mine(); if (r) this.copy(r.some[0]); }
+    else this.#edit(() => { const [r] = this.#mine(); if (r) this.copy(r.some[0]); return null; });
     return true;
   }
 
@@ -140,9 +169,9 @@ class Lines {
   // way down
   grab(e) {
     this.dragged = false;
-    const own = e.button || this.locked || !e.target.closest(".tb") ? null : e.target.closest("[data-own]"), rows = own ? this.#mine(own) : [];
+    const own = e.button || this.locked || !e.target.closest(".tb") ? null : e.target.closest("[data-own]"), rows = own ? this.#mine(Number(own.dataset.own)) : [];
     if (!rows.length || rows.some((r) => !r.of || r.of !== rows[0].of)) return;
-    const { range } = this, from = [e.clientX, e.clientY], mine = rows.map((r) => r.some[0]);
+    const { range } = this, from = [e.clientX, e.clientY], meant = this.#meant(rows.map((r) => r.some[0]));
     let to = null;
     const mark = (el, ...names) => { for (const n of MARKS) el.classList.toggle(n, names.includes(n)); };
     const clear = () => { for (const el of range.root.querySelectorAll(".drop, .dragging")) mark(el); };
@@ -150,17 +179,22 @@ class Lines {
       if (!this.dragged && Math.hypot(x - from[0], y - from[1]) < FAR) return false;
       this.dragged = true;
       clear();
-      for (const t of mine) mark(this.own(t), "dragging");
+      const mine = meant();
+      for (const el of mine.map((t) => this.own(t)).filter(Boolean)) mark(el, "dragging");
       const see = range.sight, el = document.elementsFromPoint(see.left - 4, Math.min(Math.max(y, see.top + 1), see.bottom - 2)).map((at) => at.closest("[data-own]")).find(Boolean);
       const r = el && this.near.get(Number(el.dataset.own)), { of } = this.near.get(mine[0]) || {};
       to = r && of && r.of === of && !mine.includes(r.some[0]) ? { t: r.some[0], after: of.indexOf(r.some) > of.findIndex((some) => some[0] === mine[0]) } : null;
       if (to) mark(el, "drop", to.after && "after");
       return true;
     }, [false, true], (letGo) => {
-      const at = to;
       clear();
       if (letGo) setTimeout(() => { this.dragged = false; });  // after the click, which is still to come where Escape ended it
-      if (letGo && at) this.#edit(() => this.#put(mine.map((t) => this.near.get(t)), at.t, at.after));
+      if (!letGo || !to) return;
+      const { after } = to, beside = this.#meant([to.t]);
+      this.#edit(() => {
+        const its = meant().map((t) => this.near.get(t)).filter(Boolean), [t] = beside();
+        return its.length && t !== undefined ? this.#put(its, t, after) : null;
+      });
     });
   }
 }
@@ -186,14 +220,14 @@ export function lined(lines) {
 // ------------------------------------------------------------------ what a person sees of it
 const Tool = ({ is, children, ...more }) => html`<button class="link sm" data-tool=${is} ...${more}>${children}</button>`;
 // what can be done with a term. children: what can be done with the row that it is
-export function TermTools({ lines, i, start, remove, children }) {
+export function TermTools({ lines, i, start, children }) {
   return html`<span class="tools"><${Tool} is="edit" aria-label=${`Edit term ${i + 1}`} title="F2" onClick=${() => start(i)}>Edit<//>
     <${Tool} is="copy" aria-label=${`Copy term ${i + 1}`} title=${`${ALT}${SHIFT}↓`} onClick=${() => lines.copy(i)}>Copy<//>${children}
     <${Tool} is="off" aria-label=${`Switch off term ${i + 1}`} title=${`${CTRL}/. It stays in the file, as a comment`} onClick=${() => lines.off([i])}>Switch off<//>
-    <${Tool} is="delete" aria-label=${`Delete term ${i + 1}`} onClick=${() => remove(i)}>Delete<//></span>`;
+    <${Tool} is="delete" aria-label=${`Delete term ${i + 1}`} onClick=${() => lines.remove(i)}>Delete<//></span>`;
 }
 export function MoveTools({ lines, some }) {
-  const { up, down } = lines.near.get(some[0]) || {}, go = (step) => (e) => { e.currentTarget.focus(); lines.move(step, e.currentTarget.closest("[data-own]")); };
+  const { up, down } = lines.near.get(some[0]) || {}, go = (step) => (e) => { e.currentTarget.focus(); lines.move(step, some[0]); };
   return lines.moves(some) ? html`<${Tool} is="up" title=${`${ALT}↑, or drag its name`} disabled=${!up} onClick=${go(-1)}>Move up<//>
     <${Tool} is="down" title=${`${ALT}↓, or drag its name`} disabled=${!down} onClick=${go(1)}>Move down<//>` : null;
 }

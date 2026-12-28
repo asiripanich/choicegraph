@@ -3,7 +3,7 @@
 import { html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { bands, first, fmt, focusOn, hourName, labelOf, leave, plural, shade, Stopped, tint, useDraft, useKept } from "./common.js";
 import { readNumber } from "./clipboard.js";
-import { copyOf, lined, MoveTools, OffLink, OffRow, TermTools, useLines } from "./lines.js";
+import { copyOf, lined, MoveTools, OffLink, OffRow, placeOf, TermTools, useLines } from "./lines.js";
 import { Briefs, marked, pieceAt, useAsked } from "./names.js";
 import { onPhone, Pad } from "./pad.js";
 import { formulaOf } from "./pills.js";
@@ -175,14 +175,6 @@ export function Num({ cells, label, edit, narrow, box, kind }) {
     onInput=${type} onBlur=${(e) => { if (range) range.left(e.target); if (own.current || !range) save(); }} onKeyDown=${key} />`;  // no own: it goes away (range.js)
 }
 
-// The term that has the text one was opened with, wherever it is now: the nearest when several have it, null for none
-function placeOf(terms, held) {
-  if (!held || held.text === null) return null;
-  const away = (t) => Math.abs(t.index - held.index);
-  const same = terms.filter((t) => t.text === held.text).sort((a, b) => away(a) - away(b));
-  return same.length ? same[0].index : null;
-}
-
 // the first number of a row, or of the rows under it that belong to the same term
 function numberOf(row) {
   for (let at = row; at && (at === row || !at.matches(".row")); at = at.nextElementSibling) {
@@ -258,14 +250,6 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
   };
   const writer = (more) => html`<${TermEditor} key=${editing.text === null ? "new" : editing.index} model=${model} held=${editing} close=${(how, made) => done(editing, how, made)} numbersOf=${numbersOf} ...${more} />`;
   const writes = (n, title) => html`<div class="tr row" style="grid-template-columns: 34px minmax(0, 1fr)"><span class="rn">${n}</span><span class="rh writes">${writer({ title, word: "Add", save: addNew })}</span></div>`;
-  const remove = async (i) => {  // the keyboard goes to the row that then has its place
-    if (!await edit("delete_term", { index: i, expect: terms[i].text })) return;
-    pick(null);
-    focusOn(() => {
-      const all = [...document.querySelectorAll(".sheet .row .tb")];
-      return all.find((b) => Number(b.closest(".row").dataset.term) >= i) || all[all.length - 1];
-    });
-  };
   // the name that is clicked gets the keyboard, for the keys of its line: Safari gives a button none
   const flipRow = (some, on) => pick(on ? null : some[0]);
 
@@ -407,7 +391,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
         ${missing.length ? html`<span class="td" style="grid-column: 3 / -1"><span class="warn">p.${missing[0]} has no number yet</span>
           <button class="link sm" onClick=${() => edit("add_rows", { rows: newRows(model, missing[0], t.text) })}>Add it</button></span>` : cells.body}
       </div>
-      ${on ? html`<${Detail} model=${model} some=${some} asked=${asked} lines=${lines} start=${start} remove=${remove} notes=${notesOf(some)} writing=${writing} writer=${() => writer({ term: writing, title: `Term ${writing + 1}`, save: change })} />` : null}
+      ${on ? html`<${Detail} model=${model} some=${some} asked=${asked} lines=${lines} start=${start} notes=${notesOf(some)} writing=${writing} writer=${() => writer({ term: writing, title: `Term ${writing + 1}`, save: change })} />` : null}
       ${missing.length ? null : subs}
       ${some.includes(copying) ? writes(copying + 2, `A copy of term ${copying + 1}`) : null}</div>`;
   };
@@ -509,12 +493,12 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
 
 // The open row: what each name of its formula is, and what can be done with the term. A row of several terms has the formula of each
 // here, which is written in this place
-function Detail({ model, some, asked, lines, start, remove, notes, writing, writer }) {
+function Detail({ model, some, asked, lines, start, notes, writing, writer }) {
   const { view } = useContext(Spec), own = useRef(null);
   useLayoutEffect(() => { own.current.closest("[data-own]").scrollIntoView({ block: "nearest" }); }, []);  // it may open out of sight
   const refs = [...new Set(some.flatMap((t) => model.terms[t].tokens.map((k) => k.ref).filter(Boolean)))].filter((r) => model.brief[r]);
   const at = `t${some[0]}`, alone = some.length === 1, moves = html`<${MoveTools} lines=${lines} some=${some} />`;
-  const tools = (i) => html`<${TermTools} lines=${lines} i=${i} start=${start} remove=${remove}>${alone ? moves : null}<//>`;
+  const tools = (i) => html`<${TermTools} lines=${lines} i=${i} start=${start}>${alone ? moves : null}<//>`;
   return html`<div class="det" data-writes ref=${own}>
     ${alone ? null : some.map((i) => writing === i ? html`<div class="dl" key=${i}><span class="mut sm">${i + 1}</span>${writer()}</div>` :
       html`<div class="dl" key=${i}><span class="mut sm">${i + 1}</span><span class="ft" onClick=${(e) => { if (!marked()) start(i, pieceAt(e)); }}>${formulaOf(model, model.terms[i], view)}</span>${tools(i)}</div>`)}

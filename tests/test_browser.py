@@ -1154,6 +1154,38 @@ def test_a_number_and_several_rows_go_along_when_their_lines_move(app, page, cit
     has_rows(page, "Several parts", "B pass", "Constant", "B one car")
 
 
+def test_what_is_done_with_a_line_waits_for_the_one_before_and_is_about_the_same_term(app, page, city):
+    """It may stand at another place by then."""
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    page.set_viewport_size({"width": 1440, "height": 1300})  # so that the table does not scroll under the mouse
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="Constant", exact=True).click()
+    with held_back(page, "/api/edit"):
+        page.get_by_role("button", name="Switch off term 1").click()
+        page.get_by_role("button", name="B pass").click()
+        page.get_by_role("button", name="Switch off term 4").dblclick()
+    has_rows(page, "# Constant", "Several parts", "B one car", "# B pass", "Several parts", "B bike dist")
+    with held_back(page, "/api/edit"):
+        page.get_by_role("button", name="Switch on: Constant").click()
+        page.get_by_role("button", name="Delete: B pass").click()
+        page.get_by_role("button", name="B one car").click()
+        page.get_by_role("button", name="Move down").dblclick()
+    has_rows(page, "Constant", "Several parts", "Several parts", "B bike dist", "B one car")
+    has_keyboard(page, "B one car: name")  # its button has nowhere to go any more
+    # the row that the mouse has goes where it is let go, and the ones above it went up
+    page.get_by_role("button", name="Constant", exact=True).click()
+    with held_back(page, "/api/edit"):
+        page.get_by_role("button", name="Delete term 1").click()
+        drag_to(page, page.get_by_role("button", name="B one car"), page.get_by_role("button", name="B bike dist"))
+        page.locator(".drop", has_text="B bike dist").wait_for()
+    has_rows(page, "Several parts", "Several parts", "B bike dist", "B one car")
+    bike = page.get_by_role("button", name="B bike dist").bounding_box()
+    page.mouse.move(bike["x"] + 30, bike["y"] + 5)
+    page.mouse.up()
+    has_rows(page, "Several parts", "Several parts", "B one car", "B bike dist")
+    assert lines_of(spec) == ["b_cost", "b_walk_dist", "b_one_car", "b_bike_dist"]
+
+
 @pytest.mark.parametrize(
     ("row", "says", "file"),
     [

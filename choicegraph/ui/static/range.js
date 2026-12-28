@@ -368,7 +368,8 @@ class Range {
       if (on && !frame) scroll();
     };
     // a finger that taps lifts before the page hears of a mouse, so it is the next touch that ends this: it swipes the table
-    const events = [["pointermove", move], ["pointerup", () => this.stop(true)], ["pointercancel", () => this.stop()], ["pointerdown", () => this.stop()]];
+    const up = (e) => { if (on) step(e.clientX, e.clientY); this.stop(true); };  // an edit's answer may have put another row under it
+    const events = [["pointermove", move], ["pointerup", up], ["pointercancel", () => this.stop()], ["pointerdown", () => this.stop()]];
     for (const [name, does] of events) addEventListener(name, does, true);
     this.#drag = (letGo) => { for (const [name, does] of events) removeEventListener(name, does, true); cancelAnimationFrame(frame); done(letGo); };
   }
