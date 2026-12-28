@@ -385,13 +385,20 @@ def control_of(takes: dict) -> dict:
     return {"kind": "text"} if types and not {"array", "object"} & set(types) else {"kind": "yaml"}
 
 
+def text_of(value: object) -> str:
+    """What a box says of a value: 10 for 10.0, and nothing where there is none."""
+    if value is GONE or value is None or isinstance(value, str):
+        return value if isinstance(value, str) else ""
+    return flow(int(value) if isinstance(value, float) and value.is_integer() and abs(value) < 1e15 else value)
+
+
 def row_of(
     file: str, path: Sequence, takes: dict, *, written: object, below: object = GONE, source: str = "", **more
 ) -> dict:
     """One setting as the page shows it. takes: the schema of its key. written: what the file says, below: what holds
     without that, from `source`; GONE where they say nothing. more: what the page of the setting says better."""
     key, there = ".".join(map(str, path)), written is not GONE
-    own = "this machine" if kind_of(file) == "local" else "this project"
+    own, value = "this machine" if kind_of(file) == "local" else "this project", written if there else below
     return {
         "file": file,
         "path": list(path),
@@ -399,7 +406,8 @@ def row_of(
         "key": key,
         "says": takes.get("description", ""),
         "control": control_of(takes),
-        "value": as_json(written if there else below),
+        "value": as_json(value),
+        "text": text_of(value),
         "written": there,
         "below": as_json(below),
         "from": own if there else source or "standard value",
@@ -412,9 +420,12 @@ def row_of(
 # ---------------------------------------------------------------------- in the project
 def set_key(ws: "Workspace", _step: str, file: str, args: dict) -> dict:
     """One key of a settings file of the project set to a value: {file, path, value, was, note}. A value that is text is
-    what was typed; "" and null take the key out, any other is the value itself. was: what the page showed for the key in
-    this file (null: nothing); the edit is refused when the file says something else by now. note: the comment beside the
-    value; without a value, only that changes."""
+    what was typed; "" and null take the key out, any other is the value itself. A constant that is as the projects below
+    have it goes too. was: what the page showed for the key in this file (null: nothing); the edit is refused when the
+    file says something else by now. note: the comment beside the value; without a value, only that changes. The answer
+    has the value that the file now holds."""
+    from .settings_changed import parents
+
     path = tuple(k if isinstance(k, int) else str(k) for k in args.get("path") or ())
     kind, given = kind_of(file), args.get("value")
     if not kind:
@@ -423,6 +434,8 @@ def set_key(ws: "Workspace", _step: str, file: str, args: dict) -> dict:
         value = typed(given, schema_at(kind, path))
     else:
         value = GONE if given is None else _of_the_page(given)
+    if kind == "constants" and value is not GONE and (loaded := ws.state().loaded) is not None:
+        value = GONE if value_at(parents(loaded), path) == value else value
 
     def edit(text: str) -> str:
         now = value_at(held(text), path)
@@ -440,7 +453,9 @@ def set_key(ws: "Workspace", _step: str, file: str, args: dict) -> dict:
         return out
 
     with ws._at_once():
-        return write(ws, [change_of(ws, file, edit)], args.get("page"))
+        change = change_of(ws, file, edit)
+        now = value_at(held(plain(change.after or "")), path)
+        return {**write(ws, [change], args.get("page")), "value": as_json(now)}
 
 
 def set_text(ws: "Workspace", _step: str, file: str, args: dict) -> dict:

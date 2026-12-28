@@ -41,7 +41,7 @@ from .changes import (
 from .edits import Change, EditError
 from .files import as_was, plain, read
 from .given import Number, starter_of
-from .settings import kind_of
+from .settings import kind_of, schema_at
 from .step_edits import TAKE_OUT, _steps_as_block, flow, set_step_change
 
 if TYPE_CHECKING:
@@ -289,10 +289,13 @@ def _setting_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
         what = "note" if c.note else "key" if c.at else "file"
         sides = [c.was, c.now, c.held]
         was, now, held = sides if c.note else (settings_changed.said(loaded, kind, c.at, side) for side in sides)
+        key = ".".join(map(str, c.at)) or rel
+        title = schema_at(kind, c.at).get("title") if c.at else None  # as its page calls it
         out.append(
             Item(
-                _id(rel, what, of, str(now)), [group], what, ".".join(map(str, c.at)) or rel,
-                "the note beside it" if c.note else "", was, now, rel, c.here, c.older,
+                _id(rel, what, of, str(now)), [group], what, title or key,
+                ", ".join(filter(None, [key if title else "", "the note beside it" if c.note else ""])),
+                was, now, rel, c.here, c.older,
                 held if c.here and c.older else None, key=list(c.at) or None, group=group,
                 nothing=settings_changed.said_of_none(kind, c.at), path=c.path, of=of,
             )
