@@ -30,6 +30,7 @@ IN_THE_APP = [
     ("constants", r"\*", "#project/constants"),
     ("project", r"coefficients.*", "Models, a number"),
     ("project", r"run\.loop\.(max_iterations|until.*)", "Models, a loop"),
+    ("project", r"run|run\.loop|run\.loop\.(name|steps)", "Models, Arrange"),
     ("project|package", r"steps|steps\.(with|stage)", "Models, Settings, and the run order"),
     ("model", r"with|shadow_pricing.*", "Models, Settings"),
     ("model", r"coefficients|utility|utilities", "Models, Utility"),
@@ -50,7 +51,7 @@ NOT = [
     ("extension_models", r".*", "the code of an extension, which is no file of a project"),
 ]
 LATER = [  # each goes from here with the pull request that gives it a place
-    ("project", r"run|run\.loop|run\.loop\.(name|average|keep_versions|description|steps)", 728),
+    ("project", r"run\.loop\.(average|keep_versions|description)", 728),
     ("project|package", r"steps\.(?!with$|stage$).*", 728),
     ("package", r"(package|description|reads|publishes|entities)(\..*)?", 728),
     ("entities", r".*", 728),
