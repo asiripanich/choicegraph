@@ -173,7 +173,7 @@ def _local(ws: "Workspace", loaded: "_Loaded") -> _File:
 
 
 # ---------------------------------------------------------------------- a setting with several forms
-def _ways(value: object, choices: list[list], read_it: Callable[[Any], tuple[str, object, dict | None]]) -> dict:
+def _ways(value: object, choices: list[Any], read_it: Callable[[Any], tuple[str, object, dict | None]]) -> dict:
     """The control of a setting with several forms. choices: [name, word, its first value] of each, and in place of a
     first value null and the box that asks for one. read_it: a value -> its form, what its box says, and the box."""
     try:

@@ -427,6 +427,11 @@ def set_key(ws: "Workspace", _step: str, file: str, args: dict) -> dict:
     have it goes too. was: what the page showed for the key in this file (null: nothing); the edit is refused when the
     file says something else by now. note: the comment beside the value; without a value, only that changes. The answer
     has the value that the file now holds."""
+    with ws._at_once():
+        return _set_key(ws, file, args)
+
+
+def _set_key(ws: "Workspace", file: str, args: dict) -> dict:
     from .settings_changed import parents
 
     path = tuple(k if isinstance(k, int) else str(k) for k in args.get("path") or ())
@@ -459,10 +464,9 @@ def set_key(ws: "Workspace", _step: str, file: str, args: dict) -> dict:
             out = with_key(out, (path[0] if len(path) > 1 else "constants",), {})
         return out
 
-    with ws._at_once():
-        change = change_of(ws, file, edit)
-        now = value_at(held(plain(change.after or "")), path)
-        return {**write(ws, [change], args.get("page")), "value": as_json(now)}
+    change = change_of(ws, file, edit)
+    now = value_at(held(plain(change.after or "")), path)
+    return {**write(ws, [change], args.get("page")), "value": as_json(now)}
 
 
 def is_whole(below: dict, path: Sequence) -> bool:
