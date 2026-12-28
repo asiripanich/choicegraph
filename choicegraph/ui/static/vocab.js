@@ -91,13 +91,18 @@ export class Names {
     return call && COUNTS.has(call.name) ? this.rows.get((ps[call.from + 1] || ps[i]).t) || null : null;
   }
 
-  // What the file has for a name as it is typed: hh.num_workers is chooser.num_workers where a household chooses. null: no name
+  // What the file has for a name as it is typed: hh.num_workers is chooser.num_workers where a household chooses, and so is
+  // workers, what it is called, when nothing else is. null: no name
   canonical(typed) {
     if (this.at(typed)) return typed;
     const tail = last(typed), head = headOf(typed), full = (p) => p.name ? `${p.name}.${tail}` : tail;
     const place = head && this.place(head);
     if (head && !place) return null;
     const found = (place ? [place] : this.places.filter((p) => p.near)).map(full).find((name) => this.at(name));
+    if (!found && !head) {
+      const called = this.every.filter((x) => (x.word || "").toLowerCase() === typed.toLowerCase());
+      return called.length === 1 ? called[0].name : null;
+    }
     if (found || !place) return found || null;
     const own = [...this.own.values()].find((x) => (x.whose || "") === place.table && last(x.name) === tail);  // a prepared column of theirs
     return own ? own.name : null;
@@ -148,6 +153,12 @@ export class Names {
   }
   get usualKey() { return this.coefs && this.usual; }
   has = (coef) => this.model.rows.some((r) => r.name === coef);
+  // the coefficient that is meant by what is typed after p.: drivers_2 is coef_drivers_2, when no other is called that
+  coef(typed) {
+    if (this.has(typed) || this.coefs.has(typed)) return typed;
+    const called = [...this.coefs.keys()].filter((name) => bare(name) === bare(typed));
+    return called.length === 1 ? called[0] : typed;
+  }
 
   // the values that the other formulas of the model compare a name with -> where: "term 4"
   values(x) {

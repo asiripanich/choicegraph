@@ -23,18 +23,19 @@ export async function api(path, body) {
   return out;
 }
 
-// what is being written and not saved yet: leaving it asks first
-const draft = { text: null, what: "" };
+// what is being written and not saved yet: leaving it asks first, unless it can be saved on the way
+const draft = { text: null, what: "", save: null };
 export function leave() {
-  if (draft.text !== null && !confirm(`The ${draft.what} you are writing is not saved. Leave it?`)) return false;
+  if (draft.text !== null && !(draft.save && draft.save()) && !confirm(`The ${draft.what} you are writing is not saved. Leave it?`)) return false;
   draft.text = null;
   return true;
 }
 addEventListener("beforeunload", (e) => { if (draft.text !== null) e.preventDefault(); });
-// text: what is written, or null when it is nothing yet or as it was
-export function useDraft(text, what = "term") {
+// text: what is written, or null when it is nothing yet or as it was. save(): sends it, and says whether it is fit for that
+export function useDraft(text, what = "term", save = null) {
   useEffect(() => { Object.assign(draft, { text, what }); }, [text]);
-  useEffect(() => () => { draft.text = null; }, []);
+  useEffect(() => { draft.save = save; });
+  useEffect(() => () => { draft.text = draft.save = null; }, []);
 }
 
 // What a control shows while its edit is on the way: [what is sent, or else `value`; send it]. save(v): resolves once the

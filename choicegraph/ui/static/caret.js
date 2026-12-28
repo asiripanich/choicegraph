@@ -11,12 +11,14 @@ const LONGER = { "<=": "<", ">=": ">", "**": "*", "//": "/" };  // typed as two 
 const sum = (t) => ["+", "-", "and", "or", "not"].includes(t.t) || COMPARE.has(t.t);
 
 export const begin = (text) => ({ ...START, left: pieces(text), right: [] });
+// the formula with a number in front of it, which all of it is multiplied by
+export const numbered = (names, ps, name) => { const ed = accept(names, { ...START, left: [], right: ps }, { kind: "number", piece: keyed(names, name) }); return [...ed.left, ...ed.right]; };
 export const pieceText = (names, t) => t.k === "coef" ? `p.${t.name}` : t.k === "name" ? names.short(t.t) : t.t;  // as it is typed
 
 // what is typed, as the file has it: hh.num_workers is chooser.num_workers there, and a coefficient is read by its key
 export function settle(names, ps) {
   return ps.map((t, i) => {
-    if (t.k === "coef" && !t.key.length && !t.t.endsWith("]")) return keyed(names, t.name);
+    if (t.k === "coef" && !t.key.length && !t.t.endsWith("]")) return keyed(names, names.coef(t.name));
     if (t.k !== "name" || ps[i + 1]?.t === "(" || names.counted(ps, i)) return t;
     const full = names.canonical(t.t);
     return full && full !== t.t ? { ...t, t: full } : t;
@@ -91,7 +93,10 @@ export function paste(names, ed, text) {
 export function accept(names, ed, item) {
   const now = { ...(ed.all ? { left: [], right: [] } : ed), ...START };
   if (item.kind === "place") return { ...now, draft: item.insert };
-  if (item.kind === "function") return put(names, now, [{ k: "name", t: item.insert }, op("(")]);
+  if (item.kind === "function") {  // before a bracket that is there it takes that one
+    const has = now.right[0]?.t === "(", { left, right, ...more } = put(names, now, [{ k: "name", t: item.insert }, ...(has ? [] : [op("(")])]);
+    return has ? { ...more, left: [...left, right[0]], right: right.slice(1) } : { ...more, left, right };
+  }
   const ps = item.kind === "number" ? [item.piece] : pieces(item.insert);
   if (item.kind === "number" && !now.left.length && now.right[0]?.t !== "*") {  // a term begins with its coefficient: what follows is multiplied by it
     let deep = 0;

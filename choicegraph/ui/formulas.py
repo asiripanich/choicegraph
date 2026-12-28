@@ -1,6 +1,6 @@
 """The edits the app makes to a spec beside its terms and numbers: formulas, options and nests.
 
-    set_formula    write one formula: a new one, or in place of the one that stands there (was); name: the comment that says
+    set_formula    write one formula: a new one, or in place of the one that stands there (was); says: the comment that tells
                    what it is
     delete_formula take one out
     add_option     put an alternative in: after the others, or after the one it is `like`, with all that one has
@@ -225,7 +225,7 @@ def set_formula(text: str, raw: dict, args: dict) -> str:
     if args.get("section") in (ATTRIBUTES, PREPARE) and not _NAME.fullmatch(path[-1]):
         raise EditError(f"{path[-1]!r} is not a name: write letters, digits and _, not starting with a digit")
     typed, comment = _split_comment(str(args.get("text") or ""))
-    said = _comment(str(args["name"])) if args.get("name") is not None else comment or None
+    said = _comment(str(args["says"])) if args.get("says") is not None else comment or None
     words = one_line(typed)
     if not words:
         raise EditError("a formula cannot be empty; to take it out, press Delete")

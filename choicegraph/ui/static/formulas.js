@@ -1,10 +1,10 @@
 // The parts of a model beside its terms: when each option is on offer, the columns made before the step runs, the values
-// that the utilities name, and the options themselves. Every formula opens in the editor that terms have.
+// that the utilities name, and the options themselves. Every formula is written as a term is, in its place.
 import { html, useState } from "./vendor/preact-htm.js";
 import { focusOn, inCase, leave, plural, useDraft, useFirst } from "./common.js";
-import { PartRow, useAsked } from "./names.js";
+import { Briefs, PartRow, useAsked } from "./names.js";
 import { Files } from "./sheet.js";
-import { formulaWords, TermEditor } from "./terms.js";
+import { TermEditor, useWriting } from "./terms.js";
 
 export const PARTS = {
   availability: { title: "Availability", about: "When each option is on offer. One that is not listed always is." },
@@ -31,24 +31,30 @@ const idOf = (p) => `${p.section}|${p.under}|${p.name}`;
 
 export function Formulas({ model, section, find, open, step, edit }) {
   const asked = useAsked(model, open, step.id);
-  const [editing, setEditing] = useState(null);  // the open editor: what TermEditor holds, and whose it is
+  const [editing, write, shut] = useWriting();  // the formula that is written (terms.js), and whose it is: id and part
+  const [opened, setOpened] = useState(null);  // the row that tells what its names are
   const nameOf = (code) => (model.options.find((o) => o.code === code) || { name: code }).name;
   const words = find.trim().toLowerCase();
   const fits = (p) => !words || `${p.under} ${nameOf(p.under)} ${p.name} ${p.text} ${p.comment}`.toLowerCase().includes(words);
   const settings = model.parts.filter((p) => p.section === "settings" && (own(p) || {}).tab === section && fits(p));
   const rows = model.parts.filter((p) => p.section === section && fits(p));
   const every = section === "availability" && rows.some((p) => !p.under);  // one rule for all options
-  const start = (p) => { if (leave()) setEditing({ id: p ? idOf(p) : "new", part: p, text: p ? p.text : null, typed: p ? p.text : "", adding: [], under: "", name: "" }); };
-  const stop = () => setEditing(null);
-  const write = (op, p, text) => edit(op, { section: p.section, under: p.under, name: p.name, was: p.text, ...(text === undefined ? {} : { text }) });
-  const remove = async (p) => { if (await write("delete_formula", p)) stop(); };
-  const editor = (p, title, plain) => html`<div class="det"><${TermEditor} key=${idOf(p)} model=${model} words=${formulaWords(model, section)} held=${editing} title=${title} what="formula"
-    save=${(text) => write("set_formula", p, text)} close=${stop} remove=${plain ? null : () => remove(p)} /></div>`;
+  const start = (p, at = null) => write(p ? { id: idOf(p), part: p, text: p.text, name: p.comment || "", at } : { id: "new", under: "", called: "" });
+  const close = (how) => {
+    const { id } = editing;
+    shut(editing);
+    if (how !== "left") focusOn(() => document.querySelector(id === "new" || id === "filter" ? ".adds .link" : `.kv[data-id="${CSS.escape(id)}"] .kl .link`));
+  };
+  const send = (op, p, more) => edit(op, { section: p.section, under: p.under, name: p.name, was: p.text, ...more });
+  // plain: it can not be taken out
+  const writer = (p, title, plain) => html`<${TermEditor} key=${idOf(p)} model=${model} section=${section} held=${editing} title=${title} what="formula" below hint=${HINT[section]}
+    save=${({ text, name }) => send("set_formula", p, { text, says: name })} close=${close} remove=${plain ? null : async () => { if (await send("delete_formula", p)) shut(editing); }} />`;
   const row = (p, name, title, plain) => {
-    const at = `p${p.index}`;
-    if (editing && editing.id === idOf(p)) return editor({ ...p, text: editing.text }, title, plain);
-    return html`<${PartRow} part=${p} name=${name} says=${p.comment} ask=${asked.ask(at)} on=${asked.on(at)}
-      change=${p.name.endsWith(":") ? null : () => start(p)} label=${title} />${asked.answer(at)}`;
+    const at = `p${p.index}`, fixed = p.name.endsWith(":"), mine = editing && editing.id === idOf(p);
+    if (mine) return html`<div class="kv writes" data-id=${idOf(p)}><span class=${typeof name === "string" ? "mono kn" : "kn"}>${name}</span>${writer({ ...p, text: editing.text }, title, plain)}</div>`;
+    const refs = [...new Set(p.tokens.map((k) => k.ref))].filter((r) => r && model.brief[r]), open = opened === idOf(p);
+    return html`<${PartRow} model=${model} part=${p} name=${name} says=${p.comment} write=${fixed ? null : (to) => start(p, to)} label=${title} open=${open}
+      flip=${refs.length ? () => setOpened(open ? null : idOf(p)) : null}>${open ? html`<div class="kopen"><${Briefs} model=${model} refs=${refs} ask=${asked.ask(at)} on=${asked.on(at)} />${asked.answer(at)}</div>` : null}<//>`;
   };
   let under = null;
   const head = (text, code) => { const title = text && text !== under ? html`<h3 class="under">${text}${code && code !== text ? html` <span class="mono nk">${code}</span>` : null}</h3>` : null; under = text; return title; };
@@ -57,11 +63,11 @@ export function Formulas({ model, section, find, open, step, edit }) {
   const noFilter = section === "availability" && model.key && !words && !model.parts.some((p) => ["filter", "available"].includes(p.name));
   return html`<div class="sheet"><div class="parts">
     ${section === "availability" && model.alternatives_from ? html`<p class="note">Each row of ${model.alternatives_from} is an option.</p>` : null}
-    ${editing && editing.id === "new" ? html`<${NewFormula} model=${model} section=${section} held=${editing} edit=${edit} close=${stop} nameOf=${nameOf} />` :
-      editing && editing.id === "filter" ? editor({ section: "settings", under: "", name: "filter", text: null }, "Who makes this choice", true) :
+    ${editing && editing.id === "new" ? html`<${NewFormula} model=${model} section=${section} held=${editing} edit=${edit} close=${close} nameOf=${nameOf} />` :
+      editing && editing.id === "filter" ? html`<div class="det new"><b class="sm">Who makes this choice</b>${writer({ section: "settings", under: "", name: "filter", text: null }, "Who makes this choice", true)}</div>` :
       html`<p class="row-gap adds">${every ? null : html`<button class="link" onClick=${() => start(null)}>${ADD[section]}</button>`}
-        ${noFilter ? html`<button class="link" onClick=${() => { if (leave()) setEditing({ id: "filter", part: null, text: null, typed: "", adding: [] }); }}>Limit who makes this choice</button>` : null}</p>`}
-    ${lost ? html`<p class="warn">The file no longer has the formula you are editing.</p>${editor(editing.part, "Your formula")}` : null}
+        ${noFilter ? html`<button class="link" onClick=${() => write({ id: "filter" })}>Limit who makes this choice</button>` : null}</p>`}
+    ${lost ? html`<div class="det new"><p class="warn">The file no longer has the formula you are editing.</p>${writer(editing.part, "Your formula")}</div>` : null}
     ${settings.map((p) => { const o = own(p); return html`<div key=${p.index}>${head(o.under)}${row(p, o.name, o.ask, p.name.startsWith("od."))}</div>`; })}
     ${(under = null)}
     ${settings.length && rows.length ? html`<h3 class="under">${PARTS[section].title}</h3>` : null}
@@ -83,7 +89,7 @@ function underSays(under, nameOf) {
 
 // what a new formula is called or what it holds for, above the box it is typed in
 function NewFormula({ model, section, held, edit, close, nameOf }) {
-  const [name, setName] = useState(held.name);
+  const [name, setName] = useState(held.id_name || "");
   const first = useFirst();
   const has = new Set(model.parts.filter((p) => p.section === "availability").map((p) => p.under));
   const open = model.options.filter((o) => section !== "availability" || !has.has(o.code));
@@ -91,14 +97,14 @@ function NewFormula({ model, section, held, edit, close, nameOf }) {
   const [under, setUnder] = useState(held.under || (section === "availability" && !table && open.length ? open[0].code : ""));
   const loops = [...new Set([...Object.keys(model.sets).map((s) => `for alt in ${s}`), ...model.parts.map((p) => p.under).filter((u) => HOLDS.test(u))])].filter((u) => section !== "availability" || !has.has(u));
   const named = section === "availability" || /^[^\W\d]\w*$/.test(name);
-  const save = async (text) => {
-    const mine = { section, under, name: section === "availability" ? "" : name };
-    const done = await edit("set_formula", { ...mine, text, was: null });
-    if (done) focusOn(() => document.querySelector(`.kv[data-id="${CSS.escape(idOf(mine))}"] button.link`));  // it stands with those like it
-    return done;
+  const mine = { section, under, name: section === "availability" ? "" : name };
+  const save = ({ text, name: says }) => edit("set_formula", { ...mine, text, says, was: null });
+  const shut = (how) => {
+    close(how);
+    if (how !== "left" && how !== "cancel") focusOn(() => document.querySelector(`.kv[data-id="${CSS.escape(idOf(mine))}"] .kl .link`));  // it stands with those like it
   };
-  return html`<div class="det new"><${TermEditor} model=${model} words=${formulaWords(model, section)} held=${held} title="Formula" what="formula" save=${save} close=${close} ready=${named} placeholder=${HINT[section]} label="Add">
-    <div class="newset">${section === "availability" ? null : html`<label class="sm">Name <input class="txt" ref=${first} value=${name} onInput=${(e) => { held.name = e.target.value; setName(e.target.value); }} /></label>`}
+  return html`<div class="det new"><${TermEditor} model=${model} section=${section} held=${held} title=${ADD[section]} what="formula" below save=${save} close=${shut} ready=${named} hint=${HINT[section]} word="Add">
+    <div class="newset">${section === "availability" ? null : html`<label class="sm">Name <input class="txt" ref=${first} value=${name} onInput=${(e) => { held.id_name = e.target.value; setName(e.target.value); }} /></label>`}
       ${section === "prepare" || table ? null : html`<label class="sm">${section === "availability" ? "Option" : "Holds for"} <select value=${under} onChange=${(e) => { held.under = e.target.value; setUnder(e.target.value); }}>
         ${section === "attributes" ? html`<option value="">every option</option>` : null}
         ${open.map((o) => html`<option value=${o.code}>${o.name}${o.name === o.code ? "" : ` (${o.code})`}</option>`)}

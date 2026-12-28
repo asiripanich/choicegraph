@@ -124,7 +124,10 @@ export function unread(ps) {
     if (!x) stop(ps.length ? "Something is missing at the end" : "Nothing is written yet", ps.length);
     if (x.k === "str") return x.t.length > 1 && x.t.at(-1) === x.t[0] ? null : stop("The quote is still open", i - 1);
     if (x.k === "bad") stop(`${x.t} does not belong in a formula`, i - 1);
-    if (x.k === "name" && is("(", "[")) return list(ps[i++].t === "(" ? ")" : "]");
+    if (x.k === "name" && is("(", "[")) {
+      const end = ps[i++].t === "(" ? ")" : "]";
+      return is(end) ? stop(`Something is missing in the brackets of ${x.t}`) : list(end);
+    }
     if (!isOp(x)) return null;
     if (x.t === "(") { all(); return close(")"); }
     return x.t === "[" ? list("]") : stop(LEFT[x.t] && !shuts(x) ? LEFT[x.t] : `Something is missing before ${x.t}`, i - 1);

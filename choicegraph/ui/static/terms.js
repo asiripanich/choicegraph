@@ -1,32 +1,14 @@
-// Writing a term: a box for its expression, the names that fit the word at the caret, and what is wrong with it so far.
-import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { useDraft, useTall } from "./common.js";
-
-// the names a term can use: coefficients, the data and names the spec uses, then every column it could read
-function vocabulary(model) {
-  const words = new Set();
-  for (const r of model.rows) words.add(`p.${r.name}`);
-  for (const p of model.parts) {
-    if (p.section === "attributes") words.add(p.name);
-    if (p.section === "prepare" && !p.name.endsWith(":")) words.add(`chooser.${p.name}`);
-  }
-  for (const t of model.terms) for (const k of t.tokens) {
-    if (k.kind === "coefficient" || k.kind === "data" || k.kind === "constant" || k.kind === "name") words.add(k.text);
-  }
-  return [...new Set([...[...words].sort(), ...model.offered])];
-}
-
-// The names that a formula beside the terms can use. Prepared columns are worked out for the choosers, before any option
-// is in sight: they read the choosers' own columns by their bare names. No formula reads a coefficient.
-export function formulaWords(model, section) {
-  const { skims, zones, constants, functions } = model.reads;
-  const prepared = model.parts.filter((p) => p.section === "prepare" && !p.name.endsWith(":")).map((p) => p.name);
-  const own = [...functions, ...constants.map((c) => `c.${c}`)];
-  if (section === "prepare") return [...new Set([...prepared, ...own, ...model.offered.map((w) => w.replace(/^chooser\./, ""))])];
-  const said = vocabulary(model).filter((w) => !w.startsWith("p."));
-  const travel = ["od", "do"].flatMap((leg) => skims.map((n) => `${leg}.${n}`));
-  return [...new Set([...said, ...own, ...["orig", "dest"].flatMap((z) => zones.map((n) => `${z}.${n}`)), ...travel])];
-}
+// Writing a term, or another formula of a spec: its plain name, the box with its names as pills (write.js) or the text of the
+// file, a line that says what is wrong with it so far, and Save. Enter saves it, and so does going on to something else once it
+// is whole, as with a number of the table; Escape drops it. On a phone it is a page of its own.
+import { html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
+import * as caret from "./caret.js";
+import { leave, useDraft, useTall } from "./common.js";
+import { Icon } from "./pills.js";
+import { faults, fresh, nameFor, suggest } from "./suggest.js";
+import { join, noteIn, pieces, same } from "./syntax.js";
+import { bare, COEF, Spec, useNames } from "./vocab.js";
+import { FormulaBox } from "./write.js";
 
 // new rows for a coefficient that a term names, whole from the start: of 0, one for each index that the other
 // coefficients read by the same index have ("*", every index, when there is none), with a number for each option when
@@ -56,70 +38,146 @@ export function oneLine(text) {
   return expression(text).replace(/('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|\s+/gs, (all, quoted) => quoted ? quoted.replace(/\s*\n\s*/g, " ") : " ").trim();
 }
 
-function brackets(text) {
-  let depth = 0;
-  for (const ch of text.replace(/'[^']*'|"[^"]*"/g, "")) {  // a bracket inside quoted text is text
-    if (ch === "(" || ch === "[") depth++;
-    else if (ch === ")" || ch === "]") depth--;
-    if (depth < 0) return "A bracket closes before it opens.";
-  }
-  return depth ? `${depth} bracket${depth === 1 ? " is" : "s are"} still open.` : null;
+// The formula that is written now, of a table or of a list: [held, open(more), shut(held)]. held is {text: the formula as it was
+// opened, null for a new one; name: its plain name then; at: the piece that was clicked}, and TermEditor keeps in it what is
+// written, so this outlives the row that it is written in. Another one opens once this one is saved, or may be dropped
+export function useWriting() {
+  const [held, setHeld] = useState(null), now = useRef(null);
+  now.current = held;
+  const shut = (it) => setHeld((h) => h === it ? null : h);
+  const open = async (more) => {
+    const last = now.current;
+    if (last && last.leave && !await last.leave() && !leave()) return;
+    setHeld({ text: null, name: "", at: null, ed: null, typed: null, called: null, saving: null, tried: false, ...more });
+  };
+  return [held, open, shut];
 }
 
-// held: {text: the term as it was opened, null for a new one; typed: what is written so far; adding: the coefficients
-// without a number that Save gives their rows}. The table keeps it, so the text outlives the row it is written in.
-// words: the names of a formula that is no term; it has no coefficients. children: what else is asked for, above the
-// box; ready: whether that is answered. remove: takes the entry out.
-export function TermEditor({ model, held, title, label, save, close, words, children, ready = true, remove, placeholder = "p.coef_name[alt] * chooser.column", what = "term" }) {
-  const [text, setTyped] = useState(held.typed);
-  const [adding, setAdding] = useState(held.adding);
-  const [caret, setCaret] = useState(text.length);
-  const [saving, setSaving] = useState(false);
-  const all = useRef(null);
-  const box = useRef(null);
-  const setText = (v) => { held.typed = v; setTyped(v); };
-  const add = (name, on) => { held.adding = on ? [...adding, name] : adding.filter((n) => n !== name); setAdding(held.adding); };
-  useLayoutEffect(() => { if (box.current && !children) { box.current.focus(); box.current.setSelectionRange(text.length, text.length); } }, []);
-  useTall(box, text);
-  useDraft(text.trim() && text !== held.text ? text : null, what);
-  const term = expression(text);
-  const naming = expression(text.slice(0, caret)) !== text.slice(0, caret);  // the caret is in the comment
-  const word = naming ? "" : (text.slice(0, caret).match(/[\w.]+$/) || [""])[0];
-  const fits = word.length >= 2 ? (words || vocabulary(model)).filter((w) => w !== word && w.toLowerCase().includes(word.toLowerCase())) : [];
-  const starts = (w) => w.toLowerCase().split(".").some((p, i, parts) => parts.slice(i).join(".").startsWith(word.toLowerCase()));
-  const hints = [...fits.filter(starts), ...fits.filter((w) => !starts(w))].slice(0, 8);
-  const use = (w) => {
-    setText(text.slice(0, caret - word.length) + w + text.slice(caret));
-    const at = caret - word.length + w.length;
-    setCaret(at);
-    requestAnimationFrame(() => { if (box.current) { box.current.focus(); box.current.setSelectionRange(at, at); } });
+const phone = matchMedia("(max-width: 760px)");
+function usePhone() {
+  const [is, set] = useState(phone.matches);
+  useEffect(() => {
+    const on = () => set(phone.matches);
+    phone.addEventListener("change", on);
+    return () => phone.removeEventListener("change", on);
+  }, []);
+  return is;
+}
+
+// What the line under a formula says: {how: "wait" while more is to come, "no" for a fault, "new" for a number that is made, or
+// "", says, icon, may: "yes", or "force" when only the person can know better, or "no"; mend: [in words, the pieces it makes]}
+function told(names, held, ps, parts, hint) {
+  const { ed } = held, typed = ed && !ed.fresh ? ed.draft.trim() : "", at = ed ? ed.left.length : ps.length - 1;
+  if (!ps.length) return { how: "wait", says: hint, may: "no" };
+  const f = faults(names, ps)[0], here = f && (ed ? f.at === at : f.at >= at) || typed.endsWith(".");
+  if (here && !held.tried && (!typed || !names.whole || parts.some((p) => p.items.length))) {
+    return { how: "wait", may: "no", says: typed.endsWith(".") ? "Choose one, or type on to narrow the list." : typed ? "Type on, or choose from the list." : "What comes next? A name, a number or a bracket." };
+  }
+  if (f) return { how: "no", says: `${f.says}.`, may: f.stops ? "no" : "force", mend: f.to && [`Did you mean ${f.label}?`, ps.flatMap((p, i) => i === f.at ? pieces(f.to) : [p])] };
+  if (names.section !== "terms") return { how: "", may: "yes" };
+  const [made, ...others] = fresh(names, ps), had = held.text === null || pieces(held.text).some((p) => p.k === "coef");
+  if (made) {
+    return { how: "new", may: "yes", icon: COEF.icon, says: html`${[made, ...others].map((m, i) => html`${i ? ", " : ""}<b>${bare(m.name)}</b>`)} ${others.length ? "are" : "is"} new, and ${others.length ? "their" : "its"} numbers start at 0.`,
+      mend: made.like && [`Did you mean ${bare(made.like)}?`, ps.map((p) => p.k === "coef" && p.name === made.name ? caret.keyed(names, made.like) : p)] };
+  }
+  if (!had || held.plain || ps.some((p) => p.k === "coef")) return { how: "", may: "yes" };
+  const name = nameFor(names, ps);
+  return { how: "new", may: "yes", icon: COEF.icon, says: html`Gets a new number in front, <b>${bare(name)}</b>, at 0 to start with.`, gets: caret.numbered(names, ps, name) };
+}
+
+// held: see useWriting. term: which term it is, null for a new one. save({text, name, rows}): whether it could be saved; name is
+// left out when it was not touched, and rows are those of the coefficients that the term adds. close(how, made): "enter", "tab",
+// "left" when the person went on to something else, or "cancel"; made: it has a number that is new. children: what else is asked
+// for, above the box; ready: whether that is answered. remove: takes the entry out. numbersOf: see write.js
+export function TermEditor({ model, section = "terms", held, term = null, what = "term", title, word = "Save", below, save, close, remove, children, ready = true, hint, numbersOf }) {
+  const names = useNames(model, section), { view } = useContext(Spec), raw = view === "text", small = usePhone();
+  const [, draw] = useState(0);
+  const own = useRef(null), area = useRef(null);
+  const put = (more) => { Object.assign(held, { tried: false, ...more }); draw((n) => n + 1); };
+
+  // ---- what is written, as pieces with a caret or as text: the person can change between them
+  if (raw && held.typed === null) {
+    const now = held.ed && join(caret.finish(names, held.ed));
+    held.typed = held.ed && !(held.text !== null && same(now, held.text)) ? now : held.text || "";
+    held.ed = null;
+  } else if (!raw && !held.ed) {
+    const was = held.typed === null ? held.text || "" : held.typed;
+    held.ed = caret.begin(was);
+    if (noteIn(was)) held.called = noteIn(was);
+    if (held.at !== null && held.at < held.ed.left.length) held.ed = ["op", "word"].includes(held.ed.left[held.at].k) ? caret.goTo(names, held.ed, held.at + 1) : caret.openAt(names, held.ed, held.at);
+    held.typed = held.at = null;
+  }
+  const { ed } = held, short = ed && ed.fresh ? caret.pieceText(names, ed.fresh) : null;
+  if (short !== null && short !== ed.draft) held.ed = { ...ed, draft: short };  // the list of the names came in
+  const ps = raw ? pieces(held.typed) : caret.finish(names, held.ed), now = raw ? oneLine(held.typed) : join(ps);
+  const as = held.text !== null && same(now, held.text), renamed = held.called !== null && held.called.trim() !== held.name;
+  const changed = held.changed = held.text === null ? !!now || !!held.called : !as || renamed || raw && !!noteIn(held.typed);
+  const parts = useMemo(() => raw ? [] : suggest(names, held.ed, { term }), [names, held.ed, term]);
+  const near = names.places.find((p) => p.near && p.typed.length && p.name);
+  const start = hint || (small ? `Type p.${near ? `, ${near.typed[0]}.` : ""} or a word` : `Type p. for a number${near ? `, ${near.typed[0]}. for ${near.says.replace(/^(\w)/, (c) => c.toLowerCase())}` : ""}, or a word`);
+  const say = told(names, held, ps, parts, held.text === null ? "" : "It is empty now.");
+
+  // ---- done with it
+  const submit = async (how, force) => {
+    if (held.saving) return held.saving;
+    if (!changed) { close(how, false); return true; }
+    if (!ready || !(say.may === "yes" || force && say.may === "force")) { put({ tried: true }); return false; }
+    const text = as ? held.text : say.gets ? join(say.gets) : raw ? held.typed : now;
+    const rows = section === "terms" ? fresh(names, say.gets || ps).flatMap((f) => newRows(model, f.name, text)) : [];
+    put({ saving: save({ text, name: renamed ? held.called.trim() : undefined, rows }) });
+    const done = await held.saving;
+    put({ saving: null });
+    if (done) close(how, rows.length > 0);
+    return done;
   };
-  // the name at the caret is not asked about while others still fit what is typed of it
-  const missing = words ? [] : [...new Set([...term.matchAll(/\bp\.(\w+)/g)].map((m) => m[1]))].filter((n) => !model.rows.some((r) => r.name === n) && (adding.includes(n) || word !== `p.${n}` || !hints.length));
-  const problem = brackets(term);
-  useEffect(() => { if (all.current) all.current.scrollIntoView({ block: "nearest" }); }, [hints.length > 0, problem, missing.length]);
-  const submit = async () => {
-    if (problem || !term.trim() || saving || !ready) return;
-    setSaving(true);
-    const done = await save(text, missing.filter((n) => adding.includes(n)).flatMap((n) => newRows(model, n, term)));
-    setSaving(false);
-    if (done) close();
+  held.leave = async () => submit("left");
+  useDraft(changed && !held.saving ? now || held.called : null, what, () => say.may === "yes" && ready && (submit("left"), true));
+  useEffect(() => {  // the keyboard or a click went to something else: not to what belongs to the writing, such as how the names show
+    const away = ({ target }) => { if (target.isConnected && own.current && !own.current.contains(target) && !(target.closest && target.closest("[data-writes]"))) held.leave(); };
+    for (const what of ["click", "focusin"]) document.addEventListener(what, away);
+    return () => { for (const what of ["click", "focusin"]) document.removeEventListener(what, away); };
+  }, [held]);
+  useLayoutEffect(() => { if (raw && !children) { area.current.focus(); area.current.setSelectionRange(now.length, now.length); } }, [raw]);
+  useLayoutEffect(() => { if (!small) own.current.scrollIntoView({ block: "nearest" }); }, []);
+
+  const cancel = () => close("cancel", false);
+  const keys = (e) => {
+    if (e.key === "Enter" && (e.target !== area.current || e.metaKey || e.ctrlKey)) { e.preventDefault(); submit("enter", e.metaKey || e.ctrlKey); }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancel(); }
   };
-  const key = (e) => {
-    if (e.key === "Escape") close();
-    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); }
-  };
-  return html`<div class="editor" ref=${all}>${children}
-    <label class="sm"><b>${title}</b>
-      <textarea ref=${box} class="txt area" rows="2" placeholder=${placeholder} value=${text} readonly=${saving}
-        onInput=${(e) => { setText(e.target.value); setCaret(e.target.selectionStart); }}
-        onKeyUp=${(e) => setCaret(e.target.selectionStart)} onClick=${(e) => setCaret(e.target.selectionStart)} onKeyDown=${key} /></label>
-    ${hints.length ? html`<div class="opts"><span class="sm mut">Names that fit</span>${hints.map((h) => html`<button class="opt" onClick=${() => use(h)}>${h}</button>`)}</div>` : null}
-    ${problem ? html`<p class="warn">${problem}</p>` : null}
-    ${missing.map((n) => adding.includes(n) ? html`<p class="sm">Save adds <span class="mono">p.${n}</span> with the term, at 0. <button class="link sm" onClick=${() => add(n, false)}>Leave it out</button></p>` :
-      html`<p class="sm"><span class="warn">p.${n} has no number yet.</span> <button class="link sm" onClick=${() => add(n, true)}>Add it</button></p>`)}
-    <div class="row-gap"><button class="btn strong" disabled=${!!problem || !term.trim() || saving || !ready} onClick=${submit}>${saving ? "Saving…" : label || "Save"}</button>
-      <button class="btn" disabled=${saving} onClick=${close}>Cancel</button><span class="mut sm keys">Ctrl+Enter saves, Esc cancels</span>
-      ${remove ? html`<button class="link right" disabled=${saving} onClick=${remove}>Delete</button>` : null}</div>
-  </div>`;
+  const saves = html`<button class="btn strong" disabled=${!ready || !!held.saving || say.may === "no" && (changed || held.text === null)} onClick=${() => submit("enter", true)}>${held.saving ? "Saving…" : say.may === "force" ? `${word} anyway` : word}</button>`;
+  const named = html`<input class="wname" aria-label=${section === "terms" ? "Name of the term" : "What it is"} data-words value=${held.called === null ? held.name : held.called} readonly=${!!held.saving}
+    placeholder=${section === "terms" ? "Its name in plain words, if you like" : "What it is, in a few words, if you like"} onInput=${(e) => put({ called: e.target.value })} onKeyDown=${keys} />`;
+  const mend = (to) => put(raw ? { typed: join(to) } : { ed: caret.begin(join(to)) });
+  const foot = html`<div class="wfoot"><p class=${`wsay ${say.how}`} role="status">${say.icon ? html`<${Icon} is=${say.icon} />` : null}<span>${say.says || (small || say.how ? "" : raw ? "Ctrl+Enter saves, Esc cancels" : "Enter saves, Esc cancels")}</span>
+      ${say.mend ? html`<button class="link sm" onClick=${() => mend(say.mend[1])}>${say.mend[0]}</button>` : say.gets ? html`<button class="link sm" onClick=${() => put({ plain: true })}>Without one</button>` : null}</p>
+    ${small ? null : html`<span class="wdone">${saves}<button class="btn" disabled=${!!held.saving} onClick=${cancel}>Cancel</button></span>`}
+    ${remove ? html`<button class="link sm" disabled=${!!held.saving} onClick=${remove}>Delete</button>` : null}</div>`;
+  const inside = html`${children}${below ? null : named}
+    ${raw ? html`<${Raw} own=${area} value=${held.typed} put=${(typed) => put({ typed })} keys=${keys} locked=${!!held.saving} hint=${start} />${below ? named : null}${foot}` :
+      html`<${FormulaBox} ...${{ names, view, term, parts, numbersOf, cancel }} ed=${held.ed} put=${(next) => { if (!held.saving) put({ ed: next }); }} bad=${say.how === "no" ? new Set(faults(names, [...held.ed.left, ...held.ed.right]).map((f) => f.at)) : NONE}
+        hint=${start} docked=${small} done=${submit} remark=${(words) => put({ called: words })}>${below ? named : null}${foot}<//>`}`;
+  return small ? html`<${Page} own=${own} title=${title} cancel=${cancel} action=${saves}>${inside}<//>` : html`<div class="wr" ref=${own}>${inside}</div>`;
+}
+const NONE = new Set();
+
+function Raw({ own, value, put, keys, locked, hint }) {
+  useTall(own, value);
+  return html`<textarea ref=${own} class="txt area" rows="2" aria-label="Formula" placeholder=${hint} value=${value} readonly=${locked} onInput=${(e) => put(e.target.value)} onKeyDown=${keys} />`;
+}
+
+// on a phone a formula is written over the table, in what the keyboard leaves of the screen
+function Page({ own, title, cancel, action, children }) {
+  useLayoutEffect(() => {
+    const page = own.current, seen = window.visualViewport;
+    const fit = () => { page.style.height = `${seen.height}px`; page.style.top = `${seen.offsetTop}px`; };
+    page.showModal();
+    (page.querySelector(".newset input") || page.querySelector(".fline input, .area")).focus();  // it could not have it before it showed
+    if (!seen) return undefined;
+    fit();
+    for (const what of ["resize", "scroll"]) seen.addEventListener(what, fit);
+    return () => { for (const what of ["resize", "scroll"]) seen.removeEventListener(what, fit); };
+  }, []);
+  return html`<dialog class="wr wpage" ref=${own} aria-label=${title} onCancel=${(e) => { e.preventDefault(); cancel(); }}>
+    <div class="wtop"><button class="link" onClick=${cancel}>Cancel</button><b>${title}</b>${action}</div>${children}</dialog>`;
 }

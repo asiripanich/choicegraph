@@ -2,7 +2,7 @@
 // item is {kind, insert, label, code, says, look, entry}: what is put in, how it is called, how it is written, and what it is.
 // Beside that, what is wrong with a formula and what would mend it, and a name for a new coefficient.
 import { keyed } from "./caret.js";
-import { plural } from "./common.js";
+import { first, plural } from "./common.js";
 import { callAround, comparedWith, unread } from "./syntax.js";
 import { bare, COEF } from "./vocab.js";
 
@@ -54,6 +54,9 @@ export function suggest(names, { left, draft, right, fresh }, { term = null } = 
     add(of.word, [...found, ...(text ? [{ kind: "value", insert: `'${typed}'`, label: typed, code: `'${typed}'`, says: "this text" }] : [])], { of });
     if (out.length && (typed || !fresh)) return out;
   }
+  if (/^[-\d.'"]/.test(typed)) return out;  // a number or a text of the person's own
+  if (fresh && fresh.k === "num") return out;
+  if (fresh && fresh.k === "coef") return terms ? numbers(names, "", [...left, ...right], term, add, fresh.name) : out;
   if (head === "p" || head === "c" && names.constants.size) return head === "p" ? numbers(names, tail.replace(/^coef_/, ""), [...left, ...right], term, add) : add("Constants of the project", rank(constants(names), tail, [["label", 0], ["code", 0]]));
   if (head) {
     const leg = /^(\w+)\[/.exec(head), place = leg ? null : names.place(head);
@@ -67,13 +70,17 @@ export function suggest(names, { left, draft, right, fresh }, { term = null } = 
   }
   if (rows) {  // a column of theirs
     const some = [...(names.columns.get(rows.table) || new Map()).keys()].map((c) => names.piece([...left, { k: "name", t: c }], left.length)).filter((x) => x && !x.late.length);
-    if (typed || !VALUE.has(before.k)) add(rows.says, rank(some.map((x) => named(names, x)), typed, [["code", 4], ["label", 2], ["says", -10]]), { small: false });
+    if (typed || !VALUE.has(before.k)) add(first(rows.says), rank(some.map((x) => named(names, x)), typed, [["code", 4], ["label", 2], ["says", -10]]), { small: false });
     if (typed) return out;
   }
 
   if (!typed && before && (VALUE.has(before.k) || before.t === ")" || before.t === "]")) return fresh ? out : after(names, left, right, add);
 
-  const starts = beginnings(names);
+  const starts = beginnings(names), some = functions(names);
+  if (right[0]?.t === "(") {  // the function of a bracket
+    add("Work it out", typed ? rank(some, typed, [["label", 6]]) : fresh ? some.sort((a, b) => (b.insert === fresh.t) - (a.insert === fresh.t)) : []);
+    if (out.length) return out;
+  }
   if (!typed) {
     const x = fresh ? names.at(names.canonical(draft) || "") : null;  // a name was opened: the others of its place
     if (x) {
@@ -82,11 +89,11 @@ export function suggest(names, { left, draft, right, fresh }, { term = null } = 
     }
     if (!left.length && !right.length) add("Begin with", starts, { small: true });
     add(terms ? "This model reads" : "Read here already", names.every.filter((y) => y.used).slice(0, 30).map((y) => named(names, y)));
-    return rows ? out : add("Work it out", functions(names).slice(0, 6));
+    return rows ? out : add("Work it out", some.slice(0, 6));
   }
   add("Whose", rank(starts, typed, [["label", 20], ["code", 10]]).filter((x) => x.score > 75), { small: true });
   add("Names", rank(names.every.map((x) => named(names, x)), typed, [["code", 4], ["label", 3], ["says", -12]]).slice(0, 40));
-  add("Work it out", rank(functions(names), typed, [["label", 6]]));
+  add("Work it out", rank(some, typed, [["label", 6]]));
   return add("Words", rank([...BOTH, ["not", "the opposite"], ["in", "is one of a list"]].map((x) => sign(x)), typed, [["label", 0]]).filter((x) => x.score > 90), { small: true });
 }
 
@@ -99,10 +106,10 @@ function beginnings(names) {
   return places;
 }
 
-// p.: the coefficients of the model, and a new one, by the keys that the model reads its coefficients by
-function numbers(names, typed, others, term, add) {
+// p.: the coefficients of the model, and a new one, by the keys that the model reads its coefficients by. now: the one that is opened
+function numbers(names, typed, others, term, add, now = null) {
   const labels = (names.model.sheet || {}).labels || [];
-  const items = [...names.coefs.values()].map((c) => ({ kind: "number", piece: keyed(names, c.name), insert: `p.${c.name}`, label: bare(c.name), code: c.name, coef: c, look: COEF, lift: c.terms.length ? 0 : 8,
+  const items = [...names.coefs.values()].map((c) => ({ kind: "number", piece: keyed(names, c.name), insert: `p.${c.name}`, label: bare(c.name), code: c.name, coef: c, look: COEF, lift: c.name === now ? 99 : c.terms.length ? 0 : 8,
     says: c.terms.length ? [...new Set(c.terms.map((i) => labels[i]).filter(Boolean))].join("; ") : "no term reads it" }));
   const found = rank(items, typed.replace(/\W/g, ""), [["label", 6], ["code", 4], ["says", -6]]);
   const whole = typed && names.coefs.has(typed) || names.coefs.has(`coef_${typed}`);
@@ -156,7 +163,8 @@ export function near(word, list) {
   const w = word.toLowerCase(), best = list.map((x) => [apart(w, x.toLowerCase()), x]).sort((a, b) => a[0] - b[0])[0];
   return best && best[0] <= Math.max(1, Math.floor(word.length / 3)) ? best[1] : null;
 }
-// [{at: the piece, says, to: what would mend it}], the first first. A name that nothing has is told once the list is there
+// [{at: the piece, says, to: what would mend it, label: that in words; stops: nothing can be read past it}], the first first. A name
+// that nothing has is told once the list is there
 export function faults(names, ps) {
   const out = [], tell = (at, says, to, label = to) => out.push({ at, says, ...(to && { to, label }) }), last = (n) => n.slice(n.lastIndexOf(".") + 1);
   ps.forEach((p, i) => {
@@ -179,13 +187,16 @@ export function faults(names, ps) {
     tell(i, !head || place ? `There is no ${names.short(p.t)}` : `${head}. leads nowhere here`, mend && mend.name, mend && mend.word);
   });
   const reads = unread(ps);
-  if (reads) tell(reads.at, reads.says);
+  if (reads) out.push({ ...reads, stops: true });
   return out.sort((a, b) => a.at - b.at);
 }
-// the coefficients that get a number with the term, each with one that is written nearly the same
+// the coefficients that get a number with the term, each with one that may be meant: a letter or two differ, and no digit
 export function fresh(names, ps) {
-  const some = [...new Set(ps.filter((p) => p.k === "coef" && !names.has(p.name)).map((p) => p.name))];
-  return some.map((name) => ({ name, like: near(name, [...names.coefs.keys()].filter((n) => n !== name && names.has(n))) }));
+  const some = [...new Set(ps.filter((p) => p.k === "coef" && !names.has(p.name)).map((p) => p.name))], digits = (n) => n.replace(/\D/g, "");
+  return some.map((name) => {
+    const like = near(name, [...names.coefs.keys()].filter((n) => n !== name && names.has(n) && digits(n) === digits(name)));
+    return { name, like: like && apart(like, name) < 3 ? like : null };
+  });
 }
 
 // ------------------------------------------------------------------ a name for a new coefficient

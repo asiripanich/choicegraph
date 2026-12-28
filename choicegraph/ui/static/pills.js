@@ -68,6 +68,10 @@ function cut(names, one) {
   return cuts.get(one);
 }
 
+// a formula that the page has only in tokens, as one that is cut up
+const joined = new WeakMap();
+export const ofTokens = (it) => joined.get(it) || joined.set(it, { text: it.formula.map((t) => t.text).join(""), tokens: it.formula }).get(it);
+
 // what stays together when the line is full: a name and what it is compared with, and a bracket with what stands in it next
 function groups(ps) {
   const out = [], compare = (t) => ["==", "!=", "<", "<=", ">", ">=", "in"].includes(t.t);
@@ -101,5 +105,5 @@ export function formulaOf(model, one, view = "words", { narrow = false, ask = nu
 }
 
 export const VIEWS = [["words", "Words", "What each name is, in a word or two"], ["names", "Names", "The names as the file has them"], ["text", "Text", "The text of the file, as it is"]];
-export const Views = ({ view, pick }) => html`<div class="segs" role="group" aria-label="How the names show">${VIEWS.map(([id, name, says]) =>
+export const Views = ({ view, pick }) => html`<div class="segs" role="group" aria-label="How the names show" data-writes>${VIEWS.map(([id, name, says]) =>
   html`<button class=${`seg${view === id ? " on" : ""}`} aria-pressed=${view === id ? "true" : "false"} title=${says} onClick=${() => pick(id)}>${name}</button>`)}</div>`;
