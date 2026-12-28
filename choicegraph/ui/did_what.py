@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..core.saved import runs
-from ..core.settings.parts import Parts
+from ..core.settings.parts import Parts, lines_of
 from ..core.settings.project_decl import ProjectDecl
 from ..core.split import Split, look, out_of_reach
 from ..errors import ChoicegraphError
@@ -76,6 +76,16 @@ class DidWhat:
         if self._board is None or self._board[0] != which:
             self._board = (which, *split.board(base, there))
         return self._board[1], self._board[2]
+
+
+def several(root: Path, scenario: str) -> bool:
+    """Whether a scenario changes two things or more. With more than can be told apart it does too: the page has them put together."""
+    try:
+        decl = ProjectDecl.load(root, scenario=scenario)
+        assert decl.scenario is not None
+        return len(lines_of(decl.scenario, ProjectDecl.load(root))) > 1
+    except ChoicegraphError:  # its file is gone, or can't be read
+        return False
 
 
 def _one_by_one(root: Path, meta: Mapping) -> Split | None:

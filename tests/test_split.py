@@ -138,6 +138,21 @@ def test_what_cannot_be_taken_apart(city, app, capsys):
     refused("--memory goes with --parts", "pricing", "--memory", "2")
 
 
+def test_the_app_offers_it_for_a_scenario_that_changes_several_things(city, app):
+    def apart() -> dict[str, bool]:
+        return {r["name"]: r["apart"] for r in app.runs()}
+
+    file = city / "scenarios" / "pricing.yaml"
+    assert apart() == {"base": False, "pricing": True, "short_walks": False}
+    try:
+        file.write_text(PRICING.replace("dearer: b_cost", "dearer: b_costs"))  # the page has it mended
+        assert apart()["pricing"]
+        file.unlink()
+        assert not apart()["pricing"]
+    finally:
+        file.write_text(PRICING)
+
+
 def test_the_app_asks_for_the_runs_that_are_missing(city):
     def split(**more):
         (it,) = asked(city, {"split": {"run": "pricing", "base": "base", **more}})

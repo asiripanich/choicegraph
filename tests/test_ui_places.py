@@ -72,7 +72,6 @@ IN_THE_APP = [
     ),
     ("estimation", r".*", "#estimation/NAME"),
     ("study", r".*", "#scenarios"),
-    ("reactions", r".*", "Results, Does it react like real life"),
     ("summaries", r"summaries(\.(?!python|reads|summaries).*)?", "#summary/NAME"),
     ("segments", r".*", "Results, a saved segment"),
 ]

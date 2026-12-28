@@ -28,8 +28,6 @@
                              the report of a calibration (calibration.py)
     GET dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Results screen
     GET dashboard/...   runs, reading, columns, values, rows, spread, could, map, beside: what else that screen asks (dashboard.py)
-    GET reactions?base=&filters=   how strongly the results react to small changes, beside real life; reactions/settings: the
-                             settings of these tests (reactions.py)
     GET households?run=&sort=&page=   the households of a saved run, a page of them, for the Explain screen (households.py)
     GET household?run=&id=   one of them: its people, their trips and stays, its cars, and every choice behind them
     GET choice?run=&id=&choice=   one of these choices: all that it was made from, and what would have changed it
@@ -76,7 +74,6 @@ from . import (
     households,
     network,
     pages,
-    reactions,
     scenario_sheet,
     studying,
     summary_edit,
@@ -92,7 +89,6 @@ class Answers:
     def __init__(self, workspace: Workspace) -> None:
         self.workspace = workspace
         self.dashboard = dashboard.Dashboard(workspace)
-        self.reactions = reactions.Reactions(workspace)
         self.households = households.Households(self.dashboard)
         self.roads = network.Roads(self.dashboard, self.households)
 
@@ -171,8 +167,6 @@ class Answers:
             return estimation_setup.ask(ws, rest, query)
         if first == "summary":
             return summary_edit.ask(ws, self.dashboard.board, rest, query)
-        if first == "reactions":
-            return self.reactions.ask(rest, query)
         if first == "network":
             return network.ask(self.roads, route, query)
         return households.ask(self.households, route, query)

@@ -130,7 +130,6 @@ Match observed targets <calibration>
 :caption: Compare scenarios
 
 Scenarios: what if? <scenarios>
-Does it react like real life? <reactions>
 Segments: who is affected? <segments>
 What did what? <what-did-what>
 How sure is a forecast? <how-sure>

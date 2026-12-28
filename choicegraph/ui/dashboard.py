@@ -49,6 +49,10 @@ class Dashboard:
         self._asked = threading.Lock()  # held while a question about the panels is worked out
         self._board: Board | None = None
         self._newest: dict[str, int] = {}  # page -> the number of its latest question
+        self._apart: tuple[str, dict[str, bool]] = (
+            "",
+            {},
+        )  # scenario -> whether it changes several things, by the files' signature
 
     @property
     def board(self) -> Board:
@@ -163,6 +167,20 @@ class Dashboard:
         if out.get("names"):
             out["names"] = [area_said(words, *area, out["by"]) for area in zip(out["ids"], out["names"], strict=True)]
         return out
+
+    def runs(self) -> list[dict]:
+        """The runs that have numbers, each with `apart`: whether its scenario changes several things, which `parts` tells apart.
+        In a browser tab none can be: the runs that it takes need more than one process."""
+        from .did_what import several
+
+        now = self.workspace.signature()
+        if self._apart[0] != now:  # the page asks every few seconds
+            self._apart = (now, {})
+        known = self._apart[1]
+        rows = self.board.runs()
+        for name in {r["scenario"] for r in rows if r["scenario"]} - known.keys():
+            known[name] = self.workspace.runner.several and several(self.workspace.root, name)
+        return [{**r, "apart": known.get(r["scenario"], False)} for r in rows]
 
     def parts(self, base: str, run: str, filters: Mapping[str, str]) -> dict:
         """How much of what a scenario changes each part of it did (did_what.py)."""
@@ -517,7 +535,7 @@ def ask(dashboard: Dashboard, route: str, query: Mapping[str, str]) -> dict | No
     if route == "parts":
         return dashboard.parts(query.get("base", ""), run, _filters(query.get("filters", "")))
     if route == "runs":
-        return {"runs": dashboard.board.runs()}
+        return {"runs": dashboard.runs()}
     if route == "reading":
         return dashboard.reading()
     if route == "columns":

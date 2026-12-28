@@ -129,7 +129,6 @@ export function Control({ control: c, value, text = textOf(value), written = tru
     const id = `of ${label}`;
     return html`${box(" left wide mono", { list: id })}<datalist id=${id}>${(c.choices || []).map((v) => Array.isArray(v) ? html`<option value=${v[0]}>${v[1]}</option>` : html`<option value=${v}></option>`)}</datalist>`;
   }
-  if (c.kind === "between") return html`<${Between} ends=${value} label=${label} save=${save} written=${written} />`;
   if (c.kind === "number") return box("", { inputmode: "decimal" });
   return box(` left${c.kind === "yaml" ? " mono" : ""}${c.wide || c.kind === "yaml" || c.kind === "ids" ? " wide" : ""}`, c.kind === "text" && c.wide ? { "data-words": true } : {});
 }
@@ -160,20 +159,6 @@ function Names({ control: c, names, label, save, locked }) {
   return html`${names.map((n) => html`<span class="sone mono">${n}<button aria-label=${`Take out ${n}`} disabled=${locked} onClick=${() => save(names.filter((x) => x !== n), true)}>×</button></span>`)}
     ${!c.choices ? html`<${Box} class="sbox left" aria-label=${`Add to ${label}`} placeholder="add a name" value="" save=${(t) => save([...names, t])} />` :
       left.length ? html`<select aria-label=${`Add to ${label}`} disabled=${locked} value="" onChange=${(e) => { if (e.target.value) save([...names, e.target.value], true); }}><option value="">Add…</option>${left.map((n) => html`<option value=${n}>${n}</option>`)}</select>` : null}`;
-}
-
-// The lower and the higher end of a range, which is written once both are there and goes with either
-function Between({ ends, label, save, written }) {
-  const [typed, setTyped] = useState([null, null]);
-  const now = [0, 1].map((i) => typed[i] ?? (ends ? String(ends[i]) : ""));
-  const put = (i, text) => {
-    const next = now.map((x, k) => k === i ? text : x);
-    setTyped(next);
-    const read = next.map((x) => Number(x.replace("−", "-").replace(",", ".") || NaN));
-    if (next.some((x) => !x)) return ends && !text ? save(null).then(() => setTyped([null, null])) : null;
-    return save(read.some(Number.isNaN) ? next : read).then(() => setTyped([null, null]));
-  };
-  return [0, 1].map((i) => html`${i ? html`<span class="mut sm">to</span>` : null}<${Box} key=${i} class="sbox" inputmode="decimal" aria-label=${`${label}, ${i ? "to" : "from"}`} value=${written || typed[i] !== null ? now[i] : ""} placeholder=${ends ? String(ends[i]) : ["from", "to"][i]} save=${(t) => put(i, t)} />`);
 }
 
 // The codes of a column, each with what it means. A new one is saved once its code is there

@@ -23,7 +23,6 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from ..core.settings import reactions
 from ..core.tables import constants
 from . import tables
 from .changes import _entries, _entry_without, _Unlike
@@ -53,7 +52,6 @@ KINDS = {
     "constants": "constants",
     "entities": "tables",
     "segments": "segments",
-    "reactions": "reactions",
 }  # of file -> the same
 
 
@@ -153,8 +151,7 @@ def _of_file(ws: "Workspace", loaded: "_Loaded", path: Path) -> Iterator[Changed
         below = parents(loaded)
         base = {**below, **{k: v for k, v in then.items() if k not in below}}
         now, then, apps_ = (over(below, x) for x in (now, then, apps_))
-    one = ONE_VALUE if kind == "project" else _whole_tests(loaded, base, now) if kind == "reactions" else ()
-    found = differences(base, now, one=one) if kind != "entities" else iter(())
+    found = differences(base, now, one=ONE_VALUE if kind == "project" else ()) if kind != "entities" else iter(())
     if kind == "entities":
         base, (now, then, apps_) = tables.sides(loaded, path, [now, then, apps_])
         found = tables.differences(base, now)
@@ -175,25 +172,6 @@ def _of_file(ws: "Workspace", loaded: "_Loaded", path: Path) -> Iterator[Changed
         if not any(at == other[: len(at)] for other in others):
             here = apps_said.get(at) == note
             yield Changed(path, at, was_said[at], note, was_said[at], here, not here, note=True)
-
-
-def _whole_tests(loaded: "_Loaded", *sides: dict) -> list[tuple]:
-    """The tests, and the results of a test, that are one change when they are new or taken out: those of the project's own."""
-    below = _tests_below(loaded)
-    tests = [(name,) for name in {n for side in sides for n in side} - below.keys()]
-    return tests + [
-        (name, "reacts", one)
-        for side in sides
-        for name, test in side.items()
-        for one in (test or {}).get("reacts") or {}
-        if value_at(below, (name, "reacts", one)) is GONE
-        and all(value_at(x, (name, "reacts", one)) is GONE for x in sides if x is not side)
-    ]
-
-
-def _tests_below(loaded: "_Loaded") -> dict[str, Any]:
-    """The tests of reactions.yaml of the projects that this one extends."""
-    return dict(reactions.merged(loaded.decl.chain[1:])[0])
 
 
 def _with_whole(loaded: "_Loaded", own: dict) -> dict:
@@ -252,13 +230,6 @@ def said(loaded: "_Loaded", kind: str, at: tuple, value: object) -> str | None:
         value = value_at(loaded.below(), at)
     if kind == "entities":
         return tables.said(value)
-    if value is GONE and kind == "reactions":
-        value = value_at(_tests_below(loaded), at)
-        return "as the starter has it" if isinstance(value, dict) else None if value is GONE else flow(value)
-    if value is None and kind == "reactions":
-        return "left out"
-    if isinstance(value, dict) and kind == "reactions":
-        return str(value.get("description") or value.get("summary") or "new")
     if value is GONE and at:
         value = value_at(STANDARD.get(kind, {}), at)
     if value is GONE:
@@ -270,8 +241,6 @@ def said_of_none(kind: str, at: tuple) -> str:
     """What the list of changes says of a key that is not there."""
     if kind == "scenario" and at:
         return "as the project has it"
-    if kind == "reactions":
-        return "not there" if len(at) in (1, 3) else "not set"
     if kind == "local" and at[:1] and at[0] in ("sample", "options"):
         return "as the project says"
     named = kind in ("constants", "entities") or kind == "project" and at[:1] and PAGES.get(str(at[0])) == "data"

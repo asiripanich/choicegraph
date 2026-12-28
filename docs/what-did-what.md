@@ -15,7 +15,7 @@ Free transit takes away 18,101 car trips here, more than half of the 32,417 that
 In the browser app:
 
 1. Open **Results** and tick the scenario beside its base.
-2. Press **What did what**, then **Find out**. The page says how many runs that takes, and shows how far they are.
+2. Press **What did what**, which is there when the scenario changes two things or more, then **Find out**. The page says how many runs that takes, and shows how far they are.
 3. Pick what to count at the right: a mode, a total, or any other result. A click on a decision in the list does it too.
 
 In a terminal, one command makes the runs that are missing, and prints every summary with a column for each change:

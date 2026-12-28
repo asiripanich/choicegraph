@@ -25,7 +25,7 @@ from ..errors import SpecError
 from .estimation import estimation
 from .packages import extensions
 from .saved.runs import CONFIG, relative_to, write_config
-from .settings import calibration, extends, reactions, scenarios, segments, studies
+from .settings import calibration, extends, scenarios, segments, studies
 from .tables import constants
 from .world.catalog import parse_catalog
 
@@ -123,7 +123,6 @@ def _copy(start: Path, folder: Path) -> None:
     united = {
         constants.FILE: lambda: constants.dump(decl.constants),
         segments.FILE: lambda: "".join(f"{line}\n" for s in segments.read(decl.chain).values() for line in s.lines()),
-        reactions.FILE: lambda: reactions.dump(decl.chain),
     }
     for name, text in united.items():
         have = [layer / name for layer in layers if (layer / name).is_file()]
