@@ -1006,6 +1006,50 @@ def test_a_calibration_starts_from_the_app_carries_on_and_shows_each_pass(to_cal
     assert page.url.endswith("#run/calibrate/modes")
 
 
+def test_an_answer_from_before_a_revert_does_not_bring_the_changes_back(app, page):
+    """The project is read again every time something changes, and an old answer may come after a new one."""
+    go(page, app, "travel.tour_mode")
+    page.get_by_label("Constant, Shared ride").first.fill("-1.25")
+    page.keyboard.press("Enter")
+    sees(page, "1 number changed", ".savebar")
+    sees(page, "Every step fits", ".top")
+    late: list = []
+
+    def first_waits(route):
+        if late:
+            route.continue_()
+        else:
+            late.append((route, route.fetch()))
+
+    page.route(re.compile("/api/changes"), first_waits)
+    page.get_by_label("Constant, Train").first.fill("-1.3")
+    page.keyboard.press("Enter")
+    while not late:
+        page.wait_for_timeout(50)
+    page.get_by_role("button", name="Revert all").click()
+    sees(page, "Everything is back as it was", ".savebar")
+    route, answer = late[0]
+    with page.expect_response(re.compile("/api/changes")):
+        route.fulfill(response=answer)
+    page.wait_for_timeout(100)
+    assert "Everything is back as it was" in words(page, ".savebar")
+
+
+def test_the_bar_of_changes_stays_in_its_place_while_a_step_is_read(app, page):
+    held: list | None = []
+    page.route(re.compile(r"/api/step\?"), lambda route: route.continue_() if held is None else held.append(route))
+    go(page, app, "travel.tour_mode")
+    sees(page, "Reading the step")
+    before = page.locator(".savebar").bounding_box()
+    while not held:
+        page.wait_for_timeout(50)
+    waiting, held = held, None
+    for route in waiting:
+        route.continue_()
+    sees(page, "Constant", ".sheet")
+    assert page.locator(".savebar").bounding_box() == before
+
+
 def test_a_calibration_is_set_up_run_accepted_and_taken_back_with_no_file_opened(to_calibrate, page):
     city = to_calibrate.answers.workspace.root
     assert main(["run", str(city), "--name", "base"]) == 0

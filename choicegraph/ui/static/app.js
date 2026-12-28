@@ -100,10 +100,13 @@ function App() {
   };
   const setScreen = (s) => { if (s !== place.screen) visit(last.current[s]); };
 
+  const reading = useRef(0);  // the last time the project was asked for: an answer to one before may be from before an edit
   const loadAll = useCallback(async () => {
     later.current = null;
+    const mine = reading.current += 1;
     try {
       const [p, o, c] = await Promise.all([api("project"), api("steps"), api("changes")]);
+      if (mine !== reading.current) return;
       setProject(p);
       setOrder(o);
       setChanges(c.changes);
