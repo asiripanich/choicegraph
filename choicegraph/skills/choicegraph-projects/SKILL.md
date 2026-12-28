@@ -155,7 +155,7 @@ sample: that is another project, which `extends:` the base. `--scenario` also ta
    sure the coefficients and inputs are: say so, and see the next section. The tables are in `runs/NAME/compare/`. It stops when the two runs are of
    another sample or seed. `--models` adds what every model chose, and `choicegraph compare A,B,C` puts several scenarios side by side.
 4. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add
-   `--segment low_income`: no run is made again (`reference/segments.md`).
+   `--segment low_income`: no run is made again (`reference/segments.md`). `--parts` says how much each of its changes did, on average over their orders.
 
 A scenario's loop and shadow prices start from those of `runs/base`, or of the run of the scenario that it starts from, when that run matches, and `compare` uses
 the same run. `--base RUN` names another base run for both, and `--cold` starts afresh.
