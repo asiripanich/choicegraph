@@ -114,6 +114,16 @@ VIDEOS = (
         "Recorded on a cloud machine with 4 cores and 16 GB, December 2026",
     ),
     Video(
+        "blocks-per-step",
+        "Choose the blocks for each step",
+        "1:13",
+        "workers-memory-chunks",
+        "One step on every household together, the next in blocks of its own number: how to say it, how to see the plan, and what it costs.",
+        "Measured on a cloud machine with 4 cores and 16 GB, December 2026",
+        commit="28d5ad525af1cff9fb8145963c146975e2ebdc0a",
+        section="#blocks-for-one-step-blocks",
+    ),
+    Video(
         "loop",
         "Demand and roads in a loop",
         "1:49",

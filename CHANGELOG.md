@@ -5,6 +5,16 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **A step can run in blocks of its own, or on every household together.** `blocks:` on a step, in its file or under `steps:` in `project.yaml`, says how many
+  blocks of households it runs in when the run is in blocks: `activitysim.tour_mode_choice: {blocks: 1}` has every household together, `{blocks: 4}` four blocks, and the steps
+  without it run in the run's number. The choices are those of a run in one piece
+  ([Blocks for one step](docs/workers-memory-chunks.md#blocks-for-one-step-blocks)).
+- **A Python step that needs a mean, a rank or a count of all households runs in a run in blocks**: give it `blocks: 1`. A block gives it the number of its own rows, and
+  a step that writes such a count to the zones is refused in one. The message says so.
+- **A step where households meet after the tours are made no longer holds the whole run up**, such as a tour mode choice with park and ride lots that fill up.
+  It runs on every household together between blocks, and the steps before it run in blocks. They ran on one process: with 500,000 households of the MTC region
+  on 4 cores the run takes 202 s, not 273 s, and that process 1.3 GB, not 2.1 GB, with the same 30 million choices.
+- **In a run in blocks, a step reads the choices of every model before it from `step.log`.** Those of the models before the first block were not there, and such a step was refused.
 - **Run a model in your browser, with nothing to install and no server.** A page of the docs holds the whole browser app: change a number, run the 45 steps of the MTC
   example (25 zones, 5,000 households) in about half a minute, compare, and follow a household. Python runs in the page and nothing is sent anywhere
   ([Run a model in your browser](docs/in-your-browser.md)). On a phone the app and a run share one Python, to take less memory.

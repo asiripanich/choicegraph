@@ -724,7 +724,7 @@ def _say_pick(request: RunRequest, picked: budget.Pick) -> None:
 
 
 def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, split: _Split) -> _Done:
-    """The project in three phases (core.parallel.blocks), each in processes of its own."""
+    """The project in phases (core.parallel.blocks), each in processes of its own."""
     kernels_ready()  # compiled before the blocks start, so that they do not all compile
     mode = request.mode or "micro"
     show(f"{mark('strong', f'running {decl.name}')} ({mode}) in {split.blocks} blocks, {split.at_once} at once")
@@ -739,7 +739,7 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
     board = saved.board(
         f"{split.blocks} blocks, {split.at_once} at once",
         budget=None if split.picked is None else split.picked.budget.gb,
-        ahead=() if split.plan.loop is not None else ("shared", "blocks", "combine"),
+        ahead=() if split.plan.loop is not None else ("shared", *(p.name for p in split.plan.parts()), "combine"),
     )
     with board:
         outcome = blocks.run(
@@ -751,6 +751,7 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
             name=saved.name,
             warm=start,
             board=board,
+            own=None if split.picked is None else split.picked.own,
         )
     show(f"{mark('good', f'done in {saved.seconds():.1f} s')}: {blocks.describe(outcome)}")
     report = budget.report(split.picked, outcome.phase_peaks_gb, outcome.block_peaks_gb, outcome.block_households)

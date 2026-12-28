@@ -122,7 +122,11 @@ def test_part_1_that_does_not_fit_is_reported_because_blocks_cannot_lower_it(tmp
 
 
 def test_blocks_are_not_picked_when_part_1_makes_the_tours(tmp_path):
-    plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp", late=True))
+    project = shadow_with_tours(tmp_path / "project", "ctramp", late=True)
+    steps = project / "packages/work/steps.py"  # a step that no block can run, so the shared phase goes on past it
+    by_parent = 'step.new_keys("tours", p["person_id"])'
+    steps.write_text(steps.read_text().replace(by_parent, 'step.world.new_keys("tours", p.height)'))
+    plan = plan_of(project)
     assert plan.made
     pick = budget.pick(2_875_192, gb(16.0), plan=plan)
     assert pick.blocks is None and any("would not lower the peak" in n for n in pick.notes)

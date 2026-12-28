@@ -1,7 +1,10 @@
 """Small projects for the tests of runs in blocks (test_blocks.py, test_budget.py): a workplace choice with shadow prices,
 and the test city with a step that writes a file; the plan of a run in blocks, and stand-ins for its processes."""
 
+import re
 from pathlib import Path
+
+from polars.testing import assert_frame_equal
 
 from choicegraph.core.launch import RunRequest
 from choicegraph.core.lint.graph import describe
@@ -11,8 +14,8 @@ from choicegraph.core.parallel.hub import Outcome
 from choicegraph.core.parallel.processes import Job
 from choicegraph.core.project import Project, load
 from choicegraph.core.settings.project_decl import ProjectDecl
-from citydata import copy_city
-from shadow_project import core, make
+from citydata import copy_city, copy_loop
+from shadow_project import core, make, solved
 
 # ------------------------------------------------------------------ shadow_project's workplace choice, with households
 ENTITIES = """
@@ -227,3 +230,156 @@ def fake_blocks(monkeypatch):
 
     monkeypatch.setattr(blocks, "run", run)
     return asked
+
+
+def edit(path: Path, *pairs: tuple[str, str], more: str = "") -> None:
+    """Put each new text in the place of the old one in the file, and `more` at its end."""
+    text = path.read_text(encoding="utf-8")
+    for old, new in pairs:
+        assert old in text, old
+        text = text.replace(old, new)
+    path.write_text(text.rstrip() + "\n" + more, encoding="utf-8")
+
+
+def in_blocks(project, out, n=3, at_once=2):
+    """The run in n blocks, and what it says it did."""
+    plan = plan_of(project)
+    assert not plan.problems, plan.problems
+    outcome = blocks.run(RunRequest(project, quiet=True), plan, n, at_once, out=out)
+    return load(out), outcome
+
+
+def assert_same_choices(one, many) -> None:
+    key = ["model", "key"]
+    a, b = (run.log.choices().sort(key).drop("run") for run in (one, many))
+    assert a.height and a.equals(b)
+
+
+# ------------------------------------------------------------------ a loop in blocks
+def check_same_run(one, many, tables):
+    for table, key in tables:
+        assert_frame_equal(one.view(table).sort(key), many.view(table).sort(key))
+
+
+WORK_LOCATION = """model: work_location
+unit: persons
+alternatives_from: zones
+coefficients: work_location.csv
+sample: {size: 4, spec: work_location_sample.yaml}
+shadow_pricing:
+  segment: chooser.has_licence
+  supply: WORK_TARGET
+alternatives: [zone]
+utilities:
+  - log(1 + WORK_TARGET)
+  - p.cbd * dest.is_cbd
+availability:
+  zone: WORK_TARGET > 0
+""".replace("WORK_TARGET", "(20 + 100 * dest.is_cbd)")
+
+WORK_LOCATION_SAMPLE = (
+    (WORK_LOCATION.split("sample:")[0] + "alternatives: [zone]" + WORK_LOCATION.split("alternatives: [zone]")[1])
+    .replace("model: work_location\n", "model: work_location_sample\n")
+    .replace("shadow_pricing:\n  segment: chooser.has_licence\n  supply: (20 + 100 * dest.is_cbd)\n", "")
+)
+
+LOOP_WITH_PART_1 = """package: travel
+description: a work location with shadow prices, then the tours' modes, in a demand and supply loop
+steps:
+  - stage: demand_supply
+    use: activitysim.workplace_location
+    spec: models/work_location.yaml
+  - python: steps.make_tours
+    description: one work tour per worker
+    reads: [persons]
+    writes: [tours]
+  - model: models/tour_mode.yaml
+    as: tour_mode
+  - od_matrices:
+      from: tours
+      mode: tour_mode
+      origin: home_zone
+      destination: dest_zone
+      period: period
+      classes: supply.yaml#classes
+  - python: steps.assign
+    description: car time to a zone rises with the cars arriving there
+    reads: [od_matrices.demand]
+    writes: [skims.car_time]
+  - stage: outputs
+    od_matrices:
+      name: all_trips
+      from: tours
+      mode: tour_mode
+      origin: home_zone
+      destination: dest_zone
+      period: period
+      classes: supply.yaml#classes
+  - python: steps.note
+    description: writes the trips of all the households to a file
+    reads: [od_matrices.all_trips]
+    writes: []
+"""
+
+
+LOOP_RUN = """run:
+  - loop:
+      name: demand_supply
+      max_iterations: 2
+      until: {demand_change: 0.05}
+      steps: [travel.demand_supply]
+  - travel.outputs
+"""
+
+
+def loop_with_shared_phase(tmp_path, method="ctramp"):
+    """The test city's loop with a shadow priced work location first in it, and trip matrices and a note after it."""
+    project = copy_loop(tmp_path / "city")
+    travel = project / "packages" / "travel"
+    for f in [
+        project / "data.py",
+        *travel.glob("*.py"),
+        *travel.glob("*.yaml"),
+    ]:  # the extension's link is persons.workplace_zone_id
+        f.write_text(re.sub(r"\bwork_zone\b", "workplace_zone_id", f.read_text()))
+    (travel / "package.yaml").write_text(LOOP_WITH_PART_1)
+    run = project / "project.yaml"
+    head = run.read_text().split("run:")[0]
+    run.write_text(head + LOOP_RUN)
+    (travel / "models" / "work_location.yaml").write_text(
+        solved(WORK_LOCATION, f"method: {method}, max_iterations: 8, target_threshold: 0")
+    )
+    (travel / "models" / "work_location_sample.yaml").write_text(WORK_LOCATION_SAMPLE)
+    (travel / "models" / "work_location.csv").write_text("name,index,value\ncbd,,0.4\n")
+    with (travel / "steps.py").open("a") as f:
+        f.write(NOTE.replace('step.matrices("demand")', 'step.matrices("all_trips")'))
+    return project
+
+
+def check_loop_run(one, many, tables):
+    """A run of a loop in blocks is the run of one process: the loop's rows, the choices and the tables."""
+    assert_frame_equal(one.log.loops, many.log.loops)
+    assert_frame_equal(one.log.demand.sort(one.log.demand.columns), many.log.demand.sort(many.log.demand.columns))
+    for table, key in tables:
+        assert_frame_equal(one.world.snapshot().raw(table).sort(key), many.world.snapshot().raw(table).sort(key))
+    assert [v["iteration"] for v in many.world.skim_catalog.version_records()] == [
+        v["iteration"] for v in one.world.skim_catalog.version_records()
+    ]
+
+
+# steps that make rows of their own: households that persons start, and the tours of trucks, of no household
+MOVES = "    reads: [persons]\n    writes: [households, persons.household]\n"
+OWN_HOUSEHOLDS = """
+
+def start_households(step):
+    movers = step.table("persons").filter(pl.col("seg") == 2)
+    keys = 10**9 + movers["person_id"]
+    step.world.add_rows("households", pl.DataFrame({"household_id": keys}))
+    step.world.link("persons.household", movers["person_id"], keys)
+"""
+TRUCK_TOURS = """
+
+def truck_tours(step):
+    keys = 10**9 + step.table("zones")["zone_id"]
+    step.world.add_rows("tours", pl.DataFrame({"tour_id": keys, "period": "AM"}))
+"""

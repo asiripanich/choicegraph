@@ -75,6 +75,7 @@ STEP_KEYS = (
     "writes",
     "skims",
     "chunk_mb",
+    "blocks",
     "description",
     "spec",
     "with",

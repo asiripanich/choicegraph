@@ -3,7 +3,7 @@ the save it leaves.
 
     shared        every household, from the inputs up to where the blocks start, or up to the loop (core.parallel.passes)
     SharedPass    every household, the steps of a pass of the loop up to the last where households meet
-    Block         one block's share of the households, from the shared phase's save on
+    Rest          one block's share of the households, or every one of them, from the saves of the phase before on
     OncePass      the steps of a pass that run once for the whole region, on what its blocks add up
 
 Each is called as `work(rank, size, job, team)` in a process that core.parallel.processes starts; the last three hold
@@ -13,6 +13,7 @@ the hub (core.parallel.hub) a `PhaseResult` back.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -22,7 +23,7 @@ from ...machine.memory import memory
 from ..choices.choice import ChoiceSummary
 from ..packages.decl import HOUSEHOLDS
 from ..packages.depends import node_id
-from ..packages.phases import BLOCKS, ONCE
+from ..packages.phases import BLOCKS, COMBINE, ONCE
 from ..panels import kept
 from ..project import Project
 from ..saved import runs
@@ -30,6 +31,7 @@ from ..saved.resume import Made
 from ..steps.team import Carried, Team
 from ..world.layout import Layout, block_saves, shared_saves
 from ..world.links import partitioned_entities
+from ..world.share import overlap
 from .block_plan import Plan
 from .combine import write_sums
 from .processes import Job
@@ -56,16 +58,15 @@ def _watched(project: Project, job: Job) -> Project:
 
 def _logged(project: Project) -> int:
     """The choice rows in its log. Every process holds the choices of a whole table (zones), and the first counts them."""
-    return project.log.count(partitioned_entities(project.declarations) if project._team.rank else None)
+    return project.log._own_rows(partitioned_entities(project.declarations) if project._team.rank else None)
 
 
-def _result(project: Project, logged: int = 0) -> PhaseResult:
-    """logged: the choice rows its log held before the phase."""
+def _result(project: Project) -> PhaseResult:
     households = project.world._rows.get(HOUSEHOLDS)
     skip = project._skip
     return PhaseResult(
         Carried(skip.total(), skip.households, project.world.skim_catalog.version_records(), project._loop),
-        rows=_logged(project) - logged,
+        rows=_logged(project),
         households=0 if households is None else households.height,
         peak=memory().peak,
         steps=project.progress.rows,
@@ -121,8 +122,7 @@ class SharedPass:
 
     start: Path  # the save of the steps before the loop
     stop: int  # the position in the plan to stop before
-    prices: Path | None  # the save of the pass before, whose shadow prices this one starts from
-    measures: Path | None  # that of its last phase, whose measures stand until a step publishes them again
+    last: Path | None  # the save of the pass before, whose shadow prices and measures stand until they are made again
 
     def __call__(self, rank: int, size: int, job: Job, team: Team) -> PhaseResult:
         where = shared_saves(job.base, size)[rank]
@@ -131,19 +131,24 @@ class SharedPass:
             project.run_dir = job.folder
         _watched(project, job).graph = job.plan.graph
         project.warm = job.warm  # the first pass's prices: the base run's (later: the pass before)
-        if self.prices is not None:
-            for path in sorted(Layout(self.prices, flat=True).shadow.glob("*.parquet")):
-                project.results[path.stem] = ChoiceSummary(path.stem, "", "", 0, shadow=pl.read_parquet(path))
-        _take_measures(project, self.measures)
+        _take_last(project, self.last)
+        project.log._read_before([(Layout.of(self.start).log, size > 1)])
         project._run_to(self.stop, loops=False)
         project.save(where, final=False)
         return _result(project)
 
 
-def _take_measures(project: Project, save: Path | None) -> None:
-    """Give a project the measures that the pass before left."""
+def _take_last(project: Project, save: Path | None) -> None:
+    """Give the first phase of a pass the shadow prices and the measures that the pass before left. (None: there is none.)"""
     if save is not None:
+        _take_prices(project, save)
         project.world._take_measures(Layout(save, flat=True).world)
+
+
+def _take_prices(project: Project, save: Path) -> None:
+    """Give a project the shadow prices in a save, by the name of the model."""
+    for path in sorted(Layout(save, flat=True).shadow.glob("*.parquet")):
+        project.results[path.stem] = ChoiceSummary(path.stem, "", "", 0, shadow=pl.read_parquet(path))
 
 
 @dataclass(frozen=True)
@@ -151,14 +156,19 @@ class OncePass:
     """What a pass does once for the whole region: add up the blocks' shares of the loop's matrices, average them over the
     passes, and run the steps that need them (the road assignment)."""
 
-    saves: list[Path]  # of the pass's blocks, which hold the pass's own tables: each has every row of those read here
+    saves: list[
+        Path
+    ]  # of the pass's last blocks, which hold the pass's own tables: each has every row of those read here
+    summing: tuple[
+        list[Path], ...
+    ]  # for each step of the pass in blocks, the saves with the blocks' shares of its sums
 
     def __call__(self, rank: int, size: int, job: Job, team: Team) -> PhaseResult:
         plan = job.plan
         project = Project._load(self.saves[0], only=_tables_read(plan), run_dir=job.folder, carried=job.carried)
         _watched(project, job).graph = plan.graph
-        for s in plan.steps_in(BLOCKS, "in"):
-            project.declarations.packages[s.package].steps[s.index].sum_blocks(project, self.saves)
+        for s, saves in zip(plan.steps_in(BLOCKS, "in"), self.summing, strict=True):
+            project.declarations.packages[s.package].steps[s.index].sum_blocks(project, saves)
         for s in plan.steps_in(ONCE, "in"):
             project._run_once(s.package, s.index)
         return _result(project)
@@ -172,35 +182,60 @@ def _tables_read(plan: Plan) -> dict[str, set[str] | None]:
     return {table: None for t in plan.graph.touched if t.step in steps for table, _ in t.reads}
 
 
-# --------------------------------------------------------------------------- the blocks
+# --------------------------------------------------------------------------- the parts after the shared phase
 @dataclass(frozen=True)
-class Block:
-    """One block's share of the households: the steps from where its save stopped, those of a loop once each."""
+class Rest:
+    """The steps of a part of the run after the shared phase (core.parallel.block_plan.Part), once each: on one block's share
+    of the households, or on every household together."""
 
-    # what the blocks load their households from: the save of each process of the shared phase, which divide the blocks (the
-    # keyed split is nested: block b of B is inside process b // (B / N) of N), or the save of each block of a pass
+    # what its households are loaded from: the saves of the phase before, each with a share of them (of a process, or of a
+    # block), whatever their number (core.world.share)
     saves: list[Path]
-    stop: int | None = None  # the position in the plan to stop before; None: the end of the run
-    keep_log: bool = False  # its log goes on from the save's, for steps that read the choices made before
-    # the saves of the phases before the one it goes on from, whose choices neither log has (a table's logsum column reads them)
-    earlier: tuple[list[Path], ...] = ()
-    measures: Path | None = None  # the save of the pass before, when `saves` are older (`SharedPass.measures`)
+    stop: int  # the position in the plan to stop before
+    together: bool = False  # every household, or a keyed share of them on each of several processes that add up
+    earlier: tuple[list[Path], ...] = ()  # the saves of every phase before it, whose choices its steps may read
+    last: Path | None = None  # the save of the pass before, when `saves` are older (`SharedPass.last`)
     sums: bool = True  # leave its share of the summaries, and of the dashboard's tables, that the combine phase adds up
 
     def __call__(self, rank: int, size: int, job: Job, team: Team) -> PhaseResult:
-        where = block_saves(job.base, size)[rank]
-        mine = lambda saves: saves[rank // (size // len(saves))]
-        project = Project._resume(
-            mine(self.saves), where, team=team, saves=self.saves, keep_log=self.keep_log, carried=job.carried
-        )
-        _take_measures(project, self.measures)
-        project._earlier_saves = [mine(saves) for saves in self.earlier]
+        where = (shared_saves if self.together else block_saves)(job.base, size)[rank]
+        first = self.saves[overlap(rank, size, len(self.saves))[0]]
+        project = Project._resume(first, where, team=team, saves=self.saves, shared=self.together, carried=job.carried)
+        if self.together:
+            if rank == 0:  # as `shared` does: what the steps write as they run is the run's
+                project.run_dir = job.folder
+            project.warm = job.warm
+        if project._loop is not None and self.last is None:  # its pass has begun: `first` has the prices as they stand
+            _take_prices(project, first)
+        _take_last(project, self.last)
+        project.log._read_before(_logs(project, self.earlier, rank, size))
+        project._put_off = frozenset((s.package, s.index) for s in job.plan.steps if s.phase in (COMBINE, ONCE))
         _watched(project, job).graph = job.plan.graph
-        logged = _logged(project)
-        project._run_to(len(project.plan) if self.stop is None else self.stop, loops=False)
+        project._run_to(self.stop, loops=False)
         if self.sums:
             write_sums(project, where)
             if job.segments is not None:
                 kept.write_part(project, job.segments, where)
         project.save(where, final=False)
-        return _result(project, logged)
+        return _result(project)
+
+
+def _logs(project: Project, earlier: Sequence[list[Path]], rank: int, size: int) -> list[tuple[Path, bool]]:
+    """The logs of the saves of earlier phases that hold choices of the households of this process, `rank` of `size`, each
+    with whether it holds others' too. A household is in the save of its share, or, when a step made it, in that of
+    the process that did."""
+    if size == 1:
+        return [(Layout.of(save).log, False) for saves in earlier for save in saves]
+    key = project.declarations.entities[HOUSEHOLDS].key
+    held = project.world._rows[HOUSEHOLDS][key].cast(pl.Int64).implode()
+    out = []
+    for saves in earlier:
+        near = overlap(rank, size, len(saves))
+        for k, save in enumerate(saves):
+            there = pl.read_parquet(Layout.of(save).world / f"entity/{HOUSEHOLDS}.parquet", columns=[key])[key]
+            ours = there.cast(pl.Int64).is_in(held)
+            if k in near or ours.any():
+                rest = there.filter(~ours)  # one that was skipped since is in no process, and its choices stay
+                mixed = len(overlap(k, len(saves), size)) > 1 or not project.world._in_slice(rest, (rank, size)).all()
+                out.append((Layout.of(save).log, mixed))
+    return out

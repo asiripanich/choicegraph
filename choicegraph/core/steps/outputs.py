@@ -254,18 +254,11 @@ def written_name(project: Project, table: str, out_name: str, what: str) -> str:
 
 def logsums(project: Project, models: tuple[str, ...]) -> pl.LazyFrame:
     """key, logsum of the choosers of these models (the rows of one table that several models choose for, such as
-    tour mode choice and at-work subtour mode choice): from this run's log, and from the logs of the saves a block
-    carried on from (the choices the shared phase made, which the block's own log does not hold), the oldest first.
+    tour mode choice and at-work subtour mode choice), from this run's log.
 
     A scan of the two columns, not the rows themselves: each chunk of households reads only its own rows' logsums
     (chunk_frame), so the step never holds every chooser's logsum, nor the log's other columns."""
-    logs = [project.log]
-    if project._saved_run is not None and not project._team.alone:
-        from ..world.log import ChoiceLog
-
-        saves = [*project._earlier_saves, project._saved_run]
-        logs = [*(ChoiceLog.load(Layout.of(save).log, None) for save in saves), *logs]
-    found = [f for model in models for log in logs if (f := log._scan("choices", model)) is not None]
+    found = [f for model in models if (f := project.log._scan("choices", model, held=False)) is not None]
     if not found:
         raise SpecError(f"logsum({', '.join(models)}): the run has no choices of these models")
     return pl.concat([f.select(pl.col("key").cast(pl.Int64), pl.col("logsum").cast(pl.Float32)) for f in found])

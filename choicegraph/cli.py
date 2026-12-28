@@ -63,7 +63,7 @@ from .core.lint.graph import describe
 from .core.lint.problems import Problem
 from .core.packages.columns import to_markdown
 from .core.packages.extensions import package_roots
-from .core.packages.phases import PHASES
+from .core.packages.phases import BLOCKS, PHASES
 from .core.parallel import budget
 from .core.parallel.block_plan import make_plan
 from .core.project import Project
@@ -896,7 +896,8 @@ def _lint_blocks(args, g) -> int:
     for line in plan.lines():
         show(f"  {line}")
     for s in plan.steps:
-        show(f"    {mark('quiet', f'{PHASES[s.phase]:18s}')} {s}" + mark("quiet", f"  ({s.why})" if s.why else ""))
+        phase = f"{s.blocks} blocks" if s.phase == BLOCKS and s.blocks else PHASES[s.phase]
+        show(f"    {mark('quiet', f'{phase:18s}')} {s}" + mark("quiet", f"  ({s.why})" if s.why else ""))
     for p in plan.problems:
         show(f"  - {mark('bad', p)}")
     limit, households = budget.settle(None, decl), budget.count_households(decl, options)

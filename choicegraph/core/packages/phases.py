@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-SHARED, BLOCKS, COMBINE, ONCE = 1, 2, 3, 4
+SHARED, BLOCKS, COMBINE, ONCE, TOGETHER = 1, 2, 3, 4, 5
 PHASES = {
     SHARED: "shared",
     BLOCKS: "blocks",
+    TOGETHER: "together",
     COMBINE: "combine",
     ONCE: "once a pass",
 }
