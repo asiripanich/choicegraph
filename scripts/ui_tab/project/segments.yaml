@@ -1,4 +1,4 @@
-# The parts of the population to look at, for `choicegraph compare` and the Compare screen of `choicegraph ui`:
+# The parts of the population to look at, for `choicegraph compare` and the Results screen of `choicegraph ui`:
 #   choicegraph compare dearer_driving . --segment low_income
 low_income:
   description: households under $50,000

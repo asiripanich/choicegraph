@@ -127,3 +127,14 @@ export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 // a long name may break after an underscore
 export const soft = (s) => String(s).replace(/([_.])/g, "$1\u200b");
 export const first = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
+
+// what the server says, as a sentence; a name of a run or of a file at its start stays as it is
+export const sentence = (text, names = []) => {
+  const t = text.trim();
+  const named = /^\S+[/._]\w/.test(t) || names.some((n) => t.startsWith(n) && !/\w/.test(t[n.length] || " "));
+  return (named ? t : first(t)) + (/[.!?]$/.test(t) ? "" : ".");
+};
+// a sentence with its `commands` set as such
+export const coded = (text) => text.split("`").map((part, i) => i % 2 ? html`<span class="mono">${part}</span>` : part);
+// puts the keyboard on this, where the button that was pressed goes away
+export const focusNow = (what) => { if (what) what.focus({ preventScroll: true }); };
