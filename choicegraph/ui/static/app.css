@@ -476,6 +476,8 @@ details.summary summary { cursor: pointer; }
 .run-cols .step.again { box-shadow: inset 3px 0 0 #8f7bd0; border-radius: 0 6px 6px 0; }
 .run-cols .step.again .sl { color: var(--ink); }
 .cpick { margin: 0 -8px 12px; max-width: 640px; }
+.cpick .picked button { background: var(--hover); }
+.cpick .picked .mono { font-weight: 700; }
 .cfile { background: var(--soft); border-radius: 8px; padding: 10px 12px; font-size: 12px; overflow: auto; }
 .cplan { margin: 4px 0 14px; }
 .cloop { list-style: none; display: flex; gap: 26px; margin: 0; padding: 0; max-width: 860px; }
