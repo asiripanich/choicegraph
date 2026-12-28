@@ -261,6 +261,8 @@ When the app stops, the page says so and its numbers can only be read. Start it 
 
 ## Safety
 
+Nothing goes to the internet, unless you turn on [Streets](inputs.md#streets-under-the-map) on a map.
+
 The server listens on 127.0.0.1 only, and every request carries the token in the address it prints, so other pages in your browser and other people on
 your network cannot reach it. To use it on another machine, run it there and forward the port over SSH:
 

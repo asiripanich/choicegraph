@@ -10,6 +10,9 @@ can change between releases, and no compatibility shims are kept.
   start or end of a tour or trip. A change that could be chance is pale: the seeds say so, or with one run beside one the households that changed. It follows
   the filters and segments, needs shapes or coordinates of the zones, and shows a run's own numbers when nothing stands beside it
   ([Where it changes, on a map](docs/ui-map.md)).
+- **Streets under the map of the Households tab.** A button lays the zones over OpenStreetMap, in pale colours. It is off until you turn it on, and only then does the browser
+  ask openstreetmap.org for pictures of the place you look at. It works for zones in degrees and in the coordinates of web maps; other flat maps, such as UTM and State Plane, need
+  pyproj (`pip install pyproj`), and the map says so ([Streets under the map](docs/models/inputs.md#streets-under-the-map)).
 - **A step can run in blocks of its own, or on every household together.** `blocks:` on a step, in its file or under `steps:` in `project.yaml`, says how many
   blocks of households it runs in when the run is in blocks: `activitysim.tour_mode_choice: {blocks: 1}` has every household together, `{blocks: 4}` four blocks, and the steps
   without it run in the run's number. The choices are those of a run in one piece
