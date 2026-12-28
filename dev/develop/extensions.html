@@ -608,6 +608,12 @@ road assignment. It runs as a Python step:</p>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">libraries</span></code></p></td>
 <td><p>the Python packages the step needs that choicegraph does not install, each a <code class="docutils literal notranslate"><span class="pre">Library(module,</span> <span class="pre">name,</span> <span class="pre">requirement)</span></code>, such as <code class="docutils literal notranslate"><span class="pre">Library(&quot;aequilibrae&quot;,</span> <span class="pre">&quot;AequilibraE&quot;,</span> <span class="pre">&quot;choicegraph[aequilibrae]&quot;)</span></code>: the module to import, its name in a message, and what <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span></code> takes. When one is not installed, lint, a run and the browser app say so <a class="reference internal" href="../cli.html#what-a-run-needs"><span class="std std-ref">before the first step</span></a>, with the command that installs it</p></td>
 </tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">follows</span></code></p></td>
+<td><p>for a step that assigns trips to a network: the table whose rows it loads (<code class="docutils literal notranslate"><span class="pre">links</span></code>, <code class="docutils literal notranslate"><span class="pre">transit_segments</span></code>), and the output it needs to follow trips again after the run. The app's <a class="reference internal" href="../ui-roads.html#where-they-live"><span class="std std-ref">Where they live</span></a> needs it</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">follow(step,</span> <span class="pre">measure,</span> <span class="pre">ids,</span> <span class="pre">period,</span> <span class="pre">demand)</span></code></p></td>
+<td><p>how often a trip between two zones uses the rows <code class="docutils literal notranslate"><span class="pre">ids</span></code> of that table. It returns, for each class of the matrices <code class="docutils literal notranslate"><span class="pre">demand</span></code> that is on them, a zones by zones array of how many times a trip uses them, and the number that turns trips into the run's <code class="docutils literal notranslate"><span class="pre">measure</span></code> (<code class="docutils literal notranslate"><span class="pre">volume</span></code>, <code class="docutils literal notranslate"><span class="pre">load</span></code> or <code class="docutils literal notranslate"><span class="pre">boardings</span></code>)</p></td>
+</tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">summed</span></code></p></td>
 <td><p>as a kind's: <code class="docutils literal notranslate"><span class="pre">True</span></code> when <code class="docutils literal notranslate"><span class="pre">run</span></code> adds up its mean, share or total with <code class="docutils literal notranslate"><span class="pre">step.team.sum</span></code>, so that several processes can run it together</p></td>
 </tr>
@@ -635,6 +641,8 @@ road assignment. It runs as a Python step:</p>
         <span class="s2">"(and, with transit:, the transit skims on those roads)"</span><span class="p">,</span>
         <span class="n">skims</span><span class="o">=</span><span class="n">_given_trips</span><span class="p">,</span>
         <span class="n">libraries</span><span class="o">=</span><span class="n">AEQUILIBRAE</span><span class="p">,</span>
+        <span class="n">follows</span><span class="o">=</span><span class="p">(</span><span class="s2">"links"</span><span class="p">,</span> <span class="n">start</span><span class="o">.</span><span class="n">PATHS</span><span class="p">),</span>
+        <span class="n">follow</span><span class="o">=</span><span class="n">follow</span><span class="o">.</span><span class="n">on_a_road</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="s2">"free_flow"</span><span class="p">:</span> <span class="n">ExtensionStep</span><span class="p">(</span>
         <span class="n">roads</span><span class="o">.</span><span class="n">assign_roads</span><span class="p">,</span>
@@ -660,6 +668,8 @@ road assignment. It runs as a Python step:</p>
         <span class="k">lambda</span> <span class="n">opts</span><span class="p">:</span> <span class="p">[],</span>
         <span class="s2">"assign the transit trips to the lines and write each line's boardings and riders"</span><span class="p">,</span>
         <span class="n">libraries</span><span class="o">=</span><span class="n">AEQUILIBRAE</span><span class="p">,</span>
+        <span class="n">follows</span><span class="o">=</span><span class="p">(</span><span class="s2">"transit_segments"</span><span class="p">,</span> <span class="s2">"transit.parquet"</span><span class="p">),</span>
+        <span class="n">follow</span><span class="o">=</span><span class="n">follow</span><span class="o">.</span><span class="n">on_lines</span><span class="p">,</span>
     <span class="p">),</span>
 <span class="p">}</span>
 </pre></div>

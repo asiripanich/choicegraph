@@ -750,7 +750,12 @@
 <span class="sd">    columns that `reads` does not name.</span>
 <span class="sd">    `micro` says why the step needs one choice for each chooser, so that a fractional run is refused before it starts.</span>
 <span class="sd">    `rest` names the setting that models/&lt;step&gt;.yaml holds below the step's other settings (write_tables' tables).</span>
-<span class="sd">    `libraries` are the Python packages it needs beside those of its extension (`Library`)."""</span>
+<span class="sd">    `libraries` are the Python packages it needs beside those of its extension (`Library`).</span>
+<span class="sd">    An assignment says after a run which trips use a part of the network: `follows` is the table with its rows (links) and</span>
+<span class="sd">    the output that it needs for this. `follow(step, measure, ids, period, demand)` gives, for each class of the matrices</span>
+<span class="sd">    `demand` (its `matrices:` as the saved trips add up, that period alone) that is on the rows `ids`, a zones x zones</span>
+<span class="sd">    array of how many times a trip uses them, and what to multiply trips by so that they come to `measure` (volume, load,</span>
+<span class="sd">    boardings) of the run."""</span>
 
     <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Any</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span>
     <span class="n">options</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span>
@@ -765,7 +770,9 @@
     <span class="n">summed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="n">runs_models</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="n">libraries</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Library</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
-    <span class="n">micro</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span></div>
+    <span class="n">micro</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">follows</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">follow</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
 
 
