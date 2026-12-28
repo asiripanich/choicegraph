@@ -35,7 +35,7 @@ from typing import TYPE_CHECKING, Any
 from ..core.saved import runs
 from ..core.settings import coefficient_rows, extends, scenarios
 from ..core.settings.coefficient_rows import FILE
-from ..core.world.catalog import stands_for
+from ..core.world.catalog import inputs_folder, stands_for
 from ..errors import ChoicegraphError, SpecError
 from ..yaml_lines import key_lines
 from . import scenario_files, scenario_runs, settings, study_cells
@@ -385,13 +385,15 @@ class Project:
         return scenario_files.of_table(self.decl, name, text) if part == INPUTS and text else ""
 
     @cached_property
+    def inputs(self) -> Path:
+        """The folder of the input files."""
+        return inputs_folder(self.ws.root, self.decl.options)
+
+    @cached_property
     def files(self) -> list[str]:
         """The files that a table can be read from."""
-        from ..core.world.catalog import inputs_folder
-
-        folder = inputs_folder(self.ws.root, self.decl.options)
-        found = [p for p in folder.rglob("*") if p.suffix in (".csv", ".parquet")] if folder.is_dir() else []
-        return sorted(p.relative_to(folder).as_posix() for p in found)[:500]
+        found = [p for p in self.inputs.rglob("*") if p.suffix in (".csv", ".parquet")] if self.inputs.is_dir() else []
+        return sorted(p.relative_to(self.inputs).as_posix() for p in found)[:500]
 
     @cached_property
     def skims(self) -> list[str]:
@@ -419,6 +421,7 @@ class Project:
             SKIM_FILES: [self.row(f"{SKIM_FILES}/skims")] if self.decl.skims else [],
             OPTIONS: options,
             "folders": scenario_files.folders(self.decl),
+            "inputs in": runs.in_project(self.inputs, self.ws.root),
         }
 
 
