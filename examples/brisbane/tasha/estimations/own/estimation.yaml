@@ -1,0 +1,6 @@
+# What people do alone in a day besides work and school.
+survey: ../../survey
+models:
+  own_activities: {observed: persons.own_activities}
+parameters:   # each coefficient by itself
+- {rows: {own_activities: "*"}, group: each}

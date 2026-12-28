@@ -12,4 +12,82 @@ terms:
   coef_ivt: Travel time  # the cost has a coefficient of its own
 
 data:
+  chooser.num_drivers: People aged 16 or over
+  chooser.num_young_children: Children aged 5 or under
+  chooser.num_college_age: People aged 18 to 24
+  chooser.num_young_adults: People aged 25 to 34
   od.DIST: Miles to the zone
+
+# The zones' columns, as a formula shows them.
+pills:
+  num_drivers: people 16+
+  num_young_children: children 0–5
+  num_college_age: people 18–24
+  num_young_adults: people 25–34
+  distance_to_work: miles to work
+  distance_to_school: miles to school
+  num_nonworker_adults: non-workers
+  num_university_students: university students
+  num_fullTime_workers: full-time workers
+  num_partTime_workers: part-time workers
+  num_retired_adults: retired people
+  num_predrive_child: school children
+  num_highschool_graduates: people with high school
+  numAVowned: self-driving cars
+  has_joint_tour: has a joint tour
+  naics_code: industry
+  work_from_home: works at home
+  telecommute_frequency: days working at home
+  transit_pass_ownership: owns a transit pass
+  transit_pass_subsidy: employer pays for transit
+  ebike_owner: owns an e-bike
+  is_income_less25K: income under $25,000
+  is_income_25K_to_60K: income $25,000–60,000
+  is_income_60K_to_120K: income $60,000–120,000
+  is_income_greater60K: income over $60,000
+  is_income_greater120K: income over $120,000
+  exp_daily_work: parking at work, a day
+  milestocoast: miles to the coast
+  miles_to_coast: miles to the coast
+  district27: district
+  pop: residents
+  hh: households
+  acres: acres
+  emp_total: jobs
+  emp_gov: government jobs
+  emp_mil: military jobs
+  emp_ag_min: farm and mining jobs
+  emp_bus_svcs: business service jobs
+  emp_fin_res_mgm: finance and property jobs
+  emp_educ: education jobs
+  emp_hlth: health jobs
+  emp_ret: retail jobs
+  emp_trn_wrh: transport jobs
+  emp_con: construction jobs
+  emp_utl: utility jobs
+  emp_mnf: factory jobs
+  emp_whl: wholesale jobs
+  emp_ent: entertainment jobs
+  emp_accm: hotel jobs
+  emp_food: restaurant jobs
+  emp_oth: other jobs
+  enrollgradekto8: pupils to grade 8
+  enrollgrade9to12: high school students
+  collegeenroll: college students
+  othercollegeenroll: other college students
+  parkactive: acres of parks
+  beachactive: acres of beach
+  totint: street crossings
+  duden: density of homes
+  empden: density of jobs
+  popden: density of people
+  exp_hourly: parking, an hour
+  exp_daily: parking, a day
+  exp_monthly: parking, a month
+  parking_type: kind of parking
+  parking_spaces: parking spaces
+  dist_to_external_zone: miles out of the region
+  external_work: work outside the region
+  external_nonwork: other trips outside the region
+  DIST: miles
+  DISTWALK: miles on foot

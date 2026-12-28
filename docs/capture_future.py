@@ -1,4 +1,5 @@
-"""Make what docs/future-years.md shows of a real model: docs/compare_output/future.txt, from which its chart is drawn, and docs/ui-future-years.png.
+"""Make what docs/future-years.md shows of a real model: docs/compare_output/future.txt, from which its chart is drawn, docs/ui-future-years.png and
+docs/ui-future-folder.png.
 
     uv run --group browser python docs/capture_future.py DATA PROJECT [CHROMIUM]
 
@@ -121,8 +122,16 @@ def main(data: Path, project: Path, chromium: str | None = None) -> None:
         page = browser.new_page(viewport={"width": 1360, "height": 764}, device_scale_factor=2)
         page.goto(f"http://127.0.0.1:{app.port}/?token={app.token}#scenarios")
         page.get_by_text("from 2050").first.wait_for()
-        page.wait_for_timeout(1500)  # lint has answered, and boxes have faded in
+        page.wait_for_timeout(4000)  # lint has answered, and what the saved runs are
         page.screenshot(path=DOCS / "ui-future-years.png")
+        page.get_by_role("button", name="New scenario").click()
+        page.get_by_label("its data").select_option("2050")
+        page.get_by_label("Name of the scenario").fill("2050")
+        page.get_by_role("list", name="What inputs/2050 has").wait_for()
+        page.evaluate("document.activeElement.blur()")
+        form = page.locator(".scn-more").bounding_box()
+        assert form is not None
+        page.screenshot(path=DOCS / "ui-future-folder.png", clip={**form, "width": 860, "height": form["height"] - 4})
         browser.close()
 
 

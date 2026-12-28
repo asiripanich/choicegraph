@@ -13,13 +13,6 @@
   --bad-bg: #fdebdd;
   --good: #17673a;
   --good-bg: #e7f3ec;
-  --tok-coefficient: #6420d8;
-  --tok-data: #0b5f8f;
-  --tok-constant: #8a5300;
-  --tok-function: #17673a;
-  --tok-number: #17171c;
-  --tok-text: #a03c18;
-  --tok-op: #5d5f6b;
   --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -264,11 +257,10 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .hb { border: 0; background: transparent; padding: 0; text-align: right; font-size: inherit; color: var(--acc); }
 .rn { color: var(--mut); font-size: var(--t-small); text-align: right; padding: 9px 4px 0 0; font-variant-numeric: tabular-nums; }
 .rh { display: flex; }
-.tb { flex: 1; min-width: 0; border: 0; background: transparent; text-align: left; padding: 5px 10px 6px 8px; display: block; overflow: hidden; }
+.tb { min-width: 0; border: 0; background: transparent; text-align: left; padding: 6px 10px 3px 8px; }
 .tb:hover .tl { color: var(--acc); }
-.tl { display: block; font-size: var(--t-body); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl { display: block; font-size: var(--t-body); font-weight: 500; overflow-wrap: anywhere; }
 .tl.pad { padding: 7px 10px 6px 8px; }
-.tx { display: block; font: var(--t-code)/1.35 var(--mono); color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .td { display: flex; align-items: center; padding: 2px 3px; }
 .many { width: 100%; border: 0; background: transparent; text-align: right; font-size: var(--t-small); color: #3b3c46; padding: 4px 5px; }
 .ct { min-width: 0; font-size: var(--t-small); color: #3b3c46; padding: 4px 7px; margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -297,6 +289,36 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .num[readonly] { cursor: default; }
 .num[readonly]:hover:not(.box) { border-color: transparent; }
 .row.sel { background: var(--acc-bg); }
+/* the numbers that are chosen (range.js): one frame over the columns of each row, which is no cell of the row */
+.tr[data-l] { position: relative; }
+.tr[data-in]::after { content: ""; position: absolute; inset: 0; grid-row: 1; grid-column: var(--a) / var(--b); pointer-events: none; background: rgba(103, 47, 209, .13); border: 0 solid var(--acc); border-width: 0 2px; }
+.tr[data-in~="top"]::after { border-top-width: 2px; }
+.tr[data-in~="end"]::after { border-bottom-width: 2px; }
+.th[data-h] > .hc { align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; }
+.th[data-h] > .hc.mid { align-items: center; }
+.sheet .hc.in { background: var(--acc-bg); color: var(--ink); }
+.sheet .rn, .sheet .hc, .sheet .td { user-select: none; -webkit-user-select: none; }
+.row[data-l] > .rn, .th[data-h] > .hc { cursor: pointer; }
+.row[data-l] > .rn:hover, .th[data-h] > .hc:hover { color: var(--acc); }
+.rbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 46px; padding: 6px 20px; border-top: 1px solid var(--line); font-size: var(--t-body); background: #fff; }
+.rdo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.rbar .by { width: 84px; border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; font-size: var(--t-body); text-align: right; }
+.gives { font-variant-numeric: tabular-nums; }
+.rbar .warn, .npad .warn { margin: 0; font-size: inherit; }
+.sheet > div:has(> .rgrip) { position: relative; }
+.rgrip { position: absolute; left: -17px; top: -17px; z-index: 1; width: 34px; height: 34px; touch-action: none; }
+.rgrip::after { content: ""; position: absolute; inset: 10px; border-radius: 50%; background: var(--acc); border: 2px solid #fff; }
+/* the number keys of a phone (pad.js): the table has the rest of the page while they are there */
+.npad { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--edge); background: #fff; user-select: none; -webkit-user-select: none; }
+.nhead { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 14px; min-height: 26px; font-size: var(--t-body); }
+.nname { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.npad > button { height: 44px; border: 1px solid var(--edge); border-radius: 8px; background: #fff; font-size: var(--t-title); touch-action: manipulation; }
+.npad > button.nk { background: var(--hover); }
+.npad > button.go { background: var(--acc-bg); border-color: var(--acc-bg); color: var(--acc); }
+.npad > button.all { grid-column: span 2; font-size: var(--t-head); }
+.npad > button:disabled { opacity: .5; }
+.page:has(> .npad) > :not(.sheet, .npad, .notice) { display: none; }
+.page:has(> .npad) > .sheet { flex: 1 1 0; min-height: 120px; }
 /* the names stay in sight when a table is scrolled sideways */
 .row > .rn, .sub > :first-child, .th > :first-child, .plain > :first-child, .cbars > :first-child { position: sticky; left: 0; z-index: 1; background: #fff; }
 .row > .rh, .sub > .subname, .th > .bt, .plain > .tl, .cbars > .barsay { position: sticky; left: 34px; z-index: 1; background: #fff; }
@@ -305,11 +327,9 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .det { background: var(--acc-bg); padding: 4px 20px 12px 42px; border-bottom: 1px solid #ded0f7; }
 .det.new { padding-top: 12px; }
 .dl { display: flex; align-items: baseline; gap: 16px; }
-.dl .expr { flex: 1; min-width: 0; }
 .dl .tools { flex: none; display: flex; gap: 12px; }
 .names { display: flex; flex-wrap: wrap; gap: 4px 26px; margin-top: 6px; }
 .names > span { max-width: 640px; overflow-wrap: anywhere; }
-.nmk { color: var(--tok-data); font-size: var(--t-small); }
 .why { margin-top: 6px; }
 .sub { font-size: var(--t-body); color: #3b3c46; }
 .sub > * { padding-top: 2px; padding-bottom: 2px; display: flex; align-items: center; }
@@ -321,7 +341,6 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .note > span { display: inline-block; position: sticky; left: 42px; max-width: min(1100px, calc(100vw - 320px)); }
 @media (max-width: 760px) {  /* a phone: narrower names, so that the numbers are in sight beside them */
   .sheet { --names: 170px; }
-  .sheet .tl { white-space: normal; overflow-wrap: anywhere; }
   .stay { left: 208px; }
   .sheet .note { position: sticky; left: 0; width: 100vw; }
   .note > span { max-width: none; }
@@ -336,18 +355,7 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .bar { display: flex; align-items: flex-end; padding: 0 5px; }
 .bar > span { display: block; width: 100%; background: #8f7bd0; border-radius: 2px 2px 0 0; }
 
-/* an expression, its names, and what a name is */
-.expr { font: var(--t-code)/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.t-coefficient { color: var(--tok-coefficient); font-weight: 600; }
-.t-data, .nm.t-name, .nm.t-key { color: var(--tok-data); }
-.t-constant { color: var(--tok-constant); }
-.t-function { color: var(--tok-function); }
-.t-number { color: var(--tok-number); }
-.t-text { color: var(--tok-text); }
-.t-op, .t-keyword { color: var(--tok-op); }
-.gone { text-decoration: underline wavy var(--bad); }
-.nm { border: 0; margin: 0; padding: 0; background: transparent; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; border-radius: 3px; }
-.nm:hover, .nm.on { background: #dcecf6; text-decoration: underline dotted; text-underline-offset: 3px; }
+/* what a name of a formula is (pills.css has the formulas themselves) */
 .answer { margin: 8px 0; padding: 9px 12px; background: #fff; border: 1px solid var(--edge); border-radius: 8px; max-height: 46vh; overflow: auto; }
 .answer-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px; font-size: var(--t-body); }
 .says { font-size: var(--t-body); margin-top: 4px; }
@@ -356,7 +364,7 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .kv { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) auto; gap: 4px 18px; padding: 7px 0; border-bottom: 1px solid var(--thin); font-size: var(--t-body); }
 @media (max-width: 760px) {  /* a phone: a formula under its name */
   .kv { grid-template-columns: minmax(0, 1fr) auto; }
-  .kv > .expr, .kv > .kn + .sm { grid-row: 2; grid-column: 1 / -1; }
+  .kv > .kn + .sm { grid-row: 2; grid-column: 1 / -1; }
 }
 .kn { font-size: var(--t-small); overflow-wrap: anywhere; }
 .kl { font-size: var(--t-small); color: var(--mut); white-space: nowrap; }
@@ -479,6 +487,8 @@ p.nbar { padding-top: 12px; }
 .savebar { flex: none; display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 6px 20px; border-top: 1px solid var(--line); font-size: var(--t-body); background: #fff; }
 .page > .savebar { margin-top: auto; }  /* at the bottom while the step is read too, so that a click does not miss it */
 .savebar.dirty { background: var(--acc-bg); }
+.savebar:has(> .says) { flex-wrap: wrap; row-gap: 4px; }
+.savebar > .says { flex: 1 0 100%; }
 .chlist { flex: none; max-height: 34vh; overflow: auto; border-top: 1px solid var(--line); padding: 6px 20px 10px; font: var(--t-code)/1.7 var(--mono); }
 .chg { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: baseline; font-family: var(--sans); font-size: var(--t-body); padding-top: 6px; }
 .chg .link { flex: none; white-space: nowrap; }
@@ -1067,7 +1077,7 @@ details.summary summary { cursor: pointer; }
 .cpair i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 3px 3px 0; }
 
 /* == is two characters, whatever the font draws */
-.mono, .tx, .expr, .expr *, .txt, .opt, .kc, .kh, .mn, .slink, .diff, .chlist, .console { font-variant-ligatures: none; }
+.mono, .txt, .opt, .kc, .kh, .mn, .slink, .diff, .chlist, .console { font-variant-ligatures: none; }
 
 @media (max-width: 1100px) {
   .also { margin-left: 0; padding-bottom: 6px; }

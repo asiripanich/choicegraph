@@ -23,6 +23,16 @@ $ pip install "choicegraph[aequilibrae]"
 AequilibraE has no macOS wheels, so on a Mac it is compiled while installing: first run
 `brew install libomp` ([details](extensions/aequilibrae.md)).
 
+## Ask from an AI chat
+
+`choicegraph mcp` lets the Claude desktop app, or another AI program on your computer, run your project. It is an extra too:
+
+```console
+$ pip install "choicegraph[mcp]"
+```
+
+[Ask from an AI chat](ai-chat.md) says how to connect a program.
+
 ## Make a project
 
 ```console

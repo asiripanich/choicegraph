@@ -1,0 +1,15 @@
+# How people get around: what a tour takes from home, and how trips without that are made. After `day`:
+#   choicegraph calibrate modes examples/brisbane/tasha --sample 20000
+# Every shift is against staying with nothing (take) or walking (trip_way). Too few answers tell how students go to a university.
+description: how each kind of trip is made, to the survey of 2025 and 2026
+targets:
+  ways: {file: ways.csv, tolerance: 0.01}
+parameters:
+  - {name: to work, rows: {take: "asc[work/CAR|PARK_RIDE|BIKE]"}, group: alt, link: {target: ways, where: {kind: work}}}
+  - {name: to work, rows: {trip_way: "asc[work/LIFT|RIDE|WALK_TRANSIT|KISS_RIDE|RIDEHAIL]"}, group: alt, link: {target: ways, where: {kind: work}}}
+  - {name: to school, rows: {take: "asc[school/CAR|PARK_RIDE|BIKE]"}, group: alt, link: {target: ways, where: {kind: school}}}
+  - {name: to school, rows: {trip_way: "asc[school/LIFT|RIDE|WALK_TRANSIT|KISS_RIDE|SCHOOL_BUS]"}, group: alt, link: {target: ways, where: {kind: school}}}
+  - {name: elsewhere, rows: {take: "asc[shopping|eatout|othmaint|social|othdiscr/CAR|PARK_RIDE|BIKE]"}, group: alt, link: {target: ways, where: {kind: other}}}
+  - {name: elsewhere, rows: {trip_way: "asc[shopping|eatout|othmaint|social|othdiscr/LIFT|RIDE|WALK_TRANSIT|KISS_RIDE|RIDEHAIL]"}, group: alt, link: {target: ways, where: {kind: other}}}
+  - {name: together, rows: {take: "joint[CAR|BIKE]"}, group: alt, link: {target: ways, where: {kind: together}}}
+  - {name: together, rows: {trip_way: "joint[RIDE|WALK_TRANSIT|RIDEHAIL]"}, group: alt, link: {target: ways, where: {kind: together}}}

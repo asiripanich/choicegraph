@@ -1144,6 +1144,52 @@ def test_a_pass_starts_at_a_step_that_runs_a_model_the_shifts_change(city, capsy
     assert saved == again
 
 
+# a step that runs the mode choice, which is no step of the run itself, and writes what it chose
+CHOOSE = """import polars as pl
+
+
+def choose(step):
+    sub, model, compiled = step.other_step("tour_mode")
+    ran = sub.run(model, compiled, sub.table("tours"))
+    step.world.update("tours", pl.DataFrame({"tour_id": ran.keys, "tour_mode": [ran.labels[i] for i in ran.options]}))
+"""
+
+
+def test_a_model_that_only_a_step_runs_is_moved_and_accepted(city, capsys):
+    package = city / "packages" / "travel" / "package.yaml"
+    model = "  - model: models/tour_mode.yaml\n    as: tour_mode\n"
+    step = "  - python: own.choose\n    reads: [tours]\n    writes: [tours.tour_mode]\n"
+    make, rest = package.read_text().split(model)
+    make = make.replace("publishes:\n  logsum: {key: zones, by: [purpose]}\n", "").replace(
+        "steps:\n", "steps:\n  day:\n"
+    )
+    package.write_text(make + step + "  called:\n" + model)
+    project = city / "project.yaml"
+    project.write_text(project.read_text().replace("run: [travel]", "run: [travel.day]"))
+    (city / "packages" / "travel" / "own.py").write_text(CHOOSE)
+    entities = city / "packages" / "travel" / "entities.yaml"
+    mode = "{codes: [drive_alone, shared_ride, train, bus, ferry, walk, bike], missing: ok}"
+    entities.write_text(
+        entities.read_text().replace("[purpose, period]", f"{{purpose: {{}}, period: {{}}, tour_mode: {mode}}}")
+    )
+    make_tours = city / "packages" / "travel" / "steps.py"
+    empty = "tours.with_columns(tour_mode=pl.lit(None, pl.String))"
+    make_tours.write_text(make_tours.read_text().replace('world.add("tours", tours)', f'world.add("tours", {empty})'))
+    moved = [
+        f"  - {{rows: {{tour_mode: 'asc[*/{m}]'}}, name: {m}, group: alt, move: [-2, 2], link: {{target: mode_shares, where: {{tour_mode: {m}}}}}}}\n"
+        for m in ("train", "bike", "walk")
+    ]
+    file = city / "calibrations" / "modes" / "calibration.yaml"
+    file.write_text("targets: [mode_shares]\nparameters:\n" + "".join(moved))
+    summaries = city / "packages" / "travel" / "models" / "summaries.yaml"
+    summaries.write_text(summaries.read_text().replace("tolerance: 0.005", "tolerance: 0.02"))  # counted, not expected
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    assert "3 shifts on 5 cells of tour_mode.csv" in capsys.readouterr().out
+    before = (city / "packages" / "travel" / "models" / "tour_mode.csv").read_text()
+    assert main(["calibrate", "modes", str(city), "--accept"]) == 0
+    assert (city / "packages" / "travel" / "models" / "tour_mode.csv").read_text() != before
+
+
 def test_a_change_no_step_declares_is_found_in_the_run_saved(city, capsys):
     _with_lifts(city, writes="tours.lifted")
     assert main(["calibrate", "modes", str(city), *OPT]) == 0

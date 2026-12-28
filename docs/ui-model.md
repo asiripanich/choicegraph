@@ -7,16 +7,111 @@ This page is about the models of [the browser app](ui.md), whose first page show
 :file: _generated/showcase/video-app-model.html
 ```
 
-## Formulas
+(formulas)=
+## Write a formula
 
-![The rule of WALK open in its editor on the Availability tab, with the names that fit what is typed](ui-formula.png)
+```{raw} html
+:file: _generated/showcase/video-write-a-formula.html
+```
 
-**Edit**, beside a formula on **Availability**, **Prepared columns** or **Attributes**, opens the editor that terms have. The columns, level of service,
-constants and functions that fit show as you type.
+![A term of auto_ownership open in its row, with p. typed: the numbers of the model in a list, each with a colour for every option, and beside it the values of the first](ui-formula.png)
+
+Click a formula and type. A list shows what fits, with what each name is and the values it can have, and a name that is done turns into a pill. Terms, rules of
+**Availability**, **Prepared columns** and **Attributes** are all written this way.
+
+| Type | The list has |
+|---|---|
+| `p.` | the numbers of the model, each with its values |
+| `hh.`, `person.`, `tour.` | what is known of the household, the person or the tour |
+| `workers`, or `work` | every name with that word, whosever data it is |
+| `ptype ==` | the values it can have, with what each code means |
+| `p.new_name` | a number that is made for you, at 0 |
+
+- **Enter** takes the marked line, and saves the formula when there is nothing to take. A click elsewhere saves too, and **Esc** drops what you wrote.
+- **Short names are for typing.** `hh.num_workers` goes into the file by its long name, such as `chooser.num_workers` where a household chooses.
+- **A term without a number gets one of its own** in front: at 0, so nothing changes until you give it a value, and for each option when the rest of
+  the term is the same for all of them.
+- **A slip of the pen** is underlined, and the line below says what it may be: *There is no hh.num_wrkers. Did you mean workers?*
+- **The name of a term** stands over its formula. Type in it, or put a `#` and the name after the formula.
+
+<details>
+<summary>All the keys</summary>
+
+| Key | Does |
+|---|---|
+| ↑ and ↓ | move in the list |
+| Enter or Tab | take the marked line, or save |
+| ← and → | step over a name as over one letter |
+| Backspace | take out the sign before the caret, or open the name there to type it again |
+| Home and End | go to an end of the formula |
+| Ctrl+A, then Ctrl+C | copy all of it, as the file has it. A formula that you paste turns into pills |
+| Ctrl+Z | take back the last step |
+| Ctrl+Space | open the list again after Esc has closed it |
+| Ctrl+Enter | save, whatever is said of a name |
+| F2, on the name of a term | write its formula |
+
+</details>
+
+On a phone, a formula has a page of its own, with keys for `p.`, `hh.`, `×` and brackets over the keyboard.
+
+![Three phone screens: the list while a name is typed, what can come after it, and the new term in the table with its number at 0](_static/ui-formula-phone.png)
+
+### Rules, attributes and prepared columns
 
 - **Add a rule**, **Add an attribute** or **Add a column** at the top of the tab. Say which options it holds for: one, a group of them, or every option.
 - **Limit who makes this choice** keeps the step to the choosers that a formula is true for.
 - **Delete** is in the editor. A formula that another one still names stays, and the message says which.
+
+(many-numbers)=
+## Change many numbers at once
+
+```{raw} html
+:file: _generated/showcase/video-many-numbers.html
+```
+
+![Nine numbers of auto_ownership with one frame around them, and the bar under the table: multiply by 0.9 gives 2.395 to 8.623, and the button Change all 9](ui-many-numbers.png)
+
+Drag over the numbers that you mean, as in a spreadsheet. The bar under the table says how many they are and from what to what, and what they would become.
+
+| To | Do |
+|---|---|
+| choose a block | drag, or hold Shift and click, or Shift and an arrow key |
+| choose a row, or a column | click its number at the left, or its name at the top |
+| multiply all of them, or add to them | use the bar, or type `×0.9` or `x0.9` and press Enter |
+| give all of them the same number | type it, and press Ctrl+Enter |
+| fill down, or to the right | Ctrl+D or Ctrl+R |
+| take back your last edit, whole | Ctrl+Z, or **Undo** at the bottom |
+
+### Copy to a spreadsheet, and paste back
+
+- **Whole rows take their names with them**, and those of the columns. Pasted back, each number goes to the row and the column of its name, in any order.
+- **Numbers alone** go in from the number that you clicked. One number, pasted on many, goes to all of them.
+- **All of it is pasted, or nothing.** A name that the table does not have, or a word where a number should be, is said, and no number changes.
+- **Numbers are read as your spreadsheet shows them**, such as `1,234.5`, `0,5` or `(0.5)` for less than 0. A blank cell is pasted as a blank.
+
+<details>
+<summary>All the keys</summary>
+
+On a Mac, press ⌘ for Ctrl.
+
+| Key | Does |
+|---|---|
+| Shift+arrow | choose one more, or one less. With Ctrl too, up to the end |
+| Shift+Space, or Ctrl+Space | choose the whole row, or the whole column |
+| Ctrl+A | choose the whole table, also the rows that it does not show yet |
+| `×0.9` or `/2`, then Enter | multiply or divide what is chosen, or the one number that you are in |
+| a number, then Enter | change this one alone, and go to the one below |
+| a number, then Ctrl+Enter | change all that are chosen |
+| Delete | make them blank |
+| Ctrl+C, Ctrl+X and Ctrl+V | copy, cut and paste |
+| Ctrl+Z, then Ctrl+Shift+Z | take back the last edit of the page, then make it again |
+| Esc | choose nothing |
+
+</details>
+
+On a phone, a number has keys of its own, with a ±. Tap the number of a row, or drag the round corner, to choose more.
+
+![Three phone screens: a number with the keys under the table, a row that is chosen with ×0.9 typed, and the row after it](_static/ui-many-numbers-phone.png)
 
 ## Options and nests
 

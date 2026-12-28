@@ -25,6 +25,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | run something now | [Quickstart](quickstart.md) |
 | change and run a model without installing it | [Run a model in your browser](in-your-browser.md) |
 | let an AI agent do it with you | [Agent skills](agent-skills.md) |
+| ask from an AI chat what a change would do, and see the chart there | [Ask from an AI chat](ai-chat.md) |
 | bring your own ActivitySim configs | [Import your ActivitySim configs](import-activitysim.md) |
 | run an ActivitySim model of another region | [ActivitySim's models](activitysim-models.md) |
 | see a whole region modelled, step by step | [The Bay Area](bay-area.md), or [Brisbane](brisbane.md) from open data only |
@@ -78,6 +79,7 @@ in-your-browser
 activitysim-users
 videos
 agent-skills
+ai-chat
 ```
 
 ```{toctree}
