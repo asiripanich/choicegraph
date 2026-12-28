@@ -9,7 +9,7 @@ import { html, render, useEffect, useLayoutEffect, useRef, useState } from "./ve
 import { api, plural } from "./common.js";
 import { CarryOn, Going } from "./calibrate.js";
 import { drawGraph } from "./graph/graph.js";
-import { Asked, toCome, toCompare } from "./run-asked.js";
+import { Asked, oneOf, pageOf, toCome, toCompare } from "./run-asked.js";
 import { blocked, FORM, RunForm } from "./run-form.js";
 import { clock, failedIn, Longest, longest, never, nowIn, passes, Passes, read, reason, rowsOf, said, StepTimes, Why } from "./run-times.js";
 import { StudyGoes } from "./study-run.js";
@@ -155,7 +155,8 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
     try { await api("stop", one ? { name: one } : {}); } catch (e) { setStopping(null); setError(String(e.message || e)); }
   };
   const ask = (on) => { setAsks(on); if (on && picked) pick(""); };
-  const tell = { it, name, row, busy, broke, last, pick, see: seeResults, open: (id) => open(id), here, ask, mine, listed, carryOn: (study) => { setForm({ ...form, things: [`study/${study}`] }); ask(true); } };
+  const batch = pageOf(run && run.batch);
+  const tell = { it, name, row, busy, broke, last, pick, see: batch ? () => compare(batch) : seeResults, open: (id) => open(id), here, ask, mine, listed, carryOn: (study) => { setForm({ ...form, things: [`study/${study}`] }); ask(true); } };
   const beside = listed && !going ? toCompare(asked, data.runs) : null;
   const cut = run && run.calibration && !run.running ? (list || []).find((c) => c.name === run.name && c.stopped) : null;  // it can be carried on
   return html`<main class="page graphpage">
@@ -181,7 +182,7 @@ function Bar({ it, name, row, mine, live, saved, show, home, picked, ask, rows, 
   const loop = it.loops[it.loops.length - 1], limit = loop && loops.find((l) => l.name === loop.name).max_iterations;
   const inside = [run.progress.memory_gb != null && `${run.progress.memory_gb.toFixed(1)} GB in use`, run.progress.processes > 1 && `${run.progress.processes} processes`].filter(Boolean).join(", ");
   const peak = run.peak_gb ?? (row && row.peak_gb), report = run.calibration ? "report" : "results", whole = name.split("/")[0];
-  const several = mine && mine.whole ? `${mine.done} of ${plural(mine.whole, mine.of.startsWith("study/") ? "run" : "seed")}` : "";
+  const several = mine && mine.whole ? `${mine.done} of ${plural(mine.whole, oneOf(mine))}` : "";
   return html`
     ${live.length > 1 ? html`<span class="r-runs" role="group" aria-label="Whose times">${live.map((n) => html`<button key=${n} aria-pressed=${n === name ? "true" : "false"} onClick=${() => show(n)}><i aria-hidden="true">●</i> ${n}</button>`)}</span>` : null}
     ${listed.length > 1 || live.length > 1 && listed.length ? html`<label class="r-who"><span>${live.length > 1 ? "or of" : "Times of"}</span><select value=${listed.includes(name) ? name : ""} onChange=${(e) => show(e.target.value)}>
@@ -213,6 +214,7 @@ function HowItGoes({ it, name, mine, among, listed, busy, broke, carry, pick, se
   const settled = ends.find((p) => p.converged), cutOff = ends.find((p) => p.converged === false);
   return html`<h3>${goes ? `${who} is running` : status === "finished" ? `${who} finished` : status === "failed" ? `${who} failed` : status === "stopped" ? `${who} was stopped` : `${who}: ${status}`}</h3>
     ${study ? html`<${StudyGoes} s=${study} goes=${goes} shown=${run.shown} short=${listed} carry=${() => carryOn(who)} />` :
+      run.batch ? html`<p>A few small test runs. ${run.shown === run.name ? "" : html`These are the times of <span class="mono">${run.shown}</span>, the one that started last.`}</p>` :
       run.shown && run.shown !== run.name ? html`<p>A run of several seeds. These are the times of <span class="mono">${run.shown}</span>, the one that started last.</p>` : null}
     ${run.followed && goes ? html`<p>This page did not start this run: it was started from a shell, or before the app was last started.</p>` : null}
     ${status === "failed" && !(study && study.failures) ? html`${broke ? html`<p>In ${link(broke)}</p>` : null}<${Why} message=${run.message} />` : null}

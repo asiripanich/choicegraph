@@ -64,8 +64,10 @@ DEFAULT_NAME = "base"
 RUNS = "runs"
 CONFIG = "config"  # a run's copy of what it was made from
 STUDY = "study.json"
-# what makes a folder a saved run: one run, a run per seed (core.saved.seeds), or the runs of a study (core.saved.study_runs)
-MARKERS = ("run.json", "seeds.json", STUDY)
+BATCH = "batch.json"
+# what makes a folder a saved run: one run, a run per seed (core.saved.seeds), or the runs of a study (core.saved.study_runs) or
+# of a batch (core.saved.batches)
+MARKERS = ("run.json", "seeds.json", STUDY, BATCH)
 _NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 _HOST = socket.gethostname()  # a container has a name of its own; read once, as a laptop's changes with its network
 
@@ -135,6 +137,8 @@ def resolve_run(text: str | Path, project: str | Path | None = None) -> Path:
     folder = run_folder(root, name)
     if seed and study_runs.is_study(folder):
         return study_runs.run_of(folder, seed)
+    if seed and (folder / BATCH).is_file() and is_run(study_runs.run_folder(folder, seed)):
+        return study_runs.run_folder(folder, seed)
     if seed and seeds.is_seeds(folder):
         if not seed.startswith(seeds.PREFIX) or not is_run(folder / seed):
             have = ", ".join(f"{name}/{p.name}" for p in seeds.finished(folder).values()) or "none yet"
@@ -170,9 +174,9 @@ def disk(folder: Path) -> int:
 
 def list_runs(root: str | Path) -> list[dict]:
     """One record per run folder of the project (a folder that holds one of MARKERS), by name."""
-    from . import seeds, study_runs
+    from . import batches, seeds, study_runs
 
-    several = {seeds.FILE: seeds.summary, STUDY: study_runs.summary}
+    several = {seeds.FILE: seeds.summary, STUDY: study_runs.summary, BATCH: batches.summary}
 
     out = []
     for folder in sorted(p for p in run_folder(root, None).parent.glob("*") if p.is_dir()):
@@ -356,6 +360,8 @@ def read(folder: str | Path) -> dict:
         if study_runs.is_study(folder):
             name = Path(folder).name
             raise SpecError(f"{folder} holds the runs of a study: name one of them, such as {name}/base_000") from None
+        if (Path(folder) / BATCH).is_file():
+            raise SpecError(f"{folder} holds runs that choicegraph made to answer a question, not one run") from None
         if seeds.is_seeds(folder):
             one = next(iter(seeds.finished(folder).values()), Path(folder) / f"{seeds.PREFIX}0")
             raise SpecError(
@@ -691,13 +697,13 @@ class Replaced:
 SCENARIO_BEFORE = "scenario_before"  # in calibration/ of a run set aside: its scenario, while it runs again
 
 
-def prepare(folder: str | Path, *, protect: tuple[Path, ...] = (), study: bool = False) -> Replaced | None:
+def prepare(folder: str | Path, *, protect: tuple[Path, ...] = (), many: str | None = None) -> Replaced | None:
     """Make `folder` ready for a run to be written into it. A folder that does not exist, or is empty,
     is left as it is (None). A folder that holds a run.json (or seeds.json) is a run: it is set aside as
     NAME.before, and what comes back says so (with the date it was made) and settles it when the new run ends. A run
     still being written (its process is alive) is refused, and so is any other folder that holds files. `protect` are
-    folders the new run reads from (a checkpoint it carries on from), which must not be inside the one replaced. study:
-    the folder is a study's, whose many runs only the study itself replaces. Where `folder` is a link, the link stays, and
+    folders the new run reads from (a checkpoint it carries on from), which must not be inside the one replaced. many: STUDY
+    or BATCH, for the folder of a study or a batch, whose many runs only its own command replaces. Where `folder` is a link, the link stays, and
     the run is set aside beside the folder that it leads to."""
     named, folder = Path(folder), real(Path(folder))
     if BEFORE in (named.name[-len(BEFORE) :], folder.name[-len(BEFORE) :]):
@@ -705,7 +711,7 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = (), study: bool =
             f"{named}: a run's name does not end in {BEFORE}, which is where a run is kept while a new one replaces it: "
             "give the run another name"
         )
-    meta = replaceable(folder, protect, study)
+    meta = replaceable(folder, protect, many)
     if meta is None:
         if folder != named:  # the link may lead to a folder that is not there yet
             folder.mkdir(parents=True, exist_ok=True)
@@ -716,7 +722,7 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = (), study: bool =
             f"on that disk (--out {folder / 'NAME'}), or remove the files of the run first"
         )
     kept = beside(folder)
-    before = replaceable(kept, protect, study)
+    before = replaceable(kept, protect, many)
     finished = _finished(meta)
     try:
         if before is not None and _finished(before) > finished:
@@ -739,7 +745,9 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = (), study: bool =
     if "seeds" in meta:
         state = f"{len(meta['seeds'])} seeds, {state}"
     note = (
-        f"replacing the {'study' if study else 'run'} in {folder}" + (f" from {when}" if when else "") + f" ({state})"
+        f"replacing the {'study' if many == STUDY else 'run'} in {folder}"
+        + (f" from {when}" if when else "")
+        + f" ({state})"
     )
     return Replaced(folder, kept, note, bool(finished))
 
@@ -803,7 +811,7 @@ def _given_up(meta: dict) -> bool:
         return True
 
 
-def replaceable(folder: Path, protect: tuple[Path, ...] = (), study: bool = False) -> dict | None:
+def replaceable(folder: Path, protect: tuple[Path, ...] = (), many: str | None = None) -> dict | None:
     """The run.json (or seeds.json) of a folder that a new run may replace; None when there is nothing in the way."""
     if not folder.exists():
         return None
@@ -817,10 +825,14 @@ def replaceable(folder: Path, protect: tuple[Path, ...] = (), study: bool = Fals
             f"{folder} already holds files that are not a saved run (no run.json), so it is not cleared: "
             "give another --name or --out, or remove it"
         )
-    if (marker == STUDY) is not study:
+    if (marker if marker in (STUDY, BATCH) else None) != many:
         what = f"a run, not the study {folder.name}: remove it, or give the study's file another name"
-        if marker == STUDY:
+        if many == BATCH:
+            what = f"another run of the project, not the runs that are to go to {folder.name}: remove it, or rename it"
+        elif marker == STUDY:
             what = f"the runs of the study {folder.name}: give this run another --name"
+        elif marker == BATCH:
+            what = f"runs that choicegraph made to answer a question ({folder.name}): give this run another --name"
         raise SpecError(f"{folder} holds {what}")
     try:
         meta = said(folder / marker)
