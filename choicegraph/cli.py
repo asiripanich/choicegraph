@@ -998,7 +998,8 @@ def cmd_config(args) -> int:
     options = option_pairs(args.option, "--option")
     check_options(options, decl, "--option")
     rows = extends.config_rows(decl, options)
-    show(f"{mark('strong', f'{decl.name}:')} {decl.root}" + (f" with {decl.scenario.label}" if decl.scenario else ""))
+    files = " over ".join(layer.label for layer in reversed(decl.scenario.layers)) if decl.scenario else ""
+    show(f"{mark('strong', f'{decl.name}:')} {decl.root}" + (f" with {files}" if files else ""))
     for layer in decl.chain[1:]:
         show(mark("quiet", f"extends {layer.label}: {layer.folder}"))
     width = max([len(k) for k, _, _ in rows] + [4])
