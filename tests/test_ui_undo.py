@@ -53,6 +53,7 @@ def times(ws: Workspace, by: float) -> dict:
     return edit(ws, "set_cells", cells=cells)
 
 
+@pytest.mark.slow  # 1.6 s here, and up to 6 s on a slow Windows machine
 def test_edits_are_taken_back_one_at_a_time_and_made_again_with_every_file_as_it_was(root):
     ws = Workspace(root)
     seen, can = [files_in(root)], []
