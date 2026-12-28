@@ -407,7 +407,7 @@ entities:
       income_category: >-
         where(income <= 25000, 'Very Low Income ($0-$25k)', where(income <= 50000, 'Low Income ($25k-$50k)',
         where(income <= 75000, 'Medium Income ($50k-$75k)', where(income <= 100000, 'High Income ($75k-$100k)', 'Very High Income (>$100k)'))))
-      # for the Households screen of `choicegraph ui`, which no model reads: the hour of the day at which a half hour begins,
+      # for the Explain screen of `choicegraph ui`, which no model reads: the hour of the day at which a half hour begins,
       # the first of them at 3 in the morning; how long the trip takes in the middle of the day; and whether it takes one of
       # the household's cars for certain (a shared one may be a friend's)
       clock: 3 + (depart - 1) / 2

@@ -6,8 +6,10 @@
 // what the people of one run (`of`; without it the base) could choose, beside what they chose (compare-could.js).
 // #results?base=base&runs=a&show=map&open=trip_mode_choice&pick=nest:["TRANSIT"]&at=households.home_zone_id&area=county&unit=percent
 // where a run (`of`; without it the first that is beside the base) differs from the base (compare-map.js). area=zones: every zone.
-// #results?base=base&runs=a&show=roads&of=a&what=transit&see=change&time=AM&pick=link:8112
+// #results?base=base&runs=a&show=roads&of=a&what=transit&see=change&time=AM&pick=link:8112  (live=1: where the people on it live, by area=)
 // the network with what a run (`of`) carries, or how that differs from the base (compare-roads.js). time=all: the whole day.
+// #results?base=base&show=roads&see=who&who=income:1&time=AM
+// the same network with where one group of people is: a split of the trips and its value.
 // A run's place in runs is its colour, so one that is taken out leaves its place empty.
 export const VIEWS = { change: "Change", values: "Values", table: "Table" };
 
@@ -25,11 +27,11 @@ export function readHash(hash) {
     view: VIEWS[p.get("view")] ? p.get("view") : "change", order: p.get("order") === "moved" ? "moved" : "run", open: p.get("open") || "", row: p.get("open") && p.get("row") || "",
     look: LOOKS[p.get("show")] ? p.get("show") : "", none: p.get("none") === "1", by: p.get("by") || "", likely: p.get("likely") === "1", of: p.get("of") || "",
     pick: p.get("pick") || "", at: p.get("at") || "", area: p.get("area") || "", unit: p.get("unit") === "percent" ? "percent" : "",
-    what: p.get("what") === "transit" ? "transit" : "", see: p.get("see") === "change" ? "change" : "", time: p.get("time") || "",
+    what: p.get("what") === "transit" ? "transit" : "", see: ["change", "who"].includes(p.get("see")) ? p.get("see") : "", who: p.get("who") || "", live: p.get("live") === "1" ? "1" : "", time: p.get("time") || "",
   };
 }
 
-export function writeHash({ base = "", places = [], anyway = [], filters = {}, view = "change", order = "run", open = "", row = "", look = "", none = false, by = "", likely = false, of = "", pick = "", at = "", area = "", unit = "", what = "", see = "", time = "" }) {
+export function writeHash({ base = "", places = [], anyway = [], filters = {}, view = "change", order = "run", open = "", row = "", look = "", none = false, by = "", likely = false, of = "", pick = "", at = "", area = "", unit = "", what = "", see = "", who = "", time = "", live = "" }) {
   const p = new URLSearchParams();
   if (base) p.set("base", base);
   const last = places.reduce((n, r, i) => r ? i + 1 : n, 0);
@@ -43,7 +45,7 @@ export function writeHash({ base = "", places = [], anyway = [], filters = {}, v
   if (open && row) p.set("row", row);
   if (none) p.set("none", "1");
   if (look) p.set("show", look);
-  const own = { could: { of, by, likely: likely ? "1" : "" }, map: { of, pick, at, area, unit }, roads: { of, what, see, time, pick } }[look] || {};
+  const own = { could: { of, by, likely: likely ? "1" : "" }, map: { of, pick, at, area, unit }, roads: { of, what, see, who: see === "who" || live ? who : "", time, pick, live: pick ? live : "", area: live ? area : "" } }[look] || {};
   for (const [k, v] of Object.entries(own)) if (v) p.set(k, v);
   const said = p.toString().replace(/%2C/g, ",").replace(/%27/g, "'");
   return `#results${said ? `?${said}` : ""}`;

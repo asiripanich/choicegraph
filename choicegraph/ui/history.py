@@ -66,7 +66,7 @@ GROUPS = {
     "page:data": ("Data", "page"),
     "page:constants": ("Constants", "page"),
     "page:segments": ("Segments", "page"),
-    "page:project": ("Project files", "page"),
+    "page:files": ("Files", "page"),
     "page:scenarios/": ("Scenario {}", "scenario"),
     "page:studies/": ("Study {}", "study"),
     "page:calibrations/": ("Calibration {}", "calibration"),
@@ -303,7 +303,7 @@ def _setting_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
     out = []
     for c in settings_changed.changes_of(ws, loaded):
         rel, of = c.path.relative_to(ws.root).as_posix(), "\0".join(map(str, c.at))
-        kind, group = kind_of(rel), settings_changed.group_of(rel, c.at)
+        kind, group = kind_of(rel), settings_changed.group_of((c.file or c.path).relative_to(ws.root).as_posix(), c.at)
         what = "note" if c.note else "key" if c.at else "file"
         sides = [c.was, c.now, c.held]
         was, now, held = sides if c.note else (settings_changed.said(loaded, kind, c.at, side) for side in sides)
@@ -394,13 +394,13 @@ def _page_of(group: str) -> str:
 
 def _group(sid: str) -> tuple[str, str]:
     """What the list of changes calls a group, and what kind of thing it is: a step by its label, a loop, a page of the
-    app, or the order of a package.yaml."""
+    app, the order of the run, or that of a package.yaml."""
+    if sid == arrange.GROUP:
+        return "Order of the run", "order"
     page = _page_of(sid)
     if page in GROUPS:
         name, kind = GROUPS[page]
         return name.format(sid.removeprefix(page)), kind
-    if sid == arrange.GROUP:
-        return "Order of the run", "order"
     if sid.startswith(loops.GROUP):
         return f"Loop {sid.removeprefix(loops.GROUP)}", "loop"
     return (sid.partition(".")[2], "model") if sid.partition(".")[2] else ("Run order", "order")
@@ -654,8 +654,10 @@ def take_back(
         mine = [i for i in items if i.path == path and not i.numbers]
         there = [i for i in found if i.path == path and not i.numbers]
         if any(i.kind == "file" for i in mine):
-            there_now = read(path) if path.exists() else None  # the app made it, or took it away
-            made.append(Change(path, there_now, None if there_now is not None else ws.session.original(path)))
+            for whole_file in (path, *settings_changed.beside(ws, path)):  # the app made it, took it away or wrote it
+                there_now = read(whole_file) if whole_file.exists() else None
+                then_ = None if ws.session.made(whole_file) else ws.session.original(whole_file)
+                made.append(Change(whole_file, there_now, then_))
             continue
         text, original = read(path), ws.session.original(path)
         # with everything the app changed goes the file as it was before, byte for byte, unless someone else changed

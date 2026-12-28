@@ -1,4 +1,4 @@
-"""One choice of a household in plain words, as the Households screen shows it: everything it was chosen from, what speaks for
+"""One choice of a household in plain words, as the Explain screen shows it: everything it was chosen from, what speaks for
 each option, and what would have changed it. The model is called again on the rows of this household (core.diary.space).
 """
 

@@ -52,15 +52,16 @@
 .spage small { display: block; font-size: 12px; font-weight: 400; color: var(--mut); }
 .spage[aria-current="true"] small { color: #c9c9d3; }
 @container settings (max-width: 1130px) {  /* what a setting does goes under its control */
-  .srow { grid-template-columns: minmax(170px, 230px) minmax(0, 1fr) 116px; }
-  .srow .ssays { grid-column: 2 / -1; grid-row: 2; }
+  .srow { grid-template: auto 1fr / minmax(170px, 230px) minmax(0, 1fr) 116px; }
+  .srow .sname, .srow .sfrom { grid-row: 1 / span 2; align-self: start; padding-top: 5px; }
+  .srow .ssays { grid-column: 2; grid-row: 2; align-self: start; }
   .srow .ssays:empty { display: none; }
-  .srow .sfrom { grid-column: 3; grid-row: 1; }
+  .srow .sfrom { grid-column: 3; padding-top: 7px; }
 }
 @container settings (max-width: 600px) {  /* a phone: one column, and what is pressed is taller */
-  .srow { grid-template-columns: minmax(0, 1fr) auto; padding: 11px 14px 12px; gap: 6px 12px; }
-  .srow .sname { grid-column: 1; }
-  .srow .sfrom { grid-column: 2; grid-row: 1; align-items: flex-end; text-align: right; max-width: 150px; }
+  .srow { grid-template: none / minmax(0, 1fr) auto; padding: 11px 20px 12px; gap: 6px 12px; }
+  .srow .sname { grid-column: 1; grid-row: auto; padding-top: 0; }
+  .srow .sfrom { grid-column: 2; grid-row: 1; align-items: flex-end; text-align: right; max-width: 150px; padding-top: 0; }
   .srow .sctl, .srow .ssays { grid-column: 1 / -1; grid-row: auto; }
   .srow.adding .sname, .srow.adding .sfrom { grid-column: 1 / -1; grid-row: auto; max-width: none; }
   .sbox { min-height: 42px; font-size: 16px; width: 112px; }
@@ -72,5 +73,34 @@
   .switch i { width: 24px; height: 24px; }
   .switch[aria-checked="true"] i { left: 20px; }
   .snote input { min-height: 34px; font-size: 13px; }
-  .shead, .sadd, .sfile, .sfixed, .settings .sett { padding-left: 14px; padding-right: 14px; }
+}
+/* The Data page (project-data.js): a table opens on its columns, each beside the one of the file that fills it */
+.settings > .toget { margin: 14px 20px 6px; }
+.stable .fitted { color: var(--good); }
+.stable.open { border-bottom: 0; }
+.stable .ssays .link { font-size: 12.5px; }
+.sopen { border-bottom: 1px solid var(--thin); padding: 0 20px 14px; }
+.cmatch { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.cm { display: grid; grid-template-columns: minmax(180px, 1.2fr) minmax(220px, 1.2fr) minmax(120px, 1fr); gap: 4px 16px; align-items: center; padding: 6px 12px; border-top: 1px solid var(--thin); }
+.cm > * { min-width: 0; }
+.cm.chd { border-top: 0; background: var(--soft); font-size: 12px; color: var(--mut); padding: 5px 12px; }
+.cm.lost { box-shadow: inset 3px 0 0 var(--bad); }
+.cn b { font-size: 12.5px; font-weight: 500; }
+.cn small { display: block; font-size: 12px; line-height: 1.35; color: var(--mut); overflow-wrap: anywhere; }
+.cc { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.cc select { max-width: 100%; width: 190px; font: 12.5px var(--mono); }
+.cc select.unset { font-family: var(--sans); color: var(--bad); }
+.cv { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctake { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 9px 12px; border-top: 1px solid var(--thin); background: var(--acc-bg); }
+.smore { padding-top: 10px; }
+.smore .srow { padding-left: 0; padding-right: 0; }
+.smore .sadd { padding-left: 0; }
+.sadd.row-gap { display: flex; flex-wrap: wrap; gap: 8px; }
+@container settings (max-width: 600px) {
+  .cm { grid-template-columns: minmax(0, 1fr); padding: 10px 12px; }
+  .cm.chd { display: none; }
+  .cc select { width: 100%; min-height: 42px; font-size: 15px; }
+  .cc .link, .stable .ssays .link, .smore > .link { min-height: 38px; }
+  .ctake .btn, .settings .sadd .btn { min-height: 42px; }
+  .settings .sadd select { width: 100%; min-height: 42px; font-size: 15px; }
 }

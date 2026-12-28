@@ -2,6 +2,7 @@
 
     page(ws, "constants")  ->  {"page", "title", "says", "file", "groups": [{"title", "says", "rows", "add"}]}
 
+    data         the files of the tables and their columns, the skims, the maps (data_page.py)
     constants    every constant that the formulas read, of constants.yaml
     run          how every run goes, of project.yaml: the method, the seed, the households, the project's own options
     keep         what a run keeps beside its results: `save:` of project.yaml
@@ -23,7 +24,6 @@ from typing import TYPE_CHECKING, Any
 from ..core.choices.reasons import parse_reasons
 from ..core.choices.skip import parse_skip_limit
 from ..core.packages.decl import DEFAULT_CHUNK_MB, HOUSEHOLDS
-from ..core.reporting.progress import HEARTBEAT
 from ..core.settings import local
 from ..core.settings.options import named
 from ..core.settings.save import parse_checkpoints
@@ -31,28 +31,16 @@ from ..core.tables import constants
 from ..core.world.store import parse_sample
 from ..errors import ChoicegraphError, SpecError
 from ..machine import cores
-from . import settings_changed
+from . import data_page, settings_changed
 from .files import plain, read
 from .history import ORDER, _raw
-from .settings import GONE, held, is_whole, kind_of, note_at, row_of, schema_at, text_of, value_at
+from .settings import GONE, STANDARD, held, is_whole, kind_of, note_at, row_of, schema_at, text_of, value_at
 
 if TYPE_CHECKING:
     from .workspace import Workspace, _Loaded
 
 _CONSTANT = re.compile(r"(?<![\w.])c\.([A-Za-z_]\w*)")  # c.costPerMile, in a formula
 PROJECT = "project.yaml"
-
-# a kind of file -> what holds where no file says anything (tests/test_ui_settings.py loads a project with nothing set)
-STANDARD: dict[str, dict] = {
-    "project": {
-        "method": "eet",
-        "seed": 0,
-        "sample": "all",
-        "skip_failed_households": "none",
-        "save": {"reasons": "none", "state": True, "margin": False, "checkpoints": "none"},
-    },
-    "local": {"chunk_mb": int(DEFAULT_CHUNK_MB), "heartbeat": int(HEARTBEAT)},
-}
 
 
 def page(ws: "Workspace", name: str) -> dict:
@@ -366,9 +354,10 @@ def _control_like(value: object) -> dict:
 def _keep(ws: "Workspace", loaded: "_Loaded") -> dict:
     project = _project(ws, loaded)
     reasons, state = _reasons(project.holds("save", "reasons")), project.holds("save", "state")
+    few = "For the few models that cannot be asked again, such as firms that choose a building."
     why = {
-        "none": "Why someone chose what they chose cannot be shown afterwards.",
-        "all": "Why, for every choice. It takes the most room on the disk.",
+        "none": "Most models need none: why someone chose is worked out again from the tables below.",
+        "all": f"{few} About five rows for each choice.",
     }
     kept = {"kind": "switch", "on": "Kept", "off": "Not kept"}
     unfit = project.holds("save", "margin") is True and project.holds("method") != "eet"
@@ -377,13 +366,13 @@ def _keep(ws: "Workspace", loaded: "_Loaded") -> dict:
             "save",
             "reasons",
             control=reasons,
-            says=why.get(reasons["way"], "The Households tab shows why these households chose what they chose."),
+            says=why.get(reasons["way"], few),
         ),
         project.row(
             "save",
             "state",
             control=kept,
-            says="Needed for the Households tab, for why, and to carry a run on. Most of the disk goes here."
+            says="Needed for the Explain tab, for choicegraph explain, and to carry a run on. Most of the disk goes here."
             if state
             else "Only the results stay. The run cannot be explained or carried on.",
         ),
@@ -398,7 +387,7 @@ def _keep(ws: "Workspace", loaded: "_Loaded") -> dict:
             "save",
             "checkpoints",
             control=_checkpoints(project.holds("save", "checkpoints"), _to_carry_on_from(loaded)),
-            says="Lets a run start again from the middle.",
+            says="Lets a run start again from the middle. It is then run in one piece, so a big one takes longer.",
         ),
     ]
     return {
@@ -423,12 +412,12 @@ def _machine(ws: "Workspace", loaded: "_Loaded") -> dict:
         here.row(
             "memory",
             control={"kind": "text", "empty": "automatic", "unit": "GB, or a share such as 80%"},
-            says="Empty: what is free, less 10%. A run that needs more is cut into blocks.",
+            says="Empty: what is free when a run starts, less 10%. The households are run in blocks that fit it.",
         ),
         here.row(
             "cores",
             control={"kind": "number", "empty": f"all {cores.machine()}"},
-            says="Threads and processes together.",
+            says="A run divides the households so that each core has work. Fewer leaves the rest to other programs.",
         ),
         here.row(
             "chunk_mb",
@@ -491,6 +480,7 @@ def _no_folder(root: Path, said: object) -> str:
 
 
 PAGES: dict[str, Callable[["Workspace", "_Loaded"], dict]] = {
+    "data": data_page.page,
     "constants": _constants,
     "run": _run,
     "keep": _keep,

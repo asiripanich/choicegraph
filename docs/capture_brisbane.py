@@ -3,7 +3,7 @@
     python docs/capture_brisbane.py [WORK]
     python docs/capture_brisbane.py --forecast     # only what docs/how-sure.md prints: 125 runs, 12 minutes on 4 cores
 
-WORK is the build's folder, examples/brisbane/work unless said, with its estimates (`build.py --estimate`). The last seven charts are of
+WORK is the build's folder, examples/brisbane/work unless said, with its estimates (`build.py --estimate`). The last nine charts are of
 the runs named `base` of `project` and `calibrated`, once examples/brisbane/check.py has compared them. The docs build has none of
 it, so the charts are kept in docs/_static/brisbane/ and drawn again with this script when the data or the estimates change. What
 the commands print about faster transit is kept in docs/compare_output/ and docs/study_output/.
@@ -202,6 +202,71 @@ def car_times(zones: pl.DataFrame, skims) -> None:
         "Minutes of a car trip said and on the network, by distance",
         out,
     )
+
+
+def own_times(check: pl.DataFrame) -> None:
+    """The survey's car trips on the roads as the run left them: how much slower than empty roads, and the minutes by distance."""
+    names = {"EA": "to 6:00", "AM": "6 to 9", "MD": "9 to 15", "PM": "15 to 19", "EV": "from 19:00"}
+    of = lambda measure: check.filter(pl.col("measure") == measure).select("group", "seen", "model").iter_rows()
+    slower = {names[p]: tuple(v) for p, *v in of("times as long as on empty roads")}
+    minutes = {g.replace(" to ", "–").removesuffix(" km"): tuple(v) for g, *v in of("minutes of a car trip")}
+    out = legend({"What people said": SEEN, "The run, with its own cars on the roads": MODEL})
+    heading = f' fill="{token("ink")}" font-weight="600"'
+    out.append(text(16, 80, "Times as long as on empty roads", more=heading))
+    out += pairs(16, 330, 104, 250, slower, 1.45, lambda v: f"{v:.2f}", small=True)
+    out.append(text(374, 80, "Minutes of a trip, by its kilometres", more=heading))
+    out += pairs(374, 330, 104, 250, minutes, max(max(v) for v in minutes.values()), lambda v: f"{v:.0f}", small=True)
+    said = "How many times as long as on empty roads a car trip takes, by part of the day, and its minutes by distance"
+    picture("own-times", 280, "How long a car trip takes, as people said and in the run", said, out)
+
+
+def full_roads(work: Path, run: Path, zones: pl.DataFrame) -> None:
+    """The main roads within 30 km of the city centre in the morning, by how many of the cars that they can take are on them."""
+    roads = next((run / "outputs").rglob("links.parquet"))
+    full = pl.read_parquet(roads).filter(pl.col("period") == "AM").select(part_of="link_id", full="volume_to_capacity")
+    nodes = pl.read_parquet(work / "network/nodes.parquet")
+    main = pl.col("class").is_in(["motorway", "trunk", "primary"])
+    links = (
+        pl.read_parquet(work / "network/links.parquet").filter(main).select("link_id", "class", "from_node", "to_node")
+    )
+    links = links.join(pl.read_parquet(work / "network/part_of.parquet"), on="link_id").join(full, on="part_of")
+    for end in ("from", "to"):
+        links = links.join(nodes.rename({"node": f"{end}_node", "x": f"x_{end}", "y": f"y_{end}"}), on=f"{end}_node")
+    middle = zones.sort("km_to_city").row(0, named=True)
+    scale, high = WIDE / 60_000, 470
+    at = lambda end: (
+        (WIDE / 2 + (pl.col(f"x_{end}") - middle["x"]) * scale).round(1),
+        (70 + (high - 70) / 2 - (pl.col(f"y_{end}") - middle["y"]) * scale).round(1),
+    )
+    (x1, y1), (x2, y2) = at("from"), at("to")
+    links = links.with_columns(a=x1, b=y1, c=x2, d=y2)
+    lines = []
+    for _, road in links.group_by("part_of", maintain_order=True):
+        after = {a: (b, xy) for a, b, *xy in road.select("from_node", "to_node", "c", "d").iter_rows()}
+        node = next(iter(set(after) - {b for b, _ in after.values()}), road["from_node"][0])
+        points = [list(road.filter(pl.col("from_node") == node).select("a", "b").row(0))]
+        while node in after:
+            node, xy = after.pop(node)
+            if node not in after or max(abs(xy[0] - points[-1][0]), abs(xy[1] - points[-1][1])) >= 2:
+                points.append(xy)
+        if any(0 < x < WIDE and 70 < y < high for x, y in points):
+            lines.append((road["class"][0], road["full"][0], "M" + "L".join(f"{x:g},{y:g}" for x, y in points)))
+    drawn = pl.DataFrame(lines, schema=["class", "full", "path"], orient="row")
+    # both ways of a road lie on the same line: the fuller one is drawn last
+    kinds = (0, 0.8, token("edge"), "less than 80% of what it can take"), (0.8, 1.0, token("focus-soft"), "80 to 100%"), (1.0, 99, MODEL, "more")  # fmt: skip
+    out = legend({name: colour for *_, colour, name in kinds})
+    out.append(
+        f'<clipPath id="city"><rect y="64" width="{WIDE}" height="{high - 64}"/></clipPath><g clip-path="url(#city)">'
+    )
+    for low, up, colour, _ in kinds:
+        for wide, classes in ((1.4, ["primary", "trunk"]), (2.8, ["motorway"])):
+            here = drawn.filter(pl.col("full") >= low, pl.col("full") < up, pl.col("class").is_in(classes))
+            path = "".join(here["path"].unique(maintain_order=True))
+            out.append(f'<path d="{path}" fill="none" stroke="{colour}" stroke-width="{wide}"/>')
+    out.append("</g>")
+    out.append(text(WIDE / 2 + 8, 70 + (high - 70) / 2 - 8, "City", more=f' font-weight="600" fill="{token("ink")}"'))
+    said = "Map of the main roads around Brisbane from 6 to 9 in the morning. Those with more cars than they can take are violet"
+    picture("full-roads", high + 10, "Main roads around the city from 6:00 to 9:00, in the run", said, out)
 
 
 def shares(bundle: Bundle, values: np.ndarray) -> pl.DataFrame:
@@ -550,13 +615,13 @@ def forecast() -> None:
         )
         return done.stdout
 
-    few = "--sample", "20000"
+    few = "--sample", "20000", "--flow", "models"  # without the loop with the roads
     command("run", *few)
     command("run", "--scenario", "faster_transit", *few)
-    lines = command("compare", "faster_transit").splitlines()
+    lines = command("compare", "faster_transit.models").splitlines()
     first = next(i for i, line in enumerate(lines) if "trips_by_mode" in line)
     kept = [*lines[:3], "", *lines[first : lines.index("", first)]]
-    typed = "$ choicegraph compare faster_transit\n"
+    typed = "$ choicegraph compare faster_transit.models\n"
     (ROOT / "docs/compare_output/brisbane.txt").write_text(typed + "\n".join(kept) + "\n", encoding="utf-8")
     lines = command("study", "how_sure", *few).splitlines()
     first = next(i for i, line in enumerate(lines) if "90 in 100 runs lie between" in line)
@@ -581,6 +646,8 @@ def main(work: Path) -> None:
     hours(check, after)
     boardings(check, after)
     cars(check, after)
+    own_times(after)
+    full_roads(work, CITY / "calibrated/runs/base", zones)
 
 
 if __name__ == "__main__":

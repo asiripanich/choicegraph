@@ -26,11 +26,10 @@ from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Any, cast
 
-from choicegraph.errors import SpecError
 from choicegraph.ui.answers import Answers
-from choicegraph.ui.runner import Runner
+from choicegraph.ui.runner import Job, Runner
 from choicegraph.ui.workspace import Workspace
 
 Post = Callable[
@@ -87,15 +86,14 @@ class Mirror:
         before, self.known = self.known, self._now()
         return self._between(before, self.known)
 
-    def for_a_run(self, name: str) -> dict[str, Any]:
-        """{files, gone}: what a run needs, which begins with the files that the page came with but no saved runs. It gets that of its own
-        name, which it replaces or carries on."""
+    def for_a_run(self, *names: str) -> dict[str, Any]:
+        """{files, gone}: what a run needs, which begins with the files that the page came with but no saved runs. It gets those of these
+        names: its own, which it replaces or carries on, and the one that a scenario starts from."""
         self.known = self._now()
         saved = {path: Path(path).parts[1] for path in {**self.first, **self.known} if Path(path).parts[0] == RUNS}
         before = {path: about for path, about in self.first.items() if path not in saved}
-        return self._between(
-            before, {path: about for path, about in self.known.items() if saved.get(path, name) == name}
-        )
+        now = {path: about for path, about in self.known.items() if saved.get(path, names[0]) in names}
+        return self._between(before, now)
 
     def _between(self, before: dict[str, tuple[int, int]], now: dict[str, tuple[int, int]]) -> dict[str, Any]:
         files = {p: ((self.root / p).read_bytes(), now[p][1]) for p in now if now[p] != before.get(p)}
@@ -132,9 +130,9 @@ class Going:
 
 
 class TabRunner(Runner):
-    """Starts, watches and stops a run in a worker of its own."""
+    """Starts, watches and stops a run in a worker of its own. The next one that was asked for begins when that says it is over."""
 
-    proc: Going | None  # type: ignore[assignment]
+    several = False
 
     def __init__(self, root: Path, post: Post) -> None:
         super().__init__(root)
@@ -142,42 +140,43 @@ class TabRunner(Runner):
         self.mirror = Mirror(root)
         self.number = 0  # of the run: what one that was stopped still says is not of the next
 
-    def start(self, args: dict) -> dict:
-        if args.get("memory") or args.get("workers"):
-            raise SpecError(
-                "a browser tab has one process, so a run can't be split here: leave memory and workers empty"
-            )
-        return super().start(args)
-
-    def _begin(self, cmd: list[str], out: IO[bytes]) -> Going:  # type: ignore[override]
+    def _begin(self, job: Job, out: IO[bytes]) -> Going:  # type: ignore[override]
         self.number += 1
-        self.post(run=self.number, argv=cmd[cmd.index("choicegraph") + 1 :], **self.mirror.for_a_run(self.name))
+        (name,) = job.command.makes
+        self.post(run=self.number, argv=list(job.command.argv), **self.mirror.for_a_run(name, job.command.base))
         return Going()
+
+    def _watch(self, job: Job) -> None:
+        """The page hears when it ends (`heard`)."""
 
     def heard(self, number: int, said: Mapping[str, Any]) -> None:
         """What the run says: {files, gone, text, code}, each when there is one."""
-        if number != self.number or self.proc is None or self.proc.returncode is not None:
+        job = self.job
+        if number != self.number or job is None or not job.going():
             return
         self.mirror.take(said.get("files") or {}, said.get("gone") or [])
-        if said.get("text") and self.output is not None:
-            with self.output.open("a", encoding="utf-8") as f:
+        if said.get("text") and job.output is not None:
+            with job.output.open("a", encoding="utf-8") as f:
                 f.write(said["text"])
-        self.proc.returncode = said.get("code")
+        if said.get("code") is not None:
+            self._ended(job, said["code"])
 
-    def stop(self, name: str | None = None) -> dict:
-        if self.proc is None or self.proc.returncode is not None:
-            raise SpecError("no run is going")
-        self.told_to_stop = True
-        self.proc.returncode = STOPPED
-        self.post(stop=self.number)
+    def _ended(self, job: Job, code: int) -> None:
+        cast(Going, job.proc).returncode = code
+        self._over(job)
+
+    def _interrupt(self, job: Job) -> None:
         from choicegraph.core.saved import runs
 
-        about = runs.run_folder(self.root, self.name) / "run.json"  # which a process that is stopped writes itself
+        job.told_to_stop = True
+        self.post(stop=self.number)
+        (name,) = job.command.makes
+        about = runs.run_folder(self.root, name) / "run.json"  # which a process that is stopped writes itself
         if about.is_file() and (said := json.loads(about.read_text(encoding="utf-8"))).get("status") == "running":
-            said |= {"status": "stopped", "seconds": round(time.time() - self.started, 1)}
+            said |= {"status": "stopped", "seconds": round(time.time() - job.started, 1)}
             said["ended"] = datetime.now().astimezone().isoformat(timespec="seconds")
             about.write_text(json.dumps(said, indent=1), encoding="utf-8")
-        return self.status()
+        self._ended(job, STOPPED)
 
     def _going(self, name: str | None = None) -> None:
         """Nobody else can start a run here."""

@@ -10,31 +10,40 @@
     GET arrange?flow=   the stages, loops and steps of a flow of run:, for the page that puts them in order (arrange.py)
     GET calibrations    the calibrations the project can run, for the Run screen
     GET calibration?name=   what one would do: its targets, what it may move, the steps it runs again (calibrations.py)
+    GET calibration/...     start, target, numbers, picked, setup: what the page that sets one up asks (calibration_setup.py)
     GET settings?page=  one page of the project's own settings: constants (pages.py)
+    GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
+                             scenarios/numbers?model=   the coefficients that a row can be of (scenario_sheet.py)
+    GET files           every file of the project, and in how many lines each differs (files_page.py)
+    GET file?name=      one of them, line by line
     GET signature       changes when a file of the project changes; the page asks every two seconds
     GET changes         what the project changes in its models and steps, one change at a time (history.py)
-    GET runs            the saved runs, the scenarios, and the run the app started (runner.py)
+    GET runs            the saved runs, what the Run form can tick, and what the app was asked to run (runner.py)
     GET progress?name=  how a saved run went, or goes: its steps with their times, the passes of its loops, its log (runner.py)
     GET run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py), and
                              the report of a calibration (calibration.py)
     GET dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Results screen
     GET dashboard/...   runs, reading, columns, values, rows, spread, could, map, beside: what else that screen asks (dashboard.py)
-    GET households?run=&sort=&page=   the households of a saved run, a page of them, for the Households screen (households.py)
+    GET households?run=&sort=&page=   the households of a saved run, a page of them, for the Explain screen (households.py)
     GET household?run=&id=   one of them: its people, their trips and stays, its cars, and every choice behind them
     GET choice?run=&id=&choice=   one of these choices: all that it was made from, and what would have changed it
     GET map?run=        where the run's zones are, and what they are called
     GET network?base=&run=&anyway=   what the roads and the transit lines carry in one run, or in two, by period (network.py)
-    GET network/at?what=&of=   one of them: a link, the lines at one place, or a line
+    GET network/at?what=&of=   one of them: a link, the lines at one place, or a line, and who uses it
+    GET network/who?what=&by=&value=   one group of people on all the roads, or on all the lines
+    GET network/homes?run=&what=&of=&time=   where those live who use one road, or one line, of a run
     POST dashboard/segment   add a segment to segments.yaml ({name, filters, description, replace, seen}; dry: only say its lines)
     POST dashboard/save      write the tables of {base, runs, segment}, as `choicegraph compare` does
     POST edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again. Or of a settings
                              file of the project: {file, op: set_key, path, value, was}, {file, op: set_text, text, was}
                              (settings.py); page: answers that page of settings again
+    POST calibration    one edit of a calibration's files: {op, name, ...} (calibration_edit.py)
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
                              open: {step, file}: answers that step again too
-    POST run            start `choicegraph run` ({name, flow, scenario, memory, workers}; replace: the name of a
-                             saved run it may replace), or `choicegraph calibrate` ({calibration, name, sample, passes}; resume: carry on);
-                             POST stop stops it ({name}: that run)
+    POST run            start what the Run form asks for (commands.py): `choicegraph run` and `choicegraph study`, one after the
+                             other, or `choicegraph calibrate`; replace: the saved runs that they may replace. dry: only say the
+                             commands, how many runs they make and which saved runs make way
+    POST stop           stop all that the app was asked to run; {name}: that run alone, and the others go on
 
 An answer is a status, as HTTP has them, and a text in JSON. 409 is a no: a run that cannot be read or an edit that cannot be made,
 with nothing written and the reason for the page to show.
@@ -47,7 +56,17 @@ from collections.abc import Mapping
 from http import HTTPStatus
 
 from ..errors import ChoicegraphError
-from . import add_step, dashboard, households, network, pages
+from . import (
+    add_step,
+    calibration_edit,
+    calibration_setup,
+    dashboard,
+    files_page,
+    households,
+    network,
+    pages,
+    scenario_sheet,
+)
 from .workspace import Workspace
 
 
@@ -106,6 +125,16 @@ class Answers:
                 return ws.step(query.get("id", ""), query.get("file") or None)
             case "settings":
                 return pages.page(ws, query.get("page", ""))
+            case "scenarios":
+                return scenario_sheet.sheet(ws)
+            case "scenarios/problems":
+                return scenario_sheet.problems(ws)
+            case "scenarios/numbers":
+                return scenario_sheet.numbers(ws, query.get("model", ""))
+            case "files":
+                return files_page.listing(ws)
+            case "file":
+                return files_page.text_of(ws, name)
             case "signature":
                 return {"signature": ws.signature()}
             case "changes":
@@ -119,6 +148,8 @@ class Answers:
         first, _, rest = route.partition("/")
         if first == "dashboard":
             return dashboard.ask(self.dashboard, rest, query)
+        if first == "calibration":
+            return calibration_setup.ask(ws, self.dashboard.board, rest, query)
         if first == "network":
             return network.ask(self.roads, route, query)
         return households.ask(self.households, route, query)
@@ -129,10 +160,12 @@ class Answers:
             case "edit":
                 args = {k: v for k, v in body.items() if k not in ("step", "file", "op")}
                 return ws.edit(str(body.get("step", "")), body.get("file") or None, str(body.get("op")), args)
+            case "calibration":
+                return calibration_edit.edit(ws, body)
             case "undo":
                 return ws.undo(body)
             case "run":
-                return ws.runner.start(body)
+                return ws.runner.plan(body) if body.get("dry") else ws.runner.start(body)
             case "stop":
                 return ws.runner.stop(str(body.get("name") or "") or None)
         first, _, rest = route.partition("/")

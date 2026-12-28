@@ -1,5 +1,5 @@
 """`map:` of project.yaml: the file with the zones' shapes, read and drawn with fewer points and the same borders on both sides
-(core.diary.shapes), what the block says and who has the last word (core.settings.zone_map), and the map of the Households screen."""
+(core.diary.shapes), what the block says and who has the last word (core.settings.zone_map), and the map of the Explain screen."""
 
 import json
 import math

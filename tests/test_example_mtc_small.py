@@ -30,8 +30,10 @@ def test_extends_the_starter_and_holds_only_what_it_changes():
         "packages/aequilibrae/entities.yaml",
         "packages/aequilibrae/models/assign.yaml",
         "packages/aequilibrae/models/classes.yaml",
+        "packages/aequilibrae/models/drivers.yaml",
         "packages/aequilibrae/models/free_flow.yaml",
         "packages/aequilibrae/models/road_trips.yaml",
+        "packages/aequilibrae/models/road_users.yaml",
         "packages/aequilibrae/models/transit_assign.yaml",
         "packages/aequilibrae/models/transit_trips.yaml",
         "packages/aequilibrae/package.yaml",
@@ -67,6 +69,7 @@ def test_the_loop_runs_the_demand_models_then_the_assignment(graph):
     assert [e for e in run if isinstance(e, str)] == [
         "aequilibrae.free_flow",
         "aequilibrae.transit",
+        "aequilibrae.users",
         "activitysim.outputs",
     ]
     package = yaml.safe_load((EXAMPLE / "packages" / "aequilibrae" / "package.yaml").read_text())["steps"]
@@ -74,9 +77,12 @@ def test_the_loop_runs_the_demand_models_then_the_assignment(graph):
         "free_flow": ["free_flow"],
         "assign": ["road_trips", "assign"],
         "transit": ["transit_trips", "transit_assign"],
+        "users": ["drivers", "road_users"],
     }
     assert graph.order_text.startswith("aequilibrae.free_flow → loop demand_supply [activitysim: ")
-    assert graph.order_text.endswith("aequilibrae.assign] → aequilibrae.transit → activitysim.outputs")
+    assert graph.order_text.endswith(
+        "aequilibrae.assign] → aequilibrae.transit → aequilibrae.users → activitysim.outputs"
+    )
 
 
 @pytest.mark.slow

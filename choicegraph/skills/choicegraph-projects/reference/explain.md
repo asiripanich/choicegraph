@@ -38,7 +38,7 @@ option it finds unlikely. Here the bus drew high, just enough to pass the car:
 
 
 The names of the parts come from the model's [`labels:`](https://cg.amarin.dev/stable/models/spec.html#labels). The MTC starter's models of mode, destination, car
-ownership, the day, joint tour participation and vehicle allocation have them. A part without a label goes by its coefficient.
+ownership, the day, joint tour participation, vehicle type and vehicle allocation have them. A part without a label goes by its coefficient.
 
 ## Who chooses this, and who doesn't?
 
@@ -78,7 +78,8 @@ With no change named, it tries each part by itself:
 - **[Choices that hang together](#choices-that-hang-together)** are each made again with the others as they were: a person's day with the
   days of the rest of the household, a tour's hours with those of the person's other tours, a workplace with the shadow prices of the run.
   When a part changes for everyone, a run gives other numbers, and the answer says so.
-- **It needs `method: eet`** (the default), whose draws belong to a chooser and an option. Choices that the saved
+- **It needs a run with `method: eet`**, whose draws belong to a chooser and an option. That is what a project has when it says
+  nothing. The MTC and SANDAG starters say `method: monte_carlo`: take that line out of `project.yaml` and run again. Choices that the saved
   tables can't make again are left as they were and counted in a note.
 - Repeat `--what-if` to change several parts at once: `--what-if parking=2 --what-if fare=0`.
 
@@ -116,7 +117,7 @@ tour starts and ends:
 A party that does not fit its tour is drawn again, and so are the trips of half a tour when one of them finds no hour. The chances are those of
 one draw. So the number who took an option may differ from the number the model expected, and the answer says so.
 
-These answers are from a run of the MTC starter with 5,000 households.
+These answers are from a run of the MTC starter with 5,000 households and `method: eet`.
 
 </details>
 
@@ -127,7 +128,7 @@ These answers are from a run of the MTC starter with 5,000 households.
 | `--where key=480413001` | why this choice was made |
 | `--where household=332073` | the choices of a household or person, a line each |
 | `--where option=WALK` | who takes this option and who doesn't |
-| nothing | every option, with how many took it and how many the model expected |
+| nothing | the ten options taken most, with how many took each and how many the model expected |
 
 <details>
 <summary>A household, and the whole model</summary>
@@ -169,7 +170,7 @@ adds a note when some differ, or when a choice can't be made again:
 - **A later step changed a column the model reads.** The note counts the choices this touches. For
   the others the answer is exact. `--detail` names the columns and the steps that wrote them.
 - **Tour start and end times are exact**, though later steps change what these models read: the run
-  [keeps it](https://cg.amarin.dev/stable/concepts/choice-log.html#on-disk). This needs a run made with choicegraph 0.3 or later.
+  [keeps it](https://cg.amarin.dev/stable/concepts/choice-log.html#on-disk).
 - **Shadow prices of the `simulation` method**, which closes zones as they fill up. A run keeps only the prices it ended
   with, so such a model is explained without them.
 

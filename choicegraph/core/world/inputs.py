@@ -447,6 +447,20 @@ def _ids(column: pl.Series, at: str) -> pl.Series:
     return ids
 
 
+def lost_renames(d: InputDecl, columns: Collection[str], decl) -> dict[str, str]:
+    """Those of an entry's renames for a column that the file does not have, where nothing else of it fills the table's
+    column (or its link)."""
+    names = {d.rename.get(c, c) for c in columns}
+    links = {link.name for link in decl.one_links(d.table)}
+
+    def filled(column: str) -> bool:
+        return column in names or any(
+            link_column(d, link, names) in names for link in (column, column.removesuffix("_id")) if link in links
+        )
+
+    return {a: b for a, b in d.rename.items() if a not in columns and not filled(b)}
+
+
 def renames(d: InputDecl, columns: Collection[str], decl, file: Path | str) -> tuple[dict[str, str], list[str]]:
     """Those of an entry's renames that a file with these columns takes, and what is wrong with the rest. One for a
     column that the file does not have is left out when the file fills the table's column (or its link) otherwise: a
@@ -454,12 +468,6 @@ def renames(d: InputDecl, columns: Collection[str], decl, file: Path | str) -> t
     for."""
     takes = {a: b for a, b in d.rename.items() if a in columns}
     names = [takes.get(c, c) for c in columns]
-    links = {link.name for link in decl.one_links(d.table)}
-
-    def filled(column: str) -> bool:  # as link_column has it
-        link = column.removesuffix("_id")
-        return column in names or (link in links and (link in names or f"{link}_id" in names))
-
     has = ", ".join([*list(columns)[:12], *(["..."] if len(columns) > 12 else [])])
     wrong = [
         f"{file} has no {a!r}"
@@ -469,8 +477,7 @@ def renames(d: InputDecl, columns: Collection[str], decl, file: Path | str) -> t
             f"; it has {has}. Name the column that is {b} under rename:, or take that rename out ({a}: null, when "
             f"another project.yaml gives it)",
         )
-        for a, b in d.rename.items()
-        if a not in columns and not filled(b)
+        for a, b in lost_renames(d, columns, decl).items()
     ]
     for b in dict.fromkeys(takes.values()):
         if names.count(b) > 1:

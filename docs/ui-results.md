@@ -1,6 +1,6 @@
-# Results and households
+# Results and Explain
 
-**The Results tab shows what a saved run gave, and puts several runs beside each other. The Households tab shows why its people chose what they did.**
+**The Results tab shows what a saved run gave, and puts several runs beside each other. The Explain tab shows why its people chose what they did.**
 This page shows how to read these two tabs of [the browser app](ui.md).
 
 | You want to know | Go to |
@@ -12,7 +12,7 @@ This page shows how to read these two tabs of [the browser app](ui.md).
 | why few people take the bus | [What people could choose](#what-people-could-choose) |
 | how long each step took, and what an edit makes out of date | [How it ran](#how-it-ran) |
 | whether a calibration met its targets | [The report of a calibration](#the-report-of-a-calibration) |
-| why one person chose this | [Households](#households) |
+| why one person chose this | [Explain](#explain) |
 
 ## Results
 
@@ -129,7 +129,7 @@ The app works the options out again from the run's tables, skims and coefficient
 
 - Of more than 100,000 households it reads 100,000, evenly picked, and says so.
 - When a later step changed what a choice had read, a line counts the choices that do not fit any more.
-- Two kinds of decision are grey in the list: a choice of a zone, as every zone has its own answer (follow it on [Households](#households)), and one with
+- Two kinds of decision are grey in the list: a choice of a zone, as every zone has its own answer (follow it on [Explain](#explain)), and one with
   more than 64 options.
 - A fractional run, and one saved without its tables, cannot be shown.
 
@@ -152,13 +152,13 @@ A line under the title says when an edit has made a run out of date, whichever p
 :file: _generated/showcase/video-app-calibration.html
 ```
 
-![the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, the command that keeps the new numbers, and every row before and after beside its target](ui-calibration.png)
+![the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, a button that accepts the new numbers, and every row before and after beside its target](ui-calibration.png)
 
 A run made by a [calibration](calibration.md) opens on its report. The targets shown are made up.
 
 - **The answer first**: how many target rows are met, which are still off, by how much, and why the calibration ended.
-- **What to do next**: where the new numbers are, a link that compares them with the base, and the command that makes them your project's own. Until
-  you run it, your project does not change.
+- **What to do next**: where the new numbers are, a link that compares them with the base, and a button that makes them your project's own. Your
+  project does not change until then.
 - **Before and after**: a line for each row, from where it was (hollow) to where it is (filled). The green band is the tolerance.
 - **Sample**: how many observations the row itself has, such as the 7 tours by taxi of the 2,124 in a survey. Yellow marks a target that
   [few observations](calibration-targets.md#how-sure-is-a-target) make unsure, and a frame one that rests on far too few.
@@ -168,20 +168,36 @@ change moves a row that is still off:
 
 ![one row opened: from 3.1% to 0.9% against a target of 1.2%, a target that rests on 2 of 190 observations, which makes the tolerance wider, and the shifts that moved it, each with a bar](ui-calibration-row.png)
 
+<details>
+<summary>What it changed: each shift, and how sure it is</summary>
+
 **What it changed** lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after.
 **could be off** says [how far the shift could go](calibration-targets.md#does-anything-hold-this-shift) before the targets showed it. A shift that hardly any target holds, or
 that rests on few observations, is named under the table:
 
 ![the shifts of the calibration as bars, one opened to its two coefficients, before and after](ui-calibration-changed.png)
 
-Below are the targets that were only reported, the watched summaries and the passes. **Calibrate again** goes back to [the Run tab](ui-run.md#a-calibration).
+Below it are the targets that were only reported, the watched summaries and the passes.
 
-## Households
+</details>
+
+**Calibrate again** goes back to [the Run tab](ui-run.md#a-calibration).
+
+### Accept its numbers
+
+**Accept these numbers** writes them in your project, as [`--accept`](calibration.md#5-keep-it) does. Each one is then in the changes list of the **Models** tab, with **Undo**,
+and you can still change it there like any other number:
+
+![the changes list after a calibration was accepted: each number before and after, with Undo, and Revert all](ui-calibrate-accepted.png)
+
+When a number is no longer what the calibration started from, the page says which, and writes nothing.
+
+## Explain
 
 ![The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely](ui-household.png)
 
-The **Households** tab follows one simulated household through its day. Look at a few before you trust a run, to find a fault in
-a model, or to explain a result.
+<span id="households"></span>The **Explain** tab follows one simulated household through its day. Look at a few before you trust a run, to find a fault in
+a model, or to explain a result. In a terminal, [`choicegraph explain`](explain.md) says why a choice was made.
 
 ```{raw} html
 :file: _generated/showcase/video-households.html
@@ -253,7 +269,7 @@ A choice of **when** has a table of hours, and one of **how** a bar for each opt
 ### What a run must have
 
 <details>
-<summary>Which runs the Households tab lists, and what it says of each</summary>
+<summary>Which runs the Explain tab lists, and what it says of each</summary>
 
 The tab lists the runs that kept their tables, as every run does without `save: {state: false}`. Without the [skims](models/inputs.md) it shows the day, but not why. A
 run with `--mode fractional` has no single day to show. With `method: monte_carlo`, as in the MTC and SANDAG starters, there is no bar for the random draw, and nothing
@@ -264,7 +280,7 @@ on what would have changed the choice. The project that [runs in your browser](i
 ### Keys
 
 <details>
-<summary>Every key of the Households tab</summary>
+<summary>Every key of the Explain tab</summary>
 
 Tab goes to everything that you can click, with a way past the timeline to the panel, and to these:
 

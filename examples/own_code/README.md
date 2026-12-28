@@ -29,9 +29,9 @@ The links run one way. In the steps' files, `python: steps.cars_per_worker` is t
 `kind: av.target_share` is the kind `target_share` of the installed extension that the entry point `av` names.
 
 Why `mysteps.av` comes before `activitysim.long_term`: households meet in this kind (its share is of all of them), so a run in
-blocks (`--blocks`, `--workers`) runs it in the shared phase, on every household together, with everything before it.
+blocks runs it in the shared phase, on every household together, with everything before it.
 The location choices with shadow prices are there already; placed after auto ownership, the kind would pull auto
-ownership into the shared phase too, and `choicegraph run --blocks` would refuse the project.
+ownership and free parking into the shared phase too.
 
 `docs/models/write-your-own-step.md` and `docs/develop/extensions.md` go deeper.
 

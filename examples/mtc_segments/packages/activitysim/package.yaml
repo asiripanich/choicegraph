@@ -1,0 +1,4 @@
+# The part of the starter's run that a fractional run can make here: the zones' accessibility, then car ownership.
+steps:
+  accessibility: [accessibility_peak, accessibility_offpeak]
+  cars: [car_ownership]

@@ -33,6 +33,7 @@ const { worker: app, tell } = made({ app: true });
 const asked = new Map();  // number of a question -> what takes its answer
 let count = 0, broken = null;
 const failed = (why) => {
+  if (broken) return;  // what fails after the first fails because of it, and says nothing of why
   broken = why;
   says(`choicegraph stopped in this browser: ${why.trim().split("\n").pop()}`, true);
   for (const { no } of asked.values()) no(new TypeError(why));

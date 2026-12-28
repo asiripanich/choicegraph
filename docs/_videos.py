@@ -7,7 +7,7 @@ together, put the first one's full id in the table, and never rewrite the branch
 The pictures shown before a video plays are in docs/_static/video/.
 
 Every video also plays under "What's new", beside the feature it explains: `{clips} NAME NAME` on a page of docs/whats-new/.
-The build stops when one is on none of those pages.
+The build stops when one is on none of those pages, is not played on its own page, or has no picture.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from typing import Any
 
 RAW = "https://raw.githubusercontent.com/asiripanich/choicegraph/"
 DECEMBER = "eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc"  # the commit that holds the videos of December 2026
+CHECKED = "ab5fd6ff8199e1c049457f20a5bf41bc6afd2ddb"  # that holds the ten made again for the docs of 0.6
 REMADE = "8b123a9422e5c7336ec3f9d90b6ec69420333ff7"  # that holds getting-started and read-a-model
 
 
@@ -110,7 +111,7 @@ VIDEOS = (
         "1:14",
         "explain",
         "Why a teenager stays at home when the others do, and four more models that explain answers for.",
-        commit="cd16a9ce9e4ce2bee858255b32a27bec0d6b7ba4",
+        commit=CHECKED,
         section="#choices-that-hang-together",
     ),
     Video(
@@ -159,17 +160,18 @@ VIDEOS = (
     Video(
         "switching",
         "Does it choose the same?",
-        "2:17",
+        "2:12",
         "import-check",
         "Compare every choice with your own ActivitySim run, find a wrong sign, and see how six example regions do.",
+        commit=CHECKED,
     ),
     Video(
         "terminal-colours",
         "What the colours in the terminal mean",
-        "1:11",
+        "1:06",
         "cli",
         "Green, red, yellow, light blue and dim mean the same in every command, and a file gets plain text.",
-        commit="a0b2e06b72f3e8a85461b3b1a3bd38a1dc0b937e",
+        commit=CHECKED,
         section="#colours",
     ),
     Video(
@@ -181,11 +183,12 @@ VIDEOS = (
     ),
     Video(
         "faster-loop",
-        "A faster loop",
-        "1:15",
+        "Each pass starts from the last one",
+        "1:14",
         "extensions/aequilibrae",
         "Roads go on from the last pass, and transit is worked out again only where buses changed.",
         "Measured on a cloud machine with 4 cores, December 2026",
+        commit=CHECKED,
         section="#in-a-loop",
     ),
     Video(
@@ -206,6 +209,15 @@ VIDEOS = (
         commit="d0d7bc4df562ced42513eca97b832310e04db68a",
     ),
     Video(
+        "own-traffic",
+        "A city that makes its own traffic",
+        "1:17",
+        "brisbane-roads",
+        "The cars of a run fill the roads of Brisbane, and everybody chooses again with the new travel times, until they agree.",
+        "Recorded on a cloud machine with 4 cores and 16 GB, December 2026",
+        commit="57e32c20cb17498fc9b869b0ae952dfbd9ef7369",
+    ),
+    Video(
         "how-sure-is-a-target",
         "How sure is a calibration target?",
         "1:41",
@@ -217,19 +229,19 @@ VIDEOS = (
     Video(
         "can-you-trust",
         "Can you trust a calibrated number?",
-        "1:50",
+        "1:18",
         "calibration-targets",
         "Every target can be met and a number still be wrong. A calibration says how far off each could be.",
-        commit="7977e94330e060379548d2f99d7f0fe0cbc99644",
+        commit=CHECKED,
         section="#does-anything-hold-this-shift",
     ),
     Video(
         "calibrate-to-your-survey",
         "Calibrate to your survey",
-        "1:34",
+        "1:32",
         "calibration-targets",
         "Name the survey, and choicegraph works out the targets from it, counted the way the run is.",
-        commit="1001a1ca6a7acc1d591129c58dc9e45e7d717796",
+        commit=CHECKED,
         section="#targets-from-a-survey",
     ),
     Video(
@@ -256,6 +268,7 @@ VIDEOS = (
         "1:09",
         "import-activitysim",
         "The import writes ActivitySim's shadow pricing settings into each location model, and the zones fill as well.",
+        commit=CHECKED,
         section="#shadow-prices",
     ),
     Video(
@@ -265,6 +278,7 @@ VIDEOS = (
         "extensions/activitysim/telework",
         "Who does some of the day's work at home, and for how long, with the same choices as ActivitySim.",
         "Made with the development version, December 2026",
+        commit=CHECKED,
     ),
     Video(
         "park-and-ride",
@@ -280,15 +294,16 @@ VIDEOS = (
         "1:48",
         "estimation-models",
         "Day patterns, joint tours, tour times and stops, each fitted to what its turn in a run would see.",
+        commit=CHECKED,
         section="#tours-in-rounds",
     ),
     Video(
         "estimate-vehicles",
         "Fit the vehicles of your survey",
-        "1:29",
+        "1:30",
         "estimation-models",
         "The types of vehicle a household owns, chosen one by one, and the vehicle each tour uses.",
-        commit="6896f9e83016ef8c7c71e2af65626e0363522aa4",
+        commit=CHECKED,
         section="#vehicles",
     ),
     Video(
@@ -311,6 +326,35 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "project-settings",
+        "Change the settings of your project",
+        "0:58",
+        "ui-project",
+        "A constant and the models that read it, how a run goes, what it keeps, and what this computer gives it.",
+        commit="15be613d6b03f4c8748fb01a30f608834a4ec18f",
+        group="videos-app",
+    ),
+    Video(
+        "your-own-data",
+        "Bring your own data",
+        "0:44",
+        "ui-project",
+        "Pick a household file whose columns have other names, match them, and run it.",
+        commit="bdcdc2aad5e85f3ea2fc5043889d98353e8a91f6",
+        section="#data",
+        group="videos-app",
+    ),
+    Video(
+        "project-files",
+        "See and edit the files of your project",
+        "0:43",
+        "ui-project",
+        "Every line that the app wrote, and a whole file changed as text, checked before it is saved.",
+        commit="7af846b11c3f6865d354822ad5ced7e0cbafcb94",
+        section="#files",
+        group="videos-app",
+    ),
+    Video(
         "app-model",
         "Change the rules, nests and options of a model",
         "0:53",
@@ -326,7 +370,7 @@ VIDEOS = (
         "ui-model",
         "Move a stage into a loop, and give the project a second flow without it.",
         section="#the-order-of-the-run",
-        commit="5a8d0ea7c02e0e6d8a961c8a7d4b95236ce68369",
+        commit="cab51c06761de525e3f76291068a970b38ef7119",
         group="videos-app",
     ),
     Video(
@@ -369,12 +413,42 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "scenarios-side-by-side",
+        "Scenarios side by side",
+        "0:51",
+        "ui-scenarios",
+        "See what every scenario changes in one sheet, type in a cell, and make a new scenario and run it.",
+        commit="eb947de97c66bcfa4c4b1ddd3b5a6ee67e6f4b64",
+        group="videos-app",
+    ),
+    Video(
         "run-tab",
         "Run your model and see where the time goes",
         "1:07",
         "ui-run",
         "Start a run, and each step of the model shows its time: in blocks, in the passes of a loop, and when a run fails.",
         commit="3191c31225ac42cde3debeb661ba3eb7493cf0e4",
+        group="videos-app",
+    ),
+    Video(
+        "run-in-one-go",
+        "Run the project and its scenarios in one go",
+        "1:05",
+        "ui-run",
+        "Tick the project, two scenarios and a study. They run one after the other, and one click puts them side by side.",
+        commit="0e693c02af3e911a481c8a0ae1c09f1da7fa02af",
+        section="#start-a-run",
+        group="videos-app",
+    ),
+    Video(
+        "set-up-a-calibration",
+        "Set up a calibration in the browser",
+        "1:09",
+        "ui-run",
+        "Type what the model should match, pick what may move, run it, and accept the new numbers.",
+        "Recorded with the development version, December 2026, with made-up targets",
+        commit="729ed07a8226fb685c5a918f17c7390cca2f926b",
+        section="#set-one-up",
         group="videos-app",
     ),
     Video(
@@ -427,6 +501,26 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "app-who",
+        "See who uses each road and transit line",
+        "1:09",
+        "ui-roads",
+        "Where people with a low income drive and ride more than their usual share, and who is on one road, by income and purpose.",
+        commit="853f623c7713e7a3ef6cfa1f1dad68b1bd03e86f",
+        section="#who-uses-it",
+        group="videos-app",
+    ),
+    Video(
+        "app-homes",
+        "See where the people on a road live",
+        "1:05",
+        "ui-roads",
+        "The homes of the people who drive on one road or ride one transit line, on a map, for everybody or one group.",
+        commit="8844ac302b3204db7ae893088ebb18d52534e51c",
+        section="#where-they-live",
+        group="videos-app",
+    ),
+    Video(
         "app-could",
         "What people could choose",
         "1:29",
@@ -453,7 +547,7 @@ VIDEOS = (
         "ui-results",
         "One family of a run on a map: where each of them goes, how likely each choice was, and why a boy has his school so far away.",
         commit="ebdedee83a9df23195578d6fd577073ba7cd82d5",
-        section="#households",
+        section="#explain",
         group="videos-app",
     ),
     Video(
@@ -525,8 +619,14 @@ def clips(names: list[str], up: str) -> str:
     return f'<div class="cg-clips">\n{"".join(drawn)}</div>\n'
 
 
-def check_new(pages: Path) -> None:
-    """Raise when a video is on no page of "What's new"."""
+def check(docs: Path) -> None:
+    """Raise when a video has no picture to show before it plays, is not played on its page, or is on no page of "What's new"."""
+    if missing := [v.name for v in VIDEOS if not (docs / "_static" / "video" / f"{v.name}.jpg").exists()]:
+        raise RuntimeError(f"docs/_static/video/ has no picture for {', '.join(missing)}: add NAME.jpg")
+    for v in VIDEOS:
+        if f"video-{v.name}.html" not in (docs / f"{v.page}.md").read_text(encoding="utf-8"):
+            raise RuntimeError(f"docs/{v.page}.md does not play {v.name}: add _generated/showcase/video-{v.name}.html")
+    pages = docs / "whats-new"
     text = "\n".join(p.read_text(encoding="utf-8") for p in sorted(pages.glob("*.md")))
     shown = {name for line in re.findall(r"^```\{clips\} (.+)$", text, re.M) for name in line.split()}
     if missing := [v.name for v in VIDEOS if v.name not in shown]:

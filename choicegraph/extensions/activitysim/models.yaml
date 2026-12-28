@@ -5,7 +5,7 @@
 #     long_term: [auto_ownership]      # models/auto_ownership.yaml and .csv
 #
 # Models are added here as they are ported and checked against ActivitySim 1.6.0;
-# see docs/extensions/activitysim.md for the coverage list.
+# see docs/extensions/activitysim/coverage.md for the coverage list.
 models:
   accessibility:
     description: >

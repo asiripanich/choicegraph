@@ -107,7 +107,7 @@ in a warning. At a region's size that is too slow, so change the spec ([the math
 ## Not covered yet
 
 - Destination models without `sample:`, and fractional runs, still compute utilities for every small zone.
-  The compiled kernel's output matrices are between small zones too.
+- Utilities and logsums that read the skims are computed with NumPy, not by a compiled kernel.
 - A Poisson sample (`sample: {method: poisson}`, the default with explicit error terms)
   draws each zone on its own, so it computes utilities for every small zone, and says so in a warning.
 - The park and ride origin-destination kind (`activitysim.od`) draws its own sample and

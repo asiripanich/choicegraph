@@ -16,7 +16,7 @@ from choicegraph.core.world.store import parse_sample
 from choicegraph.errors import SpecError
 from choicegraph.ui import pages, settings
 from choicegraph.ui.answers import Answers
-from choicegraph.ui.edits import EditError
+from choicegraph.ui.edits import Change, EditError
 from choicegraph.ui.settings import GONE
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
@@ -321,8 +321,8 @@ def test_every_file_goes_back_byte_for_byte_whether_one_change_a_page_or_all_are
     put(ws, "scenarios/dearer.yaml", "constants fuel", "30")
     put(ws, "scenarios/dearer.yaml", "constants walk_limit", "2")
     assert listed(ws) == {
-        "How it runs": [("seed", "3", "7"), ("method", "the standard value", "monte_carlo")],
-        "What a run keeps": [("save.margin", "the standard value", "true")],
+        "How it runs": [("seed", "3", "7"), ("method", "eet", "monte_carlo")],
+        "What a run keeps": [("save.margin", "false", "true")],
         "Scenario dearer": [
             ("constants.fuel", "25", "30"), ("constants.walk_limit", "as the project has it", "2"),
         ],
@@ -452,7 +452,7 @@ def test_a_setting_with_several_forms_shows_the_one_that_it_has(child, page, key
     ws = Workspace(child)
     file = "local.yaml" if page == "machine" else "project.yaml"
     out = put(ws, file, key.replace(".", " "), written, page=page)
-    assert out["value"] == written
+    assert out["value"] == written and out["changes"]["total"] <= 1  # one setting, also when it is a mapping
     control = by_key(ws, page)[key]["control"]
     assert (control["way"], control["text"]) == (way, text)
     box, first = control["box"], {c[0]: c[2] for c in control["choices"]}
@@ -461,7 +461,7 @@ def test_a_setting_with_several_forms_shows_the_one_that_it_has(child, page, key
         assert put(ws, file, key.replace(".", " "), typed, page=page)["value"] == written
     for value in first.values():  # each form can be picked, as the page does it
         if value is not None:
-            put(ws, file, key.replace(".", " "), value, page=page)
+            assert put(ws, file, key.replace(".", " "), value, page=page)["changes"]["total"] <= 1
 
 
 def test_save_over_a_parents_holds_all_of_it_and_goes_once_it_says_the_same(child):
@@ -469,7 +469,7 @@ def test_save_over_a_parents_holds_all_of_it_and_goes_once_it_says_the_same(chil
     put(ws, "project.yaml", "save margin", True, page="keep")
     assert (child / "project.yaml").read_text(encoding="utf-8") == PROJECT + "save:\n  reasons: all\n  margin: true\n"
     assert by_key(ws, "keep")["save.reasons"]["from"] == "this project"
-    assert listed(ws) == {"What a run keeps": [("save.margin", "the standard value", "true")]}
+    assert listed(ws) == {"What a run keeps": [("save.margin", "false", "true")]}
     put(ws, "project.yaml", "save margin", None)
     assert files_in(child) == before
     put(ws, "project.yaml", "save reasons", "1%")
@@ -527,3 +527,23 @@ def test_the_page_asks_for_its_settings_and_writes_them_over_the_server(child):
     assert status == 409 and "no page of settings 'nowhere'" in out["error"]
     with pytest.raises(SpecError):
         pages.page(answers.workspace, "")
+
+
+def test_the_csv_of_a_scenario_goes_and_comes_back_with_it_and_is_a_change_of_its_own_when_it_stays(tmp_path):
+    city = copy_city(tmp_path / "city")
+    (city / "scenarios").mkdir()
+    file, csv = city / "scenarios/cheap.yaml", city / "scenarios/cheap_mode.csv"
+    file.write_text("coefficients: {tour_mode: cheap_mode.csv}\n")
+    csv.write_text("name,index,value\nb_cost,,-0.7\n")
+    ws = Workspace(city)
+    settings.write(ws, [settings.change_of(ws, "scenarios/cheap_mode.csv", lambda t: t.replace("-0.7", "-0.5"))])
+    [group] = ws.changes()["groups"]
+    [item] = group["items"]
+    assert (group["name"], item["kind"], item["was"], item["now"]) == ("Scenario cheap", "file", "as it was", "changed")
+    ws.undo({"items": [item["id"]]})
+    assert "-0.7" in csv.read_text() and ws.changes()["total"] == 0
+
+    settings.write(ws, [Change(p, p.read_text(), None) for p in (file, csv)])
+    assert ws.changes()["total"] == 1 and not csv.exists()  # the CSV is part of the scenario
+    ws.undo({"all": True})
+    assert "-0.7" in csv.read_text() and file.exists()

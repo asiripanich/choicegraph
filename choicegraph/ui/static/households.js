@@ -1,8 +1,8 @@
-// The Households screen: one household of a saved run, through its day. The bar picks the household and the person; under it the map
+// The Explain screen: one household of a saved run, through its day. The bar picks the household and the person; under it the map
 // (zone-map.js) lies over the timeline (day-timeline.js), and the panel beside them says what each person does and leads from every
 // trip and place to the choice behind it (household-choice.js). What is picked stands in the address:
 //
-// #households/RUN/HOUSEHOLD/N/CHOICE      N: the number of a person, 0 for everyone; CHOICE: the id of a choice, model:key
+// #explain/RUN/HOUSEHOLD/N/CHOICE      N: the number of a person, 0 for everyone; CHOICE: the id of a choice, model:key
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { api, first, plural, useAway, useKept } from "./common.js";
 import { count } from "./choice-space.js";
@@ -56,7 +56,7 @@ const asks = (route, query) => `${route}?${new URLSearchParams(query)}`;
 // ---------------------------------------------------------------------- the screen
 // place: {run, id, n, choice}, as the address has it; visit(place, replace): goes to another; toRun(): the Run screen;
 // signature: changes with the project's files
-export function HouseholdsScreen({ place, visit, toRun, signature }) {
+export function ExplainScreen({ place, visit, toRun, signature }) {
   const [finder, setFinder] = useKept("households.finder", { sort: "rare", page: 0, find: "" });
   const [back, setBack] = useState(0);
   const [moving, setMoving] = useState(null);  // the run that is gone to
@@ -189,7 +189,7 @@ function Bar({ place, h, n, list, finder, setFinder, open, rerun, moving }) {
   const runs = all ? all.runs : [], run = place.run || all && all.run, its = runs.find((r) => r.name === run);
   return html`<div class="hh-bar">
     <div class="hh-step" role="group" aria-label="The list of households">${stepper(-1, "‹", "The household before")}${stepper(1, "›", "The next household")}</div>
-    <h1>${h ? h.title : place.id ? `Household ${place.id}` : "Households"}</h1>
+    <h1>${h ? h.title : place.id ? `Household ${place.id}` : "Explain"}</h1>
     <div class="hh-chips" role="group" aria-label="Whose day" ref=${chips} onWheel=${(e) => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY; }}>
       ${h && h.people.length ? html`${chip(0, "Everyone")}${h.people.map((p) => chip(p.n, html`<${Disc} n=${p.n} /> ${p.name}`))}` : null}</div>
     <div class="hh-right">

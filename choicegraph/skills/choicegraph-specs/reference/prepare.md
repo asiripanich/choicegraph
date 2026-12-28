@@ -39,6 +39,9 @@ utilities:
   A logsum model that this model reads sees them too, since it computes utilities for the same choosers.
 - A formula reads the chooser's columns, link paths such as `household.cars`, and
   the block's other columns, in any order.
+- **A formula can count or add up the rows that link to the chooser**, with `count`, `sum`, `mean` and `any`, as one in `entities.yaml` can:
+  a model for households reads its adults as `n_adults: count(members, age >= 18)`. `members` is the `back:` name of a link, or a
+  link [to many rows](https://cg.amarin.dev/stable/concepts/entities.html#links-to-many-rows). After the comma stands a formula over those rows' own columns and links, not over the block's columns.
 - **A column with the name of one the table has hides it** from this model, and only from this model: `income: hh.income / 1000`
   is what `chooser.income` reads here, and the table keeps its own `income`. The block can't make the table's key, a link or `weight`,
   and a formula can't read the column it hides (`age: age + 1`): give the new one another name. `lint` says so.

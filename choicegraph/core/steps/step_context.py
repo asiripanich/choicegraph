@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -28,6 +29,7 @@ from ..tables.matrices import OdMatrices
 from ..world.layout import Layout
 from ..world.links import partitioned_entities
 from ..world.log import LOOP_COLUMNS, ChoiceLog
+from ..world.snapshot import aligned
 from ..world.store import World
 from .loop import LoopState
 from .step_checks import not_to_hide
@@ -69,6 +71,32 @@ class _Formulas:
             if not ready:
                 raise SpecError(f"{where}: derived columns {sorted(pending)} read each other in a loop")
             self.layers.append([(n, pending.pop(n)) for n in ready])
+        # the counts and sums of other rows: by the rows, the calls by their text
+        self._asked: dict[str, dict[str, ast.Call]] = {}
+        for tree in trees.values():
+            for agg in cexpr.aggregates(tree):
+                self._asked.setdefault(agg.args[0].id, {})[ast.unparse(agg)] = agg  # type: ignore[attr-defined]
+        self._owners: list[tuple[list[ast.Call], pl.DataFrame]] | None = None
+
+    @property
+    def counted(self) -> set[str]:
+        """The tables whose rows the formulas count or sum."""
+        return {self.project.declarations.rows_of(self.entity, rows)[1] for rows in self._asked}
+
+    def _counts(self, df: pl.DataFrame, texts: set[str], table) -> list[pl.Series]:
+        """These counts and sums of other rows for the rows of df. They are worked out for the whole table when a slice of
+        it first asks, and kept, so the other rows are joined and grouped once however many slices there are."""
+        if self._owners is None:
+            self._owners = [
+                (aggs, narrow_frame(owners, skip={"_owner"}))
+                for asked in self._asked.values()
+                for aggs, owners in self.snap.by_owner(self.entity, list(asked.values()), table)
+            ]
+        key, out = df[self.project.declarations.entities[self.entity].key], []
+        for aggs, owners in self._owners:
+            if mine := [agg for agg in aggs if ast.unparse(agg) in texts]:
+                out += aligned(key, mine, owners)
+        return out
 
     def over(self, df: pl.DataFrame, table=None) -> pl.DataFrame:
         """df with the formulas' columns. `table(name)`: a table a path ends in, with the columns that steps attached
@@ -79,11 +107,14 @@ class _Formulas:
         budget = max(int(PATH_COLUMNS_MB * 2**20 // (8 * max(df.height, 1))), 1)
         for layer in self.layers:
             for group, paths in _in_groups(layer, budget):
+                counts = {ast.unparse(agg) for _, tree in group for agg in cexpr.aggregates(tree)}
                 if paths:
                     df = df.with_columns(self.snap.path_values(self.entity, df, paths, table).values())
+                if counts:
+                    df = df.with_columns(self._counts(df, counts, table))
                 df = df.with_columns([cexpr.to_polars(tree, skims, df.schema, constants).alias(n) for n, tree in group])
-                if paths:
-                    df = df.drop(paths)
+                if paths or counts:
+                    df = df.drop(*paths, *counts)
         return without_int128(df)
 
 
@@ -93,8 +124,8 @@ class _Prepare:
     What is done once for the step (the python function, which sees the rows' own columns and works
     out its `adds:` for all of them) is done here; chunk() does the rest for any slice of the rows:
     the python adds, the derived formulas in the order they read each other, the values at the end of
-    link paths, and a `probabilities:` lookup. A formula is row-wise, and an aggregate it reads is a
-    column the store made for the whole table, so a row's values do not depend on the chunk it is in.
+    link paths, and a `probabilities:` lookup. A formula is row-wise, and an aggregate it reads, itself or behind a
+    derived column, is worked out for the whole table, so a row's values do not depend on the chunk it is in.
     The positions the context finds are shared, so a related table's keys are indexed once per step."""
 
     def __init__(self, project: "Project", model: ChoiceModel, ctx: "StepContext", snap, rows, table):
@@ -117,9 +148,8 @@ class _Prepare:
         self.positions: dict = {}  # the data contexts' row positions, shared by every chunk
         self._every: pl.DataFrame | None = None  # every row of the choosers, made ready (_looked_up)
         others = {snap.world.zones, model.alternatives_from, *(t for t, _ in snap.relations(model.choosers).values())}
-        # the other tables as they stand now: one that the step changes from here on would be read beside rows from before
-        read = (others & project.declarations.entities.keys()) - {model.choosers}
-        self._then = {str(t): self._stands(str(t)) for t in read}
+        self._then: dict[str, tuple] = {}
+        self._as_now(others & project.declarations.entities.keys())
         self.adds: pl.DataFrame | None = None
         self._compiled: CompiledModel | None = None
         p = model.prepare
@@ -130,6 +160,7 @@ class _Prepare:
             raise SpecError(taken)
         trees = {n: cexpr.parse(src, f"{where}.derived.{n}") for n, src in p.derived.items()}
         self.derived = _Formulas(project, snap, model.choosers, trees, where)
+        self._as_now(self.derived.counted)
         if p.python:
             self.adds = self._python(ctx, p.python, p.adds)
         # a column of the table with the name of one of these is hidden from the model, whether the step is given it or not
@@ -144,6 +175,10 @@ class _Prepare:
                 f"{self.model.name}.prepare: {name} must return {self.key} and {list(adds)} only, got {got}"
             )
         return narrow_frame(out, skip={self.key})
+
+    def _as_now(self, tables: Collection) -> None:
+        """Note how these other tables stand: one that the step changes from here on would be read beside rows from before."""
+        self._then |= {str(t): self._stands(str(t)) for t in tables if t != self.model.choosers}
 
     def _stands(self, name: str) -> tuple[pl.DataFrame | None, pl.DataFrame | None]:
         """A table's stored rows and the columns made for the run; the same objects until one is written."""
@@ -206,6 +241,8 @@ class _Prepare:
         if self.adds is not None:
             added = rows.select(self.key).join(self.adds, on=self.key, how="left", maintain_order="left")
             df = df.hstack(widen(added.drop(self.key)))
+        for counted in self.derived.counted:
+            self._unchanged(counted)
         df = self.derived.over(df, self.table)
         if p.lookup is not None:
             try:

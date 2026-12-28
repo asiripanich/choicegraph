@@ -3,12 +3,11 @@
 # The browser app
 
 **`choicegraph ui` opens a project in your browser, where you read its models, change them, run it and compare the results.**
-This page shows how to find your way, change a model, and what the app writes to your files.
 
 **Coming from ActivitySim:** a model looks like its spec CSV, a row for each term and a column for each option, but each cell shows the
 coefficient's value and not its name.
 
-**[Try it in your browser](https://cg.amarin.dev/stable/in-your-browser.html)**, without installing anything: the app itself, inside a page. The app is experimental: its screens and what they write may still change.
+**[Try it in your browser](https://cg.amarin.dev/stable/in-your-browser.html)**, with nothing to install. The app is experimental: its screens and what they write may still change.
 
 
 ## Open it
@@ -23,22 +22,21 @@ open http://127.0.0.1:52817/?token=...
 
 | Tab | What it is for |
 |---|---|
+| **Project** | [the settings that hold for every run](ui-project.md): your data files, the constants, how it runs, what a run keeps, this computer, and the files themselves |
 | **Models** | [read](#reading-a-model) and [change](#editing-a-model) a model, its [settings and the run order](#settings-and-run-order) |
-| **Run** | the whole model as [a graph](ui-run.md#the-graph): [start a run or a calibration](ui-run.md), and see the time of each step on it |
+| **Scenarios** | [every scenario side by side](https://cg.amarin.dev/stable/ui-scenarios.html): what each one changes, in a sheet that you type in |
+| **Run** | the whole model as [a graph](ui-run.md#the-graph): [start runs or a calibration](ui-run.md), and see the time of each step on it |
 | **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
-| **Households** | [the day of one household](ui-results.md#households), and why its people chose what they did |
+| **Explain** | [the day of one household](ui-results.md#explain), and why its people chose what they did |
 
 On other pages:
 
 
-**[Run and calibrate in the app](ui-run.md)**: start and follow a run, a scenario or a calibration, see what feeds each step, and set the limits of a loop.
+**Set up and run**: [project settings](ui-project.md), [scenarios side by side](https://cg.amarin.dev/stable/ui-scenarios.html), [a run or a calibration](ui-run.md).
 
 
-<span id="compare"></span>**[Results and households](ui-results.md)**: read a saved run, put runs side by side, and follow one household.
-
-**[Where it changes, on a map](ui-map.md)**: see in which zones a scenario changes something.
-
-**[The roads and the transit lines, on a map](ui-roads.md)**: see what every road and line carries, and what a scenario changes there.
+<span id="compare"></span>**Read the results**: [runs and households](ui-results.md), [where a scenario changes something, on a map](ui-map.md),
+[what the roads and the transit lines carry](ui-roads.md).
 
 ## Reading a model
 
@@ -225,6 +223,9 @@ A starter's files are never written. Each edit changes only its own lines, and e
 | how shadow prices are found | `steps:` in project.yaml | `steps:` in project.yaml |
 | the place of a step, or [a new one](ui-model.md#add-a-step) | the list in `package.yaml`, inside its stage | one line of `steps:` in project.yaml: `after:`, `first_in:`, or `null` to take it out |
 | [the order of the run](ui-model.md#the-order-of-the-run), its loops and their [limits](ui-run.md#the-limits-of-a-loop), a flow | `run:` in project.yaml | a copy of `run:` in your project.yaml |
+| [a constant](ui-project.md#constants) | its line in constants.yaml | a line in your constants.yaml |
+| [how it runs, or what a run keeps](ui-project.md) | its key in project.yaml | its key in your project.yaml |
+| [this machine](ui-project.md#this-machine) | local.yaml, which Git leaves out | the same |
 
 - **The CSV in `coefficients/`** has only the numbers you changed, in rows such as `coef_drivers_2,1,5.2`. The starter's later changes to all others still
   reach your project.
@@ -242,8 +243,7 @@ A run that is made again under its name shows what its households do now a few s
 
 ## The files stay the truth
 
-The app keeps nothing of its own: every edit is a change to a file that you could make by hand. An edit made by hand or by an agent shows in the app
-within a few seconds. A file that does not read is named with its line, and the page goes on once it reads again.
+Every edit is a change to a file that you could make by hand, and one made by hand or by an agent shows in the app within a few seconds. A file that does not read is named with its line, and can be mended on [Files](ui-project.md#files).
 
 When the app stops, the page says so and its numbers can only be read. Start it again and open the new address. All it shows is also on the
 [command line](https://cg.amarin.dev/stable/cli.html), but for the maps, the day of a household and what people could choose.

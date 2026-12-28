@@ -18,7 +18,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from ..packages.decl import HOUSEHOLDS, Declarations
-from ..panels.levels import Level, above, levels
+from .levels import Level, above, levels
 
 ENDS = ("origin", "destination")
 

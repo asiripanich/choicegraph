@@ -51,24 +51,38 @@ export function Setting({ row, changes, set, undo, open }) {
       ${row.written && row.note && !row.own ? note("") : null}</div>
     <div class="ssays">${row.says}${steps.length ? html`Used by <${Steps} ids=${steps} open=${open} />${others.length ? ` and in ${others.join(", ")}` : ""}` : others.length ? `Used in ${others.join(", ")}` : row.used ? "No model reads it." : null}
       ${row.warn ? html`<p class="warn">${row.warn}</p>` : null}</div>
-    <div class="sfrom">${mine.length ? html`<span class="was">${noted ? "note changed" : whole ? wasIn(row) : wasOf(mine, made)}</span>
+    <div class="sfrom">${mine.length ? html`<span class="was">${noted ? "note changed" : whole ? wasIn(row) : wasOf(mine, made, row)}</span>
         <button class="link" aria-label=${`Undo ${row.name}`} onClick=${() => whole ? set(row, "") : undo({ items: mine.map((x) => x.id), made_here: made })}>Undo</button>` : html`<span class=${row.written ? "own" : ""}>${row.from}</span>`}
       ${drop ? html`<button class="link" aria-label=${`Delete ${row.name}`} disabled=${(row.used || []).length > 0} title=${(row.used || []).length ? "It is in use" : ""} onClick=${() => set(row, null)}>Delete</button>` : null}</div></div>`;
 }
 
-// what Undo gives back: the value of before the app, or of when it started for one that had been changed before that too
-function wasOf(mine, made) {
+// what Undo gives back: the value of before the app, or of when it started for one that had been changed before that too.
+// Where the file had none, that is the value that holds without it
+function wasOf(mine, made, row) {
   if (mine.length > 1) return "changed";
   const [c] = mine;
   const was = made && c.older ? c.held : c.was;
-  const said = was === null || was === undefined ? c.nothing : was;
-  return !said || said === "not there" ? "new" : said.length > 34 ? "changed" : `was ${said}`;
+  if (was === null || was === undefined) {
+    if (c.nothing === "not there") return "new";
+    return `was ${textOf(row.below) ? inWords(row.control, textOf(row.below)) : row.control.empty || c.nothing}`;
+  }
+  const said = inWords(row.control, was);
+  return said.length > 34 ? "changed" : `was ${said}`;
 }
 
 // the same for one part of a whole that changed: Undo of it leaves the others as they are
 function wasIn(row) {
-  const was = textOf(row.below);
+  const was = inWords(row.control, textOf(row.below));
   return was && was.length <= 30 ? `was ${was}` : "changed";
+}
+
+// a value of the file as its control says it: Monte Carlo draws, for monte_carlo. A number, and what was typed, as it is
+function inWords(c, said) {
+  if (c.kind === "switch") return said === "true" ? c.on : said === "false" ? c.off : said;
+  if (!["buttons", "list", "ways"].includes(c.kind) || /\d/.test(said)) return said;
+  const plain = (v) => textOf(v).replace(/["\s]/g, ""), first = c.kind === "ways" ? 2 : 0;
+  const found = c.choices.find((choice) => plain(choice[first]) === plain(said));
+  return found ? found[1] : said;
 }
 
 const textOf = (v) => v === null || v === undefined ? "" : typeof v === "string" ? v : JSON.stringify(v);

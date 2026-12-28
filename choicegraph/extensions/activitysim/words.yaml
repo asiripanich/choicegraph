@@ -73,7 +73,7 @@ steps:
   mandatory_tour_scheduling_univ: Each university tour chooses when to leave and when to get back.
   parking_location_choice: Each car trip to a busy zone chooses the zone it parks in.
 
-# The question that each choice of a step answers, for the Households screen.
+# The question that each choice of a step answers, for the Explain screen.
 asks:
   workplace_location: Where to work
   school_location: Where to go to school
@@ -639,13 +639,17 @@ columns:
   households.child1: the youngest child to escort, if any
   households.child2: the next child
   households.child3: the next child
+  households.hhsize: how many people live in it
   households.home_zone_id: the home zone
+  households.num_workers: how many of them work
   households.school_escorting_inbound: who brings the children home
   households.school_escorting_outbound: who takes the children to school
   households.school_escorting_outbound_cond: who takes them, once the way home is known
   persons.age: age in years
   persons.cdap_activity: 'the kind of day: M mandatory, N other travel, H at home'
   persons.is_student: studies
+  persons.household: the household they live in
+  persons.pstudent_input: '1 goes to school, 2 to college or university, 3 no student'
   persons.ptype: the person type, 1 to 8
   persons.sex: 1 man, 2 woman
   persons.time_home_to_school: car time from home to school

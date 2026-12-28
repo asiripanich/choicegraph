@@ -21,7 +21,7 @@ households and 45 steps. A saved run, `base`, is there to look at first.
 1. **Change a number.** Under **Models**, open any step and click a number, such as the one for bikes in `tour_mode_choice`.
 2. **Run it.** Under **Run**, press **Start the run**. Every household chooses again, in about half a minute.
 3. **Compare.** Under **Results**, tick your run beside `base`: who changed, and to what.
-4. **Ask why.** Under **Households**, follow one of them through its day on a map, and click a trip to see why it was chosen.
+4. **Ask why.** Under **Explain**, follow one household through its day on a map, and click a trip to see why it was chosen.
 
 ## What runs where
 
