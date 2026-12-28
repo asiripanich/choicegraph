@@ -101,6 +101,7 @@ The models are fitted on 2017 to 2024. `calibrated/` moves some of their constan
 | [project](project) | the models and their fitted values |
 | [calibrated](calibrated) | the same models with the constants that the calibrations moved, in a loop with the roads |
 | [survey](survey) | the survey as a project, which the models are fitted on |
+| [tasha](tasha) | another way to model the same people: a home plans its day together, shares its cars and finds who drives whom |
 
 ## Where the data come from
 

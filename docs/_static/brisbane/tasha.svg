@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 194" width="720" height="194" role="img" aria-label="Homes with more cars out than they own, and children driven to or from school while someone of the home drives, in the survey, when each person chooses alone, and when the home plans together" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="194" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Can the day be lived?</text>
+<text x="16.0" y="52.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">Of 1,000 homes, those with</text>
+<text x="16.0" y="70.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">more cars out than they own</text>
+<text x="16.0" y="107.0" text-anchor="start">Survey</text>
+<rect x="122" y="92" width="50.6" height="21" rx="3.0" fill="var(--cg-rest, #9a96a6)"/>
+<text x="179.6" y="107.0" text-anchor="start" fill="var(--cg-ink, #17141f)">6</text>
+<text x="16.0" y="137.0" text-anchor="start">Each alone</text>
+<rect x="122" y="122" width="180.0" height="21" rx="3.0" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="309.0" y="137.0" text-anchor="start" fill="var(--cg-ink, #17141f)">21</text>
+<text x="16.0" y="167.0" text-anchor="start">Home together</text>
+<rect x="122" y="152" width="2.5" height="21" rx="1.3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="131.5" y="167.0" text-anchor="start" fill="var(--cg-ink, #17141f)">0.3</text>
+<text x="368.0" y="52.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">Of 100 children driven to or from school,</text>
+<text x="368.0" y="70.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">those whose driver can be someone of the home</text>
+<text x="368.0" y="107.0" text-anchor="start">Survey</text>
+<rect x="474" y="92" width="180.0" height="21" rx="3.0" fill="var(--cg-rest, #9a96a6)"/>
+<text x="661.0" y="107.0" text-anchor="start" fill="var(--cg-ink, #17141f)">98</text>
+<text x="368.0" y="137.0" text-anchor="start">Each alone</text>
+<rect x="474" y="122" width="68.7" height="21" rx="3.0" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="549.7" y="137.0" text-anchor="start" fill="var(--cg-ink, #17141f)">37</text>
+<text x="368.0" y="167.0" text-anchor="start">Home together</text>
+<rect x="474" y="152" width="175.9" height="21" rx="3.0" fill="var(--cg-focus, #6d28e8)"/>
+<text x="656.9" y="167.0" text-anchor="start" fill="var(--cg-ink, #17141f)">95</text>
+</svg>

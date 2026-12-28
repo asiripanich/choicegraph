@@ -1,0 +1,62 @@
+# Brisbane, the TASHA way
+
+**Here a home plans its day together: what they do, who has the car, and who drives whom.** So does TASHA, the model of Toronto by Eric
+Miller and his group. [Brisbane, the TASHA way](../../../docs/brisbane-tasha.md) explains it, with a video, and says how close it comes to the
+survey.
+
+It is here to learn from. For a forecast use [../calibrated](../calibrated), whose people, zones and travel times it shares.
+
+## Run it
+
+From the repository's folder, after [../build.py](../build.py) and [../targets.py](../targets.py):
+
+```bash
+P=examples/brisbane/tasha
+uv run --extra aequilibrae --with access-parser==0.0.6 python $P/days.py    # the survey's days as activities
+uv run choicegraph run $P --name base --sample 100000                       # a minute. For all 3.8 million people leave --sample out
+```
+
+Beside the survey and `../calibrated`:
+
+```bash
+uv run choicegraph run examples/brisbane/calibrated --name models --flow models
+uv run --extra aequilibrae python $P/compare.py
+```
+
+All the people need 8.0 GB of memory. With `--blocks 16` it is 4.9 GB.
+
+## Fit and calibrate it again
+
+Its coefficients are the result of these lines, so you need them only after a change:
+
+```bash
+uv run choicegraph estimate ways $P                   # once more with --accept to keep it. Then take, places and own
+uv run python $P/same_way.py                          # how often people come back the way they went
+uv run --extra aequilibrae --with access-parser==0.0.6 python $P/targets.py
+uv run choicegraph calibrate day $P --sample 20000    # once more with --accept to keep it. Then modes
+```
+
+## Known limits
+
+- **Too many tours only to drive someone**: 151 for every 1,000 people, where the homes kept aside have 118. Most of the extra ones take
+  one child to or from school (57, and 40 in the survey's other homes), a child to a shop, sport or a visit (16, not 3), or an adult
+  (22, not 12).
+- **Lifts by people of other homes** (`RIDE`) and to a station (`KISS_RIDE`) have no driver behind them.
+- **Hours are not calibrated**, and tours from work are the ones of `../calibrated`.
+- **A car left at a station**: the way out and the way back can go through two different stations.
+- **The cars don't go on the roads**: travel times are the survey's.
+
+## What is in the folder
+
+| File | What it does |
+| --- | --- |
+| [days.py](days.py) | tells each day of the survey as activities, and writes the shares that the planner draws from |
+| [packages/tasha/models](packages/tasha/models) | the four new models, each with its coefficients: [own_activities](packages/tasha/models/own_activities.yaml), [activity_place](packages/tasha/models/activity_place.yaml), [take](packages/tasha/models/take.yaml) (what a tour takes from home) and [trip_way](packages/tasha/models/trip_way.yaml) (each trip without a car) |
+| [day.py](packages/tasha/day.py) | puts activities into a day |
+| [cars.py](packages/tasha/cars.py) | shares the cars of a home |
+| [household.py](packages/tasha/household.py) | lifts, and the clock |
+| [steps.py](packages/tasha/steps.py) | the steps of a run, which call the three above |
+| [same_way.py](same_way.py) | fits how much of their luck the trips of one tour share |
+| [targets.py](targets.py), [compare.py](compare.py) | what it is calibrated to, and how close it comes to the survey |
+
+The method is from TASHA's papers and its documentation. No code of it is here.

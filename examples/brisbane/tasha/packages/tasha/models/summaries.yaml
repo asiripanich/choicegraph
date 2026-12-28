@@ -1,0 +1,4 @@
+# What this model can be held against, besides what every run of Brisbane counts. ../../../targets.py has the same of the survey.
+summaries:
+  trips_for: {python: counts.trips_for, reads: [persons.cdap_activity, tours.person, tours.tour_category, trips.tour, trips.purpose]}
+  ways: {from: trips, where: kind != 'from work', share_of: way, within: [kind]}
