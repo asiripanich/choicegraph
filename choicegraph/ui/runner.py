@@ -561,7 +561,7 @@ class Runner:
         """One of the runs that were asked for, as a line of the page: {name, of: what of the form it is, state, seconds, stops: whether
         it can be stopped alone, base: of a scenario, the run that it is read against}, and of several seeds, a study or a batch how
         many of its runs are done, of how many. state: waiting, running, finished, failed, stopped, or left: it never began."""
-        from ..core.saved import runs, seeds, study_runs
+        from ..core.saved import runs, seeds
 
         folder = runs.run_folder(self.root, name)
         meta = _meta(folder)
@@ -586,7 +586,7 @@ class Runner:
         elif begun and "seeds" in meta:
             done, whole = len(seeds.finished(folder)), len(meta["seeds"])
         seconds = _seconds(meta, state == "running") if begun else None
-        if begun and study_runs.is_study(folder):
+        if begun and "wanted" in meta:
             seconds = _took(job)
         return {
             "name": name,
@@ -620,11 +620,9 @@ class Runner:
             it = _blank(name, going and ended is None and (alone or first), ended)
             printed = console if alone else _apart(console, job.command.makes[name].partition("/")[2])
             it["message"] = _reason(printed) if it["status"] == "failed" else None
-        if it["study"]:
+        if it["study"] or it["batch"]:
             it["seconds"] = _took(job)
             it["message"] = it["message"] or (_reason(console) if it["status"] == "failed" else None)
-            if alone and job.proc is not None and not going:
-                it["seconds"] = _took(job)
         if self.calibration is not None and it["shown"]:
             self.calibration["passes"] = passes_of(folder) or self.calibration["passes"]
         return {
@@ -716,7 +714,8 @@ class Runner:
 
 
 def _took(job: Job) -> float:
-    """The seconds of a command: study.json has when the first run of the study began, also when others were made another day."""
+    """The seconds of a command: study.json and batch.json have when the first of their runs began, also when others were made another
+    day."""
     return round((job.ended or time.time()) - job.started, 1)
 
 
