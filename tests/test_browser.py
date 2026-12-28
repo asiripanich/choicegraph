@@ -38,6 +38,7 @@ pytestmark = pytest.mark.browser
 OURS = ("http://127.0.0.1:", "file:")  # what a page may ask for
 SECONDS = 1000  # Playwright counts in milliseconds
 CSV = "packages/travel/models/tour_mode.csv"
+CHANGED = "coefficients/tour_mode.csv"
 
 
 @pytest.fixture
@@ -235,6 +236,37 @@ def test_a_number_that_is_typed_is_in_the_file_until_it_is_undone(app, page, cit
     page.get_by_role("button", name=re.compile("^Undo ")).click()
     sees(page, "Everything is back as it was", ".savebar")
     assert csv.read_bytes() == was
+
+
+@pytest.fixture
+def changed(city, tmp_path):
+    """A project that extends the test city, with one number changed as an accepted calibration leaves it."""
+    root = tmp_path / "kid"
+    (root / "coefficients").mkdir(parents=True)
+    said = "name: kid\nextends: ../city\ncoefficients: {tour_mode: coefficients/tour_mode.csv}\n"
+    (root / "project.yaml").write_text(said, encoding="utf-8")
+    (root / CHANGED).write_text("name,index,value\nasc,low/shared_ride,-1.4\n", encoding="utf-8")
+    yield from served(root)
+
+
+def test_a_number_of_a_starter_is_changed_in_a_row_of_the_projects_own(changed, page, tmp_path):
+    rows, theirs = tmp_path / "kid" / CHANGED, tmp_path / "city" / CSV
+    was, starter = rows.read_bytes(), theirs.read_bytes()
+    go(page, changed, "travel.tour_mode")
+    sees(page, "a number you change goes to coefficients/tour_mode.csv", ".where")
+    for label, shown, typed in [("^Constant, Shared ride", "-1.4", "-1.25"), ("^B pass", "0.8", "1.1")]:
+        cell = page.get_by_label(re.compile(label)).first
+        assert cell.input_value() == shown
+        cell.click()
+        page.keyboard.type(typed)
+        page.keyboard.press("Enter")
+    sees(page, "2 numbers changed", ".savebar")
+    assert rows.read_text(encoding="utf-8").split() == ["name,index,value", "asc,low/shared_ride,-1.25", "b_pass,,1.1"]
+    assert sorted(p.name for p in (tmp_path / "kid").iterdir()) == ["coefficients", "project.yaml"]
+    page.get_by_role("button", name="Revert all").click()
+    page.get_by_role("button", name="Revert only what changed since").click()
+    sees(page, "1 number changed", ".savebar")
+    assert rows.read_bytes() == was and theirs.read_bytes() == starter
 
 
 def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(app, page, city):
