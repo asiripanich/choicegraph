@@ -51,9 +51,6 @@ can change between releases, and no compatibility shims are kept.
   trips take 4 s in place of 69, and every choice is the same. `choicegraph compile` makes the code for them ahead ([Two zone levels](docs/develop/skims.md#two-zone-levels)).
 - **Accessibility with two zone levels takes a tenth of the time.** What is between large zones is worked out once for each pair of them, not of small zones, with the same numbers. SEMCOG's, with 28,637 small zones, took
   16 minutes and takes 1 ([Two zone levels](docs/develop/skims.md#two-zone-levels)).
-- **Skims larger than the memory wait less for the disk.** Before a compiled model computes a chunk of choosers, choicegraph asks for the parts of the skims that the chunk reads, so that the disk brings them in
-  together, and no longer reads whole matrices that cannot stay in memory. On a made-up store of 20 GB, a chunk of 1,500 tours that reads 400 skims takes under 2 s in place of 7. The results are the same. Not on Windows
-  ([Skims larger than the memory](docs/develop/skims.md#skims-larger-than-the-memory)).
 - **`choicegraph status` no longer calls a run stale when a setting says the same in other words**: the patterns of `times:` or the keys of `rename:` in another order, or a skim times 1. A run
   saved before this is called stale once.
 - **`choicegraph lint` reads the file of every scenario**, also without `--scenario`, and reports one that can't be read or that starts from a scenario that is not there.

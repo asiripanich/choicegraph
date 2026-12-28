@@ -111,12 +111,6 @@ class LogsumInputs:
     via_values: np.ndarray  # (via zones + 1, len(plan.vias))
     skims: tuple  # for each leg, its matrix, or a coded one's (codes, values) (`plan.by_periods`)
 
-    def position(self, end: str, pairs: np.ndarray) -> np.ndarray:
-        """Where an end of a leg is in the skims, for these pairs."""
-        if end == ALT_END:
-            return self.dest[self.zone[pairs]]
-        return self.via_pos[self.via[pairs]] if end == "via" else self.orig[self.row[pairs]]
-
 
 class _LogsumPlanner(Planner):
     """The plan of a model with named alternatives: a logsum for each pair of chooser and zone."""
@@ -300,7 +294,7 @@ def repeated_inputs(plan: LogsumPlan, bound: Evaluator, given: pl.DataFrame) -> 
             group, coefs = np.ascontiguousarray(found[0], dtype=np.int64), found[1]
         orig = np.repeat(arrays.orig, times)
         arrays = replace(arrays, row=np.arange(every.n), orig=orig, group=group, coefs=coefs, row_values=values)
-    return _by_call(arrays, by_periods(plan, every, arrays.position))
+    return _by_call(arrays, by_periods(plan, every))
 
 
 def _parts(
@@ -311,8 +305,7 @@ def _parts(
     zone: np.ndarray,
     via: pl.Series | None = None,
 ) -> list[tuple[np.ndarray, LogsumInputs]]:
-    arrays = _arrays(plan, bound, row, zone_ids, zone, via)
-    return _by_call(arrays, by_periods(plan, bound, arrays.position, row))
+    return _by_call(_arrays(plan, bound, row, zone_ids, zone, via), by_periods(plan, bound, row))
 
 
 def _arrays(

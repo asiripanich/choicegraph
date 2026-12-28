@@ -20,7 +20,6 @@ from choicegraph.data import PARALLEL_GATHER_MIN, DataContext, PeriodGroups
 from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.errors import DataError
 from choicegraph.evaluator import Evaluator
-from choicegraph.kernels.logsum_plan import own_inputs, plan_logsums
 from choicegraph.kernels.plan import example_legs
 from choicegraph.kernels.report import collecting
 from choicegraph.kernels.utility_plan import plan_utilities, utility_data
@@ -337,26 +336,6 @@ def test_kernels_read_both_zone_levels(two, monkeypatch, plain_logsums, plain_ut
 @pytest.mark.slow
 def test_compiled_kernels_read_both_zone_levels(two, monkeypatch):
     same_from_kernels(two, monkeypatch)
-
-
-def test_a_kernel_names_the_large_zones_it_reads(two, monkeypatch):
-    """For skims larger than the memory: the rows of a sample model's origins, the cells of a logsum's pairs."""
-    monkeypatch.setattr("choicegraph.skimstore.fits", lambda size: False)
-    parts, ctx = [], context(two)
-    monkeypatch.setattr("choicegraph.skimstore.read_ahead", lambda asked: parts.append([p[-1].at for p in asked]))
-    tours, at = ctx.table("tours"), lambda zones: two.large_at[two.positions(np.asarray(zones))]
-    homes = at(tours["home_zone"])
-    model = sampled().submodels[SAMPLE_KEY]
-    utility_data(plan_utilities(model.spec), Evaluator(model, ctx, tours))
-    rows, columns = zip(*parts.pop(), strict=True)
-    assert not parts and all(c is None for c in columns)
-    assert set(np.concatenate(rows).tolist()) == set(homes.tolist())
-    spec = parse_spec({"model": "way", "unit": "tours", "alternatives": ["a", "b"], "utilities": ["od.DIST", "do.DIST"],
-        "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "AM", "back_period": "AM"}})  # fmt: skip
-    model = compile_model(spec, {})
-    own_inputs(plan_logsums(spec), Evaluator(model, ctx, tours))
-    (out, back), there = parts.pop(), at(tours["dest_zone"])
-    assert np.array_equal(out, (homes, there)) and np.array_equal(back, (there, homes))
 
 
 def test_compile_builds_kernels_for_the_types_of_both_zone_levels(folders, two):

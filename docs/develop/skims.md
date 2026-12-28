@@ -34,24 +34,6 @@ process or any other on the store, maps it.
   that of the store's manifest.
 - The files are not in the manifest, so they are not copied by `local_copy` or counted in its digest.
 
-### Skims larger than the memory
-
-The operating system reads a page of the data file when a cell in it is first touched, with the 128 KB around it, and keeps it as long as there
-is room. SANDAG's 989 matrices are 50 GB, so on a machine of 16 GB they push each other out at every chunk of choosers. But the
-households of a chunk live near each other, so it reads few rows of each matrix:
-
-| The matrices of a model | What is read from the disk |
-|---|---|
-| fit in 70% of the free memory | all of them once, before the first chunk, in one pass |
-| do not fit | the pages that a chunk's kernel is about to read, asked for together before it starts (`choicegraph/ahead.py`) |
-
-- `plan.by_periods` has the zones of every leg, and tells the skims which cells come next (`Skims.expect`). A store works out their pages only
-  when its matrices do not fit. The legs between the same zones share that work.
-- Runs of pages less than 4 apart are asked for as one.
-- A process asks for no more than 35% of the free memory at a time, the matrices with the fewest pages first. The rest is read as it is
-  touched.
-- Windows takes no such request, so there the pages are read as they are touched. A model computed with NumPy reads them so too.
-
 ## Two zone levels
 
 `TwoZoneSkims` (`choicegraph/twozone.py`) stands where a `SkimStore` would. It turns small
