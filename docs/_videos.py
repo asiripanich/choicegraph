@@ -380,7 +380,7 @@ VIDEOS = (
         "ui-model",
         "Sample more zones, change how shadow prices are found, and give a step memory of its own, each with a control.",
         section="#settings-of-a-step",
-        commit="0000000000000000000000000000000000000000",
+        commit="5f5b458aec3dc0a3a17f1d804cd8adbd35f0cdf4",
         group="videos-app",
     ),
     Video(
