@@ -25,6 +25,8 @@ can change between releases, and no compatibility shims are kept.
   project. So the starter's later changes to its other numbers still arrive. A blank cell that gets a number, or a number made blank, still copies the CSV
   ([Which file an edit goes to](docs/ui.md#which-file-an-edit-goes-to)).
 - In a model's table, a click on the number that Enter had opened put the caret in it, so typing 5 over 3.5401 gave 35.5401. The first click takes the whole number now.
+- **`choicegraph lint` checks a model with the numbers that `coefficients:` gives**, of project.yaml or of a scenario, as a run reads them. A nest's scale above that of the nest around it
+  passed there, and stopped the run.
 - **A calibration is set up in the browser app.** **+ New calibration** on the Run tab shows what the model gives now, with a box for the target of each row beside it, suggests
   which numbers may move, and writes the files of `calibrations/NAME/`. The same page changes a calibration that the project has, and comments in its files stay. A target from
   a survey can be set there too ([Set one up](docs/ui-run.md#set-one-up)).
