@@ -1,7 +1,6 @@
 """Who gains from a scenario (core.dashboard.benefits and gains): the city with a toll on every kilometre that is driven, whose
 money is counted here again from the tours, the distances and the ways they went."""
 
-import runpy
 import shutil
 
 import numpy as np
@@ -13,61 +12,9 @@ from choicegraph.cli import main
 from choicegraph.core.dashboard import benefits
 from choicegraph.core.dashboard.board import Board
 from choicegraph.errors import SpecError
-from choicegraph.omx import convert_omx, write_omx
-from citydata import CITY, copy_city
-
-TOLL = 0.1  # dollars a kilometre
-MODES = ("drive_alone", "shared_ride", "train", "bus", "ferry", "walk", "bike")
-TRANSIT = ("train", "bus", "ferry")
-MODEL = "packages/travel/models/tour_mode.yaml"
-BLOCK = """
-benefits:
-  money: -p.b_cost / income_scale
-  minutes: -p.b_cost * p.wtp_auto_time / income_scale
-  check: {money: {train_fare: 1, bus_fare: 1}, minutes: {car_time: 1}}
-  income: households.income
-  prices: dollars of a made-up year
-"""
-
-
-def edit(path, *swaps) -> None:
-    text = path.read_text(encoding="utf-8")
-    for old, new in swaps:
-        assert text.count(old) == 1, old
-        text = text.replace(old, new)
-    path.write_text(text, encoding="utf-8")
-
-
-def skims_of_the_city() -> tuple[np.ndarray, dict]:
-    data = runpy.run_path(str(CITY / "data.py"))
-    return data["ZONES"], data["_skims"](data["_zones"](np.random.default_rng(7))[2])._m
-
-
-def make(root, block: str = BLOCK):
-    copy_city(root)
-    toll = "drive_alone: {cost: od.car_cost + c.toll * od.dist + dest.parking_cost,"
-    edit(root / MODEL, ("drive_alone: {cost: od.car_cost + dest.parking_cost,", toll), ("\nnests:", f"{block}\nnests:"))
-    edit(root / "project.yaml", ("seed: 42", "seed: 42\nmethod: eet\nskims: store"))
-    zones, skims = skims_of_the_city()  # in a store, so that a scenario can change them
-    write_omx(root / "skims.omx", zones, [(f"{name}__{period}", m) for (name, period), m in skims.items()])
-    convert_omx([root / "skims.omx"], root / "inputs/store")
-    edit(root / "data.py", ('    world.use_skims(_skims(dist), "zones")\n', ""))
-    (root / "constants.yaml").write_text("toll: 0\n", encoding="utf-8")
-    (root / "scenarios").mkdir()
-    for name, change in {
-        "toll": f"constants: {{toll: {TOLL}}}",
-        "fares": "skims: {times: {'*_fare': 2}}",
-        "tastes": "coefficients: {tour_mode: tastes.csv}",
-    }.items():
-        (root / "scenarios" / f"{name}.yaml").write_text(f"{change}\n", encoding="utf-8")
-    (root / "scenarios/tastes.csv").write_text("name,value\nb_cost,-0.5\n", encoding="utf-8")
-    return root
-
-
-def run(root, name: str, scenario: str = "", homes: int = 600) -> None:
-    change = ("--scenario", scenario) if scenario else ()
-    how = ("--option", f"households={homes}", "-q", "--no-compile")
-    assert main(["run", str(root), "--name", name, *change, *how]) == 0
+from choicegraph.ui.dashboard import SUPERSEDED, Dashboard
+from choicegraph.ui.workspace import Workspace
+from toll_city import BLOCK, MODEL, MODES, TOLL, TRANSIT, edit, make, run, skims_of_the_city
 
 
 @pytest.fixture(scope="module")
@@ -216,6 +163,16 @@ def test_the_map_is_of_where_they_live(city_, homes):
     for zone, rows, money in zip(said["ids"], said["rows"], said["money"], strict=True):
         its = homes.filter(pl.col("home_zone") == zone)
         assert rows == its.height and money["value"] == pytest.approx(line(its), rel=1e-5, abs=1e-9)
+
+
+def test_the_screen_says_groups_and_areas_in_words_and_drops_a_question_that_nobody_waits_for(city_):
+    screen = Dashboard(Workspace(city_))
+    ask = {"base": "base", "runs": ["toll"], "filters": {}, "anyway": ()}
+    said = screen.gains(**ask, asks={"run": "toll", "by": "households.cars"})
+    assert said["by"]["said"] == "Cars" and [g["said"] for g in said["groups"]] == ["0", "1", "2", "3"]
+    assert [a["said"] for a in screen.gains(**ask, asks={"run": "toll", "map": "1"})["map"]["areas"]] == ["District"]
+    screen._newest["page gains"] = 3
+    assert screen.gains(**ask, asks={"run": "toll"}, page="page", asked=2) == SUPERSEDED
 
 
 # --------------------------------------------------------------------------- what can't be said

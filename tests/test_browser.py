@@ -26,8 +26,10 @@ import dashboard_city
 import day_project
 import filecity
 import network_runs
+import toll_city
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
+from choicegraph.core.dashboard.board import Board
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import to_html
 from choicegraph.core.project import Project
@@ -95,6 +97,15 @@ def city(ran, tmp_path):
 @pytest.fixture
 def app(city):
     yield from served(city)
+
+
+@pytest.fixture(scope="module")
+def tolled(tmp_path_factory):
+    """The test city as it is, and with a toll on what is driven."""
+    root = toll_city.make(tmp_path_factory.mktemp("tolled") / "city")
+    toll_city.run(root, "base")
+    toll_city.run(root, "toll", "toll")
+    yield from served(root)
 
 
 @pytest.fixture
@@ -1252,6 +1263,55 @@ def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
     page.get_by_role("checkbox", name="short_walks").uncheck()
     page.get_by_role("heading", name="base", exact=True).wait_for()  # a run alone has its own numbers
     card.get_by_role("heading", name="The most").wait_for()
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_who_gains_is_told_by_group_and_by_where_they_live(tolled, page, width):
+    """The numbers are those of tests/test_benefits.py; here: that the screen has them, in the right places."""
+    said = Board(tolled.answers.workspace.root).gains("base", ["toll"], run="toll", by=("households", "cars"))
+    page.set_viewport_size({"width": width, "height": 900})
+    go(page, tolled, "results?base=base&runs=toll")
+    page.get_by_role("button", name="Who gains").click()
+    card = page.get_by_role("article", name="Who gains")
+    card.get_by_role(
+        "heading", name=f"Households lose ${-said['total']['money']['value']:.2f} a day on average"
+    ).wait_for()
+    card.get_by_role("columnheader", name="Income", exact=True).wait_for()
+    page.get_by_label("Group by").select_option("households.cars")
+    card.get_by_role("columnheader", name="Cars").wait_for()
+    assert "compare toll --base base --benefits --by households.cars" in words(page, ".ccommand")
+    rows = card.locator("tbody tr")
+    for row, group in zip(rows.all(), said["groups"], strict=True):
+        money, minutes = group["money"]["value"], group["minutes"]["value"]
+        assert row.get_by_role("rowheader").inner_text().split() == [
+            group["label"],
+            f"{group['rows']:.0f}",
+            "households",
+        ]
+        cells = [c.inner_text() for c in row.get_by_role("cell").all()]
+        assert cells[-3:-1] == [amount(money, 2, "$"), amount(minutes, 0 if abs(minutes) >= 10 else 1)]
+    assert page.evaluate("document.documentElement.scrollWidth") == width
+
+    page.get_by_role("button", name="On a map", exact=True).last.click()
+    card.get_by_role("listitem").filter(has_text="Zone").first.wait_for()
+    page.get_by_label("Show").select_option("district")
+    page.wait_for_url(re.compile("area=district"))
+    page.reload()  # the address has it all
+    card.get_by_role("listitem").filter(has_text="District").first.wait_for()
+    assert page.evaluate("document.documentElement.scrollWidth") == width
+
+
+def test_who_gains_needs_a_scenario_beside_the_base_and_a_model_that_says_what_a_dollar_is(app, page):
+    go(page, app, "results?base=base&show=gains")
+    page.get_by_role("heading", name="Nothing to compare").wait_for()
+    page.get_by_role("checkbox", name="short_walks").check()
+    page.get_by_role("heading", name="Who gains can't be told").wait_for()
+    sees(page, "none of its models says what a dollar or a minute is worth")
+
+
+def amount(x: float, digits: int, sign: str = "") -> str:
+    said = f"{abs(x):.{digits}f}"
+    return f"{'' if float(said) == 0 else chr(0x2212) if x < 0 else '+'}{sign}{said}"
 
 
 def test_zones_put_together_have_one_outline_and_the_point_of_the_zone_in_their_middle(app, page):
