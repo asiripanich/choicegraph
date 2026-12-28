@@ -69,7 +69,7 @@ from .core.parallel.block_plan import make_plan
 from .core.project import Project
 from .core.reporting.colour import mark, show
 from .core.reporting.progress import FILE as EVENTS, working
-from .core.reporting.words import note, problem, said, signed, ticked
+from .core.reporting.words import note, problem, said, signed, ticked, warnings_as_notes
 from .core.saved import runs, seeds, study_runs, why, why_words
 from .core.saved.warm import base_name
 from .core.settings import calibration, extends, scenarios
@@ -1380,8 +1380,6 @@ def cmd_explain(args) -> int:
             table = call.check(by=args.by)
         except (ChoicegraphError, KeyError) as exc:
             raise SpecError(f"cannot compare: {str(exc.args[0] if exc.args else exc).splitlines()[0]}") from exc
-        for warning in call.warnings:
-            show(note(warning), sys.stderr)
         show(why_words.against_the_model(table))
         return 0
     if args.shares:
@@ -1631,7 +1629,7 @@ def main(argv: list[str] | None = None) -> int:
                 return code
             if more:
                 show(said(more))
-        with interrupt.noted():
+        with interrupt.noted(), warnings_as_notes():
             code = args.fn(args)
         print(end="", flush=True)  # what is still to be written: a reader that is gone is said here, not as Python ends
         return code
