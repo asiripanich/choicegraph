@@ -215,7 +215,8 @@ def execute(request: RunRequest) -> RunResult:
         if found is None:
             return RunResult("nothing to rerun")
         request, checkpoint = found
-        return _carry_out(request, partial(_resumed, checkpoint=checkpoint), (Path(source),))
+        body = partial(_resumed, checkpoint=checkpoint)
+        return _carry_out(request, body, (Path(source),), checkpoints.origin(checkpoint))
     request, graph = _lint(request)
     _check_mode(request, graph)
     _check_segments(request)
@@ -348,11 +349,12 @@ def _carry_out(
     request: RunRequest,
     body: Callable[[RunRequest, ProjectDecl, Saved, Callable[[], None]], _Done],
     protect: tuple[Path, ...] = (),
+    carried_on: dict | None = None,
 ) -> RunResult:
     """The part every run shares: its folder and run.json from start to end, its log, the kernels compiled ahead, and
-    what is said and kept when it stops. `body` does the running."""
+    what is said and kept when it stops. `body` does the running. carried_on: what run.json says of the run that it goes on from."""
     decl = request.decl()
-    saved = Saved(request, decl, protect)
+    saved = Saved(request, decl, protect, carried_on)
     try:
         saved.begin()
     except SpecError as exc:
@@ -414,6 +416,7 @@ def _in_one_piece(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_
 def _resumed(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, checkpoint: Path) -> _Done:
     """The rest of a run, from a checkpoint of it."""
     project = Project._resume(checkpoint, saved.folder, cold=request.cold)
+    project._carried_on = saved.carried_on
     try:
         show(f"{mark('strong', f'resuming {project.decl.name}')} from {checkpoint}")
         _say_start(project.warm)
@@ -820,7 +823,9 @@ class Saved:
     """Where a run is saved, and the run.json that says how it is going: running when it starts,
     then finished, failed or stopped (core.saved.runs). No folder when the run is not saved (--no-save)."""
 
-    def __init__(self, request: RunRequest, decl: ProjectDecl, protect: tuple[Path, ...] = ()):
+    def __init__(
+        self, request: RunRequest, decl: ProjectDecl, protect: tuple[Path, ...] = (), carried_on: dict | None = None
+    ):
         if request.name:
             runs.check_name(request.name)
         self.folder: Path | None = (
@@ -835,6 +840,7 @@ class Saved:
             self.name = f"{self.folder.parent.name}/{self.name}"
         self.decl, self.root, self.seed, self.protect = decl, decl.root, decl.seed, protect
         self.quiet, self.verbose, self.heartbeat = request.quiet, request.verbose, heartbeat(request, decl)
+        self.carried_on = carried_on  # of --from: the run and the step that it goes on from
         self.checkpoint = bool(request.until)  # --until saves a checkpoint, which is read against the live project
         self.record: runs.Record | None = None
         self.replaced: runs.Replaced | None = None  # the run that was in the folder, until this one ends
@@ -870,6 +876,8 @@ class Saved:
     def _write_start(self, folder: Path) -> None:
         """What a run writes before its first step."""
         about = {"flow": self.decl.flow, **runs.scenario_record(self.decl)}
+        if self.carried_on is not None:
+            about["carried_on"] = self.carried_on
         self.record = runs.Record.start(folder, self.root, self.name, self.seed, **about)
         if not self.checkpoint:  # what the run is made from, kept before anything can fail
             runs.write_config(self.decl, folder)

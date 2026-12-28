@@ -21,7 +21,7 @@ from typing import Any
 RAW = "https://raw.githubusercontent.com/asiripanich/choicegraph/"
 DECEMBER = "eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc"  # the commit that holds the videos of December 2026
 CHECKED = "ab5fd6ff8199e1c049457f20a5bf41bc6afd2ddb"  # that holds the ten made again for the docs of 0.6
-REMADE = "8b123a9422e5c7336ec3f9d90b6ec69420333ff7"  # that holds getting-started and read-a-model
+REMADE = "8b123a9422e5c7336ec3f9d90b6ec69420333ff7"  # that holds read-a-model
 
 
 @dataclass(frozen=True)
@@ -55,10 +55,10 @@ VIDEOS = (
     Video(
         "getting-started",
         "Getting started",
-        "3:22",
+        "3:46",
         "quickstart",
-        "Install it, run a model, follow a household through its day on a map, and try a change.",
-        commit=REMADE,
+        "Install it, run a model, tour the browser app, follow a household through its day on a map, and try a change.",
+        commit="6544c5480f2926ea61e0b549f3878102f042317a",
     ),
     Video(
         "import",
@@ -477,6 +477,16 @@ VIDEOS = (
         "Tick the project, two scenarios and a study. They run one after the other, and one click puts them side by side.",
         commit="0e693c02af3e911a481c8a0ae1c09f1da7fa02af",
         section="#start-a-run",
+        group="videos-app",
+    ),
+    Video(
+        "run-only-what-changed",
+        "Run only what changed",
+        "0:50",
+        "ui-run",
+        "Change a number of one model. Twelve of 45 steps run again, and the others are taken from the run you have.",
+        commit="053178c08274b9cd5facdbc06d3af1f5f909337a",
+        section="#run-only-what-changed",
         group="videos-app",
     ),
     Video(
