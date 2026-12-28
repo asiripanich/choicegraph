@@ -493,12 +493,52 @@ and is compared with it. Several scenarios go <a class="reference internal" href
 <tr class="row-odd"><td><p><strong>Memory, cores, checkpoints</strong></p></td>
 <td><p>what this computer gives the runs. <a class="reference internal" href="workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">A run picks it by itself</span></a>. <strong>Places to carry on from</strong> keeps a <a class="reference internal" href="models/call.html#checkpoints-as-the-run-goes"><span class="std std-ref">checkpoint</span></a> after every step</p></td>
 </tr>
+<tr class="row-even"><td><p><strong>Rarely needed</strong></p></td>
+<td><p><a class="reference internal" href="#rarely-needed">what scenarios start from, shares, the project's options</a></p></td>
+</tr>
 </tbody>
 </table>
 </div>
 <p>Under the button stand the commands that it starts, the same as you would type.</p>
 <p><strong>When a run of that name is there</strong>, the button asks once more, and says which runs it replaces. The old run is kept as <code class="docutils literal notranslate"><span class="pre">NAME.before</span></code> until the new one
 finishes, and stays when the new one fails. To keep both, run it alone and give it another name.</p>
+<details>
+<summary>What is under Rarely needed</summary>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/rarely-needed.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/027663bf68cd671c91ac3a7f06e7aaaca2215f29/videos/rarely-needed.mp4" aria-label="Video: What few runs need, 0:42"></video>
+<figcaption><strong>Video, 0:42.</strong> The fold Rarely needed: a scenario that starts from another run, shares in place of single choices, and a calibration that is carried on. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="the fold Rarely needed, open: scenarios start from the run last_week, choices are shares, and the project's option people is empty. The command under the button says the same" src="_images/ui-run-rare.png" /></p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Box</p></th>
+<th class="head"><p>What it does</p></th>
+<th class="head"><p>In a terminal</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Scenarios start from</strong></p></td>
+<td><p>another run than <code class="docutils literal notranslate"><span class="pre">base</span></code>, or than that of the scenario <a class="reference internal" href="future-years.html"><span class="std std-doc">it starts from</span></a>: its final <a class="reference internal" href="scenarios.html#starting-from-the-base-run"><span class="std std-ref">road times and shadow prices</span></a> are where a scenario begins, and it is what the scenario is compared with. It has to be a run of the same households, seed and options. <strong>Nothing: afresh</strong> starts as the base did, which takes longer</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">--base</span></code>, <code class="docutils literal notranslate"><span class="pre">--cold</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Choices</strong></p></td>
+<td><p><strong>shares</strong> gives each row the share of every option in place of one choice, for a model of <a class="reference internal" href="concepts/micro-fractional.html"><span class="std std-doc">weighted segments</span></a>. When a step needs one choice for each person, as most of the starters' do, the box is grey and names the step</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">fractional</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><strong>The project's options</strong></p></td>
+<td><p>another value of <a class="reference internal" href="concepts/packages.html"><span class="std std-doc">an option of your own code</span></a> for these runs</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">--option</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Nobody makes one choice in a run of shares, so Explain and What they could choose can't open it.</p>
+<p>The number in brackets, such as <strong>Rarely needed (2 set)</strong>, counts what is not as usual when the fold is closed. Under <strong>Calibrate it</strong> the same fold holds the processor cores and
+the project's options.</p>
+</details>
 </section>
 <section id="when-the-button-is-grey">
 <h2>When the button is grey<a class="headerlink" href="#when-the-button-is-grey" title="Link to this heading">¶</a></h2>
@@ -724,7 +764,7 @@ columns since, they are worked out as you pick the calibration.</p>
 <li><p>A calibration that used up its passes can have more in the same way.</p></li>
 <li><p>When its targets changed since, the box says so, and it starts over from the best numbers so far.</p></li>
 </ul>
-<p>The app offers this for a calibration saved under its own name. For one saved under another name, use the command line.</p>
+<p>A calibration that you saved under another name has a box of its own, with the name of its run.</p>
 </section>
 </section>
 </section>
