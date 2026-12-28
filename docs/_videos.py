@@ -292,6 +292,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "app-model",
+        "Change the rules, nests and options of a model",
+        "0:53",
+        "ui-model",
+        "Change when an option can be chosen, make a nest, and add an option that starts from another one.",
+        commit="e1760ade33723c415fc78953a6e298a7f1e0913a",
+        group="videos-app",
+    ),
+    Video(
         "app-steps",
         "Settings and run order",
         "0:50",
