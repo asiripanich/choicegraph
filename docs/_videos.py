@@ -74,6 +74,14 @@ VIDEOS = (
         "Double the transit fares in a small file, compare with the base run, and see how sure the answer is.",
     ),
     Video(
+        "range-on-forecasts",
+        "A range on every forecast",
+        "1:37",
+        "how-sure",
+        "How far chance could move a result, what a survey leaves open, and a forecast for Brisbane with its range.",
+        commit="b6b6089f39e5430abcf93da609dcac597a319f2a",
+    ),
+    Video(
         "studies",
         "How sure is a forecast?",
         "1:51",
@@ -349,6 +357,15 @@ VIDEOS = (
         "ui-results",
         "Tick one run for its results, or two to put them side by side: who changed, what they could choose, and how long each step took.",
         commit="67833310cfe0c5c887303030cdfd08eb3f9b094e",
+        group="videos-app",
+    ),
+    Video(
+        "app-map",
+        "See where a scenario changes something",
+        "1:07",
+        "ui-map",
+        "Each suburb in the colour of its change, on the streets of the city: who gained tours by bike, where they go, and what could be chance.",
+        commit="cb4a94f15dc1fd2246b1b3cbaeb82a9ef7284e4f",
         group="videos-app",
     ),
     Video(

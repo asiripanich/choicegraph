@@ -64,6 +64,7 @@ PAGES: dict[str, dict[str, str]] = {
         "inputs.md": "models/inputs.md",
         "scenarios.md": "scenarios.md",
         "segments.md": "segments.md",
+        "how-sure.md": "how-sure.md",
         "studies.md": "studies.md",
         "loops.md": "models/loops.md",
         "workers-memory-chunks.md": "workers-memory-chunks.md",
@@ -77,6 +78,7 @@ PAGES: dict[str, dict[str, str]] = {
         "ui.md": "ui.md",
         "ui-run.md": "ui-run.md",
         "ui-results.md": "ui-results.md",
+        "ui-map.md": "ui-map.md",
     },
     "choicegraph-own-step": {
         "write-your-own-step.md": "models/write-your-own-step.md",

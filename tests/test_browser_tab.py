@@ -146,6 +146,11 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
     ends(page, "run-3")
     assert page.evaluate(SAME, "run-3")[1]  # it chose otherwise
 
+    page.evaluate("location.hash = 'results?base=base&runs=run-3&show=map&open=trip_mode_choice'")
+    card = page.get_by_role("article", name="Map")
+    card.get_by_role("listitem").first.wait_for()  # where it did, counted zone by zone
+    assert card.locator("canvas").count()
+
 
 def test_on_a_phone_the_one_python_does_the_run_too(opened, tmp_path):
     project = day_project.make(tmp_path / "project")

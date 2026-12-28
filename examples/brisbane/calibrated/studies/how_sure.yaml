@@ -1,0 +1,10 @@
+description: how sure can we be of what faster transit changes?
+runs: 60
+scenarios: [faster_transit]
+vary:
+  # the errors of the survey: how far each coefficient may be from its estimate, and which of them go together
+  estimations: [long_term, days, modes, destinations, trips, times, work_times, stops]
+  # The travel times come from a map and a timetable, and nobody has measured how far off they are. The 10% is our guess
+  skims:
+    "CAR_TIME|PARK_*_DRIVE": {from: -10%, to: +10%, name: car times}
+    "TRANSIT_RIDE|TRANSIT_WAIT|TRANSIT_WALK|PARK_*_RIDE|PARK_*_WAIT|PARK_*_WALK": {from: -10%, to: +10%, name: transit times}

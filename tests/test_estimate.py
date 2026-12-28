@@ -14,7 +14,7 @@ from choicegraph.cli import main
 from choicegraph.core.estimation import estimate, estimation
 from choicegraph.core.estimation.fit import Fitted, ScaleOrder
 from choicegraph.core.reporting.colour import bare
-from choicegraph.core.settings import coefficient_rows, parameters
+from choicegraph.core.settings import coefficient_rows, covariance, parameters
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.engine import _normalise_coefs
 from choicegraph.errors import SpecError
@@ -106,6 +106,16 @@ def test_an_estimation_from_the_file_to_the_project(city, capsys):
     changed = [(a.split(",")[0], b.split(",")[0]) for a, b in zip(was, now, strict=True) if a != b]
     assert {a for a, _ in changed} == {name for name, *_ in new} and all(a == b for a, b in changed)
     assert not list((city / "scenarios").iterdir()) and holds(ProjectDecl.load(city))
+    # with them, how they move together, for a study to draw: each with an error, and its limits
+    drawn = covariance.read(city / "estimations/modes/covariance.csv", "modes")
+    assert {e.name: (e.value, e.error) for e in drawn.rows} == {
+        name: pytest.approx((r["value"], r["standard_error"])) for name, r in got.items() if r["standard_error"]
+    }
+    by = {e.name: i for i, e in enumerate(drawn.rows)}
+    assert (drawn.rows[by["b_cost"]].highest, drawn.rows[by["mu[auto]"]].highest) == (0, 1)
+    assert (
+        drawn.rows[by["asc[*/bus]"]].cells == ("tour_mode: asc[*/bus]",) and len(drawn.rows[by["wtp_time"]].cells) == 4
+    )
     # once more, from the values it has now: nothing is left to gain
     assert main(["estimate", "modes", str(city)]) == 0
     fits = json.loads((city / "runs/modes/estimation/fit.json").read_text())["fits"][0]["log_likelihood"]

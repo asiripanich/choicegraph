@@ -19,6 +19,7 @@ import threading
 from collections.abc import Collection, Mapping, Sequence
 from typing import TYPE_CHECKING
 
+from ..core.packages.decl import HOUSEHOLDS, PERSONS
 from ..errors import DataError, SpecError
 from . import files
 from .edits import EditError
@@ -31,6 +32,7 @@ if TYPE_CHECKING:
 
 SUPERSEDED = {"superseded": True}
 UNITS = ("miles", "km", "kilometres", "kilometers", "minutes", "dollars")  # what a text of words.yaml may start with
+ACRONYM = 4  # a longer name in capitals is a word: DISTRICT, but SA4
 SHORT = 48  # the letters of what is said of a column where a menu lists it
 _NAME = re.compile(r"[A-Za-z0-9]*[a-z0-9_][A-Za-z0-9_]*|[A-Z0-9_]+")  # a name as a file has it, not a text for people
 
@@ -127,6 +129,35 @@ class Dashboard:
             of["said"] = words.columns.get(f"{of['table']}.{of['column']}") or plain_name(of["column"])
             for group in out["groups"][1:]:
                 group["said"] = _group(words, group, of["column"])
+        return out
+
+    def where(
+        self,
+        base: str,
+        runs: Sequence[str],
+        filters: Mapping[str, str],
+        anyway: Collection[str],
+        asks: Mapping[str, str],
+        page: str = "",
+        asked: int = 0,
+    ) -> dict:
+        """Where one of the runs differs from the base, as Board.where says it, with plain words for the places and the areas.
+        asks: run, panel, key, nest, at, by and zones, those that the page has; zones=1: by the zones as they are; page, asked: as for `view`."""
+        page = f"{page} map"
+        self._newest[page] = max(asked, self._newest.get(page, 0))
+        with self._asked:
+            if asked < self._newest[page]:
+                return SUPERSEDED
+            names = {name: asks.get(name, "") for name in ("run", "panel", "key", "at")}
+            nest, by = asks.get("nest") == "1", "" if asks.get("zones") == "1" else asks.get("by")
+            out, words = self.board.where(base, runs, filters, anyway, **names, nest=nest, by=by), self._words()
+        for place in out.get("places", ()):
+            place["said"] = _place(words, place["table"], place["column"])
+        for area in out.get("areas", ()):
+            said = words.names.get(area["column"]) or plain_name(area["column"].removesuffix("_id"))
+            area["said"] = said.capitalize() if said.isupper() and len(said) > ACRONYM else said
+        if out.get("names"):
+            out["names"] = [_area(words, *area, out["by"]) for area in zip(out["ids"], out["names"], strict=True)]
         return out
 
     def reading(self) -> dict:
@@ -320,6 +351,24 @@ def _group(words: Words, group: Mapping, column: str) -> str:
     return f"{_number(low)} to {_number(last)}" if last > low else _number(low)
 
 
+def _place(words: Words, table: str, column: str) -> str:
+    """What says where a row is, in words: Home, Workplace, Tour destination, Trip origin."""
+    from ..core.dashboard.about import place_name
+
+    link = column.rpartition(".")[2]
+    said = words.names.get(link) or plain_name(place_name(link))
+    if table in (HOUSEHOLDS, PERSONS):
+        return said
+    return f"{plain_name(table).removesuffix('s')} {said[:1].lower()}{said[1:]}"
+
+
+def _area(words: Words, value: object, label: str, column: str) -> str:
+    """The name of an area: what the project says of its code, else what words.yaml says of it, else as the zones have it."""
+    if label != str(value):
+        return label
+    return str(words.codes.get(column, {}).get(label) or label)
+
+
 def _number(x: float) -> str:
     return f"{x:,.0f}" if x == round(x) else f"{x:,.4g}"
 
@@ -401,6 +450,16 @@ def ask(dashboard: Dashboard, route: str, query: Mapping[str, str]) -> dict | No
             _filters(query.get("filters", "")),
             (of, column) if column else None,
             query.get("likely") == "1",
+            query.get("page", ""),
+            _count(query.get("asked") or "0"),
+        )
+    if route == "map":
+        return dashboard.where(
+            query.get("base", ""),
+            _names(query.get("runs", "")),
+            _filters(query.get("filters", "")),
+            _names(query.get("anyway", "")),
+            query,
             query.get("page", ""),
             _count(query.get("asked") or "0"),
         )

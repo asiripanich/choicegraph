@@ -44,6 +44,9 @@ cd examples/brisbane
 uv run choicegraph estimate modes project          # writes project/runs/modes/estimation/report.md
 uv run choicegraph run calibrated --name try --sample 100000              # about a minute; all of them: leave --sample out
 uv run --extra aequilibrae python check.py calibrated/runs/try            # beside survey, tickets and census that it has not seen
+uv run choicegraph run calibrated --scenario faster_transit --base try --sample 100000   # what would faster transit change?
+uv run choicegraph compare faster_transit calibrated
+uv run choicegraph study how_sure calibrated --sample 20000    # and how sure is that? 123 runs
 uv run choicegraph ui calibrated
 ```
 
@@ -57,7 +60,8 @@ uv run choicegraph ui calibrated
 | `times`, `work_times` | when tours leave, and leave for home |
 | `stops` | stops on the way, tours from work |
 
-The fitted values are in `project/coefficients/`. Those in `project/packages/activitysim/models/` are where the fits start.
+The fitted values are in `project/coefficients/`, and their errors in `project/estimations/*/covariance.csv`, for
+[the range of a forecast](../../docs/how-sure.md#brisbane-a-forecast-with-its-range). Those in `project/packages/activitysim/models/` are where the fits start.
 
 The models are fitted on 2017 to 2024. `calibrated/` moves some of their constants until a run does what two thirds of the households of
 2025 and 2026 did, in five stages: `homes`, `day`, `hours`, `tours` and `trips`. The other third is for the test.
