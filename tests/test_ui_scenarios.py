@@ -1,6 +1,5 @@
 """The Scenarios sheet (ui/scenario_sheet.py): what every scenario changes side by side, a cell of it, and whole scenarios."""
 
-import shutil
 from functools import lru_cache
 from pathlib import Path
 
@@ -11,7 +10,6 @@ from choicegraph.ui import scenario_sheet
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
 
-EXAMPLES = Path(__file__).parent.parent / "examples"
 CONSTANTS = "fuel: 18.29    # cents a kilometre\nwait_by_area: {1: 5.5, 2: 9.5}\n"
 DEARER = """# Fuel at 25 cents.
 description: dearer fuel
@@ -38,8 +36,16 @@ def city(tmp_path):
 
 @pytest.fixture
 def region(tmp_path):
-    """The MTC example, which has skims, tables and one scenario; its data is not there."""
-    return shutil.copytree(EXAMPLES / "mtc_small", tmp_path / "region")
+    """The test city with its zones and skims from files, which are not there, and one scenario."""
+    root = copy_city(tmp_path / "region")
+    project = root / "project.yaml"
+    told = project.read_text(encoding="utf-8").replace(
+        "data: data.py:build", "inputs: {zones: land_use.csv}\nskims: skims.omx"
+    )
+    project.write_text(told, encoding="utf-8")
+    (root / "scenarios").mkdir()
+    (root / "scenarios" / "dearer_driving.yaml").write_text("description: driving costs more\n", encoding="utf-8")
+    return root
 
 
 at = lru_cache(maxsize=2)(Workspace)  # one app for the edits of a test: each start reads the whole project
@@ -173,8 +179,8 @@ def test_a_table_is_read_from_another_file(region):
 
 def test_a_scenario_that_scales_a_skim_keeps_what_the_project_scales(region):
     project = region / "project.yaml"
-    said = project.read_text(encoding="utf-8") + "skims: [skims.omx, {times: {'*_WAIT': 0.9}}]\n"
-    project.write_text(said, encoding="utf-8")
+    said = project.read_text(encoding="utf-8")
+    project.write_text(said.replace("skims.omx", "[skims.omx, {times: {'*_WAIT': 0.9}}]"), encoding="utf-8")
     out = put(region, "dearer_driving", "skims/*_FAR", "1.1")
     assert cells(out["sheet"])["skims/*_WAIT"] == {"dearer_driving": "0.9"}
     assert next(r for r in out["sheet"]["rows"] if r["id"] == "skims/*_WAIT")["base"] == "0.9"
