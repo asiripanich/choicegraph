@@ -14,6 +14,8 @@ from polars.testing import assert_frame_equal
 import choicegraph
 from choicegraph.cli import main
 from choicegraph.core.choices.shadow_targets import ShadowTargets
+from choicegraph.core.saved.beside import told_differently
+from choicegraph.core.saved.results import Results
 from choicegraph.core.steps.step_context import StepContext
 from choicegraph.shadow import same_targets
 from citydata import PACKAGES, copy_city
@@ -213,6 +215,8 @@ def test_a_scenario_that_keeps_the_prices_moves_none_of_them(tmp_path, capsys, f
     assert kept["value"].equals(base["value"]) and kept["iterations"].to_list() == [1] * 10
     assert not kept["modelled"].equals(base["modelled"]) and not kept["converged"].any()
     assert json.loads((proj / "runs" / "pull" / "run.json").read_text())["kept_prices"] is True
+    runs = [Results.of(proj / "runs" / name, "compare") for name in ("base", "pull")]
+    assert told_differently(*runs) == []  # the base has no prices to keep, so this is no warning
 
 
 def test_prices_that_cannot_be_kept_stop_the_run(tmp_path, capsys):

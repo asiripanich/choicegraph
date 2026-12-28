@@ -20,6 +20,7 @@ from ...errors import SpecError
 from ..reporting.words import and_
 from ..settings import scenarios
 from ..settings.extends import Layer
+from ..settings.options import KEEP_PRICES_OPTION
 from ..tables import constants as constants_file
 from . import runs, seeds
 from .results import VALUES, ZERO_WHEN_MISSING, Results, groups_of, value_shown, zero_where_missing
@@ -80,7 +81,8 @@ def told_differently(a: Results, b: Results) -> list[str]:
         out.append(f"mode: {a.name} {modes[0]}, {b.name} {modes[1]}")
     was, now = (s.meta.get("options") or {} for s in (a, b))
     sources = [s.meta.get("option_sources") or {} for s in (a, b)]
-    for k in sorted({*was, *now}):
+    alone = {KEEP_PRICES_OPTION} if not (a.meta.get("scenario") and b.meta.get("scenario")) else set()
+    for k in sorted({*was, *now} - alone):  # alone: a run without a scenario has no base whose prices it could keep
         by_scenario = any(str(source.get(k, "")).startswith("scenarios/") for source in sources)
         if was.get(k) != now.get(k) and not by_scenario:
             a_has, b_has = ("has none" if o.get(k) is None else o[k] for o in (was, now))
