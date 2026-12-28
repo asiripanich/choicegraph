@@ -173,6 +173,15 @@ class Held:
         out.chains = {k: chain.copy() for k, chain in self.chains.items()}
         return out
 
+    def beside(self, other: Held, theirs: Collection[str]) -> Held:
+        """These columns, but those of the tables `theirs` as another run has them; to be read only."""
+        out = Held(self._declarations)
+        for kept, into in ((self, lambda e: e not in theirs), (other, lambda e: e in theirs)):
+            out._frames |= {e: df for e, df in kept._frames.items() if into(e)}
+            out._chosen |= {e: columns for e, columns in kept._chosen.items() if into(e)}
+        out.timetables, out.chains = other.timetables, other.chains
+        return out
+
     def part(self, keys: Keys) -> Held:
         """The columns made for some rows of each entity: those whose keys `keys` gives (None: every row)."""
         out = Held(self._declarations)

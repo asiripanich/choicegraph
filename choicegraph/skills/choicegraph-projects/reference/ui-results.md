@@ -11,6 +11,7 @@ This page shows how to read these two tabs of [the browser app](ui.md).
 | what a scenario changes, and for whom | [What they chose](#compare) |
 | where it changes something | [On a map](ui-map.md) |
 | which change did what | [What did what](https://cg.amarin.dev/stable/what-did-what.html) |
+| who gains, in dollars and minutes | [Who gains](who-gains.md) |
 | which roads are full | [Roads and transit](ui-roads.md) |
 | why few people take the bus | [What people could choose](#what-people-could-choose) |
 | how long each step took, and what an edit makes out of date | [How it ran](#how-it-ran) |
@@ -35,7 +36,7 @@ This page shows how to read these two tabs of [the browser app](ui.md).
 - **A run that failed or was stopped has no box to tick.** Click its name to see its message and the steps it got through.
 - **A run of several seeds** is one run in the list. Click its name to have its seeds under it.
 
-The first time, the tab opens with `base` beside one other run. The address holds all you picked, so a reload shows the same.
+The tab opens with `base` beside one other run. The address holds all you picked.
 The row under the title says what to see of these runs.
 
 ## What they chose

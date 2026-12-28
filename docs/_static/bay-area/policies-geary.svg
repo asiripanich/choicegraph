@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 236" width="720" height="236" role="img" aria-label="Change in boardings by group of lines" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="236" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Change in boardings with the Geary rail line, thousand a day</text>
+<text x="164.0" y="64.0" text-anchor="end" fill="var(--cg-ink, #17141f)">Lines on Geary</text>
+<path d="M244.8,48.0h392.2q3.0,0,3.0,3.0v16.0q0,3.0,-3.0,3.0H244.8Z" fill="var(--cg-high, #6d28e8)"/>
+<text x="648.0" y="64.0" text-anchor="start" fill="var(--cg-ink, #17141f)">+50.0</text>
+<text x="164.0" y="100.0" text-anchor="end" fill="var(--cg-ink, #17141f)">Muni's other lines</text>
+<path d="M244.8,84.0h-15.8q-3.0,0,-3.0,3.0v16.0q0,3.0,3.0,3.0H244.8Z" fill="var(--cg-low, #d4520e)"/>
+<text x="218.0" y="100.0" text-anchor="end" fill="var(--cg-ink, #17141f)">−2.4</text>
+<text x="164.0" y="136.0" text-anchor="end" fill="var(--cg-ink, #17141f)">BART</text>
+<path d="M244.8,120.0h-5.3q-3.0,0,-3.0,3.0v16.0q0,3.0,3.0,3.0H244.8Z" fill="var(--cg-low, #d4520e)"/>
+<text x="228.5" y="136.0" text-anchor="end" fill="var(--cg-ink, #17141f)">−1.0</text>
+<text x="164.0" y="172.0" text-anchor="end" fill="var(--cg-ink, #17141f)">All other operators</text>
+<path d="M244.8,156.0h12.8q3.0,0,3.0,3.0v16.0q0,3.0,-3.0,3.0H244.8Z" fill="var(--cg-high, #6d28e8)"/>
+<text x="268.6" y="172.0" text-anchor="start" fill="var(--cg-ink, #17141f)">+2.0</text>
+<text x="164.0" y="208.0" text-anchor="end" fill="var(--cg-ink, #17141f)" font-weight="600">All together</text>
+<path d="M244.8,192.0h380.9q3.0,0,3.0,3.0v16.0q0,3.0,-3.0,3.0H244.8Z" fill="var(--cg-high, #6d28e8)"/>
+<text x="636.7" y="208.0" text-anchor="start" fill="var(--cg-ink, #17141f)">+48.5</text>
+<line x1="244.8" x2="244.8" y1="42" y2="226" stroke="var(--cg-mid, #5e596b)"/>
+</svg>

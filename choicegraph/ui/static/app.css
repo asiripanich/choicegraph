@@ -65,6 +65,10 @@ b, strong { font-weight: 600; }
 .mark { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg, #7b2ff7, #ff2e7e 60%, #ffb21e); }
 .brand { font-weight: 600; font-size: var(--t-head); }
 .proj { font-weight: 600; margin-left: 14px; }
+.others { margin-left: 14px; color: var(--mut); text-decoration: none; }
+.others:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.others + .proj { margin-left: 0; }
+.others + .proj::before { content: "/"; margin-right: 10px; font-weight: 400; color: var(--mut); }
 .ext { color: var(--mut); font-size: var(--t-body); }
 .tabs { display: flex; gap: 2px; margin-left: 18px; }
 .tab { border: 0; background: transparent; border-radius: 7px; padding: 6px 13px; color: var(--mut); }
@@ -453,6 +457,8 @@ p.nbar { padding-top: 12px; }
 .savebar { flex: none; display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 6px 20px; border-top: 1px solid var(--line); font-size: var(--t-body); background: #fff; }
 .page > .savebar { margin-top: auto; }  /* at the bottom while the step is read too, so that a click does not miss it */
 .savebar.dirty { background: var(--acc-bg); }
+.savebar:has(> .says) { flex-wrap: wrap; row-gap: 4px; }
+.savebar > .says { flex: 1 0 100%; }
 .chlist { flex: none; max-height: 34vh; overflow: auto; border-top: 1px solid var(--line); padding: 6px 20px 10px; font: var(--t-code)/1.7 var(--mono); }
 .chg { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: baseline; font-family: var(--sans); font-size: var(--t-body); padding-top: 6px; }
 .chg .link { flex: none; white-space: nowrap; }
@@ -937,6 +943,29 @@ details.summary summary { cursor: pointer; }
   .cmap-box { height: min(56vh, 460px); }
 }
 
+/* who gains */
+.cgain { display: flex; flex-direction: column; gap: 12px; }
+.cgain h2 { font-size: var(--t-title); line-height: 1.25; }
+.cgain-one { white-space: nowrap; }
+.cgain-wide { overflow-x: auto; }
+.cgain-table { width: 100%; border-collapse: collapse; font-size: var(--t-body); font-variant-numeric: tabular-nums; }
+.cgain-table th, .cgain-table td { padding: 8px 8px 8px 0; text-align: right; vertical-align: middle; border-bottom: 1px solid var(--thin); }
+.cgain-table thead th { border-color: var(--edge); vertical-align: bottom; color: var(--mut); font-size: var(--t-small); font-weight: 400; }
+.cgain-table tr > :first-child { text-align: left; }
+.cgain-table tbody th { font-weight: 500; overflow-wrap: anywhere; }
+.cgain-table tbody th small { display: block; color: var(--mut); font-size: var(--t-small); font-weight: 400; }
+.cgain-table .cgain-bar { width: 44%; text-align: left; padding-right: 20px; }
+.cgain-bar > span { position: relative; display: block; height: 18px; }
+.cgain-bar i { position: absolute; top: 0; bottom: 0; }
+.cgain-bar .lose { background: #e2812f; border-radius: 3px 0 0 3px; }
+.cgain-bar .gain { background: #5a90dc; border-radius: 0 3px 3px 0; }
+.cgain-bar s { position: absolute; top: -5px; bottom: -5px; width: 1px; background: var(--edge-strong); }
+.cgain-bar b { position: absolute; top: 8px; height: 2px; background: var(--ink); }
+.cgain-pale i { opacity: .35; }
+.cgain-pale td { color: var(--mut); }
+.cgain-note { display: flex; flex-direction: column; gap: 5px; font-size: var(--t-body); max-width: 780px; }
+@media (max-width: 760px) { .cgain-table .cgain-bar { display: none; } }
+
 /* what the roads and the transit lines carry */
 .cnet-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 @media (min-width: 1001px) { .cnet-side { min-height: 640px; } }  /* as long as its list, so that the page stays where it is when a card takes its place */
@@ -988,7 +1017,7 @@ details.summary summary { cursor: pointer; }
 /* what they could choose, beside what they chose */
 .compare .cviews { flex-wrap: wrap; align-self: flex-start; }
 .cask { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
-.cask-one { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; font-size: var(--t-body); }
+.cask-one { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 6px 9px; font-size: var(--t-body); }
 .cask-one select { max-width: min(420px, 100%); }
 .compare .step:disabled { opacity: .45; cursor: default; background: transparent; }
 .ccould { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
@@ -1062,6 +1091,7 @@ details.summary summary { cursor: pointer; }
   .rail { width: 190px; }
   .top { height: auto; min-height: 52px; flex-wrap: wrap; padding: 6px 12px; }
   .ext { display: none; }
+  .brand:has(+ .others) { display: none; }  /* else the header takes a row more */
 }
 
 /* the Results screen: the runs, and how they went */

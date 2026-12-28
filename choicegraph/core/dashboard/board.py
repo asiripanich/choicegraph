@@ -56,7 +56,7 @@ from ..settings.project_decl import ProjectDecl
 from ..steps.package_files import own_summaries
 from ..tables.summaries import Summary
 from ..world.layout import Layout
-from . import could, network, spread, studies, where
+from . import benefits, could, gains, network, spread, studies, where
 from .about import About, ratio
 from .opened import opened
 from .rows import FEW, Column, Shown, alike, each_table, keys_for, made, one_row, usable
@@ -152,6 +152,7 @@ class Board:
         self._seen: OrderedDict[tuple, _Seen] = OrderedDict()
         self._told: OrderedDict[tuple, list[str]] = OrderedDict()
         self._abouts: OrderedDict[tuple, About] = OrderedDict()
+        self._tells: dict[tuple, bool] = {}  # whether a run can tell who gains (no lock: the list of runs never waits)
         self._summaries: tuple[object, dict[tuple[str, str], Summary]] = (None, {})  # what the files were, and hold
 
     def also(self, name: str, folder: Path) -> None:
@@ -449,6 +450,48 @@ class Board:
                 found = where.change(list(zip(own, map(count, (r for _, r in pairs)))), homes, asked.n)
             return {"run": run, "base": base, "why": "", **where.said(asked, whys, where.alone(own, asked.n), found)}
 
+    def gains(
+        self,
+        base: str,
+        runs: Sequence[str],
+        filters: Mapping[str, str] | None = None,
+        anyway: Collection[str] = (),
+        run: str = "",
+        by: tuple[str, str] | None = None,
+        on_map: bool = False,
+        area: str | None = None,
+        given_up: Callable[[], bool] = lambda: False,
+    ) -> dict | None:
+        """What one of the runs of `view` is worth to the people of the base, in money and minutes: for everyone, and for each group
+        of a column or by where they live (core.dashboard.gains). None once `given_up` says that nobody waits for it any more."""
+        first, b = self.pair(base, run, run in anyway)
+        head = {"run": run, "base": base}
+        if STUDY in (first.kind, b.run.kind):
+            return {**head, "why": f"a study's runs keep no tables, so nothing says who gains; {ONE_RUN}"}
+        if why := next((why for pair in b.pairs if (why := benefits.why_not(*pair))), ""):
+            return {**head, "why": why}
+        asked = segments.parse("filter", dict(filters)).filters if filters else {}
+        found = []
+        for a, r in b.pairs:  # outside the lock: it takes long the first time, and reads the runs on its own
+            try:
+                found.append(benefits.people(a, r, given_up))
+            except SpecError as exc:
+                return {**head, "why": _said(exc)}
+        pairs = [f for f in found if f is not None]
+        if len(pairs) < len(found):
+            return None
+        beside = [self.pair(base, name, name in anyway)[1] for name in dict.fromkeys(runs) if name not in (base, run)]
+        without = frozenset().union(*(one.skipped() for each in (b, *beside) for pair in each.pairs for one in pair))
+        ours = b.pairs[0][0]
+        model = benefits.model_of(ours.declarations) if ours.declarations is not None else None
+        assert model is not None and model[2].benefits is not None  # why_not looked
+        about = model[2].benefits
+        with self._lock:
+            still = saved_runs.claim(ours.folder)
+            said = self._ask(ours, lambda i: gains.said(i, about, pairs, asked, without, by, on_map, area))
+            still()
+        return {**head, "why": "", **said}
+
     def on_network(self, base: str, run: str = "", anyway: bool = False) -> network.Runs:
         """The base, and the run beside it, for what they put on roads and lines: of several seeds those that both have. run: ""
         for the base on its own."""
@@ -529,8 +572,16 @@ class Board:
             "ended": meta.get("ended"),
             "about": f"{whole}, {luck}",
             "network": run.kind != STUDY and network.has(run.first),  # whether it put its trips on roads or lines
+            "benefits": run.kind != STUDY and self._tells_who_gains(run.first),
             "filters": reached,  # whether any filter reaches it; else only the segments worked out as it ended
         }
+
+    def _tells_who_gains(self, run: Results) -> bool:
+        """Whether a model of the run says what a dollar or a minute is worth."""
+        key = _key(run)
+        if key not in self._tells:
+            self._tells[key] = benefits.told_by(run)
+        return self._tells[key]
 
     def _pair(self, base: Run, run: Run, anyway: bool) -> Beside:
         """Each of the run's seeds with the base's run of that seed. Runs without a common seed are of other people, and

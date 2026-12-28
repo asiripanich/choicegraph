@@ -126,6 +126,7 @@ class SystemGraph:
     dropped: dict[str, dict[str, str]] = field(default_factory=dict)
     constants_read: set[str] = field(default_factory=set)  # names of the constants (c.name) something reads
     spec_files: dict[str, list[Path]] = field(default_factory=dict)  # model step's id -> the spec files it reads
+    benefits_by: str | None = None  # the model that says what a dollar and a minute are worth
     not_loaded: list[str] = field(default_factory=list)  # model steps whose spec does not load
     # id of a logsum sub-model -> (the model, why it has no kernel plan or None): many steps read one logsum
     logsum_plans: dict[int, tuple] = field(default_factory=dict, repr=False)
