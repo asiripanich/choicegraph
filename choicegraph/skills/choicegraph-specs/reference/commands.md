@@ -9,13 +9,13 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 ```text
 usage: choicegraph [-h] [--version]
                    {graph,ui,lint,estimate,config,list,compare,compare
-                   activitysim,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
+                   activitysim,calibrate,new,copy,import,trace,status,compile,run,study,react,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,ui,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
+  {graph,ui,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,import,trace,status,compile,run,study,react,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     ui                  open the project in a local browser app: the run order, each model's
                         utilities and coefficients
@@ -44,6 +44,8 @@ positional arguments:
     run                 run the project in its run order
     study               run the project many times with uncertain numbers drawn, and say how far
                         its results can move and why
+    react               make small changes, such as dearer driving, and show how strongly results
+                        react, beside real life
     explain             why choosers chose what they chose, from a saved run
     coefficients        print a spec's coefficients: by key and alternative for p.name[..., alt]
     spec                show how a model spec reads: spec show SPEC prints its terms and
@@ -562,6 +564,42 @@ options:
                         macOS too. --workers above N is cut to N, and each of W workers gets N//W
                         threads. The command starts itself again once with the pools sized, a
                         second or two. Default: cores: in local.yaml, else every core
+```
+
+### choicegraph react
+
+```text
+usage: choicegraph react [-h] [--test NAME] [--base RUN] [--flow FLOW] [--segment NAME] [--plan]
+                         [--again] [--at-once N] [--memory GB|PERCENT] [--cores N]
+                         [project]
+
+Run each test of reactions.yaml beside a finished run, with its random draws: driving 10% dearer,
+fares 10% higher. Prints how strongly each result reacts (its elasticity), how far chance alone
+could move that, and the range known from real life that the test names. The runs are kept in
+runs/BASE-reactions/ and made once.
+
+positional arguments:
+  project              the project folder (default: the project this folder is in)
+
+options:
+  -h, --help           show this help message and exit
+  --test NAME          only this test of reactions.yaml (repeatable)
+  --base RUN           the finished run to make the changes beside (default: base)
+  --flow FLOW          the flow of run: whose base run it is, by name (default: the first in
+                       project.yaml)
+  --segment NAME       how strongly a part of the population reacts, from segments.yaml
+  --plan               say which tests have their run already; run nothing
+  --again              make every run again, also those that are there
+  --at-once N          how many runs go at the same time. Default: as many as the memory
+                       (--memory) and the cores allow
+  --memory GB|PERCENT  the memory all the runs may use together, as for choicegraph run. Default:
+                       local.yaml's memory:, else the memory available
+  --cores N            the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
+                       Polars) and every process (--workers, blocks at once, the shared phase,
+                       kernel compiling) is held to N; --cores 1 is one process on one thread, on
+                       macOS too. --workers above N is cut to N, and each of W workers gets N//W
+                       threads. The command starts itself again once with the pools sized, a
+                       second or two. Default: cores: in local.yaml, else every core
 ```
 
 ### choicegraph explain
