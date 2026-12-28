@@ -473,6 +473,12 @@ def test_an_expression_is_worth_what_it_is_in_pandas():
         "df.cars * 2": [0, 2, 4, 6],  # the column, not the constant of the same name
         "pd.cut(df.age, bins=[4, 17, 34], labels=[1, 2]).isna()": [1, 0, 0, 1],  # outside the bins: a blank
         "pd.cut(df.age, bins=[4, 17, 34], labels=[1, 2], include_lowest=True).isna()": [0, 0, 0, 1],
+        "pd.cut(df.dist, bins=[-np.inf, 1, np.inf], labels=[1, 2]).astype(float).fillna(9)": [
+            9,
+            2,
+            2,
+            1,
+        ],  # a blank is in no bin
         "(df.cars > 0).astype(int) + (df.age > 5)": [0, 2, 2, 2],  # a flag made a number adds up
         "(df.dist > 1) * 2": [0, 2, 2, 0],  # a comparison with a blank is false
         "(df.dist != 10) * 1": [1, 1, 0, 1],  # and != true

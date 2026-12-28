@@ -420,6 +420,13 @@ def test_a_row_reads_a_column_as_it_was_when_the_row_ran(tmp_path):
     assert got.derived["others"].endswith("- (age * 2 > 9) > 0")
 
 
+def test_a_column_given_again_from_a_temporary_of_itself_reads_the_first(tmp_path):
+    """The project did not load: `old` read itself in a loop."""
+    rows = [",old,persons.age * 2", ",_kept,old", ",old,_kept + 1", ",new,old"]
+    got = run(tmp_path, "persons", rows)
+    assert got.skipped == [] and got.derived == {"old": "age * 2 + 1", "new": "old"}
+
+
 def test_the_table_is_what_it_was_before_the_file_and_a_plain_name_what_the_file_gave(tmp_path):
     """ActivitySim gives the table its new columns after the last row."""
     rows = [

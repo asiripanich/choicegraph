@@ -5,6 +5,8 @@ import html
 import json
 import re
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -148,6 +150,19 @@ def test_cli(tmp_path, capsys):
         assert cli(["explain", str(out), *args]) == 2
         said = capsys.readouterr()
         assert says in said.err and said.err.count("\n") == 1 and not said.out
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a closed pipe is another error there")
+def test_a_reader_that_has_all_it_wants_is_no_error():
+    """`choicegraph graph | head -1`: the pipe is closed before the command has written it all."""
+    code = "import sys; from choicegraph.cli import main; raise SystemExit(main(['graph', sys.argv[1]]))"
+    child = subprocess.Popen(
+        [sys.executable, "-c", code, str(CITY)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+    )
+    child.stdout.close()
+    said = child.stderr.read()
+    child.stderr.close()
+    assert (child.wait(), said) == (141, "")
 
 
 def test_svg_layout():

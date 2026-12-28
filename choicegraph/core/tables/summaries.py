@@ -364,7 +364,7 @@ def counted_rows(
     weight = pl.col("weight").cast(pl.Float64) if "weight" in df.columns else pl.lit(1.0)
     df = df.with_columns(weight.alias("__w"))
     if s.where is not None:
-        df = df.filter(cexpr.to_polars(cexpr.parse(s.where), skims, df.schema, constants))
+        df = df.filter(cexpr.condition(cexpr.parse(s.where), skims, df.schema, constants))
     if s.value is not None:
         value = cexpr.to_polars(cexpr.parse(s.value), skims, df.schema, constants).cast(pl.Float64)
         df = df.with_columns(value.alias("__v")).filter(pl.col("__v").is_not_null() & pl.col("__v").is_not_nan())

@@ -524,6 +524,15 @@ def test_a_column_that_a_second_annotate_file_changes_is_the_input_files_under_a
     assert households["derived"]["income"] == "where(income_input < 0, 0, income_input)"
 
 
+def test_a_column_that_a_file_copies_and_then_changes_is_the_input_files_under_another_name(tmp_path):
+    """The project read the data file's age under that name, and the row that changes it did nothing."""
+    configs = _with_persons_rows(tmp_path / "configs", ',age,persons.age\n,age,"np.where(persons.hours > 0, 40, 10)"\n')
+    import_project([configs], tmp_path / "out")
+    persons = yaml.safe_load((tmp_path / "out/project.yaml").read_text())["inputs"]["persons"]
+    assert persons["rename"]["age"] == "age_input"
+    assert _derived(tmp_path / "out", "persons")["age"] == "where(hours > 0, 40, 10)"
+
+
 def test_a_column_given_again_after_a_model_is_left_since_the_models_before_read_it(tmp_path):
     """income_k is annotate_households.csv's, and the data file has income."""
     configs = make_configs(tmp_path / "configs")

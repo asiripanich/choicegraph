@@ -320,7 +320,9 @@ def make_slot_rows(result, slots: dict[str, np.ndarray], opts: dict) -> pl.DataF
     i, j = np.nonzero(filled)  # row-major: logged row, then slot order
     types = typ[i, j].astype(str)
     out: dict = {"_parent": result.keys[i], "weight": result.weight[i], "_type": types}
-    out |= {name: types if v is typ else v[i, j] for name, v in slots.items()}
+    for name, v in slots.items():  # the values the settings give say the type of a column, also when no slot is filled
+        values = pl.Series(list(opts["slots"][name]["values"].values()), strict=False)
+        out[name] = types if v is typ else pl.Series(v[i, j].tolist(), dtype=values.dtype, strict=False)
     out["_ordinal"] = np.where(j + 1 < KEY_ROWS, j + 1, 0)  # the slot's place; 0 marks a slot past the key numbers
     type_num, type_count = np.zeros(len(i), np.int16), np.zeros(len(i), np.int16)
     for t in np.unique(types):

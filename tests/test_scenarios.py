@@ -289,13 +289,9 @@ def test_a_scenario_takes_the_road_times_of_its_base_and_not_what_a_step_kept_be
     SkimStore(base).transposed("time", "AM")
     (base / "lines.npz").write_bytes(b"of a step")
     copy = WarmStart("runs/base", 1, store_digest(base), folder=base).copy_to(tmp_path / "scenario" / "iter_01")
-    assert sorted(f.name for f in copy.rglob("*")) == [
-        "manifest.json",
-        "skims.bin",
-        "time__AM.npy",
-        "transposed",
-        "zones.npy",
-    ]
+    kept = f"transposed/{store_digest(base)}"
+    files = ["manifest.json", "skims.bin", "transposed", kept, f"{kept}/time__AM.npy", "zones.npy"]
+    assert sorted(f.relative_to(copy).as_posix() for f in copy.rglob("*")) == files
     assert np.array_equal(SkimStore(copy).matrix("time", "AM"), SkimStore(base).matrix("time", "AM"))
 
 

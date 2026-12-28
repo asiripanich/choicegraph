@@ -124,6 +124,17 @@ def test_a_key_is_not_an_attribute_and_only_indexes():
         parse_spec(_raw(SHORT, ["p.b * (purpose == 'work')"]))
 
 
+@pytest.mark.parametrize("read", ["p.b[dest.area]", "p.b[alt.area]", "p.b[od.dist]", "c.b[dest.area]"])
+def test_a_key_that_differs_by_alternative_is_refused(read):
+    raw = {"model": "m", "unit": "tours", "od": {"orig": "chooser.home"}, "alternatives": ["zone"]}
+    raw |= {"alternatives_from": "zones"}
+    with pytest.raises(SpecError, match=r"differs by alternative.*b_x \* "):
+        parse_spec({**raw, "utilities": [f"{read} * dest.jobs"]})
+    parse_spec({**raw, "utilities": ["p.b[orig.area] * dest.jobs"]})
+    lot = {"od": {"orig": "chooser.home", "dest": "chooser.work", "via": "alt"}}
+    parse_spec({**raw, **lot, "utilities": ["p.b[dest.area] * alt.jobs"]})  # the chooser's own destination
+
+
 def test_schema_takes_both_forms():
     for keys in (SHORT, DECLARED):
         assert problems(_raw(keys), "model") == []

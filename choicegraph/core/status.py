@@ -3,8 +3,9 @@
 A run records, for every step it ran, a hash of the files the step read (core.saved.resume, run.json
 state.reads). Status hashes those files again, without loading any data, and marks a step stale when
 
-    - one of its own files changed, appeared or is gone (its spec, any file that one names, a Python module); a copy
-      with the same content in the project's own folder is no change,
+    - one of its own files changed, appeared or is gone (its spec, any file that one names, a Python module), or the file of a
+      table that it reads and that a spec names under files:; a copy with the same content in the project's own folder is
+      no change,
     - its settings changed (project.yaml's steps: may change them),
     - a setting of the whole run changed (seed, method, sample, an option, inputs:, the Python that reads the data in,
       skims:) and the command had not given another (--seed, --option),
@@ -190,6 +191,7 @@ def _own_changes(
     ran, now = resume.noted(saved), resume.constants_now(models)
     by_file = resume.by_file(saved)
     edited = set() if by_file is None else by_file.edited(models)
+    tables = resume.file_tables_changed(saved, steps.values())
 
     def why(sid: str, step: StepDecl) -> str:
         key = step_id(step)
@@ -200,6 +202,8 @@ def _own_changes(
         was, made, _ = resume.as_kept(models, step, ran)
         if diff := _diff(was.reads, made.reads):
             return diff
+        if hit := sorted(tables.keys() & (was.tables or {}).keys()):
+            return f"coefficients changed: {tables[hit[0]].name}"
         declared, formulas = resume.declared(models, touched[sid])
         ran_with = dict(was.constants)
         if by_file is not None:

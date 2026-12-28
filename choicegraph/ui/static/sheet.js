@@ -76,6 +76,9 @@ export function useNumbers(model, changes) {
   }, [model, changes]);
 }
 
+// a number in the table is the same box before and after its cell is blank: what is typed in it stays (cells: see NO_CELL)
+const boxOf = (cells) => cells.map((c) => c < NO_CELL ? -c - 2 : c).join();
+
 // One number that can be edited, in every cell it stands for. Enter saves it and goes to the number below. A number typed
 // while the one before is on its way to the file waits for the answer, and is then an edit of what the file holds. It is
 // sent wherever the keyboard is by then: only what is typed since it came back to the cell waits, or goes with Escape.
@@ -231,10 +234,10 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
 
   // ---- cells
   const cellsOf = (ref) => ref.cells[ref.picks.map((i) => picked[i] || 0).join(",")] || [];
-  const number = (ids, label, more) => html`<${Num} key=${ids.join()} cells=${ids.map(numbers.at)} label=${label} edit=${edit} locked=${locked} ...${more || {}} />`;
+  const number = (ids, label, more) => html`<${Num} key=${boxOf(ids)} cells=${ids.map(numbers.at)} label=${label} edit=${edit} locked=${locked} ...${more || {}} />`;
   // whether the term does anything for one of a head's options: what it is multiplied by may be 0 there
   const touches = (ref, h) => sheet.columns.slice(h.from, h.from + h.count).some((c) => !ref.off.includes(c.id));
-  const td = (ids, h, ref, name) => {
+  const td = (ids, h, ref, name, save = edit) => {
     const real = ids.filter((c) => c >= 0);
     const on = touches(ref, h);
     const some = real.length && real.length < ids.length;  // a nest where only some options have a number
@@ -242,11 +245,11 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     const colour = (v) => on ? shade(v, ref, numbers.scale) : "transparent";
     const of = some ? html`<span class="of">${real.length} of ${ids.length}</span>` : null;
     const blank = ids.filter((c) => c < NO_CELL);
-    if (!real.length) return blank.length ? html`<span class="td">${number(blank, label, { narrow })}</span>` : html`<${Empty} />`;
+    if (!real.length) return blank.length ? html`<span class="td">${number(blank, label, { narrow, edit: save })}</span>` : html`<${Empty} />`;
     const values = real.map((c) => numbers.at(c).value);
     const lo = Math.min(...values);
     const hi = Math.max(...values);
-    if (lo === hi || real.length === 1) return html`<span class=${`td${of ? " part" : ""}`} style=${`background: ${colour(values[0])}`}>${number(real, label, { narrow })}${of}</span>`;
+    if (lo === hi || real.length === 1) return html`<span class=${`td${of ? " part" : ""}`} style=${`background: ${colour(values[0])}`}>${number(real, label, { narrow, edit: save })}${of}</span>`;
     return html`<span class=${`td${of ? " part" : ""}`} style=${`background: ${lo * hi < 0 ? "transparent" : colour((lo + hi) / 2)}`}><button class="many" title="They differ inside this group: click to see each" onClick=${h.flip}>${fmt(lo, 1)} to ${fmt(hi, 1)}</button>${of}</span>`;
   };
   // the options that a row of one number holds for, in a few words, and all of their names
@@ -272,7 +275,9 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     }
     if (ref.span === "first") return html`${td([cells[0]], heads[0], ref, label)}${n > 1 ? html`<${Empty} span=${n - 1} />` : null}`;
     const each = heads.map((h) => ({ h, cells: cells.slice(h.from, h.from + h.count) }));
-    const cell = ({ h, cells: some }) => td(some, h, ref, label);
+    // a row stays as it is while its cells are edited: joined at once, it would take away the box that is typed in
+    const save = (...its) => { setSplit((s) => ({ ...s, [id]: true })); return edit(...its); };
+    const cell = ({ h, cells: some }) => td(some, h, ref, label, save);
     // a run of columns that hold one value is one number, unless the row was split
     const real = cells.filter((c) => c >= 0);
     const full = each.map((e) => e.cells.every((c) => c >= 0));
@@ -558,7 +563,7 @@ export function Together({ step, edit, find, changes }) {
   const words = find.trim().toLowerCase();
   const locked = !!model.coefficients_changed;
   const cell = (at, label) => at === undefined || at === NO_CELL ? html`<${Empty} />` : html`<span class="td" style=${`background: ${tint(numbers.at(at).value, numbers.scale)}`}>
-    <${Num} key=${at} cells=${[numbers.at(at)]} label=${label} edit=${edit} locked=${locked} /></span>`;
+    <${Num} key=${boxOf([at])} cells=${[numbers.at(at)]} label=${label} edit=${edit} locked=${locked} /></span>`;
   const head = (title, heads, cols) => html`<div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><span class="bt">${title}</span>${heads.map((h) => html`<span class="hc">${h}</span>`)}</div>`;
   const row = (label, body, cols) => html`<div class="tr plain" key=${label} style=${`grid-template-columns: ${cols}`}><span></span><span class="tl pad">${label}</span>${body}</div>`;
   const pairs = new Map(sheet.sets.filter((s) => s.types.length === 2).map((s) => [s.types.join("|"), s.cells]));

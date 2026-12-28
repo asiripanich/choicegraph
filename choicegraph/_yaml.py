@@ -33,11 +33,12 @@ class _Loader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):  # type: ignore[mi
 
 # YAML 1.1, which PyYAML reads, takes a number with an exponent for text unless it has a dot and the exponent a sign:
 # 1e-3 is a number here too, as in YAML 1.2, in a CSV and in an expression
-_Loader.add_implicit_resolver(
+EXPONENT: tuple[str, re.Pattern[str], list[str]] = (
     "tag:yaml.org,2002:float",
     re.compile(r"[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)[eE][-+]?[0-9]+$"),
     list("-+.0123456789"),
 )
+_Loader.add_implicit_resolver(*EXPONENT)
 
 
 def _refuse_repeated(root: yaml.Node) -> None:

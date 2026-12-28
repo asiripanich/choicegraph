@@ -90,6 +90,32 @@ def test_a_summary_is_set_beside_its_target_row_by_row(tmp_path):
     assert out[1]["note"] == "few"
 
 
+@pytest.mark.parametrize(
+    "codes, written",
+    [
+        (["01", "02", "10"], ["01", "02", "10"]),  # a county's number: text that reads as a number
+        (["2", "2.5", "1.50"], ["2", "2.5", "1.50"]),
+        (["True", "False"], ["True", "False"]),
+        ([True, False], ["True", "false"]),
+        ([1, 2, 10], ["01", "2.0", "10"]),  # numbers in the run, however the file writes them
+        ([1.5, 2.0, 10.0], ["1.50", "2", "10"]),
+    ],
+)
+def test_a_code_that_looks_like_a_number_finds_its_row_as_the_file_has_it(tmp_path, codes, written):
+    s = _summary({"from": "trips", "share_of": "mode", "within": ["county"]})
+    target = Target("s", tmp_path / "t.csv", tolerance=0.01, relative=False)
+    target.file.write_text("county,mode,target\n" + "".join(f"{c},car,0.5\n" for c in written))
+    shares = [0.1 * (k + 1) for k in range(len(codes))]
+    table = pl.DataFrame({"county": codes, "mode": "car", "count": 1.0, "share": shares})
+    out = against(s, target, table)
+    assert out["model"].to_list() == shares
+    assert not lacking(s, target, table, target.rows(s)).any()
+    folder = tmp_path / "outputs" / "travel" / "targets"
+    folder.mkdir(parents=True)
+    out.write_csv(folder / "s.csv")
+    assert f"furthest: {out['county'][0]!s}, car is".lower() in lines_of(tmp_path)[0].lower()
+
+
 @pytest.mark.parametrize("start", [0, -0.3])
 def test_a_target_finds_the_equal_bins_that_its_edges_name(tmp_path, start):
     """Three times 0.1 is 0.30000000000000004 on a computer; a person writes 0.3, or copies what the summary's file has."""
@@ -1214,6 +1240,26 @@ def test_the_run_saved_keeps_its_state_as_the_project_says(city):
     assert main(["calibrate", "modes", str(city), "--accept"]) == 0
 
 
+def test_a_watched_python_summary_that_counts_stands_beside_itself(city, capsys):
+    """A count is a whole number, and still no name of a row."""
+    travel = city / "packages" / "travel"
+    (travel / "counts.py").write_text(
+        "import polars as pl\n\n\ndef by_mode(tours):\n    return tours.group_by('tour_mode').agg(tours=pl.len())\n"
+    )
+    file = travel / "models" / "summaries.yaml"
+    line = "  by_mode: {python: counts.by_mode, reads: [tours.tour_mode]}\n"
+    file.write_text(file.read_text().replace("targets:\n", line + "targets:\n"))
+    rules = city / "calibrations" / "modes" / "calibration.yaml"
+    rules.write_text(rules.read_text().replace("watch: [modes_by_income]", "watch: [by_mode]"))
+    assert main(["run", str(city), *OPT, "-q", "--no-compile"]) == 0
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    watched = pl.read_csv(city / "runs" / "modes" / "calibration" / "watch" / "by_mode.csv")
+    assert watched.columns == ["tour_mode", "tours_before", "tours_after"]
+    for run, column in (("base", "tours_before"), ("modes", "tours_after")):
+        drawn = pl.read_csv(city / "runs" / run / "outputs" / "travel" / "summaries" / "by_mode.csv")
+        assert dict(watched.select("tour_mode", column).drop_nulls().iter_rows()) == dict(drawn.iter_rows())
+
+
 def test_the_scenario_can_be_run_again_before_it_is_accepted(done, capsys):
     city = done
     csv = city / "packages" / "travel" / "models" / "tour_mode.csv"
@@ -1644,6 +1690,7 @@ def test_a_target_row_no_choice_can_give_is_left_out_and_the_others_still_move(c
     out = capsys.readouterr().out
     assert "target s: 7 of 28 rows are left out, as no chooser of tour_mode could give them" in out
     assert "very high, drive_alone" in out and "pass 1: " in out and " of 21 target rows inside" in out
+    assert " of 21 target rows inside (" in out.partition("done in")[2] and "of 28 target rows inside (" not in out
     targets = pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv")
     assert targets.filter(pl.col("row").str.starts_with("very high"))["objective"].to_list() == [False] * 7
     shown = view(city / "runs" / "modes", None)["targets"][0]  # as the browser app has it
@@ -1651,6 +1698,58 @@ def test_a_target_row_no_choice_can_give_is_left_out_and_the_others_still_move(c
     assert all(any(r["moves"]) for r in shown["rows"])
     shifts = pl.read_csv(city / "runs" / "modes" / "calibration" / "shifts.csv")
     assert (shifts["value"].abs() > 0.01).any()  # the rows that can be met moved the shifts
+
+
+def test_a_mean_of_a_group_the_data_has_none_of_is_left_out_too(city, capsys):
+    """A mean of nobody is no number: its row has no value, and the others are calibrated without it."""
+    _own_target(
+        city,
+        "income_group,tour_mode,target\nmid,train,3\nvery high,train,3\n",
+        "{from: tours, value: 10 * (period == 'AM'), stat: mean, by: [income_group, tour_mode]}",
+        "0.5",
+    )
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    out = capsys.readouterr().out
+    assert "target s: 1 of 2 rows is left out" in out and "very high, train" in out
+    assert " of 1 target rows inside, the furthest gap" in out and "of 2 target rows inside (" not in out
+    rows = pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv").rows(named=True)
+    assert np.isnan([rows[1][c] for c in ("before", "after")]).all() and not rows[1]["objective"]
+    assert rows[0]["objective"] and rows[0]["before"] > rows[0]["after"] > 3
+    shown = view(city / "runs" / "modes", None)["targets"][0]
+    assert len(shown["rows"]) == len(shown["left_out"]) == 1
+
+
+def test_a_shift_that_wins_too_little_at_its_limit_is_not_said_to_be_there(city, capsys):
+    """A rerun with the shifts at these limits would hardly bring the shares nearer, so they stay where they were."""
+    file = city / "calibrations" / "modes" / "calibration.yaml"
+    file.write_text(file.read_text().replace("move: [-2, 2]", "move: [-0.0005, 0.0005]"))
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    out = capsys.readouterr().out
+    assert "asc {train}: +0.0000\n" in out and "is at its limit" not in out
+    assert "(a shift taken to its limit would hardly bring the values nearer, so none was moved further)" in out
+
+
+@pytest.mark.parametrize("skip", [True, False])
+def test_a_calibration_goes_on_without_the_choosers_that_a_run_goes_on_without(city, capsys, skip):
+    """skip_failed_households takes their households out; allow_zero_probs leaves their tours without a mode."""
+    model, project = city / "packages" / "travel" / "models" / "tour_mode.yaml", city / "project.yaml"
+    text = (
+        model.read_text()
+        .replace("< 999\n", "< 999 and od.dist > 9\n  shared_ride: hh.cars > 0\n")
+        .replace("od.dist <= 12", "od.dist <= 6")
+    )
+    model.write_text(text if skip else "allow_zero_probs: true\n" + text)
+    if skip:
+        project.write_text(project.read_text() + "skip_failed_households: 10%\n")
+    assert main(["run", str(city), "--name", "plain", "-q", *OPT]) == 0
+    run = choicegraph.load(city / "runs" / "plain")
+    p, tours = run.model("tour_mode").probabilities(), run.view("tours").height
+    assert (p["key"].n_unique() == tours) == skip  # all that are left chose, or some have no mode
+    capsys.readouterr()
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    rows = pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv")
+    shares = dict(p.group_by("alternative").agg(pl.col("prob").sum() / tours).iter_rows())
+    assert rows["before"].to_list() == pytest.approx([shares[mode] for mode in rows["row"]])
 
 
 def test_a_count_on_a_sample_is_held_to_the_samples_share_of_its_target(city, capsys, monkeypatch):

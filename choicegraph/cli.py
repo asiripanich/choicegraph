@@ -433,9 +433,10 @@ def cmd_calibrate(args) -> int:
         out = calibrate.write(result, saved.folder)
         if not project.plan.loops:  # a loop's road times are files of the pass that made them: kept with it
             shutil.rmtree(work, ignore_errors=True)
-        inside = int((abs(result.after - result.target) <= result.tolerance).sum())
+        best = result.passes[result.kept - 1]
+        inside, rows = best.inside, best.rows  # of those not left out
         took = mark("good", f"done in {time.perf_counter() - t:.1f} s")
-        met = mark("good" if inside == result.target.size else "care", f"{inside} of {result.target.size}")
+        met = mark("good" if inside == rows else "care", f"{inside} of {rows}")
         show(f"{took} after {len(result.passes)} passes: {met} target rows inside ({reason_text(result.reason)})")
         for shift, value in zip(result.plan.shifts, result.x):
             at_limit = value <= shift.lo + 1e-9 or value >= shift.hi - 1e-9
@@ -470,21 +471,23 @@ def cmd_calibrate(args) -> int:
             previous.restore()
             if kept:
                 print(f"the last result of calibration {cal.name} is put back as it was", flush=True)
-            _say_resume(folder, cal.name, name, began)
+            _say_resume(folder, cal, name, began, args.passes)
         return 1
     finally:
         saved.close()
     return 0
 
 
-def _say_resume(folder: Path, name: str, run: str, began: str) -> None:
+def _say_resume(folder: Path, cal: calibration.Calibration, run: str, began: str, asked: int | None) -> None:
     """After a calibration that began then has stopped: how to carry on, when a pass of it was done."""
     try:
         done = Progress.read(folder)
     except SpecError:
         return
     if done is not None and done.reason in GOES_ON and done.when >= began:
-        how = f"choicegraph calibrate {name} --resume" + (f" --name {run}" if run != name else "")
+        how = f"choicegraph calibrate {cal.name} --resume" + (f" --name {run}" if run != cal.name else "")
+        if asked and done.passes >= cal.passes:  # without it, no pass would follow
+            how += f" --passes {asked}"
         passes = "1 pass is" if done.passes == 1 else f"{done.passes} passes are"
         show(f"its {passes} kept: {mark('next', how)} carries on from there")
 
@@ -906,7 +909,8 @@ def add_estimate(commands: argparse._SubParsersAction) -> None:
     how.add_argument(
         "--accept",
         action="store_true",
-        help="make the values of the last fit the project's own: its rows go under coefficients: in project.yaml",
+        help="run nothing: make the values of the last fit the project's own, each where the value it replaces stands: in "
+        "the project's CSV, or under coefficients: in project.yaml",
     )
     p.set_defaults(fn=cmd_estimate)
 
@@ -1372,7 +1376,7 @@ def _load_spec_in_project(path):
     overlay_constants(spec, project.constants)
     if in_package and project.changed_rows:
         own = spec.coefficients
-        overlay_coefficients(spec, project.load_package(inside[1]), str(path))
+        overlay_coefficients(spec, project.declarations().packages.values())
         if spec.coefficients != own:
             show(note("with the values that coefficients: in project.yaml changes"), sys.stderr)
     return spec
@@ -1597,13 +1601,22 @@ def main(argv: list[str] | None = None) -> int:
             if more:
                 show(said(more))
         with interrupt.noted():
-            return args.fn(args)
+            code = args.fn(args)
+        print(end="", flush=True)  # what is still to be written: a reader that is gone is said here, not as Python ends
+        return code
     except (ChoicegraphError, FileNotFoundError) as exc:
         _say_error(args.command, f"{exc}{files.too_long(exc)}")
         return 2  # refused: nothing was done
     except KeyboardInterrupt:
         _say_error(args.command, "interrupted")
         return 130  # as a shell says of a command stopped by Ctrl-C
+    except BrokenPipeError:
+        try:
+            print(flush=True)
+        except BrokenPipeError:  # what read the output has all it wants: `| head`
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())  # Python writes the rest out as it ends
+            return 141  # as a shell says of a command that stopped for it
+        raise
 
 
 if __name__ == "__main__":

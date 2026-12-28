@@ -34,7 +34,7 @@ coefficients until the rows are inside (core.calibration.calibrate).
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -94,7 +94,7 @@ class Target:
         """The target CSV: its group columns, `target`, and `tolerance` as a number in the value's unit on every row;
         `use` as true or false, and `asked` and `error` (MADE), where the CSV has `use` and `n`."""
         try:
-            df = pl.read_csv(self.file, comment_prefix="#", infer_schema_length=None)
+            df = _as_written(self.file, lambda columns: self.groups(summary, columns))
         except (pl.exceptions.PolarsError, OSError) as exc:
             raise SpecError(f"{self.where}: cannot read {self.file.name}: {exc}") from None
         groups = self.groups(summary, df.columns)
@@ -200,6 +200,32 @@ class Target:
                 f"{self.where}: {self.file.name}: {COUNT}: is the number of observations of the row itself, or blank"
             ) from None
         return df.with_columns(pl.col(COUNT).fill_null(its))
+
+
+def _as_written(file: Path, groups: Callable[[list[str]], list[str]]) -> pl.DataFrame:
+    """A CSV whose group columns stay text where a number would not read as the file has it: the code 01 is not 1.
+    groups: which of its columns those are."""
+    df = pl.read_csv(file, comment_prefix="#", infer_schema_length=None)
+    text = pl.read_csv(file, comment_prefix="#", infer_schema=False)
+    codes = [c for c in groups(df.columns) if c in df.columns and c not in ("lo", "hi")]
+    return df.with_columns(text[c] for c in codes if not text[c].equals(df[c].cast(pl.String)))
+
+
+def as_in(rows: pl.DataFrame, schema: Mapping[str, pl.DataType], groups: list[str]) -> list[pl.Series]:
+    """The group columns of target rows as a table with this schema has them. Raises a PolarsError for a value that is
+    none of the column's type."""
+    out = []
+    for c in groups:
+        have, dtype = rows[c], schema[c]
+        if have.dtype == pl.String and dtype == pl.Boolean:
+            said = have.str.to_lowercase()
+            have = said.replace_strict({"true": True, "false": False}, default=None, return_dtype=pl.Boolean)
+            if have.null_count() > said.null_count():
+                raise pl.exceptions.InvalidOperationError(f"{c} is true or false")
+        elif have.dtype == pl.String and dtype.is_integer():
+            have = have.cast(pl.Float64)  # 2.0 beside 01
+        out.append(have.cast(dtype))
+    return out
 
 
 def _tolerance(raw, where: str) -> tuple[float, bool] | None:
@@ -366,7 +392,7 @@ def against(
         by = list(summary.by)
         model = model.with_columns(__n=pl.col("__n").sum().over(by) if by else pl.col("__n").sum())
     try:
-        rows = rows.with_columns(pl.col(c).cast(table[c].dtype, strict=True) for c in groups)
+        rows = rows.with_columns(as_in(rows, table.schema, groups))
     except pl.exceptions.PolarsError as exc:
         raise SpecError(
             f"{target.where}: {target.file.name}: a group value is not one the summary has: {str(exc).splitlines()[0]}"
@@ -404,7 +430,7 @@ def lacking(summary: Summary, target: Target, table: pl.DataFrame, rows: pl.Data
     """The target rows that the summary's table has no row for: a row without a value is there."""
     out = np.full(rows.height, table.is_empty())
     if groups := target.groups(summary, rows.columns):
-        rows = _edged(summary, rows.select(pl.col(c).cast(table[c].dtype) for c in groups)).with_row_index("__at")
+        rows = _edged(summary, rows.select(as_in(rows, table.schema, groups))).with_row_index("__at")
         out[rows.join(table, on=groups, how="anti", nulls_equal=True)["__at"].to_numpy()] = True
     return out
 
@@ -450,6 +476,6 @@ def lines_of(folder: str | Path) -> list[str]:
     """`line` of every summary a saved run wrote beside its target, for the run command to print."""
     out = []
     for path in sorted(Path(folder).glob(f"outputs/*/{FOLDER}/*.csv")):
-        table = pl.read_csv(path, infer_schema_length=None)
+        table = _as_written(path, lambda columns: columns[: columns.index("model")])
         out.append(line(path.stem, table, table.columns[: table.columns.index("model")]))
     return out

@@ -47,6 +47,16 @@ def test_merge_patch_turns_a_wanted_value_into_the_smallest_change():
     assert flow({"method": "simulation", "n": None}) == "{method: simulation, n: null}" and flow(10) == "10"
 
 
+def test_a_number_with_an_exponent_is_a_number_in_a_box_as_it_is_in_the_file(child):
+    assert flow("1e-3") == "'1e-3'" and load_yaml(flow(["1e-3", "2E5", 1e-9])) == ["1e-3", "2E5", 1e-9]
+    ws = Workspace(child / "child")
+    for typed, held in (("1e-3", 0.001), ("{a: 2e5, b: [1E-9, x]}", {"a": 2e5, "b": [1e-9, "x"]})):
+        ws.edit("travel.accessibility", None, "set_setting", {"key": "x", "value": typed})
+        assert load_yaml((child / "child" / "project.yaml").read_text())["steps"]["accessibility"]["with"]["x"] == held
+    with pytest.raises(EditError, match="written twice"):  # as the file would be refused
+        ws.edit("travel.accessibility", None, "set_setting", {"key": "x", "value": "{a: 1, a: 2}"})
+
+
 def test_a_setting_is_written_on_the_with_line_and_its_comment_stays():
     out = set_step_with(PACKAGE, 0, {"n": 2, "m": [1, 2]})
     assert out == PACKAGE.replace("with: {n: 1, m: [1, 2]}", "with: {n: 2, m: [1, 2]}")

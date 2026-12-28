@@ -95,7 +95,7 @@ def turns(
     if part.decl.method != "eet":
         raise SpecError("the run kept no random draws to choose again with (method: eet does)")
     asked, choice = _asked(part, model, key, "run")
-    found, its = asked.switches(choice, {}, turns=False), its or read(part, model, key)
+    found, its = asked.switches(choice, {}, turns=False)[0], its or read(part, model, key)
     if its.draw is None or not found.choosers["drawn"].all():
         raise DataError("the random draws of this choice cannot be made again")
     total, took = np.array([np.add(its.utility, its.draw)]), np.array([its.took])

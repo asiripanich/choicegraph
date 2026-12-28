@@ -461,7 +461,8 @@ def _on_the_table(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataF
             ctx.keep_columns(model, res.keys, {c: got[c] for c in seq.keep})
         parts.append(res)
         marks.append(round_mark(res.keys, r))
-    result = combine(parts, model)
+    # nobody is in a round, as in a small block: a run on no rows, whose result says what the alternatives are
+    result = combine(parts or [ctx.run(model, compiled, now().clear())], model)
     result.rounds, result.read = add_marks(marks), _read(ctx, model, read, result)
     return result
 

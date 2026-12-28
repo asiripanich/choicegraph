@@ -93,7 +93,8 @@ def distances(project: Path):
 
 
 def boardings(project: Path, trips: pl.DataFrame, weight: float) -> pl.DataFrame:
-    """How often the trips of a run board a line, by the four parts of a weekday that the tickets tell apart."""
+    """How often people board a line on the trips of a run, by the four parts of a weekday that the tickets tell apart. Each of a trip's
+    `people` has a ticket."""
     trips = trips.rename({"destination_id": "destination", "origin_id": "origin"}, strict=False)
     trips = trips.filter(pl.col("trip_mode").cast(pl.String).is_in(["WALK_TRANSIT", "PARK_RIDE", "KISS_RIDE"]))
     zone = pl.read_parquet(project / "inputs/zones.parquet")["zone_id"].to_numpy()
@@ -101,11 +102,12 @@ def boardings(project: Path, trips: pl.DataFrame, weight: float) -> pl.DataFrame
     hour, out = trips["depart"].to_numpy(), trips["outbound"].to_numpy()
     way = np.where(trips["trip_mode"] == "WALK_TRANSIT", "TRANSIT", np.where(out, "PARK_OUT", "PARK_BACK"))
     period = np.array(["EA", "AM", "MD", "PM", "EV"])[np.searchsorted([6, 9, 15, 19], hour, side="right")]
-    boards = np.zeros(len(trips))
+    boards = np.zeros(len(trips))  # by the trip's people together
     with omx.open_file(str(project / "inputs/skims.omx")) as f:
         for w, p in {*zip(way.tolist(), period.tolist(), strict=True)}:
             here = (way == w) & (period == p)
             boards[here] = np.asarray(f[f"{w}_BOARDS__{p}"])[at[0][here], at[1][here]]
+    boards *= trips["people"].to_numpy()
     # an hour's trips leave evenly through it, so half of those from 8 to 9 come before 8:30
     early = np.where(hour < 8, 1.0, np.where(hour == 8, 0.5, 0.0))
     day = np.where(hour < 15, 1.0 - early, 0.0)
@@ -200,9 +202,9 @@ def compare(run: Path, work: Path) -> pl.DataFrame:
         tables.append(both.with_columns(pl.col("seen", "model").fill_null(0).cast(pl.Float64)))
     everyone = pl.scan_parquet(project / "inputs/households.parquet").select(pl.len()).collect().item()
     paid = tickets(work / "data/tickets-2025-10.zip")
-    paid = boardings(project, ran["trips"], everyone / len(ran["households"])).join(
-        paid, on="group", maintain_order="left"
-    )
+    together = ran["tours"].select("tour_id", people=pl.col("number_of_participants").fill_null(1))
+    trips = ran["trips"].join(together, on="tour_id")
+    paid = boardings(project, trips, everyone / len(ran["households"])).join(paid, on="group", maintain_order="left")
     tables.append(paid.select(measure=pl.lit("boardings a weekday"), group="group", seen="seen", model="model"))
     tables += [f(project, run, work).with_columns(pl.col("seen", "model").cast(pl.Float64)) for f in (commutes, cars)]
     return pl.concat(tables)

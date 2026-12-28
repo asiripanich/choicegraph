@@ -27,6 +27,104 @@ can change between releases, and no compatibility shims are kept.
   needs the right to make symbolic links.
 - **A run that has just started is no longer listed as "unreadable".** `choicegraph list` and the browser app could read `run.json` while it was
   being written for the first time.
+- **A spec under `logsums:` that has a `sample:` of its own is refused by `choicegraph lint` and before the run**, with what
+  to do. It passed lint and stopped in the middle of the run. A logsum that another model reads is worked out over
+  every alternative.
+- **A coefficient or a constant indexed by a column of the alternative is refused by `choicegraph lint`**, such as `p.b[dest.area_type]`
+  in a destination model, and the message shows how to write it. It passed lint and stopped the run with an error from Python.
+- **A skim store copied over an older one is read whole.** After `rsync -a`, `cp -a` or an unzip, which keep the time each file
+  was made, a destination model could go on reading the old store's skims for the way back (`do.`), and nothing said so. If you
+  have done that, run again.
+- **Two-zone skims are made again when `pair_skims:` or `ignore_skims:` changes**, as in the SANDAG project (`pairs` and `ignore` of
+  `write_two_zone_store`). The run went on reading the skims as they were first made, and nothing said so.
+- **`where: worker` works on a column that holds 0 and 1**, as a CSV often has it: in a summary, in a calibration's targets worked out
+  from a survey, and as `firms[relocating]` in a choice among entities. It stopped with an error from Polars, while a model's
+  `filter:` took it.
+- **A target for a code such as `01` finds its row.** A code of text that reads as a number (a county's `001`, a class called `1.50`, `True`) was read
+  as that number, so every run set its rows beside a model value of 0, and a calibration left them out as misspelt.
+- **A summary under a calibration's `watch:` that counts in whole numbers stands before beside after.** One in Python with `pl.len()` had its count taken
+  for the name of the row, so the file and the report had two half empty rows for each group.
+- **A calibration to a mean leaves out a row for a group that the data has none of**, as the guide says and as it did for shares and counts. It stopped
+  at the first pass with "the run has no rows".
+- **The last line of `choicegraph calibrate` counts the rows that it calibrated to**, as every pass and the report do. With rows left out it could say
+  "21 of 28 target rows inside (every calibrated target row is inside its tolerance)".
+- **`choicegraph calibrate NAME --resume` sees a summary that `watch:` or `objective: false` names only now, or that was changed.** The first pass had not run far enough
+  to show it, so the report left it out, or gave it no values before, without a word. The calibration now starts over from the best shifts, and says so.
+- **`choicegraph calibrate` goes on without the choosers that a run goes on without**: those with no available alternative in a model with `allow_zero_probs: true`, and
+  the households that `skip_failed_households:` leaves out. It stopped at the first pass, where `choicegraph run` went on.
+- **A calibration that ends because the limits leave the shifts too little to win says so.** It said "a shift is at its limit" of shifts that had not moved at all.
+- **`choicegraph run --from` reads an edited alternatives file.** After an edit to a table that a spec names under `files:`, such as the
+  vehicle types or the hours of a tour, `status` listed the right steps, but `run --from` and `choicegraph.resume` made them again with the table as it
+  was, and said nothing.
+- **`choicegraph run --from` refuses an edit to `entities.yaml` that only a new run can take in**: another `draw:` of a column, where the
+  steps were made again with the old random numbers and nothing said so, and a new column of the inputs that a step reads, which stopped the run
+  with an error of Polars.
+- **`cg.model(...)` on a finished run also warns when the model's own step changed what the model reads**, after the choice: the prices that a
+  `then:` sets, or the link of the chosen row. It gave the probabilities at the new prices, and said nothing.
+- **`status` and `run --from` see an edited alternatives file that a Python step reads.** A step that reads such a table (`files:` of a spec)
+  without naming its file was not listed as stale, and `run --from` kept what it had made of the old table, and said nothing.
+- **`skims: {store: skims.omx}` says what to write instead**: `store:` names a folder. The message was that `inputs/skims.omx` is missing, with the
+  file there.
+- **`choicegraph list | head -3` ends without a Python traceback**, and so does every other command whose output is cut off by what reads it.
+- **`coefficients:` in `project.yaml` or a scenario reaches every model that reads the CSV, from whatever folder.** A logsum spec in a folder or a package
+  of its own that names the CSV as `../tour_mode_choice.csv` kept the old values without a word. A model whose CSV is in a folder below was
+  refused with "there is no coefficients file", and now takes changes too. A value that the CSV beside it (`file:`) gives as well is refused.
+- **`choicegraph lint` names a CSV of coefficients that nothing reads and a misspelt folder of `packages/`** in a project that `extends:` another, with the
+  name it was probably meant to have. Such a copy (`tour_mode_choce.csv`, `packages/activitysm/`) changed nothing, and lint said that all was well.
+- **`choicegraph estimate --help` says where `--accept` writes**: into the project's CSV, where the value stands in one. It named only `project.yaml`.
+- **`explain` answers for a model that chooses in rounds before the households are divided**, such as SANDAG's vehicle type choice, also after a run in
+  blocks. It said that a later step had changed the rounds, which none had. A run in blocks that you have needs to run again.
+- **A run of the SANDAG starter in which nobody makes a joint tour goes on**, such as one of a few households or a small block. It stopped at
+  `joint_tour_scheduling` with "cannot write 'Object' datatype". So did any project whose step makes rows with `slots:`.
+- **`explain` names the options of a model that chooses in rounds, such as vehicle type choice, also when one block of the run had nobody to choose.** It
+  gave bare numbers (`took 8` for `took kind 8`), and in a loop a pass with no choosers beside one with some stopped the run.
+- **A run of the SANDAG starter in more blocks than its few households fill goes on.** A block with no persons stopped at `cdap` with "'NoneType' object
+  has no attribute 'select'".
+- **Import from ActivitySim: a row that changes a column counts, also where an earlier row of the same file copies that column** (`age, persons.age`, then
+  `age, np.where(...)`). The project kept the data file's values and said nothing. Import such configs again.
+- **Import from ActivitySim: `pd.cut(...).astype(float)` of a blank stays a blank**, as in pandas. Where the last bin has no upper end, the project gave it the
+  last bin's label.
+- **Import from ActivitySim: an annotate file may give a column again from a temporary of its own first value** (`x`, `_keep = x`, `x = _keep + 1`). The project
+  did not load ("derived columns read each other in a loop").
+- **`compare activitysim` scales the park and ride lots of a run on a sample of the households**, as ActivitySim does. It took every lot
+  at its full size, so tours that ActivitySim sent off a full lot were reported as choices of the project that differ.
+- **Import from ActivitySim: `final_tours` has each tour's park and ride lot (`pnr_zone_id`) and `final_trips` each trip's parking zone (`parking_zone_id`)**, -1 for
+  none, as ActivitySim writes them. The tables were written without them, and the report did not say so.
+- **A GeoJSON file whose shapes are only numbered 0, 1, 2, ... no longer gives zones the shape of another zone.** With no `id:` under `map:`, the numbers that
+  GeoPandas' `to_json` gives the rows were taken for the zones' own. The app now says which property has them.
+- **A zone that was deleted from a shapefile in an editor is no longer drawn.** The editor leaves its old shape in the file with a mark, which was not looked at. A
+  column with a name such as `NÚMERO` is found too when the file is not in UTF-8.
+- **Lint says when a GeoJSON file for `map:` is not in degrees**, as its map has no scale then.
+- **`choicegraph explain --what-if` says where its count for everyone is not what a run gives**: in models whose choices hang on each other, such as the day
+  pattern of a household (`cdap`), the tours of a person that are scheduled one after the other, and places with shadow prices. Each choice is made again with the
+  others as they were. For one change of the MTC starter's `cdap` it said that 554 of 2,442 persons would choose another day, and a run gave 708.
+- **Compare: a filter that is being written counts in the run that is compared with now.** When another run was picked under "Compared with", the open
+  editor kept "Keeps … tours", the columns and the numbers beside the values of the run before. It asks again now, and it closes when you go back to
+  other filters.
+- **Compare: "Every run" of a row waits for its new numbers when a run was made again.** The dots of the run as it was stayed under the numbers of the
+  run as it is, until the answer came.
+- **Compare: "Saved to …" is said only of the tables that were saved.** When other filters or runs were picked while the tables were written, it
+  appeared under those.
+- **Households: a run that is made again under its name is shown as it is now.** While the page stayed open, a household kept the choices of the run
+  before, and a click on one of them could open that of the new run.
+- **Compare: the list of decisions no longer says "Nothing changed." when something did.** A change that rounds to 0.0 points, such as one tour of
+  40,000, and one in the tables by zone alone, are now said to be that.
+- **A number like `1e-3` can be typed for a setting in the browser app.** It was refused ("the edit did not read back as meant"), though the
+  files take it.
+- **The browser app says what to do when a model's terms are written between `[` and `]`** (`utilities: [p.a * x, p.b * y]`): give each a line of its
+  own to change them there. Before, it showed a Python error.
+- **A calibration that was started with a larger `--passes` than its file allows, and stopped, carries on where it was.** `--resume` alone, which the
+  command and the app's "Carry on" button named, goes by the file's `passes:`, so it made no other pass when more than those were done. Both now give the
+  number of passes too.
+- **Codes that start with a zero show as they are in the Results tab.** A summary by county showed `06075` as 6,075; the saved CSV was right.
+- **A number typed over one that was just put in a blank cell is saved whole.** In the browser app's tables, `-0.7` typed while the number before was
+  still being saved could end in the file as `-0`. The same happened over a cell that was just emptied, and in a row whose
+  numbers had just become equal, which the table then drew as one.
+- **The Brisbane example counts everyone who boards.** `check.py` sets a run's boardings of transit beside the tickets that were sold, and counted the
+  trip of a family of three as one passenger. Now each of them boards: 610,000 on a weekday, 3% more than the tickets say, where the page said 2%. The
+  models and their coefficients are the same.
+- **The Brisbane example's page on travel times said that they include 3 minutes to get in and out of the car.** The travel times that the models read
+  do not: only the chart adds them. The page now says so.
 - **Converting the skims of a small region takes a Mac under a second, not 25** (826 matrices of 25 zones). A matrix of up to 128 zones stays in
   memory until the store is written, where it had up to three files of its own on the way. The store is the same byte for byte, and bigger matrices
   are converted as before. In Python, `SkimStoreWriter.filling`, a `with` block, is in place of `SkimStoreWriter.target`.

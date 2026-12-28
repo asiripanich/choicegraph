@@ -468,6 +468,12 @@ def _entry(entry, where: str) -> Entry:
             raise SpecError(f"{where} has unknown keys {sorted(unknown)}; allowed: store, omx, small_zones, times")
         if not isinstance(entry.get("store"), str):
             raise SpecError(f"{where}: store: names the skim store folder")
+        if entry["store"].endswith(".omx"):
+            folder = entry["store"].removesuffix(".omx")
+            raise SpecError(
+                f"{where}: store: names a folder, and {entry['store']} is an OMX file; write omx: {entry['store']}, and "
+                f"store: {folder} for the folder that it is converted to"
+            )
         omx = entry.get("omx") or []
         omx = [omx] if isinstance(omx, str) else list(omx)
         if not all(isinstance(p, str) for p in omx):

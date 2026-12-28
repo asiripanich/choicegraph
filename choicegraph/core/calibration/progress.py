@@ -46,6 +46,11 @@ def asked(at: "Plan", options: dict[str, Any]) -> dict[str, Any]:
         "targets": {m.name: text([m.rows.to_dicts(), m.weight, m.loss, m.rerun]) for m in at.matched},
         "method": text([at.cal.method.use, at.cal.method.options, follows]),
         "options": {name: json.loads(text(value)) for name, value in options.items()},
+        # whose values before come from the first pass's full run
+        "beside": {
+            **{name: text(vars(s)) for name, s in at.watched.items()},
+            **{r.name: text([vars(r.summary), r.target.value]) for r in at.reported},
+        },
     }
 
 
@@ -166,6 +171,10 @@ class Progress:
             self.changed.append("the method")
         if had != given:
             self.changed.append(f"the options ({_shown(had)}; now {_shown(given)})")
+        seen = self.asked["beside"]
+        beside = [name for name, what in now["beside"].items() if seen.get(name) != what]
+        if beside:
+            self.changed.append(f"what is only reported ({and_(beside)})")
         if self.changed:
             return self
         if self.reason not in GOES_ON:

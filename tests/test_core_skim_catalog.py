@@ -50,6 +50,7 @@ def test_parse_takes_a_store_or_a_list_of_them():
         (["a", 3], "give an OMX file"),
         (["a", {"store": "b", "small_zones": "s"}], "small_zones: goes with the first store"),
         (["a.omx", {"store": "a", "omx": "b.omx"}], "lists the store a twice"),
+        ({"store": "a.omx"}, "store: names a folder, and a.omx is an OMX file; write omx: a.omx, and store: a"),
     ],
 )
 def test_parse_names_the_problem(raw, message):

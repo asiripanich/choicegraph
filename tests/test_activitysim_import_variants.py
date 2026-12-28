@@ -442,6 +442,7 @@ def test_a_column_that_a_later_model_makes_is_not_there_yet(tmp_path):
 
 
 PARKING = "parking_location_choice"
+WRITES = ("write_trip_matrices", "write_tables")
 AUTO = "AUTO_MODES: [DRIVEALONEFREE, DRIVEALONEPAY]\n"  # which ActivitySim 1.6 asks for, and ARC's own file has not
 
 
@@ -457,7 +458,7 @@ def _by_segment(file: Path) -> dict[str, list[float]]:
 
 def test_arcs_parking_model_is_a_choice_of_the_zone_to_park_in(tmp_path):
     """ARC's example has it switched off. tests/data/parking_location is the same spec, written by hand."""
-    models = ["initialize_landuse", "initialize_households", "free_parking", "parking_location", "write_trip_matrices"]
+    models = ["initialize_landuse", "initialize_households", "free_parking", "parking_location", *WRITES]
     yml = theirs("prototype_arc", f"{PARKING}.yaml") + AUTO
     report = variant(tmp_path, ("prototype_arc", *MTC), models, {f"{PARKING}.yaml": yml})
     assert not report.rows and not [note for note in report.notes if "parking" in note]
@@ -472,6 +473,7 @@ def test_arcs_parking_model_is_a_choice_of_the_zone_to_park_in(tmp_path):
     assert got["filter"] == "chooser.is_park_eligible" and got["allow_zero_probs"] is True
     assert got["od"] == {"orig": "chooser.origin", "dest": "chooser.destination", "via": "alt"}
     assert got["availability"].startswith("alt.is_parking_zone and ")
+    assert {"parking_zone_id": "fill(parking_zone, -1)"} in model(tmp_path, "write_tables")["trips"]["columns"]
     assert got["keys"]["parking_segment"]["from"] == "chooser.parking_segment"
     said = "\n".join(got["utilities"])
     for part in (

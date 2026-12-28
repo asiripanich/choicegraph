@@ -36,12 +36,15 @@ def test_kind_ranks_members_and_stores_the_pattern(tmp_path):
     assert hh["n_home"].to_list() == expect["cdap_activity"].to_list()  # the stored column is counted
 
 
+OPTION = (
+    "group_option:\n  label: J\n  requires: \"n('M') + n('N') >= 2\"\n"
+    "  terms:\n    - {when: \"n('M') + n('N') >= 2\", coef: coef_joint}\n"
+)
+OPTION_COEFS = "name,index,value\nb_m,,1.5\nasc_n,,3.0\ncoef_H_11,,-4.0\ncoef_joint,,5.0\n"
+
+
 def test_joint_tour_option_is_stored_on_households(tmp_path):
-    option = (
-        "group_option:\n  label: J\n  requires: \"n('M') + n('N') >= 2\"\n"
-        "  terms:\n    - {when: \"n('M') + n('N') >= 2\", coef: coef_joint}\n"
-    )
-    make(tmp_path, CDAP + option, "name,index,value\nb_m,,1.5\nasc_n,,3.0\ncoef_H_11,,-4.0\ncoef_joint,,5.0\n")
+    make(tmp_path, CDAP + OPTION, OPTION_COEFS)
     d = describe(tmp_path)
     assert not d.problems, d.problems
     cg = choicegraph.open(tmp_path)
@@ -53,6 +56,15 @@ def test_joint_tour_option_is_stored_on_households(tmp_path):
     # the option is only open to households with two out, and it is very likely there
     assert (hh["has_joint_tour"].to_numpy() <= (out["cdap_activity"].to_numpy() >= 2)).all()
     assert hh["has_joint_tour"].sum() >= 1
+
+
+def test_the_joint_tour_option_of_households_with_nobody_in_them_is_empty(tmp_path):
+    """As in a small block of a run."""
+    make(tmp_path, CDAP + OPTION, OPTION_COEFS)
+    cg = choicegraph.open(tmp_path)
+    cg.world.remove("persons", [1, 2, 3, 4, 5])
+    cg.simulate()
+    assert cg.view("households")["has_joint_tour"].to_list() == [None, None]
 
 
 def test_ties_in_the_rank_break_by_person_id_not_row_position(tmp_path):
