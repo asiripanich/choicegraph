@@ -702,9 +702,23 @@ not. Lint says so.</p></li>
 <a class="reference internal" href="#say-where-the-files-come-from"><code class="docutils literal notranslate"><span class="pre">fetch:</span></code></a> that brings it.</p></li>
 </ul>
 <p>A zone's dot, and one that has no shape in the file, stands where the zones table says: in its columns <code class="docutils literal notranslate"><span class="pre">x</span></code> and <code class="docutils literal notranslate"><span class="pre">y</span></code>, or <code class="docutils literal notranslate"><span class="pre">lon</span></code> and <code class="docutils literal notranslate"><span class="pre">lat</span></code>.</p>
+<details>
+<summary>Where the path starts, and when <code>id:</code> can be left out</summary>
 <p>The path starts at the project folder. <code class="docutils literal notranslate"><span class="pre">id:</span></code> can be left out when the property has the name of the zones table's key, or when the number is the
 shape's own <code class="docutils literal notranslate"><span class="pre">id</span></code> in a GeoJSON file (not where these only count the shapes from 0, as <code class="docutils literal notranslate"><span class="pre">to_json</span></code> of GeoPandas writes them). A project that extends another writes only the keys that change, and shows the shapes of the other while it
 has no file of its own at that path. The <a class="reference internal" href="../quickstart.html"><span class="std std-doc">MTC starter</span></a> has a <code class="docutils literal notranslate"><span class="pre">map:</span></code> for MTC's zones.</p>
+</details>
+</section>
+<section id="streets-under-the-map">
+<h3>Streets under the map<a class="headerlink" href="#streets-under-the-map" title="Link to this heading">¶</a></h3>
+<p><img alt="Where an eleven-year-old goes to school, with the streets on: the map of San Francisco in pale colours, and over it the zones in violet, darker where the chance is higher, with his way from home to school" src="../_images/ui-household-streets.png" /></p>
+<p><strong>Streets</strong> draws the map of OpenStreetMap in pale colours under the zones. It is off until you turn it on, and your browser remembers it.</p>
+<ul class="simple">
+<li><p><strong>It needs the internet.</strong> While it is on, your browser asks openstreetmap.org for pictures of the place that you look at, and sends nothing of your model.
+Without a connection the map is as before, and its corner says so.</p></li>
+<li><p><strong>It needs to know where the zones are</strong>: a file in degrees, or in the coordinates of web maps, says that by itself. For other flat maps, such as UTM or
+State Plane, install pyproj beside choicegraph: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">pyproj</span></code>. If the zones can't be placed, the corner of the map says why.</p></li>
+</ul>
 </section>
 </section>
 <section id="input-checks">
@@ -842,6 +856,7 @@ has the whole page.</p>
 <li><a class="reference internal" href="#adapters">Adapters</a></li>
 <li><a class="reference internal" href="#run-on-a-sample">Run on a sample</a></li>
 <li><a class="reference internal" href="#the-shapes-of-the-zones">The shapes of the zones</a></li>
+<li><a class="reference internal" href="#streets-under-the-map">Streets under the map</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#input-checks">Input checks</a></li>

@@ -398,6 +398,9 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>Streets under the map of the Households tab.</strong> A button lays the zones over OpenStreetMap, in pale colours. It is off until you turn it on, and only then does the browser
+ask openstreetmap.org for pictures of the place you look at. It works for zones in degrees and in the coordinates of web maps; other flat maps, such as UTM and State Plane, need
+pyproj (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">pyproj</span></code>), and the map says so (<a class="reference internal" href="../models/inputs.html#streets-under-the-map"><span class="std std-ref">Streets under the map</span></a>).</p></li>
 <li><p><strong>A step can run in blocks of its own, or on every household together.</strong> <code class="docutils literal notranslate"><span class="pre">blocks:</span></code> on a step, in its file or under <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, says how many
 blocks of households it runs in when the run is in blocks: <code class="docutils literal notranslate"><span class="pre">activitysim.tour_mode_choice:</span> <span class="pre">{blocks:</span> <span class="pre">1}</span></code> has every household together, <code class="docutils literal notranslate"><span class="pre">{blocks:</span> <span class="pre">4}</span></code> four blocks, and the steps
 without it run in the run's number. The choices are those of a run in one piece
