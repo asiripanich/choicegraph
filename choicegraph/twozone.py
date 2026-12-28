@@ -13,12 +13,17 @@ Layout of a small zones folder (format "choicegraph-small-zones/1")
     pairs<k>_start.npy where each origin's pairs start in pair list k (zones + 1 values)
     pairs<k>_dest.npy  the destination of each pair, as a position in zones.npy, int32
     <NAME>__ALL.npy    one float32 value per pair
+    transposed/<digest>/pairs<k>/   pair list k by destination in place of origin (start.npy, dest.npy and a
+                       <NAME>__ALL.npy for each of its skims), made when a kernel first asks
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
+import shutil
+import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import cached_property, partial
@@ -26,12 +31,13 @@ from pathlib import Path
 
 import numpy as np
 
-from .data import PARALLEL_GATHER_MIN, Skims
+from .data import PARALLEL_GATHER_MIN, CodedMatrix, Skims
 from .errors import DataError
 from .kernels.worth import pays
-from .skimstore import ALL, SkimStack, SkimStore, check_name, let_go, scaled, unlocked
+from .skimstore import ALL, SkimStack, SkimStore, _digest, _newer, check_name, let_go, scaled, unlocked
 
 FORMAT = "choicegraph-small-zones/1"
+TURN_PAIRS = 1 << 20  # pairs of a list that `_turn` holds at once
 
 
 @dataclass
@@ -94,6 +100,10 @@ class SmallZones:
     zone_ids: np.ndarray
     large_ids: np.ndarray
     pairs: dict[str, PairSkim] = field(default_factory=dict)
+    folder: Path | None = None  # where they are mapped from
+    lists: dict[str, int] = field(default_factory=dict)  # skim -> the number of its pair list in the folder
+    digest: str = ""  # of the folder's manifest
+    _turned: dict[str, PairSkim] = field(default_factory=dict, repr=False)
 
     @classmethod
     def open(cls, folder: str | Path, times: Mapping[str, float] = {}) -> "SmallZones":
@@ -116,7 +126,86 @@ class SmallZones:
                     np.load(folder / f"pairs{k}_dest.npy", mmap_mode="r"),
                 )
             pairs[e["name"]] = PairSkim(*lists[k], np.load(folder / e["file"], mmap_mode="r"), times.get(e["name"]))
-        return cls(np.load(folder / "zones.npy"), np.load(folder / "large_zones.npy"), pairs)
+        numbers = {e["name"]: e["pairs"] for e in manifest["matrices"]}
+        ids = np.load(folder / "zones.npy"), np.load(folder / "large_zones.npy")
+        return cls(*ids, pairs, folder, numbers, _digest(mf.read_bytes()))
+
+    def transposed(self, name: str) -> PairSkim:
+        """The pair skim by destination in place of origin: `start` says where each destination's pairs start and `dest`
+        holds their origins, in order. A kernel that reads from every zone to one walks along such a row. Like
+        `SkimStore.transposed`, the first process that asks makes it, as files that every later one maps; it is
+        held in memory where the folder cannot be written to."""
+        if name not in self._turned:
+            pair = self.pairs[name]
+            start, dest, values = self._turned_list(name)
+            self._turned[name] = PairSkim(start, dest, values, pair.times)
+        return self._turned[name]
+
+    def _turned_list(self, name: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        pair, zones = self.pairs[name], len(self.zone_ids)
+        if self.folder is not None:
+            file = f"{name}__{ALL}.npy"
+            made = self.folder / "transposed" / self.digest / f"pairs{self.lists[name]}"
+            with contextlib.suppress(OSError):
+                if not _newer(made / "start.npy", self.folder / "manifest.json"):
+                    same = [n for n, k in self.lists.items() if k == self.lists[name]]  # the skims of its list
+                    _write_turned(made, pair, {f"{n}__{ALL}.npy": self.pairs[n].values for n in same}, zones)
+                return (
+                    np.load(made / "start.npy"),
+                    np.load(made / "dest.npy", mmap_mode="r"),
+                    np.load(made / file, mmap_mode="r"),
+                )
+        dest, values = np.empty(len(pair.dest), np.int32), np.empty(len(pair.dest), pair.values.dtype)
+        return _turn(pair, zones, dest, [(pair.values, values)]), dest, values
+
+
+def _turn(pair: PairSkim, zones: int, dest: np.ndarray, skims: list[tuple[np.ndarray, np.ndarray]]) -> np.ndarray:
+    """Write the pairs of a list by destination: their origins into `dest`, and each (values, into) of `skims`. Gives
+    where each destination's pairs start. It goes through the list in the order of the origins, a part at a time, so
+    that no more than that part is in memory beside the files."""
+    n = len(pair.dest)
+    parts = [slice(a, min(a + TURN_PAIRS, n)) for a in range(0, n, TURN_PAIRS)]
+    count = np.zeros(zones, np.int64)
+    for part in parts:
+        count += np.bincount(pair.dest[part], minlength=zones)
+    start = np.concatenate([[0], np.cumsum(count)])
+    room = start[:-1].copy()  # where the next pair of each destination goes
+    for part in parts:
+        origin = np.searchsorted(pair.start, np.arange(part.start, part.stop), side="right") - 1
+        order = np.argsort(pair.dest[part], kind="stable")
+        to = np.asarray(pair.dest[part])[order]
+        here = np.bincount(to, minlength=zones)
+        at = room[to] + np.arange(len(to)) - (np.cumsum(here) - here)[to]
+        dest[at] = origin[order]
+        for values, into in skims:
+            into[at] = values[part][order]
+        room += here
+    return start
+
+
+def _write_turned(made: Path, pair: PairSkim, files: dict[str, np.ndarray], zones: int) -> None:
+    """`_turn` into the folder `made`, whole or not at all: under another name first."""
+    made.parent.mkdir(parents=True, exist_ok=True)
+    scratch = Path(tempfile.mkdtemp(dir=made.parent, suffix=".tmp"))
+    try:
+        n = len(pair.dest)
+        create = lambda file, dtype: np.lib.format.open_memmap(scratch / file, mode="w+", dtype=dtype, shape=(n,))
+        dest = create("dest.npy", np.int32) if n else np.empty(0, np.int32)
+        skims = [(v, create(file, v.dtype) if n else np.empty(0, v.dtype)) for file, v in files.items()]
+        np.save(scratch / "start.npy", _turn(pair, zones, dest, skims))
+        if not n:  # an empty file cannot be mapped while it is written
+            for file, empty in (("dest.npy", dest), *zip(files, (into for _, into in skims))):
+                np.save(scratch / file, empty)
+        del dest, skims  # Windows moves no folder with a mapped file
+        scratch.chmod(0o755)
+        shutil.rmtree(made, ignore_errors=True)  # older than the zones it is of
+        try:
+            scratch.rename(made)
+        except OSError:
+            if not (made / "start.npy").exists():  # else another process made it meanwhile
+                raise
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
 
 
 class SmallZonesWriter:
@@ -138,6 +227,7 @@ class SmallZonesWriter:
         self.folder.mkdir(parents=True, exist_ok=True)
         let_go(self.folder, sorted(p.name for p in self.folder.glob("*.npy")))
         (self.folder / "manifest.json").unlink(missing_ok=True)
+        shutil.rmtree(self.folder / "transposed", ignore_errors=True)
         self._zones = Skims(self.zone_ids, {})
         self._entries: list[dict] = []
         self._files: list[str] = []
@@ -306,6 +396,23 @@ class TwoZoneSkims(Skims):
             f"skim {name!r}: there is no whole matrix between small zones ({len(self.zone_ids)} of them); "
             f"read pairs with lookup(), part of it with block(), or the large zones' with whole.matrix()"
         )
+
+    def parts(
+        self, name: str, period: str, transposed: bool = False
+    ) -> tuple["np.ndarray | CodedMatrix | None", np.ndarray, PairSkim | None]:
+        """What a skim is read from, for a kernel: (its matrix between large zones, or None; the row of it that each
+        small zone reads; its pairs of small zones, or None). transposed: from the second zone to the first."""
+        self._check(name)
+        pairs = None
+        if name in self.small.pairs:
+            pairs = self.small.transposed(name) if transposed else self.small.pairs[name]
+        if name not in self._large_names:
+            return None, self._first_row, pairs
+        return (self.large.transposed if transposed else self.large.matrix)(name, period), self.large_at, pairs
+
+    @cached_property
+    def _first_row(self) -> np.ndarray:
+        return np.zeros_like(self.large_at)
 
     def _check(self, name: str) -> None:
         if name not in self._large_names and name not in self.small.pairs:

@@ -14,6 +14,8 @@ can change between releases, and no compatibility shims are kept.
   ([Future years](docs/future-years.md)).
 - **A scenario's `skims: {times: ...}` goes over the project's own one skim at a time.** It took the place of all of it, so a scenario with faster transit lost what the project scales. A scenario that names its own skims still leaves the project's
   `times:` out.
+- **Models of a project with two zone levels run in compiled code.** Those that read skims, such as mode choice and the zones of trips, were computed with NumPy. With 10,000 of PSRC's households the zones of
+  trips take 4 s in place of 69, and every choice is the same. `choicegraph compile` makes the code for them ahead ([Two zone levels](docs/develop/skims.md#two-zone-levels)).
 - **`choicegraph status` no longer calls a run stale when a setting says the same in other words**: the patterns of `times:` or the keys of `rename:` in another order, or a skim times 1. A run
   saved before this is called stale once.
 - **`choicegraph lint` reads the file of every scenario**, also without `--scenario`, and reports one that can't be read or that starts from a scenario that is not there.
