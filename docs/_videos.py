@@ -470,6 +470,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "run-only-what-changed",
+        "Run only what changed",
+        "0:50",
+        "ui-run",
+        "Change a number of one model. Twelve of 45 steps run again, and the others are taken from the run you have.",
+        commit="053178c08274b9cd5facdbc06d3af1f5f909337a",
+        section="#run-only-what-changed",
+        group="videos-app",
+    ),
+    Video(
         "set-up-a-calibration",
         "Set up a calibration in the browser",
         "1:09",
@@ -616,6 +626,16 @@ VIDEOS = (
         "in-your-browser",
         "One page holds the app, a project and Python: change a number, run the 45 steps and compare, with nothing to install.",
         commit="fe367e586fdb5038b45c4389e983153175f28774",
+        group="videos-app",
+    ),
+    Video(
+        "download-this-project",
+        "Take your model home from the browser",
+        "0:50",
+        "in-your-browser",
+        "What you changed in the browser tab, as a zip that opens on your computer and makes the same choices.",
+        commit="58f8696d5efbaccc39f6a23d4d7d20ce27604795",
+        section="#download-this-project",
         group="videos-app",
     ),
     Video(
