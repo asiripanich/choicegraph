@@ -894,6 +894,7 @@ details.summary summary { cursor: pointer; }
 .cnet-card { position: relative; display: flex; flex-direction: column; gap: 6px; }
 .cnet-card .cnet-say { padding-right: 46px; }
 .cnet-card .cnet-close { position: absolute; right: 0; top: 2px; }
+.cnet-homes { align-self: flex-start; }
 .cnet-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .cnet-table th { font-weight: 400; text-align: left; color: var(--mut); padding: 4px 5px; vertical-align: top; }
 .cnet-table thead th { font-size: 11.5px; vertical-align: bottom; overflow-wrap: anywhere; }

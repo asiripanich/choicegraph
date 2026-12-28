@@ -42,6 +42,11 @@ can change between releases, and no compatibility shims are kept.
   seed, the households, what happens to someone with no possible choice, and the options of the project's own code); what a run keeps; and this machine (its memory, its cores and its
   folders, in `local.yaml`). A row says whether the value is the starter's, the project's own or the standard one. A change is listed with those of the models, and goes back
   with Undo ([Project settings in the app](docs/ui-project.md)).
+- **Bring your own data files in the browser app.** The Project tab opens on a new page, **Data**: the file of each table, and beside each column that the models need the column
+  of the file that fills it, with some of its values. Those that look right are taken with one button, and `project.yaml` gets the file with its `rename:` and `links:`. The page also names what is not
+  there yet with the command that brings it, and sets the skims (files, stores over one another, `times:`), the files of the maps, a `data:` function and the commands of `fetch:`
+  ([Data](docs/ui-project.md#data)).
+- **A file over another project's inputs may name the column of a link under `links:` alone.** `lint` and the run asked to take the `rename:` of the project below for that link out first.
 - **Every number of a model can be changed in the browser app, also after a calibration.** A model with numbers that `coefficients:` in project.yaml changes, as
   `choicegraph calibrate --accept` leaves it, could only be read there. A number now changes where it stands: as a value in project.yaml, in the CSV of changed rows that it
   names, or in the project's own CSV.
@@ -90,6 +95,10 @@ can change between releases, and no compatibility shims are kept.
   the new step `aequilibrae.road_users` puts each group on the paths of the last road assignment, and `aequilibrae.transit_assign` puts each on the lines. **Who uses it**, in the
   app's Roads and transit, draws where one group is more or less than its usual share, and the card of a road or a line has a bar for each group. `examples/mtc_small` splits
   its trips by income and purpose ([Who uses each road and line](docs/extensions/aequilibrae.md#who-uses-each-road-and-line)).
+- **See where those live who use a road or a transit line.** **Show where they live**, on the card of a road or a line in Roads and transit, shades the homes of the people on it,
+  by zone or by larger areas, for everybody or one group. AequilibraE's select link follows the run's trips over the road, and its strategies those on the line, when it is asked:
+  no run gets slower for it. An extension's own assignment can do the same (`follow` of its `ExtensionStep`)
+  ([Where they live](docs/ui-roads.md#where-they-live)).
 - **`map:` in `project.yaml` takes `nodes:`**, a CSV or Parquet file with the place of each node of the network, in degrees or in the coordinates of the zones' file. The map of the
   roads needs it, and no run reads it. A column `name` in the files of the links and the transit lines says what the app calls them. The scripts of the Bay Area's
   network write both.

@@ -9,10 +9,11 @@ export function Problems({ problems, open, here }) {
 }
 
 // what a run needs and does not find on this machine, each with the command that brings it; the page looks again by itself
-export function ToGet({ items }) {
+// head, says: other words than those for what a run needs
+export function ToGet({ items, head = "Before a run", says }) {
   const one = items.length === 1, commands = items.filter((t) => t.command).length;
-  return html`<div class="fit care toget" role="status"><b>Before a run</b>
-    <p>A run needs ${one ? "this, and it is" : "these, and they are"} not on this machine yet. ${commands ? `Run ${commands > 1 ? "each command" : "the command"} in a terminal, in any folder. ` : ""}This note goes away once ${one ? "it is" : "they are"} there.</p>
+  return html`<div class="fit care toget" role="status"><b>${head}</b>
+    <p>${says || `A run needs ${one ? "this, and it is" : "these, and they are"} not on this machine yet.`} ${commands ? `Run ${commands > 1 ? "each command" : "the command"} in a terminal, in any folder. ` : ""}This note goes away once ${one ? "it is" : "they are"} there.</p>
     ${items.map((t) => html`<div key=${t.text}><div>${t.text[0].toUpperCase() + t.text.slice(1)}. ${t.command ? `${t.how}:` : ""}</div>
       ${t.command ? html`<${Command} text=${t.command} />` : null}</div>`)}</div>`;
 }

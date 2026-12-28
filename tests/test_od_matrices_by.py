@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 
 from choicegraph.core.lint.graph import describe
-from choicegraph.core.tables.matrices import Msa, OdMatrices, sum_trips
+from choicegraph.core.tables.matrices import Msa, OdMatrices, added_up, each_trip, sum_trips
 from choicegraph.errors import DataError
 from citydata import copy_city
 
@@ -94,3 +94,15 @@ def test_a_split_by_nothing_there_is_reported(tmp_path, by, says):
     package = proj / "packages" / "travel" / "package.yaml"
     package.write_text(package.read_text() + STEP.format(by=by))
     assert says in "\n".join(str(p) for p in describe(proj).problems)
+
+
+def test_the_trips_one_by_one_add_up_to_the_matrix():
+    rows = pl.DataFrame(
+        {"id": [1, 2, 3, 4], "a": [10, 10, 10, 20], "b": [20, 20, 10, 10], "period": ["AM", "AM", "PM", "AM"]}
+    ).with_columns(mode=pl.Series(["drive", "share", "drive", "walk"]), income=1, home=pl.Series([7, 8, 9, 7]))
+    zones = np.array([20, 10])
+    each = each_trip("p.trips", rows, "id", OPTIONS, None, zones, None, "AM", ["home"])["car"]
+    assert each.sort("home").select("home", "trips").rows() == [(7, 1.0), (8, 0.5)]
+    cells = added_up(each["cell"].to_numpy(), each["trips"].to_numpy(), 2)
+    m = sum_trips("p.trips", "trips", rows, "id", OPTIONS, None, zones)
+    assert m.full(cells).tolist() == m.dense(("car", "AM")).tolist() == [[0, 0], [1.5, 0]]

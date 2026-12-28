@@ -97,11 +97,11 @@ def assignment(start: Start | None) -> Any:
     return _with(Iterations)
 
 
-def cheapest(times: list[np.ndarray], groups: bool = False) -> Any:
+def cheapest(times: list[np.ndarray], groups: bool = False, through: str = "") -> Any:
     """AequilibraE's TrafficAssignment, which puts all trips on the paths that are cheapest at each of `times` in turn, and
     leaves each class's vehicles on each link in `assignment.volumes`, by time and class (with groups, a column for each matrix
-    of the class). It prepares the classes once, which
-    takes longer than a path search."""
+    of the class; with through, the name of a set of links that every class selects, instead the class's trips on them between every two
+    zones, as a sparse matrix). It prepares the classes once, which takes longer than a path search."""
     from aequilibrae.traffic.linear_approximation import LinearApproximation
 
     class Loads(LinearApproximation):
@@ -112,8 +112,12 @@ def cheapest(times: list[np.ndarray], groups: bool = False) -> Any:
 
         def _load(self, inputs, c, time: np.ndarray) -> np.ndarray:  # as each iteration does
             inputs.update_costs(time, c.fixed_cost)
+            if through:
+                c.results.output.reset()  # else its trips add up from one time to the next
             inputs.driver.run(c.results.output)
             c.results.state.update_totals()
+            if through:
+                return sum(m.tocsr() for m in c.results.select_link_od.matrices[through].values())  # type: ignore[return-value]
             return c.results.link_loads.copy() if groups else c.results.total_link_loads.copy()
 
     return _with(Loads)

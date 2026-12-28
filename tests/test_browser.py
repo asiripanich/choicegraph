@@ -24,6 +24,7 @@ import yaml
 import calibration_city
 import dashboard_city
 import day_project
+import filecity
 import network_runs
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
@@ -1057,6 +1058,33 @@ def test_who_uses_the_roads_and_the_lines(app, page, city):
     side.get_by_text("Only about 20 sampled trips use it, too few to say who they are.").wait_for()
 
 
+def test_where_those_live_who_use_a_road(app, page, city, monkeypatch):
+    network_runs.assigned(city / "runs" / "base")
+    network_runs.used(city / "runs" / "base")
+    network_runs.places(city, ", zones: inputs/zones.geojson")
+    shape(city, {401 + i: (i, -1, i + 1, 2) for i in range(3)})
+    network_runs.followed(monkeypatch, (401, 402, 403))
+    go(page, app, "results?base=base&show=roads&time=AM&pick=link:1")
+    side = page.locator(".cnet-side")
+    side.get_by_role("button", name="Show where they live").click()
+    side.get_by_role("heading", name="Where those who drive on Road 1 live").wait_for()
+    side.get_by_text("about 450 vehicles of residents, from 45 sampled trips").wait_for()
+    rows = lambda: [" ".join(row.split()) for row in side.locator("ol li").all_inner_texts()]
+    assert rows() == [
+        "Zone 401 44% about 200, from 20 sampled trips",
+        "Zone 403 33% about 150, from 15 sampled trips",
+        "Zone 402 22% about 100, from 10 sampled trips",
+    ]
+    page.locator(".cask-one select").first.select_option("1")
+    side.get_by_text("about 350 vehicles of residents, from 35 sampled trips").wait_for()
+    page.reload()
+    side.get_by_text("about 350 vehicles of residents, from 35 sampled trips").wait_for()  # the address has it all
+    page.get_by_role("button", name="PM", exact=True).click()
+    side.get_by_text("Only about 6 sampled trips of them use it in PM, too few to say where they live.").wait_for()
+    side.get_by_role("button", name="Back to Road 1").click()
+    side.get_by_role("heading", name="Road 1").wait_for()
+
+
 def test_the_two_ways_of_a_street_lie_side_by_side_and_the_pointer_finds_each(app, page):
     """Two links between the points 0, 0 and 100, 0, in a window of 200 by 100 pixels around their middle."""
     go(page, app, "results")
@@ -1169,6 +1197,8 @@ def test_a_constant_is_changed_added_and_taken_back_on_the_project_tab(app, page
     file.write_text(text, encoding="utf-8")
     go(page, app)
     page.get_by_role("navigation", name="Screens").get_by_role("button", name="Project").click()
+    page.get_by_role("heading", name="Data", exact=True).wait_for()
+    page.get_by_role("complementary").get_by_role("button", name="Constants").click()
     page.get_by_role("heading", name="Constants").wait_for()
     fuel = page.get_by_label("fuel", exact=True)
     fuel.fill("20")
@@ -1193,6 +1223,97 @@ def test_a_constant_is_changed_added_and_taken_back_on_the_project_tab(app, page
     page.get_by_role("button", name="Revert this page", exact=True).click()
     sees(page, "Everything is back as it was", ".savebar")
     assert file.read_text(encoding="utf-8") == text and fuel.input_value() == "18.29"
+
+
+@pytest.fixture
+def filed(tmp_path):
+    """A project that reads its tables from files: it has a household file whose columns have other names."""
+    yield from served(filecity.make(tmp_path))
+
+
+def nothing_to_the_side(page) -> bool:
+    return page.locator("html").evaluate("e => e.scrollWidth - e.clientWidth") <= 1
+
+
+def test_a_household_file_with_other_column_names_is_matched_and_run_with_no_file_opened(filed, page):
+    root = filed.answers.workspace.root
+    go(page, filed, "project/data")
+    sees(page, "Missing: inputs/households.parquet or .csv")
+    file = page.get_by_label("File of Households")
+    file.fill("my_households.csv")
+    file.press("Enter")
+    sees(page, "0 of 4 columns matched")
+    columns = page.get_by_role("table", name="Columns of Households")
+    columns.get_by_role("button", name="Use the 4 that look right").click()
+    sees(page, "All 4 columns matched", ".stable.open")
+    assert page.get_by_label("Column for home_zone").input_value() == "home_taz"
+    said = "households: {file: my_households.csv, rename: {hhno: hh_id, hh_income: income, autos: cars}"
+    assert said in (root / "project.yaml").read_text(encoding="utf-8")
+    page.wait_for_selector(".fits")  # lint has looked: every step fits
+
+    page.get_by_role("navigation", name="Screens").get_by_role("button", name="Run").click()
+    page.get_by_label("Save it as").fill("first")
+    page.get_by_role("button", name="Start the run").click()
+    page.get_by_role("heading", name="first finished").wait_for(timeout=90 * SECONDS)
+    assert json.loads((root / "runs/first/run.json").read_text(encoding="utf-8"))["status"] == "finished"
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_columns_are_matched_one_by_one_and_taken_back(filed, page, width):
+    root = filed.answers.workspace.root
+    before = (root / "project.yaml").read_text(encoding="utf-8")
+    page.set_viewport_size({"width": width, "height": 844})
+    go(page, filed, "project/data")
+    file = page.get_by_label("File of Households")
+    file.fill("my_households.csv")
+    file.press("Enter")
+    page.get_by_role("button", name="Use autos for cars").click()
+    sees(page, "1 of 4 columns matched")
+    page.get_by_label("Column for income").select_option("autos")  # which leaves cars with none
+    page.wait_for_function("() => document.querySelector('[aria-label=\"Column for cars\"]').value === ''")
+    assert "rename: {autos: income}" in (root / "project.yaml").read_text(encoding="utf-8")
+    assert nothing_to_the_side(page)
+    page.get_by_role("button", name="More about this file").click()
+    page.get_by_label("Lines to pass over").fill("#")
+    page.get_by_label("Lines to pass over").press("Enter")
+    page.get_by_role("button", name="Undo Lines to pass over").wait_for()
+    assert "comment: '#'" in (root / "project.yaml").read_text(encoding="utf-8") and nothing_to_the_side(page)
+    page.get_by_role("button", name="Undo Households").click()
+    sees(page, "inputs/households.csv is not there yet.")
+    assert (root / "project.yaml").read_text(encoding="utf-8") == before
+
+
+def test_skims_are_read_times_a_number_and_a_command_is_added(filed, page):
+    root = filed.answers.workspace.root
+    before = (root / "project.yaml").read_text(encoding="utf-8")
+    go(page, filed, "project/data")
+    page.get_by_role("button", name="Read some times a number").click()
+    page.locator("input:focus").wait_for()
+    page.keyboard.type("*_fare")
+    page.get_by_label("Number", exact=True).fill("1.2")
+    page.keyboard.press("Enter")
+    sees(page, "3 skims.")
+    skims = "skims:\n  store: base\n  times:\n    '*_fare': 1.2\n"
+    assert (root / "project.yaml").read_text(encoding="utf-8") == before + skims
+    pattern = page.get_by_label("Which skims 1")
+    pattern.fill("tram")
+    pattern.press("Enter")
+    sees(page, "No skim is named tram.")
+    page.get_by_role("button", name="Delete tram").click()
+    page.get_by_label("Which skims 1").wait_for(state="detached")
+    assert (root / "project.yaml").read_text(encoding="utf-8") == before
+
+    page.get_by_role("button", name="Add a command").click()
+    for label, typed in (
+        ("What it brings", "the survey"),
+        ("Its files, with commas", "households"),
+        ("The command", "get it"),
+    ):
+        page.get_by_label(label).fill(typed)
+    page.keyboard.press("Enter")
+    sees(page, "To bring the survey, run:")  # beside the file that is missing
+    said = (root / "project.yaml").read_text(encoding="utf-8")
+    assert said == before + "fetch:\n  the survey:\n    files: [households]\n    command: get it\n"
 
 
 def cell(page, row: str, scenario: str):
@@ -1618,16 +1739,21 @@ def days(lived):
 def shaped(lived, tmp_path_factory):
     """The same project, which also has the shapes of its zones."""
     root = shutil.copytree(lived, tmp_path_factory.mktemp("shaped") / "project")
+    shape(root, AREAS)
+    with (root / "project.yaml").open("a", encoding="utf-8") as project:
+        project.write(f"map: {{zones: inputs/zones.geojson, credit: '{CREDIT}'}}\n")
+    yield from served(root)
+
+
+def shape(root: Path, areas: dict[int, tuple[float, float, float, float]]) -> None:
+    """Write inputs/zones.geojson, whose zones are these rectangles."""
     features = []
-    for zone, (west, south, east, north) in AREAS.items():
+    for zone, (west, south, east, north) in areas.items():
         ring = [(west, south), (east, south), (east, north), (west, north), (west, south)]
         area = {"type": "Polygon", "coordinates": [[(x / 111, y / 111) for x, y in ring]]}  # in degrees
         features.append({"type": "Feature", "properties": {"zone_id": zone}, "geometry": area})
     zones = json.dumps({"type": "FeatureCollection", "features": features})
     (root / "inputs" / "zones.geojson").write_text(zones, encoding="utf-8")
-    with (root / "project.yaml").open("a", encoding="utf-8") as project:
-        project.write(f"map: {{zones: inputs/zones.geojson, credit: '{CREDIT}'}}\n")
-    yield from served(root)
 
 
 def told(app, route: str, run: str = "base", **query: object) -> dict:
@@ -2179,7 +2305,7 @@ def test_on_a_phone_the_steps_fold_away_until_they_are_asked_for(app, page):
     assert page.is_visible(".head h1") and not steps.first.is_visible()
     sees(page, f"2 of {steps.count()}", ".fold")
 
-    for place in ("constants", "run", "keep", "machine"):
+    for place in ("data", "constants", "run", "keep", "machine"):
         go(page, app, f"project/{place}")
         page.wait_for_selector(".settings .srow, .sadd")
         assert page.locator("html").evaluate("e => e.scrollWidth - e.clientWidth") <= 1  # nothing to the side

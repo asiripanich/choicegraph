@@ -21,6 +21,7 @@ import threading
 import time
 from pathlib import Path
 
+import polars as pl
 from playwright.sync_api import Page, sync_playwright
 
 from choicegraph.ui.server import App
@@ -121,9 +122,24 @@ def edits(camera: Camera) -> None:
     camera.shoot("ui-steps")
 
 
-def settings(camera: Camera) -> None:
-    """The four pages of the Project tab, each with a change."""
+OTHER_NAMES = {
+    "HHID": "hh_id", "TAZ": "home_taz", "PERSONS": "hh_size", "income": "hh_income", "workers": "n_workers", "VEHICL": "cars",
+    "HHT": "hh_type",
+}  # fmt: skip
+
+
+def settings(camera: Camera, project: Path) -> None:
+    """The pages of the Project tab, each with a change."""
     page = camera.page
+    households = pl.read_csv(project / "inputs/households.csv").rename(OTHER_NAMES)
+    households.write_csv(project / "inputs/my_households.csv")
+    camera.go("project/data", height=800)
+    type_number(page, "File of Households", "my_households.csv")
+    page.get_by_role("button", name="Use the 6 that look right").click()
+    page.get_by_text("6 of 7 columns matched").wait_for()
+    page.evaluate("document.activeElement.blur()")
+    camera.shoot("ui-project-data")
+    page.get_by_role("button", name="Undo Households").click()
     camera.go("project/constants", height=770)
     type_number(page, "costPerMile", "21")
     camera.shoot("ui-project")
@@ -261,7 +277,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         models(camera)
         formulas(camera)
         edits(camera)
-        settings(camera)
+        settings(camera, project)
         scenarios(camera, folder / "bay_area")
         runs(camera, folder / "mtc_small")
         browser.close()

@@ -331,7 +331,7 @@ def typed(text: str, takes: dict, like: object = GONE) -> object:
         raise EditError(f"{words!r} does not read as YAML: {_why(exc)}") from None
     if isinstance(value, (int, float)) and not isinstance(value, bool):  # 0x10, 1_000, 1:30
         return words
-    return words if takes and fits(words) and not fits(value) else value
+    return words if takes and fits(words) and ("#" in words or not fits(value)) else value  # YAML passes over # and on
 
 
 def _of_the_page(value: object) -> object:
@@ -445,6 +445,7 @@ def set_key(ws: "Workspace", _step: str, file: str, args: dict) -> dict:
 
 
 def _set_key(ws: "Workspace", file: str, args: dict) -> dict:
+    from .data_page import as_mapping
     from .settings_changed import parents
 
     path = tuple(k if isinstance(k, int) else str(k) for k in args.get("path") or ())
@@ -461,6 +462,7 @@ def _set_key(ws: "Workspace", file: str, args: dict) -> dict:
         value = GONE if value_at(parents(loaded), path) == value else value
 
     def edit(text: str) -> str:
+        text = as_mapping(text, path) if kind in ("project", "scenario") else text
         now = value_at(held(text), path)
         if "was" in args and as_json(now) != as_json(args["was"]):
             said = ["" if x is None else flow(x) for x in (as_json(now), args["was"], as_json(value))]
