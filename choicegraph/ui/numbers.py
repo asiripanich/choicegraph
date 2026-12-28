@@ -389,7 +389,7 @@ def take_back(
             to |= {n: then.own.get(n) for n in its}
     top = ws.root / PROJECT
     start = next((c.after for c in made if c.path == top), None)
-    if not to and start is None:
+    if not (to or start or every):
         return made
     ends: dict[Number, Entry | None] = {**now.own, **to}
     as_then = all(equal(_text(ends.get(n)), _text(then.own.get(n))) for n in both)

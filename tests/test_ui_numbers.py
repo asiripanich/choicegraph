@@ -7,6 +7,7 @@ import pytest
 
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.engine import KEY_SEP, index_patterns, load_coefficients
+from choicegraph.errors import SpecError
 from choicegraph.ui.edits import EditError
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city, copy_with_destination
@@ -248,25 +249,39 @@ GIVEN = {
 }
 
 
-@pytest.mark.parametrize("own", [False, True], ids=["a starter's CSV", "its own CSV"])
-@pytest.mark.parametrize("given", GIVEN)
-@pytest.mark.parametrize("seed", range(2))
-def test_after_any_edits_a_run_reads_what_the_page_shows_and_a_revert_gives_the_files_back(tmp_path, own, given, seed):
+def _cases(seeds: range, edits: int, *marks) -> list:
+    return [
+        pytest.param(given, own, seed, edits, marks=marks, id=f"{given}, {'its own CSV' if own else 'a starter'}, {seed}")
+        for given in GIVEN for own in (False, True) for seed in seeds
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("given", "own", "seed", "edits"), [*_cases(range(1), 3), *_cases(range(1, 5), 8, pytest.mark.slow)]
+)
+def test_after_any_edits_a_run_reads_what_the_page_shows_and_a_revert_gives_the_files_back(
+    tmp_path, given, own, seed, edits
+):
     root, (said, rows) = copy_city(tmp_path / "city"), GIVEN[given]
     text = (root / "project.yaml").read_text() if own else PROJECT
     root = project(root if own else tmp_path / "child", text + said, **{"rows": rows} if rows else {})
     if not own:
         text = PROJECT
     before, ws, r = files_in(root), Workspace(root), random.Random(seed)
-    for _ in range(5):
+    for _ in range(edits):
         shown = numbers(ws)
         cells = r.sample(list(shown), r.choice([1, 1, 3]))
         typed = {c: r.choice(["", "0", f"{r.randrange(9)}.50", shown[c]]) for c in cells}
-        put(ws, typed)
+        try:
+            put(ws, typed)
+            read = of_a_run(root)
+        except (EditError, SpecError) as no:  # a row of a model's CSV with no value left
+            assert "has no value" in str(no)
+            continue
         assert numbers(ws) == {c: v for c, v in {**shown, **typed}.items() if v} or all(
             float(v) == float({**shown, **typed}[c]) for c, v in numbers(ws).items()
         )
-        assert on_the_page(ws) == of_a_run(root)
+        assert on_the_page(ws) == read
         lines = (root / "project.yaml").read_text().splitlines()
         assert [x for x in text.splitlines() if x not in lines] == []
     edited = files_in(root)
