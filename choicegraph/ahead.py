@@ -10,6 +10,7 @@ since the households of a chunk live near each other: named beforehand, the disk
 from __future__ import annotations
 
 import mmap
+import sys
 from collections.abc import Callable
 from functools import cached_property
 
@@ -77,7 +78,7 @@ def read_ahead(parts: list[tuple[mmap.mmap, int, tuple[int, int], int, Cells]]) 
     """Ask for the pages of these parts of mapped files: (map, the byte its matrix starts at, its shape, the bytes of a
     cell, the cells). The matrices with the fewest pages to read come first, and those that the memory cannot hold until
     they are read are left out. Returns the bytes asked for: 0 where the system takes no such request (Windows)."""
-    if not hasattr(mmap, "MADV_WILLNEED"):
+    if sys.platform == "win32":
         return 0
     asked = [
         (held, start // PAGE, cells.runs(start % PAGE, shape, itemsize))

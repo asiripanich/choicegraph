@@ -1,6 +1,6 @@
 """Skims larger than the memory: a kernel names the pages it is about to read, and the disk brings them in together."""
 
-import mmap
+import sys
 
 import numpy as np
 import pytest
@@ -59,7 +59,7 @@ def test_a_store_that_does_not_fit_is_read_by_the_cells(store, tmp_path, monkeyp
         assert itemsize == matrix.dtype.itemsize and np.array_equal(there, matrix)
 
 
-@pytest.mark.skipif(not hasattr(mmap, "MADV_WILLNEED"), reason="Windows takes no such request")
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows takes no such request")
 def test_what_the_memory_cannot_hold_is_left_out(store, monkeypatch):
     held, width = store._data(), ZONES * 4
     part = lambda rows: (held, 0, (ZONES, ZONES), 4, Cells(lambda: (np.arange(rows), None)))
