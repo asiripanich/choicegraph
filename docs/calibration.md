@@ -185,6 +185,8 @@ packages/activitysim/models/tour_mode_choice.csv: 41 cells written
 scenarios/work_modes.yaml taken away: the project itself is calibrated now
 ```
 
+A scenario that [started from](future-years.md) it starts from the project from then on, which has the same numbers.
+
 `--accept` runs nothing. It writes the moved numbers where they stand and leaves every other character as it was:
 
 | the number stands in | what `--accept` does |

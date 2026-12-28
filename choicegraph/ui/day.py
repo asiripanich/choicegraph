@@ -224,6 +224,7 @@ class DayInWords:
             "kind": c.kind,
             "model": c.model,
             "key": c.key,
+            "option": c.option,
             "stage": "" if step is None else self.words.name(step.stage),
             "who": self._who(c.who),
             "tour": c.tour,

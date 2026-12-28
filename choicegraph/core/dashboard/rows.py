@@ -418,6 +418,77 @@ def each_table(shown: Shown, key: Sequence[object], nest: bool) -> tuple[list[Nu
     return of_each(shown.base), pairs
 
 
+@dataclass(frozen=True)
+class Measured:
+    """One number of a run beside the base's, which may be several rows of a panel added up."""
+
+    base: float
+    value: float
+    base_lots: np.ndarray | None = (
+        None  # what each lot of households adds to either (core.panels.lots); None: it can't tell
+    )
+    value_lots: np.ndarray | None = None
+
+    @property
+    def change(self) -> float:
+        return self.value - self.base
+
+    @property
+    def lots(self) -> np.ndarray | None:
+        """What each lot changed."""
+        return None if self.base_lots is None or self.value_lots is None else self.value_lots - self.base_lots
+
+    @property
+    def range(self) -> tuple[float, float] | None:
+        """The change's range of chance, 95 times in 100."""
+        return self.range_of(self.change, self.lots)
+
+    @staticmethod
+    def range_of(number: float, lots: np.ndarray | None) -> tuple[float, float] | None:
+        """The range of any number worked out from such ones, by what each lot adds to it."""
+        if lots is None or not math.isfinite(number):
+            return None
+        low, high = seeds.from_lots(np.array([number]), lots[:, None])
+        return float(low[0]), float(high[0])
+
+
+def measured(
+    was: Table | None,
+    now: Table | None,
+    panel: Panel,
+    keys: Sequence[Sequence[object]] = ((),),
+    value: str | None = None,
+) -> Measured:
+    """Rows of a panel added up, in the base's table and in a run's. keys: of the rows, as JSON has them; those that neither
+    table has are an error, and one that a single table lacks counts 0. value: count or share, of a panel that has both; None:
+    the value that the panel shows."""
+    there = [t for t in (was, now) if t is not None and t.frame.width]
+    if len(there) < 2:
+        why = next((t.why for t in (was, now) if t is not None and t.why), "one of the runs has no such table")
+        raise SpecError(f"{panel.name}: {why}")
+    named = keys_for(panel, there)
+    values = [c for c in there[0].frame.columns if c not in named and there[0].frame[c].dtype.is_numeric()]
+    if not values:
+        raise SpecError(f"{panel.name} has no number to show")
+    shown = value_shown(values, panel.summary.stat)
+    if (value := value or shown) not in values:
+        raise SpecError(f"{panel.name} has no {value}: it has {', '.join(values)}")
+    found: list[tuple[float, np.ndarray | None]] = []
+    asked, seen = [list(k) for k in keys], set[int]()
+    for t in there:
+        rows = [[plain(x) for x in row] for row in t.frame.select(named).rows()] if named else [[]] * t.frame.height
+        at = [i for i, row in enumerate(rows) if row in asked]
+        seen |= {asked.index(rows[i]) for i in at}
+        numbers = t.frame[value].cast(pl.Float64).fill_null(math.nan).to_numpy()[at]
+        lots = t.lots if value == shown else t.count_lots if value == "count" else None
+        nobody = math.nan if value not in ZERO_WHEN_MISSING else 0.0
+        found.append((float(numbers.sum()) if at else nobody, None if lots is None else lots[:, at].sum(axis=1)))
+    if lacks := [key for i, key in enumerate(asked) if i not in seen]:
+        raise SpecError(f"{panel.name} has no row {json.dumps(lacks[0])}")
+    (base, before), (own, after) = found
+    return Measured(base, own, before, after)
+
+
 def _last(row: tuple, groups: Mapping[object, str]) -> list[object]:
     return [plain(groups.get(row[-1], row[-1]) if groups else row[-1])] if row else []
 

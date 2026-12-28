@@ -1,4 +1,4 @@
-"""The pictures of docs/scenarios.md and docs/segments.md, drawn from what `choicegraph compare` printed (docs/compare_output/), so
+"""The pictures of docs/scenarios.md, docs/future-years.md and docs/segments.md, drawn from what `choicegraph compare` printed (docs/compare_output/), so
 that a picture and the table beside it have the same numbers. docs/_showcase.py calls `draw`."""
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ def draw(printed: Path, out: Path) -> None:
         ),
     )
     figure(out, "compare-segment", _segment(everyone, segment))
+    figure(out, "compare-years", _years((printed / "future.txt").read_text(encoding="utf-8")))
     figure(
         out,
         "compare-seeds",
@@ -167,3 +168,37 @@ def _ranges(table: _Table, title: str, of: str, run: str = "change") -> str:
         for name, (a, c, b) in ranges.items()
     )
     return svg(bottom + 18, f"{title} The change of each mode's share of {of} with its range. {said}", body)
+
+
+def _years(printed: str) -> str:
+    """Vehicle miles today, in 2050 and with a policy in 2050, each with its change beside the run before it, and the policy's
+    beside today too. printed: 2050 beside today, the policy beside 2050, then the policy beside today."""
+    rows = [re.split(r"\s{2,}", line.strip())[1:4] for line in printed.splitlines() if line.startswith("total_vmt")]
+    years, policy, both = ((float(a.replace(",", "")), float(b.replace(",", "")), change) for a, b, change in rows)
+    share = lambda change: re.search(r"\((.+)%\)", change)[1].replace("-", "−")  # type: ignore[index]  # of `+1 (+0.1%)`
+    left, wide, top, high = 178, 262, 34, 22
+    notes = {
+        "Today": [],
+        "2050": [("cg-label", f"{share(years[2])}% beside today: the years")],
+        "2050, driving dearer": [
+            ("cg-label", f"{share(policy[2])}% beside 2050: the policy"),
+            ("cg-value", f"{share(both[2])}% beside today: both"),
+        ],
+    }
+    body, y = [text(0, 16, "Vehicle miles: what the years bring, and what the policy does", "cg-title")], float(top)
+    for (name, said), miles, style in zip(
+        notes.items(), (years[0], years[1], policy[1]), ("cg-f-rest", "cg-f-rest", "cg-bar")
+    ):
+        end = left + wide * miles / years[1]
+        body += [
+            text(0, y + 15, name),
+            bar(left, end, y, style, high),
+            text(end + 8, y + 15, f"{miles / 1e6:.2f} million", "cg-value"),
+            *(text(546, y + 15 + 18 * i, line, looks) for i, (looks, line) in enumerate(said)),
+        ]
+        y += high + 14
+    label = "Vehicle miles of a weekday. " + "; ".join(
+        f"{name}: {miles / 1e6:.2f} million" + "".join(f", {line}" for _, line in said)
+        for (name, said), miles in zip(notes.items(), (years[0], years[1], policy[1]))
+    )
+    return svg(y + 10, label, body)

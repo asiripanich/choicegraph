@@ -75,6 +75,15 @@ VIDEOS = (
         "Double the transit fares in a small file, compare with the base run, and see how sure the answer is.",
     ),
     Video(
+        "future-years",
+        "Future years",
+        "1:08",
+        "future-years",
+        "2050 is a scenario with its own homes, people, land use and roads. A policy starts from it, and is compared with it.",
+        "Recorded with the development version, December 2026, with a made-up 2050",
+        commit="e5c7568ba68fda6e239dc8b9cc843cdcde3ee684",
+    ),
+    Video(
         "range-on-forecasts",
         "A range on every forecast",
         "1:37",
@@ -606,6 +615,15 @@ VIDEOS = (
         "Two studies side by side: what each takes as uncertain, the range of a result, and every run behind it.",
         commit="a9d6213a5c566d84b32ca0c6fd86287dcc722ace",
         section="#how-sure-the-numbers-are",
+        group="videos-app",
+    ),
+    Video(
+        "explain-a-whole-model",
+        "Explain a whole model",
+        "0:58",
+        "ui-whole-model",
+        "Few tours drive alone: what sets them apart, and how many more would if parking counted half. A slider makes the choices again.",
+        commit="86c4dd343e23ce3bb7dbdc266fd283a4131c69d1",
         group="videos-app",
     ),
     Video(

@@ -92,6 +92,33 @@ def noted() -> Iterator[None]:
         _asked, _note = False, around
 
 
+@contextmanager
+def held() -> Iterator[None]:
+    """What stops the work, Ctrl-C or a signal to end, does so once the block is over, so that nothing is left half done:
+    for a few quick steps, such as putting files back, or for the start of a process, which would otherwise go on with
+    nobody who knows of it. An error or a Ctrl-C that leaves the block already says enough."""
+    came: list[int] = []
+    before: dict[int, Any] = {}
+    if threading.current_thread() is threading.main_thread():
+        for name in ("SIGINT", "SIGTERM", "SIGHUP"):  # Windows has no SIGHUP
+            number = getattr(signal, name, None)
+            if number is None:
+                continue
+            does = signal.getsignal(number)
+            if name == "SIGINT":
+                does = _note if _note is not None and _of_a_library() else answer()
+            if callable(does):  # else it is ignored, or ends this process at once
+                signal.signal(number, lambda number, frame: came.append(number))
+                before[number] = does
+    try:
+        yield
+    finally:
+        for number, does in before.items():
+            signal.signal(number, does)
+    if came:
+        signal.raise_signal(max(came, key=lambda number: number != signal.SIGINT))  # to end, over Ctrl-C
+
+
 class Ended(KeyboardInterrupt):
     """The process was told to end (`kill`, a closed terminal), which its child processes may not know."""
 

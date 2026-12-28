@@ -163,14 +163,19 @@ def test_the_scenarios_of_a_tab_follow_the_project_as_it_is_one_by_one(two_sides
     app, asked, go = two_sides
     (app.runner.root / "scenarios").mkdir()
     (app.runner.root / "scenarios" / "near.yaml").write_text("description: as it is\n")
-    ask(app, "run", {"things": ["base", "scenario/near"], "replace": ["base"]})
+    (app.runner.root / "scenarios" / "a_toll.yaml").write_text("extends: near\n")
+    ask(app, "run", {"things": ["base", "scenario/a_toll", "scenario/near"], "replace": ["base"]})
     assert len(asked) == 1 and "--scenario" not in asked[0]["argv"]
-    assert [r["state"] for r in ask(app, "runs")["active"]["asked"]] == ["running", "waiting"]
+    assert [r["state"] for r in ask(app, "runs")["active"]["asked"]] == ["running", "waiting", "waiting"]
     go()  # and the scenario begins by itself, with the run that it starts from
     assert asked[1]["run"] == 2 and asked[1]["argv"][-2:] == ["--scenario", "near"]
-    assert os.path.join("runs", "base", "run.json") in asked[1]["files"]
+    base, near = (os.path.join("runs", name, "run.json") for name in ("base", "near"))
+    assert base in asked[1]["files"]
     go()
-    assert [r["state"] for r in ask(app, "runs")["active"]["asked"]] == ["finished", "finished"]
+    assert asked[2]["argv"][-2:] == ["--scenario", "a_toll"]
+    assert near in asked[2]["files"] and base not in asked[2]["files"]
+    go()
+    assert [r["state"] for r in ask(app, "runs")["active"]["asked"]] == ["finished"] * 3
     ask(app, "run", {"things": ["base", "scenario/near"], "replace": ["base", "near"]})
     ask(app, "stop", {})
     assert [r["state"] for r in ask(app, "runs")["active"]["asked"]] == ["stopped", "left"]
