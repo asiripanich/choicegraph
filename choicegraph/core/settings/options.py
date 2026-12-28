@@ -37,6 +37,15 @@ SHADOW_PRICES_OPTION = "shadow_prices"  # the run whose shadow prices this one s
 FLAGS = (SAMPLE_OPTION, INPUTS_OPTION, SKIMS_OPTION)
 RUN_OPTIONS = (*FLAGS, KERNELS_OPTION, REASONS_OPTION, STATE_OPTION, MARGIN_OPTION, SHADOW_PRICES_OPTION, SKIP_OPTION)
 
+# those of RUN_OPTIONS that a run takes from its command alone, not from options: in a file -> what a file says instead
+FROM_COMMAND = {
+    REASONS_OPTION: "write save: {reasons: ...} in project.yaml",
+    STATE_OPTION: "write save: {state: ...} in project.yaml",
+    MARGIN_OPTION: "write save: {margin: ...} in project.yaml",
+    SKIP_OPTION: f"write {SKIP_OPTION}: at the top of project.yaml",
+    KERNELS_OPTION: "",  # only the command says it
+}
+
 # what is set another way: name -> how
 ELSEWHERE = {
     "blocks": "--blocks",
@@ -86,6 +95,12 @@ def refuse_settings(options: Iterable[str], where: str) -> None:
         if name in FLAGS:
             file = "project.yaml or local.yaml" if name == SAMPLE_OPTION else "local.yaml"
             raise SpecError(f"{where}: {name}: is a setting of its own; write {name}: at the top of {file}")
+        if name in FROM_COMMAND:
+            instead = f", or {FROM_COMMAND[name]} for every run" if FROM_COMMAND[name] else ""
+            raise SpecError(
+                f"{where}: {name}: is a setting of the run, not an option of the project, and would do nothing here; "
+                f"give the run --option {name}=...{instead}"
+            )
 
 
 def named(value: Any) -> set[str]:

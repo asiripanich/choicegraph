@@ -43,7 +43,7 @@ A scenario file holds any of these keys, and only what it changes:
 | `coefficients:` | coefficients of a model | a few values, as `workplace_location: {mode_logsum: 0.4}`, or `model: file.csv`: a CSV beside the scenario file with only the changed rows |
 | `inputs:` | an input file | `table: file`, or [the keys of the entry that change](models/inputs.md#over-another-project), as `persons: {args: {above: 21}}` |
 | `skims:` | the skims | a `skims:` block, which replaces the base's whole; or `times:` alone, which [scales some of the base's](#scale-skims) and replaces the project's own `times:` whole |
-| `options:` | an option the project has (any other name is an error) | the new value |
+| `options:` | an option the project has (any other name is an error; what a run keeps, as `save.state`, goes on [the command](cli.md#the-projects-own-options)) | the new value |
 | `description:` | nothing | one line saying what the scenario is |
 
 A coefficient is named by its index in brackets, with the alternative last:
@@ -222,7 +222,7 @@ any of the runs skipped are left out of all of them. A run that can't stand besi
 command then ends with 1.
 
 `--segment low_income` compares the runs for a [part of the population](segments.md). The
-[Compare screen](ui-results.md#compare) of the browser app draws the same numbers.
+[Results screen](ui-results.md#compare) of the browser app draws the same numbers.
 
 ## Is the change real, or chance?
 

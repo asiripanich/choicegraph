@@ -48,13 +48,14 @@ export function Runs({ runs, saved, ticked, state, view, columns, gone, toggle, 
     return state.places.includes(name) ? state.places.indexOf(name) : column ? column.slot : null;
   };
   const why = (of, name) => view && view[of][name];
+  const seeds = (name) => saved.filter((r) => r.name.startsWith(`${name}/`)).map((r) => r.name);
   const row = (name) => {
     const run = known.get(name), its = folder.get(name) || {}, seed = name.includes("/");
     const on = ticked.includes(name);
     const all = on ? columns.filter((c) => c.run === name) : [];
     const parts = all.some((c) => !c.own && c.kind === "study") ? all : [];  // of a study: the project as it is, and its scenarios
     const slot = on && !parts.length ? slotOf(name) : null;
-    const times = [!seed && its.started && its.started.replace("T", " ").slice(5, 16), its.seconds != null && fmtSeconds(its.seconds), !seed && its.peak_gb != null && `${its.peak_gb} GB`].filter(Boolean).join(" · ");
+    const times = [!seed && its.started && its.started.replace("T", " ").slice(5, 16), its.seconds != null && fmtSeconds(its.seconds), !seed && (seeds(name).length ? `${seeds(name).length} seeds` : its.peak_gb != null && `${its.peak_gb} GB`)].filter(Boolean).join(" · ");
     const says = run && run.kind === "study" ? `a study: ${run.about}` : times || run && run.about;
     const opens = !!run || its.opens;
     return html`<div key=${name} class=${seed ? "rseed" : ""}><div class=${`crun${on ? " on" : ""}`}>
@@ -69,10 +70,10 @@ export function Runs({ runs, saved, ticked, state, view, columns, gone, toggle, 
         <button class="btn" onClick=${() => { focusNow(boxOf(name)); anyway(name); }}>Compare anyway</button></div>` : null}
       ${on && why("cannot", name) ? html`<div class="ccannot" role="note"><p>${coded(sentence(why("cannot", name), [...known.keys()]))}</p></div>` : null}</div>`;
   };
-  // those that have numbers first, with the seeds of each under it, and then those that did not finish
-  const under = (name) => saved.filter((r) => r.name.startsWith(`${name}/`)).map((r) => r.name);
-  const names = [...runs.filter((r) => !r.study).flatMap((r) => [r.name, ...under(r.name)]),
-    ...saved.filter((r) => !known.has(r.name.split("/")[0])).map((r) => r.name)];
+  // those that have numbers first, and then those that did not finish; the seeds of a run are listed under it when it is the one that is shown
+  const alone = ticked.length === 1 ? ticked[0].split("/")[0] : null;
+  const names = [...runs.filter((r) => !r.study).map((r) => r.name), ...saved.filter((r) => !r.name.includes("/") && !known.has(r.name)).map((r) => r.name)]
+    .flatMap((name) => [name, ...(name === alone ? seeds(name) : [])]);
   const count = ticked.filter((n) => names.includes(n)).length;
   // the base is one of those that are ticked: of a study, its own run of the project as it is
   const choices = bases(runs.filter((r) => ticked.includes(r.name) || ticked.includes(r.study)));

@@ -26,8 +26,7 @@ open http://127.0.0.1:52817/?token=...
 | **Models** | [read](#reading-a-model) and [change](#editing-a-model) a model, its [settings and the run order](#settings-and-run-order) |
 | **Graph** | [the whole model as a drawing](#the-graph) |
 | **Run** | [start a run or a calibration](ui-run.md) and follow it |
-| **Results** | [one saved run](ui-results.md#results), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
-| **Compare** | [runs side by side](ui-results.md#compare), and [what people could choose](ui-results.md#what-people-could-choose) |
+| **Results** | [one saved run, or several side by side](ui-results.md#results), [what people could choose](ui-results.md#what-people-could-choose), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
 | **Households** | [the day of one household](ui-results.md#households), and why its people chose what they did |
 
 On other pages:
@@ -36,7 +35,7 @@ On other pages:
 **[Run and calibrate in the app](ui-run.md)**: start and follow a run, a scenario or a calibration, and set the limits of a loop.
 
 
-**[Results, compare and households](ui-results.md)**: read a saved run, put runs side by side, and follow one household.
+**[Results and households](ui-results.md)**: read a saved run, put runs side by side, and follow one household.
 
 ## Reading a model
 
@@ -135,7 +134,7 @@ The first of these that has the name counts:
 4. `words.yaml` of the extension.
 
 The words of the MTC and SANDAG starters say miles, and the extension's name no unit. Say yours in `packages/activitysim/words.yaml`, and
-the Compare tab names it too:
+the Results tab names it too:
 
 ```yaml
 data:
@@ -161,9 +160,9 @@ The **Graph** tab shows every step by name, a card for each stage, in the order 
 
 ## On a phone
 
-The list at the left folds into a bar: **Steps** on Models, **Runs and decisions** on Compare. Tap it to open the list.
+The list at the left folds into a bar: **Steps** on Models, **Runs and decisions** on Results. Tap it to open the list.
 
-![Three phone screens: a model, its steps opened, and Compare](https://cg.amarin.dev/stable/_images/ui-phone.png)
+![Three phone screens: a model, its steps opened, and Results](https://cg.amarin.dev/stable/_images/ui-phone.png)
 
 ## Editing a model
 
@@ -258,6 +257,8 @@ When the app stops, the page says so and its numbers can only be read. Start it 
 [command line](https://cg.amarin.dev/stable/cli.html), but for the maps, the day of a household and what people could choose.
 
 ## Safety
+
+Nothing goes to the internet, unless you turn on [Streets](inputs.md#streets-under-the-map) on a map.
 
 The server listens on 127.0.0.1 only, and every request carries the token in the address it prints, so other pages in your browser and other people on
 your network cannot reach it. To use it on another machine, run it there and forward the port over SSH:

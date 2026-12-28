@@ -7,13 +7,15 @@ import os
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 
 import numpy as np
+import polars as pl
 import pytest
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core.diary import shapes
+from choicegraph.core.diary import places, shapes
 from choicegraph.core.diary.places import Places
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -460,3 +462,16 @@ def test_a_run_shows_the_shapes_it_was_made_with_when_the_project_says_nothing_n
     (root / "project.yaml").write_text((root / "project.yaml").read_text().replace(MAP, ""))
     got = Households(Dashboard(Workspace(root))).map_of("base")
     assert got["credit"] == "Zones: us" and None not in got["shapes"]
+
+
+def test_zones_with_only_a_longitude_and_a_latitude_can_be_found_on_the_earth():
+    columns = {"zone_id": pl.Series([1, 2]), "lon": pl.Series([10.0, 10.2]), "lat": pl.Series([50.0, 50.4])}
+    attrs = {name: SimpleNamespace(unit="") for name in ("lon", "lat")}
+    run = SimpleNamespace(
+        tables=SimpleNamespace(zones="zones"),
+        decl=SimpleNamespace(entities={"zones": SimpleNamespace(key="zone_id", attrs=attrs)}),
+        columns=SimpleNamespace(stored=lambda table, name: columns[name]),
+    )
+    got = places.of(run)
+    assert [got.globe.lon + x / got.globe.east for x in got.x] == pytest.approx([10.0, 10.2])
+    assert [got.globe.lat + y / got.globe.north for y in got.y] == pytest.approx([50.0, 50.4])

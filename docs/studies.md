@@ -152,7 +152,7 @@ The study's folder holds the rest:
 | `runs/base_007/` | the project with draw 7; `base_000` is the project as it is, kept whole. `choicegraph compare NAME/free_transit_007 --base NAME/base_007` compares the summaries of one pair |
 | `runs/base_007/outputs/panels.parquet` | the tables of that run, for everyone and for [each segment](#for-a-part-of-the-population) |
 | `changes/base_007.yaml` | the scenario file of that run |
-| `panels/` | what the Compare screen worked out of the runs, for the next time you open the study |
+| `panels/` | what the Results screen worked out of the runs, for the next time you open the study |
 
 To look into one draw, make its run again and keep all of it, with the `--option` and `--sample` that the study had:
 
@@ -173,7 +173,7 @@ commuters:
   tours: tour_type == 'work'
 ```
 
-As each run of the study ends, it works out its tables for everyone and for every segment. The [Compare screen](ui-results.md#compare)
+As each run of the study ends, it works out its tables for everyone and for every segment. The [Results screen](ui-results.md#compare)
 then shows the study as one entry: the project's own value in every table, its range, and what moves it most. It also puts
 [several studies side by side](ui-results.md#how-sure-the-numbers-are), and draws every run behind a number.
 `choicegraph compare NAME --segment low_income` prints it.

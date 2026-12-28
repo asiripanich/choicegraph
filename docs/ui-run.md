@@ -24,8 +24,8 @@ The **Run** tab shows every step of the model in the order they run, and beside 
 
 Under the button stands the `choicegraph run` command that it starts, the same as you would type. The app starts one run at a time.
 
-**To compare a scenario with the project as it is**, run the project once with no scenario, then again with the scenario picked. Then tick both on
-[Results](ui-results.md).
+**To compare a scenario with the project as it is**, run the project once with no scenario, then again with the scenario picked. Then open
+[Results](ui-results.md#compare) and tick both.
 
 **To replace a saved run**, type its name. The button then asks once more. The old run is kept beside the new one as `NAME.before` until the
 new one finishes, and stays when the new one fails.

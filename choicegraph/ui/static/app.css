@@ -563,6 +563,7 @@ details.summary summary { cursor: pointer; }
 .ccard h2 { font-size: 15px; }
 
 /* its runs and decisions */
+.cruns > .csmall { margin-bottom: 8px; }
 .cbase-pick { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--mut); margin-bottom: 8px; }
 .cbase-pick span { flex: none; }
 .cbase-pick select { flex: 1; min-width: 0; color: var(--ink); }
@@ -894,7 +895,8 @@ details.summary summary { cursor: pointer; }
 .rseed { margin-left: 23px; }
 .rseed .crun { padding-block: 2px; }
 .rseed .rname > .csmall { display: inline; margin-left: 8px; }
-.rtop .facts { margin: 6px 0 0; gap: 6px; }
+.rtop .facts { display: flex; flex-wrap: wrap; margin: 6px 0 0; gap: 6px; }
+.compare .card { background: #fff; }
 .rtop .facts .chip { margin: 0; }
 .rsince { margin: 8px 0 0; font-size: 13px; }
 .compare .rlooks { margin: 0; max-width: none; flex-wrap: wrap; gap: 0 22px; }
