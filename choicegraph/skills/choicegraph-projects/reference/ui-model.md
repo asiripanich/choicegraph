@@ -205,8 +205,7 @@ Your project's `entities.yaml` gets only what is new or other than in the starte
 | **Run**, beside the search box of [the graph](ui-run.md#the-graph) | the steps of the model, and what feeds each. <a href="graphs/mtc-loop.html">Open one</a> | [`choicegraph graph -o page.html`](https://cg.amarin.dev/stable/cli.html#graph) |
 | **Project**, on **Tables and columns** | every table: what its columns hold, its formulas, links and checks. <a href="graphs/mtc-loop-tables.html">Open one</a> | [`choicegraph tables -o page.html`](https://cg.amarin.dev/stable/cli.html#tables) |
 
-The mark **input** is on each column that the input files must have, with the first step that reads it. So the page of the tables is also the list to send to whoever prepares
-your data. Both files show the project as it is now: save them again after a change.
+The mark **input** is on each column that the input files must have, with the first step that reads it: a list for whoever prepares your data. Save again after a change.
 
 ## The order of the run
 
