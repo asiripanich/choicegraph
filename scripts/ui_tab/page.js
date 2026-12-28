@@ -14,13 +14,14 @@ function made(todo = {}) {
 }
 
 // ---------------------------------------------------------------------- the bar over the app
+const GET = "Download this project";
 const bar = document.createElement("header");
 bar.className = "in-tab";
-bar.innerHTML = `<p><b>In this tab</b> <span role="status"></span></p><a href="../install.html">Install choicegraph</a><a href="../in-your-browser.html">Back to the docs</a><button type="button" aria-label="Close this bar" title="Close this bar">×</button>`;
+bar.innerHTML = `<p><b>In this tab</b> <span role="status"></span></p><button type="button" class="get">${GET}</button><a href="../install.html">Install choicegraph</a><a href="../in-your-browser.html">Docs</a><button type="button" class="shut" aria-label="Close this bar" title="Close this bar">×</button>`;
 document.body.prepend(bar);
 const READY = "Everything runs in this tab, and your model stays in it. A reload forgets what you change.";
 let closed = false;
-bar.querySelector("button").onclick = () => { closed = bar.hidden = true; };
+bar.querySelector(".shut").onclick = () => { closed = bar.hidden = true; };
 // a bar that was closed comes back only for what is wrong
 const says = (text, wrong) => {
   bar.querySelector("span").textContent = text;
@@ -51,6 +52,35 @@ app.onmessage = ({ data }) => {
   if (data.doing !== undefined) { waits = !!data.doing; says(waits ? `Running ${data.doing}. On a phone the app waits until the run has ended…` : READY); }
 };
 
+const ask = (what, given) => new Promise((yes, no) => {
+  if (broken) throw new TypeError(broken);
+  const id = ++count;
+  asked.set(id, { yes, no });
+  tell({ [what]: { id, ...given } });
+});
+
+// ---------------------------------------------------------------------- the project as a file
+// The Files page of the app has a button for it too, where it finds this: a bar that was closed has none
+window.inTab = {
+  async download() {
+    const { name, body } = await ask("zip");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([body], { type: "application/zip" }));
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);  // Safari asks the person first, and reads it after that
+    says(`${name} has the project as it is now. Unzip it on a computer with choicegraph, then: choicegraph ui ${name.replace(/\.zip$/, "")}`);
+  },
+};
+const get = bar.querySelector(".get");
+get.onclick = async () => {
+  get.disabled = true;
+  get.textContent = "Making the zip…";
+  await window.inTab.download().catch(() => {});  // the bar says what is wrong
+  get.disabled = false;
+  get.textContent = GET;
+};
+
 // set before anything is waited for: the app asks its first question as soon as this file has run
 window.fetch = async (what, init = {}) => {
   const address = new URL(what.url || what, document.baseURI);
@@ -58,11 +88,7 @@ window.fetch = async (what, init = {}) => {
   if (broken) throw new TypeError(broken);
   // a second press of Start would otherwise wait its turn, and start another run
   if (waits && init.body) return new Response(JSON.stringify({ error: "The app waits until the run has ended. Try again then." }), { status: 409 });
-  const id = ++count;
-  const { status, text } = await new Promise((yes, no) => {
-    asked.set(id, { yes, no });
-    tell({ ask: { id, route: address.pathname.slice("/api/".length), query: Object.fromEntries(address.searchParams), body: init.body } });
-  });
+  const { status, text } = await ask("ask", { route: address.pathname.slice("/api/".length), query: Object.fromEntries(address.searchParams), body: init.body });
   return new Response(text, { status, headers: { "Content-Type": "application/json" } });
 };
 
