@@ -147,7 +147,7 @@ version:
 
 ```console
 $ choicegraph lint .
-warning: the agent skills in .claude/skills are from choicegraph 0.3.0, this is 0.3.1:
+warning: the agent skills in .claude/skills are from choicegraph 0.3.1, this is 0.4.0:
          run `choicegraph skills install .`
 ```
 

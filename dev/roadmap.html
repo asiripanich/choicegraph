@@ -9,7 +9,7 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Roadmap - choicegraph 0.3.1</title>
+        <title>Roadmap - choicegraph 0.4.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.3.1</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.4.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.3.1</p>
+</a><p class="cg-version">Version 0.4.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -395,7 +395,7 @@
 <h1>Roadmap<a class="headerlink" href="#roadmap" title="Link to this heading">¶</a></h1>
 <p><strong>First results you can trust, then a model that can forecast.</strong> No release has a date: each one waits for a test.</p>
 <div class="cg-figure">
-<svg role="img" aria-label="Four releases in order. 0.3, released on 27 December 2026: Brisbane, a new city, and households on a map; runs in blocks choosethe same as in one piece. 0.4, results you can trust: repairs and checks, with no new kinds of model; no known fault that gives no message.0.5, a model that can forecast: Brisbane on census jobs and its own traffic; it meets counts it was not calibrated to. 1.0, safe to build on:file formats and names stop changing; a model is built from these docs alone" class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 262">
+<svg role="img" aria-label="Four releases in order. 0.3, released on 27 December 2026: Brisbane, a new city, and households on a map; runs in blocks choosethe same as in one piece. 0.4, released on 28 December 2026: repairs and checks, and a model in a browser tab; no known fault that gives no message.0.5, a model that can forecast: Brisbane on census jobs and its own traffic; it meets counts it was not calibrated to. 1.0, safe to build on:file formats and names stop changing; a model is built from these docs alone" class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 262">
   <defs><marker id="roadmap-cg-rmhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
   <rect class="cg-box" x="6" y="10" width="194" height="124" rx="10"/>
   <text class="cg-title" x="103.0" y="42" text-anchor="middle">0.3</text>
@@ -409,9 +409,9 @@
   <text class="cg-label" x="103.0" y="218" text-anchor="middle">the same as in one piece</text>
   <rect class="cg-box" x="224" y="10" width="194" height="124" rx="10"/>
   <text class="cg-title" x="321.0" y="42" text-anchor="middle">0.4</text>
-  <text class="cg-name" x="321.0" y="68" text-anchor="middle">Results you can trust</text>
+  <text class="cg-name" x="321.0" y="68" text-anchor="middle">Released</text>
   <text class="cg-sub" x="321.0" y="94" text-anchor="middle">Repairs and checks,</text>
-  <text class="cg-sub" x="321.0" y="112" text-anchor="middle">no new kinds of model</text>
+  <text class="cg-sub" x="321.0" y="112" text-anchor="middle">a model in a browser tab</text>
   <path class="cg-arrow" d="M420,72 L439,72" marker-end="url(#roadmap-cg-rmhead)"/>
   <path class="cg-arrow" d="M321.0,136 L321.0,158"/>
   <path d="M321.0,158 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-focus, #6d28e8)"/>
@@ -453,12 +453,12 @@
 <td><p>A whole example to follow, from downloads to a calibrated run. You can follow a household through its day and ask why.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference external" href="https://github.com/asiripanich/choicegraph/milestone/3">0.4</a></p></td>
-<td><p>Repairs, with no new kinds of model. Speed and the match with ActivitySim are measured again, and a whole region <a class="reference internal" href="performance.html#id1"><span class="std std-ref">runs on Windows</span></a></p></td>
-<td><p>A known fault no longer gives a wrong result without a message, and the published speed and comparisons are up to date</p></td>
+<td><p>Repairs, with no new kinds of model, after a check of everything that 0.3 added. A map from <a class="reference internal" href="models/inputs.html#the-shapes-of-the-zones"><span class="std std-ref">the zone file that you have</span></a>, a model that <a class="reference internal" href="in-your-browser.html"><span class="std std-doc">runs in a browser tab</span></a>, <a class="reference internal" href="workers-memory-chunks.html#blocks-for-one-step-blocks"><span class="std std-ref">blocks for each step</span></a> of a large run, and a whole region <a class="reference internal" href="performance.html#id1"><span class="std std-ref">on Windows</span></a></p></td>
+<td><p>What gave a wrong result without a message now gives the right one, or says so. You can send someone a model as a link.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference external" href="https://github.com/asiripanich/choicegraph/milestone/4">0.5</a></p></td>
 <td><p>Brisbane gets its jobs from the census, as its people are already, and its road times from its own trips, and is then tested on traffic counts it has not seen</p></td>
-<td><p>A forecast comes with a range, and a map shows what a policy changes</p></td>
+<td><p>A forecast comes with a range, and a map shows what a policy changes. You change a project's settings in the app, and a run picks its number of blocks by itself</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference external" href="https://github.com/asiripanich/choicegraph/milestone/5">1.0</a></p></td>
 <td><p>File formats and names stop changing, and <a class="reference internal" href="estimation.html"><span class="std std-doc">estimation</span></a> and the <a class="reference internal" href="ui.html"><span class="std std-doc">browser app</span></a> are no longer experimental</p></td>
@@ -467,7 +467,7 @@
 </tbody>
 </table>
 </div>
-<p>Work on 0.5 can start before 0.4 is out. <a class="reference internal" href="status.html"><span class="std std-doc">Status</span></a> says what works today, and <a class="reference internal" href="whats-new/index.html"><span class="std std-doc">What's new</span></a> shows what each release
+<p><a class="reference internal" href="status.html"><span class="std std-doc">Status</span></a> says what works today, and <a class="reference internal" href="whats-new/index.html"><span class="std std-doc">What's new</span></a> shows what each release
 brought, with videos.</p>
 <section id="not-planned">
 <h2>Not planned<a class="headerlink" href="#not-planned" title="Link to this heading">¶</a></h2>
@@ -540,7 +540,7 @@ brought, with videos.</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=4621528c"></script>
+</div><script src="_static/documentation_options.js?v=6c02275b"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>
