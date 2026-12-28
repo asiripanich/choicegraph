@@ -37,7 +37,8 @@ def test_the_draws_are_the_numbers_activitysim_gives():
 def test_a_project_that_chooses_the_same_ends_with_0(tmp_path, capsys):
     project, run = make(tmp_path / "p"), write_run(tmp_path / "run")
     assert main(["compare", "activitysim", str(run), str(project), "-o", str(tmp_path / "out")]) == 0
-    said = capsys.readouterr().out
+    said, steps = capsys.readouterr()
+    assert steps.splitlines()[-1] == "4 of 4: free_parking"  # as the app reads them, to show how far it is
     assert said.startswith(
         f"All 2 models choose what ActivitySim chose, for {N} households.\n"
         "All 10 columns that both sides have hold the same values.\n"

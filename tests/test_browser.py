@@ -23,6 +23,7 @@ import pytest
 import yaml
 
 import calibration_city
+import compared_project
 import dashboard_city
 import day_project
 import filecity
@@ -2095,6 +2096,25 @@ def types(page, box, text: str) -> None:
     settled(page)
 
 
+def test_the_keyboard_stays_in_a_box_while_a_new_scenario_is_made(app, page, city):
+    """Its name takes the keyboard once it is there, and that would lose the rest of what somebody types meanwhile."""
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="New scenario").click()
+    page.get_by_label("Name of the scenario").fill("later")
+    with held_back(page, "/api/edit"):
+        page.get_by_role("button", name="Make it").click()
+        cell(page, "walk_limit", "short_walks").click()
+        page.keyboard.press("Control+a")
+        page.keyboard.type("1")
+    cell(page, "walk_limit", "later").wait_for()
+    page.wait_for_timeout(100)  # a frame or two
+    page.keyboard.type("2.75")
+    page.keyboard.press("Enter")
+    settled(page)
+    sees(page, "was 0.5")
+    assert "walk_limit: 12.75" in (city / "scenarios/short_walks.yaml").read_text(encoding="utf-8")
+
+
 def test_scenarios_are_changed_side_by_side_and_a_new_one_is_made_and_run(app, page, city):
     file, more = city / "scenarios/short_walks.yaml", city / "scenarios/long_walks.yaml"
     go(page, app)
@@ -3910,3 +3930,28 @@ def test_a_change_that_is_too_small_to_name_is_not_said_to_be_none(app, page):
         go(page, app, "results?base=base&runs=short_walks")
         page.reload()
         said.get_by_text(says).wait_for()
+
+
+@pytest.fixture
+def imported(tmp_path):
+    """A project with one coefficient that ActivitySim did not have, beside the output of ActivitySim's run."""
+    compared_project.write_run(tmp_path / "asim")
+    yield from served(
+        compared_project.make(tmp_path / "p", compared_project.COEFFICIENTS.replace("0.3,0.5", "0.3,0.7"))
+    )
+
+
+def test_the_project_against_an_activitysim_run_names_the_model_and_the_term(imported, page):
+    go(page, imported, "against")
+    page.get_by_role("button", name="Browse: Output folder").click()
+    page.get_by_role("button", name="asim ActivitySim run").click()
+    page.get_by_role("button", name="Use this folder").and_(page.locator(":enabled")).click()
+    page.get_by_role("button", name="Check", exact=True).click()
+    page.get_by_role("heading", name="1 of 2 models choose what ActivitySim chose").wait_for()
+    page.get_by_role("row", name="free_parking").get_by_text("The same").wait_for()
+    page.get_by_role("row", name="auto_ownership_simulate").get_by_role("button").click()
+    page.get_by_role("heading", name="The first 10 that differ").wait_for()
+    page.get_by_role("button", name="See why the first ones differ").click()
+    page.get_by_role("row", name="b_size[alt] * chooser.size").first.get_by_text("0.7 × ").wait_for()
+    page.get_by_role("button", name="Open the model").click()
+    page.get_by_text("Click any number").wait_for()

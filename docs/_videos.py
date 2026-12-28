@@ -509,6 +509,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "find-the-model-that-differs",
+        "Find the model that differs",
+        "1:13",
+        "import-check",
+        "Compare a project with a finished ActivitySim run in the app: which model differs, and which term is behind it.",
+        commit="cc5702a9143361b1be763833dc8c3d51768d8f59",
+        group="videos-app",
+    ),
+    Video(
         "start-without-a-terminal",
         "Start without a terminal",
         "0:51",
