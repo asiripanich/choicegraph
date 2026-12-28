@@ -485,7 +485,9 @@ class Project:
         """The memory budget of a step, in MB: its own chunk_mb, else the project's (None: unlimited)."""
         return step.options.get("chunk_mb", self.decl.chunk_mb)
 
-    def model(self, name: str, sample: int | str | None = None, shadow: Any = "run") -> "ModelCall":
+    def model(
+        self, name: str, sample: int | str | None = None, shadow: Any = "run", under: "Project | None" = None
+    ) -> "ModelCall":
         """Compute the utilities of one model on the tables as they stand, with nothing drawn, logged or changed
         (core.steps.call): `cg.model("tour_mode").probabilities()`. Stop a run before the model with
         run_until, so it sees what the model saw.
@@ -496,10 +498,18 @@ class Project:
 
         shadow is for a step whose kind has shadow prices (activitysim.location): "run" (the
         default) computes utilities with the prices the run settled on, None without prices, or pass
-        choicegraph.shadow.ShadowPrices of your own."""
+        choicegraph.shadow.ShadowPrices of your own.
+
+        under is another run of the project: this run's people, as they stand, with the skims, constants and coefficients
+        that the other run had (core.steps.under)."""
         from .steps.call import open_call  # here to avoid an import cycle
 
         self._still_there()
+        if under is not None:
+            from .steps.under import call_under
+
+            under._still_there()
+            return call_under(self, under, name, sample, shadow)
         return open_call(self, name, sample, shadow)
 
     def explain(

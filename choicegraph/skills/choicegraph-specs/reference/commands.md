@@ -9,13 +9,13 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 ```text
 usage: choicegraph [-h] [--version]
                    {graph,ui,lint,estimate,config,list,compare,compare
-                   activitysim,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
+                   activitysim,calibrate,new,copy,import,trace,status,compile,run,study,find,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,ui,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
+  {graph,ui,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,import,trace,status,compile,run,study,find,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     ui                  open the project in a local browser app: the run order, each model's
                         utilities and coefficients
@@ -44,6 +44,8 @@ positional arguments:
     run                 run the project in its run order
     study               run the project many times with uncertain numbers drawn, and say how far
                         its results can move and why
+    find                find the value of one number at which a result is what you want, by
+                        running the model
     explain             why choosers chose what they chose, from a saved run
     coefficients        print a spec's coefficients: by key and alternative for p.name[..., alt]
     spec                show how a model spec reads: spec show SPEC prints its terms and
@@ -86,7 +88,8 @@ options:
 usage: choicegraph ui [-h] [--port PORT] [--no-open] [--flow FLOW] [project]
 
 positional arguments:
-  project      project folder (default: the project this folder is in)
+  project      project folder (default: the project this folder is in; where there is none, a page
+               to open or make one)
 
 options:
   -h, --help   show this help message and exit
@@ -195,8 +198,9 @@ options:
 ### choicegraph compare
 
 ```text
-usage: choicegraph compare [-h] [--base RUN] [--segment NAME] [--models] [--anyway] [--parts]
-                           [--again] [--at-once N] [--memory GB|PERCENT] [--cores N]
+usage: choicegraph compare [-h] [--base RUN] [--segment NAME] [--models] [--anyway] [--benefits]
+                           [--by TABLE.COLUMN] [--parts] [--again] [--at-once N]
+                           [--memory GB|PERCENT] [--cores N]
                            run[,run...] [project]
 
 positional arguments:
@@ -216,6 +220,11 @@ options:
                        alternatives, or of its bins of distance and time
   --anyway             compare runs of different households or seeds too; much of the change is
                        then the sample or the random draws
+  --benefits           who gains and who loses, in money and minutes a day: for everyone and for
+                       each group of --by. The runs need method: eet, and the project a model that
+                       says what a dollar is worth (benefits: in its spec)
+  --by TABLE.COLUMN    with --benefits, what the groups are of, such as persons.age (default: the
+                       income of the households)
   --parts              of one scenario that changes several things: how much of its change each of
                        them did. This runs the scenario with some of its changes and without the
                        others, as often as it takes to tell them apart (4 runs of 2 changes, 8 of
@@ -576,6 +585,58 @@ options:
                         macOS too. --workers above N is cut to N, and each of W workers gets N//W
                         threads. The command starts itself again once with the pools sized, a
                         second or two. Default: cores: in local.yaml, else every core
+```
+
+### choicegraph find
+
+```text
+usage: choicegraph find [-h] --between LOW HIGH --until TABLE[ROWS] --is GOAL [--value COLUMN]
+                        [--within NEAR] [--runs N] [--keep SCENARIO] [--base RUN] [--name NAME]
+                        [--again] [--flow FLOW] [--at-once N] [--memory GB|PERCENT] [--cores N]
+                        NUMBER [project]
+
+Find the value of one number of the project, such as a toll or a cost per mile, at which a result
+is what you want: `choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[DRIVE*]'
+--is -5%%`. Three values run at the same time, then one after another, each nearer, until the
+result is near enough. The answer comes with the range that chance alone gives it. The runs are in
+runs/NAME/; stopped, the same command carries on from them, and another goal for the same number
+uses them again.
+
+positional arguments:
+  NUMBER               what to change: a constant (costPerMile), one number of a table of
+                       constants (fare_factor[bus]), or skims by name (*_FAR), which are read
+                       times the number
+  project              the project folder (default: the project this folder is in)
+
+options:
+  -h, --help           show this help message and exit
+  --between LOW HIGH   the lowest and the highest value to try, or changes from the project's own
+                       as +10%
+  --until TABLE[ROWS]  the result to watch: a table of the Results screen (a model's or a
+                       summary's), and in brackets its rows, added up: * is any text, a|b either,
+                       a/b one for each column that names the rows, and a nest is all its
+                       alternatives
+  --is GOAL            what the result is to be: a change from the base (-5%, +2000), or the value
+                       itself (330000; 12% of a share)
+  --value COLUMN       what to watch of the table: count (the default), share, mean ...
+  --within NEAR        how near is near enough, as 0.1% or 500. Default: a hundredth of the way to
+                       the goal
+  --runs N             the most runs to make (default 10)
+  --keep SCENARIO      write the answer as scenarios/SCENARIO.yaml
+  --base RUN           the saved run to start from (default: the project's own, runs/base)
+  --name NAME          the folder in runs/ for the runs (default: find- and the number's name)
+  --again              make every run again, also those that are there
+  --flow FLOW          the flow of run: to run, by name (default: the first one in project.yaml)
+  --at-once N          how many runs go at the same time. Default: as many as the memory
+                       (--memory) and the cores allow
+  --memory GB|PERCENT  the memory all the runs may use together, as for choicegraph run. Default:
+                       local.yaml's memory:, else the memory available
+  --cores N            the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
+                       Polars) and every process (--workers, blocks at once, the shared phase,
+                       kernel compiling) is held to N; --cores 1 is one process on one thread, on
+                       macOS too. --workers above N is cut to N, and each of W workers gets N//W
+                       threads. The command starts itself again once with the pools sized, a
+                       second or two. Default: cores: in local.yaml, else every core
 ```
 
 ### choicegraph explain

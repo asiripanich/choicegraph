@@ -17,7 +17,7 @@ Read a reference page when you need its rules, not all of them first:
 - `reference/run-output.md`: what is in a run's folder, what `save:` keeps, a run that failed; `reference/commands.md`: every command with its options.
 - `reference/inputs.md`: `inputs:`, adapters, random draws, runs on a sample, constants, input checks.
 - `reference/scenarios.md`: write a scenario, compare it, warm starts; `reference/future-years.md`: a year with its own people and roads, and its policies;
-  `reference/segments.md`: compare runs for a part of the population; `reference/how-sure.md`: the range of a change; `reference/studies.md`: many runs with uncertain numbers drawn.
+  `reference/segments.md`: compare runs for a part of the population; `reference/who-gains.md`: what a scenario is worth to people; `reference/how-sure.md`: the range of a change; `reference/studies.md`: many runs with uncertain numbers drawn.
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
 - `reference/calibration.md`: `choicegraph calibrate` step by step; `reference/calibration-targets.md`: targets from a survey or any number,
@@ -124,9 +124,8 @@ Write `PACKAGE.STEP` when two packages have a step of that name. `lint` says to 
   there keeps the results only (`outputs/`, and shadow prices), which saves most of the disk, but that run can't be explained,
   resumed or loaded again, and no scenario's loop can start from its road times: keep the base run whole. `margin: true`
   (default false) fills the choice log's `margin` column: how far ahead of the runner-up each choice came, with `method: eet`.
-- **Named numbers** (costs per mile, a walk speed) go in `constants.yaml`, read as `c.name` in a spec; a
-  project that extends another overrides one value by listing it alone. A
-  coefficient is an estimated value (see "An estimation" below); a constant is not.
+- **Named numbers** (costs per mile, a walk speed) go in `constants.yaml`, read as `c.name` in a spec; a project that extends another overrides one value
+  by listing it alone. A coefficient is an estimated value (see "An estimation" below); a constant is not.
 - **Options** of the project's own are `options:` of `project.yaml`, each changed for one run with `--option name=value`
   (repeat the flag). They fill `{name}` in `inputs:` and reach a `data:` function.
 
@@ -154,11 +153,12 @@ sample: that is another project, which `extends:` the base. `--scenario` also ta
    riders) has no range: run both with `--seeds 4` for one (saved to `runs/base/seed_K/` and `runs/NAME/seed_K/`). The range holds chance alone, not how
    sure the coefficients and inputs are: say so, and see the next section. The tables are in `runs/NAME/compare/`. It stops when the two runs are of
    another sample or seed. `--models` adds what every model chose, and `choicegraph compare A,B,C` puts several scenarios side by side.
-4. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add
-   `--segment low_income`: no run is made again (`reference/segments.md`). `--parts` says how much each of its changes did, on average over their orders.
+4. **Who gains from it:** `choicegraph compare NAME --benefits`, in money and minutes a day by income, or `--by persons.age` (`reference/who-gains.md`). It needs `method: eet` and a `benefits:` block in the trip mode choice. Report the minutes and the share of income beside the money, and what is left out: costs of the scenario, tolls and fares received, crashes, emissions.
+5. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add `--segment low_income`: no run is made again (`reference/segments.md`). `--parts` says how much each of its changes did, on average over their orders.
+6. What must a toll or a fare be to reach a goal? Don't try scenarios by hand: `choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[AUTO]' --is -5%` makes 4 to 10 runs, in the background (`reference/find-a-value.md`). Report the value **with its range**; on exit code 1 no value gives the goal: say the nearest.
 
 A scenario's loop and shadow prices start from those of `runs/base`, or of the run of the scenario that it starts from, when that run matches, and `compare` uses
-the same run. `--base RUN` names another base run for both, and `--cold` starts afresh.
+the same run. `--base RUN` names another base run for both, and `--cold` starts afresh. `--option keep_shadow_prices=true` keeps the base's prices as they are.
 
 ## How sure a result is: a study
 
@@ -242,12 +242,12 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
 
 ## The browser app
 
-`choicegraph ui PROJECT` opens the project in a local browser app (experimental; `reference/ui.md`). Offer it when the user wants to see or change
-things: a model as a table, constants and settings, the run order, starting and watching a run or a calibration, and saved runs side by side. Its
-Explain tab shows one household's day on a map with the reasons for each choice: offer it when the user asks whether a run's days make sense.
-**A whole model** there says why many or few took an option, with a slider for what if a cost or a time counted for less. Its Results tab shows how
-many could take each option beside how many did: offer it when a share looks wrong. After an edit, its Run tab runs only what changed, from a run
-that kept checkpoints. It works on the project's own files. For your own work, `lint`, `spec show`, `compare` and `explain` say the same.
+`choicegraph ui PROJECT` opens the project in a local browser app (experimental; `reference/ui.md`). In a folder without a project, its first page opens
+or makes one. Offer it for seeing or changing things: a model as a table with formulas in plain words, constants and settings, the run order, a run or a
+calibration as it goes, and saved runs side by side. Its Explain tab shows one household's day on a map and why each choice was made: offer it when the
+user asks if the days make sense. **A whole model** there says why many or few took an option, with a slider for a cost or a time that counts for less.
+Its Results tab shows how many could take each option beside how many did: offer it when a share looks wrong. After an edit, its Run tab runs only what
+changed, from a run that kept checkpoints. It works on the project's own files. For yourself, `lint`, `spec show`, `compare` and `explain` say the same.
 
 The command serves until it is stopped, so run it in the background, with `--no-open` if the user's browser is not on
 this machine, and give the user the whole address it prints, token included. It listens on 127.0.0.1 only: to use it from

@@ -80,6 +80,7 @@ class ModelCall:
     ):
         self.project, self.package, self.step = project, pkg, step
         self.spec, self.compiled, self.entity, self.shadow = model, compiled, entity, shadow
+        self.crossed = False  # the rows are of another run than the settings (core.steps.under)
         self.survey = survey  # the tables hold what every chooser chose, not a run's
         self.values = values or {}  # the columns that the kind sets for this one of its runs of the model (Kind.logged)
         self._found: tuple | None = None  # the tables as the step found them (_tables_as_found)
@@ -316,7 +317,10 @@ class ModelCall:
                 f"{self.spec.name} has its utilities computed on the tables as the run ended, and steps after it wrote what it reads: {shown}"
             )
         elif self.spec.prepare is not None and self.spec.prepare.python:
-            self.note(f"{self.spec.name}: its prepare: python function may read columns that later steps wrote")
+            self.note(
+                f"{self.spec.name}: the Python function {self.spec.prepare.python} prepares its rows, and nothing tells whether it "
+                "reads a column that later steps wrote"
+            )
 
     @functools.cached_property
     def _prepared(self) -> tuple:
@@ -385,7 +389,8 @@ class ModelCall:
         p, model = self.project, self.spec
         draws = p.streams.step(f"{model.name}.sample") if model.sample else None
         method = "poisson" if p.decl.method == "eet" else None  # the sample a run takes under method: eet
-        return {"apply_filter": False, "draws": draws, "sample_method": method, **self._extra}
+        kw = {"apply_filter": False, "draws": draws, "sample_method": method, **self._extra}
+        return {**kw, "skip_stranded": True} if self.crossed else kw  # what they chose from may be gone
 
     def _bind(self, rows: pl.DataFrame) -> BoundModel:
         """The model on these rows, its utilities worked out while the skims are the ones it read."""
@@ -675,7 +680,8 @@ class ModelCall:
 
     def logsums(self, shadow: bool = True, keys=None) -> pl.DataFrame:
         """key, logsum. shadow=False strips shadow prices, as appraisal needs. A destination
-        model's logsum runs through its choosers in chunks."""
+        model's logsum runs through its choosers in chunks. Under another run's settings (`under=`), the logsum of a chooser
+        who has nothing left to choose from is -inf."""
         return self._frames(lambda b: pl.DataFrame({"key": b.ids.astype(np.int64), "logsum": b.logsums(shadow)}), keys)
 
     def _columns(self, names: list[str]) -> pl.DataFrame:

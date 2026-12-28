@@ -21,7 +21,9 @@ from ...errors import SpecError
 from ..reporting.words import and_
 from ..settings import scenarios
 from ..settings.extends import Layer
+from ..settings.options import KEEP_PRICES_OPTION
 from ..tables import constants as constants_file
+from ..world.layout import Layout
 from . import runs, seeds
 from .results import VALUES, ZERO_WHEN_MISSING, Results, groups_of, value_shown, zero_where_missing
 from .resume import TIMES, sha256_of
@@ -70,6 +72,14 @@ def other_people(a: Results, b: Results) -> str:
 EDITED = "the project was edited between the two runs: "
 
 
+def _kept_those_of(run: Results, base: Results) -> bool:
+    """Whether the run took the shadow prices of the other one as they are (keep_shadow_prices)."""
+    prices = run.meta.get("warm_prices")
+    if prices is None or not run.meta.get("kept_prices"):
+        return False
+    return Path(prices).resolve() == Layout.of(base.folder).shadow.resolve()
+
+
 def told_differently(a: Results, b: Results) -> list[str]:
     """The flow, packages, mode and options that the runs do not share, but for the options the scenario itself sets."""
     out = []
@@ -81,7 +91,9 @@ def told_differently(a: Results, b: Results) -> list[str]:
         out.append(f"mode: {a.name} {modes[0]}, {b.name} {modes[1]}")
     was, now = (s.meta.get("options") or {} for s in (a, b))
     sources = [s.meta.get("option_sources") or {} for s in (a, b)]
-    for k in sorted({*was, *now}):
+    # keeping the prices of the very run that stands beside it is no other difference
+    own = {KEEP_PRICES_OPTION} if any(_kept_those_of(x, y) for x, y in ((a, b), (b, a))) else set()
+    for k in sorted({*was, *now} - own):
         by_scenario = any(str(source.get(k, "")).startswith("scenarios/") for source in sources)
         if was.get(k) != now.get(k) and not by_scenario:
             a_has, b_has = ("has none" if o.get(k) is None else o[k] for o in (was, now))

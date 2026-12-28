@@ -2,7 +2,9 @@
 // remembers of a step, and how a number shows.
 import { createContext, html, useContext, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 
-const TOKEN = new URLSearchParams(location.search).get("token") || "";
+const ASKED = new URLSearchParams(location.search), TOKEN = ASKED.get("token") || "", PROJECT = ASKED.get("project");
+// the first page, which opens and makes projects; none where the app has no server
+export const OTHERS = TOKEN ? `/?token=${encodeURIComponent(TOKEN)}&start=1` : "";
 
 // whether the server has gone: nothing can be saved, so the cells are read only
 export const Stopped = createContext(false);
@@ -11,6 +13,7 @@ const gone = () => Object.assign(new Error(GONE), { stopped: true });
 
 export async function api(path, body) {
   const init = { headers: { "X-Token": TOKEN } };
+  if (PROJECT) init.headers["X-Project"] = encodeURIComponent(PROJECT);
   if (body !== undefined) {
     init.method = "POST";
     init.headers["Content-Type"] = "application/json";
@@ -23,18 +26,19 @@ export async function api(path, body) {
   return out;
 }
 
-// what is being written and not saved yet: leaving it asks first
-const draft = { text: null, what: "" };
+// what is being written and not saved yet: leaving it asks first, unless it can be saved on the way
+const draft = { text: null, what: "", save: null };
 export function leave() {
-  if (draft.text !== null && !confirm(`The ${draft.what} you are writing is not saved. Leave it?`)) return false;
+  if (draft.text !== null && !(draft.save && draft.save()) && !confirm(`The ${draft.what} you are writing is not saved. Leave it?`)) return false;
   draft.text = null;
   return true;
 }
 addEventListener("beforeunload", (e) => { if (draft.text !== null) e.preventDefault(); });
-// text: what is written, or null when it is nothing yet or as it was
-export function useDraft(text, what = "term") {
+// text: what is written, or null when it is nothing yet or as it was. save(): sends it, and says whether it is fit for that
+export function useDraft(text, what = "term", save = null) {
   useEffect(() => { Object.assign(draft, { text, what }); }, [text]);
-  useEffect(() => () => { draft.text = null; }, []);
+  useEffect(() => { draft.save = save; });
+  useEffect(() => () => { draft.text = draft.save = null; }, []);
 }
 
 // What a control shows while its edit is on the way: [what is sent, or else `value`; send it]. save(v): resolves once the
@@ -156,6 +160,8 @@ export const stageName = (s) => { const t = (s || "steps").replace(/_/g, " "); r
 export const inCase = (model, name) => model.options.length && model.options[0].code === model.options[0].code.toUpperCase() ? name.toUpperCase() : name;
 export const labelOf = (id) => id.slice(id.indexOf(".") + 1);
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+// words or pieces of the page as a sentence lists them: a, b and c
+export const and = (its) => its.flatMap((x, k) => k ? [k === its.length - 1 ? " and " : ", ", x] : [x]);
 // a long name may break after an underscore
 export const soft = (s) => String(s).replace(/([_.])/g, "$1\u200b");
 export const first = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;

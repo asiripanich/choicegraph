@@ -18,6 +18,10 @@ terms:
   dist_5_up_high: Higher income, beyond 5 miles
 
 data:
+  chooser.num_drivers: People aged 16 or over
+  chooser.num_young_children: Children aged 5 or under
+  chooser.num_college_age: People aged 18 to 24
+  chooser.num_young_adults: People aged 25 to 34
   od.DIST: Miles to the zone
 
 columns:
@@ -33,3 +37,78 @@ tables:
   vmt_per_capita_by_home_taz: Vehicle miles per person by the zone people live in.
   vmt_per_capita_by_work_taz: Vehicle miles per person by the zone people work in.
   vmt_per_capita_by_home_taz_quintiles: Which fifth each home zone is in, by vehicle miles per person.
+
+# The zones' columns and the skims, as a formula shows them.
+pills:
+  num_drivers: people 16+
+  num_young_children: children 0–5
+  num_college_age: people 18–24
+  num_young_adults: people 25–34
+  county_id: county
+  area_type: area type
+  hh_per_mi: homes per square mile
+  distance_to_work: miles to work
+  distance_to_school: miles to school
+  distance_in_miles: miles to go
+  TOTHH: households
+  HHPOP: residents in households
+  TOTPOP: residents
+  EMPRES: residents with a job
+  SFDU: single-family homes
+  MFDU: apartments
+  HHINCQ1: low-income households
+  HHINCQ2: lower-middle-income households
+  HHINCQ3: upper-middle-income households
+  HHINCQ4: high-income households
+  TOTACRE: acres
+  RESACRE: acres of homes
+  CIACRE: acres of business
+  SHPOP62P: share aged 62+
+  TOTEMP: jobs
+  AGE0004: residents 0–4
+  AGE0519: residents 5–19
+  AGE2044: residents 20–44
+  AGE4564: residents 45–64
+  AGE65P: residents 65+
+  RETEMPN: retail jobs
+  FPSEMPN: office jobs
+  HEREMPN: health and education jobs
+  OTHEMPN: other jobs
+  AGREMPN: farm jobs
+  MWTEMPN: industry jobs
+  PRKCST: parking for the day
+  OPRKCST: parking for a short stay
+  HSENROLL: high school students
+  COLLFTE: full-time college students
+  COLLPTE: part-time college students
+  TOPOLOGY: terrain
+  TERMINAL: minutes from the parked car
+  DIST: miles
+  DISTWALK: miles on foot
+  DISTBIKE: miles by bike
+  SOV_TIME: minutes by car
+  SOV_DIST: miles by car
+  SOV_BTOLL: bridge toll
+  SOVTOLL_TIME: minutes by toll road
+  SOVTOLL_DIST: miles by toll road
+  SOVTOLL_BTOLL: bridge toll by toll road
+  SOVTOLL_VTOLL: road toll
+  HOV2_TIME: minutes by car for 2
+  HOV2_DIST: miles by car for 2
+  HOV2_BTOLL: bridge toll for 2
+  HOV2TOLL_TIME: minutes by toll road for 2
+  HOV2TOLL_DIST: miles by toll road for 2
+  HOV2TOLL_BTOLL: bridge toll by toll road for 2
+  HOV2TOLL_VTOLL: road toll for 2
+  HOV3_TIME: minutes by car for 3+
+  HOV3_DIST: miles by car for 3+
+  HOV3_BTOLL: bridge toll for 3+
+  HOV3TOLL_TIME: minutes by toll road for 3+
+  HOV3TOLL_DIST: miles by toll road for 3+
+  HOV3TOLL_BTOLL: bridge toll by toll road for 3+
+  HOV3TOLL_VTOLL: road toll for 3+
+  ivot: hours per dollar
+  costShareSr2: cost split for 2
+  costShareSr3: cost split for 3+
+  waitThresh: wait threshold
+  topology_trn_multiplier: terrain multiplier, transit

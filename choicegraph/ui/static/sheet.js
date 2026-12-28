@@ -2,8 +2,10 @@
 // edited. The server lays it out (ui/sheet.py) and says which cell of the CSV each number is; this draws it.
 import { html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { bands, first, fmt, focusOn, hourName, labelOf, leave, plural, shade, Stopped, tint, useDraft, useKept } from "./common.js";
-import { Tokens, useAsked } from "./names.js";
-import { TermEditor, newRows, oneLine } from "./terms.js";
+import { Briefs, marked, pieceAt, useAsked } from "./names.js";
+import { formulaOf } from "./pills.js";
+import { newRows, oneLine, TermEditor, useWriting } from "./terms.js";
+import { Spec } from "./vocab.js";
 
 const nameWidth = (px) => `min(${px}px, var(--names, 300px))`;  // the least width of the names of the rows: --names is small on a phone (app.css)
 const NO_CELL = -1;
@@ -161,6 +163,15 @@ function placeOf(terms, held) {
   return same.length ? same[0].index : null;
 }
 
+// the first number of a row, or of the rows under it that belong to the same term
+function numberOf(row) {
+  for (let at = row; at && (at === row || !at.matches(".row")); at = at.nextElementSibling) {
+    const box = at.querySelector("input.num");
+    if (box) return box;
+  }
+  return null;
+}
+
 const Empty = ({ span }) => html`<span class="td" style=${span ? `grid-column: span ${span}` : ""}></span>`;
 
 export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
@@ -170,13 +181,15 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   const terms = model.terms;
   const here = `${step.id}|${model.file}`;
   const [row, setRow] = useKept(`${here}|row`, null);  // the open row: {index, text} of its first term
-  const [editing, setEditing] = useState(null);  // the term being written: {index, text, typed, adding} (terms.js)
+  const [editing, write, shut] = useWriting();  // the term that is written: index and text as it was opened (terms.js)
   const [opened, setOpened] = useKept(`${here}|opened`, {});  // heads that show each of their columns
   const [split, setSplit] = useState({});
+  const [made, setMade] = useState([]);  // coefficients that are new: they show a number for each option, though all are 0
   const [everything, setEverything] = useKept(`${here}|everything`, false);
   const [zeros, setZeros] = useKept(`${here}|zeros`, false);
   const [extra, setExtra] = useState(false);  // the coefficients no term uses
   const [block, setBlock] = useKept(`${here}|block`, "");
+  const { view } = useContext(Spec);  // how the names of the formulas show
   const asked = useAsked(model, open, step.id);
   useEffect(() => { setSplit({}); }, [picked.join()]);
   const words = find.trim().toLowerCase();
@@ -188,30 +201,33 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   const selected = placeOf(terms, row);
   const writing = placeOf(terms, editing);
   const isNew = !!editing && editing.text === null;
-  const lost = !!editing && !isNew && writing === null && !editing.saving && editing.typed !== editing.text;  // its term went from the file
+  const lost = !!editing && !isNew && writing === null && !editing.saving && editing.changed;  // its term went from the file
   const pick = (i) => setRow(i === null ? null : { index: i, text: terms[i].text });
-  const start = (i) => { if (leave()) setEditing({ index: i, text: i === null ? null : terms[i].text, typed: i === null ? "" : terms[i].text, adding: [] }); };
-  const stop = () => {
-    setEditing(null);
-    focusOn(() => document.querySelector(writing === null ? ".addterm" : `[aria-label="Edit term ${writing + 1}"]`));
-  };
-  const change = async (i, text, rows) => {
-    editing.saving = true;
-    const done = await edit("set_term", { index: i, text, expect: editing.text, rows });
-    editing.saving = false;
-    if (done) setRow({ index: i, text: oneLine(text) });
-    return done;
-  };
-  const addNew = async (text, rows) => {
-    if (!await edit("add_term", { text, rows })) return false;
-    setRow({ index: terms.length, text: oneLine(text) });
-    setEditing(null);
+  const start = (i, at = null) => write(i === null ? {} : { index: i, text: terms[i].text, name: sheet.labels[i], at });
+  // how: what ended the writing (terms.js). The keyboard goes to the first number of a term that has a new one, else back to its row
+  const done = (held, how, made) => {
+    shut(held);
+    if (how === "left") return;
     focusOn(() => {
-      const at = document.querySelector(".sheet .row.sel");
-      return at && (rows.length && at.querySelector("input.num") || at.querySelector(".tb"));
+      if (held.text === null && how === "cancel") return document.querySelector(".addterm");
+      const at = document.querySelector(held.text === null ? ".sheet .row.sel" : `.sheet .row[data-term="${held.index}"]`);
+      return at ? (made || how === "tab") && numberOf(at) || at.querySelector(".tb") : document.querySelector(`[aria-label="Edit term ${held.index + 1}"]`);
     });
-    return false;  // closed already, with the keyboard in its row
   };
+  const change = async ({ text, name, rows }) => {
+    const held = editing, was = held.text;
+    if (!await edit("set_term", { index: writing, text, name, expect: was, rows })) return false;
+    setMade((names) => [...names, ...rows.map((r) => r.name)]);
+    if (row && row.text === was) setRow({ index: writing, text: oneLine(text) });  // the open row stays open
+    return true;
+  };
+  const addNew = async ({ text, name, rows }) => {
+    if (!await edit("add_term", { text, name, rows })) return false;
+    setMade((names) => [...names, ...rows.map((r) => r.name)]);
+    setRow({ index: terms.length, text: oneLine(text) });
+    return true;
+  };
+  const writer = (more) => html`<${TermEditor} key=${isNew ? "new" : editing.index} model=${model} held=${editing} close=${(how, made) => done(editing, how, made)} numbersOf=${numbersOf} ...${more} />`;
   const gone = (i) => {  // the row that now has its place
     pick(null);
     focusOn(() => {
@@ -219,10 +235,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
       return all.find((b) => Number(b.closest(".row").dataset.term) >= i) || all[all.length - 1];
     });
   };
-  const flipRow = (some, on) => {
-    if (writing !== null) { if (!leave()) return; setEditing(null); }
-    pick(on ? null : some[0]);
-  };
+  const flipRow = (some, on) => pick(on ? null : some[0]);
 
   // ---- columns: a head for one alternative, or for the alternatives of one nest until it is opened
   const heads = [];
@@ -244,6 +257,16 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
 
   // ---- cells
   const cellsOf = (ref) => ref.cells[ref.picks.map((i) => picked[i] || 0).join(",")] || [];
+  // the numbers of a coefficient for what is picked: {heads: [{name, low, high}] by the heads of the table, scale}; null where it has none
+  const refOf = useMemo(() => new Map(sheet.refs.flat().map((r) => [r.name, r])), [sheet]);
+  const numbersOf = (name) => {
+    const ref = refOf.get(name), cells = ref ? cellsOf(ref) : [];
+    const sum = (name, all) => { const some = all.filter((v) => v !== null && !Number.isNaN(v)); return { name, low: some.length ? Math.min(...some) : null, high: some.length ? Math.max(...some) : null }; };
+    const at = (some) => some.filter((c) => c >= 0).map((c) => numbers.at(c).value);
+    if (ref) return { scale: numbers.scale, heads: ref.span === "each" ? groups.map((g) => sum(g.name, at(cells.slice(g.first, g.first + g.count)))) : [sum("", at(cells.slice(0, 1)))] };
+    const rows = model.rows.filter((r) => r.name === name);  // no term reads it
+    return { scale: numbers.scale, heads: [sum("", rows.flatMap((r) => model.columns.map((c) => (r.values[c] || "").trim() === "" ? null : Number(r.values[c]))))] };
+  };
   const number = (ids, label, more) => html`<${Num} key=${boxOf(ids)} cells=${ids.map(numbers.at)} label=${label} edit=${edit} ...${more || {}} />`;
   // whether the term does anything for one of a head's options: what it is multiplied by may be 0 there
   const touches = (ref, h) => sheet.columns.slice(h.from, h.from + h.count).some((c) => !ref.off.includes(c.id));
@@ -272,7 +295,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     const said = Math.min(on.length, off.length) < 3 && named.length * 7 < n * wide - 220 ? named : `${on.length} of the ${sheet.columns.length} options`;
     return [on.length ? `one number, for ${said}` : "one number, but the term is 0 for every option", `It holds for ${on.join(", ") || "none"}. The term is 0 for ${off.join(", ")}`];
   };
-  const lineOf = (ref, label, id) => {
+  const lineOf = (ref, label) => {
     const cells = cellsOf(ref);
     if (!cells.length || cells.every((c) => c === NO_CELL)) return html`<${Empty} span=${n} />`;
     if (ref.span === "wide") {
@@ -286,7 +309,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     if (ref.span === "first") return html`${td([cells[0]], heads[0], ref, label)}${n > 1 ? html`<${Empty} span=${n - 1} />` : null}`;
     const each = heads.map((h) => ({ h, cells: cells.slice(h.from, h.from + h.count) }));
     // a row stays as it is while its cells are edited: joined at once, it would take away the box that is typed in
-    const save = (...its) => { setSplit((s) => ({ ...s, [id]: true })); return edit(...its); };
+    const save = (...its) => { setSplit((s) => ({ ...s, [ref.name]: true })); return edit(...its); };
     const cell = ({ h, cells: some }) => td(some, h, ref, label, save);
     // a run of columns that hold one value is one number, unless the row was split
     const real = cells.filter((c) => c >= 0);
@@ -295,10 +318,10 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     const to = full.lastIndexOf(true) + 1;
     const run = full.slice(from, to).every(Boolean) && !each.some((e, i) => !full[i] && e.cells.some((c) => c >= 0));
     const room = (to - from) * wide;  // the words get shorter with it
-    if (real.length > 3 && room > 150 && !split[id] && run && new Set(real).size === real.length && new Set(real.map((c) => numbers.at(c).value)).size === 1) {
+    if (real.length > 3 && room > 150 && !split[ref.name] && !made.includes(ref.name) && run && new Set(real).size === real.length && new Set(real.map((c) => numbers.at(c).value)).size === 1) {
       const colours = each.slice(from, to).map(({ h }) => touches(ref, h) ? shade(numbers.at(real[0]).value, ref, numbers.scale) : "transparent");
       return html`${each.slice(0, from).map(cell)}<span class="td" style=${`grid-column: span ${to - from}; background: ${bands(colours)}`}>${number(real, label, { kind: "ea" })}
-        ${room > 220 ? html`<span class="ct">${room > 330 ? `the same in ${real.length === cells.length ? "all" : "these"} ${real.length} columns` : `same in ${real.length}`}</span>` : null}<button class="link sm" onClick=${() => setSplit({ ...split, [id]: true })}>Split</button></span>${each.slice(to).map(cell)}`;
+        ${room > 220 ? html`<span class="ct">${room > 330 ? `the same in ${real.length === cells.length ? "all" : "these"} ${real.length} columns` : `same in ${real.length}`}</span>` : null}<button class="link sm" onClick=${() => setSplit({ ...split, [ref.name]: true })}>Split</button></span>${each.slice(to).map(cell)}`;
     }
     return each.map(cell);
   };
@@ -311,17 +334,20 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   const matches = (some, label) => !words || some.includes(writing) || some.some((t) => `${sheet.labels[t]} ${label || ""} ${terms[t].text}`.toLowerCase().includes(words));
   const rowOf = (some, cells, label, subs) => {
     const t = terms[some[0]];
-    const on = some.includes(selected) || some.includes(writing);
+    const on = some.includes(selected), alone = some.length === 1;
     const name = label || sheet.labels[some[0]];
     const missing = some.flatMap((i) => terms[i].missing);
+    const opens = (e) => { if (marked()) return; if (alone) start(some[0], pieceAt(e)); else flipRow(some, on); };
     return html`<div class=${`tr row${on ? " sel" : ""}`} style=${`grid-template-columns: ${cells.cols || cols}`} data-term=${some[0]}>
         <span class="rn">${some[0] + 1}</span>
-        <span class="rh"><button class="tb" onClick=${() => flipRow(some, on)} aria-expanded=${on ? "true" : "false"} title=${name}>
-          <span class="tl">${name}${some.length > 1 ? html`<span class="chip">${some.length} terms</span>` : null}</span><span class="tx">${t.text}</span></button></span>
+        ${alone && writing === some[0] ? html`<span class="rh writes">${writer({ term: writing, title: `Term ${writing + 1}`, save: change })}</span>` : html`<span class="rh">
+          <button class="tb" onClick=${() => flipRow(some, on)} onKeyDown=${(e) => { if (e.key === "F2") { e.preventDefault(); if (alone) start(some[0]); } }} aria-expanded=${on ? "true" : "false"}>
+            <span class="tl">${name}${alone ? null : html`<span class="chip">${some.length} terms</span>`}</span></button>
+          <span class="ft" onClick=${opens}>${formulaOf(model, t, view, { narrow: !!cells.cols })}${alone ? null : html`<span class="mut">and ${some.length - 1} more</span>`}</span></span>`}
         ${missing.length ? html`<span class="td" style="grid-column: 3 / -1"><span class="warn">p.${missing[0]} has no number yet</span>
           <button class="link sm" onClick=${() => edit("add_rows", { rows: newRows(model, missing[0], t.text) })}>Add it</button></span>` : cells.body}
       </div>
-      ${on ? html`<${Detail} model=${model} some=${some} asked=${asked} edit=${edit} editing=${editing} writing=${writing} start=${start} stop=${stop} change=${change} gone=${gone} notes=${notesOf(some)} />` : null}
+      ${on ? html`<${Detail} model=${model} some=${some} asked=${asked} edit=${edit} start=${start} gone=${gone} notes=${notesOf(some)} writing=${writing} writer=${() => writer({ term: writing, title: `Term ${writing + 1}`, save: change })} />` : null}
       ${missing.length ? null : subs}`;
   };
   // who else reads the numbers of the open row: an edit changes them too
@@ -357,9 +383,9 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   const body = (some) => {
     const refs = sheet.refs[some[0]];
     const label = sheet.labels[some[0]];
-    if (refs.length < 2) return rowOf(some, { body: refs.length ? lineOf(refs[0], label, `${some[0]}|0`) : html`<${Empty} span=${n} />` });
-    const subs = refs.map((r, i) => html`<div class="tr sub" style=${`grid-template-columns: ${cols}`}><span></span><span class="subname" title=${r.name}>${r.label}</span>
-      ${lineOf(r, `${label}, ${r.label}`, `${some[0]}|${i}`)}</div>`);
+    if (refs.length < 2) return rowOf(some, { body: refs.length ? lineOf(refs[0], label) : html`<${Empty} span=${n} />` });
+    const subs = refs.map((r) => html`<div class="tr sub" style=${`grid-template-columns: ${cols}`}><span></span><span class="subname" title=${r.name}>${r.label}</span>
+      ${lineOf(r, `${label}, ${r.label}`)}</div>`);
     return rowOf(some, { body: html`<${Empty} span=${n} />` }, null, subs);
   };
   const head = (title) => html`<div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><span class="bt">${title}</span>
@@ -380,7 +406,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     if (hidden === sheet.rows.length && !zeros) { kept.push(...sheet.rows); hidden = 0; }
     if (sheet.blocks) {
       const all = sheet.blocks;
-      const pickBlock = (id) => { if (id === block || writing !== null && !leave()) return; if (writing !== null) setEditing(null); setBlock(id); };
+      const pickBlock = (id) => { if (id === block || !leave()) return; if (editing) shut(editing); setBlock(id); };
       tables = html`<div class="segs inner" role="group" aria-label="Show"><button class=${`seg${block ? "" : " on"}`} aria-pressed=${block ? "false" : "true"} onClick=${() => pickBlock("")}>Everyone</button>
           ${all.options.map((o) => html`<button class=${`seg${o.id === block ? " on" : ""}`} aria-pressed=${o.id === block ? "true" : "false"} onClick=${() => pickBlock(o.id)}>${o.name}</button>`)}</div>
         ${all.options.filter((o) => !block || o.id === block).map((o) => {
@@ -396,9 +422,8 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   return html`<div class="sheet" tabindex="-1"><div style=${`min-width: ${least}`}>
     ${model.shared_with.length ? html`<p class="note">${model.shared_with.map(labelOf).join(" and ")} ${model.shared_with.length === 1 ? "uses" : "use"} the same numbers, so an edit here changes ${model.shared_with.length === 1 ? "both" : "them all"}.</p>` : null}
     ${tables}
-    ${isNew ? html`<div class="det new"><${TermEditor} key="new" model=${model} held=${editing} title="A new term" save=${addNew} close=${stop} /></div>` : null}
-    ${lost ? html`<div class="det new"><${TermEditor} key="lost" model=${model} held=${editing} title=${`The file no longer has the term you are editing (it was term ${editing.index + 1})`}
-        label="Add as a new term" save=${addNew} close=${stop} /></div>` : null}
+    ${isNew ? html`<div class="tr row" style="grid-template-columns: 34px minmax(0, 1fr)"><span class="rn">${terms.length + 1}</span><span class="rh writes">${writer({ title: "New term", word: "Add", save: addNew })}</span></div>` : null}
+    ${lost ? html`<div class="det new"><p class="warn">The file no longer has the term you are editing (it was term ${editing.index + 1}).</p>${writer({ title: "Your term", word: "Add as a new term", save: addNew })}</div>` : null}
     <div class="below">
       ${left ? html`<button class="link" onClick=${() => setEverything(true)}>Show the other ${left} rows</button>` : null}
       ${hidden ? html`<button class="link" onClick=${() => setZeros(!zeros)}>${zeros ? "Hide" : "Show"} ${plural(hidden, "row")} that ${hidden === 1 ? "is" : "are"} all 0</button>` : null}
@@ -410,23 +435,22 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   </div></div>`;
 }
 
-// The open row: its expression, what each name in it is, and what can be done with the term
-function Detail({ model, some, asked, edit, editing, writing, start, stop, change, gone, notes }) {
-  const [more, setMore] = useState(false);
+// The open row: what each name of its formula is, and what can be done with the term. A row of several terms has the formula of each
+// here, which is written in this place
+function Detail({ model, some, asked, edit, start, gone, notes, writing, writer }) {
+  const { view } = useContext(Spec);
   const refs = [...new Set(some.flatMap((t) => model.terms[t].tokens.map((k) => k.ref).filter(Boolean)))].filter((r) => model.brief[r]);
-  const shown = more || refs.length < 10 ? refs : refs.slice(0, 8);
-  const at = `t${some[0]}`;
-  return html`<div class="det">
-    ${some.map((i) => { const t = model.terms[i]; return writing === i ?
-      html`<${TermEditor} key=${i} model=${model} held=${editing} title=${`Term ${i + 1}`} save=${(text, rows) => change(i, text, rows)} close=${stop} />` :
-      html`<div class="dl" key=${i}><p class="expr"><${Tokens} term=${t} ask=${asked.ask(at)} on=${asked.on(at)} /></p>
-        <span class="tools"><button class="link sm" aria-label=${`Edit term ${i + 1}`} onClick=${() => start(i)}>Edit</button>
-          <button class="link sm" aria-label=${`Copy term ${i + 1}`} onClick=${() => edit("add_term", { index: i, text: t.text })}>Copy</button>
-          <button class="link sm" aria-label=${`Delete term ${i + 1}`} onClick=${async () => { if (await edit("delete_term", { index: i, expect: t.text })) gone(i); }}>Delete</button></span></div>`; })}
+  const at = `t${some[0]}`, alone = some.length === 1;
+  const tools = (i) => html`<span class="tools"><button class="link sm" aria-label=${`Edit term ${i + 1}`} onClick=${() => start(i)}>Edit</button>
+    <button class="link sm" aria-label=${`Copy term ${i + 1}`} onClick=${() => edit("add_term", { index: i, text: model.terms[i].text })}>Copy</button>
+    <button class="link sm" aria-label=${`Delete term ${i + 1}`} onClick=${async () => { if (await edit("delete_term", { index: i, expect: model.terms[i].text })) gone(i); }}>Delete</button></span>`;
+  return html`<div class="det" data-writes>
+    ${alone ? null : some.map((i) => writing === i ? html`<div class="dl" key=${i}><span class="mut sm">${i + 1}</span>${writer()}</div>` :
+      html`<div class="dl" key=${i}><span class="mut sm">${i + 1}</span><span class="ft" onClick=${(e) => { if (!marked()) start(i, pieceAt(e)); }}>${formulaOf(model, model.terms[i], view)}</span>${tools(i)}</div>`)}
+    <${Briefs} model=${model} refs=${refs} ask=${asked.ask(at)} on=${asked.on(at)} />
     ${asked.answer(at)}
-    <div class="names">${shown.map((r) => html`<span class="sm"><span class="mono nmk">${model.names[r].label}</span> <span class="mut">${model.brief[r]}</span></span>`)}
-      ${shown.length < refs.length ? html`<button class="link sm" onClick=${() => setMore(true)}>and ${refs.length - shown.length} more</button>` : null}</div>
     ${notes.map((t) => html`<p class="sm why">${t}</p>`)}
+    ${alone ? tools(some[0]) : null}
   </div>`;
 }
 
