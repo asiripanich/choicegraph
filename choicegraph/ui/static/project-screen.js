@@ -5,6 +5,9 @@ import { AddRow, Rows, useSet } from "./setting.js";
 
 export const PAGES = [
   ["constants", "Constants", "numbers read by name"],
+  ["run", "How it runs", "method, seed, households"],
+  ["keep", "What a run keeps", "reasons, tables, checkpoints"],
+  ["machine", "This machine", "memory, cores, folders"],
 ];
 
 // name: the open page; post: sends an edit; reads: the times the project was read; open: a step
@@ -38,7 +41,7 @@ export function ProjectScreen({ name, visit, changes, post, undo, reads, open, n
         <div class="sheet settings">${here.groups.map((g) => html`<section key=${g.title}>
           ${g.title ? html`<div class="shead"><h2>${g.title}</h2><span class="mut sm">${g.says}</span></div>` : null}
           <${Rows} rows=${g.rows} changes=${changes} set=${set} undo=${undo} open=${open} />
-          ${g.add ? html`<${AddRow} key=${name} add=${g.add} names=${g.rows.map((r) => r.path[r.path.length - 1])} page=${name} post=${post} shown=${shown} />` : null}</section>`)}
+          ${g.add ? html`<${AddRow} key=${name} add=${g.add} names=${g.rows.map((r) => r.path[g.add.path.length])} page=${name} post=${post} shown=${shown} />` : null}</section>`)}
           <p class="mut sm sfile">Saved in <span class="mono">${here.file}</span>.</p></div>` : error ? null : html`<p class="loading">Reading the settings…</p>`}
       ${bar}
     </main></div>`;

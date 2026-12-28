@@ -927,6 +927,82 @@ def test_a_row_of_a_study_opens_on_every_run_behind_it(app, page, city):
     assert "row=" not in page.url
 
 
+def settled(page) -> None:
+    """Wait until what was picked or typed is in the file."""
+    page.wait_for_function("() => !document.body.innerText.includes('saving…')")
+
+
+def test_a_constant_is_changed_added_and_taken_back_on_the_project_tab(app, page, city):
+    file, before = city / "constants.yaml", {p: p.read_bytes() for p in city.glob("*.yaml")}
+    text = "fuel: 18.29   # cents a kilometre\nwait: {1: 5.5, 2: 9.5}\n"
+    file.write_text(text, encoding="utf-8")
+    go(page, app)
+    page.get_by_role("navigation", name="Screens").get_by_role("button", name="Project").click()
+    page.get_by_role("heading", name="Constants").wait_for()
+    fuel = page.get_by_label("fuel", exact=True)
+    fuel.fill("20")
+    fuel.press("Enter")
+    page.get_by_role("button", name="Undo fuel").wait_for()
+    assert file.read_text(encoding="utf-8") == text.replace("18.29", "20")
+
+    page.get_by_role("button", name="Add a constant").click()
+    page.keyboard.type("wait")
+    sees(page, "There is a constant wait already.")
+    assert page.get_by_role("button", name="Add", exact=True).is_disabled()
+    page.keyboard.type("_long")
+    page.get_by_label("number", exact=True).fill("0.4")
+    page.get_by_label("unit and meaning", exact=True).fill("hours")
+    page.keyboard.press("Enter")
+    page.get_by_role("button", name="Undo wait_long").wait_for()
+    assert file.read_text(encoding="utf-8").endswith("wait_long: 0.4  # hours\n")
+    page.reload()
+    assert page.get_by_label("wait[2]", exact=True).input_value() == "9.5"
+    page.get_by_role("button", name="Show changes").click()
+    sees(page, "2 numbers changed", ".savebar")
+    page.get_by_role("button", name="Revert this page", exact=True).click()
+    sees(page, "Everything is back as it was", ".savebar")
+    assert file.read_text(encoding="utf-8") == text and fuel.input_value() == "18.29"
+    file.unlink()
+    assert before == {p: p.read_bytes() for p in city.glob("*.yaml")}
+
+
+def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, page, city):
+    file = city / "project.yaml"
+    before = file.read_text(encoding="utf-8")
+    go(page, app, "project/run")
+    households = page.get_by_role("group", name="Households")
+    households.get_by_role("button", name="A number").click()
+    assert households.get_by_role("button", name="A number").get_attribute("aria-pressed") == "true"  # at once
+    page.get_by_role("button", name="Undo Households").wait_for()
+    assert file.read_text(encoding="utf-8") == before + "sample: 1000\n"
+
+    households.get_by_role("button", name="These").click()  # which asks for them first
+    page.keyboard.type("3 5, 8")
+    assert "sample: 1000\n" in file.read_text(encoding="utf-8")
+    page.keyboard.press("Enter")
+    settled(page)
+    assert file.read_text(encoding="utf-8") == before + "sample: [3, 5, 8]\n"
+    assert page.get_by_label("Households", exact=True).last.input_value() == "3, 5, 8"
+    households.get_by_role("button", name="All").click()  # as it is without a word on it
+    page.get_by_role("button", name="Undo Households").wait_for(state="detached")
+    assert file.read_text(encoding="utf-8") == before
+
+    page.get_by_role("complementary").get_by_role("button", name="What a run keeps").click()
+    page.get_by_role("switch", name="Tables and choices").click()
+    sees(page, "Only the results stay.")
+    page.get_by_role("group", name="Places to carry on from").get_by_role("button", name="Every step").click()
+    sees(page, "checkpoints need the tables and the choices")  # it is refused, and shows as it was
+    none = page.get_by_role("group", name="Places to carry on from").get_by_role("button", name="None")
+    assert none.get_attribute("aria-pressed") == "true"
+    page.get_by_role("complementary").get_by_role("button", name="This machine").click()
+    page.get_by_label("Households, on this machine only").select_option("share")
+    page.get_by_role("button", name="Undo Households, on this machine only").wait_for()
+    assert (city / "local.yaml").read_text(encoding="utf-8") == "sample: 10%\n"
+    page.get_by_role("button", name="Revert all").click()
+    sees(page, "Everything is back as it was", ".savebar")
+    assert file.read_text(encoding="utf-8") == before and not (city / "local.yaml").exists()
+
+
 def test_every_step_and_tab_of_the_mtc_starter_opens(starter, page):
     go(page, starter)
     steps = page.locator("aside .list button.step")
@@ -1633,6 +1709,14 @@ def test_on_a_phone_the_steps_fold_away_until_they_are_asked_for(app, page):
     page.wait_for_function("(name) => document.querySelector('.head h1')?.innerText === name", arg=name)
     assert page.is_visible(".head h1") and not steps.first.is_visible()
     sees(page, f"2 of {steps.count()}", ".fold")
+
+    for place in ("constants", "run", "keep", "machine"):
+        go(page, app, f"project/{place}")
+        page.wait_for_selector(".settings .srow, .sadd")
+        assert page.locator("html").evaluate("e => e.scrollWidth - e.clientWidth") <= 1  # nothing to the side
+    fold.click()
+    page.get_by_role("button", name="Constants").click()
+    page.get_by_role("heading", name="Constants").wait_for()
 
     go(page, app, "results")
     page.wait_for_selector(".fold")

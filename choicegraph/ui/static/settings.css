@@ -30,6 +30,7 @@
 .sbox::placeholder, .snote input::placeholder { color: #74757f; opacity: 1; }
 .segs.framed { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
 .segs.framed .seg { padding: 4px 10px; white-space: nowrap; }
+.sway { display: contents; }
 .switch { flex: none; width: 36px; height: 21px; border: 0; border-radius: 11px; background: #8d8f9d; position: relative; padding: 0; }
 .switch i { position: absolute; left: 2px; top: 2px; width: 17px; height: 17px; border-radius: 50%; background: #fff; }
 .switch[aria-checked="true"] { background: var(--acc); }
