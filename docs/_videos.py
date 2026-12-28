@@ -301,6 +301,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "app-arrange",
+        "Arrange the run",
+        "0:48",
+        "ui-model",
+        "Move a stage into a loop, and give the project a second flow without it.",
+        section="#the-order-of-the-run",
+        commit="0000000000000000000000000000000000000000",
+        group="videos-app",
+    ),
+    Video(
         "app-steps",
         "Settings and run order",
         "0:50",

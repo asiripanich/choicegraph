@@ -7,6 +7,7 @@ import { html, render, useCallback, useEffect, useRef, useState } from "./vendor
 import { ChangeBar } from "./changes.js";
 import { api, focusOn, GONE, labelOf, leave, plural, Stopped } from "./common.js";
 import { HouseholdsScreen } from "./households.js";
+import { ArrangePage, isRun } from "./arrange.js";
 import { isLoop, LoopPage } from "./loop.js";
 import { ProblemCount } from "./problems.js";
 import { RunOrder } from "./rail.js";
@@ -42,7 +43,8 @@ const resultsAddress = (run) => `results?base=${encodeURIComponent(run)}`;  // t
 const householdsAddress = ({ run, id, n, choice }) => ["households", run, id, n || choice && "0", choice].filter(Boolean).map(encodeURIComponent).join("/");
 
 // what the bar says when nothing is changed: what can be edited in the open tab
-function idleWords(step, tab, loop) {
+function idleWords(step, tab, loop, run) {
+  if (run) return "No changes. Move a stage by its arrows, or drag it.";
   if (loop) return "No changes. Click a number to edit it.";
   const model = step && !step.error && step.model;
   const sheet = model && model.sheet;
@@ -138,7 +140,7 @@ function App() {
     }
   }, [order, place]);
   useEffect(() => {
-    if (!where.id || isLoop(where.id)) return;
+    if (!where.id || isLoop(where.id) || isRun(where.id)) return;
     let stop = false;  // a slow answer about the step before must not replace this one
     const q = `step?id=${encodeURIComponent(where.id)}` + (where.file ? `&file=${encodeURIComponent(where.file)}` : "");
     // while a file does not read (it is being edited by hand) the step stays as it was, with any term being written
@@ -196,13 +198,13 @@ function App() {
       setSaving((n) => n - 1);
     }
   }), [step]);
-  // a limit of a loop of the run order, in project.yaml
-  const loopEdit = useCallback((args) => once(JSON.stringify(args), async () => {
+  // the order of the run, its loops and flows, in run: of project.yaml
+  const runEdit = useCallback((args) => once(JSON.stringify(args), async () => {
     clearTimeout(later.current);
     later.current = null;
     setSaving((n) => n + 1);
     try {
-      const out = await api("edit", { op: "set_loop", ...args });
+      const out = await api("edit", args);
       setChanges(out.changes);
       setNotice(null);
       await loadAll();  // the run order and lint's problems, and the open step again
@@ -244,7 +246,7 @@ function App() {
     step && step.checked === false ? "Checking" : problems.length ? `${plural(problems.length, "problem")} found` : "Every step fits"].filter(Boolean).join(". ");
   const skip = () => focusOn(() => { const to = document.querySelector(".page .sheet") || document.querySelector("main"); if (to) to.tabIndex = -1; return to; });
   const frame = (body) => html`<${Stopped.Provider} value=${stopped}><div class="app">
-    <button class="skip" onClick=${skip}>Skip to the ${place.screen === "models" && !isLoop(where.id) ? "table" : "page"}</button>
+    <button class="skip" onClick=${skip}>Skip to the ${place.screen === "models" && !isLoop(where.id) && !isRun(where.id) ? "table" : "page"}</button>
     <${Top} project=${project} problems=${problems} screen=${place.screen} setScreen=${setScreen} open=${open} stopped=${stopped} />
     <p class="unseen" role="status">${stopped ? "" : status}</p>
     ${stopped ? html`<div class="notice" role="alert"><span>${GONE}</span></div>` : null}
@@ -261,13 +263,14 @@ function App() {
       <main class="page">
         ${notice ? html`<div class="notice" role="alert"><span>${notice}</span><button class="link" onClick=${() => setNotice(null)}>Close</button></div>` : null}
         ${unread ? html`<div class="notice" role="alert"><span><b>The project could not be read.</b> ${unread}<br />${step && !step.error ? "The step below is as it was before. " : ""}The page follows once the file reads again.</span></div>` : null}
-        ${isLoop(where.id) ? loop ? html`<${LoopPage} key=${loop.name} loop=${loop} steps=${order.steps} open=${open} save=${loopEdit} />` :
+        ${isRun(where.id) ? html`<${ArrangePage} reads=${reads} open=${open} stepEdit=${stepEdit} runEdit=${runEdit} counts=${changes.counts} />` :
+          isLoop(where.id) ? loop ? html`<${LoopPage} key=${loop.name} loop=${loop} steps=${order.steps} open=${open} save=${(args) => runEdit({ op: "set_loop", ...args })} />` :
             unread ? null : html`<div class="stopped"><h1>${where.id.slice(5)}</h1><p class="error">The run has no loop of this name.</p></div>` :
           step && step.error && unread ? null : !step ? html`<p class="loading">Reading the step…</p>` :
           step.error ? html`<div class="stopped"><h1>${step.label || step.id || "Step"}</h1><p class="error">${step.error}</p></div>` :
           html`<${StepPage} key=${`${step.id}|${shownFile || ""}`} step=${step} open=${open} edit=${edit} stepEdit=${stepEdit} undo=${undo} changes=${changes} showing=${setTab}
             seeGraph=${() => visit(runAddress(step.id))} />`}
-        <${ChangeBar} changes=${unread ? NO_CHANGES : changes} step=${where.id} saving=${saving > 0} idle=${unread ? "What the project changes shows here once the file reads again." : idleWords(step, tab, isLoop(where.id))} undo=${undo} />
+        <${ChangeBar} changes=${unread ? NO_CHANGES : changes} step=${where.id} saving=${saving > 0} idle=${unread ? "What the project changes shows here once the file reads again." : idleWords(step, tab, isLoop(where.id), isRun(where.id))} undo=${undo} />
       </main>
     </div>`);
 }

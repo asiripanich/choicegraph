@@ -5,6 +5,7 @@
     GET graph?flow=     the model system as the Run screen draws it (core.lint.render.as_dict); flow: another one of run:
     GET flow?name=      the run order and lint's problems of another flow of run:, for the Run screen
     GET step?id=&file=  one step and its model (file: another spec the step reads)
+    GET arrange?flow=   the stages, loops and steps of a flow of run:, for the page that puts them in order (arrange.py)
     GET calibrations    the calibrations the project can run, for the Run screen
     GET calibration?name=   what one would do: its targets, what it may move, the steps it runs again (calibrations.py)
     GET signature       changes when a file of the project changes; the page asks every two seconds
@@ -85,6 +86,8 @@ class Answers:
                 return ws.graph(query.get("flow"))
             case "flow":
                 return ws.of_flow(name)
+            case "arrange":
+                return ws.arranged(query.get("flow"))
             case "calibrations":
                 return ws.calibrations()
             case "calibration":

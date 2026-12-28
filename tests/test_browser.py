@@ -30,7 +30,7 @@ from choicegraph.core.lint.render import to_html
 from choicegraph.core.saved.runs import process
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
-from citydata import copy_loop
+from citydata import copy_city, copy_loop
 from projects import write_project
 
 pytestmark = pytest.mark.browser
@@ -1137,6 +1137,78 @@ def test_a_limit_being_typed_stays_when_another_program_changes_it(looped, page,
     page.keyboard.press("Enter")
     page.wait_for_function("() => document.querySelector('.looppage input').value === '10'")  # what the file still has
     assert [(a["value"], a["was"]) for a in asked] == [("30", "12")]
+
+
+@pytest.fixture
+def three(tmp_path):
+    """The test city with its three packages, a stage each: travel, landuse, housing."""
+    yield from served(copy_city(tmp_path / "city", "travel", "landuse", "housing"))
+
+
+def order_of(page):
+    return page.locator(".arrange [data-stage]").evaluate_all("(rows) => rows.map((r) => r.dataset.stage)")
+
+
+def test_the_run_is_arranged_by_arrows_and_by_dragging_and_goes_back(three, page):
+    project = three.answers.workspace.root / "project.yaml"
+    before = project.read_bytes()
+    go(page, three)
+    page.get_by_role("button", name="Arrange").click()
+    page.get_by_role("heading", name="Arrange the run").wait_for()
+    page.get_by_role("button", name="Move Housing up").click()
+    page.get_by_role("button", name="Move Housing up").click()  # before the first is saved
+    sees(page, "1 thing changed", ".savebar")
+    page.wait_for_function("() => document.querySelector('.arrange .ano').textContent === '1 to 3'")
+    assert order_of(page) == ["housing.housing", "travel.travel", "landuse.landuse"]
+    assert "run: [housing, travel, landuse]" in project.read_text(encoding="utf-8")
+
+    page.locator('[data-stage="housing.housing"]').drag_to(page.locator('[data-stage="landuse.landuse"]'))
+    page.get_by_text("No changes. Move a stage").wait_for()
+    assert order_of(page) == ["travel.travel", "landuse.landuse", "housing.housing"]
+    assert project.read_bytes() == before
+
+
+def test_stages_are_put_in_a_loop_and_over_its_edge_on_a_phone(three, page):
+    project = three.answers.workspace.root / "project.yaml"
+    before = project.read_bytes()
+    page.set_viewport_size({"width": 390, "height": 800})
+    go(page, three, "run:")
+    page.get_by_role("button", name="Put stages in a loop").click()
+    page.get_by_label("Its name").fill("prices")
+    page.get_by_label("From").select_option("landuse.landuse")
+    page.get_by_role("button", name="Put them in a loop").click()
+    page.get_by_label("Most passes of loop prices").wait_for()
+    with page.expect_response(lambda r: "edit" in r.url):
+        page.get_by_role("button", name="Move Housing up").click()
+    page.wait_for_function("() => document.querySelectorAll('.abox .ar').length === 2")
+    sees(page, "1 thing changed", ".savebar")
+    assert "steps: [landuse, housing]" in project.read_text(encoding="utf-8")
+    assert page.evaluate("document.documentElement.scrollWidth") <= 390
+
+    page.get_by_role("button", name="Take out loop prices").click()
+    page.get_by_text("No changes. Move a stage").wait_for()
+    assert project.read_bytes() == before
+
+
+def test_a_flow_is_added_shown_and_taken_out(looped, page):
+    project = looped.answers.workspace.root / "project.yaml"
+    before = project.read_bytes()
+    go(page, looped, "run:")
+    page.get_by_role("button", name="Add a flow").click()
+    page.wait_for_function("() => document.activeElement.matches('.aform input')")  # ready to type in
+    page.keyboard.type("once")
+    page.keyboard.press("Enter")
+    page.locator(".vtabs .sht[aria-current=true]", has_text="once").wait_for()
+    with page.expect_response(lambda r: "edit" in r.url):
+        page.get_by_role("button", name="Take out loop demand_supply").click()
+    text = project.read_text(encoding="utf-8")
+    assert "  once:\n" in text and text.count("loop:") == 1
+    page.locator(".vtabs .sht", has_text="default").click()
+    page.locator(".abox").wait_for()
+    page.locator(".vtabs .sht", has_text="once").click()
+    page.get_by_role("button", name="Take out flow once").click()
+    page.get_by_text("No changes. Move a stage").wait_for()
+    assert page.locator(".vtabs").count() == 0 and project.read_bytes() == before
 
 
 # ------------------------------------------------------------------ the Households screen (tests/day_project.py)

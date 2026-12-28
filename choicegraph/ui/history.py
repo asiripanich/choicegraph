@@ -24,7 +24,7 @@ from .._yaml import load_yaml, parsed, with_names
 from ..core.packages.step_changes import KINDS, PLACES, merge
 from ..errors import SpecError
 from ..spec_files import named_file
-from . import loops, numbers
+from . import arrange, loops, numbers
 from .changes import (
     Difference,
     as_it_stood,
@@ -49,6 +49,7 @@ PROJECT = "project.yaml"
 PACKAGE = "package.yaml"  # a package's list of its steps
 ORDER = ""  # where a change of that list is listed: under no step, as "Run order"
 PLACE = "place"  # the key of a step's place in the run, whichever word steps: says it with
+OF_RUN = ("loop", "run")  # the kinds of change of run:, beside those of steps:
 NOTHING = object()  # where an entry says nothing; null takes a setting of the starter's out
 OUT = ("place", "in the run", "runs", "taken out")  # what is said of a step taken out (_entry_parts)
 
@@ -59,7 +60,7 @@ class Item:
 
     id: str
     steps: list[str]  # the steps it changes, the one it is listed under first
-    kind: str  # number, text, row, term, entry, setting or place
+    kind: str  # number, text, row, term, entry, setting, place, loop or run
     name: str
     at: str  # which alternative, purpose or type a number is for
     was: str | None
@@ -206,6 +207,7 @@ def changes(ws: "Workspace") -> list[Item]:
     out += _number_items(ws, loaded)
     out += _step_items(ws, loaded)
     out += _loop_items(ws, loaded)
+    out += _run_items(ws, loaded)
     order: dict[str, float] = {sid: k for k, sid in enumerate(loaded.ids)}
     order.update({f"{loops.GROUP}{lp.name}": lp.first - 0.5 for lp in loaded.graph.plan.loops})  # above its steps
     return sorted(out, key=lambda i: order.get(i.steps[0], len(order)))
@@ -251,6 +253,19 @@ def _loop_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
             )
         )  # fmt: skip
     return out
+
+
+def _run_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
+    """The flows of run: that run in another order, or in other loops (arrange.py)."""
+    several = len(loaded.decl.flows) > 1
+    return [
+        Item(
+            _id(PROJECT, "run", c.flow, str(c.now)), [arrange.GROUP], "run", "order of the run",
+            f"in {c.flow}" if several or c.now is None else "", c.was, c.now, PROJECT, c.here, c.older,
+            c.held if c.here and c.older else None, path=ws.root / PROJECT, of=c.flow,
+        )
+        for c in arrange.changed(ws, loaded)
+    ]  # fmt: skip
 
 
 def _plain(text: str | None) -> str | None:
@@ -319,6 +334,8 @@ def listing(ws: "Workspace") -> dict:
 
 def _group_name(sid: str) -> str:
     """What the list of changes calls a group: a step's label, a loop, or the order of a package.yaml."""
+    if sid == arrange.GROUP:
+        return "Order of the run"
     if sid.startswith(loops.GROUP):
         return f"Loop {sid.removeprefix(loops.GROUP)}"
     return sid.partition(".")[2] or "Run order"
@@ -570,8 +587,11 @@ def take_back(
         if original is not None and as_it_was:
             left = original
         elif path == ws.root / PROJECT:
-            body = _project_without(ws, loaded, plain(text), [i for i in mine if i.kind != "loop"], made_here, every)
+            body = _project_without(
+                ws, loaded, plain(text), [i for i in mine if i.kind not in OF_RUN], made_here, every
+            )
             limits = [i for i in mine if i.kind == "loop"]
+            body = arrange.take_back(ws, loaded, body, [i.of for i in mine if i.kind == "run"], made_here)
             left = as_was(text, loops.take_back(ws, loaded, body, limits, made_here) if limits else body)
         else:
             base, now, suffix = bases[path][0], plain(text), path.suffix
@@ -632,7 +652,7 @@ def _held_only(ws: "Workspace", loaded: "_Loaded", path: Path, bases: dict, stay
         return True
     parts = {sid: p for sid, p in _parts(ws, loaded, then).items() if not _adds(ws, loaded, sid, p)}
     had = {(sid, key, said[3]) for sid, p in parts.items() for key, said in p.items()}
-    return had == {(i.steps[0], i.of, i.now) for i in stay if i.kind != "loop"}
+    return had == {(i.steps[0], i.of, i.now) for i in stay if i.kind not in OF_RUN}
 
 
 def _project_without(

@@ -648,7 +648,7 @@ class Workspace:
     def edit(self, step_id: str, file: str | None, op: str, args: dict) -> dict:
         """Make one edit (edits.py, numbers.py, formulas.py), write it, and answer with the step as it now reads and every change so
         far."""
-        from . import formulas, numbers
+        from . import arrange, formulas, numbers
         from .step_edits import LIST_OPS, SETTING_OPS
 
         if op in SETTING_OPS or op in LIST_OPS:
@@ -657,6 +657,10 @@ class Workspace:
             return self._set_value(step_id, file, args)
         if op == "set_loop":
             return self._set_loop(args)
+        if op in arrange.OPS:
+            with self._at_once():
+                self._write_if_it_loads([arrange.edited(self, self._loaded(), op, args)], self.session.write)
+                return {"changes": self.changes()}
         with self._at_once():  # held from reading the files to writing them, so two edits at once are both kept
             found = self._spec_of(step_id, file)
             plan = formulas.plan if op in formulas.OPS else numbers.plan
@@ -733,6 +737,7 @@ class Workspace:
                 str(args.get("key")),
                 str(args.get("value", "")),
                 None if was is None else str(was),
+                str(args.get("flow") or "") or None,
             )
             self._write_if_it_loads([made], self.session.write)
             return {"changes": self.changes()}
@@ -1264,6 +1269,13 @@ class Workspace:
             "to_get": project.get("to_get", []),
             "order": ws.steps(),
         }
+
+    def arranged(self, flow: str | None) -> dict:
+        """What a flow of run: runs, as the page arranges it (arrange.py), with its steps."""
+        from . import arrange
+
+        ws = self._on_flow(flow)
+        return {**arrange.view(ws), "order": ws.steps()}
 
     def calibrations(self) -> dict:
         """The calibrations the project can run, for the Run screen."""

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import copy
 import math
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 import yaml
@@ -223,7 +224,7 @@ def set_limit(text: str, flow_name: str, name: str, key: str, value: float | int
     return out
 
 
-def _with_run(text: str, parent: Parent) -> str:
+def with_run(text: str, parent: Parent) -> str:
     """project.yaml's text with the parent's `run:` block at its end, comments and all."""
     first, last = _children(parent.text, ())["run"]
     above, below = with_comments(parent.text, first - 1, last)
@@ -231,11 +232,18 @@ def _with_run(text: str, parent: Parent) -> str:
     return ready_for_a_key(text) + block + ("" if block.endswith("\n") else "\n")
 
 
-def _without_needless_run(text: str, original: str, parent: Parent | None) -> str:
-    """The text without a `run:` that the app copied from the parent and that says what the parent's says again."""
+def _says_same(a: str, b: str) -> bool:
+    return parse_flows(load_yaml(a)["run"]) == parse_flows(load_yaml(b)["run"])
+
+
+def without_needless_run(
+    text: str, original: str, parent: Parent | None, same: Callable[[str, str], bool] = _says_same
+) -> str:
+    """The text without a `run:` that the app copied from the parent and that says what the parent's says again. same:
+    whether two texts' do."""
     if parent is None or _limits(original) is not None or _limits(text) is None:
         return text
-    if parse_flows(load_yaml(text)["run"]) != parse_flows(load_yaml(parent.text)["run"]):
+    if not same(text, parent.text):
         return text
     first, last = _children(text, ())["run"]
     above, below = with_comments(text, first - 1, last)
@@ -247,14 +255,16 @@ def _without_needless_run(text: str, original: str, parent: Parent | None) -> st
     return had if out.rstrip("\n") == had.rstrip("\n") else out
 
 
-def edited(ws: "Workspace", loaded: "_Loaded", name: str, key: str, value: str, was: str | None) -> Change:
-    """The change of project.yaml that sets a limit of a loop of the flow the app shows. was: what the box held when
+def edited(
+    ws: "Workspace", loaded: "_Loaded", name: str, key: str, value: str, was: str | None, flow_name: str | None = None
+) -> Change:
+    """The change of project.yaml that sets a limit of a loop of a flow (None: the one the app shows). was: what the box held when
     the new value was typed, as the file has it or as someone typed it (0.5 %), refused when the file says something else by
     now."""
     if key not in NAMES:
         raise EditError(f"a loop has no limit {key}")
     new = typed(value, key)
-    flow_name, parent = loaded.graph.flow, parent_of(loaded)
+    flow_name, parent = flow_name or loaded.graph.flow, parent_of(loaded)
     held = limits_of(loaded.decl.flows).get((flow_name, name))
     if held is None:
         raise EditError(f"run: has no loop {name} any more; the page has been read again")
@@ -274,8 +284,8 @@ def edited(ws: "Workspace", loaded: "_Loaded", name: str, key: str, value: str, 
                 raise EditError("project.yaml has no run: to change")
             if held[key] == new:
                 return text
-            text = _with_run(text, parent)
-        return _without_needless_run(set_limit(text, flow_name, name, key, new), before, parent)
+            text = with_run(text, parent)
+        return without_needless_run(set_limit(text, flow_name, name, key, new), before, parent)
 
     return change(path, edit)
 
@@ -348,4 +358,4 @@ def take_back(ws: "Workspace", loaded: "_Loaded", text: str, items: list, made_h
         text = set_limit(text, flow_name, name, key, value)
         if value is None and not _writes_until(before, parent, flow_name, name):
             text = _without_until(text, flow_name, name)
-    return _without_needless_run(text, before, parent)
+    return without_needless_run(text, before, parent)
