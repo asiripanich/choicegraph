@@ -69,6 +69,7 @@ class Roads:
             roads |= _named(self._file(*LINKS), roads["id"])
         if transit is not None:
             transit["types"] = {t: plain_value(words, t, t, "type") for t in dict.fromkeys(transit["type"])}
+            transit["lines"] = self._lines(found.lines)
         own = None
         if places.x is None:
             own = {"unit": places.unit, "globe": None if isinstance(places.globe, str) else asdict(places.globe)}
@@ -120,6 +121,13 @@ class Roads:
 
         now = self.dashboard.workspace.state().loaded
         return None if now is None else input_rows(now.decl, now.decl.options, table, key)
+
+    def _lines(self, net: Net | None) -> dict:
+        if net is None:
+            return {"id": [], "name": [], "type": [], "runs": {}}
+        ids, names = net.rows["line"].cast(str).to_list(), self._line_names()
+        runs = {name: {m: _rounded(v, m) for m, v in each.items()} for name, each in net.values.items()}
+        return {"id": ids, "name": [names.get(i, i) for i in ids], "type": net.rows["type"].to_list(), "runs": runs}
 
     def _line_names(self) -> dict[str, str]:
         rows = self._file(*SEGMENTS)

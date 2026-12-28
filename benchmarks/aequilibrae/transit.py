@@ -110,13 +110,17 @@ OPERATORS = {
 }
 
 
+COLOURS = r"^(BLUE|GREEN|ORANGE|RED|YELLOW)"  # the lines of BART
+
+
 def line_name(line: str, mode: int) -> str:
-    """A line as a map names it: `AC Transit 1 back` for 30_1AC back."""
+    """A line as a map names it: `AC Transit 1 back` for 30_1AC back, `BART Yellow W` for 120_YELLOWW."""
     if mode not in OPERATORS:
         return line
     operator, tag = OPERATORS[mode]
     code = line.partition("_")[2] or line
-    return f"{operator} {re.sub(tag, '', code) if tag else code}"
+    code = re.sub(COLOURS, lambda colour: f"{colour[0].title()} ", re.sub(tag, "", code) if tag else code)
+    return f"{operator} {re.sub(' +', ' ', code).strip()}"
 
 
 def records(text: str) -> list[dict]:

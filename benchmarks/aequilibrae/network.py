@@ -190,6 +190,7 @@ def link_names() -> pl.Expr:
         .str.strip_chars()
         .str.strip_suffix(" Remainder")
         .str.replace("S.C. County", "Santa Clara County", literal=True)
+        .str.replace("C.C. County", "Contra Costa County", literal=True)
     )
     where = pl.when(city.is_in(["", "Unincorporated"])).then(pl.lit("")).otherwise(", " + city)
     return pl.when(pl.col("FT") != CONNECTOR).then(road.otherwise(kind) + where)
