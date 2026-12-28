@@ -1265,6 +1265,45 @@ def test_the_box_that_finds_a_household_follows_the_keyboard(days, page):
     box.wait_for(state="detached")
 
 
+def test_the_day_of_one_person_has_a_line_for_each_mode(days, page):
+    its = told(days, "household", id=day_project.FAMILY)
+    trips = {trip["id"]: trip for trip in its["trips"]}
+    person = max(its["people"], key=lambda person: len(person["trips"]))
+    its_trips = [trips[trip] for trip in person["trips"]]
+    assert len(its_trips) > 3
+    looks = ["taxi", "walk", "car", ""]
+    names = {"taxi": "Taxi", "walk": "On foot", "car": "By car", "": "By ferry"}
+    for i, trip in enumerate(its_trips):
+        trip["mode"] = {"is": "X", "says": names[looks[i % 4]], "look": looks[i % 4]}
+    early = next(trip for trip in its_trips if trip["mode"]["look"] == "walk")
+    early["leave"], early["arrive"] = 4 * 60, 4 * 60 + 20  # so that its line has no room at the start for the name
+    page.route("**/api/household?*", lambda route: route.fulfill(json=its))
+    day = page.get_by_role("region", name="The day, hour by hour")
+    lanes = day.locator(".hh-row:has(.hh-i)")
+
+    def lines() -> list:
+        """Of each line of How: what stands at the left, its icon, the name on it, its trips, and whether one of them touches the name."""
+        return lanes.evaluate_all("""rows => rows.map((row) => {
+            const box = (e) => e.getBoundingClientRect(), name = row.querySelector(".hh-mode"), trips = [...row.querySelectorAll(".hh-trip")];
+            return [row.querySelector(".hh-lab").textContent, row.querySelector(".hh-i").className.split("hh-i-")[1], name && name.textContent, trips.length,
+                !!name && trips.some((e) => box(e).left < box(name).right && box(name).left < box(e).right)];
+        })""")
+
+    def each(look: str) -> int:
+        return sum(trip["mode"]["look"] == look for trip in its_trips)
+
+    for width in (1200, 390):
+        page.set_viewport_size({"width": width, "height": 800})
+        go(page, days, address("base", its["id"], person["n"]))
+        lanes.first.wait_for()
+        assert lines() == [
+            ["HowWalk", "walk", "Walk", each("walk"), False],
+            ["Car", "car", "Car", each("car"), False],
+            ["Taxi", "taxi", "Taxi", each("taxi"), False],
+            ["By ferry", "dot", "By ferry", each(""), False],
+        ]
+
+
 def test_a_choice_that_was_changed_later_and_a_time_after_midnight_say_so(days, page):
     def later(asked) -> None:
         """The app's answer, with the first person's way home in the night, and by another mode than was chosen."""

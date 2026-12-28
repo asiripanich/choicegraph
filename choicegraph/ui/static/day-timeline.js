@@ -1,6 +1,6 @@
-// A household's day over its hours: the clock that plays it, and the timeline, a row for each person, or three for one person
-// (when, where and how). The clock is no part of Preact's state: while it plays, the cursor, the digits and the map follow it up to
-// 60 times a second and nothing is rendered; words follow it at most five times a second (useClock).
+// A household's day over its hours: the clock that plays it, and the timeline, a row for each person, or those of one person:
+// when, where, and how, which has a line for each mode. The clock is no part of Preact's state: while it plays, the cursor, the
+// digits and the map follow it up to 60 times a second and nothing is rendered; words follow it at most five times a second (useClock).
 // Here too is what the map, the timeline and the panel say alike: a person's colour, an icon, a time and a chance.
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { first } from "./common.js";
@@ -12,7 +12,7 @@ const PALE = ["#e9e9ef", "#dfe9fa", "#f9e1ec", "#d9ece3", "#f5e8d0", "#d6ecf2"];
 export const colourOf = (n) => COLOURS[n] || COLOURS[0];
 export const Disc = ({ n, small }) => html`<span class=${small ? "hh-n hh-small" : "hh-n"} style=${{ background: colourOf(n) }}>${n}</span>`;
 
-const LOOKS = { car: "car", taxi: "car", transit: "bus", bike: "bike", walk: "walk" };  // how a mode is drawn -> its icon
+const LOOKS = { car: "car", taxi: "taxi", transit: "bus", bike: "bike", walk: "walk" };  // how a mode is drawn -> its icon
 export const iconOf = (look) => LOOKS[look] || "dot";
 export const Icon = ({ is }) => html`<span class=${`hh-i hh-i-${is}`} aria-hidden="true"></span>`;
 
@@ -143,6 +143,7 @@ export function useClock(clock, of) {
 
 // ---------------------------------------------------------------------- the timeline
 const HOUR = 60;
+const SHORT = 5, GAP = 6;  // minutes that a trip is drawn with at least, and pixels between a trip and the name of its mode
 const BESIDES = 16, SOME = 34;  // pixels beside the words in a block, and of the least of a second word that is worth its room
 
 let ruler = null;
@@ -167,7 +168,7 @@ const fit = (px, a, b) => {
   return b && room >= Math.min(wideOf(`${a}, ${b}`), least + SOME) ? `${a}, ${b}` : room >= least ? a : "";
 };
 
-const tripBlock = (h, p, x) => ({ kind: "trip", n: p.n, from: x.leave, to: x.arrive, choice: x.why.how, trip: x.id, tour: x.tour, look: x.mode ? x.mode.look : "",
+const tripBlock = (h, p, x) => ({ kind: "trip", n: p.n, from: x.leave, to: x.arrive, choice: x.why.how, trip: x.id, tour: x.tour, look: x.mode ? x.mode.look : "", mode: x.mode ? x.mode.says : "",
   says: `${p.name}: ${goesHome(h, x) ? "home" : `to ${h.place(x.to)}${x.for ? ` (${lower(x.for)})` : ""}`}, ${span(x.leave, x.arrive)}${x.mode ? `, ${lower(x.mode.says)}` : ""}` });
 const stayBlock = (h, p, s) => {
   const home = atHome(h, s), by = s.by === null ? null : h.trip(s.by), what = home ? "Home" : s.says || "Stop";
@@ -180,6 +181,8 @@ const tourBlock = (h, p, tour) => {
   return { kind: tour.parent === null ? "tour" : "tour hh-inner", n: p.n, from, to, choice: when ? when.id : its[0].why.when, trip: null, tour: tour.id, text: [tour.says || "Tour", span(from, to)],
     says: `${p.name}: ${lower(tour.says)}, ${span(from, to)}` };
 };
+// the lines of How, always in this order. The last is for the modes whose words say nothing that has an icon, such as a ferry
+const LANES = [["walk", "Walk"], ["transit", "Transit"], ["car", "Car"], ["taxi", "Taxi"], ["bike", "Bike"], ["", "Other"]];
 const inOrder = (blocks) => blocks.filter((b) => b.to > b.from).sort((a, b) => a.from - b.from || a.to - b.to);
 
 function rowsOf(h, n) {
@@ -187,7 +190,29 @@ function rowsOf(h, n) {
   const p = h.people[n - 1], made = new Set(p.trips.map((id) => h.trip(id).tour));
   const tours = h.tours.filter((x) => made.has(x.id)).sort((a, b) => (a.parent !== null) - (b.parent !== null));  // one from work lies over the tour it is made from
   return [{ name: "When", line: true, blocks: tours.map((x) => tourBlock(h, p, x)) }, { name: "Where", blocks: inOrder(p.stays.map((s) => stayBlock(h, p, s))) },
-    { name: "How", line: true, blocks: inOrder(p.trips.map((id) => tripBlock(h, p, h.trip(id)))) }];
+    ...lanesOf(inOrder(p.trips.map((id) => tripBlock(h, p, h.trip(id)))))];
+}
+
+// a line for each mode that these trips take, so that the shortest of them says its mode too
+function lanesOf(trips) {
+  const lanes = LANES.map(([look, name]) => ({ look, name, blocks: trips.filter((b) => b.look === look) })).filter((lane) => lane.blocks.length);
+  if (!lanes.length) return [{ name: "How", line: true, blocks: [] }];
+  return lanes.map(({ look, name, blocks }, i) => {
+    const says = new Set(blocks.map((b) => b.mode));  // one mode without an icon has its own name, and a run that has no modes has none
+    return { name: i ? "" : "How", id: `how ${look}`, line: true, thin: lanes.length > 1, blocks, mode: { look, name: look || says.size > 1 ? name : [...says][0] } };
+  });
+}
+
+// where the name of a mode stands on its line: in pixels, the first gap between the trips with room for it, or null when none has
+function gapFor(name, trips, wide, at) {
+  const need = wideOf(name) * 1.08 + 13;  // its own padding, and a little more should the page's letters be wider than the ruler's
+  let x = 0;
+  for (const b of trips) {
+    const left = wide * at(b.from);
+    if (left - x >= need + GAP) break;
+    x = Math.max(x, left + Math.max(4, wide * (at(Math.max(b.to, b.from + SHORT)) - at(b.from))) + GAP);
+  }
+  return x + need <= wide ? x : null;
 }
 
 // The blocks that the open choice is behind. When none of them opens it (what a stop is for), those of the trip or tour that it is about
@@ -206,7 +231,7 @@ export function Timeline({ h, n, choice, clock, open, skip }) {
   const [from, to] = useMemo(() => hoursOf(h), [h]);
   const rows = useMemo(() => rowsOf(h, n), [h, n]);
   const marked = useMemo(() => choice ? markedBy(choice, rows) : new Set(), [choice, rows]);
-  const at = (t) => `${(100 * (t - from) / (to - from)).toFixed(3)}%`;
+  const share = (t) => (t - from) / (to - from), at = (t) => `${(100 * share(t)).toFixed(3)}%`;
   useLayoutEffect(() => {
     const measure = () => setWide(track.current.clientWidth || 860);
     const seen = new ResizeObserver(measure);
@@ -232,22 +257,29 @@ export function Timeline({ h, n, choice, clock, open, skip }) {
     return html`<i class="hh-frame hh-sel" style=${{ left: at(a), width: `calc(${at(b)} - ${at(a)})` }}></i>`;
   };
   const later = (b) => choice && b.choice && !marked.has(b) && (h.choice(b.choice) || choice).at > choice.at;
-  const block = (b) => {
+  const block = (b, laned) => {
     const px = wide * (b.to - b.from) / (to - from), trip = b.kind === "trip";
     const go = b.choice ? () => open({ choice: b.choice }) : n ? null : () => open({ n: b.n });
     const props = { key: `${b.kind}${b.from}`, title: b.says, class: `hh-b hh-${b.kind}${marked.has(b) ? " hh-sel" : later(b) ? " hh-later" : ""}`,
-      style: { left: at(b.from), width: `${(100 * ((trip ? Math.max(b.to, b.from + 5) : b.to) - b.from) / (to - from)).toFixed(3)}%`, [trip ? "background" : "--hh-own"]: colourOf(b.n), "--hh-pale": PALE[b.n] || PALE[0] } };
-    const body = trip ? px > 17 ? html`<${Icon} is=${iconOf(b.look)} />` : null : fit(px, ...b.text);
+      style: { left: at(b.from), width: `${(100 * ((trip ? Math.max(b.to, b.from + SHORT) : b.to) - b.from) / (to - from)).toFixed(3)}%`, [trip ? "background" : "--hh-own"]: colourOf(b.n), "--hh-pale": PALE[b.n] || PALE[0] } };
+    const body = trip ? px > 17 && !laned ? html`<${Icon} is=${iconOf(b.look)} />` : null : fit(px, ...b.text);
     return go ? html`<button ...${props} aria-label=${b.says} aria-current=${marked.has(b) ? "true" : null} onClick=${go}>${body}</button>` : html`<span ...${props}>${body}</span>`;
   };
-  return html`<section class=${`hh-time${rows.length > 6 ? " hh-many" : ""}`} aria-label="The day, hour by hour">
+  const label = ({ person, name, mode }) => {
+    if (person) return html`<button class="hh-lab" title=${`See the day of ${lower(person.name)}`} onClick=${() => open({ n: person.n })}><${Disc} n=${person.n} /> <span>${person.name}</span></button>`;
+    return html`<span class="hh-lab" title=${mode && mode.name || null}>${name}${mode ? html`<${Icon} is=${iconOf(mode.look)} /><span class="unseen">${mode.name}</span>` : null}</span>`;
+  };
+  const named = ({ mode, blocks }) => {
+    const x = mode && mode.name ? gapFor(mode.name, blocks, wide, share) : null;
+    return x === null ? null : html`<span class="hh-mode" aria-hidden="true" style=${{ left: `${x}px` }}>${mode.name}</span>`;
+  };
+  return html`<section class=${`hh-time${n ? " hh-single" : rows.length > 6 ? " hh-many" : ""}`} aria-label="The day, hour by hour">
     <button class="skip" onClick=${skip}>Skip to the ${choice ? "choice" : "choices"}</button>
-    <div class="hh-hours"><div class="hh-lab">${choice ? html`<span class="mut">Faded: chosen later</span>` : n && !h.people[n - 1].trips.length ? null : html`<${Play} clock=${clock} />`}</div>
+    <div class="hh-hours"><div class="hh-lab">${choice ? n ? html`<i class="hh-faded" style=${{ background: colourOf(n) }}></i><span class="mut"><span class="unseen">Faded: </span>chosen later</span>` : html`<span class="mut">Faded: chosen later</span>` : n && !h.people[n - 1].trips.length ? null : html`<${Play} clock=${clock} />`}</div>
       <${Axis} clock=${clock} still=${!!choice} from=${from} to=${to} at=${at} marks=${marks} near=${36 * (to - from) / wide} /></div>
     <div class="hh-rows">
-      ${rows.map((row) => html`<div class="hh-row" key=${row.person ? row.person.n : row.name}>
-        ${row.person ? html`<button class="hh-lab" title=${`See the day of ${lower(row.person.name)}`} onClick=${() => open({ n: row.person.n })}><${Disc} n=${row.person.n} /> <span>${row.person.name}</span></button>` : html`<span class="hh-lab">${row.name}</span>`}
-        <div class="hh-track">${grid}${row.line ? html`<i class="hh-line"></i>` : null}${row.blocks.map(block)}${row.person ? frame(row.person) : null}</div></div>`)}
+      ${rows.map((row) => html`<div class=${row.thin ? "hh-row hh-lane" : "hh-row"} key=${row.person ? row.person.n : row.id || row.name}>${label(row)}
+        <div class="hh-track">${grid}${row.line ? html`<i class="hh-line"></i>` : null}${named(row)}${row.blocks.map((b) => block(b, !!row.mode))}${row.person ? frame(row.person) : null}</div></div>`)}
       ${!n && h.cars ? html`<${Cars} cars=${h.cars} at=${at} room=${[(t) => wide * (t - from) / (to - from), (t) => wide * (to - t) / (to - from)]} faded=${!!choice}>${grid}<//>` : null}
       <div class="hh-over" ref=${track}>${n || choice ? null : h.tours.filter((x) => x.who.length > 1).map((x) => html`<${Tie} h=${h} tour=${x} at=${at} />`)}
         ${choice ? null : html`<i class="hh-now" ref=${line}></i>`}</div>
@@ -278,7 +310,7 @@ function Cars({ cars, at, room: [before, after], faded, children }) {
 
 function Play({ clock }) {
   const on = useClock(clock, (c) => c.playing);
-  return html`<button class="hh-play" aria-label=${on ? "Pause" : "Play the day"} onClick=${() => on ? clock.stop() : clock.play()}><${Icon} is=${on ? "pause" : "play"} /></button><span class="mut" aria-hidden="true">${on ? "Playing" : "Play the day"}</span>`;
+  return html`<button class="hh-play" aria-label=${on ? "Pause" : "Play the day"} title=${on ? "Pause" : "Play the day"} onClick=${() => on ? clock.stop() : clock.play()}><${Icon} is=${on ? "pause" : "play"} /></button><span class="mut" aria-hidden="true">${on ? "Playing" : "Play the day"}</span>`;
 }
 
 const KEYS = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -HOUR, PageUp: HOUR };
