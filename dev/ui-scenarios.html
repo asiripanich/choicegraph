@@ -421,13 +421,13 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="scenarios-side-by-side">
 <h1>Scenarios side by side<a class="headerlink" href="#scenarios-side-by-side" title="Link to this heading">¶</a></h1>
-<p><strong>The Scenarios tab of <a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a> is one sheet: a row for each thing that some scenario changes, and a column for each scenario.</strong>
-So you see at a glance how your scenarios differ, and you type in a cell to change one. This page shows how to read the sheet, change it, and make a scenario.</p>
-<p><img alt="Three scenarios side by side: dearer_driving has 25 for costPerMile, faster_transit reads the transit times 0.8 times, and work_on_the_train has another coef_ivt for work, which was just changed" src="_images/ui-scenarios.png" /></p>
+<p><strong>The Scenarios tab of <a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a> is one sheet: a row for each thing that some scenario changes, and a column for each scenario. The tree over the
+columns shows which scenario starts from which.</strong> So you see at a glance how your scenarios differ, and you type in a cell to change one.</p>
+<p><img alt="Four scenarios under a tree. faster_and_dearer and work_on_the_train start from faster_transit: the number that it reads the transit times by is a violet band over all three. It was just changed, and the bar at the bottom says that the other two follow" src="_images/ui-scenarios.png" /></p>
 <p><strong>Coming from ActivitySim:</strong> this is what you would find by comparing copies of a configs folder, without the copies.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/scenarios-side-by-side.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/eb947de97c66bcfa4c4b1ddd3b5a6ee67e6f4b64/videos/scenarios-side-by-side.mp4" aria-label="Video: Scenarios side by side, 0:51"></video>
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/8487e6ecf8230e834f2b278822d6c8c7047fb873/videos/scenarios-side-by-side.mp4" aria-label="Video: Scenarios side by side, 0:51"></video>
 <figcaption><strong>Video, 0:51.</strong> See what every scenario changes in one sheet, type in a cell, and make a new scenario and run it. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
@@ -441,23 +441,29 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><strong>a number in a cell</strong></p></td>
-<td><p>the scenario has this in place of the project's value, which is in the column <strong>Project</strong></p></td>
+<tr class="row-even"><td><p><strong>a dark value</strong> with a thick left edge</p></td>
+<td><p>the scenario says this itself</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>an empty cell</strong></p></td>
-<td><p>the scenario leaves it as the project has it</p></td>
+<tr class="row-odd"><td><p><strong>a grey value</strong> on the same band</p></td>
+<td><p>it is taken from the scenario where the band begins, which this one <a class="reference internal" href="future-years.html"><span class="std std-doc">starts from</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><strong>a grey value</strong> with <em>from 2050</em></p></td>
-<td><p>the scenario <a class="reference internal" href="future-years.html"><span class="std std-doc">starts from another one</span></a>, and takes this value from there</p></td>
+<tr class="row-even"><td><p><strong>an empty cell</strong></p></td>
+<td><p>it is as the project has it, in the column <strong>Project</strong></p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>times 1</strong>, and 0.8 in a cell</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">2050/households</span></code>, <em>30% more</em></p></td>
+<td><p>the file that the scenario reads for this table, and how many rows it has beside the project's. For skim files it counts the matrices</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>times 1</strong>, and 0.8 in a cell</p></td>
 <td><p>a <a class="reference internal" href="scenarios.html#scale-skims"><span class="std std-ref">skim that is read times a number</span></a>: here every time is 20% shorter</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">coef_ivt[*]</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">coef_ivt[*]</span></code></p></td>
 <td><p>all numbers of that coefficient, <code class="docutils literal notranslate"><span class="pre">coef_ivt[work]</span></code> only the one for work</p></td>
 </tr>
-<tr class="row-odd"><td><p>▸ with <strong>20 changed</strong></p></td>
+<tr class="row-even"><td><p>▸ with <strong>20 changed</strong></p></td>
 <td><p>a model with many changed numbers: click to see its rows</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>its run is out of date</strong></p></td>
+<td><p>something that the saved run read has changed since. Point at the words to see what</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>From the calibration modes</strong></p></td>
 <td><p><a class="reference internal" href="calibration.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span></code></span></a> keeps what it found as a scenario. <strong>See it, and accept</strong> opens its report</p></td>
@@ -471,14 +477,21 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </tbody>
 </table>
 </div>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/a-tree-of-scenarios.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/8487e6ecf8230e834f2b278822d6c8c7047fb873/videos/a-tree-of-scenarios.mp4" aria-label="Video: A tree of scenarios, 1:01"></video>
+<figcaption><strong>Video, 1:01.</strong> Make a scenario of a year from its folder, see which scenario starts from which, and what follows when you change one. Recorded with the development version, December 2026, with a made-up 2050; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
 </section>
 <section id="change-a-scenario">
 <h2>Change a scenario<a class="headerlink" href="#change-a-scenario" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><strong>Type in a cell</strong> and press Enter. The number is saved at once, with <em>was 25</em> and <strong>Undo</strong> under it.</p></li>
-<li><p><strong>Empty a cell</strong> to have the project's value again, or that of the scenario that this one starts from.</p></li>
-<li><p><strong>Click the words under a name</strong> to say what the scenario is.</p></li>
-<li><p><strong>Starts from</strong>, under the words, is the project or another scenario. Every value that the scenario does not set itself then comes from there.</p></li>
+<li><p><strong>Type in a cell</strong> and press Enter. The number is saved at once, with <em>was 25</em> and <strong>Undo</strong> under it. The bar at the bottom says which scenarios follow, and how many saved
+runs are out of date.</p></li>
+<li><p><strong>Type over a grey value</strong>, and the scenario has its own. It no longer follows.</p></li>
+<li><p><strong>Empty a cell</strong> to take the value again from the scenario that this one starts from, or from the project.</p></li>
+<li><p><strong>Click the words under the name</strong> to say what the scenario is.</p></li>
 <li><p><strong>Run it</strong> opens the <a class="reference internal" href="ui-run.html"><span class="std std-doc">Run tab</span></a> with the scenario ticked.</p></li>
 </ul>
 <p>A value that a run would not read is refused with the reason, and nothing is written.</p>
@@ -497,7 +510,12 @@ scenario here. The button shows once the project has a finished run to start fro
 </section>
 <section id="make-copy-rename-and-delete">
 <h2>Make, copy, rename and delete<a class="headerlink" href="#make-copy-rename-and-delete" title="Link to this heading">¶</a></h2>
-<p><strong>New scenario</strong> asks for a name and what it starts from: the project, or another scenario whose values it then follows. The others are in the <strong>⋯</strong> menu of a column:</p>
+<p><strong>New scenario</strong> asks for a name, and for two things that you can leave as they are:</p>
+<ul class="simple">
+<li><p><strong>It starts from</strong> the project, or another scenario whose values it then follows.</p></li>
+<li><p><strong>Its data</strong> is that of the one it starts from, or <a class="reference internal" href="future-years.html#in-the-browser-app"><span class="std std-ref">the files of a folder</span></a>, such as those of another year.</p></li>
+</ul>
+<p>The others are in the <strong>⋯</strong> menu of a column:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -509,14 +527,17 @@ scenario here. The button shows once the project has a finished run to start fro
 <tr class="row-even"><td><p><strong>New scenario from it</strong></p></td>
 <td><p>a new scenario that starts from this one: a policy of <a class="reference internal" href="future-years.html"><span class="std std-doc">2050</span></a>, say</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Copy it</strong></p></td>
-<td><p>a new scenario with the same changes. The copy of a calibration's scenario is your own to edit</p></td>
+<tr class="row-odd"><td><p><strong>Copy it, also under another</strong></p></td>
+<td><p>a new scenario with the same changes, which may start from another one: today's toll, in 2050 too. The copy of a calibration's scenario is your own to edit</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Rename it</strong></p></td>
+<tr class="row-even"><td><p><strong>Let it start from another</strong></p></td>
+<td><p>what it says itself stays, and the rest comes from the other one</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Rename it</strong></p></td>
 <td><p>the file gets the new name, also in the scenarios that start from it and in the <a class="reference internal" href="studies.html"><span class="std std-doc">studies</span></a> that run it</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Delete it</strong></p></td>
-<td><p>asks once more, and says which files go. Saved runs stay. It is off while another scenario starts from this one</p></td>
+<tr class="row-even"><td><p><strong>Delete it</strong></p></td>
+<td><p>says which files go, and asks what becomes of the scenarios that start from this one: they keep their numbers, which are then written into their own files, or they go too. Saved runs stay</p></td>
 </tr>
 </tbody>
 </table>
@@ -540,7 +561,10 @@ scenario here. The button shows once the project has a finished run to start fro
 <tr class="row-odd"><td><p>a coefficient that is in a CSV of the scenario</p></td>
 <td><p>that row of <code class="docutils literal notranslate"><span class="pre">scenarios/NAME.csv</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>a scenario of a project that yours <code class="docutils literal notranslate"><span class="pre">extends:</span></code></p></td>
+<tr class="row-even"><td><p>what a scenario starts from</p></td>
+<td><p>the line <code class="docutils literal notranslate"><span class="pre">extends:</span></code> of <code class="docutils literal notranslate"><span class="pre">scenarios/NAME.yaml</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>a scenario of a project that yours <code class="docutils literal notranslate"><span class="pre">extends:</span></code></p></td>
 <td><p>a copy in your own <code class="docutils literal notranslate"><span class="pre">scenarios/</span></code>, made at the first change</p></td>
 </tr>
 </tbody>

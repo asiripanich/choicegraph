@@ -625,9 +625,14 @@ A scenario starts from one other, which may start from another itself. Without <
 </section>
 <section id="in-the-browser-app">
 <h2>In the browser app<a class="headerlink" href="#in-the-browser-app" title="Link to this heading">¶</a></h2>
-<p>The Scenarios tab says what each scenario starts from. A value that it takes from there is grey, with the name of the scenario that sets it:</p>
-<p><img alt="The Scenarios sheet with 2050 and two scenarios that start from it: their cells show the files and the cost per mile of 2050 in grey, with from 2050 under each, and their own change in black" src="_images/ui-future-years.png" /></p>
-<p><strong>New scenario from it</strong>, in the <strong>⋯</strong> menu of 2050, makes a policy of that year. <a class="reference internal" href="ui-scenarios.html"><span class="std std-doc">More about the sheet</span></a>.</p>
+<p>Put the files of the year in a folder of their own, under the names that today's files have: <code class="docutils literal notranslate"><span class="pre">inputs/2050/households.csv</span></code> beside <code class="docutils literal notranslate"><span class="pre">inputs/households.csv</span></code>.
+<strong>New scenario</strong>, on the Scenarios tab, offers the folder, and says which file it takes for each table:</p>
+<p><img alt="The form of a new scenario, called 2050: it starts from the project, its data is the folder inputs/2050/, and under that stand the files that it found for zones, households, persons and the skims" src="_images/ui-future-folder.png" /></p>
+<p><strong>New scenario from it</strong>, in the <strong>⋯</strong> menu of 2050, makes a policy of that year. The tree over the columns shows what starts from what. Each value is a band, from the
+scenario that sets it over all that take it:</p>
+<p><img alt="The Scenarios sheet: 2050 hangs on the project, and 2050_dearer_driving and 2050_fast_transit on 2050. The files of 2050 are violet bands over all three, and the cost per mile is 22 in 2050, 30 in 2050_dearer_driving, and 22 from 2050 in 2050_fast_transit" src="_images/ui-future-years.png" /></p>
+<p>Change the cost per mile of 2050, and 2050_fast_transit follows, while 2050_dearer_driving keeps its own 30. The bar at the bottom says so, and how many saved runs are
+out of date. <a class="reference internal" href="ui-scenarios.html"><span class="std std-doc">More about the sheet</span></a>.</p>
 </section>
 <section id="read-next">
 <h2>Read next<a class="headerlink" href="#read-next" title="Link to this heading">¶</a></h2>

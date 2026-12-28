@@ -483,7 +483,7 @@ figures, every decision, what people could choose, and how long each step took.<
 <img src="../_static/video/app-results.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Read your results in the browser</strong> <span>1:17</span></figcaption></figure>
 </div>
-<p><img alt="Three runs side by side: when each ran, how long it took, its memory and disk, and the seconds of every step with the difference from the base" src="../_images/ui-results-how.png" /></p>
+<p><img alt="Three runs side by side: time, memory, disk and the seconds of every step" src="../_images/ui-results-how.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Results</strong>, or <a class="reference internal" href="../in-your-browser.html"><span class="std std-doc">run a model in your browser</span></a> first (<a class="reference internal" href="../ui-results.html"><span class="std std-doc">more</span></a>).</p>
 </section>
 <section id="a-change-on-a-map">
@@ -548,8 +548,7 @@ transit line. The card of a road has a bar for each income group and each purpos
 <figcaption><strong>See who uses each road and transit line</strong> <span>1:09</span></figcaption></figure>
 </div>
 <p><img alt="The roads of the Bay Area by the share of low income people on them in the morning peak" src="../_images/ui-roads-who.png" /></p>
-<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> splits its trips by income and purpose. <a class="reference internal" href="../extensions/aequilibrae.html#who-uses-each-road-and-line"><span class="std std-ref">Who uses each road and line</span></a> says how your own
-project does it.</p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> splits its trips by income and purpose (<a class="reference internal" href="../extensions/aequilibrae.html#who-uses-each-road-and-line"><span class="std std-ref">more</span></a>).</p>
 </section>
 <section id="where-they-live">
 <h3>Where they live<a class="headerlink" href="#where-they-live" title="Link to this heading">¶</a></h3>
@@ -575,7 +574,7 @@ reason beside it.</p>
 <img src="../_static/video/run-tab.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Run your model and see where the time goes</strong> <span>1:07</span></figcaption></figure>
 </div>
-<p><img alt="A finished run: every step of the model has its time, and the panel beside it lists where the time went" src="../_images/ui-run-done.png" /></p>
+<p><img alt="A finished run: every step with its time, and where the time went" src="../_images/ui-run-done.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Run</strong>, and press <strong>Start the run</strong> (<a class="reference internal" href="../ui-run.html"><span class="std std-doc">more</span></a>).</p>
 </section>
 <section id="run-the-project-and-its-scenarios-in-one-go">
@@ -592,7 +591,7 @@ reason beside it.</p>
 <img src="../_static/video/run-only-what-changed.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Run only what changed</strong> <span>0:50</span></figcaption></figure>
 </div>
-<p><img alt="Two runs were asked for: base is done, and dearer_driving goes, with the time of each step on the graph" src="../_images/ui-run-asked.png" /></p>
+<p><img alt="Two runs: base is done, and dearer_driving goes" src="../_images/ui-run-asked.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Run</strong>, tick a scenario too, and press <strong>Start 2 runs</strong> (<a class="reference internal" href="../ui-run.html#start-a-run"><span class="std std-ref">more</span></a>).</p>
 </section>
 <section id="change-every-number-of-a-model">
@@ -605,7 +604,7 @@ files stay as they are: your project keeps only the numbers that you changed, so
 <img src="../_static/video/app-edit.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Change a model, and take it back</strong> <span>1:04</span></figcaption></figure>
 </div>
-<p><img alt="The table of the car ownership model, and under it the list of changes: what each number was, what it is, and Undo" src="../_images/ui-edit.png" /></p>
+<p><img alt="The table of the car ownership model, and under it each change, with Undo" src="../_images/ui-edit.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then open a model (<a class="reference internal" href="../ui.html#which-file-an-edit-goes-to"><span class="std std-ref">more</span></a>).</p>
 </section>
 <section id="the-settings-of-your-project-in-the-app">
@@ -639,32 +638,36 @@ One button takes all that look right, and the run reads your file as it is.</p>
 <img src="../_static/video/your-own-data.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Bring your own data</strong> <span>0:44</span></figcaption></figure>
 </div>
-<p><img alt="The Data page: each column that the models need, beside the column of my_households.csv that fills it and some of its values" src="../_images/ui-project-data.png" /></p>
+<p><img alt="The Data page: each column that the models need, beside the one of my_households.csv that fills it" src="../_images/ui-project-data.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Project</strong> and <strong>Data</strong> (<a class="reference internal" href="../ui-project.html#data"><span class="std std-ref">more</span></a>).</p>
 </section>
 <section id="scenarios-side-by-side">
 <h2>Scenarios side by side<a class="headerlink" href="#scenarios-side-by-side" title="Link to this heading">¶</a></h2>
-<p>The Scenarios tab is one sheet: a row for each thing that some scenario changes, a column for each scenario, and your project's own value first. Type in a cell
-and it is saved, or empty it to go back.</p>
+<p>The Scenarios tab is one sheet: a row for each thing that changes, and a column for each scenario. Type in a cell and it is saved, or empty it to go back.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
-<a href="../ui-scenarios.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/eb947de97c66bcfa4c4b1ddd3b5a6ee67e6f4b64/videos/scenarios-side-by-side.mp4" aria-label="Play the video: Scenarios side by side, 0:51">
+<a href="../ui-scenarios.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/8487e6ecf8230e834f2b278822d6c8c7047fb873/videos/scenarios-side-by-side.mp4" aria-label="Play the video: Scenarios side by side, 0:51">
 <img src="../_static/video/scenarios-side-by-side.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Scenarios side by side</strong> <span>0:51</span></figcaption></figure>
 </div>
-<p><img alt="Three scenarios side by side: another price of driving, transit times 0.8 times as long, and another coefficient" src="../_images/ui-scenarios.png" /></p>
+<p><img alt="Four scenarios side by side: a column for each, with the values that it changes" src="../_images/ui-scenarios.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Scenarios</strong> (<a class="reference internal" href="../ui-scenarios.html"><span class="std std-doc">more</span></a>).</p>
 </section>
 <section id="a-future-year-and-what-you-try-in-it">
 <h2>A future year, and what you try in it<a class="headerlink" href="#a-future-year-and-what-you-try-in-it" title="Link to this heading">¶</a></h2>
 <p>2050 is one scenario, with its own people, land use and roads. Each policy of that year starts from it with one line, <code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">2050</span></code>, and is compared with 2050, not
-with today.</p>
+with today. The Scenarios tab draws the tree of them, and each value as a band over all that take it: change it once, and they follow.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../future-years.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/e5c7568ba68fda6e239dc8b9cc843cdcde3ee684/videos/future-years.mp4" aria-label="Play the video: Future years, 1:08">
 <img src="../_static/video/future-years.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Future years</strong> <span>1:08</span></figcaption></figure>
+<figure class="cg-clip">
+<a href="../ui-scenarios.html#read-it" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/8487e6ecf8230e834f2b278822d6c8c7047fb873/videos/a-tree-of-scenarios.mp4" aria-label="Play the video: A tree of scenarios, 1:01">
+<img src="../_static/video/a-tree-of-scenarios.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>A tree of scenarios</strong> <span>1:01</span></figcaption></figure>
 </div>
+<p><img alt="The tree of the scenarios over the sheet: the files of 2050 are bands over 2050 and its two policies" src="../_images/ui-future-years.png" /></p>
 <div class="cg-figure">
 <svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 152" role="img" aria-label="Vehicle miles of a weekday. Today: 2.44 million; 2050: 2.75 million, +12.4% beside today: the years; 2050, driving dearer: 2.53 million, −7.7% beside 2050: the policy, +3.7% beside today: both">
 <text class="cg-title" x="0.0" y="16.0" text-anchor="start">Vehicle miles: what the years bring, and what the policy does</text>
@@ -829,7 +832,7 @@ as long as it takes and an icon for each mode.</p>
 <figcaption><strong>Tables and columns</strong> <span>0:47</span></figcaption></figure>
 </div>
 <p><img alt="The stages of a run from top to bottom, with a box around those that the loop repeats" src="../_images/ui-arrange.png" /></p>
-<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Models</strong>. <a class="reference internal" href="../ui-model.html"><span class="std std-doc">Build a model in the app</span></a> shows all of it.</p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Models</strong> (<a class="reference internal" href="../ui-model.html"><span class="std std-doc">more</span></a>).</p>
 </section>
 <section id="take-your-model-home-from-the-browser">
 <h2>Take your model home from the browser<a class="headerlink" href="#take-your-model-home-from-the-browser" title="Link to this heading">¶</a></h2>
