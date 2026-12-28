@@ -375,6 +375,8 @@ def _said(cell: Cell) -> dict:
 
 def _head(ws: "Workspace", loaded: "_Loaded", column: Column, columns: list[Column], saved: list[str]) -> dict:
     """A scenario over its column."""
+    from .what_if import question_of
+
     said, made = column.raw.get("description"), _maker(column)
     if made is not None and not (ws.root / runs.RUNS / str(made["run"])).is_dir():
         made["run"] = None  # its report went with its run
@@ -386,6 +388,7 @@ def _head(ws: "Workspace", loaded: "_Loaded", column: Column, columns: list[Colu
         "files": [column.rel, *(f"{FOLDER}/{f}" for f in _own_csvs(columns, column))],
         "owned": (ws.root / column.rel).is_file(),
         "says": said if isinstance(said, str) else "",
+        "question": question_of(column.text),
         "from": made,
         "runs": saved,
     }

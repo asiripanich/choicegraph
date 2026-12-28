@@ -423,6 +423,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "ask-in-plain-words",
+        "Ask what if, in plain words",
+        "1:01",
+        "ui-what-if",
+        "Pick a change or type a question, see every number of the draft, run it, and read what came out in sentences.",
+        recorded="Recorded with the development version, December 2026. The language model is a stand-in that plays back its answers",
+        commit="92d900245c871e344face0464f1c08b73b67f68b",
+        group="videos-app",
+    ),
+    Video(
         "scenarios-side-by-side",
         "Scenarios side by side",
         "0:51",

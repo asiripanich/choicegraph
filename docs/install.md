@@ -23,6 +23,14 @@ $ pip install "choicegraph[aequilibrae]"
 AequilibraE has no macOS wheels, so on a Mac it is compiled while installing: first run
 `brew install libomp` ([details](extensions/aequilibrae.md)).
 
+## Questions in plain words
+
+To [ask in plain words](ui-what-if.md#ask-in-your-own-words) in the browser app, with a language model of your own:
+
+```console
+$ pip install "choicegraph[ask]"
+```
+
 ## Make a project
 
 ```console

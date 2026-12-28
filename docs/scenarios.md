@@ -24,7 +24,7 @@ Here it is one file with only the changes.
 :file: _generated/showcase/video-scenarios.html
 ```
 
-[The browser app](ui-scenarios.md) shows every scenario side by side, and writes these files as you type.
+[The browser app](ui-scenarios.md) shows every scenario side by side and writes these files. Or [ask it for one](ui-what-if.md).
 
 ## Write one
 

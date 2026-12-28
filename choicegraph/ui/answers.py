@@ -17,6 +17,9 @@
     GET settings?page=  one page of the project's own settings: constants (pages.py)
     GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
                              scenarios/numbers?model=   the coefficients that a row can be of (scenario_sheet.py)
+    GET whatif          the ready changes of the What if list, and the constants and skims that one can be of (what_if.py)
+    GET whatif/answer?scenario=   what came out of its newest run, in sentences (answer.py)
+    GET ask             the language model that questions go to, if the person set one (ask.py); ?quick=1 its name alone
     GET files           every file of the project, and in how many lines each differs (files_page.py)
     GET file?name=      one of them, line by line
     GET signature       changes when a file of the project changes; the page asks every two seconds
@@ -44,6 +47,8 @@
     POST summary        one edit of the project's summaries: {op, name, summary} (summary_edit.py)
     POST estimation     one edit of an estimation's files: {op, name, ...} (estimation_edit.py)
     POST estimate       start `choicegraph estimate` ({name}); {stop: true} stops it
+    POST ask            {question}: a draft of a scenario by that model; {scenario}: what came out of it, told by the model with
+                             the run's numbers put in here; dry: only what would be sent (ask.py)
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
                              open: {step, file}: answers that step again too
     POST run            start what the Run form asks for (commands.py): `choicegraph run` and `choicegraph study`, one after the
@@ -64,6 +69,8 @@ from http import HTTPStatus
 from ..errors import ChoicegraphError, SpecError
 from . import (
     add_step,
+    answer,
+    ask,
     calibration_edit,
     calibration_setup,
     dashboard,
@@ -75,6 +82,7 @@ from . import (
     pages,
     scenario_sheet,
     summary_edit,
+    what_if,
 )
 from .workspace import Workspace
 
@@ -140,6 +148,12 @@ class Answers:
                 return scenario_sheet.problems(ws)
             case "scenarios/numbers":
                 return scenario_sheet.numbers(ws, query.get("model", ""))
+            case "whatif":
+                return what_if.offered(ws)
+            case "whatif/answer":
+                return answer.answered(self.dashboard, query.get("scenario", ""))
+            case "ask":
+                return ask.status(ws, bool(query.get("quick")))
             case "files":
                 return files_page.listing(ws)
             case "file":
@@ -181,6 +195,8 @@ class Answers:
                 return summary_edit.edit(ws, body)
             case "estimate":
                 return ws.estimating.stop() if body.get("stop") else ws.estimating.start(str(body.get("name") or ""))
+            case "ask":
+                return ask.do(ws, self.dashboard, body)
             case "undo":
                 return ws.undo(body)
             case "run":

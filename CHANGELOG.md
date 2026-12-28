@@ -5,6 +5,12 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **What if, in the browser app.** The Scenarios tab offers changes that are ready to try, such as free transit or driving that costs 50% more, and a list of every constant and
+  of the skims by what they are. Each is checked before it becomes a scenario, and **What came out** tells its run in sentences, each number from the runs. `skims:` and `what_if:`
+  of `words.yaml` say what a project offers ([What if](docs/ui-what-if.md)).
+- **Ask in plain words.** A question in the browser app becomes a draft of a scenario, by a language model that you name in `ask:` of `local.yaml`: Claude, or one on your own computer.
+  It is off without one, and needs `pip install "choicegraph[ask]"`. It gets the question and the names, values and totals of the project, never a household, a zone or a path
+  ([What is sent](docs/ui-what-if.md#what-is-sent-and-what-never-is)).
 - **A model's `prepare:` can count and add up related rows**, such as `n_adults: count(members, age >= 18)` for a household. `choicegraph lint` passed such a formula, and the run
   then stopped with `unable to find column "count(members, age >= 18)"`. It gives what the same formula gives in `entities.yaml`, and lint checks the rows and columns it names
   ([Preparing data for a model](docs/models/prepare.md#the-prepare-block)).

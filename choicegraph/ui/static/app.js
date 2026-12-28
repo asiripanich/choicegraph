@@ -311,7 +311,7 @@ function App() {
   if (place.screen === "project") return frame(html`<${ProjectScreen} name=${place.page} file=${place.file} visit=${visit} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open}
     notices=${notices} bar=${bar(`page:${place.page.split("/")[0]}`, "No changes. What you change here is saved at once.")} />`);
   if (place.screen === "scenarios") return frame(html`<${ScenariosScreen} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open} run=${(name) => { setForm({ ...form, things: [`scenario/${name}`], name: "" }); visit("run"); }}
-    report=${(run) => visit(resultsAddress(run))} notices=${notices} bar=${bar(null, "No changes. Type in a cell to change what a scenario says.")} />`);
+    report=${(run) => visit(resultsAddress(run))} results=${(base, run) => visit(writeHash({ base, places: [run] }).slice(1))} setUp=${() => visit("project/machine")} notices=${notices} bar=${bar(null, "No changes. Type in a cell to change what a scenario says.")} />`);
   const loop = isLoop(where.id) ? (order.loops || []).find((l) => `loop:${l.name}` === where.id) : null;
   return frame(html`<div class="cols">
       <${RunOrder} order=${order} current=${where.id} open=${open} stepEdit=${stepEdit} counts=${changes.counts} />

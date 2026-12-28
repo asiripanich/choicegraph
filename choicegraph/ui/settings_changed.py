@@ -28,7 +28,19 @@ from . import tables
 from .changes import _entries, _entry_without, _Unlike
 from .edits import EditError
 from .files import as_was, plain, read
-from .settings import GONE, REPLACED, STANDARD, changed, held, is_whole, kind_of, value_at, with_key, without_key
+from .settings import (
+    GONE,
+    REPLACED,
+    STANDARD,
+    changed,
+    held,
+    hidden,
+    is_whole,
+    kind_of,
+    value_at,
+    with_key,
+    without_key,
+)
 from .step_edits import _comments, flow
 
 if TYPE_CHECKING:
@@ -234,6 +246,7 @@ def said(loaded: "_Loaded", kind: str, at: tuple, value: object) -> str | None:
         value = value_at(STANDARD.get(kind, {}), at)
     if value is GONE:
         return None
+    value = hidden(kind, at, value)
     return value if isinstance(value, str) and value.strip() else flow(value)
 
 

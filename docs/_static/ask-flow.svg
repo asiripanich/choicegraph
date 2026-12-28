@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 326" width="720" height="326" role="img" aria-label="You ask a question. Your own language model gets it with the names and values of the project's constants, skims and scenarios, and sends back a draft. choicegraph checks the draft, and you change it, run it or drop it. After the run your model gets the totals and writes sentences without numbers, and choicegraph puts the numbers of the run in them. Households, people, tours, trips, zones and their data, folders and the project's name are never sent." font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <defs><marker id="ask-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--cg-mid, #5e596b)"/></marker></defs>
+  <rect width="720" height="326" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <text class="cg-title" x="14" y="26" font-weight="600" font-size="15" fill="var(--cg-ink, #17141f)">From a question to an answer</text>
+  <rect x="14" y="44" width="162" height="86" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="95.0" y="68" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">1. You ask</text>
+  <text x="95.0" y="89" text-anchor="middle">What if buses</text>
+  <text x="95.0" y="106" text-anchor="middle">were free?</text>
+  <rect x="278" y="44" width="186" height="86" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="371.0" y="68" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">2. Language model drafts</text>
+  <text x="371.0" y="89" text-anchor="middle">bus fares: 0,</text>
+  <text x="371.0" y="106" text-anchor="middle">and what it can't do</text>
+  <rect x="544" y="44" width="162" height="86" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="625.0" y="68" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">3. You look</text>
+  <text x="625.0" y="89" text-anchor="middle">choicegraph checked it.</text>
+  <text x="625.0" y="106" text-anchor="middle">Change it, run it, drop it</text>
+  <rect x="544" y="178" width="162" height="86" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="625.0" y="202" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">4. It runs</text>
+  <text x="625.0" y="223" text-anchor="middle">as any scenario,</text>
+  <text x="625.0" y="240" text-anchor="middle">beside the project</text>
+  <rect x="278" y="178" width="186" height="86" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="371.0" y="202" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">5. Language model tells</text>
+  <text x="371.0" y="223" text-anchor="middle">what matters to your</text>
+  <text x="371.0" y="240" text-anchor="middle">question, in sentences</text>
+  <rect x="14" y="178" width="162" height="86" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="95.0" y="202" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">6. You read</text>
+  <text x="95.0" y="223" text-anchor="middle">choicegraph puts the</text>
+  <text x="95.0" y="240" text-anchor="middle">run's numbers in them</text>
+  <path d="M178 87L274 87" stroke="var(--cg-mid, #5e596b)" stroke-width="1.4" marker-end="url(#ask-a)" fill="none"/>
+  <path d="M466 87L540 87" stroke="var(--cg-mid, #5e596b)" stroke-width="1.4" marker-end="url(#ask-a)" fill="none"/>
+  <path d="M625 132L625 174" stroke="var(--cg-mid, #5e596b)" stroke-width="1.4" marker-end="url(#ask-a)" fill="none"/>
+  <path d="M542 221L468 221" stroke="var(--cg-mid, #5e596b)" stroke-width="1.4" marker-end="url(#ask-a)" fill="none"/>
+  <path d="M276 221L180 221" stroke="var(--cg-mid, #5e596b)" stroke-width="1.4" marker-end="url(#ask-a)" fill="none"/>
+  <text x="226" y="78" text-anchor="middle" font-size="11.5">question,</text>
+  <text x="226" y="104" text-anchor="middle" font-size="11.5">names, values</text>
+  <text x="502" y="78" text-anchor="middle" font-size="11.5">a draft</text>
+  <text x="505" y="212" text-anchor="middle" font-size="11.5">totals</text>
+  <text x="228" y="212" text-anchor="middle" font-size="11.5">no numbers</text>
+  <path d="M14 288H706" stroke="var(--cg-rest, #9a96a6)" stroke-dasharray="4 4"/>
+  <text x="14" y="312"><tspan font-weight="600" fill="var(--cg-ink, #17141f)">Never sent:</tspan> households, people, tours, trips, zones and their data, folders, and what the project is called.</text>
+</svg>

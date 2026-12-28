@@ -2,6 +2,7 @@
 
 **The Scenarios tab of [the browser app](ui.md) is one sheet: a row for each thing that some scenario changes, and a column for each scenario.**
 So you see at a glance how your scenarios differ, and you type in a cell to change one. This page shows how to read the sheet, change it, and make a scenario.
+The [What if list](ui-what-if.md) over the sheet makes one from a change that you pick or ask for.
 
 ![Three scenarios side by side: dearer_driving has 25 for costPerMile, faster_transit reads the transit times 0.8 times, and work_on_the_train has another coef_ivt for work, which was just changed](ui-scenarios.png)
 
@@ -28,7 +29,7 @@ So you see at a glance how your scenarios differ, and you type in a cell to chan
 - **Type in a cell** and press Enter. The number is saved at once, with *was 25* and **Undo** under it.
 - **Empty a cell** to have the project's value again.
 - **Click the words under a name** to say what the scenario is.
-- **Run it** opens the [Run tab](ui-run.md) with the scenario ticked.
+- **Run it** opens the [Run tab](ui-run.md) with the scenario ticked. After the run, **What came out** [tells it in sentences](ui-what-if.md#read-what-came-out).
 
 A value that a run would not read is refused with the reason, and nothing is written.
 

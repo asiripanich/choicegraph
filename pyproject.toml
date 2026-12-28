@@ -47,6 +47,7 @@ choicegraph = "choicegraph.cli:main"
 
 [project.optional-dependencies]
 aequilibrae = ["aequilibrae>=2.0,<2.1"]   # road assignment; no macOS wheels. start.py reaches into it: try a newer one before allowing it
+ask = ["anthropic>=2,<3"]   # questions in plain words, in the browser app: choicegraph/ui/ask.py, imported only once one is asked
 
 # Development tools, installed by `uv sync` (dev is uv's default group); not part of the package.
 [dependency-groups]
@@ -58,6 +59,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "aequilibrae>=2.0,<2.1; sys_platform != 'darwin'",   # so that CI tests the extension; no macOS wheels
     "pytest-xdist>=3.9.0",
+    "anthropic>=2,<3",   # so that CI tests Ask of the browser app
     "pre-commit>=4.7.0",
     "cg-av",   # examples/own_code/cg_av: the extension that the own_code example's av.target_share kind comes from
 ]
@@ -129,7 +131,7 @@ check_untyped_defs = true
 warn_unused_ignores = true
 
 [[tool.mypy.overrides]]
-module = ["numba.*", "h5py.*", "openmatrix.*", "aequilibrae.*", "pandas.*", "scipy.*"]
+module = ["anthropic.*", "numba.*", "h5py.*", "openmatrix.*", "aequilibrae.*", "pandas.*", "scipy.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]

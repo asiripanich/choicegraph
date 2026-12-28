@@ -1337,6 +1337,31 @@ LOCAL = obj(
         ),
         "sample": {**PROJECT["properties"]["sample"], "title": "Households, on this machine only"},
         "options": {**PROJECT["properties"]["options"], "title": "Options, on this machine only"},
+        "ask": described(
+            obj(
+                {
+                    "model": described(
+                        or_null(STR),
+                        "the language model that Ask of the browser app sends a question to, such as claude-opus-5-6; Ask is off "
+                        "without one",
+                        "Language model",
+                    ),
+                    "address": described(
+                        or_null(STR),
+                        "where the model runs, when that is not Claude's own API: a server that takes the same requests, such as "
+                        "http://localhost:11434",
+                        "Its address",
+                    ),
+                    "key": described(
+                        or_null(STR),
+                        "its key; left out, ANTHROPIC_API_KEY or the sign-in of `ant auth login`, for Claude's own API",
+                        "Its key",
+                    ),
+                }
+            ),
+            "the language model that Ask of the browser app turns a question into a draft with",
+            "Ask in plain words",
+        ),
     }
 )
 

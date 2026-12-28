@@ -73,3 +73,18 @@ codes:
 
 data:
   od.CAR_DIST: Kilometres to the zone
+
+skims:
+  "TRANSIT_RIDE|PARK_OUT_RIDE|PARK_BACK_RIDE": Time in buses, trains, trams and ferries
+  "TRANSIT_WAIT|PARK_OUT_WAIT|PARK_BACK_WAIT": Waiting for transit
+  "TRANSIT_WALK|PARK_OUT_WALK|PARK_BACK_WALK": Walking to, from and between stops
+  "PARK_OUT_DRIVE|PARK_BACK_DRIVE": Driving to a station
+  CAR_TIME: Driving times
+  "CAR_DIST": Driving distances
+  "WALK_DIST": Walking distances
+
+what_if:
+  faster_transit: {says: Transit is 20% faster, skims: {"TRANSIT_RIDE|PARK_OUT_RIDE|PARK_BACK_RIDE": -20%}}
+  shorter_waits: {says: People wait half as long for transit, skims: {"TRANSIT_WAIT|PARK_OUT_WAIT|PARK_BACK_WAIT": -50%}}
+  slower_roads: {says: Every road is 20% slower, skims: {CAR_TIME: +20%}}
+  faster_bikes: {says: People cycle 20% faster, constants: {bike_kmh: +20%}}

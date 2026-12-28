@@ -1,4 +1,4 @@
-"""Take the pictures of the browser app that docs/ui.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-run.md and docs/ui-results.md show (docs/ui*.png but those of the
+"""Take the pictures of the browser app that docs/ui.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-what-if.md, docs/ui-run.md and docs/ui-results.md show (docs/ui*.png but those of the
 Results tab: docs/capture_compare.py takes most of them).
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]
@@ -26,6 +26,7 @@ from pathlib import Path
 import polars as pl
 from playwright.sync_api import Page, sync_playwright
 
+from choicegraph.ui import ask
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 
@@ -173,7 +174,7 @@ def settings(camera: Camera, project: Path) -> None:
     page.get_by_role("button", name="The latest step").click()
     page.get_by_text("was None", exact=True).wait_for()
     camera.shoot("ui-project-keep")
-    camera.go("project/machine", height=930)
+    camera.go("project/machine", height=1240)
     type_number(page, "Memory a run may use", "80%")
     page.get_by_label("Households").first.select_option(label="A number")
     camera.shoot("ui-project-machine")
@@ -293,6 +294,15 @@ skims:
   times:
     '*_TOTIVT': 0.8
 """
+DEARER = """description: driving costs 25 cents a mile instead of 18.29
+constants: {costPerMile: 25}
+"""
+FREE_BUSES = """# Asked: What if buses were free?
+description: "Fares of local buses and fares of express buses: zero"
+skims:
+  times:
+    '*_LOC_*_FAR|*_EXP_*_FAR': 0
+"""
 PATIENT = """description: time on the way to work weighs less, as when people can work on the train
 coefficients:
   tour_mode_choice:
@@ -301,13 +311,14 @@ coefficients:
 
 
 def scenarios(camera: Camera, project: Path) -> None:
-    """The Scenarios tab: three side by side, what a new row can be of, and the same on a phone."""
+    """The Scenarios tab: three side by side, and what a new row can be of. The skims are there once it has run."""
     page = camera.page
-    shutil.copytree(LOOP, project, ignore=shutil.ignore_patterns("runs", ".choicegraph"))
-    (project / "scenarios/faster_transit.yaml").write_text(FASTER, encoding="utf-8")
-    (project / "scenarios/work_on_the_train.yaml").write_text(PATIENT, encoding="utf-8")
+    command(project, "run", ".", "--name", "first").wait()
+    (project / "scenarios").mkdir()
+    for name, text in {"dearer_driving": DEARER, "faster_transit": FASTER, "work_on_the_train": PATIENT}.items():
+        (project / f"scenarios/{name}.yaml").write_text(text, encoding="utf-8")
     camera.serve(project)
-    camera.go("scenarios", height=640)
+    camera.go("scenarios", height=700)
     type_number(page, "coef_ivt[work] in work_on_the_train", "-0.008")
     page.get_by_role("button", name="Undo coef_ivt[work] in work_on_the_train").wait_for()
     page.get_by_role("heading", name="Scenarios").click()
@@ -317,8 +328,62 @@ def scenarios(camera: Camera, project: Path) -> None:
     page.get_by_label("The model").select_option("tour_mode_choice")
     page.get_by_label("Find", exact=True).fill("ivt")
     page.get_by_role("button", name=re.compile("^coef_ivt")).click()
-    page.set_viewport_size({"width": 1360, "height": 860})
+    page.set_viewport_size({"width": 1360, "height": 920})
     camera.shoot("ui-scenarios-add")
+
+
+# What a language model answered to these two questions, played back: the pictures need no model
+DRAFTED = {
+    "name": "bus_fares_third_off",
+    "changes": [{"of": "skims/*_LOC_*_FAR|*_EXP_*_FAR", "by": "-33.3%"}],
+    "cannot": [
+        "Parking in the city centre can't cost double: the list has no price of parking, and a change can't be for one place only."
+    ],
+    "assumed": ["Buses are both local and express buses."],
+}
+TOLD = {
+    "sentences": [
+        "The share of trips made by walking to a bus {f36}, and the number of those trips {f43}.",
+        "The share of trips by any kind of transit {f37}.",
+        "The share of trips made on foot {f39}, and the share made by walking to light rail {f40}.",
+        "The number of miles driven by vehicles {f3}.",
+    ],
+}
+
+
+def what_if(camera: Camera, project: Path) -> None:
+    """The What if list, a question that became a draft, and what came out of one that has run."""
+    page = camera.page
+    settings = project / "project.yaml"
+    settings.write_text(
+        settings.read_text(encoding="utf-8").replace("sample: 200\n", "method: eet\n"), encoding="utf-8"
+    )
+    (project / "scenarios").mkdir()
+    (project / "scenarios/free_buses.yaml").write_text(FREE_BUSES, encoding="utf-8")
+    for more in ([], ["--scenario", "free_buses"]):
+        command(project, "run", ".", *more).wait()
+    camera.serve(project)
+    camera.go("scenarios", height=640)
+    page.get_by_role("button", name="Driving costs 50% more").click()
+    page.get_by_role("button", name="Run it").first.wait_for()
+    camera.shoot("ui-what-if")
+    page.get_by_role("button", name="Drop it").click()
+
+    (project / "local.yaml").write_text("ask: {model: my-model, address: 'http://localhost:11434'}\n", encoding="utf-8")
+    ask._reply = lambda model, body: DRAFTED if body["system"] == ask._DRAFT else TOLD
+    camera.go("scenarios", height=760)
+    page.get_by_label("Your question").fill(
+        "What if parking in the city centre cost double and bus fares were a third off?"
+    )
+    page.get_by_role("button", name="Draft it").click()
+    page.get_by_text("Not in this draft").wait_for()
+    camera.shoot("ui-ask")
+    page.get_by_role("button", name="Drop it").click()
+    page.get_by_role("button", name="What came out of free_buses").click()
+    page.get_by_role("button", name="Have my-model answer").click()
+    page.get_by_text("chose what to tell").wait_for()
+    page.set_viewport_size({"width": 1360, "height": 620})
+    camera.shoot("ui-ask-answer")
 
 
 def main(data: Path, out: Path, chromium: str | None = None) -> None:
@@ -340,7 +405,8 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         formulas(camera)
         edits(camera)
         settings(camera, project)
-        scenarios(camera, folder / "bay_area")
+        scenarios(camera, new(folder, "bay_area", data))
+        what_if(camera, new(folder, "my_city", data))
         runs(camera, folder / "mtc_small")
         browser.close()
 

@@ -28,6 +28,9 @@ is a face on it, and nothing can be done only in the app.
     data_page.py  the page of the data: the file of each table, the skims, the maps, and what is missing
     matching.py   which column of a file is which column of its table, the likely ones, and how an entry of inputs: says it
     scenario_sheet.py  every scenario side by side: what each changes, a cell of it, and making, copying and renaming one
+    what_if.py    what if: a change of constants and skims, drafted, checked, and made a scenario
+    answer.py     what came out of a scenario, in sentences that choicegraph fills with the numbers of its run
+    ask.py        a question in plain words turned into such a draft by a language model that the person set
     left_out.py   the steps an owned package.yaml no longer lists, which Put back puts in again
     files.py      files as they are written: line ends, marks, and lines that others changed since
     changes.py    what differs between two versions of a file, one number or entry at a time, and taking it back

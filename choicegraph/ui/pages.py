@@ -451,6 +451,23 @@ def _machine(ws: "Workspace", loaded: "_Loaded") -> dict:
             for name, value in here.below["options"].items()
         ),
     ]
+    asks = [
+        here.row(
+            "ask", "model",
+            control={"kind": "text", "wide": True, "empty": "none: Ask is off"},
+            says="Your own: choicegraph has none, and pays for none. Such as claude-opus-5-6, or the name of one on this computer.",
+        ),
+        here.row(
+            "ask", "address",
+            control={"kind": "text", "wide": True, "empty": "Claude's own API"},
+            says="For a model on this computer: the address of Ollama is http://localhost:11434.",
+        ),
+        here.row(
+            "ask", "key",
+            control={"kind": "text", "wide": True, "empty": "from ANTHROPIC_API_KEY or ant auth login"},
+            says="It stays in local.yaml: no run and no log gets a copy, and this page shows dots.",
+        ),
+    ]  # fmt: skip
     return {
         "title": "This machine",
         "says": "Only on this computer. The project that others get does not have these.",
@@ -471,6 +488,11 @@ def _machine(ws: "Workspace", loaded: "_Loaded") -> dict:
                 "Where the big files are, when they are not in the project",
             ),
             _group(trying, "To try things here"),
+            _group(
+                asks,
+                "Ask in plain words",
+                "A language model turns a question into a draft on the Scenarios tab. It gets the question and names, never people",
+            ),
         ],
     }
 

@@ -13,3 +13,9 @@ terms:
 
 data:
   od.DIST: Miles to the zone
+
+what_if:
+  cheaper_taxis:
+    says: Taxis and ride-hailing cost half as much
+    constants: {Taxi_baseFare: -50%, Taxi_costPerMile: -50%, Taxi_costPerMinute: -50%, TNC_single_baseFare: -50%,
+      TNC_single_costPerMile: -50%, TNC_single_costPerMinute: -50%, TNC_single_costMinimum: -50%}

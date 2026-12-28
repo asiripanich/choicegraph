@@ -3202,3 +3202,61 @@ def test_a_change_that_is_too_small_to_name_is_not_said_to_be_none(app, page):
         go(page, app, "results?base=base&runs=short_walks")
         page.reload()
         said.get_by_text(says).wait_for()
+
+
+@pytest.fixture
+def asks(city, monkeypatch):
+    """The app with a language model set up, and the answers it gives in place of a server: a queue of objects."""
+    (city / "constants.yaml").write_text("walk_limit: 9    # kilometres that a person may walk\n")
+    (city / "local.yaml").write_text("ask: {model: mine, address: 'http://127.0.0.1:1', key: k}\n")
+    said: list[dict] = []
+    monkeypatch.setattr("choicegraph.ui.ask._reply", lambda model, body: said.pop(0))
+    for it in served(city):
+        yield SimpleNamespace(port=it.port, token=it.token, said=said)
+
+
+def test_a_what_if_is_picked_changed_and_kept_as_a_scenario(app, page, city):
+    (city / "constants.yaml").write_text("walk_limit: 9    # kilometres that a person may walk\n")
+    page.set_viewport_size({"width": 402, "height": 709})
+    go(page, app, "scenarios")
+    what_if = page.get_by_role("region", name="What if")
+    what_if.get_by_role("button", name="Pick what changes").click()
+    what_if.get_by_role("button", name="Walk limit").click()
+    amount = what_if.get_by_role("textbox", name="Another change: Walk limit")
+    amount.fill("4.5")
+    amount.press("Enter")
+    sees(page, "4.5", ".wi-becomes")
+    what_if.get_by_role("button", name="\u221220%").click()
+    sees(page, "7.2", ".wi-becomes")
+    name = what_if.get_by_role("textbox", name="Name of the scenario")
+    name.fill("walk_less")
+    name.press("Enter")
+    what_if.get_by_role("button", name="Keep it for later").click()
+    page.locator(".scn-name", has_text="walk_less").first.wait_for()
+    assert "walk_limit: 7.2" in (city / "scenarios" / "walk_less.yaml").read_text()
+
+
+def test_a_question_becomes_a_draft_and_its_run_an_answer(asks, page, city):
+    asks.said += [
+        {"name": "far", "changes": [{"of": "constants/walk_limit", "by": "0.5"}], "assumed": ["Half a kilometre."]},
+        {"name": "night", "changes": [], "cannot": ["Not for the night alone."]},
+        {"sentences": ["Walking {f1}."], "missing": "Nothing on noise."},
+    ]
+    go(page, asks, "scenarios")
+    question = page.get_by_role("textbox", name="Your question")
+    question.fill("What if nobody walks far?")
+    page.get_by_role("button", name="See all of it").click()
+    sees(page, "What if nobody walks far?", ".wi-sent pre")
+    question.press("Enter")
+    sees(page, "Half a kilometre.")
+    sees(page, "short_walks", ".wi-draft")  # that scenario says the same already
+    page.get_by_role("button", name="Drop it").click()
+    question.fill("And at night?")
+    page.get_by_role("button", name="Draft it").click()
+    sees(page, "Not for the night alone.")
+    page.get_by_role("button", name="Drop it").click()
+    page.get_by_role("button", name="What came out of short_walks").click()
+    sees(page, "went from", ".wi-answer li")
+    page.get_by_role("button", name="Have mine answer").click()
+    sees(page, "Nothing on noise.")
+    assert re.match(r"Walking (went from|stayed at) \d", words(page, ".wi-answer li")) and asks.said == []

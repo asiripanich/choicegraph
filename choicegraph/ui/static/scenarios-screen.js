@@ -4,6 +4,7 @@
 import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, Box, focusOn, kept, plural, sentence, soft, useAway, useKept } from "./common.js";
 import { SomethingElse } from "./scenarios-add.js";
+import { WhatIf } from "./what-if.js";
 
 const MANY = 12;  // the rows of one part, or of one model, that show without being asked for
 const PARTS = { constants: "Constants", coefficients: "Coefficients", skims: "Skims, read times a number", "skim files": "Skim files", inputs: "Tables, read from another file", options: "Options" };
@@ -13,12 +14,14 @@ const partOf = (row) => `${row.part}/${row.model}`;
 const changesOf = (changes, file, path) => changes.groups.flatMap((g) => g.items).filter((c) =>
   c.key && c.file === file && path.every((k, i) => String(c.key[i]) === String(k)));
 
-// post: sends an edit; undo: takes changes back; run(name): the run form with the scenario; report(run): that run's results
-export function ScenariosScreen({ changes, post, undo, reads, open, run, report, notices, bar }) {
+// post: sends an edit; undo: takes changes back; run(name): the run form with the scenario; report(run): that run's results;
+// results(base, run): both beside each other; setUp: the page where a language model is named
+export function ScenariosScreen({ changes, post, undo, reads, open, run, report, results, setUp, notices, bar }) {
   const [sheet, setSheet] = useState(null);  // as it was last read
   const [why, setWhy] = useState({});  // a scenario that a run would not read -> the reason
   const [error, setError] = useState(null);
   const [more, setMore] = useKept("scenarios rows", []);  // rows that no scenario has a cell in: asked for, or just emptied
+  const [answer, setAnswer] = useKept("scenarios answer", null);  // the scenario whose answer shows
   const [form, setForm] = useState(null);  // "new", {like}, or "row": what is being added
   const edits = useRef(0), going = useRef(new Map()), at = useRef(null);
   const lately = useRef(null);  // the column that was made or typed in last: a new row is for it
@@ -81,10 +84,11 @@ export function ScenariosScreen({ changes, post, undo, reads, open, run, report,
     ${notices}
     ${error ? html`<div class="notice" role="alert"><span>${error}</span></div>` : null}
     <div class="head"><h1>Scenarios</h1><p class="mut say">What each one changes. An empty cell is as the project has it.</p></div>
+    ${sheet ? html`<${WhatIf} columns=${sheet.columns} answer=${answer} setAnswer=${setAnswer} ...${{ send, run, results, setUp, reads }} show=${(name) => made({ name })} />` : null}
     ${sheet ? html`<div class="sheet scn">
       ${columns.length ? html`<div class="scn-table" role="table" aria-label="Scenarios" ref=${at}>
         <div class="scn-row scn-heads" role="row" style=${grid}><span class="scn-what" role="columnheader"><b>What changes</b></span><span class="scn-base" role="columnheader"><b>Project</b><small>as it is</small></span>
-          ${columns.map((c) => html`<${Head} key=${c.id} c=${c} why=${why[c.name]} send=${send} run=${run} report=${report} copy=${() => setForm({ like: c })} />`)}</div>
+          ${columns.map((c) => html`<${Head} key=${c.id} c=${c} why=${why[c.name]} send=${send} run=${run} report=${report} copy=${() => setForm({ like: c })} tell=${() => setAnswer(c.name)} />`)}</div>
         ${[...parts].map(([id, its]) => html`<${Part} key=${id} rows=${its} columns=${columns} grid=${grid} folded=${isFolded(id, its)} fold=${() => fold(id)} step=${its[0].step} open=${open}>
           ${(r) => html`<div class="scn-row" role="row" key=${r.id} style=${grid}>
             <div class="scn-what" role="rowheader"><span class="mono">${soft(r.name)}</span>${r.says ? html`<small>${r.says}</small>` : null}
@@ -128,7 +132,7 @@ function Cell({ r, c, changes, put, undo }) {
 }
 
 // A scenario over its column: its name, what it is, a run of it, and what can be done with it
-function Head({ c, why, send, run, report, copy }) {
+function Head({ c, why, send, run, report, copy, tell }) {
   const [doing, setDoing] = useState("");  // "", menu, name or delete
   const box = useRef(null);
   useAway(box, () => setDoing((d) => d === "menu" ? "" : d));
@@ -148,7 +152,7 @@ function Head({ c, why, send, run, report, copy }) {
       ${c.from ? html`<p class="scn-from">From the ${c.from.kind} ${soft(c.from.name)}${c.from.run ? html`. <button class="link" onClick=${() => report(c.from.run)}>${c.from.kind === "calibration" ? "See it, and accept" : "See it"}</button>` : ""}</p>` : null}
       ${why ? html`<${Why} text=${why.replace(/^project\.yaml: /, "").replace(`${c.file}: `, "")} />` : null}
       <button class="link sm" aria-label=${`Run ${c.name}`} onClick=${() => run(c.name)}>Run it</button>
-      ${c.runs.length ? html`<span class="mut sm">${plural(c.runs.length, "saved run")}</span>` : null}
+      ${c.runs.length ? html`<button class="link sm" aria-label=${`What came out of ${c.name}`} onClick=${tell}>What came out</button>` : null}
       ${own ? html`<span class="mut sm" title="It is copied into this project once you change it">of the starter</span>` : null}`}</div>`;
 }
 

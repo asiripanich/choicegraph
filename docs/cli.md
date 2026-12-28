@@ -663,10 +663,13 @@ heartbeat: 120             # seconds between the lines a run in blocks says how 
 
 sample: 1000               # the households a run uses here
 options: {firms: 200}      # the project's own options
+
+ask: {model: claude-opus-5-6}  # the language model that Ask of the browser app asks, with address: and key:
 ```
 
 - **The first seven go only here.** They say where things are and [how a run uses the machine](workers-memory-chunks.md), and change no
   choice. `memory:` in project.yaml is an error that says so.
+- **`ask:`** is for [questions in plain words](ui-what-if.md#set-a-model-up) in the browser app. No run reads it.
 - **Nothing else is allowed.** A seed, a package or a method changes the results, so it belongs in project.yaml.
 - **The later one wins:** project.yaml, then local.yaml, then the command's own flags.
 

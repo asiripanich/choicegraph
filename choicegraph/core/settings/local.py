@@ -9,6 +9,7 @@
     heartbeat: 120             # seconds between the lines a run in blocks says how far it is (core.reporting.progress)
     sample: 1000               # as sample: in project.yaml: the households a run uses here
     options: {workplaces: w.csv}   # the project's own options, as options: in project.yaml
+    ask: {model: claude-opus-5-6}  # the language model that Ask of the browser app asks, with address: and key: (ui/ask.py)
 
 Every key may be left out. memory, cores, chunk_mb and heartbeat change how a run is done and never what it
 chooses, so this is their only file; seed, run and method change results, so they stay in project.yaml.
@@ -34,7 +35,7 @@ from .options import FLAGS, refuse_settings
 
 FILE = "local.yaml"
 MACHINE = ("memory", "cores", "chunk_mb", "heartbeat")  # how a run is done on this machine, never what it chooses
-KEYS = (INPUTS_OPTION, SKIMS_OPTION, "runs_dir", *MACHINE, "sample", "options")
+KEYS = (INPUTS_OPTION, SKIMS_OPTION, "runs_dir", *MACHINE, "sample", "options", "ask")
 
 
 @dataclass
@@ -47,6 +48,9 @@ class Local:
     cores: int | None = None  # None: every core
     chunk_mb: float | None = DEFAULT_CHUNK_MB  # None: one chunk
     heartbeat: float | None = None  # None: 120 seconds
+    ask: dict = field(
+        default_factory=dict, repr=False
+    )  # model, address and key; never in `given`, which commands print
     given: dict = field(default_factory=dict)  # the MACHINE keys the file has, as written
 
 
@@ -76,6 +80,7 @@ def read(root: str | Path, known: Collection[str] | None = None) -> Local:
             _cores.parse(raw.get("cores"), FILE),
             chunk_mb(raw.get("chunk_mb", DEFAULT_CHUNK_MB), FILE),
             parse_heartbeat(raw.get("heartbeat"), FILE),
+            dict(raw.get("ask") or {}),
             {k: raw[k] for k in MACHINE if k in raw},
         )
 

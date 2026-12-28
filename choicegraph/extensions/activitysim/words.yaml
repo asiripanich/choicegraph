@@ -821,6 +821,26 @@ settings:
     auto_distance: Distance by car, 0 for other modes.
     nonmotorized_distance: Distance on foot or by bike, 0 for other modes.
 
+# What the skims are, for the What if list of the Scenarios screen (choicegraph/ui/what_if.py). A name is a pattern: * is any
+# text, a|b either, and a part that fits no skim of a region does not count there.
+skims:
+  "*_FAR|*_FARE": Transit fares
+  "*IVT|*IVTT": Time in buses, trains and ferries
+  "*WAIT": Waiting for transit
+  "*_WAUX|*_WACC|*_WEGR|*_XFERWALK": Walking to, from and between stops
+  "*_DTIM": Driving to a station
+  "SOV*_TIME|HOV*_TIME": Driving times
+  "*_BTOLL|*_VTOLL|*_TOLLCOST": Tolls
+
+# The changes that are ready to pick there. By: +50% or -20% of what the project has, or a number.
+what_if:
+  free_transit: {says: Transit is free, skims: {"*_FAR|*_FARE": 0}}
+  faster_transit: {says: Transit is 20% faster, skims: {"*IVT|*IVTT": -20%}}
+  shorter_waits: {says: People wait half as long for transit, skims: {"*WAIT": -50%}}
+  dearer_driving: {says: Driving costs 50% more, constants: {costPerMile: +50%}}
+  slower_roads: {says: Every road is 20% slower, skims: {"SOV*_TIME|HOV*_TIME": +20%}}
+  double_tolls: {says: Tolls are twice as high, skims: {"*_BTOLL|*_VTOLL|*_TOLLCOST": +100%}}
+
 # The keys of a table of probabilities: what each is, and other columns its value could come from.
 match:
   trip_purpose:

@@ -59,6 +59,7 @@ OPS = {
     **dict.fromkeys(
         ("set_cell", "new_scenario", "describe_scenario", "rename_scenario", "delete_scenario"), "scenario_sheet"
     ),
+    "draft_scenario": "what_if",
 }
 WATCHED = frozenset({".yaml", ".yml", ".csv", ".py"})
 

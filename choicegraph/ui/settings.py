@@ -67,6 +67,8 @@ STANDARD: dict[str, dict] = {
     },
     "local": {"chunk_mb": int(DEFAULT_CHUNK_MB), "heartbeat": int(HEARTBEAT)},
 }
+SECRET = (("local", ("ask", "key")),)  # (kind of file, key): the page never gets its value, only that there is one
+DOTS = "\u2022" * 8
 _NUMBER = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?")
 
 _KINDS = (  # a file of the project, by its path in it -> its kind in schema.KINDS
@@ -409,13 +411,19 @@ def text_of(value: object) -> str:
     return flow(int(value) if isinstance(value, float) and value.is_integer() and abs(value) < 1e15 else value)
 
 
+def hidden(kind: str, path: Sequence, value: object) -> object:
+    """The value of a key as the page may have it: dots in place of a secret."""
+    return DOTS if (kind, tuple(path)) in SECRET and isinstance(value, str) and value else value
+
+
 def row_of(
     file: str, path: Sequence, takes: dict, *, written: object, below: object = GONE, source: str = "", **more
 ) -> dict:
     """One setting as the page shows it. takes: the schema of its key. written: what the file says, below: what holds
     without that, from `source`; GONE where they say nothing. more: what the page of the setting says better."""
     key, there = ".".join(map(str, path)), written is not GONE
-    own, value = "this machine" if kind_of(file) == "local" else "this project", written if there else below
+    own = "this machine" if kind_of(file) == "local" else "this project"
+    value = hidden(kind_of(file), path, written if there else below)
     return {
         "file": file,
         "path": list(path),
@@ -459,14 +467,17 @@ def _set_key(ws: "Workspace", file: str, args: dict) -> dict:
         value = typed(given, schema_at(kind, path), holds)
     else:
         value = GONE if given is None else _of_the_page(given)
+    if (kind, path) in SECRET and isinstance(value, str) and DOTS[0] in value:
+        raise EditError("type the whole key: the dots only say that there is one")
     if kind == "constants" and value is not GONE and loaded is not None:
         value = GONE if value_at(parents(loaded), path) == value else value
 
     def edit(text: str) -> str:
         text = as_mapping(text, path) if kind in ("project", "scenario") else text
-        now = value_at(held(text), path)
+        now = hidden(kind, path, value_at(held(text), path))
         if "was" in args and as_json(now) != as_json(args["was"]):
-            said = ["" if x is None else flow(x) for x in (as_json(now), args["was"], as_json(value))]
+            new = hidden(kind, path, value)
+            said = ["" if x is None else flow(x) for x in (as_json(now), args["was"], as_json(new))]
             still_shown(".".join(map(str, path)), *said)
         if "value" not in args and now is GONE:
             raise EditError(f"{'.'.join(map(str, path))} is not in {file}; give it a value first")
@@ -481,7 +492,7 @@ def _set_key(ws: "Workspace", file: str, args: dict) -> dict:
         return out
 
     change = change_of(ws, file, edit)
-    now = value_at(held(plain(change.after or "")), path)
+    now = hidden(kind, path, value_at(held(plain(change.after or "")), path))
     return {**write(ws, [change], args.get("page")), "value": as_json(now)}
 
 

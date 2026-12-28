@@ -107,6 +107,7 @@ Saved in [`local.yaml`](cli.md#local-yaml), which stays on this computer: Git le
 - **Power**: the memory and the cores that a run may use. Leave them empty, and a run uses every core and the memory that is free ([what they do](workers-memory-chunks.md)).
 - **Folders**: where the input files, the skims and the runs are, when they are not in the project. A folder that is not there says so.
 - **To try things here**: other households, or other values of the project's options, on this computer only.
+- **Ask in plain words**: the language model that [drafts a scenario from a question](ui-what-if.md#set-a-model-up). It is off until you name one. The key shows as dots.
 
 ## Files
 

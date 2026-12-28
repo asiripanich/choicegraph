@@ -100,6 +100,7 @@ Saved in [`local.yaml`](https://cg.amarin.dev/stable/cli.html#local-yaml), which
 - **Power**: the memory and the cores that a run may use. Leave them empty, and a run uses every core and the memory that is free ([what they do](workers-memory-chunks.md)).
 - **Folders**: where the input files, the skims and the runs are, when they are not in the project. A folder that is not there says so.
 - **To try things here**: other households, or other values of the project's options, on this computer only.
+- **Ask in plain words**: the language model that [drafts a scenario from a question](https://cg.amarin.dev/stable/ui-what-if.html#set-a-model-up). It is off until you name one. The key shows as dots.
 
 ## Files
 

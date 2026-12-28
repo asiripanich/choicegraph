@@ -33,3 +33,16 @@ tables:
   vmt_per_capita_by_home_taz: Vehicle miles per person by the zone people live in.
   vmt_per_capita_by_work_taz: Vehicle miles per person by the zone people work in.
   vmt_per_capita_by_home_taz_quintiles: Which fifth each home zone is in, by vehicle miles per person.
+
+skims:
+  "*_LOC_*_FAR": Fares of local buses
+  "*_EXP_*_FAR": Fares of express buses
+  "*_LRF_*_FAR": Fares of light rail and ferries
+  "*_HVY_*_FAR": Fares of BART
+  "*_COM_*_FAR": Fares of commuter trains
+  "*_LOC_*IVT": Time in local buses
+  "*_EXP_*IVT": Time in express buses
+  "*_LRF_*IVT": Time in light rail and ferries
+  "*_HVY_*IVT": Time in BART
+  "*_COM_*IVT": Time in commuter trains
+  "*_LOC_*WAIT": Waiting for local buses

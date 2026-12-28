@@ -42,6 +42,8 @@ class Words:
     tables: dict[str, str] = field(default_factory=dict)  # a summary -> what it holds
     settings: dict[str, dict] = field(default_factory=dict)  # a step -> setting -> what it does
     match: dict[str, dict] = field(default_factory=dict)  # a step -> a key of its table -> {says, options, warn}
+    skims: dict[str, str] = field(default_factory=dict)  # a pattern of skim names -> what they are (what_if.py)
+    what_if: dict[str, dict] = field(default_factory=dict)  # a ready change -> {says, constants, skims} (what_if.py)
 
     def name(self, value: str, *under: str) -> str:
         """An alternative's or a value's plain name; under: the key it is a value of, or its model."""
