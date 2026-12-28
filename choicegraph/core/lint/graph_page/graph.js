@@ -2,13 +2,20 @@
 // every step by name. The square before a step has the colour of the table it writes. Pick a step and the steps that feed
 // it and that it feeds are lit, with a wire from each; pick a table and the steps that write and read it are.
 //
-// The page of `choicegraph graph -o page.html` and the Graph screen of `choicegraph ui` both draw with this file.
-//   const graph = drawGraph(root, data, { picked, onPick, open, marks });
+// The page of `choicegraph graph -o page.html` and the Run screen of `choicegraph ui` both draw with this file.
+//   const graph = drawGraph(root, data, { picked, onPick, open, opens, marks, parts });
 //     data    render.as_dict() of a SystemGraph: its nodes, edges, depends and loops
 //     picked  the id of the step or table that is picked, or null; onPick(id) is told when that changes
 //     open    open(id) opens a step to edit it (the panel has no button for it without this)
+//     opens   opens(id): whether this step has that button; every one has without it
 //     marks   {step id: words}: steps with something wrong
+//     parts   the page's own elements in the drawing: bar (above it), under (the line about the loop), home (the panel while
+//             nothing is picked), says (in the panel of a step), foot (below it)
 //   graph.pick(id), graph.update(data, marks), graph.stop()
+//   graph.run(times)  what a run says of its steps, each on its row: Map of step id -> {is, text, share, title}; is: wait,
+//             now, part (some of its blocks are done), done, old (of the pass before), failed, stopped, never, again (a pass
+//             runs it again); share: how long the bar behind the name is, of 1
+//   graph.see(id)     bring a step into view
 
 const COLOURS = 7;  // tables with a colour of their own; the others share a grey one
 const INTO = new Set(["chooser", "alternatives", "uses", "reads", "skims"]);  // table to step
@@ -109,7 +116,7 @@ function standing(m, picked, far) {
   return stands.set(picked, "picked");
 }
 
-export function drawGraph(root, data, { picked = null, onPick = () => {}, open = null, marks = {} } = {}) {
+export function drawGraph(root, data, { picked = null, onPick = () => {}, open = null, opens = () => true, marks = {}, parts = {} } = {}) {
   let m = read(data);
   let far = false, full = false;
   const names = el("datalist", { id: "g-names" });
@@ -121,8 +128,11 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
   const panel = el("div", { className: "g-panel", role: "region", ariaLabel: "What is picked" });
   root.classList.add("graph");
   root.replaceChildren(
+    ...(parts.bar ? [parts.bar] : []),
     el("div", { className: "g-bar" }, find, names, none, el("div", { className: "g-far", role: "group", ariaLabel: "How far to follow" }, ...reaches), key),
-    el("div", { className: "g-body" }, draw, panel));
+    el("div", { className: "g-body" }, draw, panel),
+    ...(parts.foot ? [parts.foot] : []));
+  let ran = null;  // what the run that is shown says of each step
 
   // ---------------------------------------------------------------- the drawing
   const colour = (table) => table ? `var(--g-table-${m.tables.indexOf(table) + 1})` : "var(--g-others)";
@@ -146,10 +156,12 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
     return el("p", { className: "g-loop" }, `↻ Loop ${words(loop.name)}: ${words(inside[0].label)} to ${words(inside[inside.length - 1].label)}, at most ${passes}.`
       + (carried.size ? ` The next pass reads ${some([...carried], 4)} from this one.` : ""));
   }
-  /** On a phone the name of the stage isn't said again: "frequency" under "Joint tours". */
+  /** On a phone, and beside the times of a run, the name of the stage isn't said again: "frequency" under "Joint tours". But
+   *  a name that another step has is said in full: "transit assign" beside "assign". */
   function called(step, stage) {
-    const name = words(step.label), first = `${words(stage.name).replace(/s$/, "")} `;
-    return narrow && name.startsWith(first) && name !== `${first}choice` ? name.slice(first.length) : name;
+    const name = words(step.label), first = `${words(stage.name).replace(/s$/, "")} `, short = name.slice(first.length);
+    if (!(narrow || ran) || !name.startsWith(first) || name === `${first}choice`) return name;
+    return m.steps.some((s) => s !== step && words(s.label) === short) ? name : short;
   }
 
   /** The cards, for new data or another width; light() does the rest. */
@@ -162,6 +174,7 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
         const wrong = marks[s.id];
         const row = el("button", { className: "g-row", title: s.detail[0] || s.label, ariaLabel: [words(s.label), s.detail[0], wrong && "does not fit"].filter(Boolean).join(", ") }, square(m.main.get(s.id)), el("span", {}, called(s, stage)));
         if (wrong) row.append(el("b", { className: "g-wrong", title: wrong }, "!"));
+        if (ran) row.append(el("span", { className: "g-time" }));
         row.dataset.id = s.id;
         rows.set(s.id, row);
         return row;
@@ -172,9 +185,22 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
       on.dataset.id = t;
       return on;
     }), ...(m.steps.some((s) => !m.main.get(s.id)) ? [el("span", {}, square(), "other")] : []));
-    draw.replaceChildren(...m.data.loops.map(about), page);
+    draw.replaceChildren(...m.data.loops.map(about), ...(parts.under ? [parts.under] : []), page);
+    if (ran) tell();
     light();
     if (focused) rows.get(focused)?.focus({ preventScroll: true });
+  }
+
+  /** What the run says of each step: at the end of its row, and as a bar behind its name. */
+  function tell() {
+    for (const [id, row] of rows) {
+      const { is = "", text = "", share = 0, title = "" } = ran.get(id) || {}, time = row.lastChild;
+      if ((row.dataset.run || "") !== is) row.dataset.run = is;
+      if (time.textContent !== text) time.textContent = text;
+      row.ariaDescription = title;
+      time.title = title;
+      row.style.setProperty("--g-share", `${share > 0.03 ? Math.round(1000 * Math.min(share, 1)) / 10 : 0}%`);
+    }
   }
 
   /** Show what is picked: how each step stands to it, and the wires of a step. */
@@ -242,6 +268,7 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
     panel.classList.toggle("g-full", full);
     const more = el("button", { className: "g-more", ariaExpanded: full, onclick: () => { full = !full; show(); } }, full ? "Less" : "Details");  // on a phone
     if (!n) {
+      if (parts.home) { panel.replaceChildren(parts.home); return; }
       const feet = [`${plural(m.steps.length, "step")} in ${plural(m.stages.length, "stage")}.`, "Read down the columns: that is the order the steps run in. The colour before a step is the table that it writes.", "Pick a step to see what feeds it and what it feeds, or a table above to see who writes and reads it."];
       panel.replaceChildren(el("h3", {}, "The model"), ...feet.map((t) => el("p", {}, t)));
       return;
@@ -260,8 +287,9 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
     panel.replaceChildren(
       close, el("h3", {}, n.label),
       el("p", {}, el("b", { className: "g-in" }, `${feeds.length} feed${feeds.length === 1 ? "s" : ""} it`), ", ", el("b", { className: "g-out" }, `it feeds ${fed.length}`), `. A change here reaches ${plural(later, "later step")}${again ? ", then the next pass" : ""}.`),
-      ...(open ? [el("button", { className: "g-open", onclick: () => open(picked) }, "Open the step")] : []),
+      ...(open && opens(picked) ? [el("button", { className: "g-open", onclick: () => open(picked) }, "Open the step")] : []),
       ...(marks[picked] ? [el("p", { className: "g-bad" }, marks[picked])] : []),
+      ...(parts.says ? [parts.says] : []),
       more,
       el("div", { className: "g-rest" },
         ...n.detail.slice(0, 1).map((d) => el("p", {}, d)),
@@ -334,6 +362,13 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
   return {
     find: (text) => { find.value = text; search(); },
     pick: (id) => { if (id !== picked) pick(id, true, false); },
+    run: (times) => { const begins = !ran; ran = times; if (begins) build(); else tell(); },
+    see: (id) => {
+      const row = rows.get(id);
+      if (!row) return;
+      const at = row.getBoundingClientRect(), room = draw.getBoundingClientRect();
+      if (at.top < room.top + 60 || at.bottom > room.bottom - 30) draw.scrollBy({ top: at.top - room.top - room.height / 2, behavior: "smooth" });
+    },
     update: (fresh, wrong = {}) => { m = read(fresh); marks = wrong; fill(); build(); pick(picked, false, false); },
     stop: () => sized.disconnect(),
   };

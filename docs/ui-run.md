@@ -1,28 +1,28 @@
 # Run and calibrate in the app
 
-**Open the Run tab, give the run a name and press Start the run: the app follows it step by step and links to its results.**
-This page shows how to run the model or a scenario, set the limits of a loop, and start a calibration, all in
+**Open the Run tab and press Start the run: each step of the model shows its time as it runs, and you see where the time goes.**
+This page shows how to run the model or a scenario, read the graph of the model, set the limits of a loop, and start a calibration, all in
 [the browser app](ui.md).
 
 ```{raw} html
-:file: _generated/showcase/video-app-run.html
+:file: _generated/showcase/video-run-tab.html
 ```
 
 ## Start a run
 
-![the Run screen while non_mandatory_tour_frequency runs: steps done and running, and what the run prints](ui-run.png)
+![the Run tab before a run: every step of the model by name, a card for each stage, and beside it the form that starts a run](ui-run-form.png)
 
-On the **Run** tab, under **Run the model**, fill in what you need. The name is there already, and the rest may stay as it is:
+The **Run** tab shows every step of the model in the order they run, and beside them the form. The name is filled in already, and the rest may stay as it is:
 
 | Field | What it does |
 |---|---|
-| **Name** | the run is saved to `runs/NAME`. The name offered is a free one: `base`, then `run-2`, or the scenario's |
-| **Flow** | shown when the project has several. The run order and the check follow your choice |
 | **Scenario** | one of the project's [scenarios](scenarios.md), or none for the project as it is |
+| **Flow** | shown when the project has several. The graph and the check follow your choice |
+| **Save it as** | the run is saved to `runs/NAME`. The name offered is a free one: `base`, then `run-2`, or the scenario's |
 | **Memory** | the memory budget: GB (`16`) or a percent of the machine's (`80%`) |
 | **Workers** | a number, or `auto` ([what they do](workers-memory-chunks.md)) |
 
-The form shows the `choicegraph run` command that it starts, the same as you would type. One run goes at a time.
+Under the button stands the `choicegraph run` command that it starts, the same as you would type. The app starts one run at a time.
 
 **To compare a scenario with the project as it is**, run the project once with no scenario, then again with the scenario picked. Then open
 [Results](ui-results.md#compare) and tick both.
@@ -37,28 +37,63 @@ Start the run waits for two things:
 - **Every step fits.** The app makes the check of [`choicegraph lint`](cli.md#lint), and lists each problem with a link to its step.
 - **Everything the run needs is on this machine.** When a data file or a Python package is missing, the tab shows the command that brings it:
 
-![the Run screen of a new project: its data files are missing, with the command that downloads them and a Copy button, and Start the run is greyed out](ui-to-get.png)
+![the Run tab of a new project: its data files are missing, with the command that downloads them and a Copy button, and Start the run is greyed out](ui-to-get.png)
 
 Copy the command and run it in a terminal. The note goes away by itself when the files are there. The command for the files is the project's own, under
 [`fetch:`](models/inputs.md#say-where-the-files-come-from) in `project.yaml`.
 
 ## While it runs
 
-- **The run order** marks each step done, running or stopped.
-- **A table** gives the seconds, rows and peak memory of each step. Of a step that runs in blocks, the app shows which blocks are in it, and its peak is that
-  of its processes added up.
-- **At the top** stand the time so far and the memory that the run holds.
-- **Stop** ends it as Ctrl-C would, and the run is saved as stopped. One that goes on all the same is ended after 20 seconds.
+![a run in 4 blocks: the steps that are done have their time, those that some blocks have done say 2/4, and the ones that run now are yellow](ui-run.png)
 
-You can close the app: the run goes on, and the app follows it when you open it again. It also follows a run that a shell started. Of a run of several
-seeds it shows the seed that started last, and **Stop** stops them all.
+| On a step | What it says |
+|---|---|
+| yellow, with a line around it | it runs now |
+| `1.2 s` | it is done, and took this long. The longer the bar behind its name, the more of the time it took |
+| `2/4` | in a [run in blocks](workers-memory-chunks.md): two of the four blocks have done it |
+| grey time | in a loop: the time of the pass before, until this pass gets there |
+
+The graph follows the step that runs. Scroll, and it stays where you put it; **Follow** takes it back. **Rows** shows how many choices each step made in place
+of its time.
+
+Above the graph stand the time so far, the pass of the loop, the memory in use and how long your last run took. **What it prints**, at the bottom, opens
+what a shell would show.
+
+**Several at once.** Runs that you start from a shell show here too, each with a button at the top. Click one to see its times. Of a run of several seeds, each
+seed has a button.
+
+**Stop** ends the run whose times you see, as Ctrl-C would, and saves it as stopped. One that goes on all the same is ended after 20 seconds. You can close
+the app: the run goes on, and the app follows it when you open it again.
 
 ## When it ends
 
-A finished run has **See the results**. One that failed says why in a red box at its top, with a link to the step it failed in.
+![a finished run: assign and free_flow have the longest bars, the passes stand above the graph, and the panel lists where the time went](ui-run-done.png)
 
-On the right are the saved runs, as [`choicegraph list`](cli.md#list) lists them. Click one to see its [results](ui-results.md#results). A
-[study](studies.md) is listed too: you start it on the command line, and look at it on the [Results](ui-results.md#how-sure-the-numbers-are) tab.
+The times stay on the graph, and the panel lists the steps that took the longest. **See the results** opens [its results](ui-results.md).
+
+- **Each pass of a [loop](models/loops.md)** has a button with its time and how much of the demand it moved. The tick marks the pass that settled it.
+- **Click a step** for its time, rows and memory in each pass and in each block.
+- **Times of** picks another saved run. The Results tab leads here too, with **See the times on the graph**.
+
+**When a run fails**, its step is red, and the panel says why, with a button that opens the step. The names of the steps that did not run are grey:
+
+![a run that failed: atwork_subtour_destination is red, the panel says that 682 choosers have no available alternative, and the steps after it are grey](ui-run-failed.png)
+
+(the-graph)=
+
+## What feeds a step
+
+![the graph with tour_mode_choice picked: 16 steps that feed it in blue, 8 that it feeds in orange, and a wire from each](ui-graph.png)
+
+The colour before a step is the table that it writes.
+
+- **Click a step**: what feeds it turns blue, what it feeds turns orange, and the panel names the columns that pass between them.
+  **Open the step** goes to its page. **Show in the graph**, in the step's **⋯** menu, comes back.
+- **All the way** adds the steps that are linked through others: everything that a change to this step can reach.
+- **Click a table** above the drawing: blue steps write it, orange ones only read it.
+- **!** marks a step that does not fit.
+
+[`choicegraph graph -o page.html`](cli.md#the-interactive-page) saves the same drawing, without the times, as a page to send to someone.
 
 ## The limits of a loop
 
@@ -89,17 +124,17 @@ parent's `run:` into your project.yaml, and later changes to the parent's run or
 ```
 
 A [calibration](calibration.md) moves numbers of a model until the run meets your targets. Write its file and its targets first
-([how to](calibration.md#1-write-the-calibration)). Then choose **Calibrate it**, beside **Run the model**: the app lists what it finds in `calibrations/`.
+([how to](calibration.md#1-write-the-calibration)). Then choose **Calibrate it** on the Run tab, beside **Run the model**: the app lists what it finds in `calibrations/`.
 The targets in these pictures are made up.
 
 ### Before it starts
 
-![the calibrations of a project, one picked, and what it will do: move 31 numbers of tour_mode_choice, run 31 of 45 steps, compare 27 target rows, again until every row is met](ui-calibrate-plan.png)
+![the calibrations of a project, one picked, and what it will do: move 31 numbers of tour_mode_choice, run 31 of 45 steps, compare 23 target rows, again until every row is met. The steps that run in each pass are marked in the graph](ui-calibrate-plan.png)
 
 Pick a calibration to see what it will do:
 
 - **Move**: the numbers that it may change.
-- **Run**: the steps that each pass runs again, also marked in the run order.
+- **Run**: the steps that each pass runs again, also marked in the graph.
 - **Compare**: the target rows it is held to.
 
 Open a line under the boxes for each target with its sample, how far each number may move, and warnings about targets that rest on few observations.
@@ -112,7 +147,7 @@ columns since, they are worked out as you pick the calibration.
 
 ### While it goes
 
-![a calibration while it runs: a bar for each pass, with 16, 24 and 25 of 27 target rows met, and pass 4 running](ui-calibrate.png)
+![a calibration while it runs: a bar for each pass, with 9, 20 and 20 of 23 target rows met, and pass 4 running, beside the graph with the times of the steps](ui-calibrate.png)
 
 Each pass has a bar with how many target rows it met, and the pass that is kept is marked. A calibration started from a shell shows here too.
 
@@ -122,11 +157,11 @@ result, with the command that the report shows. The result is also a run and a s
 
 ### When it stopped
 
-![a stopped calibration: its two passes, the last result put back, and a button that carries on from pass 2](ui-calibrate-stopped.png)
+![a stopped calibration: its three passes, the best of them named, and a button that carries on from pass 3](ui-calibrate-stopped.png)
 
 After **Stop** or a failure, the result you had before is back, and the passes made so far are kept:
 
-- **Carry on from pass 2** goes on from there ([`--resume`](calibration.md#carry-on-a-calibration-that-stopped)).
+- **Carry on from pass 3** goes on from there ([`--resume`](calibration.md#carry-on-a-calibration-that-stopped)).
 - A calibration that used up its passes can have more in the same way.
 - When its targets changed since, the box says so, and it starts over from the best numbers so far.
 

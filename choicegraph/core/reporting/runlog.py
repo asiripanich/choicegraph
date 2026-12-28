@@ -137,10 +137,16 @@ def logged(path: str | Path | None) -> Iterator[Log | None]:
 
 
 @contextmanager
-def phase(place: str, path: str | Path | None, tell: Tell | None = None, lines: Lines | None = None) -> Iterator[None]:
+def phase(
+    place: str,
+    path: str | Path | None,
+    tell: Tell | None = None,
+    lines: Lines | None = None,
+    blocks: int | None = None,
+) -> Iterator[None]:
     """The steps run inside are `place`'s: their rows in the log and their errors say so (core.reporting.failure). tell,
-    lines: as `progress.working`."""
-    with working(place, tell, lines, events=None if path is None else Path(path).parent / EVENTS):
+    lines, blocks: as `progress.working`."""
+    with working(place, tell, lines, events=None if path is None else Path(path).parent / EVENTS, blocks=blocks):
         if path is None:
             yield
             return

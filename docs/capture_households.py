@@ -3,7 +3,7 @@
     uv run --group browser --with pillow python docs/capture_households.py PROJECT RUN HOUSEHOLD OUT_DIR [CHROMIUM]
 
 RUN is a finished run of PROJECT, HOUSEHOLD the number of one of its households, and CHROMIUM a browser to use instead of
-Playwright's own. The page tells the story of a girl in San Francisco: household 1747377 in a run of a project called myregion,
+Playwright's own. The page tells the story of a woman in San Francisco: household 1747146 in a run of a project called myregion,
 the MTC starter (extends: activitysim/mtc) with method: eet, which keeps the random draws, and the shapes of the zones. Another
 household needs other words in docs/ui-results.md. The pictures follow the least likely choice of the household, which has to be
 of a place. Nothing in the project changes.
