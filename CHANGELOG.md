@@ -7,7 +7,7 @@ can change between releases, and no compatibility shims are kept.
 
 - **The formulas, options and nests of a model can be changed in the browser app**, not only its terms and numbers. Availability rules, attributes, prepared columns and who
   makes the choice open in the editor that terms have. An option can be added like another one, with its coefficients, rules and nest, or taken out. Options and nests are dragged
-  from nest to nest, and a new nest starts at a scale that changes no choice ([Formulas](docs/ui.md#formulas), [Options and nests](docs/ui.md#options-and-nests)).
+  from nest to nest, and a new nest starts at a scale that changes no choice ([Build a model in the app](docs/ui-model.md)).
 - **The Run tab of the browser app is the graph of the model, and each step on it has its time**, while a run goes and after it. A step that runs is yellow, one in a
   run in blocks says how many of them have done it (`2/4`), and a failed one is red, with the reason beside it. Each pass of a loop has a button with its time and how much of the
   demand it moved. Several runs at once have a button each, and any saved run can be picked, also from the Results tab. The Graph tab is part of it

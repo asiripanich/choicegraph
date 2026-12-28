@@ -83,6 +83,13 @@ export const Fold = ({ name, at, shown, show }) => html`<button class="fold" ari
 // puts the keyboard on what find() gives, once the page shows the last change
 export const focusOn = (find) => requestAnimationFrame(() => { const to = find(); if (to) to.focus(); });
 
+// the box that has the keyboard when a form opens: ref=${useFirst()}
+export function useFirst() {
+  const box = useRef(null);
+  useEffect(() => { if (box.current) box.current.focus(); }, []);
+  return box;
+}
+
 // a number as the table shows it: three decimals, or two digits of a small one
 export function fmt(v, digits = 3) {
   if (v === null || v === undefined || Number.isNaN(v)) return "";

@@ -1,4 +1,4 @@
-"""Take the pictures of the browser app that docs/ui.md, docs/ui-run.md and docs/ui-results.md show (docs/ui*.png but those of the
+"""Take the pictures of the browser app that docs/ui.md, docs/ui-model.md, docs/ui-run.md and docs/ui-results.md show (docs/ui*.png but those of the
 Results tab: docs/capture_compare.py takes most of them).
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]
@@ -128,7 +128,7 @@ def formulas(camera: Camera) -> None:
     page.get_by_role("button", name=re.compile("^Availability")).click()
     page.get_by_role("button", name="Edit: When Walk is on offer").click()
     page.locator(".sheet textarea").press("End")
-    page.keyboard.type(" and person.a")
+    page.keyboard.type(" and chooser.ag")
     page.locator(".sheet textarea").evaluate(TO_THE_TOP)
     camera.shoot("ui-formula")
     camera.go("activitysim.tour_mode_choice", height=850)

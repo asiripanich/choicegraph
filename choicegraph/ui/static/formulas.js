@@ -1,7 +1,7 @@
 // The parts of a model beside its terms: when each option is on offer, the columns made before the step runs, the values
 // that the utilities name, and the options themselves. Every formula opens in the editor that terms have.
 import { html, useState } from "./vendor/preact-htm.js";
-import { focusOn, leave, plural, useDraft } from "./common.js";
+import { focusOn, inCase, leave, plural, useDraft, useFirst } from "./common.js";
 import { PartRow, useAsked } from "./names.js";
 import { Files } from "./sheet.js";
 import { formulaWords, TermEditor } from "./terms.js";
@@ -84,6 +84,7 @@ function underSays(under, nameOf) {
 // what a new formula is called or what it holds for, above the box it is typed in
 function NewFormula({ model, section, held, edit, close, nameOf }) {
   const [name, setName] = useState(held.name);
+  const first = useFirst();
   const has = new Set(model.parts.filter((p) => p.section === "availability").map((p) => p.under));
   const open = model.options.filter((o) => section !== "availability" || !has.has(o.code));
   const table = section === "availability" && !!model.alternatives_from;  // its rows are the options: one rule for all
@@ -97,7 +98,7 @@ function NewFormula({ model, section, held, edit, close, nameOf }) {
     return done;
   };
   return html`<div class="det new"><${TermEditor} model=${model} words=${formulaWords(model, section)} held=${held} title="Formula" what="formula" save=${save} close=${close} ready=${named} placeholder=${HINT[section]} label="Add">
-    <div class="newset">${section === "availability" ? null : html`<label class="sm">Name <input class="txt" ref=${(box) => { if (box && !held.met) { held.met = true; box.focus(); } }} value=${name} spellcheck="false" onInput=${(e) => { held.name = e.target.value; setName(e.target.value); }} /></label>`}
+    <div class="newset">${section === "availability" ? null : html`<label class="sm">Name <input class="txt" ref=${first} value=${name} spellcheck="false" onInput=${(e) => { held.name = e.target.value; setName(e.target.value); }} /></label>`}
       ${section === "prepare" || table ? null : html`<label class="sm">${section === "availability" ? "Option" : "Holds for"} <select value=${under} onChange=${(e) => { held.under = e.target.value; setUnder(e.target.value); }}>
         ${section === "attributes" ? html`<option value="">every option</option>` : null}
         ${open.map((o) => html`<option value=${o.code}>${o.name}${o.name === o.code ? "" : ` (${o.code})`}</option>`)}
@@ -115,7 +116,7 @@ export function Options({ model, find, edit }) {
   const rows = model.options.filter((o) => !words || `${o.name} ${o.code}`.toLowerCase().includes(words));
   const nameOf = (code) => (model.options.find((o) => o.code === code) || { name: code }).name;
   return html`<div class="sheet"><div class="parts">
-    ${rows.map((o) => { const nest = nestOf(o.code); return html`<div class="kv" key=${o.code}><span class="kn"><span class="on">${o.name}</span>${o.name === o.code ? null : html`<span class="mono nk">${o.code}</span>`}</span>
+    ${rows.map((o) => { const nest = nestOf(o.code); return html`<div class="kv" key=${o.code} data-id=${o.code}><span class="kn"><span class="on">${o.name}</span>${o.name === o.code ? null : html`<span class="mono nk">${o.code}</span>`}</span>
       <span class="mut sm">${[nest && nest !== "Every alternative" ? `in the nest ${nest}` : "", rules.has(o.code) ? "on offer by a rule" : ""].filter(Boolean).join(", ")}</span>
       <button class="link sm" aria-label=${`Take out ${o.name}`} onClick=${() => { if (leave()) edit("delete_option", { name: o.code }); }}>Take out</button></div>`; })}
     ${rows.length ? null : html`<p class="mut none">Nothing matches.</p>`}
@@ -132,9 +133,15 @@ export function Options({ model, find, edit }) {
 function NewOption({ model, edit, close }) {
   const [name, setName] = useState("");
   const [like, setLike] = useState("");
+  const first = useFirst();
   useDraft(name.trim() || null, "option");
-  const add = async () => { if (name.trim() && await edit("add_option", { name: name.trim(), like })) close(); };
-  return html`<div class="det new" onKeyDown=${(e) => { if (e.key === "Escape") close(); }}><div class="newset"><label class="sm">Name <input class="txt" ref=${(b) => { if (b && !b.met) { b.met = true; b.focus(); } }} value=${name} spellcheck="false" placeholder=${inCase(model, "e_bike")} onInput=${(e) => setName(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") add(); }} /></label>
+  const add = async () => {
+    const code = name.trim();
+    if (!code || !await edit("add_option", { name: code, like })) return;
+    close();
+    focusOn(() => document.querySelector(`.kv[data-id="${CSS.escape(code)}"] button`));  // it stands beside the one it is like
+  };
+  return html`<div class="det new" onKeyDown=${(e) => { if (e.key === "Escape") close(); }}><div class="newset"><label class="sm">Name <input class="txt" ref=${first} value=${name} spellcheck="false" placeholder=${inCase(model, "e_bike")} onInput=${(e) => setName(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") add(); }} /></label>
     <label class="sm">Start from <select value=${like} onChange=${(e) => setLike(e.target.value)}><option value="">nothing</option>${model.options.map((o) => html`<option value=${o.code}>${o.name}${o.name === o.code ? "" : ` (${o.code})`}</option>`)}</select></label></div>
     <p class="mut sm">${like ? "It gets the same numbers, rule, attributes, groups and nest. Change them after." : "It starts with no numbers: a utility of 0 where no term gives it one."}</p>
     <div class="row-gap"><button class="btn strong" disabled=${!name.trim()} onClick=${add}>Add</button><button class="btn" onClick=${close}>Cancel</button></div></div>`;
@@ -143,13 +150,14 @@ function NewOption({ model, edit, close }) {
 function Group({ model, group, edit, close }) {
   const [name, setName] = useState(group.name || "");
   const [members, setMembers] = useState(group.members);
+  const first = useFirst();
   const changed = name !== (group.name || "") || members.join() !== group.members.join();
   useDraft(changed ? name + members.join() : null, "group");
   const flip = (code) => setMembers(members.includes(code) ? members.filter((m) => m !== code) : [...members, code]);
   const save = async () => { if (await edit("set_group", { name: name.trim(), members, was: group.name === null ? null : group.members })) close(); };
   const remove = async () => { if (await edit("delete_group", { name: group.name })) close(); };
   return html`<div class="det new" onKeyDown=${(e) => { if (e.key === "Escape") close(); }}>
-    ${group.name === null ? html`<div class="newset"><label class="sm">Name <input class="txt" value=${name} spellcheck="false" placeholder="active" onInput=${(e) => setName(e.target.value)} /></label></div>` : html`<b class="mono sm">${group.name}</b>`}
+    ${group.name === null ? html`<div class="newset"><label class="sm">Name <input class="txt" ref=${first} value=${name} spellcheck="false" placeholder=${inCase(model, "active")} onInput=${(e) => setName(e.target.value)} /></label></div>` : html`<b class="mono sm">${group.name}</b>`}
     <div class="ticks" role="group" aria-label="Options of the group">${model.options.map((o) => html`<label class="sm"><input type="checkbox" checked=${members.includes(o.code)} onChange=${() => flip(o.code)} /> ${o.name}</label>`)}</div>
     <div class="row-gap"><button class="btn strong" disabled=${!name.trim() || !members.length || !changed} onClick=${save}>${group.name === null ? "Add" : "Save"}</button><button class="btn" onClick=${close}>Cancel</button>
       <span class="mut sm">${plural(members.length, "option")}</span>${group.name === null ? null : html`<button class="link right" onClick=${remove}>Delete</button>`}</div></div>`;

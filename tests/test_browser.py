@@ -345,7 +345,8 @@ def test_options_and_nests_are_moved_added_and_taken_out(app, page, city):
 
     parts.get_by_role("button", name="Alternatives").click()
     page.get_by_role("button", name="Add an option").click()
-    page.get_by_label("Name").fill("e_bike")
+    page.locator("input:focus").wait_for()  # the form opens ready to be typed in
+    page.keyboard.type("e_bike")
     page.get_by_label("Start from").select_option("bike")
     page.get_by_role("button", name="Add", exact=True).click()
     page.get_by_role("button", name="Take out E bike").wait_for()

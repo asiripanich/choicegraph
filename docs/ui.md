@@ -106,20 +106,14 @@ which steps write it, or to take its value from another column. That writes one 
 ### Nests
 
 **Nests** draws the tree, with the scale of each nest in its box. A scale of 0 or less, or above its parent's, says so.
-A nest makes no difference when its scale equals its parent's, or 1 for a nest that is in no other. [Change the nests](#options-and-nests) here too.
+A nest makes no difference when its scale equals its parent's, or 1 for a nest that is in no other. You can [move options between nests](ui-model.md#options-and-nests) here too.
 
 ![The nests of tour_mode_choice as a tree, a scale in each nest](ui-nests.png)
 
 ### The rest of the spec
 
-| Tab | What it lists |
-|---|---|
-| **Availability** | when each option can be chosen, and who makes the choice |
-| **Prepared columns** | the columns made for the choosers before the step runs |
-| **Attributes** | the values that the terms name, for every option or for some |
-| **Alternatives** | the options, and the groups of them that formulas name |
-
-[Every formula can be changed](#formulas) where it stands. A step that takes its logsums from another step's spec links to it at the right of the tabs.
+**Availability** says when each option can be chosen, **Prepared columns** and **Attributes** list the values made for the terms, and **Alternatives** has
+the options and the groups of them. [All of them can be changed](ui-model.md) where they stand. A step that takes its logsums from another step's spec links to it at the right of the tabs.
 
 ### What a name is
 
@@ -183,33 +177,12 @@ The list at the left folds into a bar: **Steps** on Models, **Runs and decisions
 - **Change a number**: click it, type, and press Enter to go to the one below. Empty makes a blank cell, and Esc leaves it as it was.
 - **Add a term**, or **Edit**, **Copy** or **Delete** an open one. The coefficients and columns that fit show as you type. A comment after
   the term, such as `# Big household`, becomes its name.
+- **Rules, attributes, options and nests** have [a page of their own](ui-model.md).
 - **Add it** gives a coefficient that has no number yet its rows, at 0 for each option. **Save** writes them with the term, and **Cancel** writes nothing.
 - A number that several terms or models use says so, because an edit changes them all.
 
 An edit is saved at once, and lint checks the project again when you pause. An edit that the project would not load with, that does not read
 back as meant, or that is of a read-only file is refused with the reason, and nothing is written. So is a number that changed in the file while you typed.
-
-### Formulas
-
-![The rule of WALK open in its editor on the Availability tab, with the names that fit what is typed](ui-formula.png)
-
-**Edit**, beside a formula on **Availability**, **Prepared columns** or **Attributes**, opens the editor that terms have. The columns, level of service,
-constants and functions that fit show as you type.
-
-- **Add a rule**, **Add an attribute** or **Add a column** at the top of the tab. Say which options it holds for: one, a group of them, or every option.
-- **Limit who makes this choice** keeps the step to the choosers that a formula is true for.
-- **Delete** is in the editor. A formula that another one still names stays, and the message says which.
-
-### Options and nests
-
-![The nests of two and of three or more in a car, picked on the Nests tab, with the bar that moves them or puts them in a new nest](ui-nests-edit.png)
-
-- **Move an option**: drag it onto a nest, or click it and pick one under **Move to**. A nest moves the same way, with all that is in it.
-- **Make a nest**: click the options it is to hold, type a name and press **Make a nest of them**. It starts at the scale of the nest around it, which
-  changes no choice, so you see what your own number does.
-- **Take out the nest** leaves its options in the nest around it.
-- **Add an option**, on **Alternatives**: give it a name, and an option to **start from**. The new one then has the same coefficients, rules, attributes and
-  nest, and you change what differs. **Take out** removes an option from all of them.
 
 ### Undo and revert
 
@@ -322,6 +295,7 @@ Then open the address it prints on your own machine.
 ```{toctree}
 :hidden:
 
+ui-model
 ui-run
 ui-results
 ```
