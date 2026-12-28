@@ -44,6 +44,7 @@ finishes, and stays when the new one fails. To keep both, run it alone and give 
 
 ## When the button is grey
 
+
 Start the run waits for two things:
 
 - **Every step fits.** The app makes the check of [`choicegraph lint`](https://cg.amarin.dev/stable/cli.html#lint), and lists each problem with a link to its step.

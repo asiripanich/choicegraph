@@ -48,6 +48,10 @@ finishes, and stays when the new one fails. To keep both, run it alone and give 
 
 ## When the button is grey
 
+```{raw} html
+:file: _generated/showcase/video-get-the-data.html
+```
+
 Start the run waits for two things:
 
 - **Every step fits.** The app makes the check of [`choicegraph lint`](cli.md#lint), and lists each problem with a link to its step.
