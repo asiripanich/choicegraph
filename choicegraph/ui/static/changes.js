@@ -1,17 +1,35 @@
-// The bar at the bottom: what the project changes, each change with its Undo, "Revert this model" and "Revert all".
+// The bar at the bottom: what the project changes in its models and settings, each change with its Undo, "Revert this model",
+// or this page of settings, and "Revert all".
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { fmt, focusOn, labelOf, plural } from "./common.js";
 
 const shown = (c, v) => {
-  if (v === null || v === undefined) return c.kind === "term" || c.kind === "row" ? "not there" : "the standard value";
+  if (v === null || v === undefined) return c.nothing || (c.kind === "term" || c.kind === "row" ? "not there" : "the standard value");
   if (v === "") return "blank";
   const n = c.kind === "number" ? Number(v) : NaN;
   return Number.isNaN(n) ? String(v) : fmt(n, 6);
 };
-const gone = (c, v) => v === null && (c.kind === "term" || c.kind === "row") ? "taken out" : shown(c, v);
+const gone = (c, v) => v !== null ? shown(c, v) : c.kind === "file" ? "deleted" : shown(c, v) === "not there" ? "taken out" : shown(c, v);
 
+const isNumber = (v) => v === null || v.trim() !== "" && !Number.isNaN(Number(v));
 function wordFor(items) {
-  return items.every((c) => c.kind === "number" || c.kind === "loop") ? "number" : "thing";
+  return items.every((c) => c.kind === "number" || c.kind === "loop" || c.kind === "key" && isNumber(c.was) && isNumber(c.now)) ? "number" : "thing";
+}
+
+// what kind of thing a group of changes is of (ui/history.py), as its button and the bar call it
+const REVERT = { order: "the order", page: "this page" };
+const revertWords = (kind) => `Revert ${REVERT[kind] || `this ${kind}`}`;
+function placesOf(groups) {
+  const of = (kind) => groups.filter((g) => g.kind === kind);
+  const models = of("model").length, out = [];
+  if (models) out.push(`in ${plural(models, "model")}`);
+  else if (of("order").length || of("loop").length) out.push("in the run order");
+  if (of("page").length) out.push("on the Project tab");
+  for (const kind of ["scenario", "study", "calibration", "estimation"]) {
+    const some = of(kind);
+    if (some.length) out.push(`in ${some.length === 1 ? `${kind} ${some[0].step.split("/").pop()}` : plural(some.length, kind).replace("studys", "studies")}`);
+  }
+  return out.length > 3 ? `in ${groups.length} places` : out.join(", ").replace(/, ([^,]*)$/, " and $1");
 }
 
 // some of the changes are older than the app, or made by hand beside its own; one can be both, changed before and again since
@@ -23,7 +41,7 @@ function askingWords({ items, older, made }) {
 }
 
 // the two ways back of the first of them: to what it was when the app started, and to what it was before any change
-const backTo = (words) => words === "not there" ? "Take it out again" : `Back to ${words}`;
+const backTo = (words) => words === "not there" ? "Take it out again" : words.startsWith("as ") ? `Leave it ${words}` : `Back to ${words}`;
 const back = ([c, ...more]) => more.length ? ["Revert only what changed since", `Revert all ${more.length + 1}`] :
   c.held_changed ? ["Put it back with them", "Put it back without them"] : [backTo(shown(c, c.held)), c.here ? backTo(shown(c, c.was)) : "Revert it"];
 
@@ -51,10 +69,10 @@ export function ChangeBar({ changes, step, saving, idle, undo }) {
   const go = (more) => { const a = asking; setAsking(null); undo({ ...a.what, ...more }); };
   if (!total) return html`<div class="savebar"><span class="mut">${saving ? "Saving…" : changes.back ? "Everything is back as it was." : idle}</span>
     ${changes.back ? html`<button class="link" onClick=${() => undo({ bring_back: true })}>Bring my changes back</button>` : null}</div>`;
-  const models = groups.filter((g) => g.step && !g.step.startsWith("loop:")).length;
+  const open = groups.find((g) => g.step === step);
   return html`${show ? html`<div class="chlist" role="region" aria-label="Changes">${groups.map((g) => {
       const mine = all.filter((c) => c.steps.includes(g.step));
-      return html`<div class="chg"><b>${g.name}</b><button class="link" data-of=${`step ${g.step}`} aria-label=${g.step ? `Revert ${g.step.startsWith("loop:") ? "this loop" : "this model"}: ${g.name}` : null} onClick=${() => revert({ step: g.step }, mine)}>${!g.step ? "Revert the order" : g.step.startsWith("loop:") ? "Revert this loop" : "Revert this model"}</button>
+      return html`<div class="chg"><b>${g.name}</b><button class="link" data-of=${`step ${g.step}`} aria-label=${g.step ? `${revertWords(g.kind)}: ${g.name}` : null} onClick=${() => revert({ step: g.step }, mine)}>${revertWords(g.kind)}</button>
           <span class="mut mono sm files">${g.files.join(", ")}</span></div>
         ${g.items.map((c) => html`<div class=${`chl${c.kind === "number" ? "" : " t"}`} key=${c.id}>
           <span title=${`${c.name} ${c.at}`}>${c.name} <span class="mut">${c.at}</span></span>
@@ -66,9 +84,9 @@ export function ChangeBar({ changes, step, saving, idle, undo }) {
     <span class="right row-gap">${asking.made ? html`<button class="btn" onClick=${() => go({ made_here: true })}>${back(asking.items)[0]}</button>` : null}
       <button class="btn strong" onClick=${() => go({})}>${back(asking.items)[1]}</button>
       <button class="btn" onClick=${keep}>${asking.items.length > 1 ? "Keep them" : "Keep it"}</button></span></div>` :
-  html`<div class="savebar dirty"><b>${plural(total, wordFor(all))} changed</b><span class="mut">${models ? `in ${plural(models, "model")}` : "in the run order"}${saving ? ", saving…" : ""}</span>
+  html`<div class="savebar dirty"><b>${plural(total, wordFor(all))} changed</b><span class="mut">${placesOf(groups)}${saving ? ", saving…" : ""}</span>
     <button class="link" aria-expanded=${show ? "true" : "false"} onClick=${() => setShow(!show)}>${show ? "Hide changes" : "Show changes"}</button>
     ${changes.can_bring_back ? html`<button class="link" onClick=${() => undo({ bring_back: true })}>Undo the last revert</button>` : null}
-    <span class="right row-gap">${here ? html`<button class="btn" onClick=${() => revert({ step }, all.filter((c) => c.steps.includes(step)))}>${step.startsWith("loop:") ? "Revert this loop" : "Revert this model"}</button>` : null}
+    <span class="right row-gap">${here ? html`<button class="btn" onClick=${() => revert({ step }, all.filter((c) => c.steps.includes(step)))}>${revertWords(open ? open.kind : "model")}</button>` : null}
       <button class="btn" onClick=${() => revert({ all: true }, all)}>Revert all</button></span></div>`}`;
 }

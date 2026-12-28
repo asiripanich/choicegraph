@@ -180,12 +180,16 @@ def put(ws: Workspace, file: str, path: str, value: object, **more) -> dict:
 def listed(ws: Workspace) -> dict[str, list[tuple]]:
     groups = ws.changes()["groups"]
     return {
-        g["name"]: [(c["name"], c["was"] or c["nothing"], c["now"] or c["nothing"]) for c in g["items"]] for g in groups
+        g["name"]: [(key_of(c), c["was"] or c["nothing"], c["now"] or c["nothing"]) for c in g["items"]] for g in groups
     }
 
 
 def items(ws: Workspace) -> dict[str, dict]:
-    return {c["name"]: c for g in ws.changes()["groups"] for c in g["items"]}
+    return {key_of(c): c for g in ws.changes()["groups"] for c in g["items"]}
+
+
+def key_of(change: dict) -> str:
+    return ".".join(change["key"] or [change["name"]])
 
 
 def rows(ws: Workspace, page: str = "constants") -> dict[str, dict]:
@@ -195,12 +199,8 @@ def rows(ws: Workspace, page: str = "constants") -> dict[str, dict]:
 def test_a_constant_of_the_starter_is_changed_in_the_projects_own_file_which_goes_with_its_last_one(child):
     ws, before = Workspace(child), files_in(child)
     fuel = rows(ws)["fuel"]
-    assert (fuel["value"], fuel["written"], fuel["from"], fuel["note"]) == (
-        18.29,
-        False,
-        "../city",
-        "cents a kilometre",
-    )
+    assert (fuel["value"], fuel["text"], fuel["written"], fuel["from"]) == (18.29, "18.29", False, "../city")
+    assert fuel["about"] == "cents a kilometre" and fuel["control"] == {"kind": "number"}
     assert fuel["used"] == ["travel.tour_mode"] == rows(ws)["walk_limit"]["used"] and not fuel["own"]
 
     out = put(ws, "constants.yaml", "fuel", "25", was=None, page="constants")
@@ -218,7 +218,8 @@ def test_a_constant_of_the_starter_is_changed_in_the_projects_own_file_which_goe
     assert listed(ws)["Constants"][1:] == [("wait_by_area.2", "9.5", "8"), ("share", "not there", "0.4")]
     assert rows(ws)["wait_by_area[1]"]["value"] == 5.5 and rows(ws)["share"]["own"]
 
-    put(ws, "constants.yaml", "fuel", "", was=25)
+    out = put(ws, "constants.yaml", "fuel", "18.290", was=25)  # as the starter has it
+    assert out["value"] is None and "fuel" not in (child / "constants.yaml").read_text(encoding="utf-8")
     ws.undo({"items": [items(ws)["share"]["id"]]})
     ws.undo({"step": "page:constants"})
     assert files_in(child) == before and listed(ws) == {}

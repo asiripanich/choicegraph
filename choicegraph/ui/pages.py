@@ -39,7 +39,7 @@ def _group(rows: list[dict], title: str = "", says: str = "", add: dict | None =
 def _constants(ws: "Workspace", loaded: "_Loaded") -> dict:
     """Every constant that the formulas can read: a number, or a row for each number of a table."""
     file, path = constants.FILE, ws.root / constants.FILE
-    texts = [(layer.label, plain(read(p))) for layer in loaded.decl.chain[1:] if (p := layer.folder / file).is_file()]
+    texts = [plain(read(p)) for layer in loaded.decl.chain[1:] if (p := layer.folder / file).is_file()]
     own_text = plain(read(path)) if path.is_file() else ""
     own, below = held(own_text), settings_changed.parents(loaded)
     origins = constants.load(loaded.decl.chain[1:]).origins
@@ -47,15 +47,16 @@ def _constants(ws: "Workspace", loaded: "_Loaded") -> dict:
     rows = []
     for name, value in settings_changed.over(below, own).items():
         keys = [(name, str(k)) for k in value] if isinstance(value, dict) else [(name,)]
-        said = [note for text in (own_text, *(t for _, t in texts)) if (note := note_at(text, (name,)))]
+        about = next((note for text in texts if (note := note_at(text, (name,)))), "")  # as the starter says it
         for n, at in enumerate(keys):
             written, under = value_at(own, at), value_at(below, at)
             rows.append(
                 row_of(
                     file, at, schema_at("constants", at), written=written, below=under, source=origins.get(name, ""),
-                    name=name if len(at) == 1 else f"{name}[{at[1]}]", key="",
-                    note=(said[0] if said else "") if n == 0 else "", says="",
-                    mono=True, first=n == 0, own=under is GONE, used=readers.get(name, []),
+                    name=name if len(at) == 1 else f"{name}[{at[1]}]", key="", says="", mono=True, first=n == 0,
+                    control={"kind": "number"},
+                    note=note_at(own_text, at), about=about if n == 0 else "", own=under is GONE,
+                    used=readers.get(name, []) if n == 0 else None,
                 )
             )  # fmt: skip
     add = {"what": "constant", "file": file, "path": [], "name": "name", "value": "number", "note": "unit and meaning"}
