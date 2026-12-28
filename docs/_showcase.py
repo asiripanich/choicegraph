@@ -11,7 +11,8 @@ conf.py calls `build()`. It writes into docs/_generated/showcase/:
 Output that needs a run of examples/mtc_region (its data and a download, about ten minutes) is
 kept in docs/mtc_loop_output/ and made again with docs/capture_mtc_loop.py. Pictures of numbers are drawn from the output
 that a page shows, so the two agree: explain from the answers kept there (docs/_explain_figures.py), scenarios and
-segments from docs/compare_output/ (docs/_compare_figures.py), studies from docs/study_output/ (docs/_study_figures.py), small surveys from
+segments from docs/compare_output/ (docs/_compare_figures.py), studies from docs/study_output/ (docs/_study_figures.py), the
+fractional run from docs/fractional_output/ (docs/_fractional_figures.py), small surveys from
 docs/calibration_output/ (docs/_calibration_figures.py). The fit that docs/estimation.md
 shows is in docs/estimation_output/, made with docs/capture_estimation.py and docs/capture_estimation_example.py.
 
@@ -31,6 +32,7 @@ from pathlib import Path
 import _calibration_figures  # these are beside this file, which conf.py has on the path
 import _compare_figures
 import _explain_figures
+import _fractional_figures
 import _study_figures
 import _videos
 from _coloured import coloured
@@ -66,6 +68,7 @@ def build(docs: Path, root: Path) -> None:
     _explain_figures.draw(docs / "mtc_loop_output", docs / "explain_output", out)
     _compare_figures.draw(docs / "compare_output", out)
     _study_figures.draw(docs / "study_output", out)
+    _fractional_figures.draw(docs / "fractional_output", out)
     _calibration_figures.draw(docs / "calibration_output", out)
     _videos.build(out)
     _videos.check_new(docs / "whats-new")
