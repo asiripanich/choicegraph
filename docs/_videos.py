@@ -488,6 +488,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "start-without-a-terminal",
+        "Start without a terminal",
+        "0:51",
+        "ui-start",
+        "Open a project, make one from a starter, or import one from ActivitySim: the app's first page does it.",
+        commit="da7d3b0e2719f93a155ab8286df5de913a6f957d",
+        group="videos-app",
+    ),
+    Video(
         "run-only-what-changed",
         "Run only what changed",
         "0:50",

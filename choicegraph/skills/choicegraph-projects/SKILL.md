@@ -242,8 +242,8 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
 
 ## The browser app
 
-`choicegraph ui PROJECT` opens the project in a local browser app (experimental; `reference/ui.md`). Offer it when the user wants to see or change
-things: a model as a table, constants and settings, the run order, starting and watching a run or a calibration, and saved runs side by side. Its
+`choicegraph ui PROJECT` opens the project in a local browser app (experimental; `reference/ui.md`). In a folder without a project it opens on a
+page that opens or makes one. Offer it when the user wants to see or change things: a model as a table, constants and settings, the run order, starting and watching a run or a calibration, and saved runs side by side. Its
 Explain tab shows one household's day on a map with the reasons for each choice: offer it when the user asks whether a run's days make sense.
 **A whole model** there says why many or few took an option, with a slider for what if a cost or a time counted for less. Its Results tab shows how
 many could take each option beside how many did: offer it when a share looks wrong. After an edit, its Run tab runs only what changed, from a run

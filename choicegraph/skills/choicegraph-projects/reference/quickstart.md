@@ -120,6 +120,8 @@ To try something and leave the models as they are, write it in `project.yaml`:
 [`coefficients:`](changing-a-project.md#changing-a-few-coefficients) a few values. The comments at the end of the file show both.
 Take the `# ` off a line to use it, and `choicegraph lint` says what it goes over.
 
+To make a project without a terminal, run `choicegraph ui` in an empty folder ([the first page of the app](ui-start.md)).
+
 `choicegraph new myregion --extends mtc` makes the other kind of project: it holds only what you change and reads the rest from
 the starter each time, with its later fixes ([which one to use](https://cg.amarin.dev/stable/cli.html#hold-only-what-you-change)).
 

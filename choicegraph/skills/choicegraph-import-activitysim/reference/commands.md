@@ -86,7 +86,8 @@ options:
 usage: choicegraph ui [-h] [--port PORT] [--no-open] [--flow FLOW] [project]
 
 positional arguments:
-  project      project folder (default: the project this folder is in)
+  project      project folder (default: the project this folder is in; where there is none, a page
+               to open or make one)
 
 options:
   -h, --help   show this help message and exit
