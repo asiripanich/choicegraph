@@ -160,8 +160,13 @@ a box and press Enter:
 Leave the second box empty to run every pass. A change is listed [with the others](ui.md#undo-and-revert), with **Undo** and
 **Revert this loop**. **Arrange** changes [what the loop repeats](ui-model.md#the-order-of-the-run), or adds a loop.
 
+<details>
+<summary>When the run order is your starter's</summary>
+
 A project that [extends](concepts/changing-a-project.md#extending-another-project) another may have no `run:` of its own. The first change then copies the
 parent's `run:` into your project.yaml, and later changes to the parent's run order do not reach it. Undo the change while the same app runs, and the copy goes.
+
+</details>
 
 ## A calibration
 
