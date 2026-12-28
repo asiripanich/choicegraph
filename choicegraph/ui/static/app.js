@@ -26,7 +26,8 @@ import { SummaryPage } from "./summary-page.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
 
-// #project/PAGE (project-screen.js), #project/files/FILE; #scenarios (scenarios-screen.js); #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP; #run/estimate; #calibration/NAME and #estimation/NAME, which set one up, a new one with no name; #summary/NAME, the same; #results?... (compare-state.js),
+// #project/PAGE (project-screen.js), #project/tables/NAME (tables.js), #project/files/FILE; #scenarios (scenarios-screen.js); #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP; #run/estimate;
+// #calibration/NAME, #estimation/NAME and #summary/NAME, which set one up, a new one with no name; #results?... (compare-state.js),
 // #explain/RUN/HOUSEHOLD/N/CHOICE (households.js: N is a person's number, 0 for everyone; each part may be left out with those after it),
 // or a step: #package.step or #package.step|its file
 function placeFromHash() {
@@ -38,7 +39,7 @@ function placeFromHash() {
     of = new URLSearchParams(query || "").get("of") || "";
   } catch (e) { parts = [""]; }  // cut short
   const [head, run, part, n, choice] = parts;
-  if (head === "project") return { screen: "project", page: PAGES.some(([id]) => id === run) ? run : PAGES[0][0], file: run === "files" ? parts.slice(2).join("/") : "" };
+  if (head === "project") return { screen: "project", page: PAGES.some(([id]) => id === run) ? part && run === "tables" ? `${run}/${part}` : run : PAGES[0][0], file: run === "files" ? parts.slice(2).join("/") : "" };
   if (head === "scenarios") return { screen: "scenarios" };
   if (head === "run" && run === "calibrate") return { screen: "run", calibrates: true, calibration: part || "", picked: n || "", of };
   if (head === "run" && run === "estimate") return { screen: "run", calibrates: false, estimates: true, calibration: "", picked: part || "", of };
@@ -308,7 +309,7 @@ function App() {
   const notices = html`${notice ? html`<div class="notice" role="alert"><span>${notice}</span><button class="link" onClick=${() => setNotice(null)}>Close</button></div>` : null}`;
   const bar = (group, idle) => html`<${ChangeBar} changes=${unread ? NO_CHANGES : changes} step=${group} saving=${saving > 0} idle=${unread ? "What the project changes shows here once the file reads again." : idle} undo=${undo} />`;
   if (place.screen === "project") return frame(html`<${ProjectScreen} name=${place.page} file=${place.file} visit=${visit} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open}
-    notices=${notices} bar=${bar(`page:${place.page}`, "No changes. What you change here is saved at once.")} />`);
+    notices=${notices} bar=${bar(`page:${place.page.split("/")[0]}`, "No changes. What you change here is saved at once.")} />`);
   if (place.screen === "scenarios") return frame(html`<${ScenariosScreen} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open} run=${(name) => { setForm({ ...form, things: [`scenario/${name}`], name: "" }); visit("run"); }}
     report=${(run) => visit(resultsAddress(run))} notices=${notices} bar=${bar(null, "No changes. Type in a cell to change what a scenario says.")} />`);
   const loop = isLoop(where.id) ? (order.loops || []).find((l) => `loop:${l.name}` === where.id) : null;

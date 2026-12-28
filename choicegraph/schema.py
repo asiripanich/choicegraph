@@ -386,24 +386,37 @@ PROJECT = obj(
 
 # ---------------------------------------------------------------- package.yaml and entities.yaml
 _VALUE = {"type": ["integer", "string"]}
+OUT = "null takes out what a file below says"  # of entities.yaml: the starter's or the extension's
 COLUMN = obj(
     {
-        "type": described({"enum": ["int", "float", "bool", "str"]}, "what the column holds"),
-        "min": described(NUM, "the smallest value allowed"),
-        "max": described(NUM, "the largest value allowed"),
+        "type": described(
+            {"enum": ["int", "float", "bool", "str", None]},
+            "what the column holds; a run checks the inputs against it",
+            "What it holds",
+        ),
+        "min": described({"type": ["number", "null"]}, "the smallest value allowed", "Smallest"),
+        "max": described({"type": ["number", "null"]}, "the largest value allowed", "Largest"),
         "codes": {
             "anyOf": [
                 {"type": "array", "items": _VALUE, "minItems": 1},
                 {"type": "object", "additionalProperties": {"type": ["string", "null"]}, "minProperties": 1},
+                {"type": "null"},
             ],
             "description": "every value the column may hold: a list, or each value and what it means",
+            "title": "Codes",
         },
-        "missing": described({"enum": ["ok"]}, "rows may have no value (without this, that is an error)"),
-        "unit": STR,
-        "description": STR,
-        "draw": described(_DRAW, "a random draw per row, {normal: name} or {uniform: name}, when the input has none"),
+        "missing": described(
+            {"enum": ["ok", None]}, "rows may have no value (without this, that is an error)", "May be empty"
+        ),
+        "unit": described({"type": ["string", "null"]}, "what it is counted in, for those who read it", "Unit"),
+        "description": described({"type": ["string", "null"]}, "what it is, in plain words", "Meaning"),
+        "draw": {
+            "anyOf": [_DRAW, {"type": "null"}],
+            "description": "a random draw per row, {normal: name} or {uniform: name}, when the input has none",
+            "title": "Drawn at random",
+        },
     },
-    description="what a column holds; without type or codes it is not checked",
+    description=f"what a column holds; without type or codes it is not checked. In a project over a starter, {OUT}",
 )
 ATTRS = {
     "anyOf": [
@@ -418,9 +431,13 @@ ATTRS = {
 }
 CHECK = obj(
     {
-        "that": described(EXPR, "a formula that is true for a good row"),
-        "level": described({"enum": ["error", "warn"]}, "error (the default) stops the run; warn only reports"),
-        "says": described(STR, "the rule in words, for the report"),
+        "that": described(EXPR, "a formula that is true for a good row", "Every row"),
+        "level": described(
+            {"enum": ["error", "warn", "none"]},
+            "error (the default) stops the run; warn only reports; none ends a check of a file below",
+            "When a row does not",
+        ),
+        "says": described(STR, "the rule in words, for the report", "In words"),
     },
     ("that",),
 )
@@ -436,7 +453,11 @@ ENTITY = obj(
         "key": described(STR, "the key column"),
         "attrs": ATTRS,
         "checks": described({"type": "array", "items": CHECK}, "formulas that every loaded row should meet"),
-        "derived": EXPRS,
+        "derived": {
+            "type": "object",
+            "additionalProperties": {**EXPR, "type": [*EXPR["type"], "null"]},
+            "description": f"columns worked out by a formula; {OUT}",
+        },
         "not_imported": NOT_IMPORTED,
         "weight": described(BOOL, "rows carry a weight column (fractional mode)"),
         "as": STR,
@@ -444,11 +465,15 @@ ENTITY = obj(
             "type": "object",
             "additionalProperties": obj(
                 {
-                    "to": described(STR, "the entity the link points to"),
-                    "many": BOOL,
-                    "back": described(STR, "the name of the rows that point here"),
+                    "to": described(STR, "the entity the link points to", "Points to"),
+                    "many": described(BOOL, "each row points to several rows, and not to one", "To many rows"),
+                    "back": described(
+                        {"type": ["string", "null"]}, "the name of the rows that point here", "Seen from there"
+                    ),
                     "missing": described(
-                        {"enum": ["ok"]}, "rows of the inputs may leave the link empty (without this, that is an error)"
+                        {"enum": ["ok", None]},
+                        "rows of the inputs may leave the link empty (without this, that is an error)",
+                        "May be empty",
                     ),
                 },
                 ("to",),

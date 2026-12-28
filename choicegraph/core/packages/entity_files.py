@@ -1,15 +1,17 @@
-"""A package's entities.yaml in several folders: each one adds to the one below.
+"""A package's entities.yaml in several folders: each one goes over the one below.
 
 A package is looked up in a project's folder, in each project it extends, and in the installed
 extension (core.packages.extensions.package_roots). Every other file is taken from the first folder that
-has it; `entities.yaml` is taken from all of them, nearest first, and the files are united the way
-two packages that declare the same entity are (core.packages.decl.Declarations.add):
+has it; `entities.yaml` is taken from all of them, nearest first, and a project's file says only what it adds or
+changes:
 
 - the keys must agree;
-- the columns, derived columns, links and checks are combined: a project's file adds its region's
-  columns to the tables the extension declares, without repeating the extension's file;
-- a column, derived column or link declared in two files must say the same thing in both (what one
-  leaves unsaid the other may say).
+- the columns, derived columns, links and checks are combined, and of what two files say the nearer one's holds, key
+  by key: `age: {max: 110}` leaves the type and the unit of `age` as they are below;
+- `null` takes out what a file below says: a key of a column or of a link, or a derived column. A check is known by its
+  formula, and `level: none` ends it.
+
+Two packages that declare the same entity must agree instead (core.packages.decl.Declarations.add).
 
 `read_entities` gives the tables and links a package declares. `merge_files` works on the loaded YAML, so a saved run's
 config/ can hold one united file (core.saved.runs.write_config), and `columns` lists what a file declares, for
@@ -23,13 +25,13 @@ from pathlib import Path
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ..tables import expr as cexpr
-from .columns import ColumnDecl, parse_attrs, parse_checks
+from .columns import parse_attrs, parse_checks
 from .decl import EntityDecl, LinkDecl
 
 _LISTED = ("attrs", "derived", "links")
 
 
-def _attrs(body: object) -> dict:
+def attrs_of(body: object) -> dict:
     """attrs: as a mapping of column -> its declaration (None when it says nothing)."""
     if body is None:
         return {}
@@ -40,86 +42,106 @@ def _attrs(body: object) -> dict:
     return dict(body) if isinstance(body, dict) else {}
 
 
-def _says(column: object, where: str) -> ColumnDecl:
-    return parse_attrs({"c": column}, where)["c"]
+def _body(column: object) -> dict:
+    """What a file says of a column, as a mapping: `bool` is {type: bool}, and nothing is {}."""
+    return {"type": column} if isinstance(column, str) else column if isinstance(column, dict) else {}
 
 
-def _unite_attrs(have: dict, new: dict, where: str) -> dict:
-    out = dict(have)
-    for name, column in new.items():
-        if name not in out:
-            out[name] = column
-            continue
-        mine, theirs = _says(out[name], f"{where}.{name}"), _says(column, f"{where}.{name}")
-        if theirs == ColumnDecl() or theirs == mine:
-            continue
-        if mine == ColumnDecl():
-            out[name] = column
-            continue
-        raise SpecError(f"{where}.{name}: two entities.yaml files say different things about this column")
+def _over(near: object, far: object) -> object:
+    return {**far, **near} if isinstance(near, dict) and isinstance(far, dict) else near
+
+
+def _unite_attrs(near: dict, far: dict) -> dict:
+    """The columns of two files, the nearer one's own first and the others in the order they have below."""
+    out = {name: column for name, column in near.items() if name not in far}
+    for name, column in far.items():
+        mine = near.get(name)
+        out[name] = column if mine in (None, {}) else {**_body(column), **_body(mine)} if _is_said(mine) else mine
     return out
 
 
-def _unite_link(have: object, new: object, where: str) -> object:
-    """One link in two files: the same target and many:, and back: and missing: from whichever says it."""
-    if not (isinstance(have, dict) and isinstance(new, dict)):
-        if have == new:
-            return have
-        raise SpecError(f"{where}: two entities.yaml files declare this link differently")
-    mine, theirs = have.get("back"), new.get("back")
-    if mine and theirs and mine != theirs:
-        raise SpecError(f"{where}: back: is {theirs!r} in one entities.yaml but {mine!r} in another")
-    if any(have.get(k) != new.get(k) for k in {*have, *new} - {"back", "missing"}):
-        raise SpecError(f"{where}: two entities.yaml files declare this link differently")
-    return {**new, **have, **({"back": theirs} if theirs and not mine else {})}
+def _is_said(column: object) -> bool:
+    return isinstance(column, (str, dict))
 
 
-def _unite_map(have: dict, new: dict, what: str, where: str) -> dict:
-    out = dict(have)
-    for name, value in new.items():
-        if name not in out:
-            out[name] = value
-        elif what == "links":
-            out[name] = _unite_link(out[name], value, f"{where}.links.{name}")
-        elif out[name] != value:
-            raise SpecError(f"{where}.{what}.{name}: two entities.yaml files declare it differently")
-    return out
+def _formula(check: object) -> object:
+    """What a check is known by."""
+    return " ".join(str(check["that"]).split()) if isinstance(check, dict) and "that" in check else str(check)
 
 
-def _unite_entity(have: dict, new: dict, where: str) -> dict:
-    if not isinstance(have, dict) or not isinstance(new, dict) or "key" not in have or "key" not in new:
-        return have if isinstance(have, dict) and "key" in have else new
-    if have["key"] != new["key"]:
+def _unite_checks(near: list, far: list) -> list:
+    mine = {_formula(c): c for c in near}
+    theirs = {_formula(c) for c in far}
+    return [*(c for c in near if _formula(c) not in theirs), *(_over(mine.get(_formula(c), c), c) for c in far)]
+
+
+def _unite_entity(near: dict, far: dict, where: str) -> dict:
+    if not isinstance(near, dict) or not isinstance(far, dict) or "key" not in near or "key" not in far:
+        return near if isinstance(near, dict) and "key" in near else far
+    if near["key"] != far["key"]:
         raise SpecError(
-            f"{where}: key {new['key']!r} in one entities.yaml but {have['key']!r} in another; the keys must agree"
+            f"{where}: key {far['key']!r} in one entities.yaml but {near['key']!r} in another; the keys must agree"
         )
-    out = dict(have)
-    if "attrs" in have or "attrs" in new:
-        out["attrs"] = _unite_attrs(_attrs(have.get("attrs")), _attrs(new.get("attrs")), f"{where}.attrs")
-    for what in ("derived", "links"):
-        if what in have or what in new:
-            out[what] = _unite_map(have.get(what) or {}, new.get(what) or {}, what, where)
-    for what in ("checks", "not_imported"):
-        if what in have or what in new:
-            out[what] = [*(have.get(what) or []), *(c for c in new.get(what) or [] if c not in (have.get(what) or []))]
+    out = dict(near)
+    if "attrs" in near or "attrs" in far:
+        out["attrs"] = _unite_attrs(attrs_of(near.get("attrs")), attrs_of(far.get("attrs")))
+    if "derived" in near or "derived" in far:
+        out["derived"] = {**(far.get("derived") or {}), **(near.get("derived") or {})}
+    if "links" in near or "links" in far:
+        theirs, mine = far.get("links") or {}, near.get("links") or {}
+        out["links"] = {**theirs, **{name: _over(link, theirs.get(name)) for name, link in mine.items()}}
+    if "checks" in near or "checks" in far:
+        out["checks"] = _unite_checks(near.get("checks") or [], far.get("checks") or [])
+    if "not_imported" in near or "not_imported" in far:
+        mine = near.get("not_imported") or []
+        out["not_imported"] = [*mine, *(c for c in far.get("not_imported") or [] if c not in mine)]
     for flag in ("weight", "as"):
-        if new.get(flag) and have.get(flag) and new[flag] != have[flag]:
-            raise SpecError(f"{where}: {flag}: is {new[flag]!r} in one entities.yaml but {have[flag]!r} in another")
-        if new.get(flag) and not have.get(flag):
-            out[flag] = new[flag]
-    for k, v in new.items():
+        if far.get(flag) and near.get(flag) and far[flag] != near[flag]:
+            raise SpecError(f"{where}: {flag}: is {far[flag]!r} in one entities.yaml but {near[flag]!r} in another")
+        if far.get(flag) and not near.get(flag):
+            out[flag] = far[flag]
+    for k, v in far.items():
         out.setdefault(k, v)
     return out
 
 
 def merge_files(layers: list[dict], package: str) -> dict:
-    """The `entities:` of several entities.yaml files united, nearest file first (its entities and
-    columns come first). Each item is a file's `entities:` mapping."""
+    """The `entities:` of several entities.yaml files as one, nearest file first (its own entities and columns come
+    first). Each item is a file's `entities:` mapping. What a file takes out is still in it, as `null` or `level: none`,
+    for the files below that are not among these."""
     out: dict = {}
     for layer in layers:
         for name, body in (layer or {}).items():
             out[name] = _unite_entity(out[name], body, f"{package}.entities.{name}") if name in out else body
     return out
+
+
+def says(body: dict, name: str) -> bool:
+    """Whether an entity in a file says something of a column, a derived column or a link, and does not only name it."""
+    given = [body.get("derived") or {}, body.get("links") or {}]
+    return any(name in some for some in given) or attrs_of(body.get("attrs")).get(name) not in (None, {})
+
+
+def settled(entities: dict) -> dict:
+    """The same without what the files take out."""
+    return {name: _settled(body) if isinstance(body, dict) else body for name, body in entities.items()}
+
+
+def _settled(body: dict) -> dict:
+    out = dict(body)
+    if isinstance(body.get("attrs"), dict):
+        out["attrs"] = {name: _there(c) if isinstance(c, dict) else c for name, c in body["attrs"].items()}
+    if isinstance(body.get("derived"), dict):
+        out["derived"] = _there(body["derived"])
+    if isinstance(body.get("links"), dict):
+        out["links"] = {name: _there(k) if isinstance(k, dict) else k for name, k in body["links"].items()}
+    if isinstance(body.get("checks"), list):
+        out["checks"] = [c for c in body["checks"] if not (isinstance(c, dict) and c.get("level") == "none")]
+    return out
+
+
+def _there(said: dict) -> dict:
+    return {k: v for k, v in said.items() if v is not None}
 
 
 def columns(entities: dict) -> dict[str, list[str]]:
@@ -129,7 +151,7 @@ def columns(entities: dict) -> dict[str, list[str]]:
         if isinstance(body, dict):
             names: list[str] = []
             for what in _LISTED:
-                got = _attrs(body.get(what)) if what == "attrs" else (body.get(what) or {})
+                got = attrs_of(body.get(what)) if what == "attrs" else (body.get(what) or {})
                 names += [str(c) for c in got]
             out[str(name)] = names
     return out
@@ -151,6 +173,7 @@ def read_entities(raw: dict, files: list[Path], package: str) -> tuple[dict[str,
             f"{package}: links are declared under the entity that holds them "
             f"(entities: {{persons: {{links: {{household: {{to: households}}}}}}}}), not in a links: list"
         )
+    bodies = settled(bodies)
     entities = {n: _entity(n, b, package) for n, b in bodies.items()}
     return entities, {link.id: link for n, b in bodies.items() for link in _links(n, b, package)}
 
