@@ -365,3 +365,21 @@ def check_loop_run(one, many, tables):
     assert [v["iteration"] for v in many.world.skim_catalog.version_records()] == [
         v["iteration"] for v in one.world.skim_catalog.version_records()
     ]
+
+
+# steps that make rows of their own: households that persons start, and the tours of trucks, of no household
+MOVES = "    reads: [persons]\n    writes: [households, persons.household]\n"
+OWN_HOUSEHOLDS = """
+
+def start_households(step):
+    movers = step.table("persons").filter(pl.col("seg") == 2)
+    keys = 10**9 + movers["person_id"]
+    step.world.add_rows("households", pl.DataFrame({"household_id": keys}))
+    step.world.link("persons.household", movers["person_id"], keys)
+"""
+TRUCK_TOURS = """
+
+def truck_tours(step):
+    keys = 10**9 + step.table("zones")["zone_id"]
+    step.world.add_rows("tours", pl.DataFrame({"tour_id": keys, "period": "AM"}))
+"""

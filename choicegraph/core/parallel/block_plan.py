@@ -25,8 +25,8 @@ from typing import TYPE_CHECKING
 
 from ...yaml_lines import shown
 from ..packages.contract import LOG
-from ..packages.decl import HOUSEHOLDS, StepDecl
-from ..packages.depends import ALL, node_id, stored
+from ..packages.decl import HOUSEHOLDS, Declarations, StepDecl
+from ..packages.depends import ALL, Touched, node_id, stored
 from ..packages.phases import BLOCKS, COMBINE, ONCE, SHARED, TOGETHER
 from ..steps.own_block import one_number
 from ..steps.steps import MatricesStep
@@ -146,11 +146,12 @@ class Plan:
     def parts(self, where: str = "before") -> list[Part]:
         """The steps after the shared phase of the run ("before" the loop: a plan with no loop), of a pass of the loop ("in"
         it) or after the loop, in parts. What a pass does once after its blocks, and what the combine phase does, is in none."""
+        alike = lambda one, other: one.phase == other.phase and (one.phase == TOGETHER or one.blocks == other.blocks)
         found: list[list[Planned]] = []
         for s in self.steps:
             if s.phase not in (BLOCKS, TOGETHER) or not self._is(where, s.position):
                 continue
-            if found and (found[-1][0].phase, found[-1][0].blocks) == (s.phase, s.blocks):
+            if found and alike(found[-1][0], s):
                 found[-1].append(s)
             else:
                 found.append([s])
@@ -372,6 +373,7 @@ def _plan(project: Project, graph: SystemGraph, apart: bool = True) -> Plan:
                 writes_od[name] = planned
     if plan.loop is not None:
         _check_loop_order(plan)
+    _run_before_a_change(plan, decl, touched)
     # in a loop, what runs before it runs once in one process, and the shared phase of each pass is the loop's steps in it
     together = plan.steps_in(SHARED, "in") if plan.loop is not None else plan.in_phase(SHARED)
     plan.shared_alone = _alone(project, together, order, partitioned)
@@ -486,6 +488,36 @@ def _check_loop_order(plan: Plan) -> None:
                 f"region; blocks run first, so put {s} before {first} in loop {lp.name!r}"
             )
             return
+
+
+def _run_before_a_change(plan: Plan, decl: Declarations, touched: dict[str, Touched]) -> None:
+    """A step that waits for the combine phase finds the world as the run ends. One that reads what a later step changes runs
+    where it stands instead, on every household together."""
+    changed: dict[tuple[str, str], Planned] = {}  # what the steps after this one write -> the next that does
+    for s in reversed(plan.steps):
+        t = touched.get(node_id(s.package, s.index))
+        if t is None:
+            continue
+        if s.phase != COMBINE:
+            changed.update(dict.fromkeys(((table, name) for table, name in t.writes if table != LOG), s))
+            continue
+        reads = stored(decl, t.reads)
+        hit = [
+            pair
+            for pair in sorted(changed)
+            if any(pair[0] == table and ALL in (name, pair[1]) or pair == (table, name) for table, name in reads)
+        ]
+        if not hit:
+            continue
+        (table, name), by = hit[0], changed[hit[0]]
+        what = table if name == ALL else f"{table}.{name}"
+        if any(table == OD_MATRICES for table, _ in reads):
+            plan.problems.append(
+                f"--blocks: {s} runs after every block, as it reads matrices that the blocks add up, and {by} changes {what} "
+                f"before that; put {by} after {s} with `writes: []`, or run the project without --blocks"
+            )
+        else:
+            s.phase, s.why = TOGETHER, f"reads {what} before {by} changes it"
 
 
 ASKED = "blocks: 1"

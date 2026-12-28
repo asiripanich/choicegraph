@@ -126,14 +126,13 @@ def _run_pass(hub: Hub, k: int, start: list[Path], last: _Pass, looped: Looped) 
     name, within = f"pass {k}", f"passes/{k}"
     state, rows = LoopState(lp, k), 0
     of_shared: list[Path] = []
-    measures = last.saves[0] if k > 1 else None  # every process holds the whole of them
+    left = last.saves[0] if k > 1 else None  # every process holds the whole of its prices and measures
     if meeting:
         state.msa = {n: last.state.msa[n] for n in last.summed}
         if hub.shared_procs == 1:  # a step on one of several may not read it (StepContext.kept)
             state.kept = last.state.kept
-        prices = last.shared[0] if last.shared else None  # every process works out the same prices
         done, of_shared = hub.run(
-            SharedPass(start[0], lp.first + len(meeting), prices, measures),
+            SharedPass(start[0], lp.first + len(meeting), left),
             f"{name}, shared",
             len(meeting),
             place=f"{name}, shared phase",
@@ -153,7 +152,7 @@ def _run_pass(hub: Hub, k: int, start: list[Path], last: _Pass, looped: Looped) 
         name=f"{name}, ",
         within=within,
         state=state,
-        start=Start(last.saves[0] if k > 1 else None, None if of_shared else measures, last.state.kept),
+        start=Start(None if of_shared else left, last.state.kept),
         # The combine phase adds up the sums of the last blocks to run. With steps after the loop, those are not
         # these, and a summary may read a column those steps make.
         sums=not plan.parts("after"),

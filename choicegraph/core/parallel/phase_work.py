@@ -122,8 +122,7 @@ class SharedPass:
 
     start: Path  # the save of the steps before the loop
     stop: int  # the position in the plan to stop before
-    prices: Path | None  # the save of the pass before, whose shadow prices this one starts from
-    measures: Path | None  # that of its last phase, whose measures stand until a step publishes them again
+    last: Path | None  # the save of the pass before, whose shadow prices and measures stand until they are made again
 
     def __call__(self, rank: int, size: int, job: Job, team: Team) -> PhaseResult:
         where = shared_saves(job.base, size)[rank]
@@ -132,18 +131,24 @@ class SharedPass:
             project.run_dir = job.folder
         _watched(project, job).graph = job.plan.graph
         project.warm = job.warm  # the first pass's prices: the base run's (later: the pass before)
-        _take_prices(project, self.prices)
-        _take_measures(project, self.measures)
+        _take_last(project, self.last)
         project.log._read_before([(Layout.of(self.start).log, size > 1)])
         project._run_to(self.stop, loops=False)
         project.save(where, final=False)
         return _result(project)
 
 
-def _take_measures(project: Project, save: Path | None) -> None:
-    """Give a project the measures that the pass before left."""
+def _take_last(project: Project, save: Path | None) -> None:
+    """Give the first phase of a pass the shadow prices and the measures that the pass before left. (None: there is none.)"""
     if save is not None:
+        _take_prices(project, save)
         project.world._take_measures(Layout(save, flat=True).world)
+
+
+def _take_prices(project: Project, save: Path) -> None:
+    """Give a project the shadow prices in a save, by the name of the model."""
+    for path in sorted(Layout(save, flat=True).shadow.glob("*.parquet")):
+        project.results[path.stem] = ChoiceSummary(path.stem, "", "", 0, shadow=pl.read_parquet(path))
 
 
 @dataclass(frozen=True)
@@ -187,11 +192,9 @@ class Rest:
     # block), whatever their number (core.world.share)
     saves: list[Path]
     stop: int  # the position in the plan to stop before
-    steps: frozenset[str] = frozenset()  # what it runs, by the name of the model
     together: bool = False  # every household, or a keyed share of them on each of several processes that add up
     earlier: tuple[list[Path], ...] = ()  # the saves of every phase before it, whose choices its steps may read
-    prices: Path | None = None  # a save of the pass before, whose shadow prices its models start from
-    measures: Path | None = None  # the save of the pass before, when `saves` are older (`SharedPass.measures`)
+    last: Path | None = None  # the save of the pass before, when `saves` are older (`SharedPass.last`)
     sums: bool = True  # leave its share of the summaries, and of the dashboard's tables, that the combine phase adds up
 
     def __call__(self, rank: int, size: int, job: Job, team: Team) -> PhaseResult:
@@ -202,9 +205,10 @@ class Rest:
             if rank == 0:  # as `shared` does: what the steps write as they run is the run's
                 project.run_dir = job.folder
             project.warm = job.warm
-        _take_prices(project, self.prices, self.steps)
-        _take_measures(project, self.measures)
-        project.log._read_before(_logs(self.earlier, rank, size))
+        if project._loop is not None and self.last is None:  # its pass has begun: `first` has the prices as they stand
+            _take_prices(project, first)
+        _take_last(project, self.last)
+        project.log._read_before(_logs(project, self.earlier, rank, size))
         project._put_off = frozenset((s.package, s.index) for s in job.plan.steps if s.phase in (COMBINE, ONCE))
         _watched(project, job).graph = job.plan.graph
         project._run_to(self.stop, loops=False)
@@ -216,20 +220,22 @@ class Rest:
         return _result(project)
 
 
-def _logs(earlier: Sequence[list[Path]], rank: int, size: int) -> list[tuple[Path, bool]]:
-    """The logs of the saves of earlier phases that hold choices of the households of process `rank` of `size`, each with
-    whether it holds others' too."""
-    return [
-        (Layout.of(saves[k]).log, len(overlap(k, len(saves), size)) > 1)
-        for saves in earlier
-        for k in overlap(rank, size, len(saves))
-    ]
-
-
-def _take_prices(project: Project, save: Path | None, models: frozenset[str] | None = None) -> None:
-    """Give a project the shadow prices that the pass before found, of these models (None: of every one)."""
-    if save is not None:
-        for path in sorted(Layout(save, flat=True).shadow.glob("*.parquet")):
-            if models is not None and path.stem not in models:
-                continue
-            project.results[path.stem] = ChoiceSummary(path.stem, "", "", 0, shadow=pl.read_parquet(path))
+def _logs(project: Project, earlier: Sequence[list[Path]], rank: int, size: int) -> list[tuple[Path, bool]]:
+    """The logs of the saves of earlier phases that hold choices of the households of this process, `rank` of `size`, each
+    with whether it holds others' too. A household is in the save of its share, or, when a step made it, in that of
+    the process that did."""
+    if size == 1:
+        return [(Layout.of(save).log, False) for saves in earlier for save in saves]
+    key = project.declarations.entities[HOUSEHOLDS].key
+    held = project.world._rows[HOUSEHOLDS][key].cast(pl.Int64).implode()
+    out = []
+    for saves in earlier:
+        near = overlap(rank, size, len(saves))
+        for k, save in enumerate(saves):
+            there = pl.read_parquet(Layout.of(save).world / f"entity/{HOUSEHOLDS}.parquet", columns=[key])[key]
+            ours = there.cast(pl.Int64).is_in(held)
+            if k in near or ours.any():
+                rest = there.filter(~ours)  # one that was skipped since is in no process, and its choices stay
+                mixed = len(overlap(k, len(saves), size)) > 1 or not project.world._in_slice(rest, (rank, size)).all()
+                out.append((Layout.of(save).log, mixed))
+    return out

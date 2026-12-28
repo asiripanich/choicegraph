@@ -15,12 +15,14 @@ from typing import TYPE_CHECKING, Any
 
 from ...machine.memory import PeakWatch
 from ..choices.skip import skipped_share
+from ..packages.depends import ALL, node_id
 from ..packages.phases import COMBINE
 from ..reporting.board import Board
 from ..steps.loop import LoopState
 from ..world.layout import block_saves, shared_saves
 from .block_plan import Part
 from .combine import finish
+from .merge import each_row_once
 from .phase_work import PhaseResult, Rest, together
 from .processes import Job, Work, run_alone, run_blocks, run_team
 
@@ -60,8 +62,7 @@ class Ran:
 class Start:
     """What a pass takes over from the one before besides its saves (core.parallel.passes)."""
 
-    prices: Path | None = None  # a save with its shadow prices
-    measures: Path | None = None  # a save with its measures, when what the pass starts from is older
+    last: Path | None = None  # a save with its shadow prices and measures, when what the pass starts from is older
     kept: dict[tuple[str, str], Any] = field(default_factory=dict)  # what a step keeps for its next pass
 
 
@@ -138,23 +139,22 @@ class Hub:
         the pass of a loop they are in, which steps that run together count in. start: what the first pass does not have.
         sums: the last leaves its share of the summaries."""
         out: list[Ran] = []
+        kept = {**start.kept, **(state.kept if state is not None else {})}
         for k, part in enumerate(parts):
             before = [*earlier, *(ran.saves for ran in out)]
             work = Rest(
                 before[-1],
                 part.stop,
-                frozenset(s.label for s in part.steps),
                 part.together,
                 tuple(before),
-                prices=start.prices if part.together else None,
-                measures=start.measures if k == 0 else None,
+                last=start.last if k == 0 else None,
                 sums=sums and part is parts[-1],
             )
             called, folder = f"{name}{part.name}", f"{within}/parts/{k}".lstrip("/") if k or part.together else within
             if part.together:
                 processes = part.processes(self.job.at_once)
                 if state is not None:
-                    state.kept = {} if processes > 1 else start.kept  # on one of several a step may not read it
+                    state.kept = {} if processes > 1 else dict(kept)  # on one of several a step may not read it
                 done, saves = self.run(
                     work,
                     called,
@@ -166,11 +166,28 @@ class Hub:
                     kind="together",
                 )
                 state = done.carried.loop
+                if state is not None:
+                    kept.update(state.kept)
+                    state.kept = kept
             else:
                 loop = None if state is None else LoopState(state.loop, state.iteration, block=True)
                 done, saves = self.blocks(work, part, called, place=name, within=folder, loop=loop)
+            if len(saves) > 1 and part is not parts[-1]:  # the combine phase looks at what the last one leaves
+                self._rows_once(part, saves)
             out.append(Ran(part, done, saves, state))
         return out
+
+    def _rows_once(self, part: Part, saves: list[Path]) -> None:
+        """Raise DataError when two blocks of a part made the same row and a step after it there read it: each block has
+        then chosen for it, or counted it."""
+        touched = {t.step: t for t in self.job.plan.graph.touched}
+        made, read = set[str](), set[str]()
+        for t in (touched[node_id(s.package, s.index)] for s in part.steps):
+            read |= made.intersection(table for table, _ in t.reads)
+            made |= {table for table, name in t.writes if name == ALL}
+        if read:
+            decl = self.job.request.decl()
+            each_row_once(saves, read, decl.declarations(self.job.request.packages), decl.data)
 
     def combine(self, before: list[list[Path]], ran: list[Ran], looped: Looped | None = None) -> None:
         """Put the run together (core.parallel.combine.finish), here in the hub. before: the saves of each phase before the

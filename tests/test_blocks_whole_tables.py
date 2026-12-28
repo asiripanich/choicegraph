@@ -9,6 +9,9 @@ from polars.testing import assert_frame_equal
 
 from blockdata import (
     ENTITIES,
+    MOVES,
+    OWN_HOUSEHOLDS,
+    TRUCK_TOURS,
     assert_same_choices,
     city_project,
     edit,
@@ -423,14 +426,6 @@ def test_a_file_that_the_plan_does_not_see_stops_the_block_that_writes_it(tmp_pa
         in_blocks(with_step(tmp_path, step, HELPER), tmp_path / "many", n=2)
 
 
-TRUCK_TOURS = """
-
-def truck_tours(step):
-    keys = 10**9 + step.table("zones")["zone_id"]
-    step.world.add_rows("tours", pl.DataFrame({"tour_id": keys, "period": "AM"}))
-"""
-
-
 @pytest.mark.slow
 @pytest.mark.parametrize(
     "late, reads, blocks_at_once",
@@ -493,7 +488,6 @@ def car_tours(step):
     step.world.add_rows("households", pl.DataFrame({"hh_id": keys, "income": 30000, "cars": 0}))
     step.world.link("persons.household", movers["person_id"], keys)
 """
-MOVES = "    reads: [persons]\n    writes: [households, persons.household]\n"
 
 
 def test_a_step_that_numbers_new_households_from_the_last_key_is_refused(tmp_path):
@@ -540,16 +534,6 @@ def test_a_table_that_every_block_holds_whole_may_number_its_new_rows(tmp_path):
     step = "  - python: steps.car_tours\n    reads: [zones]\n    writes: [zones]\n"
     code = '\n\ndef car_tours(step):\n    step.world.new_keys("zones", 1)\n'
     assert not plan_of(with_step(tmp_path, step, code)).problems
-
-
-OWN_HOUSEHOLDS = """
-
-def start_households(step):
-    movers = step.table("persons").filter(pl.col("seg") == 2)
-    keys = 10**9 + movers["person_id"]
-    step.world.add_rows("households", pl.DataFrame({"household_id": keys}))
-    step.world.link("persons.household", movers["person_id"], keys)
-"""
 
 
 @pytest.mark.slow

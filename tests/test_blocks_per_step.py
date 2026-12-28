@@ -8,9 +8,13 @@ from polars.testing import assert_frame_equal
 import pnr_capacity_project
 from blockdata import (
     MODE,
+    MOVES,
+    OWN_HOUSEHOLDS,
+    TRUCK_TOURS,
     assert_same_choices,
     check_loop_run,
     check_same_run,
+    city_project,
     edit,
     in_blocks,
     loop_with_shared_phase,
@@ -25,7 +29,7 @@ from choicegraph.core.project import Project, load
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.world.layout import WORKING, Layout
 from choicegraph.core.world.share import overlap
-from choicegraph.errors import SpecError
+from choicegraph.errors import DataError, SpecError
 
 # a number that every tour takes part in, the choices of a model that ran before, and what a zone gets from every tour
 MORE_STEPS = '''
@@ -217,8 +221,10 @@ def test_the_steps_of_a_loop_and_after_it_have_their_own_blocks(tmp_path):
 @pytest.mark.slow
 def test_a_loop_that_starts_with_the_tours_made_has_its_prices_from_pass_to_pass(tmp_path):
     """The work location is not the first step of the pass, so it runs together after blocks, on the prices of the pass
-    before."""
+    before, which go by the name of the model and not of its file."""
     project = loop_with_shared_phase(tmp_path)
+    models = project / "packages" / "travel" / "models"
+    (models / "work_location.yaml").rename(models / "where_to.yaml")
     edit(project / "project.yaml", more="steps:\n  travel.make_tours: {blocks: 3}\n")
     package = project / "packages" / "travel" / "package.yaml"
     start = "  - stage: demand_supply\n    use: activitysim.workplace_location\n    spec: models/work_location.yaml\n"
@@ -228,7 +234,7 @@ def test_a_loop_that_starts_with_the_tours_made_has_its_prices_from_pass_to_pass
         (
             start,
             note.replace("- python", "- stage: demand_supply\n    python")
-            + start.replace("- stage: demand_supply\n    use", "- use"),
+            + start.replace("- stage: demand_supply\n    use", "- use").replace("work_location.yaml", "where_to.yaml"),
         ),
     )
     edit(
@@ -241,12 +247,88 @@ def greet(step):
     )
     plan = plan_of(project)
     assert not plan.problems, plan.problems
-    assert parts(plan, "in")[:2] == [("3 blocks", ["greet"]), ("together", ["work_location"])]
+    assert parts(plan, "in")[:2] == [("3 blocks", ["greet"]), ("together", ["where_to"])]
     one = whole_run(project, tmp_path / "one")
     many, _ = in_blocks(project, tmp_path / "many", 2, 2)
     check_loop_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
     assert_same_choices(one, many)
     assert_frame_equal(one.log.shadow_rounds, many.log.shadow_rounds)
+
+
+KEEP = """
+
+def {name}(step):
+    n = (step.kept() or 0) + 1
+    step.keep(n)
+    step.attach("{table}", step.table("{table}").select("{key}", {name}=pl.lit(n)))
+"""
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("first", ["shared", "together"])
+def test_what_a_step_keeps_for_the_next_pass_is_there_beside_what_another_keeps(tmp_path, first):
+    project = loop_with_shared_phase(tmp_path)
+    travel = project / "packages" / "travel"
+    persons, tours = (
+        f"  - python: steps.{name}\n    reads: [{table}]\n    writes: [{table}.{name}]\n    blocks: 1\n"
+        for name, table in (("passes_a", "persons"), ("passes_b", "tours"))
+    )
+    location = (
+        "  - stage: demand_supply\n    use: activitysim.workplace_location\n    spec: models/work_location.yaml\n"
+    )
+    mode = "  - model: models/tour_mode.yaml\n    as: tour_mode\n"
+    before = (location, location + persons) if first == "shared" else (mode, persons + mode)
+    edit(travel / "package.yaml", before)
+    edit(travel / "package.yaml", (mode, mode + tours))
+    code = [
+        KEEP.format(name=name, table=table, key=key)
+        for name, table, key in (("passes_a", "persons", "person_id"), ("passes_b", "tours", "tour_id"))
+    ]
+    edit(travel / "steps.py", more="".join(code))
+    plan = plan_of(project)
+    assert not plan.problems and (first == "shared") == ("passes_a" in [s.label for s in plan.in_phase(SHARED)])
+    many, _ = in_blocks(project, tmp_path / "many", 2, 1)
+    assert many.view("persons")["passes_a"].unique().to_list() == [2]
+    assert many.view("tours")["passes_b"].unique().to_list() == [2]
+
+
+@pytest.mark.slow
+def test_the_log_has_the_choices_of_the_households_that_a_step_made_whichever_process_did(tmp_path):
+    project = with_steps(tmp_path / "project", crowding=1, look_back=7)
+    work = project / "packages" / "work"
+    edit(work / "package.yaml", ("steps:\n", "steps:\n  - python: steps.start_households\n" + MOVES))
+    edit(work / "steps.py", more=OWN_HOUSEHOLDS)
+    one = whole_run(project, tmp_path / "one")
+    many, _ = in_blocks(project, tmp_path / "many", 4, 2)
+    check_same_run(one, many, [("tours", "tour_id"), ("households", "household_id")])
+    assert many.view("tours")["back"].null_count() == 0
+
+
+@pytest.mark.slow
+def test_a_row_that_every_block_makes_stops_the_run_when_a_model_chose_for_it_in_each(tmp_path):
+    """The next part would hold it once, and the log one choice of it from every block."""
+    project = with_steps(tmp_path / "project", crowding=1)
+    work = project / "packages" / "work"
+    made = "    writes: [tours]\n"
+    edit(work / "package.yaml", (made, f"{made}  - python: steps.truck_tours\n    reads: [zones, persons]\n{made}"))
+    edit(work / "steps.py", ('.filter(pl.col("workplace_zone_id").is_not_null())', ""), more=TRUCK_TOURS)
+    edit(work / "models" / "commute_mode.yaml", ("  - p.b_seg[alt] * chooser.seg\n", ""))
+    edit(work / "models" / "commute_mode.csv", ("b_seg,,,,0.2,0.5\n", ""))
+    with pytest.raises(DataError, match="two blocks gave 5 rows the same tour_id.*blocks: 1"):
+        in_blocks(project, tmp_path / "many", 2, 1)
+
+
+def test_a_step_that_reads_what_a_later_one_changes_does_not_wait_for_the_end_of_the_run(tmp_path):
+    project = city_project(tmp_path)
+    travel = project / "packages" / "travel"
+    note = "  - python: steps.zones_out\n    reads: [zones]\n    writes: []\n"
+    dear = "  - python: steps.dear\n    reads: [tours, zones]\n    writes: [zones.parking_cost]\n    blocks: 1\n"
+    edit(travel / "package.yaml", more=note + dear)
+    edit(travel / "steps.py", more="\n\ndef zones_out(step):\n    pass\n\n\ndef dear(step):\n    pass\n")
+    plan = plan_of(project)
+    assert not plan.problems and parts(plan)[-1] == ("together", ["zones_out", "dear"])
+    [waits] = [s for s in plan.steps if s.label == "zones_out"]
+    assert waits.why == "reads zones.parking_cost before travel.dear changes it"
 
 
 @pytest.mark.slow
