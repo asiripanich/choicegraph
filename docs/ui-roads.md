@@ -47,6 +47,10 @@ A row of the list also takes the map to its road or line.
 
 ## Who uses it
 
+```{raw} html
+:file: _generated/showcase/video-app-who.html
+```
+
 ![The roads of the Bay Area in the morning peak by the share of low income people on them: dark violet in Oakland, Richmond and parts of San Jose, grey on the freeways of the hills](ui-roads-who.png)
 
 Which roads do people with a low income drive on? Press **Who uses it** and pick the group. A road is as wide as their vehicles, and the darker its violet, the higher
