@@ -61,7 +61,6 @@ OPS = {
         "scenario_sheet",
     ),
     "keep_found": "find",
-    **dict.fromkeys(("new_reaction", "new_result", "drop_reaction"), "reactions"),
 }
 WATCHED = frozenset({".yaml", ".yml", ".csv", ".py"})
 

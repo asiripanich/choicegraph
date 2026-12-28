@@ -22,7 +22,6 @@ What the form sends (POST run):
     again        make every run again of a study that changed since its runs were made
     calibration, name, sample, passes, resume    `choicegraph calibrate` instead
     find         `choicegraph find` instead: {what, low, high, until, value, is, within, runs, again}
-    react        {base, tests, again}: `choicegraph react` instead, which makes a batch of test runs (core.batch)
 """
 
 from __future__ import annotations
@@ -53,7 +52,7 @@ class Command:
 
     argv: tuple[str, ...]  # what follows `choicegraph`
     makes: dict[str, str]  # the names in runs/ that it saves to -> what each one is: base, scenario/NAME, study/NAME;
-    # calibration/NAME; or of a batch its kind and what it is of: react/NAME of the run that it stands beside
+    # calibration/NAME; or of a batch its kind and what it is of: KIND/NAME of the run that it stands beside
     typed: str  # as a person types it in the project's folder
     count: int = 1  # the runs that it makes, with every seed and every draw
     way: tuple[str, ...] = ()  # the saved runs that make way for them
@@ -140,8 +139,6 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
         return [_calibration(root, args)]
     if args.get("find"):
         return [_find(root, args["find"], several)]
-    if args.get("react") is not None:
-        return [_react(root, args["react"], several)]
     things = [BASE] if args.get("things") is None else list(dict.fromkeys(args["things"]))
     if not things:
         raise SpecError("Tick what to run")
@@ -286,27 +283,6 @@ def _find(root: Path, args: dict, several: bool) -> Command:
         _typed(["find", knob.id, *words]),
         again=bool(args.get("again")),
         count=int(most or find.find_search.MOST),
-    )
-
-
-def _react(root: Path, args: dict, several: bool) -> Command:
-    """`choicegraph react`: a small run for each test of reactions.yaml, beside a finished run."""
-    from ..core.react import KIND, called
-
-    if not several:
-        raise SpecError(ONE_PROCESS.format("no test runs"))
-    base = _name(_value(args, "base") or runs.DEFAULT_NAME)
-    tests = [_name(str(name)) for name in args.get("tests") or ()]
-    words = [
-        *_flags({"--base": base if base != runs.DEFAULT_NAME else ""}),
-        *(word for name in tests for word in ("--test", name)),
-        *(["--again"] if args.get("again") else []),
-    ]
-    return Command(
-        (KIND, str(root), *words),
-        {called(Path(base)): f"{KIND}/{base}"},
-        _typed([KIND, *words]),
-        again=bool(args.get("again")),
     )
 
 

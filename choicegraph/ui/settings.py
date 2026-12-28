@@ -70,7 +70,7 @@ STANDARD: dict[str, dict] = {
 _NUMBER = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?")
 
 _KINDS = (  # a file of the project, by its path in it -> its kind in schema.KINDS
-    (r"(?P<kind>project|local|constants|segments|reactions)\.yaml", ""),
+    (r"(?P<kind>project|local|constants|segments)\.yaml", ""),
     (r"scenarios/[^/]+\.yaml", "scenario"),
     (r"studies/[^/]+\.yaml", "study"),
     (r"calibrations/[^/]+/calibration\.yaml", "calibration"),
@@ -661,12 +661,6 @@ def _estimation(ws: "Workspace", path: Path) -> None:
     _reads(KIND.reads(ws, ws._loaded(), path.parent.name))
 
 
-def _reactions(ws: "Workspace", path: Path) -> None:
-    from .reactions import check
-
-    check(ws, path)
-
-
 def _reads(why: str | None) -> None:
     if why is not None:
         raise SpecError(why)
@@ -686,7 +680,6 @@ READERS: dict[str, Callable[["Workspace", Path], None]] = {
     "local": _sample,
     "calibration": _calibration,
     "estimation": _estimation,
-    "reactions": _reactions,
     "study": _study,
 }
 

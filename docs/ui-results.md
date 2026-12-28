@@ -8,7 +8,6 @@ This page shows how to read these two tabs of [the browser app](ui.md).
 | what a run gave | [Results](#results) |
 | what a scenario changes, and for whom | [What they chose](#compare) |
 | where it changes something | [On a map](ui-map.md) |
-| how strongly people react to a price or a time | [Does it react like real life](reactions.md) |
 | which roads are full | [Roads and transit](ui-roads.md) |
 | why few people take the bus | [What people could choose](#what-people-could-choose) |
 | how long each step took, and what an edit makes out of date | [How it ran](#how-it-ran) |
@@ -68,7 +67,7 @@ A study can show everyone, and the segments saved before its runs.
 ![the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range](ui-compare-panels.png)
 
 - **Change** draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. The line is its
-  [range](how-sure.md#chance-shown-by-itself).
+  [range](how-sure.md#chance-shown-by-itself). One run alone has no change to show.
 - **A filled dot** is a change whose range leaves out zero. **A hollow dot** could be chance.
   About 1 change in 20 looks clear by chance.
 - **Faded** changes are of fewer than 500 rows.
@@ -122,9 +121,9 @@ gave a real chance:
 
 ![the same tours, with only the options counted that had a 5% chance or more: the light bars of cycling and transit are much shorter](ui-could-likely.png)
 
-**Group by** splits the choosers by any column of theirs, their person or their household. The filters work here too.
+**Group by** splits the choosers by any column of their own, or of their person or household. The filters work here too, and buttons above the table pick the run.
 
-Working the options out takes a few seconds for each decision.
+The app works the options out again from the run's tables, skims and coefficients, which takes a few seconds for each decision.
 
 <details>
 <summary>Its limits</summary>

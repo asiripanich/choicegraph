@@ -146,20 +146,6 @@ def test_the_command_of_a_calibration_saves_to_its_name(tmp_path):
             asked(tmp_path, {"calibration": "modes", **bad})
 
 
-def test_the_tests_of_reactions_are_one_command_of_their_own(city):
-    (all_of_them,) = asked(city, {"react": {"base": "base"}})
-    assert all_of_them.argv == ("react", str(city)) and all_of_them.typed == "choicegraph react"
-    assert all_of_them.makes == {"base-reactions": "react/base"}
-    (some,) = asked(city, {"react": {"base": "roads", "tests": ["fares", "fuel"], "again": True}})
-    assert some.typed == "choicegraph react --base roads --test fares --test fuel --again"
-    assert some.makes == {"roads-reactions": "react/roads"}
-    for bad in ({"base": "../base"}, {"base": "base", "tests": ["--again"]}):
-        with pytest.raises(SpecError):
-            asked(city, {"react": bad})
-    with pytest.raises(SpecError, match="a browser tab has one process"):
-        asked(city, {"react": {"base": "base"}}, several=False)
-
-
 def test_a_browser_tab_makes_one_run_at_a_time(city):
     these = {"things": ["base", "scenario/dearer", "scenario/fewer"], "sample": "50"}
     assert [c.typed for c in asked(city, these, several=False)] == [

@@ -39,7 +39,6 @@ uv run choicegraph compile PROJECT                                 # build the k
 uv run choicegraph run PROJECT                                     # run the project in its run order
 uv run choicegraph study STUDY PROJECT                             # run the project many times with uncertain numbers drawn, and say how far its results can move and why
 uv run choicegraph find WHAT PROJECT                               # find the value of one number at which a result is what you want, by running the model
-uv run choicegraph react PROJECT                                   # make small changes, such as dearer driving, and show how strongly results react, beside real life
 uv run choicegraph explain RUN MODEL                               # why choosers chose what they chose, from a saved run
 uv run choicegraph coefficients SPEC NAMES                         # print a spec's coefficients: by key and alternative for p.name[..., alt]
 uv run choicegraph spec WHAT                                       # show how a model spec reads: spec show SPEC prints its terms and attributes

@@ -34,7 +34,6 @@ SAYS = {
     "local": "this computer only",
     "constants": "numbers read by name",
     "segments": "groups of people",
-    "reactions": "what is known from real life",
     "scenario": "a scenario",
     "study": "a study",
     "calibration": "a calibration",
