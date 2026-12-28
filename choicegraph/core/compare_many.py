@@ -26,9 +26,9 @@ import polars as pl
 from ..errors import SpecError
 from .compare import FOLDER, Comparison, clear, read_region, together, totals
 from .dashboard.board import SEEDS, STUDY, Beside, Board, Run, View, written
-from .dashboard.rows import Column, Shown
-from .saved import runs
-from .saved.beside import OtherPeople, retyped, side_by_side, types_in_all
+from .dashboard.rows import Column, Shown, ranges_of
+from .saved import runs, seeds as seed_runs
+from .saved.beside import OtherPeople, retyped, side_by_side, types_in_all, value_of
 from .saved.results import Results, value_shown, within
 from .settings import extends, segments
 from .settings.segments import Segment
@@ -125,7 +125,36 @@ def _tables(view: View, name: str, b: Beside, segment: Segment | None, out_of_re
                 (c.summaries if s.step is None else c.models)[s.name] = table
             elif s.step is None and (shown.base or column):
                 c.only_one.append(s.name)
-    return _as_one(view.base, b, each, view.notes.get(name, []))
+    out = _as_one(view.base, b, each, view.notes.get(name, []))
+    out.range = next(c["range"] for c in view.said["columns"] if c["name"] == name)
+    for shown in view.shown if len(b.pairs) < seed_runs.FEWEST else ():
+        column = next((c for c in shown.columns if c.name == name), None)
+        its = out.summaries if shown.panel.step is None else out.models
+        if column is not None and shown.panel.name in its:
+            its[shown.panel.name] = _with_ranges(its[shown.panel.name], shown, column)
+    return out
+
+
+def _with_ranges(table: pl.DataFrame, shown: Shown, column: Column) -> pl.DataFrame:
+    """A table of a run without enough seeds, with the range of chance that its households give the value that the screen
+    shows (core.panels.lots) after its change; as it is where they give none."""
+    ranges = ranges_of(shown, column)
+    if ranges["low"].is_null().all() or not shown.keys and table.height != ranges.height:
+        return table
+    value = value_of(table, shown.panel.summary.stat)
+    low, high = f"{value}_low", f"{value}_high"
+    ranges = ranges.rename({"low": low, "high": high})
+    columns = [c for c in table.columns if c not in (low, high)]
+    table = table.select(columns)
+    if shown.keys:
+        types = types_in_all([table.select(shown.keys), ranges.select(shown.keys)])
+        table = retyped(table, types).join(
+            retyped(ranges, types), on=shown.keys, how="left", nulls_equal=True, maintain_order="left"
+        )
+    else:
+        table = pl.concat([table, ranges.select(low, high)], how="horizontal")
+    at = columns.index(f"{value}_change") + 1
+    return table.select(*columns[:at], low, high, *columns[at:])
 
 
 def _as_one(base: Run, b: Beside, each: Mapping[int, Comparison], told: Sequence[str]) -> Comparison:

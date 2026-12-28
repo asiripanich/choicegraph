@@ -1,8 +1,8 @@
 """What `choicegraph compare` prints of several runs, or of a segment: a column for the base, and one for each run's change.
 
 First the totals, then the models and summaries of which most rows changed, each with the rows that changed most. A change
-is in percent of the base, and that of a share in points (pts): from 12% to 13% is +1.0 pts. Over seeds a ? marks a change
-that may be chance. One run alone has its own value and the range of its change too.
+is in percent of the base, and that of a share in points (pts): from 12% to 13% is +1.0 pts. A ? marks a change that may be
+chance, and a * one that has no range to tell. One run alone has its own value and the range of its change too.
 
 The runs of a study have the same households and random draws, so its ranges say how far its inputs can move a number, and
 nothing of chance. Its project as it is has the range alone, and the input that moves it most; beside a scenario's change a ?
@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 
 from ..yaml_lines import shown
 from .compare_many import Compared
-from .dashboard.board import SEEDS, STUDY, counts_a_level
+from .dashboard.board import HOUSEHOLDS, SEEDS, STUDY, counts_a_level
 from .dashboard.rows import BASE_SIDE, FEW
 from .reporting.colour import bare, mark
 from .reporting.words import left, right, said as said_line, signed
@@ -27,6 +27,7 @@ from .saved.results import MANY, MEMORY, SECONDS, SKIPPED
 
 WIDTH = 100  # of a line
 ACROSS = 4  # runs in one table; more have a table for every four
+RUN_SEEDS = "running both with --seeds 4"
 PANELS = 6  # models and summaries whose rows are printed: those that changed most
 ROWS = 8  # of one of them
 LABEL = 48  # the widest a row's name gets
@@ -50,7 +51,7 @@ def lines(found: Compared) -> list[str]:
     out = _head(found)
     if not any(line.row for line in body):
         same = f"{mark('good', 'nothing changed')}: every table is the same in all of them"
-        return [*out, "", same, *_foot(found, chosen, rest)]
+        return [*out, "", same, *_foot(found, chosen, rest, body)]
     for first in range(0, len(columns), ACROSS):
         some = columns[first : first + ACROSS]
         out.append("")
@@ -58,9 +59,10 @@ def lines(found: Compared) -> list[str]:
             last = f"s {first + 1} to {first + len(some)}" if len(some) > 1 else f" {first + 1}"
             out.append(mark("strong", f"run{last} of {len(columns)}"))
         own = {c["name"]: f"{c['name']}: the project as it is" for c in said["columns"] if _as_it_is(c)}
+        drawn = [c["name"] for c in said["columns"] if c["kind"] == STUDY]
         alone = len(columns) == 1 and not own
-        out += _one(body, said["base"], some[0]) if alone else _several(body, said["base"], some, own)
-    return [*out, "", *_foot(found, chosen, rest)]
+        out += _one(body, said["base"], some[0]) if alone else _several(body, said["base"], some, own, drawn)
+    return [*out, "", *_foot(found, chosen, rest, body)]
 
 
 # --------------------------------------------------------------------------- what is chosen
@@ -208,16 +210,23 @@ def _panel(panel: Mapping, like: Collection[str]) -> Iterator[_Line]:
 
 
 # --------------------------------------------------------------------------- the columns
-def _several(body: Sequence[_Line], base: str, runs: Sequence[str], own: Mapping[str, str]) -> list[str]:
+def _several(
+    body: Sequence[_Line], base: str, runs: Sequence[str], own: Mapping[str, str], drawn: Collection[str]
+) -> list[str]:
     """The base, and each run's change. own: the projects of studies as they are, which have a range and what moves it most, and
-    what each is called."""
-    marks = any(_mark(line, name) == " ?" for line in body if line.row for name in runs if name not in own)
+    what each is called. drawn: the columns of studies."""
+
+    def mark_of(line: _Line, name: str) -> str:
+        found = _mark(line, name)
+        return "  " if found == NONE and name in drawn else found
+
+    marks = any(mark_of(line, name).strip() for line in body if line.row for name in runs if name not in own)
     most = NAMES[len(runs)]
 
     def cells(line: _Line, name: str) -> list[str]:
         if name in own:
             return [_range(line, name), line.row["changes"].get(name, {}).get("moved_by") or mark("quiet", "-")]
-        return [_toned(line, name, _change(line, name) + (_mark(line, name) if marks else ""))]
+        return [_toned(line, name, _change(line, name, True) + (mark_of(line, name) if marks else ""))]
 
     names = [_folded(base, most)]
     for name in runs:
@@ -309,17 +318,25 @@ def _points(x: float) -> str:
     return said if float(said) else said[1:]
 
 
-def _change(line: _Line, name: str) -> str:
-    """The change of a run: in points for a share, else in percent of what it is from; - where one of them has no value."""
+def _change(line: _Line, name: str, reach: bool = False) -> str:
+    """The change of a run: in points for a share, else in percent of what it is from; - where one of them has no value.
+    reach: with how far its range goes to either side, where it goes as far to both, as the range of chance does."""
     change = line.row["changes"].get(name, {}).get("change")
     if change is None:
         return "-"
     if change == 0:
         return "0"
-    if line.share:
-        return f"{_points(change)} pts"
     was = _was(line, name)
-    return _relative(change / was) if was else f"{'+' if change > 0 else ''}{_number(change)}"
+    c = line.row["changes"][name]
+    far = c["high"] - change if reach and c["low"] is not None and c["high"] is not None else 0.0
+    if far <= 0 or abs(change - c["low"] - far) > 1e-6 * far:  # a study's draws may go farther to one side
+        far = 0.0
+    if line.share or was:
+        size = 100 * far / (1.0 if line.share else was)
+        more = f" ±{size:.{2 if size < 0.05 else 1}f}" if far else ""
+    if line.share:
+        return f"{_points(change)}{more} pts"
+    return f"{_relative(change / was)}{more}" if was else f"{'+' if change > 0 else ''}{_number(change)}"
 
 
 def _toned(line: _Line, name: str, shown: str) -> str:
@@ -328,7 +345,7 @@ def _toned(line: _Line, name: str, shown: str) -> str:
     if line.label in (SECONDS, MEMORY):
         return shown
     change = line.row["changes"].get(name, {}).get("change")
-    small = not change or not re.search("[1-9]", shown.partition("(")[2] or shown) or _mark(line, name) == " ?"
+    small = not change or not re.search("[1-9]", shown.partition("(")[2] or shown) or _mark(line, name) == MAY
     return mark("quiet", shown) if small else signed(shown, change)
 
 
@@ -342,9 +359,16 @@ def _relative(x: float) -> str:
     return f"{x:+.2%}" if abs(x) < 0.0005 else f"{x:+.1%}"
 
 
+MAY, NONE = " ?", " *"  # the marks of a change that may be chance, and of one that has no range
+
+
 def _mark(line: _Line, name: str) -> str:
     c = line.row["changes"].get(name)
-    return " ?" if c and c["low"] is not None and not c["clear"] and not c["low"] == c["high"] == 0 else "  "
+    if not c or line.label in (SECONDS, MEMORY):
+        return "  "
+    if c["low"] is None:
+        return NONE if c["change"] else "  "
+    return MAY if not c["clear"] and not c["low"] == c["high"] == 0 else "  "
 
 
 def _range(line: _Line, name: str) -> str:
@@ -380,8 +404,11 @@ def _head(found: Compared) -> list[str]:
     return [*(mark("strong", line) for line in _wrapped(first)), *rest]
 
 
-def _foot(found: Compared, chosen: Sequence[Mapping], rest: Mapping[str, Sequence[str]]) -> list[str]:
+def _foot(
+    found: Compared, chosen: Sequence[Mapping], rest: Mapping[str, Sequence[str]], body: Sequence[_Line]
+) -> list[str]:
     said = found.view.said
+    runs = [c for c in said["columns"] if c["kind"] != STUDY]
     kinds = {c["name"]: (c["kind"], c["n"]) for c in said["columns"]}
     many = {n for kind, n in kinds.values() if kind == SEEDS and n > 1}
     out = ["changes are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts"]
@@ -391,16 +418,29 @@ def _foot(found: Compared, chosen: Sequence[Mapping], rest: Mapping[str, Sequenc
             f"means over {n} seeds; ? marks a change that may be chance: the range that holds it 95 times in 100 has 0 in it"
         )
     elif many:
-        out.append(f"means over {max(many)} seeds; {seeds.FEWEST} or more tell which changes may be chance")
-    for held, runs in _studies(said["columns"]).items():
+        out.append(f"means over {max(many)} seeds")
+    if any(c["range"] == HOUSEHOLDS for c in runs):
         out.append(
-            f"the range of {_and(runs)} is that of {held}: how far the inputs can move a number, and not chance, as all its "
+            "? marks a change that may be chance: other random numbers, and other households like these, would leave it in a "
+            "range that has 0 in it (95 times in 100, worked out from how differently these households changed)"
+        )
+    if any(c["range"] for c in runs):
+        lack = any(_mark(line, c["name"]) == NONE for line in body if line.row for c in runs)
+        if lack and any(c["range"] == HOUSEHOLDS for c in runs):
+            out.append(f"* has no range, as the households alone can't tell it: {RUN_SEEDS} gives it one")
+        out.append(
+            "chance is all that these ranges hold, and not how sure the coefficients and the inputs are: choicegraph study "
+            "makes the range of those"
+        )
+    for held, studies in _studies(said["columns"]).items():
+        out.append(
+            f"the range of {_and(studies)} is that of {held}: how far the inputs can move a number, and not chance, as all its "
             "runs have the same households and random draws"
         )
     if any(c["kind"] == STUDY and not _as_it_is(c) for c in said["columns"]):
         out.append("beside a scenario of a study, ? marks a change that goes up in some draws and down in others")
-    if any(kind != STUDY and n == 1 for kind, n in kinds.values()):
-        out.append("one seed each, so a small change may be chance: run them with --seeds 4 to see which are")
+    if none := [c["name"] for c in runs if not c["range"]]:
+        out.append(f"no range for {_and(none)}, so a small change may be chance: {RUN_SEEDS} gives one")
     if any(p["few"] for p in chosen):
         out.append(f"few: fewer than {FEW} rows, where a change is easily chance")
     more, same = len(rest["more"]), len(rest["same"])

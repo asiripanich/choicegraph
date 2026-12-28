@@ -1,6 +1,7 @@
 """choicegraph compare A,B: several runs beside one base (core.compare_many), and what is printed (core.compare_table)."""
 
 import json
+import re
 import shutil
 
 import polars as pl
@@ -44,14 +45,21 @@ def test_several_runs_have_a_column_each_and_their_own_files(city, capsys):
     assert capsys.readouterr().out.endswith("what every model chose too: add --models\n")
     assert main(["compare", "short_walks", str(city), "--models"]) == 0  # what the UI's Compare screen shows of it
     was, walks = (shares(tours(runs / name), "mode")["bike"] for name in ("base", "short_walks"))
-    assert row(capsys.readouterr().out, "bike") == [f"{was:.1%}", f"{walks:.1%}", f"{100 * (walks - was):+.1f} pts"]
+    printed = row(capsys.readouterr().out, "bike")
+    assert printed[:3] == [f"{was:.1%}", f"{walks:.1%}", f"{100 * (walks - was):+.1f} pts"]
+    low, high = (float(x) for x in printed[3].removesuffix(" pts").split(" to "))  # and the range of chance
+    assert low < 100 * (walks - was) < high
     assert main(["compare", "short_walks, bikes", str(city)]) == 0
     out = capsys.readouterr().out
     lines = out.splitlines()
     assert lines[0] == "short_walks and bikes beside base" and lines[2].split() == ["base", "short_walks", "bikes"]
     was, walks = (shares(tours(runs / name), "mode") for name in ("base", "short_walks"))
     expected = [f"{was['bike']:.1%}", *(f"{100 * (x - was['bike']):+.1f} pts" for x in (walks["bike"], 1.0))]
-    assert row(out, "bike") == expected
+    assert [re.sub(r" ±[\d.]+", "", cell).removesuffix(" ?") for cell in row(out, "bike")] == expected
+    assert all("±" in cell for cell in row(out, "bike")[1:])  # how far chance could move it to either side
+    words = " ".join(out.split())
+    assert "? marks a change that may be chance: other random numbers, and other households like these" in words
+    assert "choicegraph study makes the range of those" in words
     assert max(len(line) for line in lines if str(city) not in line) <= 100
     # the files are those of one run, and the models' beside them
     now = files(runs / "short_walks" / "compare")
@@ -182,3 +190,21 @@ def test_the_same_from_python(city):
     assert folders == {"short_walks": city / "runs" / "short_walks" / "compare" / "low_income"}
     with pytest.raises(SpecError, match="no segment 'nobody'"):
         compare_many.save(Board(city), "base", ["short_walks"], "nobody")
+
+
+def test_a_change_without_a_range_says_so_and_what_gives_it_one(city, capsys):
+    """The households say how sure the tours for each person are, and not the oldest age, nor what a run that kept no tables has."""
+    runs = city / "runs"
+    capsys.readouterr()
+    set_modes(runs / "short_walks", {})
+    code = city / "runs" / "short_walks" / "outputs" / "travel" / "summaries" / "oldest.csv"
+    code.write_text("oldest\n12\n")
+    assert main(["compare", "short_walks", str(city)]) == 0
+    out = capsys.readouterr().out
+    assert row(out, "oldest")[-1] == "- *" and "±" not in out
+    assert (
+        "* has no range, as the households alone can't tell it: running both with --seeds 4 gives it one"
+        in " ".join(out.split())
+    )
+    said = json.loads((runs / "short_walks" / "compare" / "compare.json").read_text())["ranges"]
+    assert "oldest" in said["without"] and said["for_those"] == "run both with --seeds 4"
