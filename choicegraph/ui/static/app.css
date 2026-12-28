@@ -13,13 +13,6 @@
   --bad-bg: #fdebdd;
   --good: #17673a;
   --good-bg: #e7f3ec;
-  --tok-coefficient: #6420d8;
-  --tok-data: #0b5f8f;
-  --tok-constant: #8a5300;
-  --tok-function: #17673a;
-  --tok-number: #17171c;
-  --tok-text: #a03c18;
-  --tok-op: #5d5f6b;
   --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -300,11 +293,9 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .det { background: var(--acc-bg); padding: 4px 20px 12px 42px; border-bottom: 1px solid #ded0f7; }
 .det.new { padding-top: 12px; }
 .dl { display: flex; align-items: baseline; gap: 16px; }
-.dl .expr { flex: 1; min-width: 0; }
 .dl .tools { flex: none; display: flex; gap: 12px; }
 .names { display: flex; flex-wrap: wrap; gap: 4px 26px; margin-top: 6px; }
 .names > span { max-width: 640px; overflow-wrap: anywhere; }
-.nmk { color: var(--tok-data); font-size: var(--t-small); }
 .why { margin-top: 6px; }
 .sub { font-size: var(--t-body); color: #3b3c46; }
 .sub > * { padding-top: 2px; padding-bottom: 2px; display: flex; align-items: center; }
@@ -330,18 +321,7 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .bar { display: flex; align-items: flex-end; padding: 0 5px; }
 .bar > span { display: block; width: 100%; background: #8f7bd0; border-radius: 2px 2px 0 0; }
 
-/* an expression, its names, and what a name is */
-.expr { font: var(--t-code)/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.t-coefficient { color: var(--tok-coefficient); font-weight: 600; }
-.t-data, .nm.t-name, .nm.t-key { color: var(--tok-data); }
-.t-constant { color: var(--tok-constant); }
-.t-function { color: var(--tok-function); }
-.t-number { color: var(--tok-number); }
-.t-text { color: var(--tok-text); }
-.t-op, .t-keyword { color: var(--tok-op); }
-.gone { text-decoration: underline wavy var(--bad); }
-.nm { border: 0; margin: 0; padding: 0; background: transparent; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; border-radius: 3px; }
-.nm:hover, .nm.on { background: #dcecf6; text-decoration: underline dotted; text-underline-offset: 3px; }
+/* what a name of a formula is (pills.css has the formulas themselves) */
 .answer { margin: 8px 0; padding: 9px 12px; background: #fff; border: 1px solid var(--edge); border-radius: 8px; max-height: 46vh; overflow: auto; }
 .answer-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px; font-size: var(--t-body); }
 .says { font-size: var(--t-body); margin-top: 4px; }
@@ -350,7 +330,7 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .kv { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) auto; gap: 4px 18px; padding: 7px 0; border-bottom: 1px solid var(--thin); font-size: var(--t-body); }
 @media (max-width: 760px) {  /* a phone: a formula under its name */
   .kv { grid-template-columns: minmax(0, 1fr) auto; }
-  .kv > .expr, .kv > .kn + .sm { grid-row: 2; grid-column: 1 / -1; }
+  .kv > .kn + .sm { grid-row: 2; grid-column: 1 / -1; }
 }
 .kn { font-size: var(--t-small); overflow-wrap: anywhere; }
 .kl { font-size: var(--t-small); color: var(--mut); white-space: nowrap; }
@@ -1036,7 +1016,7 @@ details.summary summary { cursor: pointer; }
 .cpair i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 3px 3px 0; }
 
 /* == is two characters, whatever the font draws */
-.mono, .tx, .expr, .expr *, .txt, .opt, .kc, .kh, .mn, .slink, .diff, .chlist, .console { font-variant-ligatures: none; }
+.mono, .txt, .opt, .kc, .kh, .mn, .slink, .diff, .chlist, .console { font-variant-ligatures: none; }
 
 @media (max-width: 1100px) {
   .also { margin-left: 0; padding-bottom: 6px; }

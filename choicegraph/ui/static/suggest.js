@@ -81,9 +81,11 @@ export function suggest(names, { left, draft, right, fresh }, { term = null } = 
     add("Work it out", typed ? rank(some, typed, [["label", 6]]) : fresh ? some.sort((a, b) => (b.insert === fresh.t) - (a.insert === fresh.t)) : []);
     if (out.length) return out;
   }
+  const given = [...names.given.keys()].map((name) => named(names, names.at(name)));
+  add(names.section === "period" ? "One time of day for all" : "The options", typed ? rank(given, typed, [["label", 0], ["code", 0]]) : given);
   if (!typed) {
     const x = fresh ? names.at(names.canonical(draft) || "") : null;  // a name was opened: the others of its place
-    if (x) {
+    if (x && !names.given.has(x.name)) {
       const place = names.places.find((p) => names.of(p).some((y) => y.name === x.name)), mine = place ? names.of(place) : names.every.filter((y) => y.whose === x.whose);
       return add(place ? `${place.typed[0] || place.name}. ${place.says}` : "Others like it", mine.map((y) => named(names, y)).sort((a, b) => (b.insert === x.name) - (a.insert === x.name) || b.lift - a.lift), { of: x, place });
     }
@@ -114,7 +116,7 @@ function numbers(names, typed, others, term, add, now = null) {
   const found = rank(items, typed.replace(/\W/g, ""), [["label", 6], ["code", 4], ["says", -6]]);
   const whole = typed && names.coefs.has(typed) || names.coefs.has(`coef_${typed}`);
   const name = typed ? fitting(names, typed.replace(/\W/g, "")) : nameFor(names, others);
-  const keys = [names.usualKey, ...[...names.coefs.values()].map((c) => c.key)].filter((k, i, all) => all.findIndex((x) => x.join() === k.join()) === i).slice(0, 4);
+  const keys = [names.keyFor(others), names.usualKey, ...[...names.coefs.values()].map((c) => c.key)].filter((k, i, all) => all.findIndex((x) => x.join() === k.join()) === i).slice(0, 4);
   const made = whole || names.has(name) ? [] : keys.map((key, i) => ({ kind: "number", fresh: true, piece: keyed(names, name, key), insert: `p.${name}`, label: bare(name), code: name, look: COEF, coef: { name, key, terms: [], rows: [] },
     says: `${i ? "" : "new, "}${key.length ? `one for each ${key.map((k) => k === "alt" ? "option" : k.replace(/_/g, " ")).join(" and ")}` : "one number"}` }));
   const have = others.some((p) => p.k === "name"), mine = () => add("In this model", found);
@@ -178,7 +180,7 @@ export function faults(names, ps) {
     }
     const x = names.piece(ps, i);
     if (x) { if (x.late.length && !x.used) tell(i, `${x.word} is still empty here: ${x.late[0]} fills it, a later step`); return; }
-    if (names.got.keys.includes(p.t) && ps[i - 1]?.t === "[") return;
+    if (names.got.keys.includes(p.t) && ps[i - 1]?.t === "[" || names.section === "period" && !names.given.size && /^\w+$/.test(p.t)) return;  // no skims here to tell the period by
     const head = p.t.slice(0, Math.max(0, p.t.lastIndexOf("."))), place = head && names.place(head), tail = last(p.t);
     if (p.t === "alt") { tell(i, "alt stands in the brackets of a coefficient only"); return; }
     if (head === "c") { const c = near(tail, [...names.constants.keys()]); tell(i, `There is no constant ${p.t}`, c && `c.${c}`); return; }

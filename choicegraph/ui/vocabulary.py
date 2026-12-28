@@ -29,7 +29,7 @@ from ..spec_tree import LEGS, SKIM_NS, ZONE_NS
 from ..timetable import FEATURES
 from .files import plain, read
 from .page import meaning
-from .parts import ATTRIBUTES, PREPARE
+from .parts import ATTRIBUTES, PREPARE, alternatives_of, covers, sets_of
 from .settings import note_at
 from .words import Words, plain_name
 
@@ -107,15 +107,17 @@ def names_of(ws: "Workspace", step_id: str, file: str | None) -> dict:
     if opened is None:
         raise SpecError(f"{step_id} has no spec {file or ''}".rstrip())
     words = Vocabulary(opened.names, loaded.words, [t.text for t in opened.view.terms])
-    return words.json(_Filled(loaded, step_id, words.names.chooser), _skims(loaded), _constants(ws, loaded))
+    skims, periods = _skims(loaded)
+    out = words.json(_Filled(loaded, step_id, words.names.chooser), skims, _constants(ws, loaded))
+    return {**out, "periods": periods}
 
 
 class _Filled:
     """What the columns hold when a step runs."""
 
     def __init__(self, loaded: "_Loaded", step_id: str, chooser: str | None) -> None:
-        ids = list(loaded.ids)
-        before = set(ids[: ids.index(step_id)])
+        self.order = list(loaded.ids)
+        before = {*self.order[: self.order.index(step_id)]}
         package, index = loaded.ids[step_id]
         graph, writers, self.declared = loaded.graph, loaded.writers(), loaded.declarations
         # what the inputs have, also of a column that a later step writes again
@@ -135,23 +137,25 @@ class _Filled:
                 self.made.setdefault(table, []).append(column)
 
     def waits(self, table: str, *columns: str) -> list[str]:
-        """The later steps without which these columns are empty, or what they are worked out from."""
+        """The later steps without which these columns are empty, or what they are worked out from, as they run."""
         out: dict[str, None] = {}
         for t, c in stored(self.declared, {(table, c) for c in columns}):
             out |= dict.fromkeys(self.later.get(f"{t}.{c}", ()))
             if t in self.empty:
                 out |= dict.fromkeys(self.later[f"{t} rows"])
-        return [step.partition(".")[2] for step in out]
+        return [step.partition(".")[2] for step in sorted(out, key=self.order.index)]
 
 
-def _skims(loaded: "_Loaded") -> list[str]:
-    """The skims that this machine has, and those that the steps read: a project without its data has the names of these."""
-    from ..core.world.catalog import held_skims, store_folders
+def _skims(loaded: "_Loaded") -> tuple[list[str], list[str]]:
+    """The skims that this machine has, and those that the steps read, as a project without its data has the names of these;
+    and the periods that the skims here are of."""
+    from ..core.world.catalog import held_periods, store_folders
+    from ..skimstore import ALL
 
     decl = loaded.decl
-    there = [s for s in store_folders(decl.skims, decl.root, decl.options) if (s / "manifest.json").exists()]
+    held = held_periods(s for s in store_folders(decl.skims, decl.root, decl.options) if (s / "manifest.json").exists())
     read_by = {name for t in loaded.graph.touched for table, name in t.reads if table == SKIMS}
-    return sorted(held_skims(there) | read_by)
+    return sorted({*held} | read_by), sorted({p for some in held.values() for p in some} - {ALL})
 
 
 def _constants(ws: "Workspace", loaded: "_Loaded") -> list[dict]:
@@ -361,7 +365,9 @@ class Vocabulary:
                 continue
             same = next((p for p in out if p.way == way), None)
             if same is not None:  # another name for the same row: the alias of its table
-                same.typed.append(name)
+                same.typed = [*dict.fromkeys([*same.typed, name])]
+                if not paths and name in self.read and same.name not in self.read:  # as the spec writes it already
+                    same.name = name
                 continue
             holds, link = way[-1].split(".") if way else (str(mine), name)
             called, zone = self._called(holds, link), table == ZONES
@@ -502,11 +508,14 @@ class Vocabulary:
         return f"{place.name}.{column}" if place else ""
 
     def _each(self, skims: list[str]) -> list[dict]:
-        """What `od[alt].` can read inside `for alt in`: the ends of the names of the skims that the options have."""
-        sets = self.raw.get("skim_sets")
-        starts: set[str] = set()
-        for says in sets.values() if isinstance(sets, dict) else ():
+        """What `od[alt].` can read inside `for alt in`: the ends of the names of the skims that the options have. Those of an
+        option begin with its name, or with what skim_sets: says."""
+        sets, options = self.raw.get("skim_sets"), alternatives_of(self.raw)
+        starts, alone = set(), set(options)
+        for under, says in sets.items() if isinstance(sets, dict) else ():
             starts |= {str(v) for v in says.values()} if isinstance(says, dict) else {str(says)}
+            alone -= {*covers(str(under), options, sets_of(self.raw))}
+        starts |= alone
         ends = {s[len(p) + 1 :] for s in skims for p in starts if s.startswith(f"{p}_")}
         return [_short(name=e, word=self._skim(e), holds="number") for e in sorted(ends)]
 

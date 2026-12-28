@@ -96,7 +96,7 @@ export function formulaOf(model, one, view = "words", { narrow = false, ask = nu
   if (view === "text") return html`<code class="raw">${one.text}</code>`;
   const names = readerOf(model), { ps, means } = cut(names, one), missing = one.missing || [];
   const draw = (i) => {
-    const x = shown(names, ps, i, view, (j) => means[j]), it = piece(x, i, `${view === "names" ? "mono" : ""}${ps[i].k === "coef" && missing.includes(ps[i].name) ? " gone" : ""}${ask && means[i] && means[i].ref === on ? " on" : ""}`, narrow && !i && x.look === COEF && view === "words");
+    const x = shown(names, ps, i, view, (j) => means[j]), it = piece(x, i, `${view === "names" ? "mono" : ""}${ps[i].k === "coef" ? missing.includes(ps[i].name) ? " gone" : "" : means[i] && means[i].nowhere ? " gone" : ""}${ask && means[i] && means[i].ref === on ? " on" : ""}`, narrow && !i && x.look === COEF && view === "words");
     return ask && means[i] ? html`<button class="asks" aria-expanded=${means[i].ref === on ? "true" : "false"} aria-label=${`${ps[i].t}: show what it is`} onClick=${() => ask(means[i].ref)}>${it}</button>` : it;
   };
   const it = html`<span class="fx">${groups(ps).map((g) => g.length > 1 ? html`<span class="tied">${g.map(draw)}</span>` : draw(g[0]))}</span>`;

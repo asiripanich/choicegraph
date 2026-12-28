@@ -67,6 +67,7 @@ class Meaning:
     rows: list[str] = field(default_factory=list)  # for a column no step writes by name, those that make its rows
     file: str | None = None  # the spec behind a logsum, as this step lists it
     column: tuple[str, str] | None = None  # the table and column it is
+    nowhere: bool = False  # no file of the project has it
     word: str = ""  # how it shows in a formula, in a word or two
     whose: str = ""  # whose data it is: a table, or what vocabulary.py calls the rest
     codes: dict[str, str] = field(default_factory=dict)  # what its values mean, as a formula writes them
@@ -467,7 +468,7 @@ class Names:
     def _constant(self, name: str) -> Meaning:
         name = name.split(".")[0]
         if name not in self.constants:
-            return Meaning(f"c.{name}", "constant", "constants.yaml has no such name.")
+            return Meaning(f"c.{name}", "constant", "constants.yaml has no such name.", nowhere=True)
         return Meaning(
             f"c.{name}", "constant", f"From {self.origins.get(name, 'constants.yaml')}.", value=self.constants[name]
         )
@@ -536,16 +537,17 @@ class Names:
                 return Meaning(
                     label, "measure", "A value one package makes for others.", steps=self.written.get(full, [])
                 )
-            return Meaning(label, "column", says or "Nothing the project declares has this name.")
+            return Meaning(label, "column", says or "Nothing the project declares has this name.", nowhere=not says)
         full = f"{table}.{column}"
         formula = entity.derived.get(column)
         steps = self.written.get(full, [])
         known = [f"Column {column} of {table}." if column in entity.columns or formula or steps else ""]
-        if f"{table}.{column}" in self.declared.links:
+        nowhere = not known[0] and full not in self.declared.links
+        if full in self.declared.links:
             known = [f"Link from {table} to {self.declared.links[full].target}."]
         elif formula:
             known = [f"Column {column} of {table}, worked out in entities.yaml:"]
-        elif not known[0]:
+        elif nowhere:
             known = [f"Column {column} of {table}, which no entities.yaml lists."]
         declared = entity.attrs.get(column)
         if declared is not None:
@@ -555,6 +557,7 @@ class Names:
             "column",
             " ".join(t for t in [says, *known] if t),
             column=(table, column),
+            nowhere=nowhere,
             value={str(k): v for k, v in declared.codes.items() if v} or None if declared is not None else None,
             formula=self.tokens(str(formula)) if formula else [],
             steps=steps,

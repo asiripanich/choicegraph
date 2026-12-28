@@ -47,7 +47,7 @@ export function Formulas({ model, section, find, open, step, edit }) {
   };
   const send = (op, p, more) => edit(op, { section: p.section, under: p.under, name: p.name, was: p.text, ...more });
   // plain: it can not be taken out
-  const writer = (p, title, plain) => html`<${TermEditor} key=${idOf(p)} model=${model} section=${section} held=${editing} title=${title} what="formula" below hint=${HINT[section]}
+  const writer = (p, title, plain) => html`<${TermEditor} key=${idOf(p)} model=${model} section=${/^od\./.test(p.name) ? /period$/.test(p.name) ? "period" : "end" : section} held=${editing} title=${title} what="formula" below hint=${HINT[section]}
     save=${({ text, name }) => send("set_formula", p, { text, says: name })} close=${close} remove=${plain ? null : async () => { if (await send("delete_formula", p)) shut(editing); }} />`;
   const row = (p, name, title, plain) => {
     const at = `p${p.index}`, fixed = p.name.endsWith(":"), mine = editing && editing.id === idOf(p);

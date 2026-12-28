@@ -269,6 +269,7 @@ def _terms_of(text: str) -> tuple[str, list]:
     return key, list(raw[key])
 
 
+_BLOCK = re.compile(r"(\s*-\s+[>|][-+\d]*)\s*(#.*)?$")  # the first line of an item that is written as a block
 # quoted text, or a comment: a # at the start of a line or after a space
 _QUOTE_OR_COMMENT = re.compile(r"""'[^']*'|"[^"]*"|(?:^|(?<=\s))#(.*)""", re.MULTILINE)
 
@@ -361,6 +362,11 @@ def edit_terms(
         if name is None:
             comment = comment or item_comment(lines[first - 1 : last], items[index])
         body = [s + "\n" for s in _item(_indent(lines[first - 1]), words, comment)]
+        head = _BLOCK.match(lines[first - 1])
+        if head and words == one_line(
+            items[index]
+        ):  # only what it is called: the lines of the formula stay as they are
+            body = [f"{head[1]}{comment}\n", *lines[first:last]]
         lines[first - 1 : last] = body
         want[index] = words
     elif op == "add_term":

@@ -13,7 +13,7 @@ const SPACE = 8;  // px that the list keeps from the edges of the window
 
 // ed: the formula and its caret (caret.js), which put(ed) changes. parts: what the list has. bad: which pieces are wrong.
 // docked: the list stands under the box, and does not float. done(how, force): "enter" or "tab"; force: whatever is wrong with it.
-// remark(words): a comment that was typed or pasted. numbersOf(name): the numbers of a coefficient, by the heads of the table.
+// remark(words, typed): a comment that was pasted, or that is typed on in the box of the name. numbersOf(name): the numbers of a coefficient, by the heads of the table.
 // children: what stands under the formula
 export function FormulaBox({ names, ed, put, parts, view, term, bad, hint, docked, done, cancel, remark, numbersOf, children }) {
   const [sel, setSel] = useState(null);  // which of the list the person moved to; null for none
@@ -39,13 +39,14 @@ export function FormulaBox({ names, ed, put, parts, view, term, bad, hint, docke
     const el = input.current;
     back();
     if (ed.fresh) el.select(); else el.setSelectionRange(el.value.length, el.value.length);
+    el.parentNode.scrollIntoView({ block: "nearest" });
   }, [ed.fresh, ed.fresh && ed.draft, ed.left.length, ed.right.length, view]);
 
   const more = (words) => suggest(names, { ...ed, draft: words, fresh: null }, { term }).some((p) => p.items.length);
   const write = (e) => {
     const { value } = e.target;
     if (e.isComposing) { put({ ...ed, draft: value, fresh: null, all: false }); return; }  // the letters are not final yet
-    if (/#/.test(value) && !/^['"]/.test(value)) { remark(noteIn(value)); go(caret.type(names, ed, value.replace(/#.*/, ""), more)); return; }
+    if (/#/.test(value) && !/^['"]/.test(value)) { go(caret.type(names, ed, value.replace(/#.*/, ""), more)); remark(noteIn(value), true); return; }
     go(caret.type(names, ed, value, more));
   };
   const key = (e) => {
@@ -111,7 +112,7 @@ export function FormulaBox({ names, ed, put, parts, view, term, bad, hint, docke
           enterkeyhint="done" onInput=${write} onCompositionEnd=${(e) => go(caret.type(names, ed, e.target.value, more))} onKeyDown=${key} onFocus=${() => setHere(true)} onBlur=${() => setHere(false)}
           onCopy=${(e) => copy(e)} onCut=${(e) => copy(e, true)} onPaste=${paste} /></span>
       ${ed.right.map((t, i) => draw(t, ed.left.length + i))}</div>
-    <span class="unseen" id="wtext">${all.length ? text() : ""}</span>
+    <span class="unseen" id="wtext">${all.length || ed.fresh ? text() : ""}</span>
     ${children}
     ${docked ? html`<${Keys} names=${names} ed=${ed} go=${go} more=${more} back=${back} />` : null}
     ${open ? html`<${List} ...${{ names, ed, parts, items, at, view, term, docked, take, id, numbersOf, see: setSel, by: input }} />` : null}

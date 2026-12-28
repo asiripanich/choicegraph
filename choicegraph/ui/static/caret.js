@@ -12,22 +12,24 @@ const sum = (t) => ["+", "-", "and", "or", "not"].includes(t.t) || COMPARE.has(t
 
 export const begin = (text) => ({ ...START, left: pieces(text), right: [] });
 // the formula with a number in front of it, which all of it is multiplied by
-export const numbered = (names, ps, name) => { const ed = accept(names, { ...START, left: [], right: ps }, { kind: "number", piece: keyed(names, name) }); return [...ed.left, ...ed.right]; };
+export const numbered = (names, ps, name) => { const ed = accept(names, { ...START, left: [], right: ps }, { kind: "number", piece: keyed(names, name, names.keyFor(ps)) }); return [...ed.left, ...ed.right]; };
 export const pieceText = (names, t) => t.k === "coef" ? `p.${t.name}` : t.k === "name" ? names.short(t.t) : t.t;  // as it is typed
 
-// what is typed, as the file has it: hh.num_workers is chooser.num_workers there, and a coefficient is read by its key
-export function settle(names, ps) {
+// what is typed, as the file has it: hh.num_workers is chooser.num_workers there, and a coefficient is read by its key.
+// around: what else the formula has
+export function settle(names, ps, around = []) {
   return ps.map((t, i) => {
-    if (t.k === "coef" && !t.key.length && !t.t.endsWith("]")) return keyed(names, names.coef(t.name));
+    if (t.k === "coef" && !t.key.length && !t.t.endsWith("]")) return keyed(names, names.coef(t.name), undefined, [...around, ...ps.filter((x) => x !== t)]);
     if (t.k !== "name" || ps[i + 1]?.t === "(" || names.counted(ps, i)) return t;
     const full = names.canonical(t.t);
     return full && full !== t.t ? { ...t, t: full } : t;
   });
 }
-export function keyed(names, name, key = (names.coefs.get(name) || { key: names.usualKey }).key) {
+export function keyed(names, name, key = names.coefs.get(name)?.key, around = []) {
+  key ||= names.keyFor(around);
   return { k: "coef", name, key, t: `p.${name}${key.length ? `[${key.join(", ")}]` : ""}` };
 }
-const typed = (names, ed) => ed.fresh ? [ed.fresh] : ed.draft.trim() ? settle(names, pieces(ed.draft)) : [];
+const typed = (names, ed) => ed.fresh ? [ed.fresh] : ed.draft.trim() ? settle(names, pieces(ed.draft), [...ed.left, ...ed.right]) : [];
 export const whole = (names, ed) => [...ed.left, ...typed(names, ed), ...ed.right];
 
 // `p.x * age > 15` compares the product: where a term multiplies its coefficient by a name, a comparison is of the name alone
@@ -80,12 +82,12 @@ export function type(names, ed, value, more = () => false) {
   if (!ps.length) return { ...now, draft: "" };
   if (/^[A-Za-z][\w-]*(\s+[\w-]*)+$/.test(v) && ps[0].k === "name" && !names.canonical(ps[0].t) && more(v)) return { ...now, draft: v };  // plain words: "shops by car"
   const done = spaced || WHOLE.has(end.t) || end.k === "coef" && end.t.endsWith("]") || end.k === "str" && end.t.length > 1 && end.t.at(-1) === end.t[0];
-  const out = put(names, now, settle(names, done ? ps : ps.slice(0, -1)));
+  const out = put(names, now, settle(names, done ? ps : ps.slice(0, -1), [...now.left, ...now.right]));
   return done ? out : { ...out, draft: end.t };
 }
 // a text that is put in as it is, with the short names written out
 export function paste(names, ed, text) {
-  const ps = pieces(text), long = settle(names, ps);
+  const ps = pieces(text), long = settle(names, ps);  // a coefficient as it is
   return put(names, ed.all ? { ...ed, left: [], right: [] } : settled(names, ed), ps.map((t, i) => t.k === "coef" ? t : long[i]));
 }
 

@@ -49,7 +49,7 @@ function Answer({ model, trail, open, step, follow, back, close }) {
     ${m.says ? html`<div class="says">${m.says}</div>` : null}
     ${m.value !== null && !table ? html`<div class="mono value">${String(m.value)}</div>` : null}
     ${table ? html`<div class="codes">${table.map(([k, v]) => html`<span><b class="mono">${k}</b> ${String(v)}</span>`)}</div>` : null}
-    ${m.formula.length ? html`<p class="expr"><${Formula} model=${model} one=${ofTokens(m)} /></p>` : null}
+    ${m.formula.length ? html`<p class="says"><${Formula} model=${model} one=${ofTokens(m)} /></p>` : null}
     ${parts.length ? html`<div>${parts.map((p) => html`<${PartRow} key=${p.index} model=${model} part=${p} name=${p.under || (p.section === "settings" ? p.name : "")} ask=${follow} />`)}</div>` : null}
     ${[["Written by", m.steps], ["Its rows are made by", m.rows]].map(([how, steps]) => steps.length ? html`<div class="says">${how} ${
       steps.map((s, i) => html`${i ? ", " : ""}<button class="slink" onClick=${() => open(s)}>${labelOf(s)}</button>`)}</div>` : null)}

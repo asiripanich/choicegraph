@@ -1,7 +1,8 @@
 // What the names of a formula are, and what may be typed for each. The model says what the names that it reads already mean
 // (model.names); every other name that a formula here can read is in the server's list (GET names, ui/vocabulary.py), which is
 // asked for when a formula is opened. A formula is a term, an attribute, a rule of what is on offer, or a prepared column:
-// the last is worked out for the choosers alone, so it reads their columns by bare names, and no coefficient.
+// the last is worked out for the choosers alone, so it reads their columns by bare names, and no coefficient. Two settings are
+// written here as well: an end of the way that the skims are read for ("end"), and the time of day for that ("period").
 import { createContext, useContext, useEffect, useMemo, useState } from "./vendor/preact-htm.js";
 import { api } from "./common.js";
 import { callAround, comparedWith, pieces } from "./syntax.js";
@@ -42,6 +43,9 @@ export class Names {
     this.constants = by(got && got.constants);
     this.each = by(got && got.each);
     this.rows = by(prepare && got && got.prepared.rows);
+    // what a setting takes in place of a formula
+    this.given = by(section === "end" ? [{ name: "alt", word: "each option", whose: "zones", says: "Each of the zones to choose from" }] :
+      section === "period" && got ? got.periods.map((name) => ({ name, word: name, whose: "skims", says: "This time of day for all of them" })) : []);
     // the model's own names, as a formula here writes them. The attributes are worked out later than the prepared columns
     const own = (got ? got.own : []).filter((x) => !prepare || x.name.startsWith("chooser."));
     this.own = by(prepare ? own.map((x) => ({ ...x, name: last(x.name) })) : own);
@@ -55,9 +59,10 @@ export class Names {
     return this.found.get(name);
   }
   find(name) {
+    if (this.given.has(name)) return this.entry(name, this.given.get(name));
     const read = this.model.names[name] || (this.prepare && this.model.names[`chooser.${name}`]) || null;
     const more = this.own.get(name) || this.column(name) || this.constant(name) || null;
-    if (!more && (!read || read.kind === "column" && !read.column)) return null;  // the model names it, and nothing has it
+    if (!more && (!read || read.nowhere)) return null;  // the model names it, and nothing has it
     return this.entry(name, { ...more, ...(read && { word: read.word, whose: read.whose, codes: read.codes }), ...(read && !more && { says: read.says, value: read.value }) }, !!read);
   }
   entry(name, x, used = false) {
@@ -152,6 +157,20 @@ export class Names {
     return this.numbers;
   }
   get usualKey() { return this.coefs && this.usual; }
+  // How a new number is read in a term that has the pieces ps: by option where nothing else there differs from one option to the
+  // next, as the same amount for all of them changes no choice; and by the index that most such numbers have
+  keyFor(ps) {
+    if (!this.model.columns.some((c) => c !== "value")) return this.usualKey;
+    const each = !ps.some((p) => p.k === "name" ? this.varies(p.t) : p.k === "coef" && p.key.includes("alt")), count = new Map();
+    for (const { key, terms } of this.coefs.values()) if (terms.length && key.includes("alt") === each) count.set(key.join(), { key, n: (count.get(key.join()) || { n: 0 }).n + 1 });
+    return [...count.values()].sort((a, b) => b.n - a.n).map((x) => x.key)[0] || (each ? ["alt"] : []);
+  }
+  varies(name, seen = new Set()) {  // an attribute that is given option by option, or worked out from one
+    if (/\[/.test(name) || name.startsWith("alt.")) return true;
+    if (seen.has(name)) return false;
+    seen.add(name);
+    return this.model.parts.some((p) => p.section === "attributes" && p.name === name && (p.under || pieces(p.text).some((x) => x.k === "name" && this.varies(x.t, seen))));
+  }
   has = (coef) => this.model.rows.some((r) => r.name === coef);
   // the coefficient that is meant by what is typed after p.: drivers_2 is coef_drivers_2, when no other is called that
   coef(typed) {

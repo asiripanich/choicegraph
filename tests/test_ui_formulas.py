@@ -49,6 +49,20 @@ def test_a_formula_is_changed_at_its_line_and_undone(ws):
     assert made(ws, "set_formula", **odd)[1:] == [
         "+  walk: >-  # A mile and a bit", "+    where(person.kind == 'a: b', 1, 0) > 0"
     ]  # fmt: skip
+    # what it is can change alone, and be taken out
+    same = {**odd, "was": odd["text"]}
+    assert made(ws, "set_formula", **same, says="Near enough")[-1] == "+  walk: >-  # Near enough"
+    assert made(ws, "set_formula", **same, says="") == ["-  walk: >-  # Near enough", "+  walk: >-"]
+    # one that is written over two lines has no place for a comment, so it goes in a block with it
+    spec = ws.root / SPEC
+    spec.write_text(spec.read_text().replace("  bike: od.dist <= 12\n", "  bike: od.dist\n    <= 12\n"))
+    bike = formula("availability", "od.dist <= 12", was="od.dist <= 12", under="bike")
+    assert made(ws, "set_formula", **bike, says="Not too far") == [
+        "-  bike: od.dist", "-    <= 12", "+  bike: >-  # Not too far", "+    od.dist <= 12"
+    ]  # fmt: skip
+    spec.write_text(
+        spec.read_text().replace("  bike: >-  # Not too far\n    od.dist <= 12\n", "  bike: od.dist <= 12\n")
+    )
     (item,) = ws.changes()["groups"][0]["items"]
     assert item["name"] == "availability of walk"
     ws.undo({"items": [item["id"]]})
@@ -196,8 +210,7 @@ def test_a_column_of_an_option_comes_and_goes_and_leaves_the_other_cells_as_they
     assert with_column("name,value\nk,2\n", "c", None) == "name,value\nk,2\n"  # no alternative has a column
 
 
-def test_the_names_a_formula_can_read_are_sent(ws):
+def test_the_options_and_the_groups_of_them_are_sent(ws):
     model = ws.step(MODE)["model"]
-    assert "where" in model["reads"]["functions"] and "parking_cost" in model["reads"]["zones"]
     assert model["options"][0] == {"code": "drive_alone", "name": "Drive alone"}
     assert model["sets"]["auto"] == ["drive_alone", "shared_ride"]

@@ -58,6 +58,7 @@ OPS = (*FORMULA_OPS, *OPTION_OPS, *NEST_OPS, GAIN)
 SCALE = "mu"
 TOGETHER = "interactions"
 _NAME = re.compile(r"[^\W\d]\w*|\d+")
+_BLOCK = re.compile(r"(.*?:\s+[>|][-+\d]*)\s*(#.*)?$")  # the line of a key whose text is written as a block below it
 MOVED_ON = "the spec changed since the page read it; it has been read again"
 
 
@@ -248,8 +249,16 @@ def dressed(text: str, path: tuple[str, ...], words: str, comment: str | None) -
         return text
     first, last = kids[path[-1]]
     lines = text.splitlines(keepends=True)
-    if first != last or "{" in lines[first - 1].partition(":")[0]:
+    if "{" in lines[first - 1].partition(":")[0] or first != last and comment is None:
         return text
+    if first != last:  # written over several lines, which stay when they are a block: the comment goes beside the key
+        ind, key = _indent(lines[first - 1]), lines[first - 1].partition(":")[0].strip()
+        if head := _BLOCK.match(lines[first - 1]):
+            lines[first - 1] = f"{head[1]}{comment}\n"
+        else:
+            lines[first - 1 : last] = [f"{ind}{key}: >-{comment}\n", f"{ind}  {words}\n"]
+        out = "".join(lines)
+        return out if load_yaml(out) == load_yaml(text) else text
     held = _comments(text).get(first - 1)
     said = comment if comment is not None else f"  {held[1]}" if held else ""
     line = lines[first - 1][: held[0]] if held else lines[first - 1]
