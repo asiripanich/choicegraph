@@ -175,6 +175,7 @@ can change between releases, and no compatibility shims are kept.
 - **`skills install` and `skills list` find the project** from a folder inside it, as the other commands do. They took the folder they were given in.
 - **Seventeen projects and policies to try on the whole Bay Area**: `examples/mtc_region/policies.py` writes them as scenarios (tolls, fares, a rail line, a closed bridge, more
   and fewer jobs), and `check_policies.py` sets each result beside what a planner would expect ([the cases](docs/bay-area.md#try-projects-and-policies-on-it)).
+  A docs page shows what [six of them do to all 2.9 million households](docs/bay-area-policies.md), on charts and maps.
 - **`run --scenario` takes a list of any length.** Names of more than 255 letters in all stopped with `File name too long`.
 
 ### A range on every forecast

@@ -36,7 +36,7 @@ one to explain, not a fault yet. The ranges are in `check_policies.py`.
 | `bart_twice` | BART runs twice as often | BART boardings +10 to +60% |
 | `geary_rail` | a rail line under Geary, every 5 minutes, in place of the 38R bus | boardings on Geary +20 to +200% |
 | **Roads** | | |
-| `bay_bridge_closed` | no cars between Oakland and Yerba Buena Island | no car on the bridge, BART +3 to +80%, more hours on the road |
+| `bay_bridge_closed` | no cars between Oakland and Yerba Buena Island; the buses still cross | no car on the bridge, BART +3 to +80%, more hours on the road |
 | `wider_101` | a lane more each way, San Francisco to San Jose | miles on US 101 +1 to +20% |
 | **Land use** | | |
 | `downtown_jobs_up` | a quarter more jobs in downtown San Francisco | people who work there +18 to +27%, more transit |

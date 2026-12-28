@@ -99,7 +99,7 @@ def scenarios(work: Path) -> dict[str, dict]:
         },
         # roads
         "bay_bridge_closed": {
-            "description": "the Bay Bridge is closed between Oakland and Yerba Buena Island, all day, both ways",
+            "description": "no cars on the Bay Bridge between Oakland and Yerba Buena Island, all day, both ways; the buses still cross",
             "inputs": {"links": save(close_span(network.links_table(roads)), "bay_bridge_closed_links")},
         },
         "wider_101": {
