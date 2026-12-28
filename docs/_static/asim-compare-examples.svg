@@ -213,12 +213,12 @@
   <rect class="cg-f-rest" x="600" y="254" width="16" height="18" rx="3"/>
   <rect class="cg-f-rest" x="620" y="254" width="16" height="18" rx="3"/>
   <rect class="cg-f-rest" x="640" y="254" width="16" height="18" rx="3"/>
-  <rect class="cg-c1" x="660" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="660" y="254" width="16" height="18" rx="3"/>
   <rect class="cg-c1" x="680" y="254" width="16" height="18" rx="3"/>
   <rect class="cg-c1" x="700" y="254" width="16" height="18" rx="3"/>
   <rect class="cg-c1" x="720" y="254" width="16" height="18" rx="3"/>
   <rect class="cg-c2" x="740" y="254" width="16" height="18" rx="3"/>
   <rect class="cg-wait" x="760" y="254" width="16" height="18" rx="3"/>
-  <text class="cg-sub" x="786" y="268">23 of 28</text>
+  <text class="cg-sub" x="786" y="268">24 of 28</text>
   <text class="cg-sub" x="10" y="300">One square for each model, and beside them how many of the compared ones choose the same. 2,000 to 5,000 households, the starter 10,000.</text>
 </svg>

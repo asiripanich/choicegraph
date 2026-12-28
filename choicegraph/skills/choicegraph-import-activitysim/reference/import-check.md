@@ -174,7 +174,7 @@ production_semcog on 3,000), and the MTC starter on 10,000 households of the who
 | prototype_mwcog | 27 of 29 | `stop_frequency`, 34 of 3,397; `non_mandatory_tour_scheduling`, 2 of 1,409 |
 | placeholder_psrc | 18 of 19 | `stop_frequency`, 75 of 5,890 |
 | production_semcog | 22 of 23 | `stop_frequency`, 124 of 7,025 |
-| the MTC starter | 23 of 28 | 1,910 choices of four models, 1,876 of them in `trip_mode_choice`; the same 5 of 192 columns |
+| the MTC starter | 24 of 28 | 1,885 choices of three models, 1,876 of them in `trip_mode_choice`; the same 5 of 192 columns |
 
 The command ends with 0 for each example, and with 1 for the starter because of one logsum of 15,174 in
 `non_mandatory_tour_destination`. It is 0.007 off, as a random number of its sample lies on the edge between two zones, and is no
