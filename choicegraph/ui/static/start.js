@@ -1,7 +1,7 @@
 // The first page: the projects that were opened on this computer, and three ways to a new one: a starter, a project of one's own, or
 // ActivitySim's configs. What it asks is in ui/start.py. A project opens in this window, at an address of its own.
 import { html, render, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { api, plural } from "./common.js";
+import { api, focusOn, plural } from "./common.js";
 import { whole } from "./compare-numbers.js";
 import { FolderBox, Folders, useAsked, Why } from "./folders.js";
 import "./typed.js";
@@ -87,7 +87,7 @@ function Import({ start }) {
 // What came over, and what is left to write by hand
 function Imported({ made, name }) {
   const head = useRef(null);
-  useEffect(() => { head.current.focus(); }, []);
+  useEffect(() => { focusOn(() => head.current); }, []);
   const { left, models, notes } = made, done = !left.length && !models.length;
   return html`<section class="ccard st-card st-done" aria-labelledby="st-made"><h2 id="st-made" ref=${head} tabindex="-1">${name} is made</h2>
     <p>${plural(made.steps, "step")}. ${done ? html`<span class="fits">✓ All ${whole(made.rows)} rows came over.</span>` : `${whole(made.converted)} of ${whole(made.rows)} rows came over.`}</p>
