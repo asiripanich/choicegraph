@@ -920,6 +920,73 @@ def test_a_summary_that_is_open_makes_way_for_a_decision(app, page):
     page.get_by_role("article", name="tour_mode").wait_for()
 
 
+def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
+    """The numbers are those of the server, which tests/test_dashboard_where.py counts; here: that they are in the right places."""
+    go(page, app, "results?base=base&runs=short_walks")
+    page.get_by_role("heading", name="short_walks beside base").wait_for()
+    page.get_by_role("button", name="On a map").click()
+    card = page.get_by_role("article", name="Map")
+    page.get_by_role("combobox", name=re.compile("^Count")).select_option('["walk"]')
+    card.get_by_role("heading", name="Tours: Walk").wait_for()
+
+    def lost(where: str = "true") -> list[tuple[int, int]]:
+        """The homes' zones by how many fewer tours are on foot, counted from the tables that the runs saved."""
+        each = []
+        for run in ("base", "short_walks"):
+            tours = dashboard_city.tours(city / "runs" / run).filter(pl.sql_expr(where), pl.col("mode") == "walk")
+            each.append(dict(tours["home_zone"].value_counts().iter_rows()))
+        was, now = each
+        changes = {zone: now.get(zone, 0) - was.get(zone, 0) for zone in was | now}
+        return [(zone, n) for zone, n in changes.items() if n]
+
+    def shows(where: str = "true") -> None:
+        total = sum(n for _, n in lost(where))
+        card.locator(".cmap-total").get_by_text(f"\u2212{-total}", exact=True).wait_for()
+        rows = card.get_by_role("listitem")
+        for zone, n in lost(where):
+            row = rows.filter(has=page.get_by_text(f"Zone {zone}", exact=True))
+            assert f"{n:+d}".replace("-", "\u2212") in row.inner_text()
+
+    if (more := card.get_by_role("button", name=re.compile("^Show all"))).count():
+        more.click()
+    shows()
+    page.get_by_label("Saved segment").select_option("low_income")
+    shows("income < 60000")
+    zone = lost("income < 60000")[0][0]
+    row = card.get_by_role("listitem").get_by_role("button", name=re.compile(rf"^Zone {zone}\b"))
+    row.click()
+    card.get_by_role("status").get_by_text(f"Zone {zone}").wait_for()  # what is there in both runs
+    assert row.get_attribute("aria-pressed") == "true"
+    page.get_by_role("button", name="Percent").click()
+    page.wait_for_url(re.compile("unit=percent"))
+    card.locator(".cmap-total").get_by_text("%").first.wait_for()
+    page.get_by_label("By zone of").select_option("persons.work_zone")
+    card.get_by_text("by zone of work zone").wait_for()
+    page.reload()
+    card.get_by_text("by zone of work zone").wait_for()  # the address has it all
+    page.get_by_role("checkbox", name="short_walks").uncheck()
+    page.get_by_role("heading", name="base", exact=True).wait_for()  # a run alone has its own numbers
+    card.get_by_role("heading", name="The most").wait_for()
+
+
+def test_zones_put_together_have_one_outline_and_the_point_of_the_zone_in_their_middle(app, page):
+    """Three squares in a row, of which the first two are one area; the third is in none."""
+    go(page, app, "results")
+    made = page.evaluate(
+        """async () => {
+          const { joined } = await import("/static/zone-areas.js"), square = (x) => [[x, 0, x + 10, 0, x + 10, 10, x, 10]];
+          const zones = { points: { x: [5, 15, 25], y: [5, 6, 5] }, shapes: [square(0), square(10), square(20)], credit: "me" };
+          return [joined(zones, [0, 0, -1], ["West"]), joined({ ...zones, shapes: null }, [0, 0, 0], ["All"])];
+        }"""
+    )
+    both, dots = made
+    assert both["names"] == ["West", ""] and both["points"] == {"x": [5, 25], "y": [5, 5]} and both["credit"] == "me"
+    [outline] = both["shapes"][0]
+    corners = {tuple(outline[i : i + 2]) for i in range(0, len(outline), 2)}
+    assert corners == {(0, 0), (10, 0), (20, 0), (20, 10), (10, 10), (0, 10)} and len(outline) == 12
+    assert dots["shapes"] is None and dots["points"] == {"x": [15], "y": [6]}
+
+
 def test_a_run_made_again_under_its_name_is_compared_again(app, page, city):
     """What is shown of it stays while it is made, though it is no finished run then."""
     answers: list[str] = []
@@ -1627,6 +1694,49 @@ def test_the_streets_lie_where_the_zones_are_once_they_are_turned_on(shaped, bro
     credit.wait_for(state="detached")
     window.close()
     assert not wrong
+
+
+# how much lighter the pixels of a colour became between two pictures of the page, in the middle of them; null: it is not in the first
+LIGHTER = """async ([pngs, colour]) => {
+    const [was, now] = await Promise.all(pngs.map(async (png) => {
+        const image = new Image(), canvas = document.createElement("canvas"), c = canvas.getContext("2d");
+        image.src = `data:image/png;base64,${png}`;
+        await image.decode();
+        [canvas.width, canvas.height] = [image.width, image.height];
+        c.drawImage(image, 0, 0);
+        return c.getImageData(0, 0, image.width, image.height).data;
+    }));
+    const by = [];
+    for (let i = 0; i < was.length; i += 4) if (colour.every((x, j) => Math.abs(was[i + j] - x) < 3)) by.push(now[i + 1] - was[i + 1]);
+    return by.length ? by.sort((a, b) => a - b)[by.length >> 1] : null;
+}"""
+
+
+def test_streets_are_dark_on_a_light_zone_and_light_on_a_dark_one(shaped, browser):
+    """Pictures all in the grey of a street, on the map of the Results tab."""
+    window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+    window.route(
+        "https://tile.openstreetmap.org/**",
+        lambda route: route.fulfill(body=picture((90, 90, 90)), content_type="image/png"),
+    )
+    page = window.new_page()
+    page.set_default_timeout(10 * SECONDS)
+    go(page, shaped, "results?base=base&show=map&area=zones")
+    page.get_by_role("article", name="Map").wait_for()
+    land = page.locator(".zm-items")
+    look = lambda: base64.b64encode(land.screenshot()).decode()
+    page.wait_for_timeout(300)
+    before = look()
+    page.get_by_role("button", name="Streets").click()
+    page.get_by_role("link", name="OpenStreetMap contributors").wait_for()
+    page.wait_for_timeout(500)
+    after = look()
+    changed = {
+        name: page.evaluate(LIGHTER, [[before, after], rgb])
+        for name, rgb in {"dark": [91, 33, 201], "light": [196, 174, 248]}.items()
+    }
+    assert changed["dark"] > 40 and changed["light"] < -40, changed
+    window.close()
 
 
 def test_a_click_on_a_zone_compares_it_and_the_map_shows_a_choice_in_three_ways(shaped, page):

@@ -267,6 +267,38 @@ function drawBorders(c, g, v, r) {
   flat(c, r);
 }
 
+// The streets once more in the zones of a dark colour, where their lines and names would be too dark to read: there they are light. With the
+// colours of a zone turned into their opposites and back, what the streets darken in between becomes lighter
+function drawStreetsOnDark(c, g, v, r, shade, globe) {
+  const dark = inSight(g, v).filter((i) => isArea(g, i) && isDark(shade(i))), all = new Path2D();
+  if (!dark.length) return;
+  for (const i of dark) all.addPath(g.areas[i].area);
+  const opposite = () => { flat(c, r); c.globalCompositeOperation = "difference"; c.fillStyle = "#fff"; c.fillRect(0, 0, v.w + 1, v.h + 1); };
+  c.save();
+  inUnits(c, v, r);
+  c.clip(all, "evenodd");
+  for (const i of dark) {
+    c.fillStyle = shade(i);
+    c.fill(g.areas[i].area, "evenodd");
+  }
+  opposite();
+  for (let twice = 0; twice < 2; twice++) drawStreets(c, v, r, globe);  // they are pale, for the light zones
+  opposite();
+  c.restore();
+  inUnits(c, v, r);
+  c.lineWidth = 1 / (v.k * r);
+  c.strokeStyle = "rgba(255,255,255,.8)";
+  for (const i of dark) c.stroke(g.areas[i].borders);
+  flat(c, r);
+}
+
+// colour: "#rrggbb", or nothing
+function isDark(colour) {
+  if (!/^#[\da-f]{6}$/i.test(colour || "")) return false;
+  const [red, green, blue] = [1, 3, 5].map((at) => (parseInt(colour.slice(at, at + 2), 16) / 255) ** 2.2);
+  return 0.21 * red + 0.72 * green + 0.07 * blue < 0.18;
+}
+
 function drawCircles(c, g, v, r, seen, small) {
   c.lineWidth = 1 / r;
   c.strokeStyle = RIM;
@@ -926,6 +958,7 @@ function start(box) {
     const c = ground.getContext("2d", { alpha: false }), { some, missing } = drawStreets(c, v, r, props.zones.globe);
     if (missing.length) asking = setTimeout(() => fetchTiles(missing, came), 120);
     if (some && !props.shade) drawBorders(c, g, v, r);
+    if (some && props.shade) drawStreetsOnDark(c, g, v, r, props.shade, props.zones.globe);
     return some;
   }
 

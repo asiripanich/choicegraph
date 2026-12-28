@@ -25,7 +25,7 @@ Read a reference page when you need its rules, not all of them first:
 - `reference/estimation.md`: fit coefficients to a survey's choices with `choicegraph estimate` (experimental);
   `reference/estimation-models.md`: destinations, tour schedules, day patterns, joint tours, stops and vehicles.
 - `reference/explain.md`: ask why choosers chose what they chose, what would change it, and what cannot be explained.
-- `reference/ui.md`: the browser app, `choicegraph ui` (experimental), and what it writes; `reference/ui-model.md`, `reference/ui-run.md`, `reference/ui-results.md`: its tabs.
+- `reference/ui.md`: the browser app, `choicegraph ui` (experimental), and what it writes; `reference/ui-model.md`, `reference/ui-run.md`, `reference/ui-results.md`, `reference/ui-map.md`: its tabs, and a change on a map.
 
 ## Steps
 
