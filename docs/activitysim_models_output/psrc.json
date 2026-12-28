@@ -1,0 +1,51 @@
+{
+ "zones": 487,
+ "large_zones": 27,
+ "households": 14871,
+ "steps": 31,
+ "seconds": 9.4,
+ "peak_gb": 0.52,
+ "trips": 14522,
+ "modes": [
+  {
+   "mode": "WALK",
+   "kind": "foot",
+   "trips": 5575
+  },
+  {
+   "mode": "DRIVEALONEFREE",
+   "kind": "car",
+   "trips": 5245
+  },
+  {
+   "mode": "SHARED2FREE",
+   "kind": "car",
+   "trips": 1372
+  },
+  {
+   "mode": "SHARED3FREE",
+   "kind": "car",
+   "trips": 985
+  },
+  {
+   "mode": "TNC_SINGLE",
+   "kind": "other",
+   "trips": 544
+  },
+  {
+   "mode": "BIKE",
+   "kind": "foot",
+   "trips": 444
+  },
+  {
+   "mode": "TAXI",
+   "kind": "other",
+   "trips": 226
+  },
+  {
+   "mode": "TNC_SHARED",
+   "kind": "other",
+   "trips": 131
+  }
+ ]
+}

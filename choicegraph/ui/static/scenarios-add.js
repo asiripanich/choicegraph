@@ -43,7 +43,7 @@ export function SomethingElse({ offers, there, add, close }) {
     <div class="scn-kinds"><div class="segs framed" role="group" aria-label="What to change">${kinds.map(([k, word]) => html`<button class=${`seg${k === kind ? " on" : ""}`} aria-pressed=${k === kind ? "true" : "false"} onClick=${() => { setKind(k); setFind(""); setName(""); }}>${word}</button>`)}</div>
       <button class="link" onClick=${close}>Close</button></div>
     <div class="scn-find">${kind === "coefficients" ? html`<label>of <select aria-label="The model" value=${of} onChange=${(e) => { setModel(e.target.value); setName(""); }}>${models.map((m) => html`<option value=${m.model}>${m.model}</option>`)}</select></label>` : null}
-      <input class="sbox left wide" type="search" spellcheck="false" aria-label="Find" placeholder=${kind === "skims" ? "a name, or *_WAIT for all that end so" : "find by name"} value=${find} onInput=${(e) => setFind(e.target.value)}
+      <input class="sbox left wide" type="search" aria-label="Find" placeholder=${kind === "skims" ? "a name, or *_WAIT for all that end so" : "find by name"} value=${find} onInput=${(e) => setFind(e.target.value)}
         onKeyDown=${(e) => { if (e.key === "Enter" && typed) add(skim(typed)); }} /></div>
     ${error ? html`<p class="warn">${error}</p>` : null}
     <div class="scn-offers">

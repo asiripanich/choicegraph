@@ -12,7 +12,7 @@ export function Limit({ loop, field, label, save, wide }) {
   const put = (text) => last.current = Promise.resolve(last.current).then(async () => {
     if (await save({ loop: loop.name, key: field, value: text, was: had.current })) had.current = text;
   });
-  return html`<${Box} class=${wide ? "txt lsays" : "txt lim"} aria-label=${label} inputmode=${wide ? "text" : "decimal"} placeholder=${field === "demand_change" ? "off" : ""}
+  return html`<${Box} data-words=${wide || undefined} class=${wide ? "txt lsays" : "txt lim"} aria-label=${label} inputmode=${wide ? "text" : "decimal"} placeholder=${field === "demand_change" ? "off" : ""}
     value=${loop[field]} begins=${() => { had.current = loop[field]; }} save=${put} />`;
 }
 

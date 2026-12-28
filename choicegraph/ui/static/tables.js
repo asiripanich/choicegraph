@@ -82,6 +82,7 @@ const FORMULA = [["name", "Name"], ["formula", "Formula", null, "age >= 65"]];
 const CHECK = [["name", "Every row", null, "age >= 0"], ["level", "When a row does not", LEVELS], ["says", "In words", null, "nobody is younger than 0"]];
 const TABLE = [["name", "Name"], ["key", "Key column", null, "firm_id"]];
 const linkFields = (tables) => [["name", "Name"], ["to", "Points to", tables.map((t) => [t.name, t.name])], ["has", "Each row has", [["", "one, always"], ["ok", "one or none"], ["many", "several"]]]];
+const SENTENCES = ["description", "says"];
 const NEEDED = ["name", "formula", "key"];  // without which there is nothing to add
 
 function NewThing({ what, names, fields, save }) {
@@ -105,7 +106,7 @@ function NewThing({ what, names, fields, save }) {
   return html`<div class="tnew" ref=${box} role="group" aria-label=${`A new ${what}`} onKeyDown=${(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") put(); if (e.key === "Escape") setForm(null); }}>
     ${fields.map(([k, title, choices, says]) => html`<label class=${`sm${["formula", "description", "says"].includes(k) || k === "name" && what === "check" ? " grow" : ""}`}>${title}
       ${choices ? html`<select value=${form[k]} onChange=${(e) => setForm({ ...form, [k]: e.target.value })}>${choices.map(([v, word]) => html`<option value=${v}>${word}</option>`)}</select>` :
-        html`<input class="sbox left" spellcheck="false" placeholder=${says || ""} value=${form[k]} onInput=${(e) => setForm({ ...form, [k]: e.target.value })} />`}</label>`)}
+        html`<input class="sbox left" data-words=${SENTENCES.includes(k) || undefined} placeholder=${says || ""} value=${form[k]} onInput=${(e) => setForm({ ...form, [k]: e.target.value })} />`}</label>`)}
     <span class="row-gap"><button class="btn strong" disabled=${!ready} onClick=${put}>Add</button><button class="link" onClick=${() => setForm(null)}>Cancel</button></span>
     ${bad ? html`<p class="warn">${bad}</p>` : null}</div>`;
 }

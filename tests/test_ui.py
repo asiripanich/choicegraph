@@ -275,3 +275,16 @@ def test_a_browser_that_hangs_up_is_not_an_error_on_the_console(app, capfd):
         except Exception:
             app.handle_error(None, ("127.0.0.1", 1))
         assert bool(capfd.readouterr().err) is said
+
+
+def test_every_text_has_one_of_the_shared_sizes():
+    """They are said once, at the top of graph.css. A drawing on a canvas has its own."""
+    tab = Path(__file__).resolve().parents[1] / "scripts" / "ui_tab" / "page.css"
+    sheets = [*STATIC.glob("*.css"), SHARED["graph/graph.css"], tab]
+    other = [
+        f"{sheet.name}: {size}"
+        for sheet in sheets
+        for size in re.findall(r"\bfont(?:-size)?:[^;}]*", sheet.read_text(encoding="utf-8"))
+        if not re.search(r"var\(--t-(title|head|body|small|code|field)\)|: ?inherit$", size)
+    ]
+    assert len(sheets) > 5 and other == []

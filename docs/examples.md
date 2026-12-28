@@ -7,6 +7,7 @@ repository (`git clone`, then `uv sync`), because the example folders are not in
 |---|---|---|
 | [`mtc_region`](#mtc_region) | the MTC models with a road assignment loop on the whole Bay Area, 50,000 households | [Run the MTC loop example](mtc-loop.md) |
 | [`mtc_small`](#mtc_small) | the same loop, small: 25 zones of San Francisco, 5,000 households | [The small version](mtc-loop.md#the-small-version) |
+| [`activitysim`](#activitysim) | ActivitySim's own examples, from San Francisco to Washington, each from its source to a run | [ActivitySim's models](activitysim-models.md) |
 | [`mtc_segments`](#mtc_segments) | car ownership on weighted segments of households, in a fractional run | [Micro and fractional runs](concepts/micro-fractional.md) |
 | [`mtc_estimation`](#mtc_estimation) | the coefficients of the MTC models fitted to a survey, ActivitySim's own estimation example | [Estimation](estimation.md) |
 | [`brisbane`](#brisbane) | a new city from open data: survey, map and timetable to fitted and calibrated models and a run of the whole region | [Brisbane, step by step](brisbane.md) |
@@ -63,6 +64,22 @@ $ uv run choicegraph run WORK/project --out WORK/run
 **Expected output.** Four passes in 405 seconds on 4 cores, with a 1.5 GB peak. [Its README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#readme) has the options:
 transit in every pass, shadow prices, the traffic that households don't make, and
 [the whole region](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region).
+
+## activitysim
+
+**What it shows.** The models of MTC, ARC, MWCOG, PSRC, SEMCOG and SANDAG, each on the small sample of its region that ActivitySim ships.
+[ActivitySim's models](activitysim-models.md) shows them side by side.
+
+**What to look at.** `WORK/NAME`, the project that `build.py` makes: its `import_report.md`, and the specs in `packages/activitysim/models/`.
+
+**How to run it.** `NAME` is `mtc`, `mtc-extended`, `arc`, `mwcog`, `psrc`, `semcog` or `sandag`:
+
+```console
+$ uv run python examples/activitysim/build.py arc WORK
+$ uv run choicegraph run WORK/arc --sample 2000
+```
+
+**Expected output.** 4 to 35 seconds on 4 cores and under 1 GB, once the kernels are compiled. ARC's 2,000 households make 17,729 trips.
 
 ## mtc_segments
 

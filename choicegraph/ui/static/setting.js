@@ -130,7 +130,7 @@ export function Control({ control: c, value, text = textOf(value), written = tru
     return html`${box(" left wide mono", { list: id })}<datalist id=${id}>${(c.choices || []).map((v) => Array.isArray(v) ? html`<option value=${v[0]}>${v[1]}</option>` : html`<option value=${v}></option>`)}</datalist>`;
   }
   if (c.kind === "number") return box("", { inputmode: "decimal" });
-  return box(` left${c.kind === "yaml" ? " mono" : ""}${c.wide || c.kind === "yaml" || c.kind === "ids" ? " wide" : ""}`);
+  return box(` left${c.kind === "yaml" ? " mono" : ""}${c.wide || c.kind === "yaml" || c.kind === "ids" ? " wide" : ""}`, c.kind === "text" && c.wide ? { "data-words": true } : {});
 }
 
 // One key with several forms, such as all, 1000, 10% or a list of ids: a button for each (a list for more than four), and
@@ -187,7 +187,7 @@ export function AddRow({ add, names, page, post, shown }) {
     if (out) { setForm(null); shown(out.page); }
   };
   if (!form) return html`<div class="sadd"><button class="btn" onClick=${() => setForm({ name: "", value: "", note: "" })}>Add ${add.what === "option" ? "an" : "a"} ${add.what}</button></div>`;
-  const field = (k, says, cls) => html`<input class=${`sbox ${cls}`} aria-label=${says} placeholder=${says} spellcheck="false" value=${form[k]} onInput=${(e) => setForm({ ...form, [k]: e.target.value })} />`;
+  const field = (k, says, cls) => html`<input class=${`sbox ${cls}`} aria-label=${says} placeholder=${says} value=${form[k]} onInput=${(e) => setForm({ ...form, [k]: e.target.value })} />`;
   return html`<div class="srow adding" ref=${box} onKeyDown=${(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") save(); if (e.key === "Escape") setForm(null); }}>
     <div class="sname">${field("name", add.name, "left wide mono")}</div><div class="sctl">${field("value", add.value, "")}</div>
     <div class="ssays">${add.note ? field("note", add.note, "left wide") : null}${bad ? html`<p class="warn">${bad}</p>` : null}</div>

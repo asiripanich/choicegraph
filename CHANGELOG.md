@@ -15,6 +15,8 @@ can change between releases, and no compatibility shims are kept.
 - **The order of the run is arranged in the browser app.** Its stages are one list, moved by arrows or dragged, and a loop is a box around those it repeats: a stage goes in
   or out over its edge. Loops and flows are added and taken out there too. All of it is written to `run:` in project.yaml, each comment staying with its line
   ([The order of the run](docs/ui-model.md#the-order-of-the-run)).
+- **ActivitySim's models of six regions as an example**, `examples/activitysim`: MTC, MTC extended, ARC, MWCOG, PSRC, SEMCOG and SANDAG. One command downloads a model and its
+  data from the source and makes a project that runs with no edit ([ActivitySim's models](docs/activitysim-models.md)).
 - **Every setting of a step has a control in the browser app**, with a sentence on what it does and where its value comes from: how many zones are sampled, how shadow prices
   are found, time windows, blocks and memory of its own, and what each kind of step takes. They were boxes of YAML for `with:` and `shadow_pricing:` alone. The bar of changes
   lists `blocks:`, `chunk_mb:` and the other keys of `steps:` too ([Settings of a step](docs/ui-model.md#settings-of-a-step)).
@@ -76,6 +78,16 @@ can change between releases, and no compatibility shims are kept.
     and what changed when they are of an older project.
 - **`--checkpoint all` works with several scenarios or seeds at once.** Each run was also given a share of the memory, which it refuses beside `--checkpoint`, so all of them stopped.
 - In the browser app, a project with no saved run had no button to start one on a phone, and a **Start the run** that waits for something could not be read.
+- **The Run tab of the browser app fits a phone.** What a run prints takes the place of the graph, where its lines were drawn over the details of the run and could not be closed again. The details
+  leave half of the room to the graph, every table of the legend shows, and the time of a step is a line under its name.
+- On a phone, the ranges of Results stay inside their cards, the explanation above the charts scrolls away with the page, and on Explain the hours of a tour are no longer covered by one made
+  from it, such as lunch from work.
+- **The browser app has one set of text sizes**: one for titles, one for headings, one for text and one for what is said beside it. It had 21. A phone no longer makes the text of a
+  wide line larger, or zooms into a box that is typed in and leaves the page too wide.
+- The box of a formula is as tall as the formula, and no browser underlines its names as spelling mistakes. The notes on its columns wrap, where their end was cut off.
+- On a phone, the title and the command at the top of Results use the whole width.
+- In a browser tab, Results warned that a run made there came from an unknown choicegraph. A run records the version of the code that made it now, from any folder.
+- The black bar over the app in a browser tab stays closed once it is closed, also through a run. Only something that went wrong brings it back.
 - On Windows, the browser app no longer shows an empty line after each line that a run prints.
 - When a download of the app in a browser tab fails, the bar at its top says so. It said `app is undefined`.
 - **Every number of a model can be changed in the browser app, also after a calibration.** A model with numbers that `coefficients:` in project.yaml changes, as
