@@ -82,7 +82,7 @@ def lines(said: Mapping, segment: str | None = None) -> list[str]:
         between = " and ".join(_amount(said, measure, v) for v in (one["low"], one["high"]))
         out.append(f"Chance leaves it between {between}, 95 times in 100.")
     out.append(
-        f"{_share(total['lose'])} of the {all_:,.0f} {unit} lose, and {_share(total['gain'])} gain. Everyone together: "
+        f"{_share(total['lose']).capitalize()} of the {all_:,.0f} {unit} lose, and {_share(total['gain'])} gain. Everyone together: "
         f"{_amount(said, measure, total['sum'], whole=True)} a day."
     )
     if said["groups"]:

@@ -956,6 +956,7 @@ details.summary summary { cursor: pointer; }
 /* who gains */
 .cgain { display: flex; flex-direction: column; gap: 12px; }
 .cgain h2 { font-size: var(--t-title); line-height: 1.25; }
+.cgain-one { white-space: nowrap; }
 .cgain-wide { overflow-x: auto; }
 .cgain-table { width: 100%; border-collapse: collapse; font-size: var(--t-body); font-variant-numeric: tabular-nums; }
 .cgain-table th, .cgain-table td { padding: 8px 8px 8px 0; text-align: right; vertical-align: middle; border-bottom: 1px solid var(--thin); }
@@ -1026,7 +1027,7 @@ details.summary summary { cursor: pointer; }
 /* what they could choose, beside what they chose */
 .compare .cviews { flex-wrap: wrap; align-self: flex-start; }
 .cask { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
-.cask-one { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; font-size: var(--t-body); }
+.cask-one { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 6px 9px; font-size: var(--t-body); }
 .cask-one select { max-width: min(420px, 100%); }
 .compare .step:disabled { opacity: .45; cursor: default; background: transparent; }
 .ccould { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }

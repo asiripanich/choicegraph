@@ -54,7 +54,7 @@ export function Gains({ base, runs, run, asks, found, go, some, clear }) {
     ${wait ? html`<${Working}>Asking the people of both runs what the other one is worth to them. The first time for two runs, this can take a minute; then it is kept.<//>` : null}
     ${view && !wrong ? html`<div class=${wait ? "cresult cdim" : "cresult"} inert=${wait}>${view.why ? html`<section class="ccard cstate"><h2>Who gains can't be told</h2><p>${first(view.why)}${/[.!?]$/.test(view.why) ? "" : "."}</p>
         <p class="mut"><a class="link" href=${GUIDE} target="_blank" rel="noreferrer">What it needs</a></p></section>`
-      : map && !view.map || !map && view.map ? null : html`<${Card} view=${view} ground=${ground.view} go=${go} />`}</div>` : null}`;
+      : map !== !!view.map || map && !ground.view ? null : html`<${Card} view=${view} ground=${ground.view} go=${go} />`}</div>` : null}`;
 }
 
 function GroupBy({ view, pick }) {
@@ -67,11 +67,12 @@ function GroupBy({ view, pick }) {
 function Card({ view, ground, go }) {
   const { total, unit } = view, main = view.in_money ? "money" : "minutes", all = total[main];
   const per = main === "money" ? "" : " minutes";
+  const [least, most] = [all.low, all.high].map((x) => html`<span class="cgain-one">${amount(view, main, x, "+")}</span>`);
   const says = !/[1-9]/.test(amount(view, main, all.value)) ? `${first(unit)} neither gain nor lose` : `${first(unit)} ${all.value < 0 ? "lose" : "gain"} ${amount(view, main, Math.abs(all.value))}${per} a day on average`;
   const minutes = main === "money" && total.minutes.value !== null;
   return html`<article class="ccard cgain" aria-label="Who gains">
     <div class="cpanel-head"><div><h2>${says}</h2>
-      <p class="mut sm"><span class="mono">${view.run}</span> beside <span class="mono">${view.base}</span>${view.prices && view.in_money ? `, in ${view.prices}` : ""}.${all.low === null ? "" : all.clear ? ` Chance leaves it between ${between(view, main, all)}${per}.` : ` It could be chance: it lies between ${between(view, main, all)}${per}.`}</p></div>
+      <p class="mut sm"><span class="mono">${view.run}</span> beside <span class="mono">${view.base}</span>${view.prices && view.in_money ? `, in ${view.prices}` : ""}.${all.low === null ? "" : all.clear ? html` Chance leaves it between ${least} and ${most}${per}.` : html` It could be chance: it lies between ${least} and ${most}${per}.`}</p></div>
       ${minutes ? html`<p class="cmap-total"><strong>${amount(view, "minutes", total.minutes.value, "+")}</strong><span class="mut sm">minutes a day</span></p>` : null}</div>
     ${view.map ? html`<${OnGround} view=${view} ground=${ground} main=${main} go=${go} />` : view.groups.length ? html`<${Table} view=${view} main=${main} />` : null}
     <${Note} view=${view} main=${main} per=${per} />
