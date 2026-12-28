@@ -1141,9 +1141,8 @@ class Project:
     def save(self, folder: str | Path | None = None, reuse: Any = None, final: bool = True) -> Path:
         """The world, the choice log and the view columns, so a run can be
         queried later (choicegraph explain) without running it again, the run's
-        summaries as outputs/<package>/summaries/<name>.csv, each step's time and memory as steps.csv,
-        and graph.html. With save: {state: false}, a finished run has
-        nothing in state/ but the shadow prices, which always go in
+        summaries as outputs/<package>/summaries/<name>.csv and each step's time and memory as steps.csv.
+        With save: {state: false}, a finished run has nothing in state/ but the shadow prices, which always go in
         state/shadow_prices/<model>.parquet, for a later run to start from.
         reuse: what core.saved.checkpoints keeps of the checkpoint before, so tables a step did not
         change are linked to its files and not written again.
@@ -1304,13 +1303,10 @@ class Project:
     def _write_results(
         self, folder: Path, merged: dict[str, dict[str, pl.DataFrame]] | None = None
     ) -> dict[str, dict[str, pl.DataFrame]]:
-        """The summaries (in outputs/<package>/summaries/) and graph.html (the run's step graph, at the top, to open beside what
-        `choicegraph status` says), from the run as it stands. The tables are a step's (core.steps.outputs).
+        """The summaries (in outputs/<package>/summaries/), from the run as it stands. The tables are a step's
+        (core.steps.outputs).
         merged: the summaries a run in blocks added up from its blocks (core.parallel.combine). Returns the summaries of
         each package."""
-        from .lint.render import to_html  # here to avoid an import cycle
-
-        (Path(folder) / "graph.html").write_text(to_html(self.graph), encoding="utf-8")
         written = self._summaries_by_package(merged)
         for package, tables in written.items():
             summaries = Layout(folder).summaries(package)
