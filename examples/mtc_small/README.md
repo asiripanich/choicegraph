@@ -7,7 +7,7 @@ transit skims of MTC's 2015 transit lines, whose buses slow down with the traffi
 transit trips are assigned to the lines, to count each line's riders. It is the MTC
 starter project (`choicegraph/extensions/activitysim/projects/mtc`) with the loop added,
 so the models, specs and coefficients are the starter's: the project `extends: activitysim/mtc` and holds only the
-files below that differ (`choicegraph lint examples/mtc_small` lists them, `choicegraph config examples/mtc_small` says which file each setting comes from).
+files below that differ (`choicegraph lint --verbose examples/mtc_small` lists them, `choicegraph config examples/mtc_small` says which file each setting comes from).
 
 ```bash
 uv sync --extra aequilibrae
@@ -45,6 +45,7 @@ one changes ([the walkthrough](../../docs/mtc-loop.md#6-see-the-loop-settle) sho
 | `project.yaml` | `steps:` takes the shadow pricing out of the two location models (it needs more choosers per zone than a sample has); every other step is the starter's, with no copy of its `package.yaml` |
 | `scenarios/dearer_driving.yaml` | a [scenario](../../docs/scenarios.md): driving at 25 cents a mile instead of 18.29; run it with `--scenario dearer_driving` |
 | `studies/fares_and_fuel.yaml` | a [study](../../docs/studies.md): fares, the cost of driving and the coefficient of travel time are uncertain; `choicegraph study fares_and_fuel` |
+| `segments.yaml` | two [segments](../../docs/segments.md), households under $50,000 and households without a car: `choicegraph compare dearer_driving --segment low_income` |
 
 ## The map
 
@@ -97,3 +98,7 @@ scales the trips by 9.7486 only (all the households of the 25 zones, no invented
 `outputs/aequilibrae/transit.parquet` has each piece of a line's boardings, alightings and riders by period and
 mode, and `choicegraph compare` adds up boardings and passenger hours. On the 5,000 households, about 73,000
 boardings a day (the busiest lines are Muni's 38R, F, 30 and 45). Drive to transit trips are not assigned yet.
+
+The stage `users` then says who uses each road: `drivers.yaml` sums the last pass's road trips by income and purpose (`by:`), and
+`road_users.yaml` puts each group on the paths of the last assignment (`road_users.parquet`). `transit_trips.yaml` has the same `by:`, so
+`transit_users.parquet` says who rides. `choicegraph ui` shows both under Results, Roads and transit.

@@ -413,6 +413,90 @@ def test_a_loop_skims_its_buses_again_only_when_the_roads_have_slowed_them(tmp_p
         assert np.array_equal(kept.matrix("bus_boards", period), exact.matrix("bus_boards", period))
 
 
+USERS = f"""
+  - stage: users
+    od_matrices:
+      name: drivers
+      from: tours
+      mode: tour_mode
+      origin: home_zone
+      destination: dest_zone
+      period: period
+      classes: supply.yaml#classes
+      by: {{income: person.household.income_group, cars: person.household.cars}}
+  - use: aequilibrae.road_users
+    with:{WITH.replace("matrices: demand", "matrices: drivers")}
+  - od_matrices:
+      name: riders
+      from: tours
+      mode: tour_mode
+      origin: home_zone
+      destination: dest_zone
+      period: period
+      classes: {{bus: {{modes: [bus, train]}}}}
+      by: {{income: income_group}}
+  - use: aequilibrae.transit_assign
+    with:
+      matrices: riders
+      periods: [AM, IP]
+      classes: {{bus: {{}}}}
+      walk: {{speed: 3, access: 0.2, transfer: 0.1}}
+      cores: 1
+      scale: 10
+"""
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_each_group_has_its_part_of_every_road_and_line(tmp_path):
+    proj, _ = bus_ring(tmp_path)
+    package = proj / "packages" / "aequilibrae" / "package.yaml"
+    package.write_text(package.read_text() + USERS)
+    order = proj / "project.yaml"
+    order.write_text(order.read_text().replace("aequilibrae.assign]\n", "aequilibrae.assign]\n  - aequilibrae.users\n"))
+    assert not describe(proj).problems
+    cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 300})
+    cg.simulate()
+    out = tmp_path / "run" / "outputs" / "aequilibrae"
+    links, users = pl.read_parquet(out / "links.parquet"), pl.read_parquet(out / "road_users.parquet")
+    # on every road the groups of a split add up to all vehicles
+    used = links.filter(pl.col("volume") > 1e-6).select("link_id", "period", "from_node", "volume")
+    for by in ("income", "cars"):
+        each = users.filter(pl.col("by") == by).group_by("link_id", "period").agg(pl.col("vehicles").sum())
+        both = used.join(each, on=["link_id", "period"], how="left")
+        assert both["vehicles"].to_numpy() == pytest.approx(both["volume"].to_numpy(), rel=1e-4)
+    # and on the road out of a zone they are the shares of the tours that leave it by car in the last pass
+    made = cg.log.choices("tour_mode", run=cg.run_id, columns=["model", "key", "option"])
+    made = cg.log.labelled(made)  # the last pass's
+    tours = cg.view("tours").join(made.select(tour_id="key", mode="label"), on="tour_id")
+    tours = tours.filter(pl.col("home_zone") != pl.col("dest_zone"))
+    key = ["home_zone", "period", "income_group"]
+    drives = tours.filter(pl.col("mode") == "drive_alone").group_by(key).agg(pl.len().alias("tours"))
+    leave = links.filter(pl.col("from_node") < 1000).select("link_id", "period", home_zone="from_node")
+    first = users.filter(pl.col("by") == "income").join(leave, on=["link_id", "period"])
+    first = first.join(drives, left_on=["home_zone", "period", "value"], right_on=key, how="full", coalesce=True)
+    of = pl.col("vehicles", "tours", "sampled") / pl.col("vehicles", "tours", "sampled").sum().over(
+        "home_zone", "period"
+    )
+    shares = first.with_columns(of)
+    assert shares.height > 20 and shares["vehicles"].to_numpy() == pytest.approx(shares["tours"].to_numpy(), rel=1e-4)
+    assert first["sampled"].sum() == pytest.approx(first["vehicles"].sum(), rel=0.2)  # a tour is a vehicle here
+    # riders board at the stop of their zone, and are counted ten times (scale:)
+    lines, riders = pl.read_parquet(out / "transit.parquet"), pl.read_parquet(out / "transit_users.parquet")
+    each = riders.group_by("segment_id", "period").agg(pl.col("boardings", "load").sum())
+    both = lines.join(each, on=["segment_id", "period"], how="left", suffix="_by").fill_null(0.0)
+    assert both["load_by"].to_numpy() == pytest.approx(both["load"].to_numpy(), rel=1e-4, abs=1e-3)
+    stops = lines.filter(pl.col("from_node") > 1000).select(
+        "segment_id", "period", stop="from_node"
+    )  # at 1000 the line ends too
+    zones = links.filter(pl.col("from_node") < 1000).select(home_zone="from_node", stop="to_node").unique()
+    boards = tours.filter(pl.col("mode").is_in(["bus", "train"])).group_by(key).agg((10.0 * pl.len()).alias("tours"))
+    got = riders.filter(pl.col("boardings") > 1e-3).join(stops, on=["segment_id", "period"]).join(zones, on="stop")
+    got = got.join(boards, left_on=["home_zone", "period", "value"], right_on=key, how="left")
+    assert got.height > 20 and got["boardings"].to_numpy() == pytest.approx(got["tours"].to_numpy(), rel=1e-4)
+    assert (riders["sampled"] / riders["load"]).to_numpy() == pytest.approx(0.1, rel=1e-3)
+
+
 @needs_aequilibrae
 @pytest.mark.slow
 def test_a_run_carried_on_from_a_checkpoint_keeps_the_transit_skims_that_one_that_never_stopped_keeps(
@@ -523,7 +607,8 @@ def test_free_flow_assigns_no_trips_and_assign_needs_them(tmp_path):
 
 def test_a_name_the_extension_does_not_have_lists_its_steps(tmp_path):
     with pytest.raises(
-        SpecError, match=r"has no model or step 'route' .*steps: \['assign', 'free_flow', 'transit_assign'\]"
+        SpecError,
+        match=r"has no model or step 'route' .*steps: \['assign', 'free_flow', 'road_users', 'transit_assign'\]",
     ):
         aequilibrae_package(tmp_path, "  - use: aequilibrae.route\n")
     with pytest.raises(SpecError, match="takes with: and description:"):

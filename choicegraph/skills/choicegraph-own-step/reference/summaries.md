@@ -35,8 +35,8 @@ tables.
 The first three take `from:`, the table as the run ends, and `where:`, an expression for
 the rows to take. `value:` and `where:` are [expressions](https://cg.amarin.dev/stable/models/spec.html) over the table's
 columns: its attributes, derived columns, the choices a step wrote with `as:` and the
-columns python steps made. A column of a linked row, such as the household's income,
-needs a derived column.
+columns python steps made. A column of a linked row, such as the household's income, and a count or a sum of other rows
+need a derived column.
 
 Every row counts its `weight` column, or 1. So a table with weights and one with a row
 per person give the same summaries.
@@ -140,8 +140,10 @@ Every run of a project with targets prints a line for each and writes
 `outputs/<package>/targets/<name>.csv`:
 
 ```text
-targets: work_tour_modes: 13 of 20 target rows inside; furthest: DRIVEALONEFREE is 0.4717 against 0.3784 (tolerance 0.01)
+targets: work_tour_modes: 13 of 20 target rows inside (1 more not used); furthest: DRIVEALONEFREE is 0.472 against 0.378 (tolerance 0.0129)
 ```
+
+The tolerance is 0.0129 and not 0.01, because 5,610 observations can't say it closer.
 
 | column | what it holds |
 |---|---|

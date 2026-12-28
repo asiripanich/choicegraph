@@ -73,6 +73,7 @@ def test_distribution_bins_are_closed_on_the_right_and_keep_empty_ones():
     [
         ({"from": "trips"}, "exactly one of"),
         ({"from": "trips", "stat": "mean"}, "needs value"),
+        ({"from": "trips", "stat": "count", "where": "count(legs) > 1"}, "make it a derived column of trips"),
         ({"from": "trips", "share_of": "mode", "by": "am"}, "unknown keys"),
         ({"from": "trips", "value": "miles", "bins": [2, 1]}, "each above"),
         ({"python": "summaries.f"}, "reads"),

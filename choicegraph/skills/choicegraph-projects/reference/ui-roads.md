@@ -2,7 +2,7 @@
 
 # The roads and the transit lines, on a map
 
-**Press Roads and transit, at the top of the Results tab, to see what every road and every transit line carries, and what a scenario changes there.** This page shows
+**Press Roads and transit, at the top of the Results tab, to see what every road and every transit line carries, who uses it, and what a scenario changes there.** This page shows
 how to read that map in [the browser app](ui.md).
 
 
@@ -14,6 +14,7 @@ This is the [whole Bay Area](https://cg.amarin.dev/stable/bay-area.html) in the 
 |---|---|---|
 | **Roads**, **How full** | vehicles | the volume over the capacity: grey under 70%, then darker, and darkest over 100% |
 | **Transit**, **Riders** | riders | the type of line |
+| **Who uses it** | how many of the group that you picked | their share there: grey for much less than on the whole network, then darker violet for more |
 | **Change from** the base | how many more or fewer | blue for more, orange for less, grey within 2% |
 
 The two ways of a street lie side by side, each on the right of its middle line. **Streets** lays the map of OpenStreetMap under them
@@ -22,7 +23,7 @@ The two ways of a street lie side by side, each on the right of its middle line.
 ## Pick what it shows
 
 1. Tick a run, and another beside it if you want to compare them ([Results](ui-results.md#results)).
-2. Pick **Roads** or **Transit**, and **Change from** the base for what the other run changes.
+2. Pick **Roads** or **Transit**, then **Who uses it** for one group of people, or **Change from** the base for what the other run changes.
 3. Pick a time of day under the map. At first it is the one when most of the road is full. For **Whole day** the vehicles of all times add up, and a road is as full as at its
    fullest time.
 
@@ -39,13 +40,30 @@ The address holds all you picked, so a reload or a link shows the same map.
 | a road | its vehicles by time of day, how full it is, and how long it takes to drive |
 | a place on a transit line | the riders there, and which lines carry them |
 | a line, in the list | its boardings by time of day, and how many are on it from the first stop to the last |
+| any of them | who uses it, by income and purpose, or by what your project splits its trips by |
 
 A row of the list also takes the map to its road or line.
 
-## Whose trips these are
+## Who uses it
 
-[Filters and segments](ui-results.md#filters-and-segments) do not reach this map. An assignment puts trips on the network, and does not know who makes them. For who drives and who
-rides, see [What they chose](ui-results.md#compare).
+
+![The roads of the Bay Area in the morning peak by the share of low income people on them: dark violet in Oakland, Richmond and parts of San Jose, grey on the freeways of the hills](https://cg.amarin.dev/stable/_images/ui-roads-who.png)
+
+Which roads do people with a low income drive on? Press **Who uses it** and pick the group. A road is as wide as their vehicles, and the darker its violet, the higher
+their share. The list names where it is highest.
+
+![The card of a road in Oakland: 39% of its morning traffic has a low income, where all roads together have 11%](https://cg.amarin.dev/stable/_images/ui-roads-who-link.png)
+
+A click on a road or a line says who uses it. The mark on each bar is that group's share of the whole network.
+
+- **Pale** means under 30 sampled trips: too few to tell. A larger sample has fewer pale roads.
+- **Residents only.** Traffic that comes from a file, such as trucks and cars from outside, has no group, and the shares leave it out.
+- **Your own groups.** A project says what its trips are split by, with `by:` in the step that sums them
+  ([Who uses each road and line](https://cg.amarin.dev/stable/extensions/aequilibrae.html#who-uses-each-road-and-line)). `examples/mtc_small` has income and purpose.
+
+[Filters and segments](ui-results.md#filters-and-segments) do not reach this map.
+
+## Chance
 
 A few percent on a small road can be chance, as the trips are those of the sampled households. The large roads and lines tell more. A run of several
 [seeds](scenarios.md#is-the-change-real-or-chance) shows the mean of its seeds.
@@ -55,5 +73,6 @@ A few percent on a small road can be chance, as the trips are those of the sampl
 - **A run that assigns its trips**, with the [AequilibraE extension](https://cg.amarin.dev/stable/extensions/aequilibrae.html). Without one, the part is not there.
 - **Where the nodes are.** Name a file with a point for each node of the network, under `map:` in `project.yaml`
   ([The places of the roads](inputs.md#the-places-of-the-roads)). No run reads it, so runs that you have show the map too.
+- **Who makes the trips**, for **Who uses it**: a run made with `by:`, as above.
 - **Names, if you have them.** A column `name` in the file of your links, or in that of your transit lines, says what the list calls a road or a line. Without it,
   a road is called by the number of its link.

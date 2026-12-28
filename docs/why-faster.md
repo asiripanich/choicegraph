@@ -63,8 +63,8 @@ computed with NumPy, with the same result.
   compiles one function per spec row, and choicegraph one per alternative
   ([why](develop/kernels.md)).
 
-The cost is a slower first run: compiling is paid once per checkout and cached after that, so
-a run on a new machine pays the compile once.
+The cost is a slower first run: compiling is paid once on each machine and cached after that. Every project and
+version on the machine shares the cache.
 
 </details>
 

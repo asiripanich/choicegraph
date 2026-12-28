@@ -16,12 +16,15 @@ AequilibraE does not promise to keep, so pyproject.toml holds it to the versions
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, NamedTuple
 
 import numpy as np
 
 LOADS = 6  # each costs a path search, as an iteration does: with fewer the start is worse, and more save no iterations
+KEPT = 14  # loads kept of an assignment, for who uses each road (users.py): with 6 the volumes are 3.8% off, with these 1.9%
+PATHS = "paths.npz"  # the file that holds them, in the outputs of the run
 
 
 class Load(NamedTuple):
@@ -47,9 +50,19 @@ def spread(part: float, loads: list[Load]) -> list[Load]:
     return [Load(part * load.share + (1 - part) * load.share / whole, load.time) for load in loads]
 
 
-def greatest(shares: np.ndarray, times: list[np.ndarray]) -> list[Load]:
-    order = np.argsort(-shares, kind="stable")[:LOADS]
+def greatest(shares: np.ndarray, times: list[np.ndarray], n: int = LOADS) -> list[Load]:
+    order = np.argsort(-shares, kind="stable")[:n]
     return [Load(float(shares[i]), times[i]) for i in order if shares[i] > 0]
+
+
+def save_paths(folder: Path, links: np.ndarray, loads: dict[str, list[Load]]) -> None:
+    """Keep each period's loads in the run's folder: the times that they were made at, and how much of the trips each holds."""
+    arrays = {"links": links}
+    for period, some in loads.items():
+        if some:
+            arrays[f"time {period}"] = np.stack([load.time for load in some])
+            arrays[f"share {period}"] = np.array([load.share for load in some])
+    np.savez(folder / PATHS, **arrays)  # type: ignore[arg-type]  # numpy types the keyword names as flags
 
 
 def assignment(start: Start | None) -> Any:
@@ -79,14 +92,15 @@ def assignment(start: Start | None) -> Any:
             self._times.append(self.congested_time.astype(np.float32))
 
         def loads(self) -> list[Load]:
-            return greatest(self._now, self._times)
+            return greatest(self._now, self._times, KEPT)
 
     return _with(Iterations)
 
 
-def cheapest(times: list[np.ndarray]) -> Any:
+def cheapest(times: list[np.ndarray], groups: bool = False) -> Any:
     """AequilibraE's TrafficAssignment, which puts all trips on the paths that are cheapest at each of `times` in turn, and
-    leaves each class's vehicles on each link in `assignment.volumes`, by time and class. It prepares the classes once, which
+    leaves each class's vehicles on each link in `assignment.volumes`, by time and class (with groups, a column for each matrix
+    of the class). It prepares the classes once, which
     takes longer than a path search."""
     from aequilibrae.traffic.linear_approximation import LinearApproximation
 
@@ -100,7 +114,7 @@ def cheapest(times: list[np.ndarray]) -> Any:
             inputs.update_costs(time, c.fixed_cost)
             inputs.driver.run(c.results.output)
             c.results.state.update_totals()
-            return c.results.total_link_loads.copy()
+            return c.results.link_loads.copy() if groups else c.results.total_link_loads.copy()
 
     return _with(Loads)
 

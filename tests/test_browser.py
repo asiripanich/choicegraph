@@ -402,8 +402,8 @@ def written(app, monkeypatch):
 
 
 def settles(page, written, values: list[str]) -> None:
-    """Wait until these are written, and no more."""
-    for _ in range(100):
+    """Wait until these are written, and no more. Two edits take over 5 s on a busy machine."""
+    for _ in range(400):
         if len(written.values) >= len(values) and page.get_by_text("Saving").count() == 0:
             break
         page.wait_for_timeout(50)
@@ -1026,6 +1026,37 @@ def test_what_the_roads_and_the_lines_carry(app, page, city):
     side.get_by_role("img", name="base: at most 45 riders; short_walks: at most 90 riders").wait_for()
 
 
+def test_who_uses_the_roads_and_the_lines(app, page, city):
+    go(page, app, "results?base=base&runs=short_walks&show=roads")
+    side = page.locator(".cnet-side")
+    for run, scale in {"base": 1, "short_walks": 2}.items():
+        network_runs.assigned(city / "runs" / run, scale)
+        network_runs.used(city / "runs" / run, scale)
+    network_runs.places(city)
+    page.reload()
+    page.get_by_role("button", name="Who uses it").click()
+    side.get_by_text("37% of the distance that residents drive in AM").wait_for()
+    rows = lambda: [" ".join(row.split()) for row in side.locator("ol li").all_inner_texts()]
+    assert rows() == [
+        "Road 1 50% up to 450 vehicles on 1.1 km"
+    ]  # road 3 has their usual share, and of road 2 too few trips are sampled
+    side.get_by_role("button", name="Road 1").click()
+    who = side.locator(".cnet-who").first
+    who.wait_for()
+    assert [" ".join(row.split()) for row in who.locator("tbody tr").all_inner_texts()] == ["1 50% 50%", "2 50% 50%"]
+    page.reload()
+    who.wait_for()  # the address has it all
+    page.get_by_label("Group").select_option("Shopping")
+    side.get_by_role("button", name="Close").click()
+    side.get_by_text("Shopping: 25% of the distance that residents drive in AM").wait_for()
+    page.get_by_role("button", name="Transit", exact=True).click()
+    side.get_by_text("Shopping: 25% of all boardings in AM").wait_for()
+    side.get_by_role("button", name="b1").click()
+    side.get_by_text("Who uses it in AM").wait_for()
+    page.get_by_role("button", name="PM", exact=True).click()
+    side.get_by_text("Only about 20 sampled trips use it, too few to say who they are.").wait_for()
+
+
 def test_the_two_ways_of_a_street_lie_side_by_side_and_the_pointer_finds_each(app, page):
     """Two links between the points 0, 0 and 100, 0, in a window of 200 by 100 pixels around their middle."""
     go(page, app, "results")
@@ -1125,6 +1156,173 @@ def test_a_row_of_a_study_opens_on_every_run_behind_it(app, page, city):
     walk.click()
     runs.wait_for(state="detached")
     assert "row=" not in page.url
+
+
+def settled(page) -> None:
+    """Wait until what was picked or typed is in the file."""
+    page.wait_for_function("() => !document.body.innerText.includes('saving…')")
+
+
+def test_a_constant_is_changed_added_and_taken_back_on_the_project_tab(app, page, city):
+    file = city / "constants.yaml"
+    text = "fuel: 18.29   # cents a kilometre\nwait: {1: 5.5, 2: 9.5}\n"
+    file.write_text(text, encoding="utf-8")
+    go(page, app)
+    page.get_by_role("navigation", name="Screens").get_by_role("button", name="Project").click()
+    page.get_by_role("heading", name="Constants").wait_for()
+    fuel = page.get_by_label("fuel", exact=True)
+    fuel.fill("20")
+    fuel.press("Enter")
+    page.get_by_role("button", name="Undo fuel").wait_for()
+    assert file.read_text(encoding="utf-8") == text.replace("18.29", "20")
+
+    page.get_by_role("button", name="Add a constant").click()
+    page.keyboard.type("wait")
+    sees(page, "There is a constant wait already.")
+    assert page.get_by_role("button", name="Add", exact=True).is_disabled()
+    page.keyboard.type("_long")
+    page.get_by_label("number", exact=True).fill("0.4")
+    page.get_by_label("unit and meaning", exact=True).fill("hours")
+    page.keyboard.press("Enter")
+    page.get_by_role("button", name="Undo wait_long").wait_for()
+    assert file.read_text(encoding="utf-8").endswith("wait_long: 0.4  # hours\n")
+    page.reload()
+    assert page.get_by_label("wait[2]", exact=True).input_value() == "9.5"
+    page.get_by_role("button", name="Show changes").click()
+    sees(page, "2 numbers changed", ".savebar")
+    page.get_by_role("button", name="Revert this page", exact=True).click()
+    sees(page, "Everything is back as it was", ".savebar")
+    assert file.read_text(encoding="utf-8") == text and fuel.input_value() == "18.29"
+
+
+def cell(page, row: str, scenario: str):
+    return page.get_by_label(f"{row} in {scenario}", exact=True)
+
+
+def types(page, box, text: str) -> None:
+    box.fill(text)
+    box.press("Enter")
+    settled(page)
+
+
+def test_scenarios_are_changed_side_by_side_and_a_new_one_is_made_and_run(app, page, city):
+    file, more = city / "scenarios/short_walks.yaml", city / "scenarios/long_walks.yaml"
+    go(page, app)
+    page.get_by_role("navigation", name="Screens").get_by_role("button", name="Scenarios").click()
+    types(page, cell(page, "walk_limit", "short_walks"), "0.4")
+    sees(page, "was 0.5")
+    assert file.read_text(encoding="utf-8") == "constants: {walk_limit: 0.4}\n"
+    types(page, cell(page, "walk_limit", "short_walks"), "0.4 km")
+    sees(page, "walk_limit is a number, not '0.4 km'", ".notice")  # refused, and nothing is written
+    assert file.read_text(encoding="utf-8") == "constants: {walk_limit: 0.4}\n"
+
+    page.get_by_role("button", name="New scenario").click()
+    page.get_by_label("Name of the scenario").fill("long_walks")
+    page.get_by_role("button", name="Make it").click()
+    types(page, cell(page, "walk_limit", "long_walks"), "12")
+    page.get_by_label("What long_walks is", exact=True).fill("people walk further")
+    page.get_by_label("What long_walks is", exact=True).press("Enter")
+    page.get_by_role("button", name="Change something else").click()
+    page.get_by_role("button", name="A coefficient").click()
+    page.get_by_label("Find", exact=True).fill("dist")
+    page.get_by_role("button", name=re.compile("^b_walk_dist")).click()
+    cell(page, "b_walk_dist", "long_walks").wait_for()
+    here = "(at) => document.activeElement === document.querySelector(`[aria-label='${at}']`)"
+    page.wait_for_function(here, arg="b_walk_dist in long_walks")  # of the scenario that was changed last
+    types(page, cell(page, "b_walk_dist", "long_walks"), "-0.8")
+    page.wait_for_function("() => document.querySelectorAll('.scn-cell.has').length === 3")
+    assert yaml.safe_load(more.read_text(encoding="utf-8")) == {
+        "description": "people walk further", "constants": {"walk_limit": 12}, "coefficients": {"tour_mode": {"b_walk_dist": -0.8}},
+    }  # fmt: skip
+    page.get_by_role("button", name="Undo walk_limit in short_walks").click()
+    sees(page, "in scenario long_walks", ".savebar")
+    assert file.read_text(encoding="utf-8") == "constants: {walk_limit: 0.5}\n"
+    page.get_by_role("button", name="Run long_walks").click()
+    page.get_by_role("button", name="Start the run").wait_for()
+    assert page.locator(".r-field", has_text="Scenario").locator("select").input_value() == "long_walks"
+
+
+def test_a_scenario_is_copied_renamed_and_deleted_from_its_menu(app, page, city):
+    folder = city / "scenarios"
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="What to do with short_walks").click()
+    page.get_by_role("menuitem", name="Copy it").click()
+    page.get_by_role("button", name="Make it").click()
+    page.get_by_role("button", name="What to do with short_walks_copy").click()
+    page.get_by_role("menuitem", name="Rename it").click()
+    page.get_by_label("Name of the scenario").fill("shorter")
+    page.keyboard.press("Enter")
+    page.get_by_role("button", name="What to do with shorter").wait_for()
+    assert sorted(p.name for p in folder.iterdir()) == ["short_walks.yaml", "shorter.yaml"]
+    page.get_by_role("button", name="What to do with short_walks").click()
+    page.get_by_role("menuitem", name="Delete it").click()
+    sees(page, "Its saved run stays.")
+    page.get_by_role("button", name="Delete it").click()
+    page.get_by_role("button", name="What to do with short_walks").wait_for(state="detached")
+    assert [p.name for p in folder.iterdir()] == ["shorter.yaml"] and (city / "runs/short_walks").is_dir()
+    page.get_by_role("button", name="Revert all").click()
+    page.get_by_role("button", name="What to do with short_walks").wait_for()
+    assert [p.name for p in folder.iterdir()] == ["short_walks.yaml"]
+
+
+def test_a_calibration_is_a_scenario_that_leads_to_its_report(calibrated, page):
+    go(page, calibrated, "scenarios")
+    sees(page, "From the calibration modes")
+    page.get_by_role("button", name="See it, and accept").first.click()
+    page.get_by_role("button", name="Accept these numbers").wait_for()
+
+
+def test_scenarios_on_a_phone_keep_the_names_in_sight(app, page, city):
+    page.set_viewport_size({"width": 390, "height": 800})
+    go(page, app, "scenarios")
+    box = cell(page, "walk_limit", "short_walks")
+    types(page, box, "0.3")
+    sees(page, "was 0.5")
+    assert "0.3" in (city / "scenarios/short_walks.yaml").read_text(encoding="utf-8")
+    page.locator(".scn").evaluate("e => { e.scrollLeft = 999; }")
+    name = page.locator(".scn-row .scn-what", has_text="walk_limit").bounding_box()
+    assert name["x"] == 0 and box.bounding_box()["x"] >= name["width"] - 1
+    assert box.bounding_box()["height"] >= 40
+    assert page.evaluate("() => document.documentElement.scrollWidth") == 390
+
+
+def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, page, city):
+    file = city / "project.yaml"
+    before = file.read_text(encoding="utf-8")
+    go(page, app, "project/run")
+    households = page.get_by_role("group", name="Households")
+    households.get_by_role("button", name="A number").click()
+    assert households.get_by_role("button", name="A number").get_attribute("aria-pressed") == "true"  # at once
+    page.get_by_role("button", name="Undo Households").wait_for()
+    sees(page, "was All")  # in the words of its buttons
+    assert file.read_text(encoding="utf-8") == before + "sample: 1000\n"
+
+    households.get_by_role("button", name="These").click()  # which asks for them first
+    page.keyboard.type("3 5, 8")
+    assert "sample: 1000\n" in file.read_text(encoding="utf-8")
+    page.keyboard.press("Enter")
+    settled(page)
+    assert file.read_text(encoding="utf-8") == before + "sample: [3, 5, 8]\n"
+    assert page.get_by_label("Households", exact=True).last.input_value() == "3, 5, 8"
+    households.get_by_role("button", name="All").click()  # as it is without a word on it
+    page.get_by_role("button", name="Undo Households").wait_for(state="detached")
+    assert file.read_text(encoding="utf-8") == before
+
+    page.get_by_role("complementary").get_by_role("button", name="What a run keeps").click()
+    page.get_by_role("switch", name="Tables and choices").click()
+    sees(page, "Only the results stay.")
+    sees(page, "was Kept")
+    page.get_by_role("group", name="Places to carry on from").get_by_role("button", name="Every step").click()
+    sees(page, "checkpoints need the tables and the choices")  # it is refused, and shows as it was
+    none = page.get_by_role("group", name="Places to carry on from").get_by_role("button", name="None")
+    assert none.get_attribute("aria-pressed") == "true"
+    page.get_by_role("complementary").get_by_role("button", name="This machine").click()
+    page.get_by_label("Households, on this machine only").select_option("share")
+    page.get_by_role("button", name="Undo Households, on this machine only").wait_for()
+    assert (city / "local.yaml").read_text(encoding="utf-8") == "sample: 10%\n"
+    page.get_by_role("button", name="Revert all").click()
+    sees(page, "Everything is back as it was", ".savebar")
+    assert file.read_text(encoding="utf-8") == before and not (city / "local.yaml").exists()
 
 
 def test_every_step_and_tab_of_the_mtc_starter_opens(starter, page):
@@ -1980,6 +2178,14 @@ def test_on_a_phone_the_steps_fold_away_until_they_are_asked_for(app, page):
     page.wait_for_function("(name) => document.querySelector('.head h1')?.innerText === name", arg=name)
     assert page.is_visible(".head h1") and not steps.first.is_visible()
     sees(page, f"2 of {steps.count()}", ".fold")
+
+    for place in ("constants", "run", "keep", "machine"):
+        go(page, app, f"project/{place}")
+        page.wait_for_selector(".settings .srow, .sadd")
+        assert page.locator("html").evaluate("e => e.scrollWidth - e.clientWidth") <= 1  # nothing to the side
+    fold.click()
+    page.get_by_role("button", name="Constants").click()
+    page.get_by_role("heading", name="Constants").wait_for()
 
     go(page, app, "results")
     page.wait_for_selector(".fold")

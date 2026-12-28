@@ -60,9 +60,10 @@ from ..choices.reasons import logging_reasons
 from ..choices.skip import skipping
 from ..packages.contract import LOG, Contract, parse
 from ..packages.decl import Declarations, StepDecl
-from ..packages.depends import lacking, measure_id, table_id
+from ..packages.depends import lacking, measure_id, read_by, stored, table_id
 from ..packages.extensions import ExtensionStep, ask, find_kind, find_step
 from ..packages.phases import COMBINE, ONCE, InBlocks, Meets
+from ..tables import expr as cexpr
 from ..tables.matrices import OD_MATRICES, OdMatrices, sum_trips
 from ..world.links import partitioned_entities
 from ..world.log import choice_column
@@ -246,6 +247,10 @@ class ModelStep(StepDecl):
                 refused=f"has {chooser} choose among {alternatives}, which blocks divide between them, so each block "
                 "would offer its own households' only; run the project without --blocks"
             )
+        if counts := self._counts_divided(project, partitioned):
+            return InBlocks(
+                refused=f"{counts}, which blocks divide between them, so each block would count its own only"
+            )
         split, whole = self._hook_divided(project, partitioned)
         if split and whole:
             return InBlocks(refused=f"has a then: hook that {_partial_answer(split, whole)}")
@@ -263,6 +268,8 @@ class ModelStep(StepDecl):
         chooser, alternatives = self._chooses(partitioned)
         if alternatives:
             return f"has {chooser} choose among {alternatives}, which each process holds a share of"
+        if counts := self._counts_divided(project, partitioned):
+            return f"{counts}, which each process holds a share of"
         split, whole = self._hook_divided(project, partitioned)
         if split and whole:
             return (
@@ -275,6 +282,19 @@ class ModelStep(StepDecl):
             return f"has a then: hook that {counts}"
         gives = _for_the_run(project, self, self.options["then"]) if split else ""
         return f"has a then: hook that {gives} and reads {split}, which each process holds a share of" if gives else ""
+
+    def _counts_divided(self, project: Project, partitioned: frozenset[str]) -> str:
+        """That choosers every block holds whole (zones) count rows of tables that blocks divide, in prepare:; else ''."""
+        decl, found = project.declarations, set()
+        for spec in specs_of(self.load()):
+            prepare, chooser = getattr(spec, "prepare", None), getattr(spec, "choosers", "")
+            if prepare is None or chooser in partitioned or chooser not in decl.entities:
+                continue
+            for formula in prepare.derived.values():
+                found |= {
+                    table for table, _ in stored(decl, read_by(decl, chooser, cexpr.parse(formula)))
+                } & partitioned
+        return f"counts or sums {', '.join(sorted(found))} in its prepare:" if found else ""
 
     def _chooses(self, partitioned: frozenset[str]) -> tuple[str, str]:
         """Its choosers, and the table of alternatives they choose from when blocks divide it, else ''."""
@@ -1040,6 +1060,8 @@ class MatricesStep(StepDecl):
             detail.append(f"modes from {o['mode']}")
         elif o.get("mode_column"):
             detail.append(f"modes from {table}.{o['mode_column']}")
+        if o["by"]:
+            detail.append("split by " + ", ".join(o["by"]))
         checks.box("python", self.label, detail)
         t.write(OD_MATRICES, [self.target])
         if o.get("mode"):
@@ -1052,6 +1074,7 @@ class MatricesStep(StepDecl):
         cols = list(dict.fromkeys([legs[0][0], legs[0][1], *periods, *filter(None, named)]))
         t.read(table, [decl.entities[table].key, *cols])
         checks.check_columns(where, table, cols)
+        checks.check_split(where, table, o["by"])
         if o.get("mode") and o["mode"] not in checks.made.get(MODELS, set()):
             checks.report(f"{where}: mode: {o['mode']!r} is not a model that runs before it")
         have = self._modes(decl)
@@ -1097,6 +1120,9 @@ class MatricesStep(StepDecl):
                 raise DataError(f"{where}: mode model {model!r} made no choices")
         large = skims.large_at if isinstance(skims, TwoZoneSkims) else None  # two zone levels: sum to the large zones
         rows = ctx.table(table)
+        paths = [c for c in dict.fromkeys(o["by"].values()) if c not in rows.columns]
+        if paths:
+            rows = rows.with_columns(project.world.snapshot().path_values(table, rows, paths, ctx.table).values())
         if project._team.rank and table not in partitioned_entities(project.declarations):
             rows = rows.clear()  # every process holds the whole table: the first one counts its trips
         raw = sum_trips(

@@ -1,7 +1,7 @@
 # Status
 
 **Every ActivitySim 1.6 model of prototype_mtc runs here and chooses as ActivitySim does**, but for faults of ActivitySim's own that we
-know of. This page lists what works in version 0.4, what is experimental and what is missing. What comes next is on the [roadmap](roadmap.md).
+know of. This page lists what works today, what is experimental and what is missing. What comes next is on the [roadmap](roadmap.md).
 
 | How fast | Households | Machine | Time |
 | --- | --- | --- | --- |
@@ -33,16 +33,17 @@ know of. This page lists what works in version 0.4, what is experimental and wha
 - **The whole Bay Area**, 2.9 million households, with the loop, on 4 cores and 16 GB
   ([figures](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region)), beside
   [953 counted road links and 182 targets](bay-area.md) of the region's surveys.
-- **A fixed amount of memory, and many cores.** `--memory` and `--workers` split a run, with the same choices
-  ([how](workers-memory-chunks.md)). Every run on a machine shares one copy of the [skims](skims.md).
+- **Every core, within the memory.** A large run divides its households into blocks by itself, with the same choices
+  ([how](workers-memory-chunks.md)). `--memory` and `--workers` overrule it. Every run on a machine shares one copy of the [skims](skims.md).
 - **Checkpoints.** Off by default ([how](models/call.md#saved-runs-and-checkpoints)).
 - **Choosers with no alternative, or blank utilities,** stop the run, which names the clause or the term.
 
 **What you learn from it**
 
-- **[Scenarios](scenarios.md)** beside their base run, for everyone or for one [segment](segments.md), with one seed or several.
-- **[Studies](studies.md)** of how far each result can move and what moves it most. Each input is drawn by itself: draws from the
-  covariance of estimated coefficients come later.
+- **[Scenarios](scenarios.md)** beside their base run, for everyone or for one [segment](segments.md). Every change has its range,
+  from one run of each side ([how sure is a forecast?](how-sure.md)).
+- **[Studies](studies.md)** of how far each result can move and what moves it most. Each input is drawn by itself, and the
+  coefficients that an [estimation](estimation.md) fitted are drawn together, by the errors of the fit.
 - **[Why a choice was made](explain.md)**, in plain sentences, and what would have changed it. A few kinds of step
   [can't be explained in full](explain.md#what-explain-cannot-say).
 - **[Calibration](calibration.md)** of several models together to targets, with how sure each target is. Not to counts or vehicle
@@ -54,7 +55,7 @@ whole Bay Area, 2.9 million households, was run on Windows with 4 cores and 16 G
 
 ## Experimental
 
-- **Browser app.** [`choicegraph ui`](ui.md) reads and edits models, settings and the run order, starts and follows
+- **Browser app.** [`choicegraph ui`](ui.md), which you can [try in a browser tab](in-your-browser.md), reads and edits models, settings and the run order, starts and follows
   runs, and puts runs and [studies](studies.md) side by side, for everyone or for one [segment](segments.md). It shows
   [what people could choose](ui-results.md#what-people-could-choose) beside what they chose. It also reads the [report of a calibration](ui-results.md#the-report-of-a-calibration) and follows [one household](ui-results.md#explain) of a run through its
   day on a map, with the reasons for each choice. Tests click through it in Chrome, Edge and Firefox, and in WebKit, the engine of Safari.
@@ -65,9 +66,9 @@ whole Bay Area, 2.9 million households, was run on Windows with 4 cores and 16 G
 
 ## Limits
 
-- **A link to a person of another household, in blocks.** With `--blocks` or `--memory`, what a step reads through a
-  link to a person of another household, such as a friend or a driver, can be empty. Use `--blocks 1` for a project
-  whose models read through one ([more](workers-memory-chunks.md#blocks-blocks)).
+- **A link to a person of another household, in blocks.** Rows of an input that link two households, such as a friend or a
+  driver, can't be used when several blocks run at once, and with `--blocks` what a step reads through the link can be empty.
+  Use `--blocks 1` for a project whose models read through one ([more](workers-memory-chunks.md#blocks-blocks)).
 - **One model at a time from Python.** `cg.model(name)` can't yet call origin-destination choices or leg departures
   ([what it covers](models/call.md#which-models)).
 - **ActivitySim.** The [coverage page](extensions/activitysim/coverage.md#gaps) lists every known difference.
@@ -83,5 +84,5 @@ whole Bay Area, 2.9 million households, was run on Windows with 4 cores and 16 G
 
 Much of choicegraph's code and documentation was written with Claude, an AI model, directed by its
 maintainer. Not all of it has been reviewed by a person. The project has tests, and the results were
-compared with ActivitySim and benchmarked (see [Performance and parity](performance.md)), but that does
+compared with ActivitySim and benchmarked (see [Match with ActivitySim](parity.md) and [Speed and memory](performance.md)), but that does
 not replace review. Before you rely on a result, check it against a model you trust.

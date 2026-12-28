@@ -13,7 +13,7 @@ the world as it stands.
 from __future__ import annotations
 
 import ast
-from collections.abc import Collection
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
@@ -41,6 +41,20 @@ def _plain_inner(inner: str, have: set[str]) -> bool:
     """An aggregate's expression that reads no link path, no aggregate and only columns in `have`."""
     r = cexpr.reads(inner)
     return not (r.paths or r.aggregates or r.names - have)
+
+
+def aligned(keys: pl.Series, aggs: list[ast.Call], owners: pl.DataFrame) -> list[pl.Series]:
+    """The aggregates (`Snapshot.by_owner`) of the rows with these keys, each a column named by its text. A row that has no
+    related rows counts 0 of them, sums to 0, has not any, and has no mean."""
+    texts = [ast.unparse(agg) for agg in aggs]
+    found = pl.DataFrame({"_owner": keys}).join(
+        owners.select("_owner", *texts), on="_owner", how="left", maintain_order="left"
+    )
+    none = {"count": 0, "sum": 0, "any": False}
+    return [
+        found[text].fill_null(none[func]) if (func := cast(ast.Name, agg.func).id) in none else found[text]
+        for text, agg in zip(texts, aggs, strict=True)
+    ]
 
 
 @dataclass
@@ -235,27 +249,36 @@ class Snapshot:
 
     def _aggregates(self, name: str, df: pl.DataFrame, aggs: list) -> list[pl.Series]:
         """Aggregates over the same related rows (the same first argument), each aligned to
-        the rows of df. They are worked out in batches of AGGREGATE_BATCH: a batch's value
-        columns, joined rows and groups are let go before the next, so a household with forty
-        counts of its members holds a few columns at a time, not forty."""
-        out: list[pl.Series] = []
+        the rows of df."""
+        key = df[self.world.decl.entities[name].key]
+        return [column for batch, owners in self.by_owner(name, aggs) for column in aligned(key, batch, owners)]
+
+    def by_owner(self, name: str, aggs: list, table=None) -> Iterator[tuple[list[ast.Call], pl.DataFrame]]:
+        """Aggregates over the same related rows, as (some of them, a frame of `_owner`, the keys of `name` that have
+        such rows, and a column named by each one's text), which `aligned` puts beside any rows of `name`. They are
+        worked out in batches of AGGREGATE_BATCH: a batch's value columns, joined rows and groups are let go before the
+        next, so a household with forty counts of its members holds a few columns at a time, not forty.
+
+        `table(entity)`, when given: as in path_values, for columns of the related rows that earlier steps attached."""
         related = self.world.decl.rows_of(name, aggs[0].args[0].id)[1]
         size = max(AGGREGATE_BATCH, AGGREGATE_CELLS // max(1, self._stored(related).height))
         for i in range(0, len(aggs), size):
-            out += self._aggregate_batch(name, df, aggs[i : i + size])
-        return out
+            yield aggs[i : i + size], self._owners(name, aggs[i : i + size], table)
 
-    def _aggregate_batch(self, name: str, df: pl.DataFrame, aggs: list) -> list[pl.Series]:
+    def _owners(self, name: str, aggs: list, table=None) -> pl.DataFrame:
         """One batch of aggregates: the related rows are joined and grouped once for all of them."""
         decl = self.world.decl
         link, related = decl.rows_of(name, aggs[0].args[0].id)
-        key, rkey = decl.entities[name].key, decl.entities[related].key
+        rkey = decl.entities[related].key
         inners = [agg.args[1] if len(agg.args) > 1 else None for agg in aggs]
-        rows = self.columns(related, {n for inner in inners if inner is not None for n in cexpr.names(inner)})
+        names = {n for inner in inners if inner is not None for n in cexpr.names(inner)}
+        rows = self.columns(related, names)
+        if table is not None and (lacks := sorted(names - set(rows.columns))):
+            rows = rows.join(table(related).select(rkey, *lacks), on=rkey, how="left", maintain_order="left")
         if link.many:  # this entity -> many related rows
             pairs = self.links(link.id).select(pl.col("source").alias("_owner"), pl.col("target").alias(rkey))
         paths = sorted({p for inner in inners if inner is not None for p in cexpr.paths(inner)})
-        rows = rows.with_columns(self.path_values(related, rows, paths).values())
+        rows = rows.with_columns(self.path_values(related, rows, paths, table).values())
         skims = self._skims.current()
         values = [
             (pl.lit(True) if inner is None else cexpr.to_polars(inner, skims, rows.schema, decl.constants)).alias(
@@ -281,18 +304,9 @@ class Snapshot:
             "any": lambda v: v.cast(pl.Boolean).any(),
             "mean": lambda v: v.mean(),
         }
-        funcs = [agg.func.id for agg in aggs]
-        per = joined.group_by("_owner").agg([value[f](pl.col(f"_v{i}")).alias(f"_agg{i}") for i, f in enumerate(funcs)])
-        found = df.select(pl.col(key)).join(per, left_on=key, right_on="_owner", how="left", maintain_order="left")
-        out = []
-        for i, f in enumerate(funcs):
-            column = found[f"_agg{i}"]
-            if f in ("count", "sum"):
-                column = column.fill_null(0)
-            elif f == "any":
-                column = column.fill_null(False)
-            out.append(column)
-        return out
+        return joined.group_by("_owner").agg(
+            [value[agg.func.id](pl.col(f"_v{i}")).alias(ast.unparse(agg)) for i, agg in enumerate(aggs)]
+        )
 
     def path_values(self, name: str, df: pl.DataFrame, paths: Collection[str], table=None) -> dict[str, pl.Series]:
         """The values at the end of link paths (parcel.zone_id), path -> its values, aligned to the rows of df, which are

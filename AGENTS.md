@@ -162,12 +162,12 @@ choicegraph/extensions/activitysim/                  # the activitysim extension
 choicegraph/extensions/activitysim/compare/          # `choicegraph compare activitysim`: a project's steps held against an ActivitySim run; check.py is what is special about each step, known.py ActivitySim's own faults
 choicegraph/extensions/activitysim/importer/         # `choicegraph import activitysim`: spec.py converts one spec, model.py one model, project.py a whole configs folder, wiring.yaml
 choicegraph/extensions/activitysim/projects/mtc/     # starter project on prototype_mtc data: a demo and parity check
-choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small sample: two zone systems, external travel (being ported)
+choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small sample: two zone systems, external travel
 choicegraph/extensions/aequilibrae/                  # road assignment with AequilibraE, inside a demand and supply loop
 choicegraph/kernels/                                 # Compiled kernels: the plan of a spec, the Numba source written from it, and the cache folder of what was compiled.
 choicegraph/machine/                                 # The machine a run is on: its cores, memory and open files, new processes, locks on files and Ctrl-C.
 choicegraph/skills/                                  # agent skills that ship in the package (SKILL.md by hand, reference/ by scripts/update_skills.py)
-choicegraph/ui/                                      # `choicegraph ui`: a local browser app over a project's files (stdlib server, workspace, each model as one table with plain names, line edits, the list of changes with undo and revert, step settings and moves, a loop's limits, setting a calibration up and accepting it, run start/watch/stop, results and compare, static/ page with vendored Preact + htm)
+choicegraph/ui/                                      # `choicegraph ui`: a local browser app over a project's files (stdlib server, workspace, each model as one table with plain names, line edits, the list of changes with undo and revert, step settings and moves, a loop's limits, every scenario side by side in one sheet, setting a calibration up and accepting it, run start/watch/stop, results and compare, static/ page with vendored Preact + htm)
 docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/
 examples/                                            # the example projects: mtc_region (the whole Bay Area, 50,000 households) is the one the docs' loop walkthrough runs; mtc_small is its 25-zone base, which it extends
 examples/brisbane/                                   # a new city from open data (South East Queensland), explained in docs/brisbane*.md: build.py downloads the files of sources.csv (and warns when one is newer than its checksum), makes zones, network, skims, synthetic people, jobs, the roads that a run loads (loads.py), other traffic (traffic.py) and survey tables, with --estimate fits every model again and with --calibrate moves the constants again; check.py compares a run with the survey households, tickets and census that nothing was calibrated to; docs/capture_brisbane.py draws its charts
@@ -177,6 +177,7 @@ examples/brisbane/survey/                            # the travel survey as a pr
 examples/mtc_estimation/                             # `choicegraph estimate` on the survey of ActivitySim's estimation example: build.py downloads it, imports the configs and makes project/ and survey/ (docs/capture_estimation_example.py draws the docs' chart)
 examples/mtc_estimation/survey/                      # the survey's settings, and the adapters that make ActivitySim's survey files what the models read; build.py copies them beside project/
 examples/mtc_region/                                 # mtc_small for all 1,454 zones, the docs' MTC loop example: build.py downloads the data and makes the project, with a household count and a loop pass limit (docs/mtc-loop.md)
+examples/mtc_segments/                               # a fractional run: prototype_mtc's households as weighted segments, the MTC car ownership and the expected households by zone; the example of docs/concepts/micro-fractional.md (needs data)
 examples/mtc_small/                                  # prototype_mtc's 5,000 households with an AequilibraE road assignment loop: the small version, and the project mtc_region extends (needs data and a download)
 examples/own_code/                                   # the MTC starter with a project Python step (cars_per_worker), summaries and the pip extension cg_av (kind av.target_share, AV ownership); its README has the commands (needs data)
 scripts/                                             # repository tooling, such as update_agents_md.py
@@ -359,7 +360,7 @@ work. What the phases already over leave to the next is `Carried` (`core/steps/t
 
 Every process adds its steps to `run.log` (`core/reporting/runlog.py`) and sends the hub its error marked with the step and the line
 (`core/reporting/failure.py`). `Board` knows how far the run is, and says it in lines or, on a terminal, as the screen of
-`core/reporting/screen.py`, the only module that imports Rich. `machine/interrupt.py` keeps Ctrl-C, as Polars can lose it.
+`core/reporting/screen.py`, the only module that draws with Rich. `machine/interrupt.py` keeps Ctrl-C, as Polars can lose it.
 
 `make_plan` works from the declarations and refuses, before anything runs, what a block cannot do (a step that reads the matrices the combine phase
 adds up, a step that writes skims, a block step after a once-a-pass step in a loop, two loops after the shared

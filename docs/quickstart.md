@@ -33,6 +33,7 @@ myregion/
   packages/activitysim/
     package.yaml            which steps run, in order
     entities.yaml           the columns of the tables
+    words.yaml              the plain names that the browser app shows
     models/                 each model, NAME.yaml, and its coefficients beside it, NAME.csv
   inputs/                   your data goes here
   runs/                     each run is saved here
@@ -106,7 +107,8 @@ errands; the timeline of their day below it; and beside it who they are and thei
 
 ## 5. Make it yours
 
-Edit the files, and run `choicegraph lint` after each change: it checks them all in a few seconds, and names the file and the
+Change it in the browser app, whose [Project tab](ui-project.md) has the settings and [Models tab](ui.md#editing-a-model) the models, or edit the files.
+After an edit by hand, `choicegraph lint` checks them all in a few seconds, and names the file and the
 line of a mistake. Put the project in Git first, and `git diff` shows what you changed.
 
 | to change | edit |
@@ -145,8 +147,8 @@ $ choicegraph compare slower_walking
 
 ## Bigger runs
 
-`--memory 16` keeps a run inside 16 GB by running households in blocks, and `--workers 4`
-runs four blocks at once. See [Workers, memory and chunks](workers-memory-chunks.md).
+A larger run uses every core by itself: it divides the households into blocks that fit the free memory.
+`--memory 16` holds it to 16 GB, and `--workers 2` to two blocks at once. See [Workers, memory and chunks](workers-memory-chunks.md).
 
 ## Next
 

@@ -1,0 +1,5 @@
+python: steps.count_cars
+description: adds up each segment's households times its probability of each number of cars, by zone
+reads: [log, households.home_zone_id]
+writes: [car_ownership]
+blocks: 1                        # it adds up every segment of a zone, so it runs on all of them together

@@ -144,7 +144,7 @@ add, such as `sample: 10%`, are comments at the end of that file.
 ## Shadow prices
 
 Configs with `use_shadow_pricing: True` give a project that uses shadow prices from its first run, by any of ActivitySim's three
-methods. The block has the settings that its method reads, by their names in lower case:
+methods. The block has the settings that are not the defaults (`DAMPING_FACTOR` is `damping`):
 
 
 
