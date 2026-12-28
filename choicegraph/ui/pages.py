@@ -1,0 +1,486 @@
+"""The pages of settings that the app shows, each a few groups of rows (settings.py has the row, and writes what is typed).
+
+    page(ws, "constants")  ->  {"page", "title", "says", "file", "groups": [{"title", "says", "rows", "add"}]}
+
+    constants    every constant that the formulas read, of constants.yaml
+    run          how every run goes, of project.yaml: the method, the seed, the households, the project's own options
+    keep         what a run keeps beside its results: `save:` of project.yaml
+    machine      local.yaml: what this computer gives a run, and where the big files are
+
+`add` is what a group can get more of: the file, the path that a new name goes under, and what the boxes ask for. A
+setting that takes several forms (all, 1000, 10%, a list) is of the kind `ways`: a button for each form, and the box of the
+one that it has. A value that is none of them, written by hand, has no button pressed and a box of its YAML.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from ..core.choices.reasons import parse_reasons
+from ..core.choices.skip import parse_skip_limit
+from ..core.packages.decl import DEFAULT_CHUNK_MB, HOUSEHOLDS
+from ..core.settings import local
+from ..core.settings.options import named
+from ..core.settings.save import parse_checkpoints
+from ..core.tables import constants
+from ..core.world.store import parse_sample
+from ..errors import ChoicegraphError, SpecError
+from ..machine import cores
+from . import settings_changed
+from .files import plain, read
+from .history import ORDER, _raw
+from .settings import GONE, STANDARD, held, is_whole, kind_of, note_at, row_of, schema_at, text_of, value_at
+
+if TYPE_CHECKING:
+    from .workspace import Workspace, _Loaded
+
+_CONSTANT = re.compile(r"(?<![\w.])c\.([A-Za-z_]\w*)")  # c.costPerMile, in a formula
+PROJECT = "project.yaml"
+
+
+def page(ws: "Workspace", name: str) -> dict:
+    """One page of settings, as the files are now."""
+    if name not in PAGES:
+        raise SpecError(f"no page of settings {name!r}; there are {', '.join(PAGES)}")
+    return {"page": name, **PAGES[name](ws, ws._loaded())}
+
+
+def _group(rows: list[dict], title: str = "", says: str = "", add: dict | None = None) -> dict:
+    return {"title": title, "says": says, "rows": rows, "add": add}
+
+
+# ---------------------------------------------------------------------- Constants
+def _constants(ws: "Workspace", loaded: "_Loaded") -> dict:
+    """Every constant that the formulas can read: a number, or a row for each number of a table."""
+    file, path = constants.FILE, ws.root / constants.FILE
+    texts = [plain(read(p)) for layer in loaded.decl.chain[1:] if (p := layer.folder / file).is_file()]
+    own_text = plain(read(path)) if path.is_file() else ""
+    own, below = held(own_text), settings_changed.parents(loaded)
+    origins = constants.load(loaded.decl.chain[1:]).origins
+    readers = _readers(ws, loaded)
+    rows = []
+    for name, value in settings_changed.over(below, own).items():
+        keys = [(name, str(k)) for k in value] if isinstance(value, dict) else [(name,)]
+        about = next((note for text in texts if (note := note_at(text, (name,)))), "")  # as the starter says it
+        for n, at in enumerate(keys):
+            written, under = value_at(own, at), value_at(below, at)
+            rows.append(
+                row_of(
+                    file, at, schema_at("constants", at), written=written, below=under, source=origins.get(name, ""),
+                    name=name if len(at) == 1 else f"{name}[{at[1]}]", key="", says="", mono=True, first=n == 0,
+                    control={"kind": "number"},
+                    note=note_at(own_text, at), about=about if n == 0 else "", own=under is GONE,
+                    used=readers.get(name, []) if n == 0 else None,
+                )
+            )  # fmt: skip
+    add = {"what": "constant", "file": file, "path": [], "name": "name", "value": "number", "note": "unit and meaning"}
+    return {
+        "title": "Constants",
+        "says": "Numbers that the formulas read by name, as c.costPerMile.",
+        "file": file,
+        "groups": [_group(rows, add=add)],
+    }
+
+
+def _readers(ws: "Workspace", loaded: "_Loaded") -> dict[str, list[str]]:
+    """A constant -> the steps whose files read it, in the order of the run, and `table NAME` for a formula of a table."""
+    out: dict[str, set[str]] = {}
+    for path, steps in loaded.files(ws).items():
+        if path.suffix == ".yaml" and steps[0] != ORDER:
+            for name in _named_in(_raw(path)):
+                out.setdefault(name, set()).update(steps)
+    for table, entity in loaded.declarations.entities.items():
+        for name in _named_in([*entity.derived.values(), *(check.that for check in entity.checks)]):
+            out.setdefault(name, set()).add(f"table {table}")
+    place = {sid: k for k, sid in enumerate(loaded.ids)}
+    return {name: sorted(who, key=lambda w: (place.get(w, len(place)), w)) for name, who in out.items()}
+
+
+def _named_in(value: Any) -> Iterator[str]:
+    """The constants that the formulas of a file name, wherever in it but in what describes something."""
+    if isinstance(value, dict):
+        for key, v in value.items():
+            yield from _named_in(v) if key != "description" else ()
+    elif isinstance(value, (list, tuple)):
+        for v in value:
+            yield from _named_in(v)
+    elif isinstance(value, str):
+        yield from _CONSTANT.findall(value)
+
+
+# ---------------------------------------------------------------------- the keys of a file
+@dataclass(frozen=True)
+class _File:
+    """A settings file as a page reads it: what it says, and what holds without it."""
+
+    rel: str
+    text: str
+    own: dict
+    below: dict  # of the projects that it extends, or of the project for local.yaml
+    source: Callable[[str], str]  # a key of below, with its dots -> where it is from
+
+    def holds(self, *path: str) -> Any:
+        return next(v for v in (value_at(raw, path) for raw in (self.own, self._under(path)[0])) if v is not GONE)
+
+    def _under(self, path: Sequence[str]) -> tuple[dict, bool]:
+        """What says the value of a key where the file does not, and whether that is `below` and not the standard."""
+        theirs = value_at(self.below, path) is not GONE and not (path[0] in self.own and is_whole(self.below, path))
+        return (self.below, True) if theirs else (STANDARD[kind_of(self.rel)], False)
+
+    def row(self, *path: str, **more: Any) -> dict:
+        raw, theirs = self._under(path)
+        source = self.source(".".join(path)) if theirs else ""
+        return row_of(
+            self.rel, path, schema_at(kind_of(self.rel), path), written=value_at(self.own, path),
+            below=value_at(raw, path), source=source, **{"note": note_at(self.text, path), **more},
+        )  # fmt: skip
+
+
+def _own(path: Path) -> tuple[str, dict]:
+    text = plain(read(path)) if path.is_file() else ""
+    return text, held(text)
+
+
+def _project(ws: "Workspace", loaded: "_Loaded") -> _File:
+    origins = loaded.decl.origins
+    said = lambda key: origins.get(key) or origins.get(key.partition(".")[0]) or ""
+    return _File(PROJECT, *_own(ws.root / PROJECT), loaded.below(), said)
+
+
+def _local(ws: "Workspace", loaded: "_Loaded") -> _File:
+    """local.yaml, over what the project says of the households and of its own options."""
+    project = _project(ws, loaded)
+    options = {**project.below.get("options", {}), **(project.own.get("options") or {})}
+    below = {"sample": project.holds("sample"), "options": options}
+    return _File(local.FILE, *_own(ws.root / local.FILE), below, lambda _key: "as the project says")
+
+
+# ---------------------------------------------------------------------- a setting with several forms
+def _ways(value: object, choices: list[Any], read_it: Callable[[Any], tuple[str, object, dict | None]]) -> dict:
+    """The control of a setting with several forms. choices: [name, word, its first value] of each, and in place of a
+    first value null and the box that asks for one. read_it: a value -> its form, what its box says, and the box."""
+    try:
+        way, text, box = read_it(value)
+    except (ChoicegraphError, ValueError):  # written by hand, and wrong
+        way, text, box = "", text_of(value), {"kind": "yaml"}
+    return {"kind": "ways", "way": way, "choices": choices, "text": text, "box": box}
+
+
+def _ids(before: str, after: str, empty: str) -> dict:
+    """The box of household ids: numbers get what stands before and after them in the file, anything else goes as typed."""
+    return {"kind": "ids", "wrap": [before, after], "empty": empty}
+
+
+SHARE = {"kind": "number", "unit": "%", "wrap": ["", "%"]}
+THESE = _ids("[", "]", "12, 15 or ids.csv")
+REASONS_OF = _ids(f"{{{HOUSEHOLDS}: [", "]}", "1001, 1002")
+
+
+def _sample(value: object) -> dict:
+    """Which households run: all, a number, a share, ids, or a file of them."""
+    choices = [
+        ["all", "All", "all"],
+        ["number", "A number", 1000],
+        ["share", "A share", "10%"],
+        ["ids", "These", None, THESE],
+    ]
+
+    def read_it(v: Any) -> tuple[str, object, dict | None]:
+        if isinstance(v, str) and v.endswith((".csv", ".parquet")):
+            return "ids", v, THESE
+        found = parse_sample(v, "sample")
+        if found is None:
+            return "all", "", None
+        if isinstance(found, tuple):
+            return "ids", ", ".join(map(str, found)), THESE
+        if isinstance(found, float):
+            return "share", _percent(v), SHARE
+        return "number", str(found), {"kind": "number", "unit": "households"}
+
+    return _ways(value, choices, read_it)
+
+
+def _percent(value: object) -> str:
+    return str(value).strip().rstrip("%").strip()
+
+
+def _skipped(value: object) -> dict:
+    """How many households a run may leave out: none, a number, a share."""
+    choices = [
+        ["none", "Stop the run", "none"],
+        ["number", "Leave out up to", 10],
+        ["share", "Up to a share", "0.01%"],
+    ]
+
+    def read_it(v: Any) -> tuple[str, object, dict | None]:
+        found = parse_skip_limit(v, "")
+        if found.count is not None:
+            return "number", str(found.count), {"kind": "number", "unit": "households"}
+        return ("share", _percent(v), SHARE) if found.on else ("none", "", None)
+
+    return _ways(value, choices, read_it)
+
+
+def _reasons(value: object) -> dict:
+    """Whose reasons a run keeps: nobody's, a share of the households, some, everybody's."""
+    choices = [
+        ["none", "Nobody's", "none"],
+        ["share", "A share", "1%"],
+        ["ids", "These", None, REASONS_OF],
+        ["all", "Everybody's", "all"],
+    ]
+
+    def read_it(v: Any) -> tuple[str, object, dict | None]:
+        found = parse_reasons(v, "")
+        if found.mode == "ids":
+            of_households = found.ids.keys() == {HOUSEHOLDS}
+            ids = ", ".join(map(str, found.ids[HOUSEHOLDS])) if of_households else text_of(v)
+            return "ids", ids, REASONS_OF if of_households else {"kind": "yaml"}
+        return ("share", _percent(v), SHARE) if found.mode == "sample" else (found.mode, "", None)
+
+    return _ways(value, choices, read_it)
+
+
+def _checkpoints(value: object, steps: list[str]) -> dict:
+    """After which steps a run saves a place to carry on from: none, every one and keep the last, every one, some."""
+    these = {"kind": "names", "choices": steps}
+    choices = [
+        ["none", "None", "none"],
+        ["latest", "The latest step", {"steps": "all", "keep": "latest"}],
+        ["all", "Every step", "all"],
+        ["steps", "These", None, these],
+    ]
+
+    def read_it(v: Any) -> tuple[str, object, dict | None]:
+        found = parse_checkpoints(v, "save: checkpoints:")
+        if found.names:
+            return ("steps", list(found.names), these) if found.keep == "all" else ("", text_of(v), {"kind": "yaml"})
+        return ("latest" if found.on and found.keep == "latest" else str(found.steps)), "", None
+
+    return _ways(value, choices, read_it)
+
+
+# ---------------------------------------------------------------------- How it runs, What a run keeps, This machine
+def _run(ws: "Workspace", loaded: "_Loaded") -> dict:
+    project, here = _project(ws, loaded), _own(ws.root / local.FILE)[1]
+    methods = [["eet", "Explicit error terms"], ["monte_carlo", "Monte Carlo draws"]]
+    luck = (
+        "Each person keeps the same luck from pass to pass, so a loop settles in fewer passes."
+        if project.holds("method") == "eet"
+        else "One draw against the probabilities, as ActivitySim does. A loop needs more passes."
+    )
+    rows = [
+        project.row("method", control={"kind": "buttons", "choices": methods}, says=luck),
+        project.row("seed", says="The same seed makes the same choices again. Another one shows how much is luck."),
+        project.row(
+            "sample",
+            control=_sample(project.holds("sample")),
+            says="A few are enough to try a change. Take all of them for a result.",
+            warn=_over(here, "sample"),
+        ),
+        project.row(
+            "skip_failed_households",
+            control=_skipped(project.holds("skip_failed_households")),
+            says="A household whose person has nothing to choose from. Those left out are listed in the results.",
+        ),
+    ]
+    add = {
+        "what": "option",
+        "file": PROJECT,
+        "path": ["options"],
+        "name": "name",
+        "value": "value",
+        "note": "what it is",
+    }
+    return {
+        "title": "How it runs",
+        "says": "For every run of this project.",
+        "file": PROJECT,
+        "groups": [
+            _group(rows),
+            _group(
+                _options(loaded, project, here),
+                "Options of the project's own code",
+                "Values that its Python reads, and {name} in the file of a table",
+                add,
+            ),
+        ],
+    }
+
+
+def _over(here: dict, *path: str) -> str:
+    """What is said beside a setting of the project that local.yaml has another value for."""
+    value = value_at(here, path)
+    return "" if value in (GONE, None) else f"This computer takes {text_of(value)} instead, as This machine says."
+
+
+def _options(loaded: "_Loaded", project: _File, here: dict) -> list[dict]:
+    """A row for each of the project's options: a switch, a number or a text, as its value is."""
+    below = project.below.get("options") or {}
+    texts = [plain(read(layer.folder / PROJECT)) for layer in loaded.decl.chain[1:]]
+    rows = []
+    for name in {**below, **(project.own.get("options") or {})}:
+        at = ("options", str(name))
+        tables = [f"the file of {t}" for t, entry in loaded.decl.inputs.items() if str(name) in _braces(entry)]
+        about = next((note for text in texts if (note := note_at(text, at))), "")
+        rows.append(
+            project.row(
+                *at, name=str(name), key="", mono=True, says="", about=about, own=name not in below,
+                control=_control_like(project.holds(*at)), used=tables or None, warn=_over(here, *at),
+            )
+        )  # fmt: skip
+    return rows
+
+
+def _braces(entry: Any) -> set[str]:
+    """The options that an entry of inputs: names in braces."""
+    return named([entry.file, entry.args]) if entry.file or entry.args else set()
+
+
+def _control_like(value: object) -> dict:
+    """The control of a key that takes anything, by the value that it has."""
+    if isinstance(value, bool):
+        return {"kind": "switch", "on": "Yes", "off": "No"}
+    if isinstance(value, (int, float)):
+        return {"kind": "number"}
+    return {"kind": "text", "wide": True} if isinstance(value, str) else {"kind": "yaml"}
+
+
+def _keep(ws: "Workspace", loaded: "_Loaded") -> dict:
+    project = _project(ws, loaded)
+    reasons, state = _reasons(project.holds("save", "reasons")), project.holds("save", "state")
+    few = "For the few models that cannot be asked again, such as firms that choose a building."
+    why = {
+        "none": "Most models need none: why someone chose is worked out again from the tables below.",
+        "all": f"{few} About five rows for each choice.",
+    }
+    kept = {"kind": "switch", "on": "Kept", "off": "Not kept"}
+    unfit = project.holds("save", "margin") is True and project.holds("method") != "eet"
+    rows = [
+        project.row(
+            "save",
+            "reasons",
+            control=reasons,
+            says=why.get(reasons["way"], few),
+        ),
+        project.row(
+            "save",
+            "state",
+            control=kept,
+            says="Needed for the Households tab, for why, and to carry a run on. Most of the disk goes here."
+            if state
+            else "Only the results stay. The run cannot be explained or carried on.",
+        ),
+        project.row(
+            "save",
+            "margin",
+            control=kept,
+            says="How far ahead of the second best each choice was. Only with explicit error terms.",
+            warn="It needs explicit error terms, on How it runs." if unfit else "",
+        ),
+        project.row(
+            "save",
+            "checkpoints",
+            control=_checkpoints(project.holds("save", "checkpoints"), _to_carry_on_from(loaded)),
+            says="Lets a run start again from the middle. It is then run in one piece, so a big one takes longer.",
+        ),
+    ]
+    return {
+        "title": "What a run keeps",
+        "says": "Beside its results, in the folder of the run.",
+        "file": PROJECT,
+        "groups": [_group(rows)],
+    }
+
+
+def _to_carry_on_from(loaded: "_Loaded") -> list[str]:
+    """The steps that a run can save a checkpoint after: those in no loop, but for the last."""
+    plan, ids = loaded.graph.plan, list(loaded.ids)
+    looped = {k for lp in plan.loops for k in range(lp.first, lp.last + 1)}
+    return [sid for k, sid in enumerate(ids[:-1]) if k not in looped]
+
+
+def _machine(ws: "Workspace", loaded: "_Loaded") -> dict:
+    here = _local(ws, loaded)
+    chunks = [["mb", "At most", int(DEFAULT_CHUNK_MB)], ["none", "No limit", "null"]]
+    power = [
+        here.row(
+            "memory",
+            control={"kind": "text", "empty": "automatic", "unit": "GB, or a share such as 80%"},
+            says="Empty: what is free when a run starts, less 10%. The households are run in blocks that fit it.",
+        ),
+        here.row(
+            "cores",
+            control={"kind": "number", "empty": f"all {cores.machine()}"},
+            says="A run divides the households so that each core has work. Fewer leaves the rest to other programs.",
+        ),
+        here.row(
+            "chunk_mb",
+            control=_ways(
+                here.holds("chunk_mb"),
+                chunks,
+                lambda v: ("none", "", None) if v is None else ("mb", text_of(v), {"kind": "number", "unit": "MB"}),
+            ),
+            says="Less memory for a model, at some cost in time.",
+        ),
+        here.row("heartbeat", control={"kind": "number", "unit": "seconds"}, says="0 for never."),
+    ]
+    folders = [
+        ("inputs_dir", "inputs/, in the project", "Such as a data disk that several projects share."),
+        ("skims_dir", "the folder of the input files", "Such as a fast disk."),
+        ("runs_dir", "runs/, in the project", "Runs can take many GB."),
+    ]
+    sample = _sample(here.holds("sample"))
+    says = f"As the project says ({text_of(here.below['sample'])})"
+    sample["choices"] = [["project", says, ""], *sample["choices"]]
+    sample |= {} if "sample" in here.own else {"way": "project", "box": None}
+    trying = [
+        here.row("sample", control=sample, says="A laptop can run 1,000 households while the server runs them all."),
+        *(
+            here.row(
+                "options", str(name), name=str(name), key="options", mono=True, says="", control=_control_like(value)
+            )
+            for name, value in here.below["options"].items()
+        ),
+    ]
+    return {
+        "title": "This machine",
+        "says": "Only on this computer. The project that others get does not have these.",
+        "file": local.FILE,
+        "groups": [
+            _group(power, "Power"),
+            _group(
+                [
+                    here.row(
+                        key,
+                        control={"kind": "text", "wide": True, "empty": empty},
+                        says=says_,
+                        warn=_no_folder(ws.root, here.own.get(key)) if key != "runs_dir" else "",
+                    )
+                    for key, empty, says_ in folders
+                ],
+                "Folders",
+                "Where the big files are, when they are not in the project",
+            ),
+            _group(trying, "To try things here"),
+        ],
+    }
+
+
+def _no_folder(root: Path, said: object) -> str:
+    """What is said of a folder that is not there."""
+    if not isinstance(said, str) or (root / Path(said).expanduser()).is_dir():
+        return ""
+    return "There is no such folder on this computer."
+
+
+PAGES: dict[str, Callable[["Workspace", "_Loaded"], dict]] = {
+    "constants": _constants,
+    "run": _run,
+    "keep": _keep,
+    "machine": _machine,
+}

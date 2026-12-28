@@ -1,0 +1,237 @@
+"""The Scenarios sheet (ui/scenario_sheet.py): what every scenario changes side by side, a cell of it, and whole scenarios."""
+
+import shutil
+from functools import lru_cache
+from pathlib import Path
+
+import pytest
+
+from choicegraph.errors import ChoicegraphError
+from choicegraph.ui import scenario_sheet
+from choicegraph.ui.workspace import Workspace
+from citydata import copy_city
+
+EXAMPLES = Path(__file__).parent.parent / "examples"
+CONSTANTS = "fuel: 18.29    # cents a kilometre\nwait_by_area: {1: 5.5, 2: 9.5}\n"
+DEARER = """# Fuel at 25 cents.
+description: dearer fuel
+constants:
+  fuel: 25   # as in 2008
+coefficients:
+  tour_mode:
+    b_cost: -0.5
+"""
+TRAINS = "coefficients:\n  tour_mode: trains.csv\n"
+ROWS = 'name,index,value\n# trains are liked\nasc,low/train,-1\n"asc",*/train,-1.2\n'
+
+
+@pytest.fixture
+def city(tmp_path):
+    """The test city with two constants and two scenarios, one of them with its coefficients in a CSV."""
+    root = copy_city(tmp_path / "city")
+    (root / "constants.yaml").write_text(CONSTANTS, encoding="utf-8")
+    (root / "scenarios").mkdir()
+    for name, text in {"dearer.yaml": DEARER, "trains.yaml": TRAINS, "trains.csv": ROWS}.items():
+        (root / "scenarios" / name).write_text(text, encoding="utf-8")
+    return root
+
+
+@pytest.fixture
+def region(tmp_path):
+    """The MTC example, which has skims, tables and one scenario; its data is not there."""
+    return shutil.copytree(EXAMPLES / "mtc_small", tmp_path / "region")
+
+
+at = lru_cache(maxsize=2)(Workspace)  # one app for the edits of a test: each start reads the whole project
+
+
+def do(root: Path, op: str, column: str = "", **args) -> dict:
+    return at(root).edit("", "", op, {"column": f"scenario/{column}", **args})
+
+
+def put(root: Path, column: str, row: str, value: str, **more) -> dict:
+    return do(root, "set_cell", column, row=row, value=value, **more)
+
+
+def cells(sheet: dict) -> dict[str, dict[str, str]]:
+    return {r["id"]: {c.split("/")[1]: x["text"] for c, x in r["cells"].items()} for r in sheet["rows"]}
+
+
+def text(root: Path, name: str) -> str:
+    return (root / "scenarios" / name).read_text(encoding="utf-8")
+
+
+def test_a_row_for_each_thing_that_some_scenario_changes_with_what_the_project_has(city):
+    sheet = scenario_sheet.sheet(Workspace(city))
+    assert cells(sheet) == {
+        "constants/fuel": {"dearer": "25"},
+        "coefficients/tour_mode/b_cost": {"dearer": "-0.5"},
+        "coefficients/tour_mode/asc[low/train]": {"trains": "-1"},
+        "coefficients/tour_mode/asc[*/train]": {"trains": "-1.2"},
+    }
+    fuel, cost, low, every = sheet["rows"]
+    assert (fuel["base"], fuel["says"], fuel["there"]) == ("18.29", "cents a kilometre", True)
+    assert fuel["cells"]["scenario/dearer"]["note"] == "as in 2008"
+    assert (cost["base"], low["base"]) == ("-0.35", "0.1")
+    assert (every["base"], every["unit"]) == ("-0.2 to 0.1", "2 numbers")
+    assert low["cells"]["scenario/trains"]["file"] == "scenarios/trains.csv"
+    dearer, trains = sheet["columns"]
+    assert (dearer["name"], dearer["says"], dearer["owned"], dearer["from"]) == ("dearer", "dearer fuel", True, None)
+    assert trains["says"] == ""
+    offers = sheet["offers"]
+    assert [o["name"] for o in offers["constants"]] == ["fuel", "wait_by_area[1]", "wait_by_area[2]"]
+    assert "tour_mode" in [o["model"] for o in offers["coefficients"]] and not offers["scales"]
+    assert [o["name"] for o in offers["options"]] == ["households", "firms"]
+
+
+def test_the_coefficients_that_a_row_can_be_of_come_for_one_model(city):
+    found = scenario_sheet.numbers(Workspace(city), "tour_mode")["coefficients"]
+    by_name = {c["name"]: [r["name"] for r in c["rows"]] for c in found}
+    assert by_name["b_cost"] == ["b_cost"] and by_name["asc"][:2] == ["asc[*/*]", "asc[low/shared_ride]"]
+    with pytest.raises(ChoicegraphError, match="no model 'nothing'"):
+        scenario_sheet.numbers(Workspace(city), "nothing")
+
+
+def test_a_cell_writes_the_lines_that_it_is_about_and_an_empty_one_takes_them_out(city):
+    out = put(city, "dearer", "constants/fuel", "30", was="25")
+    assert text(city, "dearer.yaml") == DEARER.replace("fuel: 25 ", "fuel: 30 ")
+    assert cells(out["sheet"])["constants/fuel"] == {"dearer": "30"}
+    assert out["changes"]["groups"][0]["items"][0]["was"] == "25"
+    put(city, "dearer", "constants/wait_by_area[2]", "4")
+    put(city, "dearer", "coefficients/tour_mode/asc[*/train]", "-2")
+    put(city, "dearer", "options/households", "500")
+    assert "  wait_by_area:\n    2: 4\n" in text(city, "dearer.yaml")
+    assert "    asc[*/train]: -2\noptions:\n  households: 500\n" in text(city, "dearer.yaml")
+    put(city, "dearer", "constants/wait_by_area[2]", "")
+    put(city, "dearer", "coefficients/tour_mode/asc[*/train]", "")
+    put(city, "dearer", "options/households", "")
+    assert text(city, "dearer.yaml") == DEARER.replace("fuel: 25 ", "fuel: 30 ")
+
+
+def test_the_last_cell_out_leaves_a_scenario_that_changes_nothing(city):
+    (city / "scenarios/dearer.yaml").write_text("constants:\n  fuel: 25\n", encoding="utf-8")
+    put(city, "dearer", "constants/fuel", "")
+    assert text(city, "dearer.yaml") == "constants: {}\n" and not scenario_sheet.problems(Workspace(city))
+
+
+def test_a_row_of_a_csv_is_changed_there_and_the_last_one_takes_the_csv(city):
+    put(city, "trains", "coefficients/tour_mode/asc[low/train]", "-0.7")
+    assert text(city, "trains.csv") == ROWS.replace("low/train,-1\n", "low/train,-0.7\n")
+    put(city, "trains", "coefficients/tour_mode/asc[low/train]", "")
+    assert text(city, "trains.csv") == ROWS.replace("asc,low/train,-1\n", "")
+    put(city, "trains", "coefficients/tour_mode/b_cost", "-0.4")
+    assert text(city, "trains.yaml") == "coefficients:\n  tour_mode: {file: trains.csv, b_cost: -0.4}\n"
+    put(city, "trains", "coefficients/tour_mode/asc[*/train]", "")
+    assert not (city / "scenarios/trains.csv").exists()
+    assert text(city, "trains.yaml") == "coefficients:\n  tour_mode: {b_cost: -0.4}\n"
+    out = put(city, "trains", "coefficients/tour_mode/b_cost", "")
+    assert text(city, "trains.yaml") == "constants: {}\n" and "trains" in [c["name"] for c in out["sheet"]["columns"]]
+    put(city, "trains", "options/households", "90")
+    assert text(city, "trains.yaml") == "options:\n  households: 90\n"  # the empty constants: has done its work
+
+
+@pytest.mark.parametrize(
+    ("row", "value", "why"),
+    [
+        ("coefficients/tour_mode/b_cost", "much", "b_cost is a number, not 'much'"),
+        ("coefficients/tour_mode/b_cots", "1", "b_cots"),
+        ("constants/petrol", "1", "petrol"),
+        ("elsewhere/petrol", "1", "no row 'elsewhere/petrol'"),
+        ("constants/fuel", "26", "changed in the file while you typed: it is 25 now, not 24"),
+    ],
+)
+def test_what_a_run_would_not_read_is_refused_and_nothing_is_written(city, row, value, why):
+    more = {"was": "24"} if value == "26" else {}
+    with pytest.raises(ChoicegraphError, match=why):
+        put(city, "dearer", row, value, **more)
+    assert text(city, "dearer.yaml") == DEARER
+
+
+def test_skims_are_read_times_a_number_and_tables_from_another_file(region):
+    put(region, "dearer_driving", "skims/*_FAR", "1.1")
+    assert "skims:\n  times:\n    '*_FAR': 1.1\n" in text(region, "dearer_driving.yaml")
+    out = put(region, "dearer_driving", "inputs/zones", "land_use_2050.csv")
+    table = next(r for r in out["sheet"]["rows"] if r["id"] == "inputs/zones")
+    assert table["cells"]["scenario/dearer_driving"]["text"] == "land_use_2050.csv" and table["base"]
+    out = put(region, "dearer_driving", "skim files/skims", "skims_2050")
+    assert {"skims/*_FAR", "skim files/skims"} <= {r["id"] for r in out["sheet"]["rows"]}
+    assert "skims: [skims_2050, {times: {'*_FAR': 1.1}}]\n" in text(region, "dearer_driving.yaml")
+    out = put(region, "dearer_driving", "skim files/skims", "")
+    assert cells(out["sheet"])["skims/*_FAR"] == {"dearer_driving": "1.1"} and "2050]" not in text(
+        region, "dearer_driving.yaml"
+    )
+    put(region, "dearer_driving", "skims/*_FAR", "")
+    assert "skims" not in text(region, "dearer_driving.yaml")
+
+
+def test_a_scenario_that_scales_a_skim_keeps_what_the_project_scales(region):
+    project = region / "project.yaml"
+    said = project.read_text(encoding="utf-8") + "skims: [skims.omx, {times: {'*_WAIT': 0.9}}]\n"
+    project.write_text(said, encoding="utf-8")
+    out = put(region, "dearer_driving", "skims/*_FAR", "1.1")
+    assert cells(out["sheet"])["skims/*_WAIT"] == {"dearer_driving": "0.9"}
+    assert next(r for r in out["sheet"]["rows"] if r["id"] == "skims/*_WAIT")["base"] == "0.9"
+
+
+def test_a_scenario_of_the_project_that_this_one_extends_is_copied_at_its_first_edit(city, tmp_path):
+    child = tmp_path / "child"
+    child.mkdir()
+    (child / "project.yaml").write_text("name: child\nextends: ../city\n", encoding="utf-8")
+    assert [c["owned"] for c in scenario_sheet.sheet(Workspace(child))["columns"]] == [False, False]
+    out = put(child, "trains", "coefficients/tour_mode/asc[low/train]", "-0.7")
+    assert text(child, "trains.csv") == ROWS.replace("low/train,-1\n", "low/train,-0.7\n")
+    assert text(child, "trains.yaml") == TRAINS == text(city, "trains.yaml") and text(city, "trains.csv") == ROWS
+    assert [c["owned"] for c in out["sheet"]["columns"]] == [False, True]
+    with pytest.raises(ChoicegraphError, match="copy it"):
+        do(child, "rename_scenario", "dearer", name="other")
+    with pytest.raises(ChoicegraphError, match="can't be deleted here"):
+        do(child, "delete_scenario", "dearer")
+
+
+def test_a_scenario_is_made_copied_described_renamed_and_deleted(city):
+    out = do(city, "new_scenario", name="empty")
+    assert text(city, "empty.yaml") == "constants: {}\n" and out["name"] == "empty"
+    do(city, "describe_scenario", "empty", value="nothing: yet")
+    assert text(city, "empty.yaml") == "description: 'nothing: yet'\nconstants: {}\n"
+    do(city, "describe_scenario", "dearer", value="much dearer fuel")
+    assert text(city, "dearer.yaml") == DEARER.replace("dearer fuel", "much dearer fuel")
+    do(city, "new_scenario", name="more_trains", like="scenario/trains")
+    assert text(city, "more_trains.yaml") == "coefficients:\n  tour_mode: more_trains.csv\n"
+    assert text(city, "more_trains.csv") == ROWS
+    (city / "studies").mkdir()
+    (city / "studies/both.yaml").write_text("scenarios: [dearer, trains]   # two\nruns: 2\n", encoding="utf-8")
+    do(city, "rename_scenario", "trains", name="rail")
+    assert (city / "studies/both.yaml").read_text(encoding="utf-8").startswith("scenarios: [dearer, rail]   # two\n")
+    assert not (city / "scenarios/trains.csv").exists() and text(city, "rail.csv") == ROWS
+    with pytest.raises(ChoicegraphError, match="the study both runs rail"):
+        do(city, "delete_scenario", "rail")
+    out = do(city, "delete_scenario", "more_trains")
+    assert not list((city / "scenarios").glob("more_trains*"))
+    assert [c["name"] for c in out["sheet"]["columns"]] == ["dearer", "empty", "rail"]
+
+
+@pytest.mark.parametrize("name", ["", "a b", "../x", "x.yaml", "dearer"])
+def test_a_name_that_cannot_be_a_scenarios_is_refused(city, name):
+    with pytest.raises(ChoicegraphError, match="name is made of|already"):
+        do(city, "new_scenario", name=name)
+
+
+def test_the_scenario_of_a_calibration_says_so_keeps_its_name_and_its_copy_is_ones_own(city):
+    made = "# written by choicegraph calibrate\n# run: modes_run\n" + DEARER
+    (city / "scenarios/modes.yaml").write_text(made, encoding="utf-8")
+    assert scenario_sheet.sheet(Workspace(city))["columns"][1]["from"]["run"] is None  # its run is not there
+    (city / "runs/modes_run").mkdir(parents=True)
+    head = scenario_sheet.sheet(Workspace(city))["columns"][1]
+    assert head["from"] == {"kind": "calibration", "name": "modes", "run": "modes_run"}
+    with pytest.raises(ChoicegraphError, match="holds what the calibration modes found"):
+        do(city, "rename_scenario", "modes", name="other")
+    out = do(city, "new_scenario", name="mine", like="scenario/modes")
+    assert "written by" not in text(city, "mine.yaml")
+    assert next(c for c in out["sheet"]["columns"] if c["name"] == "mine")["from"] is None
+
+
+def test_a_scenario_that_a_run_would_not_read_is_shown_with_the_reason(city):
+    (city / "scenarios/broken.yaml").write_text("constants:\n  petrol: 3\n", encoding="utf-8")
+    sheet = scenario_sheet.sheet(Workspace(city))
+    row = next(r for r in sheet["rows"] if r["id"] == "constants/petrol")
+    assert not row["there"] and "petrol" in scenario_sheet.problems(Workspace(city))["broken"]

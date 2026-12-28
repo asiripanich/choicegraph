@@ -14,18 +14,27 @@ is a face on it, and nothing can be done only in the app.
     page.py       a step's sentence, what it reads and writes, its settings
     words.py      plain words for names: words.yaml of an extension, else made from the name
     edits.py      the edits to a spec's terms and a CSV's rows, the copy of a starter's file, what the app wrote
+    formulas.py   the edits to the rest of a spec: its formulas, its options and the groups of them, its nests
     numbers.py    which file a changed number goes to: where it stands, or a row of its own over a starter's
     given.py      the numbers that coefficients: of project.yaml gives, as values and in CSVs of changed rows, and writing them
     step_edits.py a step's settings and place: a line of steps: in project.yaml, or its own package.yaml in place
     loops.py      a loop's most passes and the share of demand it stops under, in run: of project.yaml
+    settings.py   the settings files of a project: one key set, or a whole file, and a setting as a row of the page
+    pages.py      the pages of settings, each a few groups of rows: Constants
+    scenario_sheet.py  every scenario side by side: what each changes, a cell of it, and making, copying and renaming one
     left_out.py   the steps an owned package.yaml no longer lists, which Put back puts in again
     files.py      files as they are written: line ends, marks, and lines that others changed since
     changes.py    what differs between two versions of a file, one number or entry at a time, and taking it back
-    history.py    what the project changes in each step: undo one, revert a model or all, bring it back
+    settings_changed.py  what differs in the settings files, one key at a time, and taking it back
+    history.py    what the project changes in each step and setting: undo one, revert a model, a page or all, bring it back
     runner.py     starting, watching and stopping `choicegraph run` and `choicegraph calibrate` from the app (progress.jsonl, run.json)
     results.py    one saved run: its steps, its summaries, what is stale
     calibration.py  the report of a calibration: its target rows, what moved each, and what it changed
     calibrations.py the calibrations the project can run, and what each would do
+    calibration_setup.py  setting one up: the model's own shares beside the targets, which numbers may move, what a goal needs
+    calibration_edit.py   every edit of a calibration's files, and accepting what one found
+    target_rows.py  the CSV of a target, with a row changed, added or taken out
+    entries.py    an entry of a list or a block in a YAML file, put in or taken out, with the comments around it kept
     dashboard.py  runs beside a base under filters: the numbers of core.dashboard, and the segments it saves
     households.py one household of a run: its people's day and every choice behind it, in plain words (core.diary)
     network.py    what the roads and the transit lines carry, on the map of the zones

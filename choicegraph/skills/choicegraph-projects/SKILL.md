@@ -25,7 +25,7 @@ Read a reference page when you need its rules, not all of them first:
 - `reference/estimation.md`: fit coefficients to a survey's choices with `choicegraph estimate` (experimental);
   `reference/estimation-models.md`: destinations, tour schedules, day patterns, joint tours, stops and vehicles.
 - `reference/explain.md`: ask why choosers chose what they chose, what would change it, and what cannot be explained.
-- `reference/ui.md`: the browser app, `choicegraph ui` (experimental), and what it writes; `reference/ui-run.md`, `reference/ui-results.md`, `reference/ui-map.md`: its tabs, and a change on a map.
+- `reference/ui.md`: the browser app, `choicegraph ui` (experimental), and what it writes; `reference/ui-project.md`, `reference/ui-model.md`, `reference/ui-run.md`, `reference/ui-results.md`, `reference/ui-map.md`: its tabs, and a change on a map.
 
 ## Steps
 
@@ -243,7 +243,7 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
 ## The browser app
 
 `choicegraph ui PROJECT` opens the project in a local browser app (experimental; `reference/ui.md`). Offer it when the user wants
-to see or change things: a model as a table, settings, the run order and a loop's limits, starting and watching a run or a
+to see or change things: a model as a table, constants and the project's settings, the run order and a loop's limits, starting and watching a run or a
 calibration, and saved runs side by side. Its Households tab shows one household's day on a map with the reasons for each choice:
 offer it when the user asks whether a run's days make sense. Its Results tab shows how many could take each option beside how many
 did: offer it when a share looks wrong. It works on the project's own files, so their edits and yours meet. You don't need it for

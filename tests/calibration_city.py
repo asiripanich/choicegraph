@@ -48,9 +48,9 @@ def make(dest: Path) -> Path:
     return proj
 
 
-def reported(dest: Path) -> Path:
-    """The city with two calibrations run: `modes` meets its targets, and `tight` may move the constants too little to, and
-    reports a target by income that it does not aim at.
+def reported(dest: Path, run: tuple[str, ...] = ("modes", "tight")) -> Path:
+    """The city with two calibrations, and the runs of those of `run`: `modes` meets its targets, and `tight` may move the
+    constants too little to, and reports a target by income that it does not aim at.
     The target has a sample: 300 tours were asked about."""
     city = make(dest)
     csv = city / "packages" / "travel" / "models" / "targets" / "mode_shares.csv"
@@ -68,7 +68,7 @@ def reported(dest: Path) -> Path:
 """
     rules = CALIBRATION.replace("targets: [mode_shares]\n", aims).replace("[-2, 2]", "[-0.1, 0.1]")
     (tight / "calibration.yaml").write_text(rules)
-    for name in ("modes", "tight"):
+    for name in run:
         assert main(["calibrate", name, str(city), "--option", "households=600"]) == 0
     return city
 

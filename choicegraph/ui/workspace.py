@@ -17,6 +17,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -26,7 +27,7 @@ from .._yaml import NOT_YAML, load_yaml, with_names
 from ..errors import SpecError
 from ..spec_files import named_file
 from ..yaml_lines import key_lines, shown
-from .edits import Change, EditError, Session, change
+from .edits import Change, EditError, NotRead, Session, change
 from .files import plain, read
 from .words import Words, plain_name, words_for
 
@@ -45,6 +46,15 @@ if TYPE_CHECKING:
     from .parts import Meaning, Part
 
 SKIP = frozenset({"runs", "inputs", ".git", "__pycache__", ".choicegraph", ".venv", "node_modules"})
+# the edits of what is no step's -> the module of this folder that has a function of that name: (workspace, step, file,
+# args) -> what the page gets back
+OPS = {
+    "set_key": "settings",
+    "set_text": "settings",
+    **dict.fromkeys(
+        ("set_cell", "new_scenario", "describe_scenario", "rename_scenario", "delete_scenario"), "scenario_sheet"
+    ),
+}
 WATCHED = frozenset({".yaml", ".yml", ".csv", ".py"})
 
 
@@ -60,6 +70,7 @@ class _Loaded:
     _writers: dict[str, list[str]] | None = None
     _listed: dict[str, set[str]] = field(default_factory=dict)  # a package -> Workspace.lists' answer for it
     given: "Given | None" = None  # what coefficients: says (given.py), once it is asked for
+    _below: dict | None = None
 
     def files(self, ws: "Workspace") -> dict[Path, list[str]]:
         """The files of each step's model and settings -> the steps that read them."""
@@ -69,6 +80,15 @@ class _Loaded:
             self._files = files_of(ws, self)
             ws.session.steps_of.update(self._files)
         return self._files
+
+    def below(self) -> dict:
+        """What project.yaml of the project that this one extends says, over those it extends itself; {} for none."""
+        if self._below is None:
+            from ..core.settings.extends import resolve
+
+            chain = self.decl.chain
+            self._below = resolve(chain[1].folder).raw if len(chain) > 1 else {}
+        return self._below
 
     def writers(self) -> dict[str, list[str]]:
         """`table.column` -> every step of the run that writes it."""
@@ -232,11 +252,11 @@ class Workspace:
     def _at_once(self) -> Iterator[None]:
         """Inside the block, holding the lock, what an edit answers with may be from before lint's next check."""
         with self._lock:
-            self._answering = True
+            before, self._answering = self._answering, True  # one such block may stand in another
             try:
                 yield
             finally:
-                self._answering = False
+                self._answering = before
 
     @contextmanager
     def writing(self) -> Iterator[None]:
@@ -451,7 +471,7 @@ class Workspace:
         from . import numbers
         from .model import read_model, tokens
         from .page import io_tables, sentence
-        from .parts import Names, choosers, given_by
+        from .parts import Names, choosers, given_by, sets_of
         from .sheet import lay_out, nests_of
 
         state = self.state()
@@ -553,6 +573,9 @@ class Workspace:
         needs = loaded.graph.needs  # what the inputs have, also of a column that a later step writes again
         later = {c for c, by in loaded.writers().items() if not set(by) & set(before)} - {n.name for n in needs}
         model["offered"] = names_in.offered(later, {*loaded.decl.inputs, *(n.entity for n in needs)})
+        model["reads"] = self._readable(loaded)
+        model["options"] = [{"code": a, "name": words.name(a, step.label)} for a in view.alternatives]
+        model["sets"] = sets_of(view.raw)
         model["brief"] = {k: self._brief(loaded, view.parts, k, v) for k, v in names_in.found.items()}
         model["tree"] = nests_of(view, words)
         csv = Path(view.coefficients_path).resolve() if view.coefficients_path else None
@@ -571,6 +594,21 @@ class Workspace:
                 model["numbers_go_to"] = numbers.goes_to(self, loaded, pkg, csv, step.label)
         out["model"] = model
         return out
+
+    def _readable(self, loaded: _Loaded) -> dict[str, list[str]]:
+        """The names that a formula of any model can read: skims, columns of zones, constants and functions."""
+        from ..core.world.catalog import held_skims, store_folders
+        from ..spec_tree import FUNCTIONS
+
+        decl, zones = loaded.decl, loaded.declarations.entities.get("zones")
+        stores = store_folders(decl.skims, decl.root, decl.options)
+        there = [s for s in stores if (s / "manifest.json").exists()]
+        return {
+            "skims": sorted(held_skims(there)),
+            "zones": sorted({*zones.columns, *zones.derived}) if zones else [],
+            "constants": sorted(map(str, decl.constants.values)),
+            "functions": sorted(FUNCTIONS),
+        }
 
     @staticmethod
     def _brief(loaded: _Loaded, parts: "list[Part]", name: str, meaning: "Meaning") -> str:
@@ -628,11 +666,13 @@ class Workspace:
         return pkg, spec, (_coefficients(pkg, spec, name) if isinstance(name, str) else None)
 
     def edit(self, step_id: str, file: str | None, op: str, args: dict) -> dict:
-        """Make one edit (edits.py, numbers.py), write it, and answer with the step as it now reads and every change so
+        """Make one edit (edits.py, numbers.py, formulas.py), write it, and answer with the step as it now reads and every change so
         far."""
-        from . import numbers
+        from . import formulas, numbers
         from .step_edits import LIST_OPS, SETTING_OPS
 
+        if op in OPS:
+            return getattr(import_module(f".{OPS[op]}", __package__), op)(self, step_id, file or "", args)
         if op in SETTING_OPS or op in LIST_OPS:
             return self.step_edit(step_id, op, args)
         if op == "set_value":
@@ -641,7 +681,8 @@ class Workspace:
             return self._set_loop(args)
         with self._at_once():  # held from reading the files to writing them, so two edits at once are both kept
             found = self._spec_of(step_id, file)
-            self._write(numbers.plan(self, self._loaded(), step_id.partition(".")[2], found, op, args))
+            plan = formulas.plan if op in formulas.OPS else numbers.plan
+            self._write(plan(self, self._loaded(), step_id.partition(".")[2], found, op, args))
             return {"step": self.step(step_id, file), "changes": self.changes()}
 
     def _loaded(self) -> _Loaded:
@@ -661,9 +702,15 @@ class Workspace:
             self.session.write(gone)
             self._reread()
 
-    def _write_if_it_loads(self, changes: list[Change], write: Callable[[list[Change]], None]) -> None:
-        """Write the changes (write: a way of the session's) and read the files again. When the project loaded before them and does not now, they are
-        taken back at once and refused with the loader's reason."""
+    def _write_if_it_loads(
+        self,
+        changes: list[Change],
+        write: Callable[[list[Change]], None],
+        also: Callable[[], None] | None = None,
+    ) -> None:
+        """Write the changes (write: a way of the session's) and read the files again. When the project loaded before them
+        and does not now, they are taken back at once and refused with the loader's reason. also: raises NotRead when a
+        file that the project loads without does not read with them."""
         loaded = self._current().loaded is not None
         try:
             with self.session.all_or_nothing(changes):
@@ -671,6 +718,11 @@ class Workspace:
                 self._reread()
                 if loaded and self._current().loaded is None:
                     raise EditError(self._current().error or "the project does not load with it")
+                if also is not None:
+                    also()
+        except NotRead:
+            self._state = None
+            raise
         except EditError as exc:
             self._state = None
             why = re.sub(r"^\S+?:\d+: ", "", str(exc))  # the line of a starter that the value is merged into

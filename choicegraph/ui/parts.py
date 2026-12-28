@@ -18,6 +18,8 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import compose
+from ..core.tables.expr import AGGREGATES
+from ..errors import SpecError
 from ..spec import ROOT
 from ..spec_tree import ALT, SKIM_NS, one_line
 
@@ -29,6 +31,7 @@ if TYPE_CHECKING:
 ATTRIBUTES, AVAILABILITY, PREPARE, NESTS = "attributes", "availability", "prepare", "nests"
 SETTINGS = "settings"  # every other key of the spec
 FORMULAS = frozenset({"filter", "keys", "od", "shadow_pricing", "sequence", "logsum_inputs", "group_option"})
+SINGLE = ("filter", "available", "od", "keys")  # those whose entries are a formula each
 _FOR = re.compile(r"for\s+(\w+)\s+in\s+(\w+)")
 _TYPES = {"int": "whole number", "float": "number", "bool": "yes or no", "str": "text"}
 _TIMETABLE = frozenset({"tt.fits", "tt.ends_at_start", "tt.begins_at_end"})  # its values that are a yes or no
@@ -57,6 +60,7 @@ class Part:
     line: int
     alternatives: list[str]  # the alternatives it holds for, when it sits under some
     tokens: list["Token"] = field(default_factory=list)
+    comment: str = ""  # what a comment at its end says
 
 
 @dataclass
@@ -103,16 +107,26 @@ def choosers(raw: dict) -> str | None:
 
 def read_parts(text: str, raw: dict, terms_key: str | None, tokens: Callable[[str], list["Token"]]) -> list[Part]:
     """Every entry of the spec but its terms and its nests, in the order of the file."""
+    from .step_edits import _comments  # here, as it reads specs too
+
     root = compose(text)
     if not isinstance(root, yaml.MappingNode):
         return []
     alternatives, sets = alternatives_of(raw), sets_of(raw)
+    comments, lines = _comments(text) if "#" in text else {}, text.splitlines()
     out: list[Part] = []
+
+    def said(line: int, node: yaml.Node) -> str:
+        """The comment after an entry: at the end of its one line, or on the first line of a block."""
+        block = re.search(r":\s+[>|][-+0-9]*\s+#(.*)", lines[line - 1])
+        last = comments.get(line - 1) if node.end_mark.line == line - 1 else None
+        return (block[1] if block else last[1] if last else "").strip().lstrip("# ")
 
     def add(section: str, name: str, under: str, node: yaml.Node, line: int, expression: bool) -> None:
         words = _written(text, node)
         toks = tokens(words) if expression else []
-        out.append(Part(len(out), section, name, under, words, line, covers(under, alternatives, sets), toks))
+        why = said(line, node) if expression else ""
+        out.append(Part(len(out), section, name, under, words, line, covers(under, alternatives, sets), toks, why))
 
     for key, node in root.value:
         top, line = str(key.value), key.start_mark.line + 1
@@ -145,7 +159,7 @@ def read_parts(text: str, raw: dict, terms_key: str | None, tokens: Callable[[st
 
 def _leaves(node: yaml.Node, name: str, line: int) -> Iterator[tuple[str, yaml.Node, int]]:
     """The entries under a key: a mapping or list written over several lines gives one for each item."""
-    if isinstance(node, yaml.MappingNode) and not node.flow_style:
+    if isinstance(node, yaml.MappingNode) and (not node.flow_style or name.split(".")[0] in SINGLE):
         for k, v in node.value:
             yield from _leaves(v, f"{name}.{k.value}", k.start_mark.line + 1)
     elif isinstance(node, yaml.SequenceNode) and not node.flow_style:
@@ -261,6 +275,43 @@ class Names:
             return self._keep(token.text, lambda: Meaning(token.text, "timetable", says))
         return self._column(token.text, [head, *rest], None)
 
+    def ask_all(self, part: Part) -> None:
+        """What each token of an entry means. In a count or a sum of other rows, count(members, age >= 18), a name is a column
+        of those rows."""
+        inside = self._counted(part.tokens, self.home) if part.section == PREPARE else {}
+        for i, t in enumerate(part.tokens):
+            t.ref = self._of_rows(t, *inside[i]) if i in inside else self.ask(t, part)
+
+    def _counted(self, tokens: list["Token"], table: str | None) -> dict[int, tuple[str, str]]:
+        """Of the names inside counts and sums of other rows, in a formula on `table`: the place of each -> (what the formula
+        calls the rows, their table)."""
+        out: dict[int, tuple[str, str]] = {}
+        rows, depth, opens = None, 0, False  # depth: how many brackets of the count are open
+        for i, t in enumerate(tokens):
+            if t.text == "(" and (opens or depth):
+                depth, opens = depth + 1, False
+            elif t.text == ")" and depth:
+                depth -= 1
+            elif not depth:
+                rows, opens = None, t.kind == "function" and t.text in AGGREGATES
+            elif t.kind in ("name", "data"):
+                if rows is None:
+                    try:
+                        rows = (t.text, self.declared.rows_of(str(table), t.text)[1])
+                    except SpecError:  # lint says so
+                        depth = 0
+                        continue
+                out[i] = rows
+        return out
+
+    def _of_rows(self, token: "Token", rows: str, table: str) -> str:
+        """A name in a count or a sum: the rows, or a column of theirs."""
+        if token.text == rows:
+            says = f"The rows of {table} that belong to each row of {self.home}."
+            return self._keep(f"{rows} (rows)", lambda: Meaning(rows, "linked rows", says))
+        label = f"{rows}.{token.text}"
+        return self._keep(label, lambda: self._table_column(label, table, token.text.split("."), ""))
+
     def json(self) -> dict:
         return {k: asdict(v) for k, v in self.found.items()}
 
@@ -299,10 +350,19 @@ class Names:
         inputs: dict[str, None] = {}
 
         def follow(formula: str, table: str | None, made: set[str], depth: int) -> None:
-            for t in self.tokens(formula):
+            tokens = self.tokens(formula)
+            counted = self._counted(tokens, table)
+            for i, t in enumerate(tokens):
                 if t.kind not in ("name", "data") or depth > 5:
                     continue
                 path = [n for n in t.text.split(".") if n != "chooser"]
+                if i in counted:  # a column of the rows that it counts, or the rows
+                    rows, of = counted[i]
+                    if t.text == rows:
+                        steps.update(dict.fromkeys(self.written.get(f"{of} rows", [])))
+                    else:
+                        follow(t.text, of, made, depth + 1)
+                    continue
                 mine = self._at.get((PREPARE, path[0])) if len(path) == 1 and path[0] not in made else None
                 if mine and depth == 0:
                     follow(self.parts[mine[0]].text, table, {*made, path[0]}, depth)

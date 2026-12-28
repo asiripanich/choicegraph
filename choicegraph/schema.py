@@ -89,8 +89,9 @@ def obj(props: dict, required: tuple = (), description: str = "") -> dict:
     return out
 
 
-def described(schema: dict, text: str) -> dict:
-    return {**schema, "description": text}
+def described(schema: dict, text: str, title: str = "") -> dict:
+    """title: the plain name of the key, which an editor shows above the text and choicegraph ui in place of the key."""
+    return {**schema, "description": text, **({"title": title} if title else {})}
 
 
 def or_null(schema: dict) -> dict:
@@ -110,6 +111,7 @@ REASONS = {
         {"type": "object", "additionalProperties": {"type": ["integer", "array"], "items": INT}},
     ],
     "description": "whose reasons the choice log keeps: none (the default), all, a percent such as 1%, or {households: [ids]}",
+    "title": "Whose reasons",
 }
 
 # ---------------------------------------------------------------- project.yaml
@@ -124,10 +126,15 @@ _CHANGED = {
     "minProperties": 1,
 }
 _SKIM_KEYS = {
-    "store": described(STR, "the skim store folder"),
-    "omx": {"anyOf": [STR, {"type": "array", "items": STR}]},
-    "small_zones": described(STR, "two zone levels: the folder of small zones and their pair skims"),
+    "store": described(STR, "the skim store folder", "Skim store"),
+    "omx": {
+        **NAMES,
+        "description": "the OMX file that the store is made from, or a list of them that are read as one",
+        "title": "Skim files",
+    },
+    "small_zones": described(STR, "two zone levels: the folder of small zones and their pair skims", "Small zones"),
     "times": {
+        "title": "Skims times a number",
         "type": "object",
         "additionalProperties": {"type": "number", "minimum": 0},
         "description": 'skims to read times a number, by name without the period: * any text, a|b either ({"*_FAR": 1.2})',
@@ -217,25 +224,34 @@ _STEP_CHANGE = {
 }
 PROJECT = obj(
     {
-        "name": STR,
+        "name": described(STR, "what the app and the results call the project", "Name"),
         "extends": described(
             STR,
             "one parent project, which this one holds the changes to: <extension>/<starter> (activitysim/mtc) or a "
             "path to a project folder; options:, inputs:, fetch:, map:, steps: and coefficients: hold only what changes, "
             "every other key replaces the parent's",
+            "Starts from",
         ),
-        "seed": INT,
+        "seed": described(
+            INT,
+            "where the random draws start: the same seed makes the same choices again, another one shows how much is luck",
+            "Random seed",
+        ),
         "data": described(
             {"type": ["string", "null"]},
             "a function that loads more of the run's data: file.py:function (null drops that of the project it extends)",
+            "A function that loads data",
         ),
         "inputs": described(
-            {"type": "object", "additionalProperties": _INPUT}, "which file fills which table, in the order they load"
+            {"type": "object", "additionalProperties": _INPUT},
+            "which file fills which table, in the order they load",
+            "Files of the tables",
         ),
         "fetch": described(
             {"type": "object", "additionalProperties": {"anyOf": [_FETCH, {"type": "null"}]}},
             "the commands that bring the data files, by what each brings (the example's data): shown when a file is not "
             "there, and never run by choicegraph (null takes out one of the project it extends)",
+            "Commands that bring the files",
         ),
         "map": described(
             or_null(
@@ -245,44 +261,55 @@ PROJECT = obj(
                             or_null(STR),
                             "the file with one shape for each zone, from the project folder: GeoJSON (.geojson), a shapefile (.shp), "
                             "GeoPackage (.gpkg) or GeoParquet (.parquet)",
+                            "File of the shapes",
                         ),
                         "id": described(
                             or_null(STR),
                             "the property that holds the zone's number; left out: the one named as the key of the zones "
                             "table, or the feature's own id",
+                            "Number of a zone",
                         ),
-                        "credit": described(or_null(STR), "whose shapes they are, shown in the corner of the map"),
+                        "credit": described(
+                            or_null(STR), "whose shapes they are, shown in the corner of the map", "Credit on the map"
+                        ),
                         "layer": described(
-                            or_null(STR), "the layer of a GeoPackage that has the zones, when it has several"
+                            or_null(STR),
+                            "the layer of a GeoPackage that has the zones, when it has several",
+                            "Layer of the file",
                         ),
                         "nodes": described(
                             or_null(STR),
                             "the file with a point for each node of the road and transit network, for the map of its volumes: "
                             "a CSV or Parquet table with node, and lon and lat, or x and y as the zones' file has them",
+                            "Points of the network",
                         ),
                     }
                 )
             ),
             "the shapes of the zones and the points of the network, which the maps of choicegraph ui draw; no run reads them",
+            "Shapes of the zones",
         ),
         "sample": described(
             {"type": ["string", "integer", "array", "null"]},
             "the households a run uses: all (the default), a number or a share of them at random (1000, 10%), a list "
             "of ids, or a file of ids in the inputs folder",
+            "Households",
         ),
-        "options": described(ANY_MAP, "values the project's own code reads, and {name} in inputs:"),
+        "options": described(ANY_MAP, "values the project's own code reads, and {name} in inputs:", "Options"),
         "steps": described(
             {"type": "object", "additionalProperties": _STEP_CHANGE},
             "changes to single steps of the packages, by the step's name (<package>.<step> where two packages have it): merged into the step key by key "
             "(null deletes a key), null takes the step out, after:, before: or first_in: moves it, and a name that "
             "is no step adds one (use:, python: or model:, and a place), so a project changes its steps without "
             "copying package.yaml",
+            "Changes to steps",
         ),
         "coefficients": described(
             {"type": "object", "additionalProperties": or_null(_CHANGED)},
             "coefficients the project changes, by model: a few values, {coef_ivt[work]: -0.02}, or a CSV (name, index, "
             "value) in the project folder with only the changed rows; they go over those of the projects it extends, and "
             "null drops those",
+            "Changed coefficients",
         ),
         "run": described(
             {
@@ -297,48 +324,59 @@ PROJECT = obj(
             },
             "what a run runs, in order: a package, package.stage, or a loop over several of them; "
             "or named flows, run: {name: [...]}, the first one the default. The packages it names are the project's",
+            "Run order",
         ),
         "skip_failed_households": described(
             {"type": ["string", "integer"]},
             "go on without households whose choosers have no available alternative: none (stop, the default), "
             "a number of households, or a share of them such as 0.01%",
+            "Someone with no possible choice",
         ),
         "method": described(
             {"enum": ["monte_carlo", "eet"]},
             "how micro choices are drawn: eet, explicit error terms (the default), or monte_carlo, one draw against the probabilities",
+            "How a choice is made",
         ),
         "skims": {
             "anyOf": [*_SKIM_ENTRY["anyOf"], _SKIM_LIST],
             "description": "the run's skims, in the inputs folder: an OMX file, a store folder, or store: and omx: (and small_zones:, times:); "
             "a list lays each over the ones before it",
+            "title": "Skims",
         },
-        "save": obj(
-            {
-                "reasons": REASONS,
-                "state": described(
-                    BOOL, "false leaves out the tables and the choices, which explain and resume read (default true)"
-                ),
-                "margin": described(
-                    BOOL,
-                    "true keeps how far ahead of the runner-up each choice came, a column of the choice log, with "
-                    "method: eet (default false)",
-                ),
-                "checkpoints": {
-                    "anyOf": [
-                        {"enum": ["all", "none"]},
-                        {"type": "array", "items": STR},
-                        obj(
-                            {
-                                "steps": {"anyOf": [{"enum": ["all", "none"]}, {"type": "array", "items": STR}]},
-                                "keep": {"enum": ["all", "latest"]},
-                            }
-                        ),
-                    ],
-                    "description": "checkpoints a run writes as it goes, to carry on from: all, none (the default) or "
-                    "the steps; keep: latest leaves the newest",
-                },
-            },
-            description="what a run keeps on disk beside its results",
+        "save": described(
+            obj(
+                {
+                    "reasons": REASONS,
+                    "state": described(
+                        BOOL,
+                        "false leaves out the tables and the choices, which explain and resume read (default true)",
+                        "Tables and choices",
+                    ),
+                    "margin": described(
+                        BOOL,
+                        "true keeps how far ahead of the runner-up each choice came, a column of the choice log, with "
+                        "method: eet (default false)",
+                        "How close each choice was",
+                    ),
+                    "checkpoints": {
+                        "anyOf": [
+                            {"enum": ["all", "none"]},
+                            {"type": "array", "items": STR},
+                            obj(
+                                {
+                                    "steps": {"anyOf": [{"enum": ["all", "none"]}, {"type": "array", "items": STR}]},
+                                    "keep": {"enum": ["all", "latest"]},
+                                }
+                            ),
+                        ],
+                        "description": "checkpoints a run writes as it goes, to carry on from: all, none (the default) or "
+                        "the steps; keep: latest leaves the newest",
+                        "title": "Places to carry on from",
+                    },
+                }
+            ),
+            "what a run keeps on disk beside its results",
+            "What a run keeps",
         ),
     }
 )
@@ -795,7 +833,10 @@ SUMMARIES = obj(
 CONSTANTS = {
     "type": "object",
     "description": "named constants, read in specs and formulas as c.name: a number, or a table of numbers by code",
-    "additionalProperties": {"anyOf": [NUM, {"type": "object", "additionalProperties": NUM}]},
+    "additionalProperties": {
+        "anyOf": [NUM, {"type": "object", "additionalProperties": NUM}],
+        "description": "a number, or a table of numbers by code",
+    },
 }
 
 # segments.yaml: the filters of each segment, by table (core.settings.segments)
@@ -814,22 +855,25 @@ SEGMENTS = {
 # scenarios/<name>.yaml (core.settings.scenarios)
 SCENARIO = obj(
     {
-        "description": described(STR, "one line saying what the scenario is"),
-        "constants": CONSTANTS,
+        "description": described(STR, "one line saying what the scenario is", "What it is"),
+        "constants": {**CONSTANTS, "title": "Constants"},
         "coefficients": described(
             {"type": "object", "additionalProperties": _CHANGED},
             "coefficients it changes, by model: a few values, {coef_ivt[work]: -0.02}, or a CSV (name, index, value) beside "
             "this file with only the changed rows",
+            "Coefficients",
         ),
         "inputs": described(
             {"type": "object", "additionalProperties": _INPUT},
             "what changes in inputs:, by table: another file, or only the keys that change",
+            "Files of the tables",
         ),
         "skims": {
             "anyOf": [described(STR, "the skim store folder"), obj(_SKIM_KEYS), _SKIM_LIST],
             "description": "the skims, replacing the project's whole; times: alone scales some of the project's own",
+            "title": "Skims",
         },
-        "options": described(ANY_MAP, "options of the project"),
+        "options": described(ANY_MAP, "options of the project", "Options"),
     }
 )
 
@@ -1085,20 +1129,33 @@ CALIBRATION = obj(
 # the keys of core.settings.local.read (a test holds them equal)
 LOCAL = obj(
     {
-        "inputs_dir": described(or_null(STR), "the folder of the input files, in place of inputs/ in the project"),
-        "skims_dir": described(or_null(STR), "the folder of the skim stores, in place of the inputs folder"),
-        "runs_dir": described(or_null(STR), "the folder of the runs, in place of runs/ in the project"),
-        "memory": described(
-            {"type": ["number", "string", "null"]}, "the memory a run may use: 16 or 16GB, or 80% of the machine's"
+        "inputs_dir": described(
+            or_null(STR),
+            "the folder of the input files, in place of inputs/ in the project",
+            "Folder of the input files",
         ),
-        "cores": described({"type": ["integer", "null"], "minimum": 1}, "the cores a run may use (every one)"),
-        "chunk_mb": CHUNK_MB,
+        "skims_dir": described(
+            or_null(STR), "the folder of the skim stores, in place of the inputs folder", "Folder of the skims"
+        ),
+        "runs_dir": described(
+            or_null(STR), "the folder of the runs, in place of runs/ in the project", "Folder of the runs"
+        ),
+        "memory": described(
+            {"type": ["number", "string", "null"]},
+            "the memory a run may use: 16 or 16GB, or 80% of the machine's",
+            "Memory a run may use",
+        ),
+        "cores": described(
+            {"type": ["integer", "null"], "minimum": 1}, "the cores a run may use (every one)", "Processor cores"
+        ),
+        "chunk_mb": {**CHUNK_MB, "title": "Memory for one chunk of a model"},
         "heartbeat": described(
             {"type": ["number", "null"], "minimum": 0},
             "seconds between the lines in which a run in blocks says how far it is (120; 0 for none)",
+            "Say how far a run in blocks is every",
         ),
-        "sample": PROJECT["properties"]["sample"],
-        "options": PROJECT["properties"]["options"],
+        "sample": {**PROJECT["properties"]["sample"], "title": "Households, on this machine only"},
+        "options": {**PROJECT["properties"]["options"], "title": "Options, on this machine only"},
     }
 )
 

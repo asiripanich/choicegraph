@@ -7,6 +7,10 @@
     GET step?id=&file=  one step and its model (file: another spec the step reads)
     GET calibrations    the calibrations the project can run, for the Run screen
     GET calibration?name=   what one would do: its targets, what it may move, the steps it runs again (calibrations.py)
+    GET calibration/...     start, target, numbers, picked, setup: what the page that sets one up asks (calibration_setup.py)
+    GET settings?page=  one page of the project's own settings: constants (pages.py)
+    GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
+                             scenarios/numbers?model=   the coefficients that a row can be of (scenario_sheet.py)
     GET signature       changes when a file of the project changes; the page asks every two seconds
     GET changes         what the project changes in its models and steps, one change at a time (history.py)
     GET runs            the saved runs, the scenarios, and the run the app started (runner.py)
@@ -24,7 +28,10 @@
     GET network/who?what=&by=&value=   one group of people on all the roads, or on all the lines
     POST dashboard/segment   add a segment to segments.yaml ({name, filters, description, replace, seen}; dry: only say its lines)
     POST dashboard/save      write the tables of {base, runs, segment}, as `choicegraph compare` does
-    POST edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again
+    POST edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again. Or of a settings
+                             file of the project: {file, op: set_key, path, value, was}, {file, op: set_text, text, was}
+                             (settings.py); page: answers that page of settings again
+    POST calibration    one edit of a calibration's files: {op, name, ...} (calibration_edit.py)
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
                              open: {step, file}: answers that step again too
     POST run            start `choicegraph run` ({name, flow, scenario, memory, workers}; replace: the name of a
@@ -42,7 +49,7 @@ from collections.abc import Mapping
 from http import HTTPStatus
 
 from ..errors import ChoicegraphError
-from . import dashboard, households, network
+from . import calibration_edit, calibration_setup, dashboard, households, network, pages, scenario_sheet
 from .workspace import Workspace
 
 
@@ -95,6 +102,14 @@ class Answers:
                 return ws.calibration(name)
             case "step":
                 return ws.step(query.get("id", ""), query.get("file") or None)
+            case "settings":
+                return pages.page(ws, query.get("page", ""))
+            case "scenarios":
+                return scenario_sheet.sheet(ws)
+            case "scenarios/problems":
+                return scenario_sheet.problems(ws)
+            case "scenarios/numbers":
+                return scenario_sheet.numbers(ws, query.get("model", ""))
             case "signature":
                 return {"signature": ws.signature()}
             case "changes":
@@ -108,6 +123,8 @@ class Answers:
         first, _, rest = route.partition("/")
         if first == "dashboard":
             return dashboard.ask(self.dashboard, rest, query)
+        if first == "calibration":
+            return calibration_setup.ask(ws, self.dashboard.board, rest, query)
         if first == "network":
             return network.ask(self.roads, route, query)
         return households.ask(self.households, route, query)
@@ -118,6 +135,8 @@ class Answers:
             case "edit":
                 args = {k: v for k, v in body.items() if k not in ("step", "file", "op")}
                 return ws.edit(str(body.get("step", "")), body.get("file") or None, str(body.get("op")), args)
+            case "calibration":
+                return calibration_edit.edit(ws, body)
             case "undo":
                 return ws.undo(body)
             case "run":

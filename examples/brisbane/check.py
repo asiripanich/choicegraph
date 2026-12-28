@@ -5,6 +5,7 @@
 - The survey: the third of the households of 2025 and 2026 that targets.py kept aside.
 - The census of 2021: the areas that people live and work in, and how many cars the households of each suburb have.
 - Translink's tickets of October 2025: how often people board a bus, train, tram or ferry on a weekday.
+- How long people of the survey said that their car trips took, all years together, when the run put its own cars on the roads.
 
 Prints both sides, and writes them to `check.csv` in the run's folder: one row for each `measure` and `group`, with its number as
 `seen` and in the `model`. It only compares, and nothing here moves a model to fit."""
@@ -22,6 +23,9 @@ import numpy as np
 import openmatrix as omx
 import polars as pl
 import targets
+from skims import IN_AND_OUT, SLOWER
+
+from choicegraph.skimstore import SkimStore
 
 HERE = Path(__file__).resolve().parent
 TABLES = "households", "persons", "tours", "trips"
@@ -171,6 +175,45 @@ def cars(project: Path, run: Path, work: Path) -> pl.DataFrame:
     )
 
 
+def car_times(project: Path, run: Path) -> pl.DataFrame:
+    """The mean minutes of the survey's car trips as people said them and on the roads as the run left them, by how far they went and by
+    the part of the day. And how many times as long they took as on empty roads. Nothing for a run whose cars were not on the roads."""
+    passes = sorted((run / "state/skims").glob("iter_*"))
+    if not passes:
+        return pl.DataFrame(schema={"measure": pl.String, "group": pl.String, "seen": pl.Float64, "model": pl.Float64})
+    trips = pl.read_parquet(HERE / "survey/inputs/trips.parquet").filter(
+        pl.col("mode_seen").is_in(["DRIVEALONE", "SHARED2", "SHARED3"]),
+        pl.col("origin") != pl.col("destination"),
+        pl.col("destination_seen").is_not_null(),
+        pl.col("minutes") > 0,
+    )
+    zone = pl.read_parquet(project / "inputs/zones.parquet")["zone_id"].to_numpy()
+    at = tuple(np.searchsorted(zone, trips[c].to_numpy()) for c in ("origin", "destination"))
+    period = np.searchsorted([6, 9, 15, 19], trips["depart"].to_numpy(), side="right")
+    roads, model = SkimStore.open(passes[-1]), np.zeros(len(trips))
+    with omx.open_file(str(project / "inputs/skims.omx")) as f:
+        km, empty = np.asarray(f["CAR_DIST"])[at], np.asarray(f["CAR_TIME__EA"])[at] / SLOWER["EA"]
+    for k, p in enumerate(SLOWER):
+        model[period == k] = np.asarray(roads.matrix("CAR_TIME", p))[at][period == k]
+    far = np.array(["under 2 km", "2 to 5 km", "5 to 10 km", "10 to 20 km", "20 to 40 km", "over 40 km"])
+    table = pl.DataFrame({"seen": trips["minutes"].cast(pl.Float64), "model": model + IN_AND_OUT, "empty": empty})
+    table = table.with_columns(
+        far=pl.Series(np.searchsorted([2, 5, 10, 20, 40], km)),
+        part=pl.Series(np.array(list(SLOWER))[period]),
+        k=pl.Series(period),
+    )
+    minutes = [pl.col("seen").mean(), pl.col("model").mean()]
+    times = [(pl.col(c).sum() - IN_AND_OUT * pl.len()) / pl.col("empty").sum() for c in ("seen", "model")]
+    by_km = table.group_by("far").agg(*minutes).sort("far")
+    return pl.concat(
+        [
+            by_km.select(measure=pl.lit("minutes of a car trip"), group=pl.Series(far[by_km["far"].to_numpy()]), seen="seen", model="model"),
+            table.group_by("k", group="part").agg(*times).sort("k")
+            .select(measure=pl.lit("times as long as on empty roads"), group="group", seen="seen", model="model"),
+        ]
+    )  # fmt: skip
+
+
 def compare(run: Path, work: Path) -> pl.DataFrame:
     project = HERE / "project"
     km = distances(project)
@@ -206,6 +249,7 @@ def compare(run: Path, work: Path) -> pl.DataFrame:
     trips = ran["trips"].join(together, on="tour_id")
     paid = boardings(project, trips, everyone / len(ran["households"])).join(paid, on="group", maintain_order="left")
     tables.append(paid.select(measure=pl.lit("boardings a weekday"), group="group", seen="seen", model="model"))
+    tables.append(car_times(project, run))
     tables += [f(project, run, work).with_columns(pl.col("seen", "model").cast(pl.Float64)) for f in (commutes, cars)]
     return pl.concat(tables)
 
