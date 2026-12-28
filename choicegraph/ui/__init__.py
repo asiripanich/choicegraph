@@ -28,6 +28,9 @@ is a face on it, and nothing can be done only in the app.
     data_page.py  the page of the data: the file of each table, the skims, the maps, and what is missing
     matching.py   which column of a file is which column of its table, the likely ones, and how an entry of inputs: says it
     scenario_sheet.py  every scenario side by side: what each changes, a cell of it, and making, copying and renaming one
+    scenario_files.py  what the files that they read hold, and the folders of a year that a scenario can be made from
+    scenario_merge.py  what a deleted one changes, written into those that started from it, so that their numbers stay
+    scenario_runs.py   which of their saved runs an edit has put out of date
     left_out.py   the steps an owned package.yaml no longer lists, which Put back puts in again
     files.py      files as they are written: line ends, marks, and lines that others changed since
     changes.py    what differs between two versions of a file, one number or entry at a time, and taking it back

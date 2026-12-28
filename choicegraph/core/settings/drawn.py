@@ -98,7 +98,7 @@ class Changes:
         cells = _cells(study, decl, packages)
         base = replace(decl, scenario=None)
         before = _cells(study, base, _packages(study, base)) if decl.scenario and decl.scenario.rows else cells
-        rows = _rows(decl, packages)
+        rows = decl.scenario_rows(packages)
         for entry in study.varied:
             if entry.heading == CONSTANTS:
                 numbers += _constants(entry, decl)
@@ -395,16 +395,6 @@ def _set_by(entry: Varied, decl: ProjectDecl, key: tuple[str, ...], what: str, n
         f"{entry.where}: the scenario {name} sets {what} itself ({at}), and a plain value would undo what the scenario "
         f"changes{how}"
     )
-
-
-def _rows(decl: ProjectDecl, packages: list[PackageDecl]) -> list[tuple[str, Given]]:
-    """The coefficient rows that the scenario changes, and those that it starts from, in the order they apply, each with
-    its package."""
-    if decl.scenario is None:
-        return []
-    by = {layer.label for layer in decl.scenario.layers}
-    each = ((pkg.name, coefficient_rows.each_row(decl.coefficient_rows, decl.with_named(pkg))) for pkg in packages)
-    return [(package, given) for package, rows in each for given in rows if given.named.by in by]
 
 
 def _packages(study: Study, decl: ProjectDecl) -> list[PackageDecl]:

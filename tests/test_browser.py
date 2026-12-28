@@ -1990,7 +1990,7 @@ def test_scenarios_are_changed_side_by_side_and_a_new_one_is_made_and_run(app, p
     here = "(at) => document.activeElement === document.querySelector(`[aria-label='${at}']`)"
     page.wait_for_function(here, arg="b_walk_dist in long_walks")  # of the scenario that was changed last
     types(page, cell(page, "b_walk_dist", "long_walks"), "-0.8")
-    page.wait_for_function("() => document.querySelectorAll('.scn-cell.has').length === 3")
+    page.wait_for_function("() => document.querySelectorAll('.scn-cell.own').length === 3")
     assert yaml.safe_load(more.read_text(encoding="utf-8")) == {
         "description": "people walk further", "constants": {"walk_limit": 12}, "coefficients": {"tour_mode": {"b_walk_dist": -0.8}},
     }  # fmt: skip
@@ -2062,23 +2062,73 @@ def test_a_value_is_found_and_kept_as_a_scenario(app, page, city):
     page.locator(".fnd-answer").wait_for()
 
 
-def test_a_scenario_that_starts_from_another_has_its_numbers_in_grey(app, page, city):
+def asks(page, scenario: str, item: str) -> None:
+    page.get_by_role("button", name=f"What to do with {scenario}", exact=True).click()
+    page.get_by_role("menuitem", name=item).click()
+
+
+def test_a_scenario_follows_the_one_that_it_starts_from_until_it_has_its_own_value(app, page, city):
     file = city / "scenarios/shorter.yaml"
     go(page, app, "scenarios")
-    page.get_by_role("button", name="What to do with short_walks").click()
-    page.get_by_role("menuitem", name="New scenario from it").click()
+    asks(page, "short_walks", "New scenario from it")
     page.get_by_label("Name of the scenario").fill("shorter")
     page.get_by_role("button", name="Make it").click()
-    sees(page, "from short_walks", ".scn-cell.theirs")
-    box = cell(page, "walk_limit", "shorter")
+    page.locator(".scn-cell.theirs").wait_for()
+    parent, box = cell(page, "walk_limit", "short_walks"), cell(page, "walk_limit", "shorter")
     assert file.read_text(encoding="utf-8") == "extends: short_walks\n"
     assert box.get_attribute("placeholder") == "0.5" and box.input_value() == ""
-    page.get_by_role("button", name="What to do with short_walks").click()
-    assert page.get_by_role("menuitem", name="Delete it").is_disabled()  # another starts from it
-    page.keyboard.press("Escape")
+    types(page, parent, "0.4")
+    sees(page, "short_walks was 0.5, and is 0.4. shorter follows. One saved run is out of date.", ".savebar")
+    sees(page, "its run is out of date", ".scn-about")
+    assert box.get_attribute("placeholder") == "0.4"
+
+    types(page, box, "0.3")
+    sees(page, "shorter has its own value now, 0.3. It was 0.4, as in short_walks.", ".savebar")
+    assert yaml.safe_load(file.read_text(encoding="utf-8"))["constants"] == {"walk_limit": 0.3}
+    box.focus()
+    page.get_by_role("button", name="Take 0.4 from short_walks again").click()
+    sees(page, "shorter is as in short_walks again: 0.4.", ".savebar")
+    asks(page, "shorter", "Let it start from another")
     page.get_by_label("What shorter starts from").select_option("")
+    page.get_by_role("button", name="Do it").click()
     page.locator(".scn-cell.theirs").wait_for(state="detached")
+    sees(page, "shorter starts from the project now.", ".savebar")
     assert file.read_text(encoding="utf-8") == "constants: {}\n"
+
+
+def test_what_starts_from_a_deleted_scenario_keeps_its_numbers_or_goes_too(app, page, city):
+    folder = city / "scenarios"
+    (folder / "shorter.yaml").write_text("extends: short_walks\n", encoding="utf-8")
+    go(page, app, "scenarios")
+    asks(page, "short_walks", "Delete it")
+    question = page.get_by_role("dialog", name="Delete short_walks")
+    question.get_by_role("radio", name="Delete it too").check()
+    question.get_by_role("button", name="Delete all of them").click()
+    sees(page, "There is no scenario yet.")
+    assert not folder.exists()
+    page.get_by_role("button", name="Revert all").click()
+    asks(page, "short_walks", "Delete it")
+    question.get_by_role("button", name="Delete it").click()  # what is picked before one picks
+    sees(page, "short_walks is deleted. shorter kept its numbers.", ".savebar")
+    assert [p.name for p in folder.iterdir()] == ["shorter.yaml"]
+    assert yaml.safe_load((folder / "shorter.yaml").read_text(encoding="utf-8")) == {"constants": {"walk_limit": 0.5}}
+
+
+def test_a_scenario_is_made_from_the_folder_of_a_year(app, page, city):
+    project = city / "project.yaml"
+    said = project.read_text(encoding="utf-8")
+    project.write_text(said.replace("data: data.py:build", "inputs: {homes: homes.csv}"), encoding="utf-8")
+    for name, rows in (("homes.csv", 4), ("2050/homes.csv", 6)):
+        (city / "inputs" / name).parent.mkdir(parents=True, exist_ok=True)
+        (city / "inputs" / name).write_text("zone\n" + "1\n" * rows, encoding="utf-8")
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="New scenario").click()
+    page.get_by_label("its data").select_option("2050")
+    page.get_by_role("list", name="What inputs/2050 has").get_by_text("2050/homes.csv").wait_for()
+    page.get_by_role("button", name="Make it").click()  # called as the folder is
+    sees(page, "6 rows, 50% more", ".scn-cell.own")
+    text = (city / "scenarios/2050.yaml").read_text(encoding="utf-8")
+    assert yaml.safe_load(text) == {"inputs": {"homes": "2050/homes.csv"}}
 
 
 def test_a_study_is_made_in_the_sheet_run_and_read_with_no_file_opened(app, page, city):
@@ -2147,6 +2197,11 @@ def test_scenarios_on_a_phone_keep_the_names_in_sight(app, page, city):
     name = page.locator(".scn-row .scn-what", has_text="walk_limit").bounding_box()
     assert name["x"] == 0 and box.bounding_box()["x"] >= name["width"] - 1
     assert box.bounding_box()["height"] >= 40
+    asks(page, "short_walks", "Delete it")
+    question = page.get_by_role("dialog", name="Delete short_walks")
+    question.wait_for()
+    assert question.bounding_box()["x"] >= 0 and question.bounding_box()["width"] <= 390
+    question.get_by_role("button", name="Keep it").click()
     assert page.evaluate("() => document.documentElement.scrollWidth") == 390
 
 
