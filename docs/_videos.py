@@ -365,7 +365,7 @@ VIDEOS = (
         "1:13",
         "ui-roads",
         "Every road of the Bay Area as wide as its traffic and as dark as it is full, every transit line by its riders, and what a scenario changes on them.",
-        commit="7f8ab43c059b08bc682b4e9f66bf27562c4d0144",
+        commit="862067098652d5640fe7bd7c4c6a5250099a9e18",
         group="videos-app",
     ),
     Video(
