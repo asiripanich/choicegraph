@@ -44,8 +44,9 @@ One number of blocks for the whole run, before it starts. The first lines say wh
 `choicegraph lint PROJECT --blocks` says it without running:
 
 ```text
-memory: 14.2 GB (15.9 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 500,000 households; one piece would take
-about 4.2 GB; the run is in 4 blocks of about 125,000 households, 4 at once, to use the 4 cores
+memory: 14.2 GB (15.9 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB);
+500,000 households; one piece would take about 4.2 GB; the run is in 4 blocks of about
+125,000 households, 4 at once, to use the 4 cores
 ```
 
 - **As many blocks at once as the cores**, up to 8, in the fewest blocks that keep the memory within 85% of the budget. With less memory
