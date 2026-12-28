@@ -1,4 +1,4 @@
-"""A household's day in plain words, as the Households screen shows it: its people, trips, stays, cars and choices.
+"""A household's day in plain words, as the Explain screen shows it: its people, trips, stays, cars and choices.
 
 What the day was is core.diary's; the words are the project's own (`codes:` of entities.yaml) or an extension's (words.py).
 """

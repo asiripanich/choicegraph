@@ -1,4 +1,4 @@
-/* The Households screen: households.js, day-timeline.js and household-choice.js. The map between them is zone-map.css's. */
+/* The Explain screen: households.js, day-timeline.js and household-choice.js. The map between them is zone-map.css's. */
 .hh { --hh-row: 34px; --hh-lab: 172px; flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: 13px; font-variant-numeric: tabular-nums; }
 .hh h2 { font-size: 13px; font-weight: 600; }
 .hh .notice { padding: 9px 16px; }

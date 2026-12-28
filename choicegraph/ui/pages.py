@@ -371,7 +371,7 @@ def _keep(ws: "Workspace", loaded: "_Loaded") -> dict:
             "save",
             "state",
             control=kept,
-            says="Needed for the Households tab, for why, and to carry a run on. Most of the disk goes here."
+            says="Needed for the Explain tab, for choicegraph explain, and to carry a run on. Most of the disk goes here."
             if state
             else "Only the results stay. The run cannot be explained or carried on.",
         ),

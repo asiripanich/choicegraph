@@ -96,7 +96,7 @@ $ cd ..
 $ choicegraph ui .
 ```
 
-Its **Households** tab has a map, the times of the day, and the reasons for each choice:
+Its **Explain** tab has a map, the times of the day, and the reasons for each choice:
 
 ![Three adults of zone 11 in San Francisco, in the browser app: a map of the zones with a line for each of their 12 trips, to work, for leisure and on
 errands; the timeline of their day below it; and beside it who they are and their least likely choices](https://cg.amarin.dev/stable/_images/ui-household-starter.png)

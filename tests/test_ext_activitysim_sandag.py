@@ -104,7 +104,7 @@ def test_trips_that_carry_school_children_cannot_be_drive_alone():
 
 
 def test_the_hours_of_the_half_hours_are_those_of_the_skims_periods():
-    """`clock` says at what hour a half hour begins, for the Households screen; `depart_period` says whose skims it reads."""
+    """`clock` says at what hour a half hour begins, for the Explain screen; `depart_period` says whose skims it reads."""
     trips = ProjectDecl.load(SANDAG).declarations().entities["trips"].derived
     half_hours = pl.DataFrame({"depart": range(1, 49)})
     said = {name: cexpr.to_polars(cexpr.parse(trips[name])).alias(name) for name in ("clock", "depart_period")}

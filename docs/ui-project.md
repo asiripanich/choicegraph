@@ -65,7 +65,7 @@ A run always writes its results. These say what it keeps beside them, in `projec
 | Setting | What it is for |
 |---|---|
 | **Whose reasons** | `explain`, for the [few models](explain.md#what-explain-cannot-say) that it cannot ask again. Most need none |
-| **Tables and choices** | the Households tab, `explain`, and to carry the run on. Without them a run takes [a fraction of the disk](run-output.md#keep-the-results-only) |
+| **Tables and choices** | the Explain tab, `explain`, and to carry the run on. Without them a run takes [a fraction of the disk](run-output.md#keep-the-results-only) |
 | **How close each choice was** | how far ahead of the second best the choice came, with explicit error terms ([more](concepts/choice-log.md#how-big-it-is)) |
 | **Places to carry on from** | [a checkpoint](models/call.md#checkpoints-as-the-run-goes) after the steps you pick, so that a run can start again from the middle. Such a run is [in one piece](workers-memory-chunks.md#what-a-run-picks) |
 

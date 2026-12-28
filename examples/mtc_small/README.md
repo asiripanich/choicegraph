@@ -49,7 +49,7 @@ one changes ([the walkthrough](../../docs/mtc-loop.md#6-see-the-loop-settle) sho
 
 ## The map
 
-`choicegraph ui examples/mtc_small` draws the day of a household on MTC's own zones (its [Households](../../docs/ui-results.md#households) tab).
+`choicegraph ui examples/mtc_small` draws the day of a household on MTC's own zones (its [Explain](../../docs/ui-results.md#explain) tab).
 The shapefile in `inputs/` is Travel Model One's, with all 1,454 zones of the Bay Area, of which these 25 are the first, and `map:` in the starter's
 `project.yaml` names it. No run reads the file, so runs that you already have show the map too.
 

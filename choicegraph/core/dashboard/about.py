@@ -104,7 +104,7 @@ class About:
         found = [k for k, key in enumerate(keys) if key.rpartition(".")[2] in HOURS]
         try:
             hours = self.hours if found else {}
-        except SpecError:  # the Households screen says what is wrong with it; here the periods have their numbers
+        except SpecError:  # the Explain screen says what is wrong with it; here the periods have their numbers
             return {}
         held = [(k, {at[k] for at in rows if k < len(at)}) for k in found] if hours else []
         return {k: {v: hours[v] for v in its if isinstance(v, int) and v in hours} for k, its in held}
