@@ -9,6 +9,7 @@ from pathlib import Path
 
 import polars as pl
 
+from ..._near import near
 from ..._yaml import read_yaml, with_names
 from ...spec import ChoiceModel
 from ...spec_files import load_logsum_spec, load_sample_spec, load_via_spec
@@ -29,10 +30,22 @@ def packages_never_run(root: Path, packages: Sequence[str]) -> list[str]:
     ]
 
 
+def misspelt_folders(folders: Sequence[Path], packages: Sequence[str]) -> list[str]:
+    """A note for each folder of the project's own packages/ that has no package.yaml, is no package that runs, and has
+    nearly the name of one: its files change nothing. One that a settings file names holds what packages share."""
+    own = [p for p in sorted((folders[0] / "packages").glob("*")) if p.is_dir() and any(p.iterdir())]
+    return [
+        f"packages/{p.name}: no package of run: has this name, so its files change nothing{near(p.name, packages)}"
+        for p in own
+        if p.name not in packages and not (p / "package.yaml").exists()
+        if near(p.name, packages) and not _named(p, folders, (), p.name)
+    ]
+
+
 def unread_specs(folders: Sequence[Path], packages: Iterable[PackageDecl]) -> list[str]:
-    """A note for each spec that a project has beside a parent's, that the parent has not and that no step has or names:
-    a copy whose name is misspelt, or of a file that the parent has no longer. folders: the project's own, then its
-    parents'."""
+    """A note for each spec, and each CSV of coefficients, that a project has beside a parent's, that the parent has not and
+    that no step has or names: a copy whose name is misspelt, or of a file that the parent has no longer. folders: the
+    project's own, then its parents'."""
     out = []
     for pkg in packages:
         own, *parents = (folder / "packages" / pkg.name for folder in folders)
@@ -40,26 +53,55 @@ def unread_specs(folders: Sequence[Path], packages: Iterable[PackageDecl]) -> li
             continue
         others = [root for root in pkg.roots if root != own]
         labels = {step.label for step in pkg.steps}
-        for file in sorted(own.glob("models/**/*.yaml")):
+        for file in sorted([*own.glob("**/*.yaml"), *own.glob("**/*.csv")]):
             rel = file.relative_to(own)
-            if file.stem in labels or any((root / rel).exists() for root in others):
+            if any((root / rel).exists() for root in others):
                 continue
-            raw = read_yaml(file)
-            if isinstance(raw, dict) and "model" in with_names(raw, file) and not _named(file, folders, pkg.roots):
-                out.append(
-                    f"{_shown(file, folders[0])}: no step reads this spec, so it changes nothing; a step reads the spec "
-                    f"of its own name and the ones that this names"
-                )
+            there = [p.relative_to(root) for root in others for p in root.glob(f"**/*{file.suffix}")]
+            moved = [p.as_posix() for p in there if p.name == file.name]  # one of this name in another folder
+            if file.suffix == ".yaml":
+                raw = read_yaml(file)
+                if (
+                    file.stem in labels
+                    and not moved
+                    or not isinstance(raw, dict)
+                    or "model" not in with_names(raw, file)
+                ):
+                    continue
+                said = "no step reads this spec, so it changes nothing"
+                why = "a step reads the spec of its own name and the ones that this names"
+            else:
+                # a spec of its name reads it without naming it
+                if any((root / rel.with_suffix(".yaml")).exists() for root in pkg.roots) or not _coefficients(file):
+                    continue
+                said = "no spec reads these coefficients, so they change nothing"
+                why = "a copy has the name and the folder of the file that it stands for"
+            # a parent that names a file of this name means its own
+            if not (_named(file, folders[:1], (), file.name) if moved else _named(file, folders, pkg.roots, file.stem)):
+                meant = f"; did you mean {moved[0]!r}?" if moved else near(file.name, {p.name for p in there})
+                out.append(f"{_shown(file, folders[0])}: {said}{meant or '; ' + why}")
     return out
 
 
-def _named(file: Path, folders: Sequence[Path], roots: Sequence[Path]) -> bool:
-    """Whether another settings file of these projects or of the package has the name of this one, with .yaml or without."""
-    name = re.compile(rf"(?<![\w-]){re.escape(file.stem)}(?![\w-])")
-    where = [(at, places) for at in folders for places in ("project.yaml", "scenarios/*.yaml", "packages/**/*.yaml")]
+def _coefficients(file: Path) -> bool:
+    """Whether a CSV is made as one of coefficients is."""
+    text = file.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    head = next((line for line in text if line.strip() and not line.startswith("#")), "").split(",")
+    names = [name.strip().strip('"') for name in head]
+    return names[0] == "name" and ("index" in names or "value" in names)
+
+
+def _named(file: Path, folders: Sequence[Path], roots: Sequence[Path], name: str) -> bool:
+    """Whether another settings file, or a Python file, of these projects or of the package has this name for the file."""
+    word = re.compile(rf"(?<![\w-]){re.escape(name)}(?![\w-])")
+    where = [
+        (at, places)
+        for at in folders
+        for places in ("project.yaml", "scenarios/*.yaml", "packages/**/*.yaml", "*.py", "packages/**/*.py")
+    ]
     where += [(at, places) for at in roots for places in ("*.yaml", "models/**/*.yaml")]
     every = {path for at, places in where for path in at.glob(places)} - {file}
-    return any(name.search(path.read_text(encoding="utf-8", errors="replace")) for path in every)
+    return any(word.search(path.read_text(encoding="utf-8", errors="replace")) for path in every)
 
 
 # --------------------------------------------------------------------------- coefficient rows

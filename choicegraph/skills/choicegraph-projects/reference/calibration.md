@@ -260,7 +260,8 @@ result. A calibration of a name that is still running is refused.
 
 - **The coefficients.** A shift goes on only if its cells hold the values it started from. If you accepted the result or edited
   the CSV since, that shift would count twice, so it starts from 0. When that is so for every shift, `--resume` is refused.
-- **The calibration.** If its targets, its method, its limits or the run's options are not as they were, the output names what
+- **The calibration.** If its targets, its method, its limits, a summary under `watch:` or the run's options are not as
+  they were, the output names what
   changed. Only the shifts are taken over.
 - **Everything else.** The pass that is run once more must give the values it gave before. If it does not, the project or its
   data has changed, and only the shifts are taken over.

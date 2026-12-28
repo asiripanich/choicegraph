@@ -150,8 +150,9 @@ options:
   -h, --help     show this help message and exit
   --bundle-only  write what each model computes from the survey to runs/NAME/estimation/ and stop,
                  with nothing fitted
-  --accept       make the values of the last fit the project's own: its rows go under
-                 coefficients: in project.yaml
+  --accept       run nothing: make the values of the last fit the project's own, each where the
+                 value it replaces stands: in the project's CSV, or under coefficients: in
+                 project.yaml
 ```
 
 ### choicegraph config

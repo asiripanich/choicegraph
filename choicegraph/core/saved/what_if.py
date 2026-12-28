@@ -60,7 +60,7 @@ def _made_again(
         part.with_columns(pl.col("weight") * (weight(side) / (weight(part) or 1.0))) for side, part in zip(sides, some)
     ]
     choices = pl.concat(parts)
-    found = asked.switches(choices, change, turns)
+    found, hangs = asked.switches(choices, change, turns)
     for label in change or {}:
         if label not in found.labels:
             has = f"its amounts: {', '.join(found.labels)}" if found.labels else "it has none"
@@ -77,7 +77,7 @@ def _made_again(
     if drawn < n:
         left = f"{n - drawn:,} of these {n:,} choices cannot be made again from what the run saved"
         notes.append(f"{left}, so they are taken as they were")
-    return found, choices, notes
+    return found, choices, [*notes, *hangs]
 
 
 def _quiet(said: str) -> str:

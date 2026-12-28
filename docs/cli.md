@@ -55,6 +55,7 @@ A script can tell how a command ended from its exit code. Errors go to stderr, a
 | 1 | started a run that failed, or found something: a problem (`lint`), a stale step (`status`), a kernel that does not compile (`compile`), a difference to look into (`compare activitysim`) |
 | 2 | was refused, and nothing was done: a misspelt name or flag, options that do not go together, a project with lint problems |
 | 130 | was stopped with Ctrl-C |
+| 141 | stopped as nothing read its output any more, such as `choicegraph list \| head -3` |
 
 These flags mean the same in every command that takes them:
 
@@ -124,7 +125,8 @@ What it checks:
 - **The names**: entities, links, attributes, measures, and the columns that specs and Python steps read. It reads the source of
   a Python step and does not run it.
 - **Mistakes that look fine and quietly do nothing.** Steps that no flow runs are a problem. These are notes: a coefficient row
-  that no term reads, and a spec that no step reads in a project that extends another. So is a scheduling model with no
+  that no term reads, and, in a project that extends another, a spec or a CSV of coefficients that nothing reads and a folder of
+  `packages/` with nearly the name of a package that runs. So is a scheduling model with no
   [`keep:`](models/group-and-scheduling.md) whose choosers have columns for the times it chooses.
 - **The files that are there.** Lint reads the header of each file under `inputs:` and the list of matrices of each
   [skim store](skims.md), and names the [columns](models/inputs.md#what-the-models-need-from-inputs), tables and skims that a step
@@ -577,7 +579,8 @@ In a file or a pipe it prints [a row for each step](run-output.md#the-time-and-m
 `run --from runs/base --name base2` carries on from a run that saved checkpoints. Leave the project out, and give the new run a name
 of its own: the old run is left as it was. Without `--resume-after`, it looks at [`status`](#status) and starts at the latest checkpoint before the
 first stale step. It does nothing when no step is stale, and stops when no checkpoint is early enough. It is refused when
-something changed that a step of the checkpoint ran with.
+something changed that a step of the checkpoint ran with, and when only a new run can take in what `entities.yaml` declares
+now ([a new column of the inputs, another `draw:`](models/call.md#carrying-on-from-a-checkpoint)).
 
 ### The project's own options
 

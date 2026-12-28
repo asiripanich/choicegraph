@@ -248,7 +248,7 @@ def _passing(ctx: StepContext, entity: str, table: pl.DataFrame, keep: str | Non
         return table
     world, tree = ctx.project.world, cexpr.parse(keep)
     read = table.with_columns(world.snapshot().path_values(entity, table, cexpr.paths(tree), ctx.table).values())
-    kept = read.filter(cexpr.to_polars(tree, schema=read.schema, constants=world.decl.constants))
+    kept = read.filter(cexpr.condition(tree, schema=read.schema, constants=world.decl.constants))
     return kept.select(table.columns)
 
 

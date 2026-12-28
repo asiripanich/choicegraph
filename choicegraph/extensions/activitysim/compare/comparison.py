@@ -55,6 +55,8 @@ def compare(
         raise DataError(f"{run.folder}: this ActivitySim run has no households table")
     p = open_project(project, sample=drawn[drawn.columns[0]].to_list(), options=options)
     p.decl = dataclasses.replace(p.decl, method="monte_carlo")  # one uniform number a choice, as ActivitySim draws it
+    if "sample_rate" in drawn.columns:  # by which ActivitySim scales the spaces of the park and ride lots
+        p.world.sample_rates["households"] = drawn.select(pl.col("sample_rate").mode().min()).item()
     priced = _without_shadow_prices(p)
     matched = Matched(p, run)
     mine = matched.steps

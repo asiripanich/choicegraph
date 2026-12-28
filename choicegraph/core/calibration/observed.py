@@ -236,7 +236,7 @@ def _made(survey: Project, a: _Asked, asked: calibration.Survey, say: Callable[[
     def table(reads: Summary, name: str) -> pl.DataFrame:
         df = _weighted(survey, reads, name, asked.weights.get(name), a.goal.where)
         if reads.where is not None:
-            df = df.filter(cexpr.to_polars(cexpr.parse(reads.where), skims, df.schema, constants))
+            df = df.filter(cexpr.condition(cexpr.parse(reads.where), skims, df.schema, constants))
         for column in dict.fromkeys(c for c in (reads.share_of, *reads.by) if c is not None and c in df.columns):
             # a tour nobody told the mode of is no tour by an unknown mode
             df = kept(df, pl.col(column).is_not_null(), column)

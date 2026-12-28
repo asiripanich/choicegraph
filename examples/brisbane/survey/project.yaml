@@ -1,4 +1,4 @@
-# The South East Queensland Travel Survey of 2017 to 2024: what 31,865 households did on one weekday. The newest year
+# The South East Queensland Travel Survey of 2017 to 2024: what 31,864 households did on one weekday. The newest year
 # is not in it: it is kept to calibrate and validate on. build.py makes inputs/.
 extends: ../project
 skims: ../../project/inputs/skims.omx    # from survey/inputs/

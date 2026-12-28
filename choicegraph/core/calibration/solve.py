@@ -459,6 +459,7 @@ def reason_text(reason: str) -> str:
         "inside": "every calibrated target row is inside its tolerance",
         "passes": "stopped at the passes allowed",
         "limits": "a shift is at its limit and the others can do no more",
+        "little": "a shift taken to its limit would hardly bring the values nearer, so none was moved further",
         "settled": "no move of the shifts brings the values nearer",
         "calls": "the solve used up the model calls its method: allows",
         "worse": "two passes in a row got no nearer; the best one is kept",

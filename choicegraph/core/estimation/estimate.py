@@ -56,6 +56,7 @@ from ...errors import SpecError
 from ...spec_tree import is_constant_name
 from ...viazone import VIA_KEY
 from ..choices.entity_choice import EntityChoice
+from ..choices.models import own_file
 from ..packages.extensions import package_roots
 from ..project import Project
 from ..reporting.colour import mark
@@ -183,7 +184,7 @@ def plan(found: Survey, project: Project) -> Plan:
     logsums = {}
     for one in found.models:
         package = project.declarations.packages[one.package]
-        read = _inside_logsums(project._compiled(one.step)[1], package)
+        read = _inside_logsums(project._compiled(one.step)[1], package, project)
         logsums[one.model] = {(homes[one.package, file], name) for file, name in read if (one.package, file) in homes}
     lots = [[_at_home(e, home) for e in est.parameters]]  # a list for each file: two files may use one name
     named = {m for e in lots[0] for m in e.rows}
@@ -286,25 +287,21 @@ def _file_of(package: PackageDecl, step: ModelStep) -> Path | None:
     """A step's coefficients file, by its path in the package."""
     model = step.load()
     spec = model.spec if isinstance(model, EntityChoice) else model
-    name = getattr(spec, "coefficients", None)
-    if not name:
-        return None
-    return package.relative(step.target).parent / Path(name).name
+    return package.relative(own_file(spec)) if getattr(spec, "coefficients", None) else None
 
 
-def _inside_logsums(compiled: CompiledModel, package: PackageDecl) -> set[tuple[Path, str]]:
+def _inside_logsums(compiled: CompiledModel, package: PackageDecl, project: Project) -> set[tuple[Path, str]]:
     """(coefficients file, name) of every value in the logsums a model reads, and in the logsums those read."""
     out: set[tuple[Path, str]] = set()
     if not isinstance(compiled, CompiledModel):  # a joint model, of several
-        return out.union(*(_inside_logsums(part, package) for part in compiled.models()))
+        return out.union(*(_inside_logsums(part, package, project) for part in compiled.models()))
     for name, sub in compiled.submodels.items():
         if name == SAMPLE_KEY:
             continue
         if sub.spec.coefficients:
-            path = str(compiled.spec.logsum_via) if name == VIA_KEY else compiled.spec.logsums[name]
-            file = package.relative(path).parent / Path(sub.spec.coefficients).name
+            file = package.relative(project._own_file(sub.spec.coefficients))
             out |= {(file, n) for n in sub.spec.parameter_names()}
-        out |= _inside_logsums(sub, package)
+        out |= _inside_logsums(sub, package, project)
     return out
 
 

@@ -186,6 +186,23 @@ def test_the_bytes_of_a_shape_come_in_several_ways(how):
     assert [sign for _, sign in rings(wkb(its))] == [1, -1, 1]
 
 
+def test_a_shape_that_was_deleted_in_an_editor_is_not_drawn(tmp_path):
+    shapefile(file := tmp_path / "zones.shp", {1: [[square(10.0, 50.0, 0.1)]], 9: [[square(30.0, 50.0, 0.1)]]})
+    dbf = file.with_suffix(".dbf")
+    rows = dbf.read_bytes().replace(b" abcd     9", b"*abcd     1")  # the row stays, with a mark: zone 1, as it was
+    dbf.write_bytes(rows)
+    assert len(read(file, [1]).rings[0]) == 1 and 7000 < wide(read(file, [1]))[0] < 7300
+
+
+def test_the_columns_of_a_shapefile_may_be_named_in_the_letters_of_western_windows(tmp_path):
+    shapefile(file := tmp_path / "zones.shp", zones())
+    dbf = file.with_suffix(".dbf")
+    for code in ("utf-8", "cp1252"):
+        dbf.write_bytes(dbf.read_bytes().replace(b"TAZ".ljust(16, b"\0"), "NÚM".encode(code).ljust(16, b"\0")))
+        assert len(read(file, name="NÚM").rings) == 2 and "NÚM" in zone_files.look(file).names
+        dbf.write_bytes(dbf.read_bytes().replace("NÚM".encode(code).ljust(16, b"\0"), b"TAZ".ljust(16, b"\0")))
+
+
 def test_a_changed_table_of_a_shapefile_is_read_again(tmp_path):
     file = tmp_path / "zones.shp"
     shapefile(file, zones())
@@ -339,6 +356,13 @@ def test_lint_says_what_is_wrong_with_the_file(tmp_path):
     assert notes("zones.shp") == notes("zones.parquet") == notes("zones.gpkg", ", layer: b") == []
     [note] = notes("flat.shp")
     assert note.startswith("map: inputs/flat.shp may be drawn without a scale: flat.prj, which says in which coord")
+    geojson(tmp_path / "metres.geojson", zones(500_000.0, 5_000_000.0, 1000.0))
+    geojson(tmp_path / "degrees.geojson", zones())
+    assert notes("metres.geojson") == [
+        "map: inputs/metres.geojson may be drawn without a scale: it is not in degrees, as GeoJSON is meant to be. "
+        "Shapes in degrees are drawn right"
+    ]
+    assert notes("degrees.geojson") == []
     [note] = notes("zones.gpkg")
     assert note.startswith("map: inputs/zones.gpkg has 2 layers: a, b. Say under map:")
     [note] = notes("zones.kml")

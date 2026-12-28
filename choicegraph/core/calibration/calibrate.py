@@ -66,7 +66,7 @@ from ..reporting.colour import mark, show
 from ..reporting.progress import within
 from ..reporting.words import and_, note as noted, said
 from ..saved import runs
-from ..saved.results import ZERO_WHEN_MISSING
+from ..saved.results import ZERO_WHEN_MISSING, key_columns
 from ..settings import calibration, coefficient_rows, fitted, parameters
 from ..settings.calibration import Calibration, link_of
 from ..settings.options import STATE_OPTION
@@ -77,7 +77,7 @@ from ..steps.step_context import StepContext
 from ..steps.steps import ModelStep, models_run
 from ..tables import expr as cexpr, summaries
 from ..tables.summaries import Summary
-from ..tables.targets import COUNT, Target, against, few, lacking, one_target, scaled, used
+from ..tables.targets import COUNT, Target, against, as_in, few, lacking, one_target, scaled, used
 from ..world.log import choice_column
 from . import progress
 from .observed import as_last
@@ -790,7 +790,7 @@ def reachable(view: View, m: "Matched") -> np.ndarray:
     for part in view.parts:
         groups = part.groups
         try:
-            mine = rows.select(pl.col(c).cast(groups[c].dtype, strict=True) for c in keys)
+            mine = rows.select(as_in(rows, groups.schema, keys))
         except pl.exceptions.PolarsError:
             continue  # a value of another type than the column's: no chooser has it
         found = mine.with_row_index("__row").join(groups, on=keys, how="semi", nulls_equal=True)["__row"].to_numpy()
@@ -1175,6 +1175,7 @@ class Plan:
     down: np.ndarray | None = None
     link_shown: dict[str, str] = field(default_factory=dict)
     damping: np.ndarray | None = None  # each shift's own damping: under its link: (nan: the method's)
+    watched: dict[str, Summary] = field(default_factory=dict)  # the summaries of watch:
 
     @property
     def listed(self) -> list[Driver]:
@@ -1325,7 +1326,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
             )
         # a model before the first step a shift reaches chooses in every pass as the run drew: it answers no shift
         found_drivers[m.name] = [d for d in found_drivers[m.name] if d.position >= start]
-    known = {name for pkg in project.declarations.packages.values() for name in pkg.summaries}
+    known = {name: s for pkg in project.declarations.packages.values() for name, s in pkg.summaries.items()}
     for name in cal.watch:
         if name not in known:
             raise SpecError(f"{cal.label}: watch: {name}: the run's packages have no summary of that name")
@@ -1396,6 +1397,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
         down,
         link_shown,
         damping,
+        {name: known[name] for name in cal.watch},
     )
     for name in sorted(at.follows):
         why = []
@@ -1909,6 +1911,12 @@ class Pass:
             [np.zeros(m.rows.height) if m.rerun else self.views[m.name].level(p, m.values) for m in at.matched]
         )
         self.offset = self.level.copy()
+        # whether a choice can give each row; a counted one answers its link
+        self.reachable = np.concatenate(
+            [np.ones(m.rows.height, bool) if m.rerun else reachable(self.views[m.name], m) for m in at.matched]
+        )
+        # the mean of a group that the run has nobody in is no number. Its row is left out (_left_out)
+        self.empty = ~self.reachable & np.isnan(self._worked_out(self.x))
 
     @property
     def whole(self) -> bool:
@@ -1982,13 +1990,16 @@ class Pass:
         p = self.probabilities(np.asarray(x, float))
         return {name: view.table(p) for name, view in self.views.items()}
 
-    def values(self, x: np.ndarray) -> np.ndarray:
-        """The matched values at shift values x: every target row of every matched summary, in order. A target counted
-        from each rerun stays as the pass drew it: Replies says how it answers."""
+    def _worked_out(self, x: np.ndarray) -> np.ndarray:
         tables = self.tables(x)
         every = self.plan.matched
         out = np.concatenate([self.drawn_values(m) if m.rerun else m.values(tables[m.name]) for m in every])
-        out = out + self.offset
+        return out + self.offset
+
+    def values(self, x: np.ndarray) -> np.ndarray:
+        """The matched values at shift values x: every target row of every matched summary, in order. A target counted
+        from each rerun stays as the pass drew it: Replies says how it answers. A row that is `empty` counts 0."""
+        out = np.where(self.empty, 0.0, self._worked_out(x))
         if np.isnan(out).any():
             m = next(m for m in self.plan.matched if np.isnan(out[m.places]).any())
             row = m.labels[int(np.flatnonzero(np.isnan(out[m.places]))[0])]
@@ -2055,6 +2066,7 @@ def _walk(
         else:
             project.finish()
             finished = True
+        _without_stranded(project, call)
         _bound(call)
         if before is not None:
             assert d.makes is not None
@@ -2068,6 +2080,20 @@ def _walk(
         else:
             project._run_on_to(stop)
     return calls, chosen
+
+
+def _without_stranded(project: "Project", call: Any) -> None:
+    """Leave out of the call the choosers that its step went on without: those with no available alternative
+    (allow_zero_probs), and every chooser of the households it skipped (skip_failed_households)."""
+    went_on = bool(project._skip.skipped) or getattr(call.spec, "allow_zero_probs", False)
+    if not went_on or call._replayed or call._prepared is None or call.spec.name not in project.log.models:
+        return
+    data, rows, alternatives = call._prepared
+    chose = project.log.choices(call.spec.name, run=project.run_id, columns=["key"])["key"]
+    there = _keys(project, call.spec.choosers)
+    kept = rows.filter(pl.col(call._key).is_in(chose.implode()) & pl.col(call._key).is_in(there))
+    if kept.height < rows.height:
+        call.__dict__["_prepared"] = data.with_choosers(call.spec.choosers, kept), kept, alternatives
 
 
 def _made_rows(project: "Project", table: str, call: Any, before: np.ndarray) -> pl.DataFrame:
@@ -2324,7 +2350,7 @@ def run(
         values = current.values(x)
     elif done is not None:
         start, values = None, done.values[-1]
-    before = values if done is None else done.values[0]
+    before, empty = values if done is None else done.values[0], current.empty
     replies = Replies.first(at, target, before)
     left_out = _left_out(at, current, replies, say) if done is None else done.left_out
     weight = np.where(left_out, 0.0, weight)
@@ -2515,6 +2541,8 @@ def run(
             best_x, best_values, best_number, since_best = x, values, len(rows), 0
         else:
             since_best += 1
+    if reason == "limits" and not ((best_x <= lo + 1e-9) | (best_x >= hi - 1e-9)).any():
+        reason = "little"  # the solve went to a limit and won too little there for a rerun (GAIN)
     kept = calibration.write_scenario(root, cal, parameters.rows(at.shifts, best_x), reason_text(reason), run_name)
     answers, open_ = None, None
     # while this pass's calls are there. A calibration that carries on after a change may be done with no solve of its own
@@ -2560,8 +2588,8 @@ def run(
     return Result(
         at,
         best_x,
-        before,
-        best_values,
+        np.where(empty, np.nan, before),
+        np.where(empty, np.nan, best_values),
         answers,
         rows,
         reason,
@@ -2592,9 +2620,7 @@ def _carried(done: Progress) -> list[str]:
 def _left_out(at: Plan, current: Pass, replies: Replies | None, say: Callable[[str], None]) -> np.ndarray:
     """The target rows that hold no other back: not used, linked to no shift, or ones no choice can give, which stay
     where they are (their gap would swamp the others'). Those are said."""
-    out = np.concatenate(
-        [np.zeros(m.rows.height, bool) if m.rerun else ~reachable(current.views[m.name], m) for m in at.matched]
-    )
+    out = ~current.reachable
     for m in at.matched:
         rows = np.flatnonzero(out[m.places])
         if rows.size:
@@ -2741,12 +2767,12 @@ def write(result: Result, folder: Path) -> Path:
         )
         sensitivity.write_csv(out / "sensitivity.csv")
     watched = {}
-    for name in at.cal.watch:
+    for name, s in at.watched.items():
         was, now = result.drawn_before.get(name), result.drawn_after.get(name)
         if was is None or now is None:
             continue
-        numbers = [c for c in now.columns if now[c].dtype.is_float() and c in was.columns and c not in ("lo", "hi")]
-        groups = [c for c in now.columns if c not in numbers and c in was.columns]
+        groups = key_columns(s, was, now)
+        numbers = [c for c in now.columns if now[c].dtype.is_numeric() and c in was.columns and c not in groups]
         both = (
             was.select(*groups, *(pl.col(c).alias(f"{c}_before") for c in numbers)).join(
                 now.select(*groups, *(pl.col(c).alias(f"{c}_after") for c in numbers)),

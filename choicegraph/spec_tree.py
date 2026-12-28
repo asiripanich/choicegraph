@@ -85,6 +85,11 @@ def of_alternative(ref: Ref, od: dict) -> bool:
     return ref.ns == ALT or (ref.ns == "dest" and not own_destination(od))
 
 
+def by_alternative(ref: Ref, od: dict) -> bool:
+    """Whether `ref` differs by alternative in a model over a table: a column of the alternative, or a skim to it."""
+    return ref.ns in LEGS and ALT in leg_by_alternative(ref.ns, od)[:2] or of_alternative(ref, od)
+
+
 def is_constant_name(parameter_name: str) -> bool:
     """Whether a model's parameter is a constant (c.name) rather than a coefficient."""
     return parameter_name.startswith(CONSTANT_PREFIX)

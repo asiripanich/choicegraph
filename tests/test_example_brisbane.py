@@ -207,6 +207,46 @@ def test_no_household_is_both_calibrated_to_and_tested_on(scripts):
     assert len(parts[0]) == 20 and parts[0].isdisjoint(parts[1]) and len(parts[0] | parts[1]) == 30
 
 
+def test_everyone_on_a_joint_tour_boards(scripts, tmp_path, monkeypatch):
+    """Two trips by one bus each, one of them of three people: the tickets would count four boardings."""
+    omx = pytest.importorskip("openmatrix")
+    import check
+    import numpy as np
+
+    inputs, tables = tmp_path / "project/inputs", tmp_path / "run/outputs/activitysim"
+    inputs.mkdir(parents=True)
+    tables.mkdir(parents=True)
+    pl.DataFrame({"zone_id": [1, 2]}).write_parquet(inputs / "zones.parquet")
+    pl.DataFrame({"household_id": [1]}).write_parquet(inputs / "households.parquet")
+    with omx.open_file(str(inputs / "skims.omx"), "w") as f:
+        for name in ("CAR_DIST", "TRANSIT_BOARDS__MD"):
+            f[name] = np.ones((2, 2))
+    person = {"person_id": 1, "household_id": 1, "pemploy": 1, "licence": True, "cdap_activity": "N"}
+    person |= {"workplace_zone_id": 2, "work_from_home": False, "telecommute_frequency": "none"}
+    tour = {"tour_mode": "WALK_TRANSIT", "tour_type": "shopping", "person_id": 1, "destination": 2}
+    trip = {"trip_mode": "WALK_TRANSIT", "depart": 12, "outbound": True, "origin": 1, "destination": 2}
+    rows = {
+        "households": [{"household_id": 1, "home_zone_id": 1, "auto_ownership": 1}],
+        "persons": [person],
+        "tours": [
+            tour | {"tour_id": 1, "tour_category": "non_mandatory", "number_of_participants": 1},
+            tour | {"tour_id": 2, "tour_category": "joint", "number_of_participants": 3},
+        ],
+        "trips": [trip | {"trip_id": n, "tour_id": n} for n in (1, 2)],
+    }
+    for name, table in rows.items():
+        pl.DataFrame(table).write_parquet(tables / f"synthetic_{name}.parquet")
+        (tmp_path / "survey/test").mkdir(parents=True, exist_ok=True)
+        pl.DataFrame(table).with_columns(weight=1.0).write_parquet(tmp_path / f"survey/test/{name}.parquet")
+    monkeypatch.setattr(check, "HERE", tmp_path)
+    monkeypatch.setattr(check, "tickets", lambda book: pl.DataFrame({"group": ["8:30 to 15:00"], "seen": [4.0]}))
+    none = pl.DataFrame(schema={"measure": pl.String, "group": pl.String, "seen": pl.Float64, "model": pl.Float64})
+    for name in ("commutes", "cars"):
+        monkeypatch.setattr(check, name, lambda project, run, work: none)
+    found = check.compare(tmp_path / "run", tmp_path).filter(pl.col("measure") == "boardings a weekday")
+    assert found.filter(pl.col("group") == "8:30 to 15:00").select("seen", "model").row(0) == (4, 4)
+
+
 def _tours(*rows: tuple[int, str, str, str]) -> pl.DataFrame:
     """Tours of one household from home: person, purpose, mode, and what `same` says of its trips' times and places."""
     columns = ["person_id", "tour_type", "tour_mode", "same"]

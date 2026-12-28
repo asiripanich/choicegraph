@@ -11,6 +11,7 @@ import choicegraph
 from choicegraph.core.choices.rounds import Chain
 from choicegraph.core.packages.depends import Touched, later_writes
 from choicegraph.timetable import Timetable
+from citydata import copy_city
 
 
 def sort(df):
@@ -82,6 +83,18 @@ def test_steps_after_a_model_that_wrote_what_it_reads_are_named(loop, tmp_path):
     with pytest.warns(UserWarning, match=r"persons\.age \(written by travel\.\w+\)"):
         m = cg.model("tour_mode")
         assert m.choosers.height > 0  # the warning comes with the first read of the tables
+    assert len(m.warnings) == 1
+
+
+def test_what_the_models_own_step_writes_after_the_choice_is_named(tmp_path):
+    """then: of firm_location puts new prices where the model read the old ones: the finished run has the new."""
+    cg = choicegraph.open(copy_city(tmp_path / "city", "travel", "landuse"), options={"households": 60, "firms": 400})
+    cg.simulate()
+    logged = cg.log.choices("firm_location").select("key", was="logsum")
+    with pytest.warns(UserWarning, match=r"firm_location .* its own step wrote what it reads .*: buildings\.price$"):
+        m = cg.model("firm_location")
+        now = m.logsums().join(logged, on="key")
+    assert (now["logsum"] - now["was"]).abs().max() > 1e-4  # so there is something to warn of
     assert len(m.warnings) == 1
 
 

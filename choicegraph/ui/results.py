@@ -48,10 +48,13 @@ def _number(text: str) -> object:
 
 
 def read_csv(path: Path, limit: int = ROWS) -> dict:
-    """A small CSV as {columns, rows, height}, numbers as numbers (without loading polars for a summary)."""
+    """A small CSV as {columns, rows, height}, numbers as numbers (without loading polars for a summary). A column where one
+    starts with a zero that no number has, such as 06075, holds codes: they stay as they are written."""
     rows = list(csv.reader(io.StringIO(path.read_text(encoding="utf-8"))))
     head, body = (rows[0], rows[1:]) if rows else ([], [])
-    return {"columns": head, "rows": [[_number(c) for c in r] for r in body[:limit]], "height": len(body)}
+    codes = {i for r in body for i, c in enumerate(r) if c[:1] == "0" and c.isdecimal() and c != "0"}
+    shown = [[c if i in codes else _number(c) for i, c in enumerate(r)] for r in body[:limit]]
+    return {"columns": head, "rows": shown, "height": len(body)}
 
 
 def saved_folder(root: Path, name: str) -> Path:

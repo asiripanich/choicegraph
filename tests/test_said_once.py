@@ -283,3 +283,33 @@ def test_lint_names_a_spec_that_only_the_child_has_and_no_step_reads(tmp_path):
         f"packages/travel/models/{name}.yaml" for name in ("tour_mod", "tour_mode_sample")
     ]
     assert not [n for n in describe(tmp_path / "city").notes if "no step reads" in n]
+
+
+def test_lint_names_a_misspelt_csv_and_a_misspelt_package_folder_of_a_child(tmp_path):
+    """Both were copies that changed nothing, with no word from lint. What a settings file names is read, or may be."""
+    copy_city(tmp_path / "city")
+    child = tmp_path / "child"
+    rows = (tmp_path / "city/packages/travel/models/tour_mode.csv").read_text()
+    for file in ("travel/models/tour_mod.csv", "travel/tour_mode.csv", "travel/models/young.csv", "travel/zones.csv"):
+        (child / "packages" / file).parent.mkdir(parents=True, exist_ok=True)
+        (child / "packages" / file).write_text("name,area\nnorth,3\n" if "zones" in file else rows)
+    spec = (tmp_path / "city/packages/travel/models/tour_mode.yaml").read_text()
+    (child / "packages/travel/models/old").mkdir()
+    (child / "packages/travel/models/old/tour_mode.yaml").write_text(spec.replace("tour_mode.csv", "old.csv"))
+    for folder in ("travl", "travel_data", "lookups"):
+        (child / "packages" / folder).mkdir()
+        (child / "packages" / folder / "tour_mode.csv").write_text(rows)
+    (child / "project.yaml").write_text("name: child\nextends: ../city\n# packages/travel_data\n")
+    (child / "scenarios").mkdir()
+    (child / "scenarios/young.yaml").write_text("steps: {tour_mode: {coefficients: models/young.csv}}\n")
+    notes = [n for n in describe(child).notes if "change nothing" in n or "changes nothing" in n]
+    assert [n.split(":")[0] for n in notes] == [
+        "packages/travl",
+        "packages/travel/models/old/tour_mode.yaml",
+        "packages/travel/models/tour_mod.csv",
+        "packages/travel/tour_mode.csv",
+    ]
+    assert "did you mean 'travel'?" in notes[0]
+    assert "did you mean 'tour_mode.csv'?" in notes[2]
+    assert "did you mean 'models/tour_mode.yaml'?" in notes[1] and "did you mean 'models/tour_mode.csv'?" in notes[3]
+    assert not [n for n in describe(tmp_path / "city").notes if "change nothing" in n]

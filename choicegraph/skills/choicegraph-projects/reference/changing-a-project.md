@@ -152,8 +152,9 @@ a table, write only the keys that change: `fare_factor: {bus: 0.0}`. A scenario 
 
 ### See what is replaced
 
-- `lint` and the first lines of a run list the parents, the files that your project replaces or adds, and the steps it changes. They say
-  "delete it" of a file that is the same as the one it replaces.
+- `lint` lists the parents. It says "delete it" of a file that is the same as the one it replaces, and names a file that nothing reads,
+  as one with a misspelt name. `lint --verbose` and the first lines of a run's `run.log` also list the files that your project replaces or
+  adds, and the steps it changes.
 - `choicegraph config PROJECT` prints every value with the file it came from (a project.yaml, local.yaml or `--option`), and runs nothing.
 - A saved run opens without its parents: its `config/` holds the resolved project.yaml (no `extends:`), the resolved constants.yaml and each
   package file as it was used. run.json lists the parents.

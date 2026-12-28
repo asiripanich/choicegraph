@@ -5,7 +5,7 @@ import pytest
 
 import choicegraph
 from choicegraph.errors import SpecError
-from citydata import CITY
+from citydata import CITY, copy_city
 
 
 @pytest.fixture(scope="module")
@@ -69,3 +69,16 @@ def test_capacity_holds_firms_within_floorspace(city):
     res = city.results["firm_location"]
     assert res.capacity.converged
     assert (res.capacity.demand <= res.capacity.supply * 1.01).all()
+
+
+def test_the_choosers_of_a_choice_among_entities_may_be_said_by_0_and_1(tmp_path):
+    root = tmp_path / "city"
+    copy_city(root, "travel", "landuse")
+    model = root / "packages/landuse/models/firm_location.yaml"
+    text = model.read_text(encoding="utf-8")
+    assert "firms[relocating]" in text
+    model.write_text(text.replace("firms[relocating]", "firms[relocating * 1]"), encoding="utf-8")
+    cg = choicegraph.open(root, options={"households": 100})
+    cg.run_package("travel")
+    cg.run_package("landuse")
+    assert cg.log.choices("firm_location").height == cg.view("firms")["relocating"].sum() > 0

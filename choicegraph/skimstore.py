@@ -15,7 +15,7 @@ Layout
     <store>/zones.npy       zone ids, in matrix row order (from the OMX mapping)
     <store>/skims.bin       every matrix, back to back, each starting at a multiple of 16,384 bytes;
                             then every coded matrix's table of values (float32, 64-byte aligned)
-    <store>/transposed/<NAME>__<PERIOD>.npy   a matrix with its axes swapped, made when a kernel first asks
+    <store>/transposed/<digest>/<NAME>__<PERIOD>.npy   a matrix with its axes swapped, made when a kernel first asks
     <store>/.lock           held by the process that is writing the store, so that two never do at once
 
 One data file, so a run holds one file handle for the whole store however many matrices it reads
@@ -40,6 +40,7 @@ any period asked for.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import mmap
@@ -59,7 +60,7 @@ import numpy as np
 
 from .data import CodedMatrix, Skims
 from .errors import DataError
-from .machine.files import insist, note_mapped
+from .machine.files import delete, insist, note_mapped
 from .machine.limits import ensure_open_files
 from .machine.locks import lock_file
 
@@ -108,7 +109,8 @@ class SkimStore(Skims):
         mf = self.folder / "manifest.json"
         if not mf.exists():
             raise DataError(f"{self.folder} is not a skim store (no manifest.json)")
-        self.manifest = json.loads(mf.read_bytes())
+        written = mf.read_bytes()
+        self.manifest, self._digest = json.loads(written), _digest(written)
         if "data" not in self.manifest:  # the layout before skims.bin: one .npy per matrix
             raise DataError(
                 f"{mf}: this skim store has one file per matrix; rebuild it from its OMX file with convert_omx"
@@ -203,10 +205,16 @@ class SkimStore(Skims):
         held = self._transposed
         if key not in held:
             source = self._cells(name, period)  # not times its number: every run on the store shares the file
-            path = self.folder / "transposed" / f"{key[0]}__{key[1]}.npy"
+            # under the store's own digest: another store put in this folder may have files older than the ones here
+            made = self.folder / "transposed"
+            path = made / self._digest / f"{key[0]}__{key[1]}.npy"
             try:
                 if not _newer(path, self._data_path):
-                    path.parent.mkdir(exist_ok=True)
+                    if not path.parent.exists():
+                        for left in set(made.glob("*")) - {path.parent}:  # by the store that was here before
+                            with contextlib.suppress(OSError):  # another process has it no longer, or uses it still
+                                delete(left)
+                    path.parent.mkdir(parents=True, exist_ok=True)
                     _write_transposed(source, path)
                 found = np.load(path, mmap_mode="r")
                 if found.shape != source.shape[::-1]:
@@ -496,7 +504,11 @@ def unlocked(folder: Path, act: Callable[[], None]) -> None:
 
 def store_digest(folder: str | Path) -> str:
     """Short content id of a store's manifest, for run logs."""
-    return hashlib.sha256((Path(folder) / "manifest.json").read_bytes()).hexdigest()[:12]
+    return _digest((Path(folder) / "manifest.json").read_bytes())
+
+
+def _digest(manifest: bytes) -> str:
+    return hashlib.sha256(manifest).hexdigest()[:12]
 
 
 # ------------------------------------------------------------------ writing
