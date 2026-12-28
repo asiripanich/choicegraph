@@ -43,7 +43,7 @@ from .compare import edited_since
 from .dashboard.board import Board
 from .dashboard.opened import opened
 from .dashboard.rows import Measured, measured
-from .launch import NotRun
+from .launch import NotRun, has_loop
 from .panels import kept
 from .reporting.colour import mark, show
 from .reporting.words import and_, note
@@ -56,7 +56,6 @@ from .settings.options import STATE_OPTION
 from .settings.project_decl import ProjectDecl
 from .settings.scenarios import SUFFIX, Scenario
 from .status import status
-from .study_plan import starts_warm
 from .world.catalog import store_folders
 from .world.inputs import table_file
 from .world.layout import Layout
@@ -157,11 +156,11 @@ class Batch:
         for name in [n for n in self.record.meta["runs"] if n not in there and not (n == AGAIN and START in there)]:
             del self.record.meta["runs"][name]
         self.start = there[START]
-        if starts_warm(self.decl):
+        if starts_warm(self.decl, self.base):
             text = yaml.safe_dump({"description": "the project as it is, from where its run ended"})
             once_more = _Run(AGAIN, {f"{AGAIN}{SUFFIX}": text}, False, "")
             if self._known.finished(AGAIN) is None:
-                show(f"{mark('strong', AGAIN)}: the project as it is once more, from the road times it ended on")
+                show(f"{mark('strong', AGAIN)}: the project as it is once more, from where its run ended")
                 self._make([once_more])
             again = self._known.finished(AGAIN)
             if again is None:
@@ -303,6 +302,11 @@ class _Run:
             (folder / name).write_text(text, encoding="utf-8")
 
 
+def try_out(one: Asked, decl: ProjectDecl) -> None:
+    """Raise what is wrong with a run before any is made: a batch makes none of the runs it is asked for then."""
+    _run(one, decl)
+
+
 def _run(one: Asked, decl: ProjectDecl) -> _Run:
     """The run of `one`, with a digest of all that decides it besides the project: what its file changes, and the tables and
     skims that it names."""
@@ -373,7 +377,9 @@ class _Known:
             said, files = _read(run, self.decl)
             if _said(scenario) != said:
                 return False
-            if any(meta.get(k) != start.meta.get(k) for k in ("warm_start", "warm_prices")) and starts_warm(self.decl):
+            if any(meta.get(k) != start.meta.get(k) for k in ("warm_start", "warm_prices")) and starts_warm(
+                self.decl, self.base
+            ):
                 return False
             began = datetime.fromisoformat(str(meta["started"])).timestamp()
             if any(f.stat().st_mtime > began for f in files):  # another file by now
@@ -407,7 +413,7 @@ def standing(
         if differs := _differs(was, _settings(kind, base_folder, runs.read(base_folder), folder)):
             changed, was = differs if study_runs.finished(was) else "", {}
     known = _Known(decl, folder, base_folder, base_folder, was.get("runs", {}))
-    if starts_warm(decl):
+    if starts_warm(decl, base_folder):
         known = replace(known, start=known.finished(AGAIN) or base_folder)
     todo = [_run(one, decl) for one in wanted]
     return {run.name: known.kept(run) or known.saved(run) for run in todo}, changed
@@ -439,6 +445,11 @@ def base_of(project: str | Path, base: str | Path | None, flow: str | None = Non
     if out:
         raise NotRun(f"the project was edited since the run {called}, so run it again first. What changed:", out)
     return decl, folder.absolute()
+
+
+def starts_warm(decl: ProjectDecl, base: Path) -> bool:
+    """Whether a run beside the base starts from what it ended on: the road times of a loop, or its shadow prices."""
+    return has_loop(decl) or Layout(base).shadow.is_dir()
 
 
 def _settings(kind: str, base: Path, meta: dict, folder: Path) -> dict:

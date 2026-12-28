@@ -1306,6 +1306,45 @@ def cmd_study(args) -> int:
     return run_study(args)
 
 
+def add_react(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "react",
+        help="make small changes, such as driving 10%% dearer, and show how strongly results react, beside real life",
+        description="Run each test of reactions.yaml beside a finished run, with its random draws: driving 10% dearer, "
+        "fares 10% higher. Prints how strongly each result reacts (its elasticity), how far chance alone could move that, "
+        "and the range known from real life that the test names. The runs are kept in runs/BASE-reactions/ and made once.",
+    )
+    p.add_argument("project", nargs="?", help="the project folder (default: the project this folder is in)")
+    p.add_argument("--test", metavar="NAME", action="append", help="only this test of reactions.yaml (repeatable)")
+    p.add_argument("--base", metavar="RUN", help="the finished run to make the changes beside (default: base)")
+    p.add_argument("--flow", help="the flow of run: whose base run it is, by name (default: the first in project.yaml)")
+    p.add_argument("--segment", metavar="NAME", help="how strongly a part of the population reacts, from segments.yaml")
+    p.add_argument("--plan", action="store_true", help="say which tests have their run already; run nothing")
+    p.add_argument("--again", action="store_true", help="make every run again, also those that are there")
+    p.add_argument(
+        "--at-once",
+        type=int,
+        metavar="N",
+        help="how many runs go at the same time. Default: as many as the memory (--memory) and the cores allow",
+    )
+    p.add_argument(
+        "--memory",
+        metavar="GB|PERCENT",
+        help="the memory all the runs may use together, as for choicegraph run. Default: local.yaml's memory:, else the "
+        "memory available",
+    )
+    p.add_argument("--cores", metavar="N", help=CORES_HELP)
+    p.set_defaults(fn=cmd_react)
+
+
+def cmd_react(args) -> int:
+    from .core.react import run
+
+    if args.at_once is not None and args.at_once < 1:
+        raise NotRun("--at-once is at least 1")
+    return run(args)
+
+
 def add_explain(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser("explain", help="why choosers chose what they chose, from a saved run")
     p.add_argument("run", help="a saved run: its folder, or its name in this project's runs/")
@@ -1559,6 +1598,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_compile,
         add_run,
         add_study,
+        add_react,
         add_explain,
         add_coefficients,
         add_spec,
