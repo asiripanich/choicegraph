@@ -55,7 +55,9 @@ def test_the_shares_and_changes_are_those_that_polars_counts(two_runs):
     for mode, row in found.items():
         assert row["values"] == pytest.approx({"": was.get(mode, 0), "short_walks": now.get(mode, 0)})
         assert row["changes"]["short_walks"]["change"] == pytest.approx(now.get(mode, 0) - was.get(mode, 0))
-        assert row["changes"]["short_walks"]["low"] is None and not row["changes"]["short_walks"]["clear"]
+        said = row["changes"]["short_walks"]
+        assert said["low"] <= said["change"] <= said["high"]
+        assert said["clear"] == (said["low"] > 0 or said["high"] < 0)
     nests = {"auto": ("drive_alone", "shared_ride"), "pt": ("train", "bus", "ferry"), "walk": ("walk",)}
     for nest, modes in nests.items():
         change = rows(view, "tour_mode", "groups")[nest]["changes"]["short_walks"]["change"]
@@ -298,13 +300,16 @@ def test_seeds_are_paired_one_with_one(city):
     )
     assert row["values"]["less"] == pytest.approx(sum(b for _, b in pairs) / 3)
     assert row["values"][""] == pytest.approx(sum(a for a, _ in pairs) / 3)  # of the seeds that stand beside a run
-    # one run beside several seeds: the base's run of its own seed, and no range
+    # one run beside several seeds: the base's run of its own seed, and the range that its households give
     walks_change = shares(tours(walks), "mode").get("train", 0) - pairs[0][0]
     assert row["changes"]["short_walks"]["change"] == pytest.approx(walks_change)
-    assert row["changes"]["short_walks"]["low"] is None
+    assert row["changes"]["short_walks"]["low"] < walks_change < row["changes"]["short_walks"]["high"]
     assert view["warned"]["less"].startswith("only seeds 42, 43, 44 are in both many and less")
     assert view["warned"]["short_walks"].startswith("only seed 42 is in both")
-    assert [(c["kind"], c["n"], c["range"]) for c in view["columns"]] == [("seeds", 3, "its 3 seeds"), ("run", 1, None)]
+    assert [(c["kind"], c["n"], c["range"]) for c in view["columns"]] == [
+        ("seeds", 3, "its 3 seeds"),
+        ("run", 1, "its households"),
+    ]
 
 
 def test_a_row_in_every_seed_is_what_the_screens_number_is_the_mean_of(city):
@@ -330,7 +335,7 @@ def test_a_row_in_every_seed_is_what_the_screens_number_is_the_mean_of(city):
     assert [p["at"] for p in got["base"]] == [42, 43, 44] and all(p["change"] is None for p in got["base"])
     assert row["values"][""] == pytest.approx(sum(p["value"] for p in got["base"]) / 3)
     low, high = row["spans"][""]  # of the mean of the seeds, as that of a change is
-    assert low < row["values"][""] < high and "less" in row["spans"] and "short_walks" not in row["spans"]
+    assert low < row["values"][""] < high and {"less", "short_walks"} <= set(row["spans"])
 
 
 def test_a_base_of_one_run_beside_several_seeds(city):
@@ -420,7 +425,11 @@ def test_a_study_stands_in_a_column_for_its_project_and_for_each_scenario(city, 
     nests = rows(view, "tour_mode", "groups")
     assert nests["auto"]["changes"]["how_sure: short"]["moved_by"] == "fares"
     assert nests["walk"]["changes"]["how_sure: short"]["low"] == -0.4  # in no nest, so its own range is the group's
-    assert [c["range"] for c in view["columns"]] == ["all 2 runs", "9 in 10 of its 100 runs", None]
+    assert [c["range"] for c in view["columns"]] == [
+        "all 2 runs",
+        "9 in 10 of its 100 runs",
+        "its households",
+    ]
     assert view["warned"]["how_sure"] == "2 draws are few"
     assert board.view("base", ["how_sure"], LOW)["cannot"] == {"how_sure": "how_sure has no tables for these filters"}
     assert asked[0] == (runs / "how_sure", {}) and {r["kind"] for r in board.runs()} == {"run", "study"}
@@ -649,9 +658,9 @@ def test_what_the_rows_of_a_panel_are(about):
         assert made(_shown(ranks, [table], [], about))["by_zone"] is many
     hours = Summary("hours", "share_of", table="tours", share_of="depart", by=("mode",))
     frame = _counts({"mode": ["bus", "bus"], "depart": [7, 24]}, [1.0, 3.0])
-    assert made(_shown(hours, [frame], [], about))["clock"] == []  # no schedule says what its periods are
+    assert made(_shown(hours, [frame], [], about))["clock"] == {}  # no schedule says what its periods are
     found = made(_shown(hours, [frame], [], replace(about, clock=True)))
-    assert found["clock"] == [1] and not found["by_zone"] and not found["whole"]  # a share
+    assert found["clock"] == {1: {7: 7.0, 24: 24.0}} and not found["by_zone"] and not found["whole"]  # a share
 
 
 def test_several_groups_of_shares_are_added_up_by_nest_in_each(about):

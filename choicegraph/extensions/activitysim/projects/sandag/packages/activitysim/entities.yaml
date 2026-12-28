@@ -216,6 +216,7 @@ entities:
       is_pre_drive_child_in_HH: household.num_predrive_child > 0
       is_out_of_home_worker: where(work_from_home == True, False, is_worker)
       is_internal_worker: where(is_external_worker == True, False, is_out_of_home_worker)
+      household_income: household.income
       distance_to_school: skim('DIST', 'MD', home_zone_id, school_zone_id)
       roundtrip_auto_time_to_school: where(school_zone_id >= 0, skim('SOV_TR_M_TIME', 'MD', home_zone_id, school_zone_id) + skim('SOV_TR_M_TIME', 'MD', school_zone_id, home_zone_id), 0)
       distance_to_work: skim('DIST', 'MD', home_zone_id, workplace_zone_id)
@@ -316,6 +317,7 @@ entities:
       used_transit_by_car: tour_mode == 'PNR_LOC' or tour_mode == 'PNR_PRM' or tour_mode == 'PNR_MIX' or tour_mode == 'KNR_LOC' or tour_mode == 'KNR_PRM' or tour_mode == 'KNR_MIX' or tour_mode == 'TNC_LOC' or tour_mode == 'TNC_PRM' or tour_mode == 'TNC_MIX'
       escorts_out: where(school_esc_outbound == 'ride_share' or school_esc_outbound == 'pure_escort', True, False)
       escorts_back: where(school_esc_inbound == 'ride_share' or school_esc_inbound == 'pure_escort', True, False)
+      first_depart: sum(trips, where(outbound and trip_num == 1, depart, 0))   # for the summaries: the tour's first trip
       # in cents
       parking_by_day: 100 * min(destination.exp_daily, destination.exp_hourly * duration / 2)
       parking_by_month: 100 * min(destination.exp_monthly / 22, destination.exp_daily, destination.exp_hourly * duration / 2)
@@ -394,9 +396,39 @@ entities:
       s3_med_tr: vot_bin_s3 == 2 and owns_transponder
       s3_high_notr: vot_bin_s3 == 3 and not owns_transponder
       s3_high_tr: vot_bin_s3 == 3 and owns_transponder
+      # for the summaries
+      number_of_participants: num_participants
+      home_zone_id: person.home_zone_id
+      workplace_zone_id: where(person.workplace_zone_id >= 0, person.workplace_zone_id, -1)   # -1 for none
+      major_trip_mode: >-
+        where(trip_mode == 'DRIVEALONE', 'SOV', where(trip_mode in ['SHARED2', 'SHARED3'], 'HOV',
+        where(trip_mode in ['WALK', 'BIKE', 'EBIKE', 'ESCOOTER'], 'Non-Motorized',
+        where(trip_mode in ['TAXI', 'TNC_SINGLE', 'TNC_SHARED'], 'Ride Hail', where(trip_mode == 'SCH_BUS', 'School Bus', 'Transit')))))
+      income_category: >-
+        where(income <= 25000, 'Very Low Income ($0-$25k)', where(income <= 50000, 'Low Income ($25k-$50k)',
+        where(income <= 75000, 'Medium Income ($50k-$75k)', where(income <= 100000, 'High Income ($75k-$100k)', 'Very High Income (>$100k)'))))
       # for the Households screen of `choicegraph ui`, which no model reads: the hour of the day at which a half hour begins,
-      # the first of them at 3 in the morning, and whether the trip takes one of the household's cars for certain
+      # the first of them at 3 in the morning; how long the trip takes in the middle of the day; and whether it takes one of
+      # the household's cars for certain (a shared one may be a friend's)
       clock: 3 + (depart - 1) / 2
+      bus_minutes: >-
+        skim('WALK_LOC_TOTALIVTT', 'MD', origin, destination) + skim('WALK_LOC_FIRSTWAIT', 'MD', origin, destination)
+        + skim('WALK_LOC_XFERWAIT', 'MD', origin, destination) + skim('WALK_LOC_XFERWALK', 'MD', origin, destination)
+      premium_minutes: >-
+        skim('WALK_PRM_TOTALIVTT', 'MD', origin, destination) + skim('WALK_PRM_FIRSTWAIT', 'MD', origin, destination)
+        + skim('WALK_PRM_XFERWAIT', 'MD', origin, destination) + skim('WALK_PRM_XFERWALK', 'MD', origin, destination)
+      mixed_minutes: >-
+        skim('WALK_MIX_TOTALIVTT', 'MD', origin, destination) + skim('WALK_MIX_FIRSTWAIT', 'MD', origin, destination)
+        + skim('WALK_MIX_XFERWAIT', 'MD', origin, destination) + skim('WALK_MIX_XFERWALK', 'MD', origin, destination)
+      transit_minutes: >-
+        where(trip_mode in ['WALK_LOC', 'PNR_LOC', 'KNR_LOC', 'TNC_LOC'], bus_minutes,
+        where(trip_mode in ['WALK_PRM', 'PNR_PRM', 'KNR_PRM', 'TNC_PRM'], premium_minutes, mixed_minutes))
+      to_the_stop: min(origin.walk_dist_local_bus, 1) + min(destination.walk_dist_local_bus, 1)   # miles
+      minutes: >-
+        where(trip_mode == 'WALK', skim('DISTWALK', 'MD', origin, destination) * 20,
+        where(major_trip_mode == 'Non-Motorized', skim('BIKE_TIME', 'MD', origin, destination),
+        where(major_trip_mode == 'Transit' and transit_minutes > 0, transit_minutes + to_the_stop * 20,
+        skim('SOV_TR_M_TIME', 'MD', origin, destination))))
       uses_car: trip_mode in ['DRIVEALONE', 'PNR_LOC', 'PNR_PRM', 'PNR_MIX'] or (joint_tour and trip_mode in ['SHARED2', 'SHARED3'])
   jtfc_alts:
     key: alt

@@ -1,12 +1,16 @@
 """Draw the charts of docs/brisbane*.md, from what examples/brisbane/build.py makes.
 
     python docs/capture_brisbane.py [WORK]
+    python docs/capture_brisbane.py --forecast     # only what docs/how-sure.md prints: 125 runs, 12 minutes on 4 cores
 
 WORK is the build's folder, examples/brisbane/work unless said, with its estimates (`build.py --estimate`). The last seven charts are of
 the runs named `base` of `project` and `calibrated`, once examples/brisbane/check.py has compared them. The docs build has none of
-it, so the charts are kept in docs/_static/brisbane/ and drawn again with this script when the data or the estimates change.
+it, so the charts are kept in docs/_static/brisbane/ and drawn again with this script when the data or the estimates change. What
+the commands print about faster transit is kept in docs/compare_output/ and docs/study_output/.
 """
 
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -535,6 +539,30 @@ def cars(before: pl.DataFrame, after: pl.DataFrame) -> None:
     picture("cars-by-suburb", top + size + 48, "Cars of the households, in all and in each suburb", said, out)
 
 
+def forecast() -> None:
+    """What `compare` and `study` print of faster transit, with their colours: its range of chance, and that of the study."""
+
+    def command(*args: str) -> str:
+        env = {**os.environ, "FORCE_COLOR": "1", "TERM": "xterm-256color"}
+        real = [sys.executable, "-m", "choicegraph", *args]
+        done = subprocess.run(
+            real, cwd=CITY / "calibrated", env=env, stdout=subprocess.PIPE, encoding="utf-8", check=True
+        )
+        return done.stdout
+
+    few = "--sample", "20000"
+    command("run", *few)
+    command("run", "--scenario", "faster_transit", *few)
+    lines = command("compare", "faster_transit").splitlines()
+    first = next(i for i, line in enumerate(lines) if "trips_by_mode" in line)
+    kept = [*lines[:3], "", *lines[first : lines.index("", first)]]
+    typed = "$ choicegraph compare faster_transit\n"
+    (ROOT / "docs/compare_output/brisbane.txt").write_text(typed + "\n".join(kept) + "\n", encoding="utf-8")
+    lines = command("study", "how_sure", *few).splitlines()
+    first = next(i for i, line in enumerate(lines) if "90 in 100 runs lie between" in line)
+    (ROOT / "docs/study_output/brisbane.txt").write_text("\n".join(lines[first:]) + "\n", encoding="utf-8")
+
+
 def main(work: Path) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     zones = pl.read_parquet(CITY / "project/inputs/zones.parquet")
@@ -556,4 +584,7 @@ def main(work: Path) -> None:
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]) if len(sys.argv) > 1 else CITY / "work")
+    if "--forecast" in sys.argv:
+        forecast()
+    else:
+        main(Path(sys.argv[1]) if len(sys.argv) > 1 else CITY / "work")

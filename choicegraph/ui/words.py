@@ -36,6 +36,7 @@ class Words:
     terms: dict[str, str] = field(default_factory=dict)  # a term, by its coefficient or model.coefficient
     parts: dict[str, str] = field(default_factory=dict)  # a coefficient of a term that has several
     who: dict[str, str] = field(default_factory=dict)  # a condition that rows of a schedule share
+    looks: dict[str, str] = field(default_factory=dict)  # a mode -> how it is drawn: walk, bike, car, taxi or transit
     data: dict[str, str] = field(default_factory=dict)  # a name in an expression
     columns: dict[str, str] = field(default_factory=dict)  # table.column
     tables: dict[str, str] = field(default_factory=dict)  # a summary -> what it holds

@@ -15,11 +15,15 @@ drew written over it. So everything that reads a scenario reads a drawn run, and
 can't vary: a name the project does not have, a percent of 0, two entries for one number, a plain number where the
 scenario sets another. A number that a scenario sets to 0 or switches off stays as the scenario has it. `Changes.files`
 is what the file of one run says.
+
+The numbers of `estimations:` are entries of no line of their own: each is a cell that the estimation's covariance.csv
+names, and a run gives them all at once (`Changes._estimated`).
 """
 
 from __future__ import annotations
 
 import hashlib
+import math
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -37,15 +41,17 @@ from ..tables.constants import Constants
 from ..world.catalog import Scaling, parse_catalog
 from . import coefficient_rows, options
 from .coefficient_rows import OFF, Cell
+from .covariance import Covariance
 from .project_decl import ProjectDecl
-from .ranges import Value
-from .studies import COEFFICIENTS, CONSTANTS, SKIMS, Study, Varied
+from .ranges import Range, Value
+from .studies import COEFFICIENTS, CONSTANTS, ESTIMATED, ESTIMATIONS, SKIMS, Study, Varied
 
 if TYPE_CHECKING:
     from ..lint.graph import SystemGraph
     from ..packages.decl import PackageDecl
 
-Draws = Mapping[str, Value]  # input -> what a run drew (core.settings.ranges.Range.drawn)
+Draws = Mapping[str, Value]  # input -> what a run drew (core.settings.ranges.Range.drawn); ESTIMATED -> its number
+_BY_ERROR = Range("bell", (0.0, 1.0), around=True)  # of an estimated number: how far it goes is the covariance's to say
 
 
 @dataclass(frozen=True)
@@ -81,6 +87,8 @@ class Changes:
     rows: dict[str, dict[tuple[str, str], float]] = field(
         default_factory=dict
     )  # the scenario's, {(name, index): value}
+    # of each estimation, its numbers that are among `numbers`: (the row of its covariance.csv, the number)
+    fitted: list[tuple[Covariance, list[tuple[int, Number]]]] = field(default_factory=list)
 
     @classmethod
     def of(cls, study: Study, decl: ProjectDecl, skims: Collection[str] | None) -> Changes:
@@ -99,9 +107,11 @@ class Changes:
                 numbers += _coefficients(entry, cells[entry.model], set(before[entry.model]), decl)
             elif entry.heading != SKIMS:
                 numbers.append(_option(entry, decl))
+        fitted = [(of, _fitted(of, at, cells, before, decl)) for of, at in study.estimations]
+        numbers += [n for _, mine in fitted for _, n in mine]
         _once(numbers)
         places = {(model, c.name): (c.package, c.file) for model, mine in cells.items() for c in mine}
-        out = cls(study, decl, numbers, named=skims, places=places)
+        out = cls(study, decl, numbers, named=skims, places=places, fitted=fitted)
         if decl.scenario is not None:
             for pkg in packages:
                 out.rows |= coefficient_rows.written(decl.coefficient_rows, decl.with_named(pkg), decl.scenario.label)
@@ -120,7 +130,9 @@ class Changes:
 
     def seen(self, input_: str, drawn: Value) -> Value:
         """What the results show for a draw of an input: its value where it is one number, else the change itself (how
-        many times as large, for a percent)."""
+        many times as large, for a percent); of the estimated coefficients, which draw it is."""
+        if input_ == ESTIMATED:
+            return drawn
         own = self.own(input_)
         range_ = self.study.inputs[input_]
         if own is not None or not range_.percent:
@@ -131,6 +143,9 @@ class Changes:
 
     def said(self, input_: str) -> str:
         """What an input is in the project, in words: its own value, or how many numbers it stands for."""
+        if input_ == ESTIMATED:
+            n = sum(len(mine) for _, mine in self.fitted)
+            return f"{n:,} number{'s' if n != 1 else ''} of {', '.join(of.name for of, _ in self.fitted)}"
         own = self.own(input_)
         if own is not None:
             return f"{own:g}" if isinstance(own, float) else str(own)
@@ -201,9 +216,10 @@ class Changes:
         constants: dict = {n: _by_code(v) for n, v in scenario.constants.items()} if scenario is not None else {}
         rows = self._scenario_rows(drawn=draws is not None)
         given = dict(scenario.options) if scenario is not None else {}
+        estimated = {} if draws is None else self._estimated(draws)
         for number in self.numbers if draws is not None else ():
             assert draws is not None
-            value = number.value(draws)
+            value = estimated[id(number)] if number.entry.heading == ESTIMATIONS else number.value(draws)
             if number.cell is not None:
                 assert number.entry.model is not None
                 mine = rows.setdefault(number.entry.model, {})
@@ -232,6 +248,19 @@ class Changes:
         digest = hashlib.sha256("\0".join([*texts.values(), yaml.safe_dump(said)]).encode()).hexdigest()[:16]
         said = {"description": description, **said}
         return {f"{name}.yaml": yaml.safe_dump(said, sort_keys=False, width=120), **texts}, digest
+
+    def _estimated(self, draws: Draws) -> dict[int, float]:
+        """The value of every number of the study's estimations in a run, by the id of the number."""
+        out: dict[int, float] = {}
+        for of, mine in self.fitted:
+            changes = of.changes(self.decl.seed, int(draws[ESTIMATED]))
+            scale: dict[str, float] = {}  # the first cell of a row -> its lowest value, which bounds the nests in it
+            for i, number in sorted(mine, key=lambda at: of.depth[at[0]]):  # a nest after the one around it
+                row = of.rows[i]
+                value = row.moved(float(number.own), float(changes[i]), scale.get(row.within, math.inf))
+                scale[row.cells[0]] = min(value, scale.get(row.cells[0], math.inf))
+                out[id(number)] = value
+        return out
 
     def _scenario_rows(self, drawn: bool) -> dict[str, dict[tuple[str, str], float]]:
         """The rows that the scenario changes, model -> {(name, index): value}. drawn: without those that a run draws
@@ -366,7 +395,8 @@ def _set_by(entry: Varied, decl: ProjectDecl, key: tuple[str, str], what: str) -
 
 def _packages(study: Study, decl: ProjectDecl) -> list[PackageDecl]:
     """The project's packages, where the study or the scenario changes a coefficient."""
-    if any(e.heading == COEFFICIENTS for e in study.varied) or (decl.scenario is not None and decl.scenario.rows):
+    varies = study.estimations or any(e.heading == COEFFICIENTS for e in study.varied)
+    if varies or (decl.scenario is not None and decl.scenario.rows):
         return [decl.load_package(name) for name in decl.packages]
     return []
 
@@ -374,6 +404,9 @@ def _packages(study: Study, decl: ProjectDecl) -> list[PackageDecl]:
 def _cells(study: Study, decl: ProjectDecl, packages: list[PackageDecl]) -> dict[str, list[Cell]]:
     """The coefficients of each model that the study varies, and of each that the scenario changes."""
     at: dict[str | None, str] = {e.model: e.where for e in study.varied if e.heading == COEFFICIENTS}
+    for of, line in study.estimations:
+        for cell in (c for row in of.rows for c in row.cells):
+            at.setdefault(cell.partition(": ")[0], f"{line}: vary: {ESTIMATIONS}: {of.label}")
     if not at:
         return {}
     whose = {step.label: pkg for pkg in packages for step in pkg.models}
@@ -403,6 +436,34 @@ def _coefficients(entry: Varied, cells: list[Cell], before: set[Cell], decl: Pro
     if not on and decl.scenario is None:
         raise SpecError(f"{entry.where}: is at {found[0].value:g}, which switches an alternative off")
     return _checked(entry, on, decl)
+
+
+def _fitted(
+    of: Covariance, at: str, cells: dict[str, list[Cell]], before: dict[str, list[Cell]], decl: ProjectDecl
+) -> list[tuple[int, Number]]:
+    """The numbers of an estimation, each with the row of covariance.csv it goes by. before: the cells without the
+    scenario."""
+    entries: dict[str, Varied] = {}
+    there = {model: {c.shown: c for c in mine} for model, mine in cells.items()}
+    was = {model: set(mine) for model, mine in before.items()}
+    out = []
+    for i, row in enumerate(of.rows):
+        for said in row.cells:
+            model, _, what = said.partition(": ")
+            entry = entries.setdefault(model, Varied(ESTIMATIONS, model, of.name, _BY_ERROR, ESTIMATED, at))
+            name, keys = coefficient_rows.split(what, of.label)
+            for one in index_patterns(keys) if keys else [()]:  # work|school is two cells
+                shown = f"{name}[{KEY_SEP.join(one)}]" if one else name
+                cell = there[model].get(shown)
+                if cell is None:
+                    raise SpecError(
+                        f"{at}: vary: {ESTIMATIONS}: {of.label} has {shown} of {model}, which the project has no longer: "
+                        f"estimate {of.name} again, then --accept"
+                    )
+                off = abs(cell.value) >= OFF or (cell.value == 0 and cell not in was[model])  # by a scenario
+                if not off:
+                    out.append((i, Number(entry, cell.name, cell.value, cell=cell)))
+    return out
 
 
 def _option(entry: Varied, decl: ProjectDecl) -> Number:

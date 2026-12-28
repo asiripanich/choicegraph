@@ -19,7 +19,10 @@ def test_what_the_shipped_projects_say_of_their_rows(name, clock):
     decl = ProjectDecl.load(STARTERS / name).declarations()
     about = About.of(decl)
     assert about.clock is clock  # an hour each, or half an hour
-    assert about.clocks(["mode", "tour.start"]) == ([1] if clock else [])
+    # what the rows hold, and at what hour each begins: SANDAG's `clock` on trips says it of a half hour
+    seven = 7.0 if clock else 6.0
+    assert about.clocks(["mode", "tour.start"], [("WALK", 7), ("WALK", None)]) == {1: {7: seven}}
+    assert about.clocks(["mode"], [("WALK",)]) == {}
     assert about.place("persons", "workplace_zone_id") == "workplace" and about.place("tours", "tour_type") is None
     if name == "mtc":
         assert about.place("persons", "home_zone_id") == "home"

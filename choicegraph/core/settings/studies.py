@@ -12,6 +12,7 @@
       coefficients:
         tour_mode_choice: {coef_ivt: {sd: 10%}}
         trip_mode_choice: {coef_ivt: {as: tour_mode_choice.coef_ivt}}
+      estimations: [modes, destinations]    # every number they fitted, drawn together by its error
       options:
         land_use: {values: [low, high]}
     keep: results                           # or runs: each run whole, as `choicegraph run` leaves it
@@ -25,6 +26,8 @@ one input. What an entry stands for in the project is core.settings.drawn's to f
     skims          skims by name without the period: * any text, a|b either; always percents
     coefficients   model: a coefficient, coef_ivt for all its rows, or some, coef_ivt[work] and asc[*/walk]
     options        an option of the project, with values:
+    estimations    the coefficients that an estimation fitted, by the covariance.csv its --accept left in the project
+                   (core.settings.covariance). They are thousands of numbers, so the results have them as one input, ESTIMATED
 
 A study is looked up through the `extends:` chain, nearest project first, as a scenario is.
 """
@@ -42,7 +45,8 @@ from ..._near import closest, near
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...yaml_lines import key_lines
-from . import extends, ranges, scenarios
+from . import covariance, extends, ranges, scenarios
+from .covariance import Covariance
 from .ranges import Range
 
 if TYPE_CHECKING:
@@ -52,6 +56,10 @@ FOLDER = "studies"
 SUFFIX = ".yaml"
 KEYS = ("description", "runs", "scenarios", "vary", "keep")
 CONSTANTS, SKIMS, COEFFICIENTS, OPTIONS = HEADINGS = ("constants", "skims", "coefficients", "options")
+ESTIMATIONS = "estimations"  # under vary: too, and no heading of a scenario file
+ESTIMATED = (
+    "estimated coefficients"  # what the results call the numbers of all of them; a draw of it is the draw's number
+)
 RESULTS, RUNS = KEEP = ("results", "runs")
 _KEYS_SAID = ", ".join(KEYS)
 BASE = "base"  # what a study calls the project without a scenario
@@ -86,6 +94,7 @@ class Study:
     scenarios: tuple[str, ...]
     varied: tuple[Varied, ...]
     keep: str = RESULTS
+    estimations: tuple[tuple[Covariance, str], ...] = ()  # and the file and line that names each
 
     @property
     def label(self) -> str:
@@ -98,6 +107,11 @@ class Study:
         for v in self.varied:
             out.setdefault(v.input, v.range)
         return out
+
+    @property
+    def movers(self) -> tuple[str, ...]:
+        """All that can move a result: the inputs, and the estimated coefficients when it draws them."""
+        return (*self.inputs, *([ESTIMATED] if self.estimations else []))
 
 
 def names(chain: list[Layer]) -> list[str]:
@@ -125,8 +139,9 @@ def read(chain: list[Layer], name: str) -> Study:
         raise SpecError(f"{where}:{lines[('keep',)]}: keep: is {' or '.join(KEEP)}, not {keep!r}")
     several = _scenarios(raw.get("scenarios") or [], chain, where, lines)
     varied = _varied(raw["vary"], where, lines)
+    fitted = _estimations(raw["vary"].get(ESTIMATIONS), chain, where, lines)
     draws = whole(raw["runs"], f"{where}:{lines[('runs',)]}: runs:")
-    return Study(name, path, raw.get("description", "").strip(), draws, several, varied, keep)
+    return Study(name, path, raw.get("description", "").strip(), draws, several, varied, keep, fitted)
 
 
 def whole(value: int, where: str) -> int:
@@ -150,10 +165,39 @@ def _scenarios(raw: list[str], chain: list[Layer], where: str, lines: dict[tuple
     return tuple(raw)
 
 
+def _estimations(
+    raw: list[str] | None, chain: list[Layer], where: str, lines: dict[tuple, int]
+) -> tuple[tuple[Covariance, str], ...]:
+    """The estimations that vary: names, and how the numbers of each go together."""
+    if raw is None:
+        return ()
+    here = f"{where}:{lines[('vary', ESTIMATIONS)]}: vary: {ESTIMATIONS}:"
+    if not raw:
+        raise SpecError(f"{here} is a list of the project's estimations, as [modes]")
+    files = {p.parent.name for layer in chain for p in (layer.folder / covariance.FOLDER).glob("*/*.*")}
+    out = []
+    for i, name in enumerate(raw):
+        at = f"{where}:{lines.get(('vary', ESTIMATIONS, i), lines[('vary', ESTIMATIONS)])}"
+        if name in raw[:i]:
+            raise SpecError(f"{at}: vary: {ESTIMATIONS}: names {name} twice")
+        rel = f"{covariance.FOLDER}/{name}/{covariance.FILE}"
+        path = extends.find(chain, rel) if _NAME.fullmatch(name) else None
+        if path is None and name in files:
+            raise SpecError(
+                f"{at}: vary: {ESTIMATIONS}: there is no {rel}, which says how the numbers of {name} move together: "
+                f"`choicegraph estimate {name}`, then `choicegraph estimate {name} --accept`, writes it"
+            )
+        if path is None:
+            others = f"; it has {', '.join(sorted(files))}" if files else ""
+            raise SpecError(f"{at}: vary: {ESTIMATIONS}: no estimation {name!r}{closest(name, sorted(files), others)}")
+        out.append((covariance.read(path, name), at))
+    return tuple(out)
+
+
 def _varied(raw: dict, where: str, lines: dict[tuple, int]) -> tuple[Varied, ...]:
     """The entries of vary:, each with its range and the name of its input."""
     if not raw:
-        headings = ", ".join(f"{h}:" for h in HEADINGS)
+        headings = ", ".join(f"{h}:" for h in (*HEADINGS, ESTIMATIONS))
         raise SpecError(f"{where}:{lines[('vary',)]}: vary: says what varies, under {headings}")
     found = list(_entries(raw, where, lines))
     # what the results call each input: its name:, else the entry's own name, with its model where two have the same
@@ -167,6 +211,8 @@ def _varied(raw: dict, where: str, lines: dict[tuple, int]) -> tuple[Varied, ...
             continue
         here = ": ".join(x for x in (at, "vary", heading, model, what) if x)
         name = entry.get("name")
+        if name == ESTIMATED:
+            raise SpecError(f"{here}: name: {ESTIMATED!r} is what the results call those of {ESTIMATIONS}:")
         if name is not None and not name.strip():
             raise SpecError(f"{here}: name: is what the results call the input, not blank")
         input_ = name or (full if count[what] > 1 else what)
@@ -199,8 +245,11 @@ def _varied(raw: dict, where: str, lines: dict[tuple, int]) -> tuple[Varied, ...
 def _entries(raw: dict, where: str, lines: dict[tuple, int]) -> Iterator[tuple[str, str | None, str, dict, str]]:
     """(heading, model, what varies, the entry, file:line) for each entry of vary:."""
     for heading, entries in raw.items():
+        if heading == ESTIMATIONS:
+            continue
         if heading not in HEADINGS:
-            hint = near(str(heading), HEADINGS, f"; it takes {', '.join(HEADINGS)}")
+            all_ = (*HEADINGS, ESTIMATIONS)
+            hint = near(str(heading), all_, f"; it takes {', '.join(all_)}")
             raise SpecError(f"{where}:{lines.get(('vary', str(heading)), 1)}: vary: no key {heading!r}{hint}")
         at = f"{where}:{lines[('vary', heading)]}: vary: {heading}"
         if not entries:

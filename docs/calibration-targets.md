@@ -400,12 +400,9 @@ draws, so its values differ a little. In the [joint example](#several-targets-se
 saved run 25 are: one drive alone share was drawn 1.1 points under its target. The smaller the sample, the larger this noise, and
 calibrating again does not remove it.
 
-To see how much a summary moves by chance, run the calibrated model with several seeds. `compare` then gives
-[the range each change lies in](scenarios.md#is-the-change-real-or-chance):
+To see how much a change from the base may be chance, compare the two runs. Each change has [the range it lies in](how-sure.md#chance-shown-by-itself):
 
 ```console
-$ choicegraph run --seeds 5
-$ choicegraph run --scenario work_modes --seeds 5
 $ choicegraph compare work_modes
 ```
 
