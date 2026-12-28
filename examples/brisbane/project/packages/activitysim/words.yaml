@@ -73,3 +73,45 @@ codes:
 
 data:
   od.CAR_DIST: Kilometres to the zone
+
+# Names as a formula shows them: what this example counts and measures, and its travel times.
+pills:
+  num_drivers: people with a licence
+  num_young_children: children 0–4
+  num_school_children: children 5–17
+  num_young_adults: people 18–24
+  num_retired: retired people
+  few_cars: fewer cars than drivers
+  num_active_adults: adults who go out
+  num_active_children: children who go out
+  adults_with_no_work_today: adults out, not at work
+  children_with_no_school_today: children out, not at school
+  adults_at_work_or_school: adults at work or school
+  home_worker: always works at home
+  home_days: days a week at home
+  in_city: in the city centre
+  km_to_city: km to the city centre
+  errands: health and personal services
+  any_place: has places to go to
+  reach_by_car: places reached by car
+  reach_by_transit: places reached by transit
+  reach_on_foot: places reached on foot
+  CAR_DIST: km by car
+  CAR_TIME: minutes by car
+  WALK_DIST: km on foot
+  TRANSIT_WALK: minutes on foot, transit
+  TRANSIT_WAIT: minutes waiting, transit
+  TRANSIT_RIDE: minutes on board, transit
+  TRANSIT_BOARDS: boardings, transit
+  PARK_OUT_DRIVE: minutes to the car park, park and ride
+  PARK_OUT_WALK: minutes on foot, park and ride
+  PARK_OUT_WAIT: minutes waiting, park and ride
+  PARK_OUT_RIDE: minutes on board, park and ride
+  PARK_OUT_BOARDS: boardings, park and ride
+  PARK_BACK_DRIVE: minutes from the car park, park and ride
+  PARK_BACK_WALK: minutes on foot, park and ride back
+  PARK_BACK_WAIT: minutes waiting, park and ride back
+  PARK_BACK_RIDE: minutes on board, park and ride back
+  PARK_BACK_BOARDS: boardings, park and ride back
+  logsum.mode_out: ease of travel out
+  logsum.mode_back: ease of travel back

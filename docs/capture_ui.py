@@ -20,6 +20,7 @@ import sys
 import tempfile
 import threading
 import time
+from base64 import b64encode
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -53,8 +54,8 @@ def new(folder: Path, name: str, data: Path, settings: str = "sample: 200\n") ->
 
 
 class Camera:
-    def __init__(self, page: Page, out: Path):
-        self.page, self.out, self.address = page, out, ""
+    def __init__(self, page: Page, out: Path, width: int = 1360):
+        self.page, self.out, self.width, self.address = page, out, width, ""
 
     def serve(self, project: Path) -> Workspace:
         workspace = Workspace(project)
@@ -64,15 +65,27 @@ class Camera:
         return workspace
 
     def go(self, place: str, height: int = 820) -> None:
-        self.page.set_viewport_size({"width": 1360, "height": height})
+        self.page.set_viewport_size({"width": self.width, "height": height})
         self.page.goto("about:blank")
         self.page.goto(self.address + place)
         self.page.get_by_text(re.compile("Every step fits|problems? found")).first.wait_for()
 
-    def shoot(self, name: str) -> None:
+    def screen(self) -> bytes:
         self.page.get_by_text(re.compile("^Checking")).first.wait_for(state="hidden")
         self.page.wait_for_timeout(700)  # colours and boxes fade in
-        self.page.screenshot(path=self.out / f"{name}.png")
+        return self.page.screenshot()
+
+    def shoot(self, name: str) -> None:
+        (self.out / f"{name}.png").write_bytes(self.screen())
+        print(name)
+
+    def side_by_side(self, name: str, screens: list[bytes]) -> None:
+        """One picture of several screens of a phone."""
+        images = "".join(f'<img src="data:image/png;base64,{b64encode(screen).decode()}">' for screen in screens)
+        look = f"body {{ margin: 0 }} div {{ display: flex; gap: 32px }} img {{ width: {self.width}px; outline: 1px solid #c9c7d1; outline-offset: -1px }}"
+        self.page.set_viewport_size({"width": len(screens) * (self.width + 32) - 32, "height": 800})
+        self.page.set_content(f"<style>{look}</style><div>{images}</div>")
+        self.page.locator("div").screenshot(path=self.out / f"{name}.png")
         print(name)
 
 
@@ -93,6 +106,7 @@ def models(camera: Camera) -> None:
     page.get_by_role("button", name=re.compile("^Travel time and cost")).click()
     page.get_by_role("button", name="ivt: show what it is", exact=True).click()
     page.get_by_role("button", name=re.compile("^Travel time and cost")).evaluate(TO_THE_TOP)
+    page.mouse.move(0, 0)  # what is under it now would show as pointed at
     camera.shoot("ui-names")
     camera.go("activitysim.tour_mode_choice", height=850)
     page.get_by_role("button", name=re.compile(r"^Nests")).click()
@@ -210,14 +224,12 @@ def settings(camera: Camera, project: Path) -> None:
 
 
 def formulas(camera: Camera) -> None:
-    """The rest of a spec with its editors open: a rule, and what is picked among the nests."""
+    """A formula that is written, and what is picked among the nests."""
     page = camera.page
-    camera.go("activitysim.tour_mode_choice", height=700)
-    page.get_by_role("button", name=re.compile("^Availability")).click()
-    page.get_by_role("button", name="Edit: When Walk is on offer").click()
-    page.locator(".sheet textarea").press("End")
-    page.keyboard.type(" and chooser.ag")
-    page.locator(".sheet textarea").evaluate(TO_THE_TOP)
+    camera.go("activitysim.auto_ownership")
+    page.locator('[data-term="3"] .pill').first.click()
+    page.keyboard.type("p.")
+    page.get_by_role("option").first.wait_for()
     camera.shoot("ui-formula")
     camera.go("activitysim.tour_mode_choice", height=850)
     page.get_by_role("button", name=re.compile("^Nests")).click()
@@ -316,6 +328,37 @@ def only_what_changed(camera: Camera, project: Path) -> None:
     camera.go("activitysim.stop_frequency")
     page.get_by_role("button", name="Revert all").click()
     page.get_by_text("Everything is back as it was").wait_for()
+
+
+def on_a_phone(camera: Camera, project: Path) -> None:
+    """A model, its steps and a run; and a term from the first letters of a name to its row in the table."""
+    page = camera.page
+    camera.serve(project)
+    screens = []
+    camera.go("activitysim.auto_ownership", height=780)
+    screens.append(camera.screen())
+    page.get_by_role("button", name=re.compile("^Steps")).click()
+    screens.append(camera.screen())
+    camera.go("results?base=base", height=780)
+    page.get_by_role("heading", name="Who and what to count").wait_for()
+    screens.append(camera.screen())
+    camera.side_by_side("_static/ui-phone", screens)
+    screens = []
+    camera.go("activitysim.auto_ownership", height=560)
+    page.get_by_role("button", name="Add a term").click()
+    page.keyboard.type("wor")
+    page.get_by_role("option").first.wait_for()
+    screens.append(camera.screen())
+    page.get_by_role("option").first.click()
+    page.get_by_role("option", name="is 1 or more").wait_for()
+    screens.append(camera.screen())
+    page.get_by_role("option", name="is 1 or more").click()
+    page.get_by_label("Name of the term").fill("Somebody works")
+    page.get_by_role("button", name="Add", exact=True).click()
+    page.get_by_text("2 things changed").wait_for()
+    screens.append(camera.screen())
+    camera.side_by_side("_static/ui-formula-phone", screens)
+    page.goto("about:blank")
 
 
 def first_page(camera: Camera, home: Path) -> None:
@@ -464,6 +507,8 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         edits(camera)
         settings(camera, project)
         only_what_changed(camera, project)
+        phone = browser.new_context(device_scale_factor=2, has_touch=True, is_mobile=True).new_page()
+        on_a_phone(Camera(phone, out, width=402), project)
         whole_model(camera, new(folder, "explained", data, "sample: 100%\nmethod: eet\n"))
         scenarios(camera, folder / "bay_area")
         runs(camera, folder / "mtc_small")

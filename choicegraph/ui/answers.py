@@ -6,6 +6,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET graph?flow=     the model system as the Run screen draws it (core.lint.render.as_dict); flow: another one of run:
     GET flow?name=      the run order and lint's problems of another flow of run:, for the Run screen
     GET step?id=&file=  one step and its model (file: another spec the step reads)
+    GET names?id=&file=   every name that a formula of that spec can read, for the list beside one that is written (vocabulary.py)
     GET add             the steps that can be added, and what a new one can be about (add_step.py)
     GET add?name=&from=&after=   what would not fit of one, which adds nothing
     GET arrange?flow=   the stages, loops and steps of a flow of run:, for the page that puts them in order (arrange.py)
@@ -89,6 +90,7 @@ from . import (
     scenario_sheet,
     studying,
     summary_edit,
+    vocabulary,
 )
 from .workspace import Workspace
 
@@ -147,6 +149,8 @@ class Answers:
                 return ws.calibration(name)
             case "step":
                 return ws.step(query.get("id", ""), query.get("file") or None)
+            case "names":
+                return vocabulary.names_of(ws, query.get("id", ""), query.get("file") or None)
             case "settings":
                 return pages.page(ws, query.get("page", ""))
             case "scenarios":

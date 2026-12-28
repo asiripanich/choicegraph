@@ -9,6 +9,7 @@ is a face on it, and nothing can be done only in the app.
     workspace.py  what the screens show: the run order, a step, its model, whether it fits
     model.py      a model spec read for the page: its terms with their lines and tokens, its coefficient rows
     parts.py      the rest of a spec (attributes, availability, nests, prepared columns), and what a name in it is
+    vocabulary.py every name that a formula can read, for the list that opens while one is written, and how each shows in it
     sheet.py      the model as one table: its columns, its rows, and which number stands in each cell
     hours.py      which hours a term of a schedule holds for
     page.py       a step's sentence, what it reads and writes, its settings
