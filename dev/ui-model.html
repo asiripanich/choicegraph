@@ -430,15 +430,104 @@ This page is about the models of <a class="reference internal" href="ui.html"><s
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <section id="formulas">
-<h2>Formulas<a class="headerlink" href="#formulas" title="Link to this heading">¶</a></h2>
-<p><img alt="The rule of WALK open in its editor on the Availability tab, with the names that fit what is typed" src="_images/ui-formula.png" /></p>
-<p><strong>Edit</strong>, beside a formula on <strong>Availability</strong>, <strong>Prepared columns</strong> or <strong>Attributes</strong>, opens the editor that terms have. The columns, level of service,
-constants and functions that fit show as you type.</p>
+<span id="write-a-formula"></span><h2>Write a formula<a class="headerlink" href="#formulas" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/write-a-formula.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/88c0a7c2e845b94c12ebd80956197511bf883579/videos/write-a-formula.mp4" aria-label="Video: Write a formula in the app, 1:12"></video>
+<figcaption><strong>Video, 1:12.</strong> Every name is a pill in plain words, and a list shows what fits as you type. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="A term of auto_ownership open in its row, with p. typed: the numbers of the model in a list, each with a colour for every option, and beside it the values of the first" src="_images/ui-formula.png" /></p>
+<p>Click a formula and type. A list shows what fits, with what each name is and the values it can have, and a name that is done turns into a pill. Terms, rules of
+<strong>Availability</strong>, <strong>Prepared columns</strong> and <strong>Attributes</strong> are all written this way.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Type</p></th>
+<th class="head"><p>The list has</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">p.</span></code></p></td>
+<td><p>the numbers of the model, each with its values</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">hh.</span></code>, <code class="docutils literal notranslate"><span class="pre">person.</span></code>, <code class="docutils literal notranslate"><span class="pre">tour.</span></code></p></td>
+<td><p>what is known of the household, the person or the tour</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">workers</span></code>, or <code class="docutils literal notranslate"><span class="pre">work</span></code></p></td>
+<td><p>every name with that word, whosever data it is</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ptype</span> <span class="pre">==</span></code></p></td>
+<td><p>the values it can have, with what each code means</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">p.new_name</span></code></p></td>
+<td><p>a number that is made for you, at 0</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><strong>Enter</strong> takes the marked line, and saves the formula when there is nothing to take. A click elsewhere saves too, and <strong>Esc</strong> drops what you wrote.</p></li>
+<li><p><strong>Short names are for typing.</strong> <code class="docutils literal notranslate"><span class="pre">hh.num_workers</span></code> goes into the file by its long name, such as <code class="docutils literal notranslate"><span class="pre">chooser.num_workers</span></code> where a household chooses.</p></li>
+<li><p><strong>A term without a number gets one of its own</strong> in front: at 0, so nothing changes until you give it a value, and for each option when the rest of
+the term is the same for all of them.</p></li>
+<li><p><strong>A slip of the pen</strong> is underlined, and the line below says what it may be: <em>There is no hh.num_wrkers. Did you mean workers?</em></p></li>
+<li><p><strong>The name of a term</strong> stands over its formula. Type in it, or put a <code class="docutils literal notranslate"><span class="pre">#</span></code> and the name after the formula.</p></li>
+</ul>
+<details>
+<summary>All the keys</summary>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Key</p></th>
+<th class="head"><p>Does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>↑ and ↓</p></td>
+<td><p>move in the list</p></td>
+</tr>
+<tr class="row-odd"><td><p>Enter or Tab</p></td>
+<td><p>take the marked line, or save</p></td>
+</tr>
+<tr class="row-even"><td><p>← and →</p></td>
+<td><p>step over a name as over one letter</p></td>
+</tr>
+<tr class="row-odd"><td><p>Backspace</p></td>
+<td><p>take out the sign before the caret, or open the name there to type it again</p></td>
+</tr>
+<tr class="row-even"><td><p>Home and End</p></td>
+<td><p>go to an end of the formula</p></td>
+</tr>
+<tr class="row-odd"><td><p>Ctrl+A, then Ctrl+C</p></td>
+<td><p>copy all of it, as the file has it. A formula that you paste turns into pills</p></td>
+</tr>
+<tr class="row-even"><td><p>Ctrl+Z</p></td>
+<td><p>take back the last step</p></td>
+</tr>
+<tr class="row-odd"><td><p>Ctrl+Space</p></td>
+<td><p>open the list again after Esc has closed it</p></td>
+</tr>
+<tr class="row-even"><td><p>Ctrl+Enter</p></td>
+<td><p>save, whatever is said of a name</p></td>
+</tr>
+<tr class="row-odd"><td><p>F2, on the name of a term</p></td>
+<td><p>write its formula</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</details>
+<p>On a phone, a formula has a page of its own, with keys for <code class="docutils literal notranslate"><span class="pre">p.</span></code>, <code class="docutils literal notranslate"><span class="pre">hh.</span></code>, <code class="docutils literal notranslate"><span class="pre">×</span></code> and brackets over the keyboard.</p>
+<p><img alt="Three phone screens: the list while a name is typed, what can come after it, and the new term in the table with its number at 0" src="_images/ui-formula-phone.png" /></p>
+<section id="rules-attributes-and-prepared-columns">
+<h3>Rules, attributes and prepared columns<a class="headerlink" href="#rules-attributes-and-prepared-columns" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>Add a rule</strong>, <strong>Add an attribute</strong> or <strong>Add a column</strong> at the top of the tab. Say which options it holds for: one, a group of them, or every option.</p></li>
 <li><p><strong>Limit who makes this choice</strong> keeps the step to the choosers that a formula is true for.</p></li>
 <li><p><strong>Delete</strong> is in the editor. A formula that another one still names stays, and the message says which.</p></li>
 </ul>
+</section>
 </section>
 <section id="options-and-nests">
 <h2>Options and nests<a class="headerlink" href="#options-and-nests" title="Link to this heading">¶</a></h2>
@@ -691,7 +780,10 @@ the model would not load with is refused with the reason, and nothing is written
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Build a model in the app</a><ul>
-<li><a class="reference internal" href="#formulas">Formulas</a></li>
+<li><a class="reference internal" href="#formulas">Write a formula</a><ul>
+<li><a class="reference internal" href="#rules-attributes-and-prepared-columns">Rules, attributes and prepared columns</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#options-and-nests">Options and nests</a></li>
 <li><a class="reference internal" href="#what-a-household-does-together">What a household does together</a></li>
 <li><a class="reference internal" href="#settings-of-a-step">Settings of a step</a></li>

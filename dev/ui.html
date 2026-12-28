@@ -525,7 +525,9 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <li><p><strong>The colour is what the term does</strong>, not the sign of the number. It gets stronger up to the end of the scale above the table. A pale cell
 multiplies an amount, such as minutes or dollars, so its size does not say how much it matters. A number that makes nothing more or
 less likely, such as a divisor, has no colour.</p></li>
-<li><p><strong>Click a term</strong> to read its whole expression. <strong>Find</strong> keeps the rows with a word.</p></li>
+<li><p><strong>The formula is under the name of its term.</strong> Each name in it is a pill in plain words, with a colour for whose data it is. <strong>Names</strong> shows the names of
+the files instead, and <strong>Text</strong> the text of the file.</p></li>
+<li><p><strong>Click the name of a term</strong> to see what the names in its formula are. <strong>Find</strong> keeps the rows with a word.</p></li>
 <li><p><strong>Buttons over the table</strong> (Work, School, University) are the values of a coefficient key: pick the one to see.</p></li>
 <li><p><strong>A nest is one column</strong> until you open it with ▸. <strong>1 of 5</strong> under a number says that only one option of the closed nest has one.
 A row with one number for every column shows it once, and says so when it is only for some.</p></li>
@@ -566,8 +568,7 @@ right, lists all problems of the project. <strong>Reads a step that does not fit
 <h3>Schedules<a class="headerlink" href="#schedules" title="Link to this heading">¶</a></h3>
 <p><img alt="A work tour's schedule: a column for each hour, with the chance that the terms for everyone give on their own" src="_images/ui-hours.png" /></p>
 <p>A term such as <em>for each hour before 9</em> has one number, and each hour is coloured by what the term adds there. Point at an hour for the sum.
-The bars show how likely each hour would be from the terms that hold for everyone. They leave out the terms of some travellers only, those that
-multiply an amount, and those that no single hour decides, such as travel time. Where the hours of a term differ by a key, such as the tour
+The bars show how likely each hour would be from the terms that hold for everyone alone. Where the hours of a term differ by a key, such as the tour
 type, you see those of the value you pick.</p>
 </section>
 <section id="match-by">
@@ -590,7 +591,7 @@ the options and the groups of them. <a class="reference internal" href="ui-model
 </section>
 <section id="what-a-name-is">
 <h3>What a name is<a class="headerlink" href="#what-a-name-is" title="Link to this heading">¶</a></h3>
-<p>Click a name in an open term, or in one of the tabs. A name inside its definition opens too, and the trail at the top leads back.</p>
+<p>Click a name under an open term, or in a formula of the tabs. A name inside its definition opens too, and the trail at the top leads back.</p>
 <p><img alt="Tour mode choice's ivt clicked: its definition for each mode under the term" src="_images/ui-names.png" /></p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -621,8 +622,7 @@ the options and the groups of them. <a class="reference internal" href="ui-model
 </section>
 <section id="plain-names">
 <h3>Plain names<a class="headerlink" href="#plain-names" title="Link to this heading">¶</a></h3>
-<p><em>Lives alone</em> and <em>Each tour chooses how to travel</em> are plain words for names in the files. To name a term of your own, put a comment at the end of
-its line:</p>
+<p><em>Lives alone</em> and <em>Each tour chooses how to travel</em> are plain words for names in the files. The name that you give a term is a comment in its line:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">utilities</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.b_rain[alt] * dest.rain_days</span><span class="w">   </span><span class="c1"># Rainy days at the destination</span>
 </pre></div>
@@ -630,7 +630,7 @@ its line:</p>
 <p>The others come from a <code class="docutils literal notranslate"><span class="pre">words.yaml</span></code> in the extension's folder. A name without words is shown as words made from it: <code class="docutils literal notranslate"><span class="pre">coef_age_16_plus</span></code> as <em>Age 16
 plus</em>. Nothing in a run reads these words.</p>
 <details>
-<summary>Change these words, or the unit of distance</summary>
+<summary>Change these words, what may be typed for a table, or the unit of distance</summary>
 <p>The first of these that has the name counts:</p>
 <ol class="arabic simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">codes:</span></code> of a column in <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>, for what a code means,</p></li>
@@ -642,6 +642,15 @@ plus</em>. Nothing in a run reads these words.</p>
 the Results tab names it too:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">data</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">od.DIST</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Kilometres to the zone</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">pills:</span></code> has the word or two that a name shows in inside a formula, and <code class="docutils literal notranslate"><span class="pre">whose:</span></code> what one row of a table is called there, a short form that may be typed for it, and
+its picture (<code class="docutils literal notranslate"><span class="pre">house</span></code>, <code class="docutils literal notranslate"><span class="pre">person</span></code>, <code class="docutils literal notranslate"><span class="pre">route</span></code>, <code class="docutils literal notranslate"><span class="pre">arrow</span></code>, <code class="docutils literal notranslate"><span class="pre">car</span></code>, <code class="docutils literal notranslate"><span class="pre">pin</span></code>, <code class="docutils literal notranslate"><span class="pre">clock</span></code> or <code class="docutils literal notranslate"><span class="pre">table</span></code>):</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">pills</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">num_workers</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">workers</span><span class="w">            </span><span class="c1"># a column by its name, or households.num_workers for that table alone</span>
+<span class="w">  </span><span class="nt">od.DIST</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">kilometres to the zone</span>
+<span class="nt">whose</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">households</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">word</span><span class="p">:</span><span class="w"> </span><span class="nv">household</span><span class="p p-Indicator">,</span><span class="nt"> short</span><span class="p">:</span><span class="w"> </span><span class="nv">hh</span><span class="p p-Indicator">,</span><span class="nt"> icon</span><span class="p">:</span><span class="w"> </span><span class="nv">house</span><span class="p p-Indicator">}</span>
 </pre></div>
 </div>
 </details>
@@ -662,10 +671,9 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </figure>
 <ul class="simple">
 <li><p><strong>Change a number</strong>: click it, type, and press Enter to go to the one below. Empty makes a blank cell, and Esc leaves it as it was.</p></li>
-<li><p><strong>Add a term</strong>, or <strong>Edit</strong>, <strong>Copy</strong> or <strong>Delete</strong> an open one. The coefficients and columns that fit show as you type. A comment after
-the term, such as <code class="docutils literal notranslate"><span class="pre">#</span> <span class="pre">Big</span> <span class="pre">household</span></code>, becomes its name.</p></li>
+<li><p><strong>Change a formula</strong>: click it and <a class="reference internal" href="ui-model.html#write-a-formula"><span class="std std-ref">type</span></a>, with a list of what fits. <strong>Add a term</strong> is at the foot of the table, <strong>Copy</strong> and
+<strong>Delete</strong> are in an open term.</p></li>
 <li><p><strong>Rules, attributes, options and nests</strong> have <a class="reference internal" href="ui-model.html"><span class="std std-doc">a page of their own</span></a>.</p></li>
-<li><p><strong>Add it</strong> gives a coefficient that has no number yet its rows, at 0 for each option. <strong>Save</strong> writes them with the term, and <strong>Cancel</strong> writes nothing.</p></li>
 <li><p>A number that several terms or models use says so, because an edit changes them all.</p></li>
 </ul>
 <p>An edit is saved at once, and lint checks the project again when you pause. An edit that the project would not load with, that does not read
@@ -848,7 +856,6 @@ the starter's.
 the line of another step is refused, and says which step to move instead.</p></li>
 <li><p><strong>When <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml already moves steps</strong> of a package of your own, the app writes further moves there too.</p></li>
 </ul>
-<p>A run that is made again under its name shows what its households do now a few seconds after it has finished.</p>
 </section>
 <section id="the-files-stay-the-truth">
 <h2>The files stay the truth<a class="headerlink" href="#the-files-stay-the-truth" title="Link to this heading">¶</a></h2>
