@@ -811,6 +811,25 @@ def cmd_ui(args) -> int:
     return serve(args.project, port=args.port, open_browser=not args.no_open, flow=args.flow)
 
 
+def add_mcp(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "mcp",
+        help="let an AI program on this computer, such as the Claude desktop app, read a project's totals, write scenarios and "
+        "run them (Model Context Protocol; needs choicegraph[mcp])",
+        description="Let an AI program on this computer use a project: it reads totals, writes new scenarios and runs them. The program "
+        "starts this command by itself; type it in a terminal to read how to connect one.",
+    )
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument("--flow", help="the flow of run: to use, by name (default: the first one in project.yaml)")
+    p.set_defaults(fn=cmd_mcp)
+
+
+def cmd_mcp(args) -> int:
+    from .chat.connect import serve  # here: the other commands do without it
+
+    return serve(args.project or ".", flow=args.flow)
+
+
 def add_lint(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser("lint", help="check declarations, models, links and measures without loading data")
     p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
@@ -1720,6 +1739,7 @@ def build_parser() -> argparse.ArgumentParser:
     for add in (
         add_graph,
         add_ui,
+        add_mcp,
         add_lint,
         add_estimate,
         add_config,

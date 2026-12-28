@@ -1,0 +1,152 @@
+"""What is behind the tools of `choicegraph mcp`, one method each. Every answer is a text for a language model to read."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Sequence
+from pathlib import Path
+
+from ..core.saved import runs
+from ..core.settings import scenarios
+from ..errors import SpecError
+from ..ui.commands import BASE
+from ..ui.dashboard import Dashboard
+from ..ui.workspace import Workspace, shorter
+from . import about, change, results
+
+WAIT = 25.0  # seconds that run_scenario and run_status wait for a run to end: a chat gives a tool about a minute
+LOOK = 0.25  # seconds between two looks at a run
+
+
+class Chat:
+    """A project, as an AI chat asks about it. Several threads may ask at once."""
+
+    def __init__(self, project: str | Path, flow: str | None = None, wait: float = WAIT) -> None:
+        self.workspace = Workspace(Path(project).resolve(), flow=flow)
+        self.dashboard = Dashboard(self.workspace)
+        self.wait = wait
+
+    def clean(self, message: str) -> str:
+        """An error without the paths of this computer in it."""
+        root = self.workspace.root
+        said = shorter(message, root).replace(str(root), "the project")
+        return said.replace(str(Path.home()), "~")
+
+    # ---------------------------------------------------------------- reading
+    def about_project(self) -> str:
+        return about.project(self.workspace)
+
+    def coefficients(self, model: str) -> str:
+        return about.coefficients(self.workspace, model)
+
+    def results(self, run: str, against: str = "", table: str = "", segment: str = "") -> results.Told:
+        return results.told(self.dashboard, run, against, table, segment)
+
+    # ---------------------------------------------------------------- writing and running
+    def write_scenario(self, name: str, description: str, changes: Sequence[change.Asked]) -> str:
+        said = change.write(self.workspace, name, description, changes)
+        return "\n".join([f"Wrote the scenario {name}. It changes, and nothing else:", *said, "It has not run yet."])
+
+    def run_scenario(self, scenario: str = "", sample: str = "") -> str:
+        """Run a scenario, or the project as it is, with the households and the seed of the run that it is read against."""
+        ws, runner = self.workspace, self.workspace.runner
+        now = runner.status()
+        if now.get("going"):
+            raise SpecError(
+                f"the run {now['name']} is still going, and one goes at a time: wait for it with run_status"
+            )
+        have = scenarios.names(ws._loaded().decl.chain)
+        if scenario and scenario not in have:
+            raise SpecError(
+                f"no scenario {scenario!r}: {', '.join(have) or 'there is none yet, write_scenario makes one'}"
+            )
+        thing = f"scenario/{scenario}" if scenario else BASE
+        plan = runner.plan(
+            {"things": [thing], "name": "", "sample": sample}
+        )  # what it would be read against, and its name
+        name = plan["saves"][thing]
+        own = runs.default_name(ws._loaded().decl)
+        there = about.run_of(ws, own)
+        args: dict = {"things": [thing]}
+        if there is not None and there["status"] == "finished":
+            if not scenario:
+                raise SpecError(f"the project as it is has a finished run, {own}: read it with results")
+            if sample and sample != about.sample_of(there):
+                raise SpecError(
+                    f"the run {own}, which it is read against, holds {about.households_of(there)}: leave sample out, so that "
+                    "both are of the same households"
+                )
+            args |= {"sample": about.sample_of(there), "seed": str(there.get("seed") or 0)}
+        else:  # one that failed or was stopped holds no results, so it makes way
+            args |= {"things": [BASE, thing] if scenario else [BASE], "sample": sample}
+            args["replace"] = [own] if there is not None else []
+            if scenario:
+                name = runner.plan(args)["saves"][thing]
+        runner.start(args)
+        return self.run_status(name)
+
+    def run_status(self, run: str) -> str:
+        """How a run goes. It waits a little for one that goes, so that a chat need not ask again and again."""
+        until = time.monotonic() + self.wait
+        while self._goes(run) and time.monotonic() < until:
+            time.sleep(LOOK)
+        return self._how(run)
+
+    def stop_run(self, run: str) -> str:
+        """Stop a run that this server started: not one that a person started in the app or in a shell."""
+        if not any(run in job.command.makes and (job.going() or job.waits()) for job in self.workspace.runner.jobs):
+            raise SpecError(f"no run {run} that this chat started is going")
+        self.workspace.runner.stop()
+        return f"Asked {run} to stop. It keeps nothing that results can read."
+
+    # ---------------------------------------------------------------- how a run goes
+    def _row(self, run: str) -> dict | None:
+        """The run as one of those that this server started last."""
+        runner = self.workspace.runner
+        return next((runner._row(job, run) for job in reversed(runner.jobs) if run in job.command.makes), None)
+
+    def _goes(self, run: str) -> bool:
+        row = self._row(run)
+        return row["state"] in ("running", "waiting") if row else bool(self.workspace.runner.of(run)["running"])
+
+    def _how(self, run: str) -> str:
+        ws, row, it = self.workspace, self._row(run), self.workspace.runner.of(run)
+        state = str(row["state"] if row else "running" if it["running"] else it["status"])
+        seconds = f"{it['seconds']:.0f} s" if it["seconds"] is not None else ""
+        if state == "finished":
+            return f"{run} finished in {seconds}. Read it with results."
+        if state == "waiting":
+            first = next((j for j in ws.runner.jobs if j.going()), None)
+            goes = f": {ws.runner._front(first)} goes first" if first else ""
+            return f"{run} waits for its turn{goes}. Ask run_status again."
+        if state == "left":
+            return f"{run} never started, as the run before it did not finish. Ask run_status about {self._own()}."
+        steps = it["progress"]["steps"]
+        words = ws._loaded().words
+        if state == "running":
+            done = sum(s["status"] == "done" for s in steps)
+            at = next((str(s["name"]) for s in reversed(steps) if s["status"] == "running"), "")
+            now = f", now at {at}{': ' + words.steps[at] if at in words.steps else ''}" if at else ""
+            of = about.run_of(ws, self._own())
+            whole = of.get("seconds") if of is not None and run != self._own() and of["status"] == "finished" else None
+            took = f" {self._own()} took {whole:.0f} s." if whole else ""
+            return f"{run} is running: {done} steps done{now}. {seconds or '0 s'} so far.{took} Ask run_status again."
+        if state == "stopped":
+            return f"{run} was stopped after {seconds or 'no time'}."
+        # The message of a failure can quote a row of a table, so the chat gets the step, and the person reads the rest
+        failed = next((str(s["name"]) for s in steps if s["status"] == "failed"), "")
+        if it["shown"]:
+            where = f" at the step {failed}" if failed else ""
+            return (
+                f"{run} failed{where}. The reason is not sent here, as it can quote the data: it is at the end of "
+                f"runs/{run}/run.log, for the person to read."
+            )
+        found = [self.clean(str(p)) for p in ws._loaded().graph.problems[:3]]
+        scenario = str(row["of"]).partition("/")[2] if row else ""
+        command = "choicegraph run ." + (f" --scenario {scenario}" if scenario else "")
+        why = f" The project has mistakes: {'; '.join(found)}." if found else ""
+        return f"{run} did not start.{why} The person can type `{command}` in the project's folder to read why."
+
+    def _own(self) -> str:
+        """The name of the run of the project as it is."""
+        return runs.default_name(self.workspace._loaded().decl)
