@@ -110,6 +110,8 @@ function NewFlow({ flows, like, put, close }) {
 
 export function ArrangePage({ reads, open, stepEdit, runEdit, counts }) {
   const [flow, setFlow] = useState("");  // "": the one the app shows
+  const picked = useRef(flow);  // it, for an edit that comes back after another flow was picked
+  picked.current = flow;
   const [data, setData] = useState(null);
   const [run, setRun] = useState(null);  // as it was arranged here, while it is on its way to the file
   const [shown, setShown] = useState(null);  // the stage whose steps show
@@ -146,7 +148,7 @@ export function ArrangePage({ reads, open, stepEdit, runEdit, counts }) {
       const done = await runEdit({ op: "arrange", flow: data.flow, run: next, was: saved.current });
       if (done) saved.current = next;
       waiting.current -= 1;
-      if (!waiting.current) await load(flow);
+      if (!waiting.current) await load(picked.current);
     });
     if (at) focusOn(() => document.querySelector(`[data-move="${CSS.escape(at)}"]:not(:disabled)`) || document.querySelector(`[data-stage="${CSS.escape(at.slice(at.indexOf(" ") + 1))}"] .mvb:not(:disabled)`));
     return queue.current;
