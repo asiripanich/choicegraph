@@ -1,14 +1,15 @@
 // The Results screen: what saved runs gave. One run that is ticked shows its own results, and several stand beside a base, for everyone or
 // for one part of the population. On the left are the runs (results-runs.js) and the decisions; on the right what they chose
-// (compare.js, under the filters of compare-filters.js), what they could choose (compare-could.js), how the runs went (results-how.js) or the
-// report of a calibration (calibration.js). What is asked stands in the address (compare-state.js), so a reload and the back button show
-// the same.
+// (compare.js, under the filters of compare-filters.js), what they could choose (compare-could.js), where it changes (compare-map.js),
+// how the runs went (results-how.js) or the report of a calibration (calibration.js). What is asked stands in the address
+// (compare-state.js), so a reload and the back button show the same.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { Calibration } from "./calibration.js";
 import { api, coded, focusNow, Fold, sentence } from "./common.js";
 import { Beside, Decisions, NoBase, NoRuns, Numbers, Waiting, Wrong } from "./compare.js";
 import { Could, couldDecide, useCould } from "./compare-could.js";
 import { Who } from "./compare-filters.js";
+import { mapDecide, OnMap, useWhere } from "./compare-map.js";
 import { rankOf } from "./compare-numbers.js";
 import { Tip } from "./compare-panels.js";
 import { alone, bases, beside, called, calledShort, LOOKS, put, readHash, start, take, tick, withSlots, writeHash } from "./compare-state.js";
@@ -61,8 +62,8 @@ export function ResultsScreen({ hash, visit, signature, openStep, calibrate, acc
   // of a run that did not finish there is only how far it got
   const possible = (id) => id === "calibration" ? calibrated.length > 0 : id === "how" || ready;
   const look = there && !ready ? "how" : state.look && possible(state.look) ? state.look : single && calibrated.length ? "calibration" : "chose";
-  const could = look === "could";
-  const counts = could || look === "chose";  // it shows numbers that the filters reach
+  const could = look === "could", map = look === "map";
+  const counts = could || map || look === "chose";  // it shows numbers that the filters reach
 
   const key = JSON.stringify([state.base, here, made, state.filters, state.anyway]);
   useEffect(() => {  // the last click wins: an answer to an older question is dropped here, or not worked out at all
@@ -80,10 +81,14 @@ export function ResultsScreen({ hash, visit, signature, openStep, calibrate, acc
     });
   }, [ready, counts, key, again, signature]);
 
-  // what they could choose, of one run: once the filters are known to be right
+  // what they could choose, or where it changes, of one run: once the filters are known to be right
+  const right = ready && !!answer && answer.key === key && !Object.keys(answer.view.wrong).length;
   const lookedAt = here.includes(state.of) ? state.of : state.base;
   const decision = !!answer && answer.view.panels.some((p) => p.name === state.open && p.step === null) ? "" : state.open;  // a summary has no choosers
-  const found = useCould({ on: could && ready && !!answer && answer.key === key && !Object.keys(answer.view.wrong).length, page: PAGE, run: lookedAt, made, panel: decision, filters: state.filters, by: state.by, likely: state.likely });
+  const found = useCould({ on: could && right, page: PAGE, run: lookedAt, made, panel: decision, filters: state.filters, by: state.by, likely: state.likely });
+  const mapped = answer ? answer.view.columns.filter((c) => c.kind !== "study").map((c) => c.name) : here;  // the runs of a study keep no tables
+  const onMap = mapped.includes(state.of) ? state.of : mapped[0] || "";
+  const where = useWhere({ on: map && right, page: PAGE, base: state.base, runs: here, run: onMap, made, panel: state.open, filters: state.filters, anyway: state.anyway, asks: state });
 
   const drawn = !!answer;
   useEffect(() => {  // a decision that opens is shown from its top; closing it goes back to where it stands among the others
@@ -125,12 +130,13 @@ export function ResultsScreen({ hash, visit, signature, openStep, calibrate, acc
     go({ base: name, places: back ? put(places, state.base, taken) : places });
   };
   // another decision is of other people, who may have no such groups
-  const open = (name) => { setListed(false); go({ open: name, row: "", ...(could ? { by: "" } : {}) }); };
+  const open = (name) => { setListed(false); go({ open: name, row: "", ...(could ? { by: "" } : map ? { pick: "", at: "" } : {}) }); };
   const clear = () => { focusNow(document.querySelector(".cwho-head select")); go({ filters: {} }); };
   const mend = (table) => { const { [table]: _, ...filters } = state.filters; go({ filters }); };
   const report = () => { const pair = beside(runs, calibrated[0]); go({ ...pair, look: "chose" }); };
 
-  const decisions = view && counts && ready && view.panels.length && !wrong.length ? could ? couldDecide(view.panels, found.view) : view.panels : null;
+  const decisions = view && counts && ready && view.panels.length && !wrong.length ? could ? couldDecide(view.panels, found.view) : map ? mapDecide(view.panels, where.view) : view.panels : null;
+  const current = could ? decision || (found.view ? found.view.panel : "") : map ? state.open || (where.view ? where.view.panel : "") : state.open;
   const warned = counts && fresh ? Object.entries(view.warned) : [];
   const numbers = view && counts && ready && !failed && !wrong.length;
   return html`<div class="cols compare">
@@ -138,7 +144,7 @@ export function ResultsScreen({ hash, visit, signature, openStep, calibrate, acc
       <${Fold} name="Runs and decisions" at=${ticked.join(", ")} shown=${listed} show=${setListed} />
       <${Runs} runs=${runs} saved=${saved} ticked=${ticked} state=${state} view=${fresh ? view : null} columns=${columns} gone=${gone} toggle=${toggle} only=${only} rebase=${rebase}
         anyway=${(name) => go({ anyway: [...state.anyway, name] })} />
-      ${decisions ? html`<${Decisions} panels=${decisions} columns=${could ? [] : columns} rank=${rank} order=${state.order} current=${could ? decision || (found.view ? found.view.panel : "") : state.open} open=${open} faded=${!fresh} />` : null}
+      ${decisions ? html`<${Decisions} panels=${decisions} columns=${could || map ? [] : columns} rank=${rank} order=${state.order} current=${current} open=${open} faded=${!fresh} />` : null}
     </aside>
     <main class="main" aria-busy=${wait}>
       ${there ? html`<div class="rtop">
@@ -155,12 +161,13 @@ export function ResultsScreen({ hash, visit, signature, openStep, calibrate, acc
       ${warned.length ? html`<div class="cwarned" role="note">${warned.map(([name, why]) => html`<p key=${name}><span class="mono">${name}</span>${state.anyway.includes(name) ? " is shown all the same. " : ": "}${coded(sentence(why, names))}
         ${name === state.base ? null : html` <button class="link" onClick=${() => { focusNow(boxOf(name)); go({ places: take(state.places, name) }); }} aria-label=${`Leave ${name} out`}>Leave it out</button>`}</p>`)}</div>` : null}
       ${view && counts && ready ? html`<${Who} run=${state.base} made=${(run(state.base) || {}).ended} levels=${view.levels} columns=${columns} filters=${state.filters} segments=${view.segments} fresh=${fresh} wrong=${fresh ? view.wrong : {}}
-        setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} />` : null}
+        setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} short=${map} />` : null}
       ${failed && counts ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${sentence(failed, names)}</p>
         <div class="row-gap">${some ? html`<button class="btn" onClick=${clear}>Clear filters</button>` : null}<button class="btn" onClick=${() => { setError(null); setAgain((n) => n + 1); }}>Try again</button></div></section>` : null}
       ${wait && counts ? html`<${Waiting} first=${!view} />` : null}
       ${counts && wrong.length ? html`<${Wrong} wrong=${wrong} levels=${view.levels} filters=${state.filters} drop=${mend} />` : null}
-      ${!numbers ? null : could ? html`<${Could} runs=${[state.base, ...here]} run=${lookedAt} asks=${state} found=${found} go=${go} some=${some} clear=${clear} />` : html`<div class=${fresh ? "cresult" : "cresult cdim"} inert=${!fresh}>
+      ${!numbers ? null : could ? html`<${Could} runs=${[state.base, ...here]} run=${lookedAt} asks=${state} found=${found} go=${go} some=${some} clear=${clear} />`
+        : map ? html`<${OnMap} base=${state.base} runs=${mapped} run=${onMap} asks=${state} found=${where} panels=${view.panels} go=${go} some=${some} clear=${clear} />` : html`<div class=${fresh ? "cresult" : "cresult cdim"} inert=${!fresh}>
         <${Numbers} view=${view} ask=${{ base: state.base, runs: here, filters: state.filters, anyway: state.anyway, made }} columns=${columns} rank=${rank} base=${shortBase} state=${state} go=${go} open=${open} charts=${charts} runs=${runs} clear=${clear} />
         ${columns.length ? html`<${Beside} key=${state.base} base=${state.base} made=${made} columns=${columns} anyway=${state.anyway} filtered=${some} />` : null}
         <${Written} names=${ticked.filter((n) => !isStudy(n))} views=${views} filtered=${some} /></div>`}

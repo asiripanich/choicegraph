@@ -5,6 +5,7 @@
     rows.py      a panel's rows with every run beside the base: the changes, the ranges, and which are clear
     spread.py    one row in every run behind it, each seed and each draw, and what moves it; what a study takes as uncertain
     could.py     what the people of one run could choose, beside what they chose
+    where.py     where a run differs from its base, zone by zone or by larger areas
     about.py     what a panel's rows are, for whoever puts them in words: zones, hours, or bins and their unit
     studies.py   a study as one entry: the project as it is and each scenario, with the ranges over its draws
 
