@@ -1257,6 +1257,9 @@ def test_a_whole_model_says_who_took_an_option_and_what_a_part_that_counts_for_m
     who.get_by_role("heading", name="Who took Bike, and who did not").wait_for()
 
     what = page.get_by_role("region", name="What if")
+    what.get_by_text(
+        f"of the {tours.height} tours would take another option"
+    ).wait_for()  # until then it answers for the filter just removed
     slider = what.get_by_role("slider")
     assert slider.get_attribute("aria-valuetext") == "double"
     slider.press("End")
