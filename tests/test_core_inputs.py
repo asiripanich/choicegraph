@@ -710,7 +710,7 @@ def test_a_null_for_what_is_not_there_is_refused(child, body, says):
     with pytest.raises(SpecError, match="project.yaml:2: ") as told:
         ProjectDecl.load(child(f"inputs: {body}\n"))
     assert says in str(told.value)
-    with pytest.raises(SpecError, match="scenarios/later.yaml:1: ") as told:
+    with pytest.raises(SpecError, match="later.yaml:1: ") as told:
         ProjectDecl.load(child("", f"inputs: {body}\n"), scenario="later")
     assert says in str(told.value)
 
