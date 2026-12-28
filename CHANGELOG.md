@@ -44,8 +44,8 @@ can change between releases, and no compatibility shims are kept.
   are out of date. A new scenario can take its data from a folder, such as `inputs/2050/`: each table gets the file of its name there. The rows of the input files say how many rows each has, and those of skim files how many matrices. A
   scenario can start from another one later on, be copied under another, and be deleted while others start from it: they keep their numbers, or go too ([Scenarios side by side](docs/ui-scenarios.md)).
 - **Each run is compared with that of the scenario it starts from, also when there are several.** `choicegraph compare 2050,2050_dearer_driving` puts 2050 beside today and its policy beside 2050, in one table. So do the Results tab of the
-  browser app, with its map, **Who gains** and the roads, **Compare them** after a run, and a study that runs both, draw by draw. `--base RUN`, or **Compared with** in the app, puts them all beside one run
-  ([Future years](docs/future-years.md#run-and-compare)).
+  browser app, with its map, **Who gains** and the roads, **Compare them** after a run, and a study that runs both, draw by draw. `--base RUN`, or **Compared with** in the app, puts them all beside one run,
+  and a run that was told to start from another one (`choicegraph run --base`) stands beside that one ([Future years](docs/future-years.md#run-and-compare)).
 - **A comparison says when a scenario has other households**, such as a future year, and how many: "2050 has other households than base, 65,000 instead of 50,000". Totals hold that difference; shares, and numbers per household or person, do not.
   `run.json` says how many `households` a run had.
 - **`choicegraph lint` and `choicegraph run` say when `sample:` is a number and the scenario has households of its own**: 5,000 is another share of them than of the project's, and `choicegraph compare` refuses such a pair. A percent, such as 10%, is the same share of both.
