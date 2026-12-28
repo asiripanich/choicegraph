@@ -29,6 +29,7 @@ from ..spec_files import named_file
 from ..yaml_lines import key_lines, shown
 from .edits import Change, EditError, NotRead, Session, change
 from .files import plain, read
+from .step_settings import settings_of
 from .words import Words, plain_name, words_for
 
 PRICES = "shadow_pricing"  # the setting of a step that says how its spec's shadow prices are found
@@ -48,7 +49,7 @@ if TYPE_CHECKING:
 SKIP = frozenset({"runs", "inputs", ".git", "__pycache__", ".choicegraph", ".venv", "node_modules"})
 # the edits of what is no step's -> the module of this folder that has a function of that name: (workspace, step, file,
 # args) -> what the page gets back
-OPS = {"set_key": "settings", "set_text": "settings"}
+OPS = {"set_key": "settings", "set_text": "settings", "set_row": "step_settings"}
 WATCHED = frozenset({".yaml", ".yml", ".csv", ".py"})
 
 
@@ -501,7 +502,7 @@ class Workspace:
             "problems": [f.text for f in faults if step_id in f.steps],
             "reads_unfit": list(dict.fromkeys(sid for f in faults if step_id in f.readers for sid in f.steps)),
             "checked": state.checked,
-            "settings": self._settings_json(loaded, package, step),
+            "settings": settings_of(self, loaded, package, step),
             "list": self._list_json(loaded, package, index, step) if step.file else None,
             "model": None,
             "files": [],
@@ -890,47 +891,6 @@ class Workspace:
         at = self._listed_at(pkg, step)
         return (file, at) if at is not None and len(at) == 2 else None
 
-    def _settings_json(self, loaded: _Loaded, package: str, step: "StepDecl") -> dict:
-        """The step's settings as groups of rows (page.py), and the file a change of one goes to."""
-        from ..core.packages.extensions import find_step
-        from .given import starter_of
-        from .page import file_tables, groups_of, matrix_groups
-
-        if not step.file:
-            return {"groups": [], "goes_to": None}
-        words, label, pkg = loaded.words, step.label, loaded.declarations.packages[package]
-        file = Path(step.file)
-        kind = self._kind(step)
-        if kind == "matrices" or (step.folder and "use" in step.options):
-            raw = load_yaml(plain(read(file))) or {}
-            starter = starter_of(self, pkg, file) if self.owned(file) else None
-            base = load_yaml(plain(read(starter))) or {} if starter else None
-        if kind == "matrices":
-            shown = self._shown(file)
-            return {"groups": matrix_groups(raw, words, label, shown, base) if step.folder else [], "goes_to": shown}
-        written, given, _ = self._with(loaded, package, step)
-        ext_step = find_step(step.options["use"]) if "use" in step.options else None
-        in_file = ext_step.rest if ext_step is not None and step.folder else ""  # write_tables' tables: the whole file
-        mine = self._own_file(loaded, package, step)
-        goes_to = self._shown(mine[0]) if mine else "project.yaml"
-        rows = [
-            {"key": k, "now": written.get(k), "starter": given.get(k), "filled": False}
-            for k in dict.fromkeys([*given, *written])
-            if k != in_file
-        ]
-        for k, v in (step.options.get("with") or {}).items():  # what the extension fills in
-            if k not in written and k not in given:
-                rows.append({"key": k, "now": v, "starter": v, "filled": True, "fixed": _is_model(step)})
-        groups = groups_of(rows, words, label, goes_to)
-        given_prices, on_file, _ = self._prices(loaded, package, step)
-        now = step.options.get("shadow_pricing")
-        if now is not None or given_prices is not None or on_file:
-            prices = {"key": PRICES, "now": now, "starter": given_prices, "filled": False}
-            groups += groups_of([prices], words, label, "project.yaml")
-        if in_file and in_file in written:
-            groups += file_tables(raw, words, label, self._shown(file), base)
-        return {"groups": groups, "goes_to": goes_to}
-
     @staticmethod
     def _list_file(pkg: "PackageDecl") -> Path:
         """The package.yaml that lists the package's steps."""
@@ -1145,7 +1105,9 @@ class Workspace:
         if not step.file:
             raise EditError(f"{step_id} is not listed in a package.yaml or in project.yaml")
         name = self._key(loaded, f"{package}.{step.label}")
-        if op in ("set_setting", "unset_setting", "restore_setting"):
+        if op == "set_entry":  # the step's whole entry in steps:, as step_settings.py makes it
+            made = self._entry_change(step_id, name, args["entry"] or None)
+        elif op in ("set_setting", "unset_setting", "restore_setting"):
             key = str(args.get("key") or "").strip()
             if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
                 raise EditError(f"{key!r} is not a setting's name: letters, digits and _")
