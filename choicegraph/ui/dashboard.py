@@ -19,6 +19,9 @@ import threading
 from collections.abc import Collection, Mapping, Sequence
 from typing import TYPE_CHECKING
 
+import yaml
+
+from .._yaml import load_yaml
 from ..core.packages.decl import HOUSEHOLDS, PERSONS
 from ..errors import DataError, SpecError
 from . import files
@@ -235,22 +238,35 @@ class Dashboard:
         replace: bool = False,
         dry: bool = False,
         seen: str | None = None,
+        was: str = "",
     ) -> dict:
         """The lines that a segment adds to segments.yaml (and takes out, when it takes the place of one of its name); without `dry`,
-        written there too. seen: what an answer said of the file, so that lines go only into the file they were shown for."""
+        written there too. seen: what an answer said of the file, so that lines go only into the file they were shown for.
+        was: the name it had, when it gets another; with no name now, it is taken out."""
         from ..core.settings import segments
+        from .step_edits import set_value
 
-        segment = segments.parse(name, {**filters, segments.DESCRIPTION: description})
+        gone = bool(was) and not name
+        segment = None if gone else segments.parse(name, {**filters, segments.DESCRIPTION: description})
         decl, made = self._project()
-        wrong = segments.problems(segment, decl, made)
+        wrong = segments.problems(segment, decl, made) if segment else []
         if wrong:
             raise EditError(wrong[0])
         path = self.workspace.root / segments.FILE
         with self.workspace.writing():
-            was = files.read(path) if path.is_file() else ""
-            before, now = files.plain(was), hashlib.sha1(was.encode()).hexdigest()
-            taken = segments.has(before, name)
-            after = segments.put(before, segment, replace=taken)
+            held = files.read(path) if path.is_file() else ""
+            before, now = files.plain(held), hashlib.sha1(held.encode()).hexdigest()
+            taken = segment is not None and segments.has(before, name)
+            if was and not segments.has(before, was):
+                raise EditError(f"{segments.FILE} of this project has no segment {was!r}")
+            if segment is None:
+                after = set_value(before, (was,), None)
+            elif was and was != name:
+                if taken:
+                    raise EditError(f"{segments.FILE} has a segment {name!r} already; give this one another name")
+                after = segments.put(segments.renamed(before, was, name), segment, replace=True)
+            else:
+                after = segments.put(before, segment, replace=taken)
             out = {"name": name, "file": segments.FILE, "lines": _changed(before, after), "taken": taken, "seen": now}
             if dry:
                 return out
@@ -260,7 +276,10 @@ class Dashboard:
                 raise EditError(
                     f"{segments.FILE} has a segment {name!r} already; give this one another name, or replace it"
                 )
-            files.write(path, files.as_was(was, after))
+            if after.strip():
+                files.write(path, files.as_was(held, after))
+            else:
+                path.unlink()
         return out
 
     def save(self, base: str, runs: Sequence[str], segment: str | None, anyway: Collection[str] = ()) -> dict:
@@ -277,6 +296,15 @@ class Dashboard:
         loaded = self.workspace.state().loaded
         return Words() if loaded is None else loaded.words
 
+    def _own_segments(self) -> Collection[str]:
+        from ..core.settings import segments
+
+        path = self.workspace.root / segments.FILE
+        try:
+            return (load_yaml(files.plain(files.read(path))) or {}).keys() if path.is_file() else ()
+        except (yaml.YAMLError, AttributeError):
+            return ()
+
     def _project(self) -> tuple[Declarations, dict[str, set[str]]]:
         """What the project declares, and the columns that its steps make, by table."""
         state = self.workspace.state()
@@ -292,13 +320,18 @@ class Dashboard:
         """The view with plain words: `said` of a panel (what its model chooses) and of each of its rows, and the unit of what
         its bins are of."""
         words = self._words()
+        own = self._own_segments() if view.get("segments") else ()
+        for segment in view.get("segments", ()):
+            segment["own"] = segment["name"] in own  # of this project's file, and not of one that it extends
         for panel in [*view["heads"], *view["panels"]]:
             panel["said"] = words.steps.get(panel["step"] or "") or words.tables.get(panel["name"], "")
+            if panel["says"]:
+                panel["said"] = panel["says"][:1].upper() + panel["says"][1:].removesuffix(".") + "."
             _name_rows(words, panel)
             if panel["bins"]:
                 panel["bins"] = _bins(words, **panel["bins"])
         for head in view["heads"]:
-            head["said"] = head["said"] or plain_name(head["name"])
+            head["said"] = words.tables.get(head["name"]) or plain_name(head["name"])  # a few words: it is a title
         return view
 
 
@@ -494,6 +527,7 @@ def do(dashboard: Dashboard, route: str, body: Mapping[str, object]) -> dict | N
             replace=bool(body.get("replace")),
             dry=bool(body.get("dry")),
             seen=None if seen is None else str(seen),
+            was=str(body.get("was") or ""),
         )
     if route == "save":
         runs, anyway = body.get("runs") or [], body.get("anyway") or []

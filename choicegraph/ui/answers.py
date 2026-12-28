@@ -5,10 +5,15 @@
     GET graph?flow=     the model system as the Run screen draws it (core.lint.render.as_dict); flow: another one of run:
     GET flow?name=      the run order and lint's problems of another flow of run:, for the Run screen
     GET step?id=&file=  one step and its model (file: another spec the step reads)
+    GET add             the steps that can be added, and what a new one can be about (add_step.py)
+    GET add?name=&from=&after=   what would not fit of one, which adds nothing
     GET arrange?flow=   the stages, loops and steps of a flow of run:, for the page that puts them in order (arrange.py)
     GET calibrations    the calibrations the project can run, for the Run screen
     GET calibration?name=   what one would do: its targets, what it may move, the steps it runs again (calibrations.py)
     GET calibration/...     start, target, numbers, picked, setup: what the page that sets one up asks (calibration_setup.py)
+    GET summary/...          start, shown: a summary, from what it can count to what it says of a run (summary_edit.py)
+    GET estimation/...      start, survey, numbers, picked, setup, plan, report, listed: an estimation, from setting it up to what it
+                             found (estimation_setup.py), and going: the one that the app started (estimating.py)
     GET settings?page=  one page of the project's own settings: constants (pages.py)
     GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
                              scenarios/numbers?model=   the coefficients that a row can be of (scenario_sheet.py)
@@ -36,6 +41,9 @@
                              file of the project: {file, op: set_key, path, value, was}, {file, op: set_text, text, was}
                              (settings.py); page: answers that page of settings again
     POST calibration    one edit of a calibration's files: {op, name, ...} (calibration_edit.py)
+    POST summary        one edit of the project's summaries: {op, name, summary} (summary_edit.py)
+    POST estimation     one edit of an estimation's files: {op, name, ...} (estimation_edit.py)
+    POST estimate       start `choicegraph estimate` ({name}); {stop: true} stops it
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
                              open: {step, file}: answers that step again too
     POST run            start what the Run form asks for (commands.py): `choicegraph run` and `choicegraph study`, one after the
@@ -53,8 +61,21 @@ import json
 from collections.abc import Mapping
 from http import HTTPStatus
 
-from ..errors import ChoicegraphError
-from . import calibration_edit, calibration_setup, dashboard, files_page, households, network, pages, scenario_sheet
+from ..errors import ChoicegraphError, SpecError
+from . import (
+    add_step,
+    calibration_edit,
+    calibration_setup,
+    dashboard,
+    estimation_edit,
+    estimation_setup,
+    files_page,
+    households,
+    network,
+    pages,
+    scenario_sheet,
+    summary_edit,
+)
 from .workspace import Workspace
 
 
@@ -101,6 +122,8 @@ class Answers:
                 return ws.graph(query.get("flow"))
             case "flow":
                 return ws.of_flow(name)
+            case "add":
+                return add_step.checked(ws, query) if query.get("name") else add_step.ready(ws)
             case "arrange":
                 return ws.arranged(query.get("flow"))
             case "calibrations":
@@ -136,6 +159,10 @@ class Answers:
             return dashboard.ask(self.dashboard, rest, query)
         if first == "calibration":
             return calibration_setup.ask(ws, self.dashboard.board, rest, query)
+        if first == "estimation":
+            return estimation_setup.ask(ws, rest, query)
+        if first == "summary":
+            return summary_edit.ask(ws, self.dashboard.board, rest, query)
         if first == "network":
             return network.ask(self.roads, route, query)
         return households.ask(self.households, route, query)
@@ -148,10 +175,20 @@ class Answers:
                 return ws.edit(str(body.get("step", "")), body.get("file") or None, str(body.get("op")), args)
             case "calibration":
                 return calibration_edit.edit(ws, body)
+            case "estimation":
+                return estimation_edit.edit(ws, body)
+            case "summary":
+                return summary_edit.edit(ws, body)
+            case "estimate":
+                return ws.estimating.stop() if body.get("stop") else ws.estimating.start(str(body.get("name") or ""))
             case "undo":
                 return ws.undo(body)
             case "run":
-                return ws.runner.plan(body) if body.get("dry") else ws.runner.start(body)
+                if body.get("dry"):
+                    return ws.runner.plan(body)
+                if ws.estimating.running():
+                    raise SpecError(f"the estimation {ws.estimating.name} is still going; stop it first")
+                return ws.runner.start(body)
             case "stop":
                 return ws.runner.stop(str(body.get("name") or "") or None)
         first, _, rest = route.partition("/")

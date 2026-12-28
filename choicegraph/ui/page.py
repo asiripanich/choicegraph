@@ -22,9 +22,12 @@ ROWS = "rows"
 MANY = 12  # settings with more entries than this start closed
 
 
-def sentence(words: Words, label: str, step: "StepDecl", summary: list[str]) -> str:
-    """What the step does, in one sentence: the extension's words, else the step's own description."""
-    said = words.steps.get(label) or str(step.options.get("description") or "") or (summary[0] if summary else "")
+def sentence(words: Words, label: str, step: "StepDecl", summary: list[str], own: str = "") -> str:
+    """What the step does, in one sentence: what the project itself says of it (own), else the extension's
+    words, else the description that came with it."""
+    said = (
+        own or words.steps.get(label) or str(step.options.get("description") or "") or (summary[0] if summary else "")
+    )
     said = re.split(r"(?<=[a-z)])\.\s", said.strip())[0]
     if not said:
         return ""
@@ -150,10 +153,15 @@ def _files(settings: dict) -> list[tuple[str, str]]:
 
 
 # ---------------------------------------------------------------------- settings
-def groups_of(rows: list[dict], words: Words, label: str, file: str) -> list[dict]:
+def said_of(said: dict, key: str) -> str:
+    """What a setting does, by the words of its step (words.yaml): a sentence, or the `says` of a mapping."""
+    word = said.get(key)
+    return str((word.get("says") if isinstance(word, dict) else word) or "")
+
+
+def groups_of(rows: list[dict], said: dict, file: str) -> list[dict]:
     """A step's settings (`with:`) as tables of values: the plain ones together, and one table for each setting that
-    is a mapping. rows: {key, now, starter, filled}, the values as read."""
-    said = words.settings.get(label, {})
+    is a mapping. rows: {key, now, starter, filled}, the values as read. said: the words for them."""
     plain: list[dict] = []
     out: list[dict] = []
     for row in rows:
@@ -184,7 +192,7 @@ def _group(row: dict, path: tuple[str, ...], now: dict, starter: Any, said: dict
     heads = said.get("heads")
     return {
         "title": plain_name(title) if title.isidentifier() else title,
-        "says": str(said.get(title) or ""),
+        "says": said_of(said, title),
         "file": file,
         "heads": (heads if isinstance(heads, list) else ["Value", "Times"]) if pairs else ["Value"],
         "key": row["key"] if not path else None,
@@ -208,7 +216,7 @@ def _setting(row: dict, path: tuple[str, ...], now: Any, starter: Any, said: dic
     key = path[-1] if path else row["key"]
     return {
         "name": key,
-        "says": str(said.get(key) or ""),
+        "says": said_of(said, key),
         "standard": row["filled"],
         "fixed": bool(row.get("fixed")),
         "pair": pair,
@@ -220,11 +228,10 @@ def _two(value: Any) -> tuple[Any, Any]:
     return (value[0], value[1]) if isinstance(value, list) and len(value) == 2 else (value, None)
 
 
-def matrix_groups(raw: dict, words: Words, label: str, file: str, starter: dict | None) -> list[dict]:
+def matrix_groups(raw: dict, said: dict, file: str, starter: dict | None) -> list[dict]:
     """The settings of a trip matrices step: how trips are counted, and its classes."""
     from .step_edits import flow
 
-    said = words.settings.get(label, {})
     base = starter if starter is not None else raw
 
     def cell(path: tuple[str, ...], shown: Callable[[Any], str] = flow, **more: object) -> dict:
@@ -240,9 +247,7 @@ def matrix_groups(raw: dict, words: Words, label: str, file: str, starter: dict 
     out = []
     counted = raw.get("od_matrices")
     if isinstance(counted, dict):
-        rows = [
-            {"name": str(k), "says": str(said.get(k) or ""), "cells": [cell(("od_matrices", str(k)))]} for k in counted
-        ]
+        rows = [{"name": str(k), "says": said_of(said, k), "cells": [cell(("od_matrices", str(k)))]} for k in counted]
         out.append({"title": "How trips are counted", "says": "", "file": file, "heads": ["Value"], "rows": rows})
     classes = raw.get("classes")
     if isinstance(classes, dict):
@@ -265,12 +270,12 @@ def matrix_groups(raw: dict, words: Words, label: str, file: str, starter: dict 
             ]
             rows.append({"name": str(name), "says": "", "cells": cells})
         heads = ["Trip modes", "People per vehicle", "Only where"]
-        says = str(said.get("classes") or "One matrix per class.")
+        says = said_of(said, "classes") or "One matrix per class."
         out.append({"title": "Classes", "says": says, "file": file, "heads": heads, "rows": rows})
     return out
 
 
-def file_tables(raw: dict, words: Words, label: str, file: str, starter: dict | None) -> list[dict]:
+def file_tables(raw: dict, file: str, starter: dict | None) -> list[dict]:
     """The tables a step's own file lists under its name (write_tables: the file and the columns of each)."""
     base = starter if starter is not None else raw
     rows = []

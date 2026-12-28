@@ -15,6 +15,17 @@ can change between releases, and no compatibility shims are kept.
 - **The order of the run is arranged in the browser app.** Its stages are one list, moved by arrows or dragged, and a loop is a box around those it repeats: a stage goes in
   or out over its edge. Loops and flows are added and taken out there too. All of it is written to `run:` in project.yaml, each comment staying with its line
   ([The order of the run](docs/ui-model.md#the-order-of-the-run)).
+- **ActivitySim's models of six regions as an example**, `examples/activitysim`: MTC, MTC extended, ARC, MWCOG, PSRC, SEMCOG and SANDAG. One command downloads a model and its
+  data from the source and makes a project that runs with no edit ([ActivitySim's models](docs/activitysim-models.md)).
+- **Every setting of a step has a control in the browser app**, with a sentence on what it does and where its value comes from: how many zones are sampled, how shadow prices
+  are found, time windows, blocks and memory of its own, and what each kind of step takes. They were boxes of YAML for `with:` and `shadow_pricing:` alone. The bar of changes
+  lists `blocks:`, `chunk_mb:` and the other keys of `steps:` too ([Settings of a step](docs/ui-model.md#settings-of-a-step)).
+- **`choicegraph schema` says in plain words what each key of a step and a model does**, for the editor that reads it.
+- **A step can be added in the browser app**: one that the starter has ready, one of another starter, whose files are copied into the project, or a new one. A new one is a yes or
+  no, one of a list, one of the zones, shares from a table, or a Python function, and starts with a file that runs. The app says what of a ready one would not fit before it is
+  added, and Undo takes the files that it made away again ([Add a step](docs/ui-model.md#add-a-step)).
+- **`probabilities:` with `match: []`, the same shares for every row, stopped the run**, though lint passed it. It draws from the one row of the table now.
+- In the browser app, a rule or an attribute for an option called `yes` or `no` could not be written.
 - **An example for fractional runs**, `examples/mtc_segments`: the 5,000 households of prototype_mtc as 1,477 weighted segments, each with the probability
   of every number of cars, and the expected households by zone ([Micro and fractional runs](docs/concepts/micro-fractional.md#try-it-car-ownership-by-segment)).
 - **A run uses every core with nothing set.** It counts the households, the cores and the free memory, and picks one number of blocks for the whole run: as many at once as
@@ -84,6 +95,19 @@ can change between releases, and no compatibility shims are kept.
   a survey can be set there too ([Set one up](docs/ui-run.md#set-one-up)).
 - **A calibration is accepted in the browser app.** **Accept these numbers** on its report writes what `choicegraph calibrate NAME --accept` writes, and each number is then in the
   changes list, with Undo ([Accept its numbers](docs/ui-results.md#accept-its-numbers)).
+- **An estimation is set up, fitted and accepted in the browser app.** **Estimate it** on the Run tab picks the survey, the models and which of their numbers are fitted, starts
+  the fit, and shows what it found: how much better the choices are explained, the share of each option in the survey and in the model before and after, and how sure each number
+  is. **Accept these numbers** writes what `choicegraph estimate NAME --accept` writes, and each number is then in the changes list, with Undo.
+  The numbers that stay are listed too, those that an import from ActivitySim holds (`constrain` T) among them, and **Fit it** lets one go
+  ([Estimate in the app](docs/ui-estimate.md)).
+- **`choicegraph estimate` writes `shares.csv`**, the share of each option in the survey, in the model as it was and in the model as fitted ([its files](docs/estimation.md)).
+- **A summary is made in the browser app.** **+ New summary** on the Results tab asks which rows to count and what to show of them, shows the table while you choose, and writes a
+  line of `models/summaries.yaml`. **Change** on a summary's table changes it or takes it away
+  ([Your own summaries and groups](docs/ui-summaries.md)).
+- **Runs that are already made have a new or a changed summary at once**, in the browser app and in `choicegraph compare`: it is counted from the tables that the run kept,
+  and nothing runs again.
+- **A saved segment can be changed, renamed and taken out in the browser app**, and the comments of `segments.yaml` stay.
+- A summary's `description:` is shown on its table on the Results tab.
 - **The browser app shows any ActivitySim region as it shows the Bay Area**, as the next five lines say. No model chooses otherwise.
 - **A project says how each mode is drawn**: `looks:` in its `words.yaml` has `walk`, `bike`, `car`, `taxi` or `transit` for a mode
   ([What a project can tell the page](docs/ui-results.md#what-a-project-can-tell-the-page)). A mode without words goes by the nest that it is in, and the transit modes of

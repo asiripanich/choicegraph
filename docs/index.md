@@ -26,6 +26,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | change and run a model without installing it | [Run a model in your browser](in-your-browser.md) |
 | let an AI agent do it with you | [Agent skills](agent-skills.md) |
 | bring your own ActivitySim configs | [Import your ActivitySim configs](import-activitysim.md) |
+| run an ActivitySim model of another region | [ActivitySim's models](activitysim-models.md) |
 | see a whole region modelled, step by step | [The Bay Area](bay-area.md), or [Brisbane](brisbane.md) from open data only |
 | see what a policy changes, and how sure that is | [Scenarios](scenarios.md), and [How sure is a forecast?](how-sure.md) |
 | know what works today | [Status](status.md) |
@@ -83,6 +84,7 @@ agent-skills
 :caption: Examples
 
 MTC loop <mtc-loop>
+ActivitySim's models <activitysim-models>
 All examples <examples>
 The Bay Area <bay-area>
 Build a model from open data (Brisbane) <brisbane>

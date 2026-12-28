@@ -24,6 +24,7 @@ import yaml
 from .._yaml import load_yaml, parsed, with_names
 from ..core.packages.step_changes import KINDS, PLACES, merge
 from ..errors import SpecError
+from ..schema import STEP_SETTINGS
 from ..spec_files import named_file
 from . import arrange, loops, numbers, settings_changed
 from .changes import (
@@ -41,8 +42,8 @@ from .changes import (
 from .edits import Change, EditError
 from .files import as_was, plain, read
 from .given import Number, starter_of
-from .settings import kind_of, schema_at
-from .step_edits import TAKE_OUT, _steps_as_block, flow, set_step_change
+from .settings import GONE, kind_of, schema_at
+from .step_edits import TAKE_OUT, _steps_as_block, flow, label_of, set_step_change
 
 if TYPE_CHECKING:
     from .workspace import Workspace, _Loaded
@@ -52,6 +53,7 @@ PACKAGE = "package.yaml"  # a package's list of its steps
 ORDER = ""  # where a change of that list is listed: under no step, as "Run order"
 PLACE = "place"  # the key of a step's place in the run, whichever word steps: says it with
 OF_RUN = ("loop", "run")  # the kinds of change of run:, beside those of steps:
+OF_SETTINGS = ("key", "note", "file")  # and those of the other settings files
 NOTHING = object()  # where an entry says nothing; null takes a setting of the starter's out
 OUT = ("place", "in the run", "runs", "taken out")  # what is said of a step taken out (_entry_parts)
 
@@ -78,7 +80,8 @@ class Item:
 
     id: str
     steps: list[str]  # the steps it changes, the one it is listed under first; or a page of the app (GROUPS)
-    kind: str  # number, text, row, term, entry, setting, place, loop or run; of a settings file key, note or file, a whole one
+    # number, text, row, term, entry, setting, place, step, loop or run; of a settings file key, note or file, a whole one
+    kind: str
     name: str
     at: str  # which alternative, purpose or type a number is for
     was: str | None
@@ -91,10 +94,10 @@ class Item:
     table: str = ""  # the coefficients CSV that a number is of, as the page names it
     # its cells there: the coefficient, the row's index, the column (None: the whole row), and what each was
     cells: list[tuple[str, str, str | None, str]] = field(default_factory=list)
-    key: list | None = None  # the path in its settings file, of a key
+    key: list | None = None  # the path in its file, of a setting that the app shows as a row
     group: str = ""  # the page of the app that it is listed under
     nothing: str = ""  # what is said where was, now or held is None
-    added: bool = False  # it is a key that its settings file did not have before the app
+    added: bool = False  # it is a key that its file, or the starter's, did not have before
     path: Path = field(repr=False, default=Path())
     of: str = field(repr=False, default="")  # its id among the changes of its file
     since: list[str] = field(repr=False, default_factory=list)  # the ids among those the app made since it started
@@ -224,6 +227,7 @@ def changes(ws: "Workspace") -> list[Item]:
                     was=c.was, now=c.now, file=shown, here=here, older=older or not here, path=path, of=c.id,
                     held=held if here and older else None, since=[p.id for p in part] if here else [],
                     table=shown if path.suffix == ".csv" else "", cells=_cells(c),
+                    key=list(c.at) if c.kind == "entry" else None, added=c.kind == "entry" and c.was is None,
                 )
             )  # fmt: skip
     out += _number_items(ws, loaded)
@@ -438,7 +442,7 @@ def _step_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
             out.append(
                 Item(
                     _id(PROJECT, sid, key, str(now)), [sid], kind, name, "", was, now, PROJECT, here, older,
-                    held, held_changed=here and older and not key, path=path, of=key, since=[key] if here else [],
+                    held, held_changed=here and older and not key, path=path, of=key, since=[key] if here else [], key=_row_at(sid, key), added=was is None,
                 )
             )  # fmt: skip
     for sid, theirs in old.items():
@@ -451,10 +455,15 @@ def _step_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
             out.append(
                 Item(
                     _id(PROJECT, sid, key, "gone"), [sid], kind, name, "", now, was, PROJECT, here, not here,
-                    path=path, of=key, since=[key] if here else [],
+                    path=path, of=key, since=[key] if here else [], key=_row_at(sid, key),
                 )
             )  # fmt: skip
     return out
+
+
+def _row_at(sid: str, key: str) -> list | None:
+    """The path in project.yaml of what a step's entry says; None for the whole entry and for a place."""
+    return None if key in ("", PLACE) else ["steps", sid, *key.split("\0")]
 
 
 def entries_of(ws: "Workspace", loaded: "_Loaded", text: str) -> dict[str, Any]:
@@ -476,18 +485,23 @@ Parts = dict[str, dict[str, tuple]]  # a step -> the key of each thing its entry
 def _parts(ws: "Workspace", loaded: "_Loaded", text: str, other: Parts | None = None, mine: str | None = None) -> Parts:
     """What steps: says in a text of project.yaml. other: what it says in another, to compare with: a mapping that
     stands where the other has one value is one thing here too, a step that only the other adds is taken out here, and
-    one that only this adds is no change. A place that both say in the same words is another one when the order of the
+    one that only this adds is a change if the app adds it. A place that both say in the same words is another one when the order of the
     entries, in which they apply, makes the run another: what the step runs beside now is then said after `now`.
     mine: the text as the app alone would have it, when it is not this one."""
     entries = entries_of(ws, loaded, text)
     if other is None:
         return {sid: dict(_entry_parts(ws, loaded, sid, entry)) for sid, entry in entries.items()}
     out: Parts = {sid: {"": OUT} for sid, p in other.items() if _adds(ws, loaded, sid, p) and sid not in entries}
+    apps = entries if mine is None else entries_of(ws, loaded, mine)
     for sid, entry in entries.items():
         theirs = other.get(sid, {})
         said = dict(_entry_parts(ws, loaded, sid, entry, theirs.keys()))
-        out[sid] = said if _adds(ws, loaded, sid, theirs) or not _adds(ws, loaded, sid, said) else {}
-    apps = entries if mine is None else entries_of(ws, loaded, mine)
+        if _adds(ws, loaded, sid, theirs) or not _adds(ws, loaded, sid, said):
+            out[sid] = said
+        elif sid in apps and PLACE in said:  # the app added it
+            out[sid] = {**said, PLACE: ("step", "the step", None, said[PLACE][3])}
+        else:
+            out[sid] = {}
     for sid, beside in _moved_by_order(ws, loaded, entries, out, other, list(apps)).items():
         out[sid][PLACE] = (*out[sid][PLACE], beside)
     return out
@@ -544,6 +558,11 @@ def _entry_parts(
     placed = ", ".join(f"{word.replace('_', ' ')} {entry[word]}" for word in PLACES if word in entry)
     if placed:
         yield PLACE, ("place", "place in the run", "the starter's", placed)
+    for word in STEP_SETTINGS:
+        if word in entry and word != "with" and word not in KINDS:
+            first, value = ws.starter_key(loaded, sid, word), entry[word]
+            gone = value is None and word != "chunk_mb"  # for which null says no limit
+            yield word, ("setting", word, None if first is GONE else flow(first), None if gone else flow(value))
     base, prices = ws.starter_settings(loaded, sid)
     starts: list[tuple[str, dict]] = [("with", base), ("shadow_pricing", prices)]
     for word, start in starts:
@@ -655,7 +674,7 @@ def take_back(
         if original is not None and as_it_was:
             left = original
         elif path == ws.root / PROJECT:
-            of_steps = [i for i in mine if i.kind not in OF_RUN and i.key is None]
+            of_steps = [i for i in mine if i.kind not in OF_RUN and i.kind not in OF_SETTINGS]
             body = _project_without(ws, loaded, plain(text), of_steps, made_here, every)
             limits = [i for i in mine if i.kind == "loop"]
             body = arrange.take_back(ws, loaded, body, [i.of for i in mine if i.kind == "run"], made_here)
@@ -682,12 +701,41 @@ def take_back(
     if wanted is None:
         out = [path for path, steps in ws.session.steps_of.items() if path not in bases and (every or step in steps)]
         made += [c for path in out for c in _out_of_the_run(ws, loaded, path)]
+    made = _with_its_files(ws, loaded, made)
     some = [n for i in items for n in i.numbers]
     return numbers.take_back(ws, loaded, made, some, step, every, made_here)
 
 
+def _with_its_files(ws: "Workspace", loaded: "_Loaded", made: list[Change]) -> list[Change]:
+    """These changes, and of a step that the app added and that they take out, the files that the app made for it: not one
+    that someone else wrote in, or that another step reads."""
+    left: dict[str, set[str]] = {}  # a package -> the steps that its list, or steps:, still names
+    for c in made:
+        if c.path == ws.root / PROJECT:
+            before, after = (set(entries_of(ws, loaded, t or "")) for t in (c.before, c.after))
+            left[PROJECT] = before - after
+        elif c.path.name == PACKAGE:
+            before, after = ({f"{c.path.parent.name}.{x}" for x in _names(t)} for t in (c.before, c.after))
+            left[str(c.path)] = before - after
+    gone = {sid for names in left.values() for sid in names}
+    files = [
+        path
+        for path, sid in ws.session.made_for.items()
+        if sid in gone and path.exists() and ws.session.mine(path) == read(path)
+        if set(loaded.files(ws).get(path.resolve(), [sid])) <= gone
+    ]
+    return [c for c in made if c.path not in files] + [Change(path, read(path), None) for path in files]
+
+
+def _names(text: str | None) -> list[str]:
+    """The steps that a package.yaml lists by name, in every stage."""
+    steps = (load_yaml(plain(text or "")) or {}).get("steps") or []
+    listed = [x for items in steps.values() for x in items] if isinstance(steps, dict) else steps
+    return [label_of(x) for x in listed]
+
+
 def _keys(items: list[Item]) -> list[tuple]:
-    return [tuple(i.key) for i in items if i.key is not None]
+    return [tuple(i.key) for i in items if i.kind in OF_SETTINGS and i.key is not None]
 
 
 def _out_of_the_run(ws: "Workspace", loaded: "_Loaded", path: Path) -> list[Change]:
@@ -731,7 +779,7 @@ def _held_only(ws: "Workspace", loaded: "_Loaded", path: Path, bases: dict, stay
         return True
     parts = {sid: p for sid, p in _parts(ws, loaded, then).items() if not _adds(ws, loaded, sid, p)}
     had = {(sid, key, said[3]) for sid, p in parts.items() for key, said in p.items()}
-    return had == {(i.steps[0], i.of, i.now) for i in stay if i.kind not in OF_RUN and i.key is None}
+    return had == {(i.steps[0], i.of, i.now) for i in stay if i.kind not in OF_RUN and i.kind not in OF_SETTINGS}
 
 
 def _project_without(
