@@ -349,7 +349,7 @@ class Range {
   // what scrolls up and down: the table, or the page around one that shows whole
   scroller(sideways = 0) { return this.root.scrollHeight > this.root.clientHeight + 1 || sideways ? this.root : this.root.closest(".page") || this.root; }
   // Calls step(x, y) as the mouse moves with its button down, or a finger. Once that is true it also scrolls at the edges, ways:
-  // whether sideways, and whether up and down. done(let_go): at the end, false when the browser broke it off
+  // whether sideways, and whether up and down. done(letGo): at the end, false when the browser broke it off
   follow(step, ways, done = () => {}) {
     this.stop();
     let [x, y, frame, on] = [0, 0, 0, false];
@@ -370,12 +370,12 @@ class Range {
     // a finger that taps lifts before the page hears of a mouse, so it is the next touch that ends this: it swipes the table
     const events = [["pointermove", move], ["pointerup", () => this.stop(true)], ["pointercancel", () => this.stop()], ["pointerdown", () => this.stop()]];
     for (const [name, does] of events) addEventListener(name, does, true);
-    this.#drag = (let_go) => { for (const [name, does] of events) removeEventListener(name, does, true); cancelAnimationFrame(frame); done(let_go); };
+    this.#drag = (letGo) => { for (const [name, does] of events) removeEventListener(name, does, true); cancelAnimationFrame(frame); done(letGo); };
   }
-  stop(let_go = false) {  // whether there was something to end
+  stop(letGo = false) {  // whether there was something to end
     const drag = this.#drag;
     this.#drag = null;
-    if (drag) drag(let_go);
+    if (drag) drag(letGo);
     return Boolean(drag);
   }
   grip(e) { e.preventDefault(); if (this.a) this.#choosing("", this.a); }  // a finger drags the corner of what is chosen

@@ -156,11 +156,11 @@ class Lines {
       to = r && of && r.of === of && !mine.includes(r.some[0]) ? { t: r.some[0], after: of.indexOf(r.some) > of.findIndex((some) => some[0] === mine[0]) } : null;
       if (to) mark(el, "drop", to.after && "after");
       return true;
-    }, [false, true], (let_go) => {
+    }, [false, true], (letGo) => {
       const at = to;
       clear();
-      if (let_go) setTimeout(() => { this.dragged = false; });  // after the click, which is still to come where Escape ended it
-      if (let_go && at) this.#edit(() => this.#put(mine.map((t) => this.near.get(t)), at.t, at.after));
+      if (letGo) setTimeout(() => { this.dragged = false; });  // after the click, which is still to come where Escape ended it
+      if (letGo && at) this.#edit(() => this.#put(mine.map((t) => this.near.get(t)), at.t, at.after));
     });
   }
 }
