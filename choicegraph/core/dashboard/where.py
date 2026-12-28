@@ -97,21 +97,18 @@ def cannot(index: Index) -> dict[str, str]:
 
 
 def first(panels: Mapping[str, dict], whys: Mapping[str, str], column: str) -> str:
-    """The panel to look at first: the one whose largest share moved most in the column, else the first that can be shown.
-    panels: as JSON has them, in their order."""
-    best, most = "", 0.0
-    for name, panel in panels.items():
+    """The panel to look at first: the one whose largest share moved most in the column, one with many rows before one with few;
+    else the first that can be shown. panels: as JSON has them, in their order."""
+
+    def moved(name: str) -> tuple[bool, float]:
+        panel = panels[name]
         big = (panel.get("biggest") or {}).get(column)
-        if (
-            whys.get(name) == ""
-            and panel["value"] == "share"
-            and big
-            and panel["step"]
-            and not (panel["few"] or panel["by_zone"])
-        ):
-            if abs(big["change"]) > most:
-                best, most = name, abs(big["change"])
-    return best or next((name for name in panels if whys.get(name) == ""), "")
+        if panel["value"] != "share" or not big or not panel["step"] or panel["by_zone"]:
+            return False, 0.0
+        return not panel["few"], abs(big["change"])
+
+    can = [name for name in panels if whys.get(name) == ""]
+    return max(can, key=lambda name: moved(name) if moved(name)[1] else (False, 0.0), default="")
 
 
 def asked(index: Index, panel: dict, key: str, nest: bool, at: str, by: str | None, column: str) -> Asked:

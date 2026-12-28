@@ -160,7 +160,7 @@ function Card({ view, ground, panel, base, asks, some, go, clear }) {
       ${drawn ? html`<div class="cmap-box"><${ZoneMap} zones=${zones} shade=${(i) => fill[i]} shadeKey=${fill} scene=${scene} zoneSays=${(i) => on.has(i) ? tip(on.get(i), words) : zones.names[i] || (view.by ? "" : `Zone ${zones.ids[i]}: none`)}
           onZone=${(i) => pin(i === pinned ? -1 : i)} says=${`Map of ${what}: ${alone ? "how many" : "the change"} in each ${area ? area.said.toLowerCase() : "zone"}. The list beside it says the same.`}>
           <${Key} paint=${paint} words=${words} /><//></div>`
-        : html`<p class="mut cmap-none">There is no map: ${ground.why || "nothing says where the zones are"}. The list says the same.</p>`}
+        : html`<p class="mut cmap-none">There is no map here. ${first(ground.why || "nothing says where the zones are")}. The list says the same.</p>`}
       <${List} entries=${entries} paint=${paint} words=${words} pinned=${pinned} pin=${pin} over=${setOver} on=${on} />
     </div>
     ${unclear > moved / 2 ? html`<p class="cwarn sm">In ${whole(unclear)} of the ${whole(moved)} ${area ? "areas" : "zones"} with a change, it could be chance: too few households changed there.${larger(view) ? html` Larger areas tell more: <button class="link" onClick=${() => go({ area: larger(view).column })}>show ${larger(view).said.toLowerCase()} (${larger(view).n})</button>.` : ""}</p>` : null}
@@ -192,7 +192,7 @@ function Key({ paint, words: { unit, alone } }) {
   const back = (scale) => html`<span class="cramp">${[...scale].map((c, k) => ({ c, k })).reverse().map(({ c, k }) => html`<span key=${c}><i style=${{ background: c }}></i>${k > 0 && ends[k - 1] !== undefined ? html`<b>${said(ends[k - 1], "\u2212")}</b>` : null}</span>`)}</span>`;
   if (alone) return own.length ? html`<div class="ckeys"><div><span>Few</span>${strip(own, "")}<span>Many</span></div></div>` : null;
   return html`<div class="ckeys">
-    ${less.length || more.length ? html`<div>${less.length ? html`<span>Less</span>${back(less)}` : null}${more.length ? html`${strip(more, "+")}<span>More</span>` : null}</div>` : html`<div><span>No clear change</span></div>`}
+    ${less.length || more.length ? html`<div>${less.length ? html`<span>Less</span>${back(less)}` : null}${more.length ? html`${strip(more, "+")}<span>More</span>` : null}</div>` : html`<div><span>${chance ? "No clear change" : "No change"}</span></div>`}
     ${chance ? html`<div><span class="cramp"><span><i style=${{ background: CHANCE.less }}></i></span><span><i style=${{ background: CHANCE.more }}></i></span></span><span>Could be chance</span></div>` : null}</div>`;
 }
 
@@ -203,7 +203,7 @@ function List({ entries, paint, words, pinned, pin, over, on }) {
   const sorted = useMemo(() => entries.filter((e) => alone ? e.x : e.change).sort((a, b) => b.clear - a.clear || (b.x === null) - (a.x === null) || Math.abs(b.x) - Math.abs(a.x) || Math.abs(b.change) - Math.abs(a.change)), [entries]);
   const clear = sorted.filter((e) => e.clear).length, own = on.get(pinned);
   const shown = sorted.slice(0, all ? MOST : LISTED);
-  return html`<div class="cmap-list"><h3>${alone ? "The most" : clear ? "The largest clear changes" : "No change is clear"}</h3>
+  return html`<div class="cmap-list"><h3>${alone ? "The most" : clear ? "The largest clear changes" : sorted.length ? "No place has a clear change" : "No place has a change"}</h3>
     ${own ? html`<div class="cmap-own" role="status"><p><strong>${own.name}</strong> <button class="link" onClick=${() => pin(-1)} aria-label=${`Let go of ${own.name}`}>Close</button></p>
       <p>${alone ? count(own.was) : html`${own.change ? saidChange(own.x, unit) : "No change"}${own.change && saidRange(own, unit) ? html` <span class="mut">(${saidRange(own, unit)})</span>` : ""}<br /><span class="mut sm">${base}: ${count(own.was)}. ${run}: ${count(own.now)}.${!own.change || own.clear ? "" : " Could be chance."}</span>`}</p></div>` : null}
     <ol onPointerLeave=${() => over(-1)}>${shown.map((e) => html`<li key=${e.name}><button class=${e.clear ? "" : "cchance"} aria-pressed=${e.i === pinned && e.i >= 0} disabled=${e.i < 0} title=${tip(e, words)} onPointerEnter=${() => over(e.i)} onClick=${() => pin(e.i === pinned ? -1 : e.i)}>

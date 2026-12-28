@@ -621,7 +621,7 @@ def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
     page.get_by_role("button", name="On a map").click()
     page.get_by_role("heading", name="Where short_walks differs from base").wait_for()
     card = page.get_by_role("article", name="Map")
-    page.get_by_label("Count", exact=True).select_option('["walk"]')
+    page.get_by_role("combobox", name=re.compile("^Count")).select_option('["walk"]')
     card.get_by_role("heading", name="Tours: Walk").wait_for()
 
     def lost(where: str = "true") -> list[tuple[int, int]]:
