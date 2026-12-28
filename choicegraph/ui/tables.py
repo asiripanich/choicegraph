@@ -420,13 +420,20 @@ def _sentence(says: str) -> str:
 def page(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
     """The tables of the project, and one of them with all that it holds. name: "" for the first."""
     entities = loaded.declarations.entities
+    theirs = {  # in the order of the starter: the project's own file has only what it changes
+        n: None
+        for pkg in loaded.declarations.packages.values()
+        for _, said in below(loaded, pkg, ws.root / "packages" / pkg.name / FILE)
+        for n in said
+    }
+    order = [*(n for n in theirs if n in entities), *(n for n in entities if n not in theirs)]
     listed = [
         {"name": n, "columns": len(e.attrs) + len(e.derived), "links": sum(k.source == n for k in loaded.declarations.links.values())}
-        for n, e in entities.items()
+        for n, e in ((n, entities[n]) for n in order)
     ]  # fmt: skip
     if name and name not in entities:
-        raise EditError(f"the project has no table {name}; it has {', '.join(entities)}")
-    name = name or next(iter(entities), "")
+        raise EditError(f"the project has no table {name}; it has {', '.join(order)}")
+    name = name or next(iter(order), "")
     first = next(iter(loaded.declarations.packages), "")
     out = {
         "title": name or "Tables and columns", "says": "What each column holds. A run checks its inputs against it, and lint the formulas.",

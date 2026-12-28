@@ -140,6 +140,8 @@ def edits(camera: Camera) -> None:
     page.keyboard.press("Enter")
     page.get_by_text("was 120").wait_for()
     camera.shoot("ui-tables")
+    page.get_by_role("button", name="Revert all").click()
+    page.get_by_text("Everything is back as it was").wait_for()
 
 
 OTHER_NAMES = {

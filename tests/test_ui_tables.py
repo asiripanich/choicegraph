@@ -192,3 +192,14 @@ def test_the_projects_own_lines_and_comments_stay(ws):
     assert file.read_text(encoding="utf-8") == text
     ws.undo({"all": True})  # as the starter has it, but for what only the project has
     assert said(ws) == {"persons": {"attrs": {"pet": "str"}}}
+
+
+def test_the_tables_keep_their_order_when_one_of_them_changes(ws):
+    def names() -> list[str]:
+        return [t["name"] for t in pages.page(ws, "tables")["tables"]]
+
+    before = names()
+    put(ws, *AGE, "max", value="110")
+    assert names() == before and before[0] == "zones"
+    put(ws, "firms", value={"key": "firm_id"}, new=True)
+    assert names() == [*before, "firms"]
