@@ -28,11 +28,11 @@ We left it, because a number moved to fit would hide why. The [traffic counts](b
 
 ## What it takes
 
-**36 minutes and 4.2 GB of memory for all 3.78 million people**, on a machine with 4 cores and 16 GB. The run went round five times. 6.9% of the car trips changed
+**33 minutes and 4.0 GB of memory for all 3.78 million people**, on a machine with 4 cores and 16 GB. The run went round five times. 6.9% of the car trips changed
 in the second pass, 2.3% and 1.2% in the next two, and 0.9% in the last.
 
 ```console
-$ uv run --extra aequilibrae choicegraph run examples/brisbane/calibrated --name base --blocks 4 --workers 2
+$ uv run --extra aequilibrae choicegraph run examples/brisbane/calibrated --name base
 ```
 
 To run the models once, without the loop, add `--flow models`. They then read [the travel times that the survey gave](brisbane-network.md#check-the-times-before-you-use-them).

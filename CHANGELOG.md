@@ -5,6 +5,14 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **A run uses every core with nothing set.** It counts the households, the cores and the free memory, and picks one number of blocks for the whole run: as many at once as
+  the cores (up to 8) and the memory allow. 500,000 households of the MTC starter take 139 s on 4 cores, where one piece takes 294 s, and 4.3 GB of memory, where one piece takes 2.9 GB. The choices
+  are the same. The first lines of the run say what it picked and why ([What a run picks](docs/workers-memory-chunks.md#what-a-run-picks)).
+  - It is in one piece when blocks would save little time (under about 34,000 households on 4 cores), and when they could change a result: a mean or a rank that the project's own Python works out
+    from every row, rows of an input that link two households, or `save: {checkpoints: ...}`.
+  - `--workers`, `--blocks`, `--memory` and `--cores` still overrule it. `--workers 1` runs one block at a time.
+- **The memory that a run in blocks is expected to take is higher on macOS**, where a process keeps large blocks of memory that it has freed. The whole MTC region took 23% more
+  than was expected there.
 - **The Run tab of the browser app is the graph of the model, and each step on it has its time**, while a run goes and after it. A step that runs is yellow, one in a
   run in blocks says how many of them have done it (`2/4`), and a failed one is red, with the reason beside it. Each pass of a loop has a button with its time and how much of the
   demand it moved. Several runs at once have a button each, and any saved run can be picked, also from the Results tab. The Graph tab is part of it
@@ -45,7 +53,7 @@ can change between releases, and no compatibility shims are kept.
   hold every column of the project, so they have new ones: 13 of trips, and one each of tours and persons.
 - **The Brisbane example makes its own traffic.** The cars of a run of `examples/brisbane/calibrated` go on the roads, with vans, trucks and cars from the towns around
   the region, and everybody chooses again with the new travel times, until under 1% of the car trips change. The whole region, 3.78 million
-  people, takes 36 minutes and 4.2 GB on 4 cores, and a car trip then takes as long as in the travel survey, to about a minute at every distance.
+  people, takes 33 minutes and 4.0 GB on 4 cores, and a car trip then takes as long as in the travel survey, to about a minute at every distance.
   Its models are calibrated again on those times. `--flow models` runs them once without the roads
   ([Its own traffic](docs/brisbane-roads.md)).
 - **`compare` no longer says that the skims changed** beside a scenario that only takes them times a number, in a project with several files of skims.

@@ -66,7 +66,7 @@ A number counts as matched when it is within its tolerance, or within twice the 
 `project/`.
 
 ```console
-$ uv run --extra aequilibrae choicegraph run examples/brisbane/calibrated --name base --blocks 4 --workers 2
+$ uv run --extra aequilibrae choicegraph run examples/brisbane/calibrated --name base
 $ uv run --extra aequilibrae python examples/brisbane/check.py examples/brisbane/calibrated/runs/base
 ```
 
