@@ -578,12 +578,12 @@ rows and peak memory of every step.</p></li>
 <figcaption><strong>Video, 1:12.</strong> How many targets are met, which are still off and why, and what the calibration changed. Recorded with the development version, December 2026, with made-up targets; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p><img alt="the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, the command that keeps the new numbers, and every row before and after beside its target" src="_images/ui-calibration.png" /></p>
+<p><img alt="the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, a button that accepts the new numbers, and every row before and after beside its target" src="_images/ui-calibration.png" /></p>
 <p>A run made by a <a class="reference internal" href="calibration.html"><span class="std std-doc">calibration</span></a> opens on its report. The targets shown are made up.</p>
 <ul class="simple">
 <li><p><strong>The answer first</strong>: how many target rows are met, which are still off, by how much, and why the calibration ended.</p></li>
-<li><p><strong>What to do next</strong>: where the new numbers are, a link that compares them with the base, and the command that makes them your project's own. Until
-you run it, your project does not change.</p></li>
+<li><p><strong>What to do next</strong>: where the new numbers are, a link that compares them with the base, and a button that makes them your project's own. Your
+project does not change until then.</p></li>
 <li><p><strong>Before and after</strong>: a line for each row, from where it was (hollow) to where it is (filled). The green band is the tolerance.</p></li>
 <li><p><strong>Sample</strong>: how many observations the row itself has, such as the 7 tours by taxi of the 2,124 in a survey. Yellow marks a target that
 <a class="reference internal" href="calibration-targets.html#how-sure-is-a-target"><span class="std std-ref">few observations</span></a> make unsure, and a frame one that rests on far too few.</p></li>
@@ -591,11 +591,22 @@ you run it, your project does not change.</p></li>
 <p><strong>Click a row</strong> to see what moved it, by about how much, and what its sample did to its tolerance. It also says when nothing that the calibration may
 change moves a row that is still off:</p>
 <p><img alt="one row opened: from 3.1% to 0.9% against a target of 1.2%, a target that rests on 2 of 190 observations, which makes the tolerance wider, and the shifts that moved it, each with a bar" src="_images/ui-calibration-row.png" /></p>
+<details>
+<summary>What it changed: each shift, and how sure it is</summary>
 <p><strong>What it changed</strong> lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after.
 <strong>could be off</strong> says <a class="reference internal" href="calibration-targets.html#does-anything-hold-this-shift"><span class="std std-ref">how far the shift could go</span></a> before the targets showed it. A shift that hardly any target holds, or
 that rests on few observations, is named under the table:</p>
 <p><img alt="the shifts of the calibration as bars, one opened to its two coefficients, before and after" src="_images/ui-calibration-changed.png" /></p>
-<p>Below are the targets that were only reported, the watched summaries and the passes. <strong>Calibrate again</strong> goes back to <a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref">the Run tab</span></a>.</p>
+<p>Below it are the targets that were only reported, the watched summaries and the passes.</p>
+</details>
+<p><strong>Calibrate again</strong> goes back to <a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref">the Run tab</span></a>.</p>
+<section id="accept-its-numbers">
+<h3>Accept its numbers<a class="headerlink" href="#accept-its-numbers" title="Link to this heading">¶</a></h3>
+<p><strong>Accept these numbers</strong> writes them in your project, as <a class="reference internal" href="calibration.html#keep-it"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">--accept</span></code></span></a> does. Each one is then in the changes list of the <strong>Models</strong> tab, with <strong>Undo</strong>,
+and you can still change it there like any other number:</p>
+<p><img alt="the changes list after a calibration was accepted: each number before and after, with Undo, and Revert all" src="_images/ui-calibrate-accepted.png" /></p>
+<p>When a number is no longer what the calibration started from, the page says which, and writes nothing.</p>
+</section>
 </section>
 <section id="households">
 <h2>Households<a class="headerlink" href="#households" title="Link to this heading">¶</a></h2>
@@ -845,7 +856,10 @@ project, so run it again after you change one.</p>
 </li>
 <li><a class="reference internal" href="#what-people-could-choose">What people could choose</a></li>
 <li><a class="reference internal" href="#how-it-ran">How it ran</a></li>
-<li><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a></li>
+<li><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a><ul>
+<li><a class="reference internal" href="#accept-its-numbers">Accept its numbers</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#households">Households</a><ul>
 <li><a class="reference internal" href="#find-a-household">Find a household</a></li>
 <li><a class="reference internal" href="#one-person">One person</a></li>

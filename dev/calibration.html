@@ -446,7 +446,7 @@ project changes until you accept it.</p>
 <p><strong>Coming from ActivitySim:</strong> you do not adjust constants by hand after each run. One command runs the models, works out what each
 coefficient does to every target, and moves them all at once. The adjustment by <code class="docutils literal notranslate"><span class="pre">ln(target</span> <span class="pre">/</span> <span class="pre">model)</span></code> is there too, as
 <a class="reference internal" href="calibration-file.html#the-log-ratio-adjustment"><span class="std std-ref">a method</span></a>.</p>
-<p>You write one file, <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/calibration.yaml</span></code>, with the target CSVs beside it, or the name of
+<p>Set it up <a class="reference internal" href="ui-run.html#set-one-up"><span class="std std-ref">in the browser app</span></a> with no file to write, or write one file, <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/calibration.yaml</span></code>, with the target CSVs beside it, or the name of
 <a class="reference internal" href="calibration-targets.html#targets-from-a-survey"><span class="std std-ref">your survey</span></a>. Then four commands:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--calibration</span> work_modes    <span class="c"># what will move, and for which targets</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes               <span class="c"># find the shifts, run them, report</span>
@@ -469,7 +469,7 @@ coefficient does to every target, and moves them all at once. The adjustment by 
 <td><p>every key, row patterns, methods, how it works, all limitations, time and memory</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref">The browser app</span></a></p></td>
-<td><p>the same with buttons: what will move, each pass as it runs, and the report</p></td>
+<td><p>the same with buttons: set it up, follow each pass, read the report and accept its numbers</p></td>
 </tr>
 </tbody>
 </table>
@@ -481,6 +481,7 @@ coefficient does to every target, and moves them all at once. The adjustment by 
 rides and take transit less than the targets say. The targets are invented.</p>
 <section id="write-the-calibration">
 <span id="1-write-the-calibration"></span><h3>1. Write the calibration<a class="headerlink" href="#write-the-calibration" title="Link to this heading">¶</a></h3>
+<p><a class="reference internal" href="ui-run.html#set-one-up"><span class="std std-ref">The app writes these files for you</span></a>. By hand, they are:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>calibrations/work_modes/
   calibration.yaml
   work_tour_modes.csv

@@ -8,15 +8,12 @@ const passes = (n) => `${n} ${n === 1 ? "pass" : "passes"}`;
 
 // list: the project's calibrations; name: the picked one; what: its plan, once read; form, setForm: what is typed; runs: the
 // saved ones; send(body, form): start it, and what the form holds then; lint: the problems of the project itself, already shown; open: opens a step;
-// above: the calibration that the page already offers to carry on
-export function CalibrateForm({ list, name, pick, what, form, setForm, runs, send, lint, open, here, above }) {
+// above: the calibration that the page already offers to carry on; setUp(name): the page that changes one, or makes one with no name
+export function CalibrateForm({ list, name, pick, what, form, setForm, runs, send, lint, open, here, above, setUp }) {
   const [asking, setAsking] = useState(null);  // the saved run that a second click replaces
-  if (!list.length) return html`<div>
-    <p>This project has no calibration yet. One is a file that says which numbers of a model may move, and the targets to meet:</p>
-    <pre class="mono cfile">calibrations/work_modes/
-  calibration.yaml      the numbers that may move, the targets
-  work_tour_modes.csv   what the shares should be</pre>
-    <p class="mut">The page Calibration of the docs has one to copy. It shows up here once it is saved.</p></div>`;
+  const more = html`<button class="btn" onClick=${() => setUp("")}>+ New calibration</button>`;
+  if (!list.length) return html`<div><p>A calibration moves the numbers that you pick until the model gives the shares that you ask for, such as those of a survey.</p>
+    <p class="mut">This project has none yet.</p><div class="run-tools">${more}</div></div>`;
   const last = (n) => runs.find((r) => r.name === n && r.calibration);
   const chosen = list.find((c) => c.name === name);
   const set = (k) => (e) => { setAsking(null); setForm({ ...form, [k]: e.target.value }); };
@@ -36,6 +33,7 @@ export function CalibrateForm({ list, name, pick, what, form, setForm, runs, sen
         ${c.description ? html`<span class="mut sm">${first(c.description)}</span>` : null}
         ${c.stopped && c.stopped.passes ? html`<span class="mut sm">Stopped after pass ${c.stopped.passes}</span>` : null}
         ${last(c.name) ? html`<span class="mut sm">Last time: ${last(c.name).calibration.met} of ${last(c.name).calibration.rows} target rows met</span>` : null}</button></li>`)}</ul>
+    <div class="run-tools">${chosen ? html`<button class="btn" onClick=${() => setUp(name)}>Change ${name}</button>` : null}${more}</div>
     ${trouble.length ? html`<div class="fit bad why">${trouble.map((t) => html`<p>${t}</p>`)}</div>` : null}
     ${chosen && chosen.stopped && chosen.name !== above ? html`<${CarryOn} key=${name} c=${chosen} send=${send} lint=${lint} />` : null}
     ${chosen && !trouble.length ? what && what.plan ? html`<${Plan} key=${name} what=${what} limit=${Number(form.passes) || what.passes} open=${open} here=${here} />` :

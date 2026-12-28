@@ -558,12 +558,43 @@ parent's <code class="docutils literal notranslate"><span class="pre">run:</span
 <figcaption><strong>Video, 1:08.</strong> See what a calibration will do, start it, stop it, carry it on, and open its report. Recorded with the development version, December 2026, with made-up targets; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p>A <a class="reference internal" href="calibration.html"><span class="std std-doc">calibration</span></a> moves numbers of a model until the run meets your targets. Write its file and its targets first
-(<a class="reference internal" href="calibration.html#write-the-calibration"><span class="std std-ref">how to</span></a>). Then choose <strong>Calibrate it</strong> on the Run tab, beside <strong>Run the model</strong>: the app lists what it finds in <code class="docutils literal notranslate"><span class="pre">calibrations/</span></code>.
-The targets in these pictures are made up.</p>
+<p>A <a class="reference internal" href="calibration.html"><span class="std std-doc">calibration</span></a> moves numbers of a model until the run meets your targets. Choose <strong>Calibrate it</strong> on the Run tab, beside <strong>Run the model</strong>:
+set one up there, start it, read its report and accept its numbers. The targets in these pictures are made up.</p>
+<section id="set-one-up">
+<h3>Set one up<a class="headerlink" href="#set-one-up" title="Link to this heading">¶</a></h3>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/set-up-a-calibration.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/729ed07a8226fb685c5a918f17c7390cca2f926b/videos/set-up-a-calibration.mp4" aria-label="Video: Set up a calibration in the browser, 1:09"></video>
+<figcaption><strong>Video, 1:09.</strong> Type what the model should match, pick what may move, run it, and accept the new numbers. Recorded with the development version, December 2026, with made-up targets; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><strong>+ New calibration</strong> opens a page of three parts. Nothing is written until you press <strong>Make the calibration</strong>.</p>
+<p><strong>1. What it should meet.</strong> Pick a decision of the model, and the page shows what your last run gave. Type what each row should be beside it. The mark on a bar
+is your target:</p>
+<p><img alt="a new calibration: each mode of the tours to work with the share that the model gives now, as a number and a bar, and a box with its target" src="_images/ui-calibrate-new.png" /></p>
+<ul class="simple">
+<li><p><strong>Only where</strong> takes some of the rows, such as <code class="docutils literal notranslate"><span class="pre">tour_type</span> <span class="pre">==</span> <span class="pre">'work'</span></code>, and <strong>Apart by</strong> gives each group targets of its own.</p></li>
+<li><p><strong>Close enough within</strong> is how far the model may be and still count as met.</p></li>
+<li><p>Copy a column from a spreadsheet and paste it in the first box: it fills the boxes below.</p></li>
+<li><p><strong>Work targets out from a survey project</strong> counts them from <a class="reference internal" href="calibration-targets.html#targets-from-a-survey"><span class="std std-ref">your survey</span></a> instead.</p></li>
+<li><p>A row that you leave empty has no target. Several decisions can be met together: add one below the first.</p></li>
+</ul>
+<p><strong>2. What may move.</strong> The page suggests the constants of the model behind your targets. <strong>Which of them</strong> opens the rows of a coefficient to click:</p>
+<p><img alt="the numbers that may move: a line for each coefficient, and the first one open, with a button for each purpose and each mode" src="_images/ui-calibrate-moves.png" /></p>
+<ul class="simple">
+<li><p><strong>They move</strong> says how many separate numbers the search has: one for each option, one for all together, or one for each number.</p></li>
+<li><p><strong>By at most</strong> is how far each may go from where it is now.</p></li>
+<li><p>The line at the bottom counts them. Click it to see every number with its value.</p></li>
+</ul>
+<p><strong>3. How it searches.</strong> <em>All at once</em> suits most calibrations. <strong>Passes, at most</strong> is how many times it may run the model again. <strong>More settings</strong> has the rest, and
+<a class="reference internal" href="calibration-file.html"><span class="std std-doc">the calibration file</span></a> explains each.</p>
+<p><strong>Make the calibration</strong> writes <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/calibration.yaml</span></code> with a CSV for each target, the same files that you could
+<a class="reference internal" href="calibration.html#write-the-calibration"><span class="std std-ref">write by hand</span></a>. When something does not fit, the page says what, and writes nothing. <strong>Change NAME</strong> on the Run tab opens the same page
+for a calibration you have: a change is written as you leave its box, and your comments in the files stay.</p>
+</section>
 <section id="before-it-starts">
 <h3>Before it starts<a class="headerlink" href="#before-it-starts" title="Link to this heading">¶</a></h3>
-<p><img alt="the calibrations of a project, one picked, and what it will do: move 31 numbers of tour_mode_choice, run 31 of 45 steps, compare 23 target rows, again until every row is met. The steps that run in each pass are marked in the graph" src="_images/ui-calibrate-plan.png" /></p>
+<p><img alt="the calibrations of a project, one picked, and what it will do: move 72 numbers of tour_mode_choice, run 31 of 45 steps, compare 21 target rows, again until every row is met. The steps that run in each pass are marked in the graph" src="_images/ui-calibrate-plan.png" /></p>
 <p>Pick a calibration to see what it will do:</p>
 <ul class="simple">
 <li><p><strong>Move</strong>: the numbers that it may change.</p></li>
@@ -580,8 +611,8 @@ columns since, they are worked out as you pick the calibration.</p>
 <h3>While it goes<a class="headerlink" href="#while-it-goes" title="Link to this heading">¶</a></h3>
 <p><img alt="a calibration while it runs: a bar for each pass, with 9, 20 and 20 of 23 target rows met, and pass 4 running, beside the graph with the times of the steps" src="_images/ui-calibrate.png" /></p>
 <p>Each pass has a bar with how many target rows it met, and the pass that is kept is marked. A calibration started from a shell shows here too.</p>
-<p><strong>See the report</strong> opens <a class="reference internal" href="ui-results.html#the-report-of-a-calibration"><span class="std std-ref">its report</span></a> when it is done. Your project does not change until you accept the
-result, with the command that the report shows. The result is also a run and a scenario of the calibration's name, so you can
+<p><strong>See the report</strong> opens <a class="reference internal" href="ui-results.html#the-report-of-a-calibration"><span class="std std-ref">its report</span></a> when it is done. Your project does not change until you press
+<a class="reference internal" href="ui-results.html#accept-its-numbers"><span class="std std-ref"><strong>Accept these numbers</strong></span></a> there. The result is also a run and a scenario of the calibration's name, so you can
 <a class="reference internal" href="ui-results.html#compare"><span class="std std-ref">compare</span></a> it with other runs.</p>
 </section>
 <section id="when-it-stopped">
@@ -661,6 +692,7 @@ result, with the command that the report shows. The result is also a run and a s
 <li><a class="reference internal" href="#the-graph">What feeds a step</a></li>
 <li><a class="reference internal" href="#the-limits-of-a-loop">The limits of a loop</a></li>
 <li><a class="reference internal" href="#a-calibration">A calibration</a><ul>
+<li><a class="reference internal" href="#set-one-up">Set one up</a></li>
 <li><a class="reference internal" href="#before-it-starts">Before it starts</a></li>
 <li><a class="reference internal" href="#while-it-goes">While it goes</a></li>
 <li><a class="reference internal" href="#when-it-stopped">When it stopped</a></li>
