@@ -610,6 +610,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "find-a-value",
+        "Find the value that meets a goal",
+        "0:51",
+        "find-a-value",
+        "What must driving cost, so that there are 5% fewer car trips? The model runs until it is there, and the value is kept as a scenario.",
+        commit="b074bfbac301b76dd88d0ab06bcab876f2723c02",
+        group="videos-app",
+    ),
+    Video(
         "in-your-browser",
         "Run a model in your browser",
         "1:14",
