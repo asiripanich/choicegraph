@@ -239,7 +239,7 @@ reasons are missing:
 
 | model | what to do |
 |---|---|
-| a choice among entities (firms among buildings) | run with `--option save.reasons=all`, or a [household's](concepts/choice-log.md#whose-reasons-are-kept) |
+| a choice among entities (travellers among airports) | run with `--option save.reasons=all`, or a [household's](concepts/choice-log.md#whose-reasons-are-kept) |
 | origin-destination choices, the hours of a leg's trips (`leg_departures`) | these keep no reasons |
 
 A stop that found no place is chosen again with its whole leg, under a name such as `trip_purpose.retry1`. `explain` answers for the last
