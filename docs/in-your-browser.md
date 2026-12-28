@@ -1,7 +1,7 @@
 # Run a model in your browser
 
 Open one page, change a number and run a real model, without installing anything. Python itself runs in the page, so there is no server and
-nothing you do is sent anywhere.
+nothing you do is sent anywhere. (**Streets**, a button on the map of a household, asks openstreetmap.org for pictures of that place once you turn it on.)
 
 <p><a class="reference external" href="in-your-browser/index.html"><b>Open choicegraph in your browser</b></a> (it downloads about 40 MB and starts in some
 10 seconds)</p>
@@ -43,7 +43,7 @@ worker, which does the run and sends its progress and results back. Stopping the
 - **A reload forgets.** Your changes and runs last as long as the page is open.
 - **It needs memory:** while a run goes, about 1.4 GB in Chrome and 2.2 GB in Safari. Use a recent Chrome, Edge, Firefox or Safari.
 - **On a phone or a tablet** the app takes less, about 1 GB in Chrome and 1.7 GB in Safari, and waits while a run goes: the black bar names the step it is at, and a run can't be stopped.
-  An iPhone ends a page that takes too much.
+  We tried it on an iPhone. A phone ends a page that takes too much memory, so an older one may not finish a run.
 
   <img src="_static/in-your-browser-phone.png" width="520" alt="The Run screen on a phone: while a run goes, the black bar names the step it is at; after it, the finished run is under the form">
 

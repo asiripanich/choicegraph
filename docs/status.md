@@ -1,7 +1,7 @@
 # Status
 
 **Every ActivitySim 1.6 model of prototype_mtc runs here and chooses as ActivitySim does**, but for faults of ActivitySim's own that we
-know of. This page lists what works in version 0.3, what is experimental and what is missing. What comes next is on the [roadmap](roadmap.md).
+know of. This page lists what works in version 0.4, what is experimental and what is missing. What comes next is on the [roadmap](roadmap.md).
 
 | How fast | Households | Machine | Time |
 | --- | --- | --- | --- |
