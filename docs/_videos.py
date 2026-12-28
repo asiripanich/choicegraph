@@ -370,7 +370,7 @@ VIDEOS = (
         "ui-model",
         "Move a stage into a loop, and give the project a second flow without it.",
         section="#the-order-of-the-run",
-        commit="5a8d0ea7c02e0e6d8a961c8a7d4b95236ce68369",
+        commit="0000000000000000000000000000000000000000",
         group="videos-app",
     ),
     Video(
