@@ -14,7 +14,7 @@ import pytest
 from choicegraph.cli import main
 from choicegraph.core.dashboard.board import Board
 from choicegraph.omx import write_omx
-from choicegraph.ui.dashboard import SUPERSEDED, Dashboard, _bins, _group, _name_rows
+from choicegraph.ui.dashboard import SUPERSEDED, Dashboard, _area, _bins, _group, _name_rows, _place
 from choicegraph.ui.server import App
 from choicegraph.ui.words import Words
 from choicegraph.ui.workspace import Workspace
@@ -123,6 +123,35 @@ def test_what_they_could_choose_has_plain_words_for_its_options_and_groups(app, 
     assert poor["groups"][0]["rows"] < got["groups"][0]["rows"]
     assert ask(app, "/could", run="base", panel="fly")[0] == 409
     assert ask(app, "/could", run="base", filters={"households": "cost < 3"})[0] == 409
+
+
+def test_a_change_on_a_map_has_plain_words_for_its_places(app, city):
+    asks = {"base": "base", "runs": "dearer", "run": "dearer", "filters": POOR}
+    status, got = ask(app, "/map", **asks, zones=1)
+    own = Board(city).where("base", ["dearer"], POOR, run="dearer", by="")
+    assert status == 200 and got["why"] == ""
+    assert {k: v for k, v in got.items() if k != "places"} == {k: v for k, v in own.items() if k != "places"}
+    assert [p["name"] for p in got["places"]] == [p["name"] for p in own["places"]]
+    assert {p["said"] for p in got["places"]} >= {"Home zone", "Work zone"} and got["areas"] == []
+    assert ask(app, "/map", **asks, panel="fly")[1]["why"] and ask(app, "/map", **asks, at="fly")[0] == 409
+
+
+def test_places_and_areas_in_words():
+    words = Words(names={"pnr_zone": "Park-and-ride lot"}, codes={"ring": {"1": "Inner"}})
+    says = {
+        ("households", "home_zone_id"): "Home",
+        ("persons", "workplace_zone_id"): "Workplace",
+        ("tours", "destination"): "Tour destination",
+        ("trips", "origin"): "Trip origin",
+        ("tours", "pnr_zone"): "Tour park-and-ride lot",
+    }
+    assert {at: _place(words, *at) for at in says} == says
+    assert [_area(words, 1, "1", "ring"), _area(words, 2, "2", "ring"), _area(words, "McDowall", "McDowall", "x")] == [
+        "Inner",
+        "2",
+        "McDowall",
+    ]
+    assert _area(words, 1, "North", "county") == "North"  # as the project says of its code
 
 
 def test_groups_in_words():
