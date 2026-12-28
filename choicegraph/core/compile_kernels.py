@@ -271,8 +271,8 @@ def compile_all(
 class Background:
     """Plan the project's kernels, find the ones the cache lacks and compile them in separate
     processes, all in a thread of its own while the caller does other work (a run loads its data
-    meanwhile). `wait` joins it and says what happened. types: how the skims are kept, None when that is not known yet (an
-    input adapter writes the store as the data loads): then nothing is compiled, and the steps compile what they need."""
+    meanwhile). `wait` joins it and says what happened. types: how the skims are kept, None when that is not known yet (with two
+    zone levels, an input adapter writes the store as the data loads): then nothing is compiled, and the steps compile what they need."""
 
     def __init__(self, project: Project, processes: int | None = None, types: SkimTypes | None = None):
         self.kernels: list[Kernel | Helper] = []  # the ones the cache lacks, once the thread has found them
@@ -317,4 +317,7 @@ def start(project: Project, processes: int | None = None) -> Background:
     compiles for the types of its skims (`built_types`); the planning of the kernels, the look at
     the cache and the compiling go on in the background."""
     types, unbuilt = built_types(project)
-    return Background(project, processes, None if unbuilt else types)
+    unknown = (
+        unbuilt and types.pairs is not None
+    )  # which skims pairs of small zones have; one level is taken for float32
+    return Background(project, processes, None if unknown else types)
