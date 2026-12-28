@@ -139,11 +139,13 @@ def _groups(s: _Step) -> list[_Group]:
         sample, prices = _sample(s), _shadow(s)
         out += [*([sample] if "sample" in raw else []), *([prices] if PRICES in raw else []), _rounds(s), *_with(s)]
         out += [*([] if "sample" in raw else [sample]), *([] if PRICES in raw else [prices])]
-        model, together = _model(s), _option_of_all(s)
-        if together.title == model.title:
-            model.rows += together.rows
-            together = _Group("", "", [])
-        out += [together, _worth(s), model]
+        model, own = _model(s), []
+        for group in (_option_of_all(s), _worth(s)):
+            if group.title == model.title:
+                model.rows += group.rows
+            else:
+                own.append(group)
+        out += [*own, model]
     else:
         out += _with(s)
     return [g for g in (*out, _step(s)) if g.rows]
@@ -491,13 +493,14 @@ def _option_of_all(s: _Step) -> _Group:
 
 
 def _worth(s: _Step) -> _Group:
-    """What a dollar and a minute are worth to the choosers, of which Results makes who gains."""
+    """What a dollar and a minute are worth to the choosers, of which Results makes who gains. Only a model that says it has a
+    group of it; in another it is one of the rarer rows of the model."""
     spec = _spec(s)
     if WORTH not in spec.takes:
         return _Group("", "", [])
     if value_at(spec.raw, (WORTH,)) is GONE:  # it is added whole, as half of it says nothing
         says = "What a dollar and a minute are to a chooser, such as {minutes: -p.b_time, check: {minutes: {TIME: 1}}}. Results then says who gains from a scenario."
-        return _Group("Who gains", "", [_of_spec(s, spec, (WORTH,), says=says, rare=True, control={"kind": "yaml", "empty": "not said"})])  # fmt: skip
+        return _Group("The model", "", [_of_spec(s, spec, (WORTH,), says=says, rare=True, control={"kind": "yaml", "empty": "not said"})])  # fmt: skip
     rows = []
     for key in spec.takes[WORTH]["properties"]:
         for unit in UNITS if key == "check" else ("",):
