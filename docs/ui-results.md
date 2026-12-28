@@ -1,73 +1,51 @@
-# Results, compare and households
+# Results and households
 
-**Open a saved run on the Results tab, put it beside others on Compare, and see on Households why people chose what they did.**
-This page shows how to read these three tabs of [the browser app](ui.md).
+**The Results tab shows what a saved run gave, and puts several runs beside each other. The Households tab shows why its people chose what they did.**
+This page shows how to read these two tabs of [the browser app](ui.md).
 
 | You want to know | Go to |
 |---|---|
-| what a run gave, and how long each step took | [Results](#results) |
-| whether a calibration met its targets | [The report of a calibration](#the-report-of-a-calibration) |
-| what a scenario changes, and for whom | [Compare](#compare) |
+| what a run gave | [Results](#results) |
+| what a scenario changes, and for whom | [What they chose](#compare) |
 | why few people take the bus | [What people could choose](#what-people-could-choose) |
+| how long each step took, and what an edit makes out of date | [How it ran](#how-it-ran) |
+| whether a calibration met its targets | [The report of a calibration](#the-report-of-a-calibration) |
 | why one person chose this | [Households](#households) |
 
 ## Results
 
-![a saved run: how long it took, what an edit since would recompute, and its summaries](ui-results.png)
-
-The **Results** tab opens `base` until you click another run in the list. It shows:
-
-- the run's **summaries** as tables, and its **time per step**,
-- under **Since this run**, the steps that an edit made since would recompute, as [`choicegraph status`](cli.md#status) says.
-
-**Compare with** opens the run on the [Compare](#compare) tab: a scenario beside the project as it is, any other run as the base. A run that failed or was stopped opens too, with its message and the
-steps it got through. A run of several seeds is listed with a run for each seed.
-
-### The report of a calibration
-
 ```{raw} html
-:file: _generated/showcase/video-app-calibration.html
+:file: _generated/showcase/video-app-results.html
 ```
 
-![the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, the command that keeps the new numbers, and every row before and after beside its target](ui-calibration.png)
+![One saved run: the list of runs with a box for each and one of them ticked, the parts of the page in a row, who is counted, and the run's own numbers](ui-results.png)
 
-A run made by a [calibration](calibration.md) opens on its report. The targets shown are made up.
+**Tick the runs that you want to see**, in the list at the left:
 
-- **The answer first**: how many target rows are met, which are still off, by how much, and why the calibration ended.
-- **What to do next**: where the new numbers are, a link that compares them with the base, and the command that makes them your project's own. Until
-  you run it, your project does not change.
-- **Before and after**: a line for each row, from where it was (hollow) to where it is (filled). The green band is the tolerance.
-- **Sample**: how many observations the row itself has, such as the 7 tours by taxi of the 2,124 in a survey. Yellow marks a target that
-  [few observations](calibration-targets.md#how-sure-is-a-target) make unsure, and a frame one that rests on far too few.
+| Ticked | What you see |
+|---|---|
+| one run | its own results |
+| two or more | the runs beside a base, each in its own colour |
 
-**Click a row** to see what moved it, by about how much, and what its sample did to its tolerance. It also says when nothing that the calibration may
-change moves a row that is still off:
+- **Click the name of a run** to see that run and no other.
+- **Compared with** picks the base from the runs that are ticked. The project as it is comes first, if it is one of them.
+- **A run that failed or was stopped has no box to tick.** Click its name to see its message and the steps it got through.
+- **A run of several seeds** is one run in the list. Click its name to have its seeds under it.
 
-![one row opened: from 3.1% to 0.9% against a target of 1.2%, a target that rests on 2 of 190 observations, which makes the tolerance wider, and the shifts that moved it, each with a bar](ui-calibration-row.png)
+The first time, the tab opens with `base` beside one other run. The address holds all you picked, so a reload shows the same.
+The row under the title says what to see of these runs, and the sections below go through it.
 
-**What it changed** lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after.
-**could be off** says [how far the shift could go](calibration-targets.md#does-anything-hold-this-shift) before the targets showed it. A shift that hardly any target holds, or
-that rests on few observations, is named under the table:
-
-![the shifts of the calibration as bars, one opened to its two coefficients, before and after](ui-calibration-changed.png)
-
-Below are the targets that were only reported, the watched summaries and the passes. **Summaries and steps** has the rest of the run, and **Calibrate again**
-goes back to [the Run tab](ui-run.md#a-calibration).
-
-## Compare
-
-```{raw} html
-:file: _generated/showcase/video-app-compare.html
-```
+(compare)=
+## What they chose
 
 ![a scenario beside its base for poorer households of two counties: the runs and the decisions on the left, what is counted at each level, and the headline figures](ui-compare.png)
 
-1. Pick the base under **Compared with**, and tick the runs to put beside it. Each keeps its colour on every chart.
+1. Tick the runs. With one, every number is that run's own.
 2. Under **Who and what to count**, add filters to look at a part of the population.
 3. Read the headline figures, then the panel of each decision, in run order or the biggest change first.
 
-The line under the title is the [`choicegraph compare`](cli.md#compare) command that prints the same numbers, and **Save these tables** writes the tables that it writes.
-The address holds all you picked, so a reload shows the same.
+With two runs or more, the line under the title is the [`choicegraph compare`](cli.md#compare) command that prints the same numbers, and **Save these tables** writes the
+tables that it writes.
 
 ### Filters and segments
 
@@ -86,15 +64,15 @@ A filter keeps the rows on its own level and what belongs to them on the levels 
 
 ![the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range over seeds or over the runs of a study](ui-compare-panels.png)
 
-- **Change** draws a dot for each run: how far a share moved, in percentage points, or a count, in percent.
+- **Change** draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. One run alone has no change to show.
 - **A filled dot** is a change whose range over the seeds leaves out zero. **A hollow dot** could be chance, as every change of a single run could.
   With a 95% range, about 1 change in 20 looks clear by chance.
 - **Faded** changes are of fewer than 500 rows.
 - **Values** draws the base and each run as bars, and **Table** gives the numbers.
 - **Open** shows one decision at full width, with all its options. Nests stand first.
 
-Roads, transit, the trips in the matrices, time and memory are at the foot of the page, for everyone: no filter reaches them. A run of other households or
-another seed than the base is shown only after you press **Compare anyway**, with a warning.
+At the foot of the page are the roads, transit and the trips in the matrices, and the summary tables with every column, as each run wrote them. They are for
+everyone: no filter reaches them. A run of other households or another seed than the base is shown only after you press **Compare anyway**, with a warning.
 
 ### How sure the numbers are
 
@@ -124,7 +102,7 @@ study: how far the result goes when that input goes from low to high, and its sh
 :file: _generated/showcase/video-app-could.html
 ```
 
-Few people take the bus. Is there none for them, or do they prefer something else? Press **What they could choose**, at the top of the Compare tab. The light
+Few people take the bus. Is there none for them, or do they prefer something else? Press **What they could choose**, under the title. The light
 bar is how many an option was **available** to, and the dark bar on it how many **chose** it.
 
 ![tour_mode_choice by the kind of person: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group](ui-could.png)
@@ -140,13 +118,59 @@ gave a real chance:
 
 **Group by** splits the choosers by any column of their own, or of their person or household. The filters work here too, and buttons above the table pick the run.
 
-The app works the options out again from the run's tables, skims and coefficients, which takes a few seconds for each decision. Some limits:
+The app works the options out again from the run's tables, skims and coefficients, which takes a few seconds for each decision.
+
+<details>
+<summary>Its limits</summary>
 
 - Of more than 100,000 households it reads 100,000, evenly picked, and says so.
 - When a later step changed what a choice had read, a line counts the choices that do not fit any more.
 - Two kinds of decision are grey in the list: a choice of a zone, as every zone has its own answer (follow it on [Households](#households)), and one with
   more than 64 options.
 - A fractional run, and one saved without its tables, cannot be shown.
+
+</details>
+
+## How it ran
+
+![Three runs side by side: when each ran, how long it took, its memory and disk, how many of its steps are out of date, and the seconds of every step with the difference from the base](ui-results-how.png)
+
+- **One run**: under **Since this run**, the steps that an edit made since makes out of date, as [`choicegraph status`](cli.md#status) says, and then the time,
+  rows and peak memory of every step.
+- **Several runs**: a column for each. The small number beside a step is the difference from the base.
+- **A run of several seeds** has the average of its seeds for each step, and the highest peak.
+
+A line under the title says when an edit has made a run out of date, whichever part you look at.
+
+## The report of a calibration
+
+```{raw} html
+:file: _generated/showcase/video-app-calibration.html
+```
+
+![the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, the command that keeps the new numbers, and every row before and after beside its target](ui-calibration.png)
+
+A run made by a [calibration](calibration.md) opens on its report. The targets shown are made up.
+
+- **The answer first**: how many target rows are met, which are still off, by how much, and why the calibration ended.
+- **What to do next**: where the new numbers are, a link that compares them with the base, and the command that makes them your project's own. Until
+  you run it, your project does not change.
+- **Before and after**: a line for each row, from where it was (hollow) to where it is (filled). The green band is the tolerance.
+- **Sample**: how many observations the row itself has, such as the 7 tours by taxi of the 2,124 in a survey. Yellow marks a target that
+  [few observations](calibration-targets.md#how-sure-is-a-target) make unsure, and a frame one that rests on far too few.
+
+**Click a row** to see what moved it, by about how much, and what its sample did to its tolerance. It also says when nothing that the calibration may
+change moves a row that is still off:
+
+![one row opened: from 3.1% to 0.9% against a target of 1.2%, a target that rests on 2 of 190 observations, which makes the tolerance wider, and the shifts that moved it, each with a bar](ui-calibration-row.png)
+
+**What it changed** lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after.
+**could be off** says [how far the shift could go](calibration-targets.md#does-anything-hold-this-shift) before the targets showed it. A shift that hardly any target holds, or
+that rests on few observations, is named under the table:
+
+![the shifts of the calibration as bars, one opened to its two coefficients, before and after](ui-calibration-changed.png)
+
+Below are the targets that were only reported, the watched summaries and the passes. **Calibrate again** goes back to [the Run tab](ui-run.md#a-calibration).
 
 ## Households
 
@@ -166,10 +190,15 @@ a model, or to explain a result.
 
 [Try it in your browser](in-your-browser.md), with 5,000 households to click through. The family in these pictures is household 1747377 in a run of the [MTC starter](quickstart.md) with `method: eet`.
 
+<details>
+<summary>What is only drawn, and why more cars can be out than a household owns</summary>
+
 **What is only drawn.** A run knows the zones of a trip and the hour in which it begins. The minutes inside the hour and the straight lines are the page's.
 
 **2 cars out, owns 1** is no mistake of the page: each person chooses how to travel without asking who else has the car. The row counts
 only trips that take a car of the household for certain, as when someone drives alone.
+
+</details>
 
 ### Find a household
 
@@ -215,7 +244,7 @@ A choice of **when** has a table of hours, and one of **how** a bar for each opt
 ### What a run must have
 
 <details>
-<summary>Its tables, the skims, and how it draws</summary>
+<summary>Which runs the Households tab lists, and what it says of each</summary>
 
 The tab lists the runs that kept their tables, as every run does without `save: {state: false}`. Without the [skims](models/inputs.md) it shows the day, but not why. A
 run with `--mode fractional` has no single day to show. With `method: monte_carlo`, as in the MTC and SANDAG starters, there is no bar for the random draw, and nothing

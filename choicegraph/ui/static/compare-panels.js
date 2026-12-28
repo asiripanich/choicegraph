@@ -1,4 +1,4 @@
-// The numbers of the Compare screen: the headline figures, and a panel for each decision and summary as changes, values or
+// The numbers of the Results screen: the headline figures, and a panel for each decision and summary as changes, values or
 // a table. A panel is always a table to a screen reader: the dots and bars are drawn beside numbers it reads as text.
 import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { soft } from "./common.js";

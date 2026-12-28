@@ -82,7 +82,7 @@ export function HouseholdsScreen({ place, visit, toRun, signature }) {
     return () => document.removeEventListener("visibilitychange", on);
   }, []);
   // A run made again under its name has other people and choices: it is asked for again a few seconds after it has finished
-  // (till then it is in no list), as the Compare screen does
+  // (till then it is in no list), as the Results screen does
   const made = useRef({});  // {run, ended} of the one that is shown
   const saw = (runs) => {
     const now = runs.find((r) => r.name === run) || runs.find((r) => r.name === run.split("/")[0]);  // base/seed_1 is a part of base

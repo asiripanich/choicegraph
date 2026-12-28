@@ -1,4 +1,4 @@
-// Who and what the Compare screen counts: a box for each level with the rows that are kept and its filters, the editor
+// Who and what the Results screen counts: a box for each level with the rows that are kept and its filters, the editor
 // that writes a filter, and the lines a named segment adds to segments.yaml.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, soft } from "./common.js";
