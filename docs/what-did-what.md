@@ -113,5 +113,6 @@ A line that no part names stays a change of its own. `parts:` changes nothing in
 ## Good to know
 
 - **It needs a scenario.** Two runs of different projects can't be taken apart.
+- **The scenario starts from the project.** One that [starts from another scenario](future-years.md), as a policy in 2050 does, can't be taken apart, and its page has no **What did what**.
 - **It is about this scenario.** Free transit may do more or less beside other changes, or in another town.
 - **It doesn't say how sure the model is.** For the doubt about coefficients and inputs, and which of them matters most, make a [study](studies.md).

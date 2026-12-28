@@ -8,6 +8,16 @@ can change between releases, and no compatibility shims are kept.
 - **How much each change of a scenario did.** When a scenario changes several things at once, `choicegraph compare NAME --parts` and **What did what** on the Results tab of the browser app
   make the few runs that tell the changes apart, and give each its share of the result with the range that chance leaves it. `parts:` in the scenario's file names the changes and
   puts some together ([What did what?](docs/what-did-what.md)).
+- **A scenario can start from another one**, with `extends: 2050` in its file, and holds only what it changes. So a future year with its own people, land use and roads is one scenario, and each policy of
+  that year is another. `choicegraph config` names the file of every value. A run starts from the road times and shadow prices of the run of the scenario that its own starts from, `choicegraph compare` puts it beside
+  that run, and several at once go in that order. The Scenarios tab of the browser app has **Starts from** and **New scenario from it**, and shows in grey what comes from the other scenario
+  ([Future years](docs/future-years.md)).
+- **A scenario's `skims: {times: ...}` goes over the project's own one skim at a time.** It took the place of all of it, so a scenario with faster transit lost what the project scales. A scenario that names its own skims still leaves the project's
+  `times:` out.
+- **`choicegraph status` no longer calls a run stale when a setting says the same in other words**: the patterns of `times:` or the keys of `rename:` in another order, or a skim times 1. A run
+  saved before this is called stale once.
+- **`choicegraph lint` reads the file of every scenario**, also without `--scenario`, and reports one that can't be read or that starts from a scenario that is not there.
+- **A study runs a scenario whose name is a number**, such as `scenarios: [2050]`. It refused the number.
 - **A run no longer writes `graph.html` into its folder.** `choicegraph graph PROJECT -o page.html` makes the same page, and the Run tab of
   `choicegraph ui` has the drawing ([The interactive page](docs/cli.md#the-interactive-page)).
 - **A model's `prepare:` can count and add up related rows**, such as `n_adults: count(members, age >= 18)` for a household. `choicegraph lint` passed such a formula, and the run

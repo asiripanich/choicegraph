@@ -83,11 +83,12 @@ class DidWhat:
 
 
 def several(root: Path, scenario: str) -> bool:
-    """Whether a scenario changes two things or more. With more than can be told apart it does too: the page has them put together."""
+    """Whether a scenario changes two things or more in the project itself. With more than can be told apart it does too: the page
+    has them put together."""
     try:
         decl = ProjectDecl.load(root, scenario=scenario)
         assert decl.scenario is not None
-        return len(lines_of(decl.scenario, ProjectDecl.load(root))) > 1
+        return decl.scenario.extends is None and len(lines_of(decl.scenario, ProjectDecl.load(root))) > 1
     except ChoicegraphError:  # its file is gone, or can't be read
         return False
 

@@ -10,6 +10,7 @@ from choicegraph.core.dashboard import shares
 from choicegraph.core.settings.parts import Parts
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
+from choicegraph.ui.did_what import several
 from citydata import copy_city
 
 
@@ -191,12 +192,21 @@ def test_what_cannot_be_taken_apart_says_why(city, body, why):
 
 
 def test_a_factor_left_out_is_the_projects_own(city):
-    """`times:` of a scenario takes the place of the project's whole, so what is left out has to be said."""
     project = city / "project.yaml"
     project.write_text(project.read_text().replace("{store: skims}", "{store: skims, times: {time: 1.2}}"))
     parts = parts_of(city, "skims: {times: {time: 2, dist: 3}}\n")
-    assert said(parts, "dist") == {"skims": {"times": {"dist": 3, "time": 1.2}}}
+    assert said(parts, "dist") == {"skims": {"times": {"dist": 3}}}
     assert said(parts, "time") == {"skims": {"times": {"time": 2}}} and said(parts) == {}
     same = parts_of(city, "constants: {walk_limit: 1}\nskims: {times: {time: 1.2, dist: 3}}\n")
     assert [p.name for p in same.parts] == ["walk_limit", "dist"]
     assert said(same, "walk_limit") == {"constants": {"walk_limit": 1}, "skims": {"times": {"time": 1.2}}}
+    assert [p.name for p in parts_of(city, "skims: {times: {time: 1, dist: 1}}\n").parts] == ["time", "dist"]
+
+
+def test_only_what_changes_in_the_project_itself_is_taken_apart(city):
+    parts_of(city, "constants: {walk_limit: 1, rate: 2}\n")
+    assert several(city, "all")
+    (city / "scenarios" / "later.yaml").write_text("extends: all\nconstants: {walk_limit: 2, rate: 3}\n")
+    later = ProjectDecl.load(city, scenario="later").scenario
+    assert later is not None and "starts from all" in Parts.of(later, ProjectDecl.load(city)).wrong
+    assert not several(city, "later")

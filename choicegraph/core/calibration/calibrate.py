@@ -2970,6 +2970,7 @@ def accepting(decl, cal: Calibration, run_folder: Path) -> fitted.Accepting:
     fitted.check(light, packages, cells, "before", unlike)
     edits = fitted.Edits(decl, lines=lines)
     edits.cells(light, cells, steps)
+    edits.let_go(held)
 
     def right() -> None:
         now = Project(ProjectDecl.load(decl.root, flow=decl.flow), build=False)

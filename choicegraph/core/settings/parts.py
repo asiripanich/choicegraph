@@ -20,7 +20,7 @@ and is in every file.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -104,16 +104,21 @@ class Parts:
 
     scenario: Scenario
     parts: tuple[Part, ...]
-    base_times: Mapping[str, float]  # the project's own `skims: times:`
 
     @classmethod
     def of(cls, scenario: Scenario, base: ProjectDecl) -> Parts:
         """base: the project without the scenario."""
-        return cls(scenario, _grouped(scenario, lines_of(scenario, base)), _times(base))
+        return cls(scenario, _grouped(scenario, lines_of(scenario, base)))
 
     @property
     def wrong(self) -> str:
-        """Why they can't be told apart: there is one alone, or more than MOST. Empty where they can."""
+        """Why they can't be told apart: there is one alone, or more than MOST, or they are changes of another scenario. Empty where
+        they can."""
+        if self.scenario.extends is not None:
+            return (
+                f"{self.scenario.label}: starts from {self.scenario.extends}, and only what a scenario changes in the project itself "
+                "can be told apart"
+            )
         names = [p.name for p in self.parts]
         if len(names) < 2:
             what = f"one thing, {names[0]}" if names else "nothing that the project does not say already"
@@ -153,9 +158,6 @@ class Parts:
         stores, times = _apart(raw)
         stores = [] if (SKIMS,) in out else stores
         kept = {p: x for p, x in times.items() if (SKIMS, TIMES, p) not in out}
-        if len(kept) < len(times):  # `times:` of a scenario takes the place of the project's whole
-            mine = {p: self.base_times[p] for p in times if p not in kept and p in self.base_times}
-            kept = {**kept, **mine} if kept else {}
         entry = {TIMES: kept} if kept else {}
         if len(stores) > 1:
             return [*stores, entry] if entry else stores
@@ -179,10 +181,9 @@ def lines_of(scenario: Scenario, base: ProjectDecl) -> list[Line]:
     stores, times = _apart(raw.get(SKIMS))
     if stores:
         out.append(Line((SKIMS,), _short(stores)))
-    before = _times(base)
-    whole = before.keys() <= times.keys()  # else a factor that the project has goes with any of these
+    before = base.scaling.factors if base.scaling is not None else {}
     for pattern, factor in times.items():
-        if not whole or before.get(pattern, 1.0) != factor:
+        if before.get(pattern, None if before else 1.0) != factor:  # a 1 may undo another pattern of the project
             out.append(Line((SKIMS, TIMES, pattern), f"times {factor:g}"))
     for table, given in (raw.get(INPUTS) or {}).items():
         out.append(Line((INPUTS, str(table)), _short(given)))
@@ -226,10 +227,6 @@ def _named(name: str, lines: list[Line], where: str) -> list[Line]:
 
 def _raw(scenario: Scenario) -> dict:
     return read_yaml(scenario.file, kind="scenario")
-
-
-def _times(base: ProjectDecl) -> dict[str, float]:
-    return dict(base.scaling.factors) if base.scaling is not None else {}
 
 
 def _apart(raw: object) -> tuple[list, dict[str, float]]:

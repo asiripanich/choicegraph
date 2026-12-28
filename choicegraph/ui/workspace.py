@@ -62,6 +62,7 @@ OPS = {
             "new_scenario",
             "describe_scenario",
             "name_parts",
+            "start_scenario",
             "rename_scenario",
             "delete_scenario",
             "set_study",

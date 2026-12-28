@@ -2,6 +2,7 @@
 
     # scenarios/dearer_driving.yaml
     description: driving costs 25 cents a mile
+    extends: 2050                           # the scenario that it starts from; without it, the project
     constants:
       costPerMile: 25                       # a constant, as constants.yaml names it
     coefficients:
@@ -31,17 +32,25 @@ a project of its own with `extends:` (core.settings.extends).
 Settings are read in this order, each over the one before: project.yaml, local.yaml, the scenario file,
 `--option`. A scenario is looked up through the `extends:` chain, nearest project first, so a child project
 runs its parent's scenarios.
+
+`extends:` names one scenario of `scenarios/` that this one starts from, and which may start from another. Its file is
+then read first and this one over it, as one scenario is over the project: a constant by its name and the key of its table,
+a coefficient by its row, an entry of `inputs:` key by key, an option by its name, a skim's number by the nearest pattern
+that fits it. The nearest file that names the skims' stores names all of them, and no number of `times:` below it counts.
+So 2050 is one file with that year's people, land use and skims, and a policy in 2050 one with the policy alone.
 """
 
 from __future__ import annotations
 
+import contextlib
 import re
-from dataclasses import dataclass, field
+from collections.abc import Iterator
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..._near import closest, near
-from ..._yaml import read_yaml
+from ..._yaml import load_yaml, read_yaml, to_yaml
 from ...errors import SpecError
 from ...yaml_lines import key_lines
 from ..world.catalog import Scaling, take_scaling
@@ -54,7 +63,8 @@ if TYPE_CHECKING:
 
 FOLDER = "scenarios"
 SUFFIX = ".yaml"
-KEYS = ("description", "constants", "coefficients", "inputs", "skims", "options", "parts")
+EXTENDS = "extends"  # the key that names the scenario one starts from
+KEYS = ("description", EXTENDS, "constants", "coefficients", "inputs", "skims", "options", "parts")
 _NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
 _STRUCTURE = "a change of structure is a project of its own that extends: this one"
 # keys of project.yaml a scenario may not hold, and why
@@ -66,26 +76,28 @@ FIXED = {
     "steps": f"a scenario runs its base's steps; {_STRUCTURE}",
     "specs": f"a scenario reads its base's specs and changes coefficients: or constants:; {_STRUCTURE}",
     "sample": "a scenario runs its base's households; the household sample is the base's sample:",
-    "extends": "a scenario is read with its project; a project that extends: another is a project, not a scenario",
     "name": "a scenario's name is its file's name",
 }
 
 
 @dataclass(frozen=True)
 class Scenario:
-    """One scenario file, read and checked."""
+    """A scenario, read and checked: what its file changes in the project, over what those that it starts from change."""
 
     name: str  # its file's name, without .yaml
     file: Path  # whole
     given: str  # as --scenario had it: the name, or the path of a file, which ends in .yaml
     description: str | None = None
     constants: dict = field(default_factory=dict)
-    rows: coefficient_rows.Rows = field(default_factory=list)  # what its coefficients: changes
-    inputs: dict = field(default_factory=dict)  # table -> what changes in its entry (core.world.inputs.changed)
+    rows: coefficient_rows.Rows = field(default_factory=list)  # what coefficients: changes, in the order they apply
+    # table -> what changes in its entry (core.world.inputs.changed); ProjectDecl.load has those of several files as one
+    inputs: dict = field(default_factory=dict)
     skims: object = None  # the skims: block but its times:, replacing the base's whole (None: the base's)
     scaling: Scaling | None = None  # times: of skims:, which goes with its store, or alone with the base's
     options: dict = field(default_factory=dict)
     parts: dict[str, tuple[str, ...]] = field(default_factory=dict)  # a name -> the changes that it stands for
+    extends: str | None = None  # the scenario it starts from, None for the project
+    layers: tuple[Scenario, ...] = ()  # what each file says by itself, the farthest first and its own last
 
     @property
     def label(self) -> str:
@@ -96,6 +108,37 @@ class Scenario:
     def ref(self) -> str:
         """What reads this scenario again from any folder: its name, or the whole path of a file given by its path."""
         return str(self.file) if is_path(self.given) else self.name
+
+    @property
+    def below(self) -> list[str]:
+        """The names of the scenarios that it starts from, the nearest first."""
+        return [layer.name for layer in reversed(self.layers[:-1])]
+
+    def files(self) -> Iterator[tuple[Path, str]]:
+        """Its own file and the CSVs of coefficients that this names, each with its name from the file's folder."""
+        yield self.file, self.file.name
+        for csv in dict.fromkeys(named.file for named in self.rows if named.value is None and named.by == self.label):
+            yield csv, csv.relative_to(self.file.parent.resolve()).as_posix()  # read keeps them there
+
+
+def children(folder: Path, name: str) -> list[Path]:
+    """The files of a scenarios/ folder that start from the scenario of this name, of those that can be read."""
+    out = []
+    for path in sorted(folder.glob(f"*{SUFFIX}")):
+        with contextlib.suppress(SpecError, OSError):
+            raw = read_yaml(path, kind="scenario")
+            if path.stem != name and isinstance(raw, dict) and str(raw.get(EXTENDS)) == name:
+                out.append(path)
+    return out
+
+
+def from_the_project(text: str) -> str:
+    """The text of a scenario's file without its extends:, so that it starts from the project."""
+    body = {k: v for k, v in load_yaml(text).items() if k != EXTENDS} or {"constants": {}}  # an empty file is none
+    lines = text.splitlines(keepends=True)
+    del lines[key_lines(text)[EXTENDS,] - 1]
+    out = "".join(lines)
+    return out if load_yaml(out) == body else to_yaml(body)  # it was on the line of another key, or was all there is
 
 
 def is_path(scenario: str) -> bool:
@@ -111,6 +154,18 @@ def shown(scenario: str) -> str:
 def names(chain: list[Layer]) -> list[str]:
     """The scenarios a project has, its own and the projects' it extends."""
     return sorted({p.stem for layer in chain for p in (layer.folder / FOLDER).glob("*.yaml")})
+
+
+def problems(chain: list[Layer]) -> list[str]:
+    """What is wrong with the files of a project's scenarios, by themselves: one that can't be read, or that starts from none
+    there is. One of a file that others start from is said once."""
+    out: list[str] = []
+    for name in names(chain):
+        try:
+            read(chain, name)
+        except (SpecError, OSError) as exc:
+            out.append(str(exc))
+    return list(dict.fromkeys(out))
 
 
 def _named(chain: list[Layer], name: str) -> Path:
@@ -146,14 +201,22 @@ def _at(chain: list[Layer], given: str) -> Path:
 
 
 def read(chain: list[Layer], scenario: str | Path) -> Scenario:
-    """The scenario that --scenario gives: the name of a file of scenarios/, or the path of a file, which ends in
-    .yaml."""
+    """The scenario that --scenario gives, over those that it starts from: the name of a file of scenarios/, or the path of
+    a file, which ends in .yaml."""
     given = str(scenario)
-    path = _at(chain, given) if is_path(given) else _named(chain, given)
+    layers = [_read(_at(chain, given) if is_path(given) else _named(chain, given), given)]
+    while layers[0].extends is not None:
+        layers.insert(0, _below(chain, layers))
+    _kept_together(layers)
+    return _as_one(layers)
+
+
+def _read(path: Path, given: str) -> Scenario:
+    """What one file says."""
     where, name = shown(given), path.stem
     raw = read_yaml(path, kind="scenario")
     if not isinstance(raw, dict) or not raw:
-        raise SpecError(f"{where}: a scenario is a mapping of what it changes: {', '.join(KEYS[1:-1])}")
+        raise SpecError(f"{where}: a scenario is a mapping of what it changes: {', '.join(KEYS[2:-1])}")
     for key in raw:
         if key in FIXED:
             raise SpecError(f"{where}: {key}: cannot change in a scenario: {FIXED[key]}")
@@ -166,6 +229,11 @@ def read(chain: list[Layer], scenario: str | Path) -> Scenario:
     description = raw.get("description")
     if description is not None and not isinstance(description, str):
         raise SpecError(f"{where}: description: is text")
+    below = raw.get(EXTENDS)
+    if EXTENDS in raw and (isinstance(below, bool) or not isinstance(below, (str, int))):
+        raise SpecError(
+            f"{where}: {EXTENDS}: names one scenario, not {below!r}; leave it out to start from the project"
+        )
 
     def csv(model: str, file: str) -> Path:
         found = (path.parent / file).resolve()
@@ -192,11 +260,79 @@ def read(chain: list[Layer], scenario: str | Path) -> Scenario:
         scaling,
         dict(raw.get("options") or {}),
         parts.parse(raw.get(parts.KEY), where),
+        None if below is None else str(below),  # 2050 is a number to YAML, and a name here
     )
 
 
+# --------------------------------------------------------------------------- a scenario that starts from another
+def _below(chain: list[Layer], layers: list[Scenario]) -> Scenario:
+    """The scenario that the first of these starts from."""
+    top, have = layers[0], names(chain)
+    name = str(top.extends)
+    where = f"{top.label}:{key_lines(top.file.read_text(encoding='utf-8')).get((EXTENDS,), 1)}: {EXTENDS}:"
+    if is_path(name):
+        raise SpecError(f"{where} is the name of a scenario of {FOLDER}/, without {SUFFIX}, not the path {name}")
+    path = extends.find(chain, shown(name)) if _NAME.fullmatch(name) else None
+    if path is None and name == "base":
+        raise SpecError(f"{where} base is the project itself: leave {EXTENDS}: out to start from it")
+    if path is None:
+        others = [n for n in have if n != top.name]
+        there = f"; it has {', '.join(others)}" if others else ""
+        raise SpecError(f"{where} the project has no {shown(name)}{closest(name, others, there)}")
+    if path.resolve() == top.file.resolve():
+        raise SpecError(f"{where} {name} is this scenario itself")
+    if path.resolve() in [s.file.resolve() for s in layers]:
+        circle = " -> ".join([*(s.name for s in reversed(layers)), name])
+        raise SpecError(f"{where} the scenarios start from one another in a circle: {circle}")
+    return _read(path, name)
+
+
+def _kept_together(layers: list[Scenario]) -> None:
+    """Refuse files of one name in two folders: a run keeps a copy of all of them in one (core.saved.runs.write_config)."""
+    kept: dict[str, tuple[Path, Scenario]] = {}
+    for scenario in reversed(layers):
+        for file, name in scenario.files():
+            other, by = kept.setdefault(name.casefold(), (file, scenario))
+            if other != file:
+                raise SpecError(
+                    f"{by.label}: starts from {scenario.label}, and both have a file {name}: a run keeps the two in one "
+                    "folder, so give one of them another name"
+                )
+
+
+def _as_one(layers: list[Scenario]) -> Scenario:
+    """What the last of these changes in the project, with all that those below it change."""
+    out = replace(layers[0], constants={}, inputs={}, options={}, rows=[], scaling=None)
+    for own in layers:
+        constants = dict(out.constants)
+        for name, value in own.constants.items():
+            was = constants.get(name)
+            if isinstance(was, dict) and isinstance(value, dict):
+                value = {str(k): v for k, v in (*was.items(), *value.items())}
+            constants[name] = value
+        skims, scaling = laid_over(own, out.skims, out.scaling)
+        out = replace(
+            own,
+            constants=constants,
+            rows=[*out.rows, *own.rows],
+            inputs={**out.inputs, **own.inputs},
+            skims=skims,
+            scaling=scaling,
+            options={**out.options, **own.options},
+        )
+    return replace(out, layers=tuple(layers))
+
+
+def laid_over(scenario: Scenario, skims: object, scaling: Scaling | None) -> tuple[object, Scaling | None]:
+    """The stores of skims:, and the numbers that they are read times, of what a scenario lies over, with its own over
+    them. Stores that it names are read as they are."""
+    if scenario.skims is not None:
+        skims, scaling = scenario.skims, None
+    return skims, scaling if scenario.scaling is None else replace(scenario.scaling, below=scaling)
+
+
 def apply_constants(constants: Constants, scenario: Scenario) -> Constants:
-    """The base's constants with the scenario's in place. A table may give only the keys it changes."""
+    """The base's constants with those of one scenario file in place. A table may give only the keys it changes."""
     changes: dict = {}
     for name, value in scenario.constants.items():
         old = constants.values.get(name)

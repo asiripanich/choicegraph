@@ -7,6 +7,7 @@ run it beside the base run, and `choicegraph compare` shows what moved. This pag
 
 
 Both runs have the same seed and the same households, so they differ [only by what the scenario changes](#why-a-change-is-the-scenario-s).
+A [future year](future-years.md) is a scenario too, with its own people, land use and roads, and the policies of that year start from it.
 
 [Segments](segments.md) and [studies](studies.md) answer other questions about the future:
 
@@ -37,10 +38,11 @@ A scenario file holds any of these keys, and only what it changes:
 
 | Key | What it changes | How |
 | --- | --- | --- |
+| `extends:` | what this scenario starts from: another one, and not the project | its name, as [`extends: 2050`](future-years.md). The file then holds only what differs from that one |
 | `constants:` | a constant of `constants.yaml` (`c.costPerMile`) | the new value; a table may give only the keys it changes, as `fare_factor: {bus: 0.0}` |
 | `coefficients:` | coefficients of a model | a few values, as `workplace_location: {mode_logsum: 0.4}`, or `model: file.csv`: a CSV beside the scenario file with only the changed rows |
 | `inputs:` | an input file | `table: file`, or [the keys of the entry that change](inputs.md#over-another-project), as `persons: {args: {above: 21}}` |
-| `skims:` | the skims | a `skims:` block, which replaces the base's whole; or `times:` alone, which [scales some of the base's](#scale-skims) and replaces the project's own `times:` whole |
+| `skims:` | the skims | a `skims:` block, which replaces the base's whole; or `times:` alone, which [scales some of the base's](#scale-skims) |
 | `options:` | an option the project has (any other name is an error; what a run keeps, as `save.state`, goes on [the command](https://cg.amarin.dev/stable/cli.html#the-projects-own-options)) | the new value |
 | `description:` | nothing | one line saying what the scenario is |
 
@@ -96,8 +98,8 @@ skims:
   [codes](https://cg.amarin.dev/stable/skims.html#design-rules) is copied by each process that reads it: 9 MB a matrix for the MTC region.
 
 `times:` beside `store:` scales the store named there. Beside a list of stores it is the last entry, for the skims of them all:
-`skims: [skims.omx, new_line.omx, {times: {"*_FAR": 1.2}}]`. `project.yaml` may hold `times:` too, beside its `store:`; the
-scenario's `skims:` then replaces it. `run.json` and the choice log record the numbers.
+`skims: [skims.omx, new_line.omx, {times: {"*_FAR": 1.2}}]`. `project.yaml` may hold `times:` too, beside its `store:`. A skim that both
+scale takes the scenario's number, and a scenario that names its own skims leaves the project's `times:` out. `run.json` and the choice log record the numbers.
 
 ## Run it
 
@@ -110,8 +112,8 @@ $ choicegraph status dearer_driving
 
 In [the browser app](ui-run.md#start-a-run), tick the project as it is and your scenarios on the Run tab: they go one after the other, and one click compares them.
 
-`lint` checks the changes, the coefficients too. Without `--scenario` it does not read the scenarios, and says so with their names. `config` shows every setting with the file it came from. `status`
-says which steps an edit to the scenario made stale.
+`lint` checks the changes, the coefficients too. Without `--scenario` it checks only that each scenario's file can be read, and names them. `config` shows every setting with the file
+it came from. `status` says which steps an edit to the scenario made stale.
 
 The run is saved to `runs/dearer_driving/`, unless `--name` gives another name. [Its `config/`](run-output.md#the-folder) keeps a copy of the
 scenario file and its CSVs, so you can edit the scenario and still read the old run.
@@ -119,10 +121,11 @@ scenario file and its CSVs, so you can edit the scenario and still read the old 
 In Python, `choicegraph.run(folder, scenario="dearer_driving")` runs it the same way, and
 `choicegraph.open(folder, scenario="dearer_driving")` opens the project with the scenario applied, whose `save()` writes to the same folder.
 
-### A file that is not in `scenarios/`
 
-`--scenario` also takes the path of a scenario file, which ends in `.yaml`. So a script can write many scenarios and keep them out
-of the project's own:
+`--scenario` also takes the path of a scenario file, which ends in `.yaml`. So a script can write many scenarios and keep them out of the project's own.
+
+<details>
+<summary>A file that is not in <code>scenarios/</code></summary>
 
 ```console
 $ choicegraph run . --scenario studies/made/high_fuel_007.yaml --out studies/runs/007
@@ -136,6 +139,8 @@ $ choicegraph run . --scenario studies/made/high_fuel_007.yaml --out studies/run
   the whole path. `status`, and a run carried on from a checkpoint, read the file there. Once it is gone, `status` reads the copy
   in the run's `config/`.
 - `lint`, `config`, `status`, `--seeds` and Python take a path too. A list (`--scenario a,b`) takes names only.
+
+</details>
 
 ## Compare it with the base
 
@@ -170,8 +175,8 @@ trips_by_mode_count (sum)
 
 **Every change has [the range that chance leaves it](#is-the-change-real-or-chance).** A `?` marks a change that may be chance.
 
-The base is the run of the same flow without a scenario (`runs/base`); `--base RUN` names another. `compare` loads no model. It
-writes `runs/<scenario>/compare/`:
+The base is the run of the same flow without a scenario (`runs/base`), or of the scenario that this one [starts from](future-years.md#run-and-compare).
+`--base RUN` names another. `compare` loads no model. It writes `runs/<scenario>/compare/`:
 
 | file | what it holds |
 | --- | --- |
@@ -193,7 +198,7 @@ The printed table starts with the totals. Then come the summaries that changed m
   `05` is shown as 5.
 - **Vehicle distance** needs `distance:` among the [road assignment's](https://cg.amarin.dev/stable/extensions/aequilibrae.html) `links:` settings, and is in the unit
   of that column (miles on MTC's roads).
-- **Runs with other households or another seed** are refused, because most of the change would be the sample's or the draws'.
+- **Runs of another sample or another seed** are refused, because most of the change would be the sample's or the draws'.
   `--anyway` compares them all the same. When the runs differ in an option, a flow or their packages, or the project was edited
   between them, a `note:` line says so.
 - **Households that either run [skipped](https://cg.amarin.dev/stable/models/spec.html#utilities)** are left out of both, and the summaries are worked out again without them.
@@ -286,10 +291,11 @@ Runs that go one after another each draw their [screen](https://cg.amarin.dev/st
 ends, and the rest is in each run's `run.log`. A run that fails is reported and the others still run. A misspelt scenario stops
 them all before any runs.
 
-### Starting from the base run
 
-A scenario starts from what `runs/base` found, when that run finished with the same seed, flow, packages, mode and options. The first lines of
-the run say so:
+### Starting from another run
+
+A scenario's run starts from what an earlier run found: that of the scenario it [starts from](future-years.md), else `runs/base`. The earlier run must have
+finished with the same seed, flow, packages, mode and options. The first lines say which it is:
 
 ```text
 loop: starts from the final road times of runs/base (its skim version 4); --cold starts from the project's skims
@@ -317,8 +323,8 @@ $ choicegraph run . --name base_2000 --option households=2000
 $ choicegraph run . --scenario dearer_driving --option households=2000 --base base_2000
 ```
 
-That run must fit as `runs/base` would: one that ran a scenario itself, or with other options, is no base. `compare` then puts the scenario beside
-it unless you give another. `run.json` names what the run started from (`base_run`, `warm_start`, `warm_prices`). A run
+That run must fit as `runs/base` would: one with other options, or of a scenario that this one does not start from, is no base. `compare` then puts the
+scenario beside it unless you give another. `run.json` names what the run started from (`base_run`, `warm_start`, `warm_prices`). A run
 [carried on from a checkpoint](https://cg.amarin.dev/stable/models/call.html#carrying-on-from-a-checkpoint) starts as the checkpoint's run did, and warns
 when it cannot, because the base was run again since or is gone.
 
@@ -327,11 +333,12 @@ when it cannot, because the base was run again since or is gone.
 To see how far results move when costs, fares or coefficients are uncertain, write a [study](studies.md): one file with the
 ranges and one command that makes all the runs.
 
-## Scenario or `extends:`
+
+## Scenario or a project of its own
+
+`extends:` in `project.yaml` makes [a project of its own](changing-a-project.md#extending-another-project) that starts from another one.
 
 | Use | When |
 | --- | --- |
-| a scenario | the same model with other numbers or other data: a cost, a fare, a coefficient, a land use file, a skim set |
+| a scenario | the same model with other numbers or other data: a cost, a fare, a coefficient, a skim set, a [future year](future-years.md) |
 | a project that `extends:` the base | another model: other steps, specs or packages, or a calibration that becomes the new base |
-
-A scenario of a scenario is a project that `extends:` the base and holds its own `scenarios/`.

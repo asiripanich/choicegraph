@@ -26,7 +26,7 @@ from ..._yaml import read_yaml
 from ...engine import ALT_COLUMN, KEY_SEP, CompiledModel, index_patterns, load_coefficients
 from ...errors import SpecError
 from ...machine.files import insist
-from . import coefficient_rows
+from . import coefficient_rows, scenarios
 from .parameters import Cell
 
 if TYPE_CHECKING:
@@ -288,6 +288,12 @@ class Edits:
         mark = codecs.BOM_UTF8 if have.startswith(codecs.BOM_UTF8) else b""
         new = coefficient_rows.edited(have.decode("utf-8-sig"), values, more or [])
         self.texts[path] = mark + new.encode("utf-8")
+
+    def let_go(self, held: Held) -> None:
+        """Let the scenarios that start from the one that held the values, which goes, start from the project: it has them."""
+        for path in scenarios.children(held.path.parent, held.path.stem):
+            self.texts[path] = scenarios.from_the_project(self.text(path).decode("utf-8")).encode("utf-8")
+            self.lines.append(f"{self.shown(path)}: starts from the project, not from {held.path.stem}")
 
     def write(self, right: Callable[[], None]) -> None:
         """Write every file. right: raises when the project does not read as it should with them; they are then put back,
