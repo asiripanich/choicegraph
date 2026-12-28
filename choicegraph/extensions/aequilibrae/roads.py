@@ -48,7 +48,7 @@ With transit:, the step also skims the transit lines on the roads as it assigned
 version (models read one version at a time, so road and transit skims come together):
 
         transit:
-          classes: models/classes.yaml#transit   # each with lines: and skims: {measure: SKIM, ...}
+          classes: classes.yaml#transit   # each with lines: and skims: {measure: SKIM, ...}
           walk: {speed: 3, access: 0.75, transfer: 0.75}
           wait: 0.5                    # the share of the headway a rider waits on average
           per_minute: 100              # the skims' units a minute (MTC's are hundredths); boardings are counts

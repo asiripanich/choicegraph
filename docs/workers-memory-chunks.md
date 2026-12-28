@@ -53,7 +53,7 @@ memory: 14.2 GB (15.9 GB available at start, less a 10% margin of 1.7 GB on 16.9
 
 - **As many blocks at once as the cores**, up to 8, in the fewest blocks that keep the memory within 85% of the budget. With less memory
   the blocks get smaller before fewer run at once. Each costs 6 to 9 seconds to start.
-- **One piece, when blocks would save little time**: a run on one core, or one of fewer than about 34,000 households on 4 cores (80,000 on 2).
+- **One piece, when blocks would save little time**: a run on one core, or one of fewer than about 33,000 households on 4 cores (80,000 on 2).
 - **One piece, when blocks could change a result**: where a Python step of your own [works out one number from every
   row](models/write-your-own-step.md#5-blocks-and-chunks), where rows of an input link two households, or where project.yaml asks for checkpoints.
   A run that finds such rows late begins again in one piece, and says so.
@@ -150,11 +150,12 @@ Some steps can't run in blocks, such as one that counts the choices of every hou
 names each of them, why, and whether `blocks: 1` lets it run ([what a step of your own may do](models/write-your-own-step.md#5-blocks-and-chunks)).
 
 A row goes with one household, the one its first link leads to. A row that also links to a person of another household,
-such as a lift with a driver and a rider, may be in one block and what it links to in another. With
-`--workers` such a row of an input file stops the run. With `--blocks` or `--memory` the run goes on, and what a step
-reads through the link is empty. Use `--blocks 1` for a project whose models read through one.
+such as a lift with a driver and a rider, may be in one block and what it links to in another. Such a row of an
+input file can't be used when several blocks run at once. A run that picked its blocks itself starts again in one piece when that fits
+the memory, and stops when it does not. With `--workers` the run stops. With `--blocks` alone the blocks run one after another:
+the run goes on, and what a step reads through the link is empty. Use `--blocks 1` for a project whose models read through one.
 
-With `--workers`, a run also stops when persons of several households move to one new household (a care home, say) before
+The same goes when persons of several households move to one new household (a care home, say) before
 the blocks: each process holds some of the movers, and the household is in one block. `--blocks 1` runs the project in one
 piece, whatever the memory, also one with a step that can't run in blocks.
 

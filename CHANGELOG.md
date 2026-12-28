@@ -17,7 +17,7 @@ can change between releases, and no compatibility shims are kept.
 - **A run uses every core with nothing set.** It counts the households, the cores and the free memory, and picks one number of blocks for the whole run: as many at once as
   the cores (up to 8) and the memory allow. 500,000 households of the MTC starter take 139 s on 4 cores, where one piece takes 294 s, and 4.3 GB of memory, where one piece takes 2.9 GB. The choices
   are the same. The first lines of the run say what it picked and why ([What a run picks](docs/workers-memory-chunks.md#what-a-run-picks)).
-  - It is in one piece when blocks would save little time (under about 34,000 households on 4 cores), and when they could change a result: a mean or a rank that the project's own Python works out
+  - It is in one piece when blocks would save little time (under about 33,000 households on 4 cores), and when they could change a result: a mean or a rank that the project's own Python works out
     from every row, rows of an input that link two households, or `save: {checkpoints: ...}`.
   - `--workers`, `--blocks`, `--memory` and `--cores` still overrule it. `--workers 1` runs one block at a time.
 - **The memory that a run in blocks is expected to take is higher on macOS**, where a process keeps large blocks of memory that it has freed. The whole MTC region took 23% more
@@ -91,6 +91,7 @@ can change between releases, and no compatibility shims are kept.
 - **`map:` in `project.yaml` takes `nodes:`**, a CSV or Parquet file with the place of each node of the network, in degrees or in the coordinates of the zones' file. The map of the
   roads needs it, and no run reads it. A column `name` in the files of the links and the transit lines says what the app calls them. The scripts of the Bay Area's
   network write both.
+- **`skills install` and `skills list` find the project** from a folder inside it, as the other commands do. They took the folder they were given in.
 - **`run --scenario` takes a list of any length.** Names of more than 255 letters in all stopped with `File name too long`.
 
 ### A range on every forecast

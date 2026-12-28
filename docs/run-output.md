@@ -135,9 +135,9 @@ A run under a name that is taken replaces that run once it finishes. Give anothe
 | goes | waits in `runs/NAME.before` |
 | finishes | is deleted |
 | stops before its first step, as with a mistyped option | goes back in place |
-| fails later | stays in `runs/NAME.before`, until a run of that name finishes |
+| fails later | stays in `runs/NAME.before` until a run of that name finishes, or is deleted if it had failed too |
 
-Only a folder that holds a `run.json` is ever replaced, and a run that still goes is refused. The name of a run can't end in `.before`.
+Only a folder that holds a `run.json`, or the `seeds.json` of several seeds, is ever replaced, and a run that still goes is refused. The name of a run can't end in `.before`.
 
 ## What a run keeps
 
@@ -148,7 +148,7 @@ A run writes the results that its `run:` lists. `save:` in `project.yaml` says w
 save:
   reasons: 1%            # whose reasons to keep, for `choicegraph explain`; default: none
   checkpoints: all       # save the run after each step, to carry on from; default: none
-  state: false           # keep the results only, not what `state/` holds to read back; default: true
+  state: true            # false keeps the results only, not what `state/` holds to read back; default: true
   margin: true           # keep how far ahead of the runner-up each choice came; default: false
 ```
 
@@ -156,7 +156,7 @@ save:
 | --- | --- | --- |
 | `reasons` | `none`, `all`, a share of the households such as `1%`, or `{households: [1001, 1002]}` | [the choice log](concepts/choice-log.md#whose-reasons-are-kept) |
 | `checkpoints` | `none`, `all`, a list of steps, or `{steps:, keep: latest}` | [checkpoints](models/call.md#checkpoints-as-the-run-goes) |
-| `state` | `true` or `false` | below |
+| `state` | `true`, or `false`, which does not go with `checkpoints` | below |
 | `margin` | `true` or `false` | [the choice log](concepts/choice-log.md#how-big-it-is) |
 
 Leave `save:` out and a run keeps its state, no reasons, no checkpoints and no margins. For one run, use
@@ -172,7 +172,7 @@ in `state/` but the shadow prices goes once the run has finished. You can also d
 - It can't be loaded, explained or carried on from. The message says so.
 - The [Results screen](ui-results.md#compare) of `choicegraph ui` shows it for everyone and for the segments that `segments.yaml` had when it ran (kept
   in `outputs/panels.parquet`), but under no other filter.
-- A scenario's loop can't [start from its road times](scenarios.md#memory-and-time). Keep the base run whole, and only
+- A scenario's loop can't [start from its road times](scenarios.md#starting-from-the-base-run). Keep the base run whole, and only
   the results of its scenarios.
 - `compare` can't leave out the households that either run skipped.
 

@@ -29,6 +29,7 @@ myregion/
   packages/activitysim/
     package.yaml            which steps run, in order
     entities.yaml           the columns of the tables
+    words.yaml              the plain names that the browser app shows
     models/                 each model, NAME.yaml, and its coefficients beside it, NAME.csv
   inputs/                   your data goes here
   runs/                     each run is saved here
@@ -142,8 +143,8 @@ $ choicegraph compare slower_walking
 
 ## Bigger runs
 
-`--memory 16` keeps a run inside 16 GB by running households in blocks, and `--workers 4`
-runs four blocks at once. See [Workers, memory and chunks](workers-memory-chunks.md).
+A larger run uses every core by itself: it divides the households into blocks that fit the free memory.
+`--memory 16` holds it to 16 GB, and `--workers 2` to two blocks at once. See [Workers, memory and chunks](workers-memory-chunks.md).
 
 ## Next
 

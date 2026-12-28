@@ -103,6 +103,7 @@ from yours as it could well be:
 
 ```yaml
 # studies/how_sure.yaml
+runs: 60
 scenarios: [faster_transit]
 vary:
   estimations: [modes, destinations]                       # by the errors that `choicegraph estimate` found

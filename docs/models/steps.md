@@ -35,6 +35,7 @@ writes: [tours.tour_num, tours.tour_count]
 | a link, `tours.person` | | that link; a table step returns it as a column, with null for no link |
 | a measure, `travel.logsum` | the measure | publishing it (the step's own package only) |
 | `log` | the choice log | recording choices in the log |
+| the matrices of an `od_matrices` step, `od_matrices.demand` | the summed trips, with `step.matrices("demand")` | |
 | a skim, `skims.CAR_TIME` | | writing it into a skim version with `step.write_skims()` (see [skim versions](../skims.md#skim-versions)) |
 
 A column needs no declaration: a column the entity declares is stored, any other

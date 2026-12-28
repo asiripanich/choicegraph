@@ -297,7 +297,7 @@ And why one of its tours went the way it did:
 ```python
 import choicegraph as cg
 
-done = cg.run("WORK/project", out="WORK/run")  # as `choicegraph run` does, in blocks when memory asks for them
+done = cg.run("WORK/project", out="WORK/run")  # as `choicegraph run` does, in blocks when they help
 project = done.load()
 
 project.log.loops  # one row per iteration
@@ -307,7 +307,8 @@ modes = project.log.view("tour_mode_choice")  # key, tour_mode_choice, prob
 
 ## What it needs and what it leaves out
 
-- **Memory grows with the households**, unless [the run takes them in blocks](workers-memory-chunks.md). All 2.9 million households took
+- **Memory grows with the households** in a run of one piece. A large run goes
+  [in blocks](workers-memory-chunks.md#what-a-run-picks) by itself. All 2.9 million households took
   76 minutes and 6.5 GB on 4 cores with `--workers 4 --blocks 12`
   ([figures](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region)).
 - **School and workplace location run without shadow pricing** unless `build.py` is given `--shadow-pricing`. With it the
