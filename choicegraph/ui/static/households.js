@@ -236,10 +236,11 @@ function Day({ h, n, choice, zones, clock, open, again }) {
     box.scrollTop = 0;
     if (document.activeElement === document.body) box.focus({ preventScroll: true });  // what was pressed is not there any more
     if (page.scrollHeight <= page.clientHeight) return;
-    // in a small window it is the page that scrolls: to its top for another household, down to the head of the panel only for a choice
+    // in a small window it is the page that scrolls: to its top for another household, down to the head of the panel only for a choice, and
+    // back up to it at once, as the page above and below is another by then
     const past = head.getBoundingClientRect().top < page.getBoundingClientRect().top, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (other) page.scrollTop = 0;
-    else if (choice || past) head.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+    else if (choice || past) head.scrollIntoView({ block: "nearest", behavior: still || !choice ? "auto" : "smooth" });
   }, [key]);
   const person = n ? h.people[n - 1] : null, there = zones.fresh ? zones.answer : null;
   const none = !h.trips.length ? h.timed ? "Nobody left home on this day." : "There are no trips to draw." : person && !person.trips.length ? `${person.name} stayed at home.` : null;

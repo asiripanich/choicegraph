@@ -28,6 +28,7 @@ import dashboard_city
 import day_project
 import filecity
 import network_runs
+from activitysim_configs import make_configs
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
 from choicegraph.core.lint.graph import describe
@@ -40,7 +41,6 @@ from choicegraph.ui.workspace import Workspace
 from citydata import copy_city, copy_loop
 from projects import write_project
 from surveydata import make_city, make_survey
-from test_activitysim_import_project import make_configs
 
 pytestmark = pytest.mark.browser
 

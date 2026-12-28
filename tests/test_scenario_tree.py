@@ -18,6 +18,7 @@ from choicegraph.core.settings.extends import config_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.errors import SpecError
+from choicegraph.machine.files import delete
 from citydata import copy_city, copy_loop
 from dashboard_city import edit_meta
 
@@ -204,7 +205,7 @@ def test_roads_of_its_own_are_lent_to_the_scenarios_that_start_from_it(ran):
     with (ran / "scenarios" / "2050.yaml").open("a") as f:
         f.write("skims: roads_2050\n")
     assert start(ran, "rail").startswith("the final road times of runs/2050 ")
-    shutil.rmtree(ran / "runs" / "2050")
+    delete(ran / "runs" / "2050")
     said = "scenarios/2050.yaml names its own skims, so the road times of runs/base are not its roads'"
     assert start(ran, "rail") == f"the project's skims: {said}"
 
@@ -257,9 +258,9 @@ def test_compare_puts_a_run_beside_the_nearest_one_that_all_of_them_share(ran, c
 
     assert beside("rail") == "rail beside 2050"
     assert beside("2050,rail") == "2050 and rail beside base"
-    shutil.rmtree(ran / "runs" / "2050")
+    delete(ran / "runs" / "2050")
     assert beside("rail") == "rail beside base"
-    shutil.rmtree(ran / "runs" / "base")
+    delete(ran / "runs" / "base")
     assert "there is no base run at" in (said := beside("rail"))
     assert all(str(ran / "runs" / name) in said for name in ("toll", "2050", "base"))
 
