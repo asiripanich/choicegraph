@@ -944,6 +944,29 @@ def test_the_form_of_a_run_says_what_it_would_do_before_it_does(app, page, city)
     sees(page, "choicegraph run . --sample 25% --seeds 3 --checkpoint all", ".r-cmd")
 
 
+def test_a_click_on_start_waits_while_an_edit_is_looked_at(app, page, city):
+    """After an edit the server is asked again what a run would do. That is held here, as long as a click takes."""
+    go(page, app, "run")
+    sees(page, "choicegraph run . --name run-2", ".r-cmd")
+    page.evaluate("""() => { const f = fetch; window.held = []; window.fetch = async (u, o) => {
+        if (o && o.body && JSON.parse(o.body).dry) await new Promise((go) => held.push(go));
+        return f(u, o); }; }""")
+    edit = city / "packages/travel/models/tour_mode.csv"
+    first, start = edit.read_text(encoding="utf-8"), page.get_by_role("button", name="Start the run")
+    for cost in ("-0.8", "-0.9"):
+        edit.write_text(first.replace("b_cost,,-0.35", f"b_cost,,{cost}"), encoding="utf-8")
+        page.wait_for_function("held.length === 1")
+        start.click(force=True)  # else Playwright itself would wait for the button
+        if cost == "-0.8":  # the form is changed after the click: nothing starts by itself
+            page.get_by_label("Households").fill("300")
+            page.wait_for_function("held.length === 2")
+        page.evaluate("held.splice(0).forEach((go) => go())")
+        if cost == "-0.8":
+            sees(page, "--sample 300", ".r-cmd")
+            assert not (city / "runs/run-2").exists()
+    page.get_by_role("heading", name="run-2 finished").wait_for(timeout=90 * SECONDS)
+
+
 def test_after_an_edit_only_what_changed_runs_again_and_stands_beside_the_run_it_came_from(app, page, city):
     go(page, app, "run")
     changed = page.get_by_role("radio", name=re.compile("^Only what changed"))
