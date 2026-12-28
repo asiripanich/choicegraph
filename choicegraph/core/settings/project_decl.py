@@ -19,7 +19,7 @@ from ..steps.package_files import load_package, step_names
 from ..tables import constants as constants_file
 from ..tables.constants import Constants
 from ..world.catalog import Entry, Scaling, parse_catalog, take_scaling
-from ..world.inputs import SAMPLE_OPTION, InputDecl, changed, parse_inputs
+from ..world.inputs import SAMPLE_OPTION, InputDecl, change_to, changed, parse_inputs
 from . import coefficient_rows, extends, local, options as project_options, scenarios
 from .extends import Layer
 from .fetch import KEY as FETCH, Fetch, parse as parse_fetch
@@ -121,7 +121,7 @@ class ProjectDecl:
         instead (a saved run's config/); relative paths and the inputs still resolve from root.
         flow: which of project.yaml's flows of run: to take (None: the first one written).
         scenario: the name of a file of scenarios/, or the path of a scenario file (.yaml), to apply over project.yaml
-        and local.yaml (core.settings.scenarios).
+        and local.yaml, after those that it starts from (core.settings.scenarios).
         seed: the seed of the random draws, over project.yaml's (run --seed)."""
         root = Path(root)
         config = Path(config) if config is not None else root
@@ -161,16 +161,18 @@ class ProjectDecl:
             inputs, constants = raw.get("inputs"), constants_file.load(resolved.chain)
             skims, scaling = take_scaling(raw.get("skims"), resolved.origins.get("skims", "project.yaml"))
             chosen = scenarios.read(resolved.chain, scenario) if scenario else None
-            if chosen is not None:  # over project.yaml and local.yaml; --option still wins
-                options.update(chosen.options)
-                sources.update(dict.fromkeys(chosen.options, chosen.label))
-                with at_file(chosen.file):
-                    inputs = changed(inputs, chosen.inputs) if chosen.inputs else inputs
-                skims = chosen.skims if chosen.skims is not None else skims
-                if chosen.skims is not None or chosen.scaling is not None:  # its own store is read as it is
-                    scaling = chosen.scaling
-                constants = scenarios.apply_constants(constants, chosen)
-            stores = parse_catalog(skims, chosen.label if chosen and chosen.skims is not None else "project.yaml")
+            named_by = "project.yaml"  # the file that names the skims' stores
+            for layer in chosen.layers if chosen is not None else ():  # over project.yaml and local.yaml, and one another
+                options.update(layer.options)  # --option still wins
+                sources.update(dict.fromkeys(layer.options, layer.label))
+                with at_file(layer.file):
+                    inputs = changed(inputs, layer.inputs) if layer.inputs else inputs
+                skims, scaling = scenarios.laid_over(layer, skims, scaling)
+                named_by = layer.label if layer.skims is not None else named_by
+                constants = scenarios.apply_constants(constants, layer)
+            if chosen is not None:
+                chosen = replace(chosen, inputs=change_to(raw.get("inputs") or {}, inputs or {}))
+            stores = parse_catalog(skims, named_by)
             if scaling is not None and not stores:
                 raise SpecError(
                     f"{scaling.where}: skims: times: goes with a store, and skims: of project.yaml names none"
@@ -209,9 +211,9 @@ class ProjectDecl:
                 ),
                 zone_map=parse_map(raw.get(MAP), [root, *(layer.folder for layer in resolved.chain[1:])], options),
             )
-        if chosen is not None and chosen.options:
+        for layer in chosen.layers if chosen is not None and chosen.options else ():
             base = replace(decl, options={k: v for k, v in options.items() if k in declared})
-            project_options.check(chosen.options, base, f"{chosen.label}: options:")
+            project_options.check(layer.options, base, f"{layer.label}: options:")
         return decl
 
     def load_package(self, name: str) -> PackageDecl:
@@ -293,8 +295,9 @@ class ProjectDecl:
 
 
 def _input_places(scenario: Scenario | None) -> dict[str, str]:
-    """The tables whose entry a scenario changes, with its file."""
-    return dict.fromkeys(map(str, scenario.inputs), scenario.label) if scenario is not None else {}
+    """The tables whose entry a scenario changes, or one that it starts from, with the file that does so last."""
+    layers = scenario.layers if scenario is not None else ()
+    return {str(table): layer.label for layer in layers for table in layer.inputs}
 
 
 def _listed(pkg: PackageDecl) -> list[str]:

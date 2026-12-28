@@ -153,7 +153,7 @@ def test_a_saved_run_says_what_it_read_and_reads_it_again(city, capsys):
     run = ["run", str(city), *OPT]
     assert main(run) == main([*run, "--scenario", "dear"]) == 0
     runs, digest = city / "runs", store_digest(city / "inputs" / "skims")
-    said = digest + ' times {"*_fare": 1.7}'
+    said = digest + " times {1.7 for bus_fare, ferry_fare, train_fare}"
     base, dear = (json.loads((runs / name / "run.json").read_text())["state"] for name in ("base", "dear"))
     assert base["skims"] == digest and dear["skims"] == said
     ran, loaded = choices(city, "dear", households=30), choicegraph.load(runs / "dear")
@@ -169,8 +169,8 @@ def test_a_saved_run_says_what_it_read_and_reads_it_again(city, capsys):
     assert "skims: times:" in status(runs / "dear").stale[0].reason
     capsys.readouterr()
     assert main(["config", str(city), "--scenario", "dear"]) == 0
-    line = next(line for line in capsys.readouterr().out.splitlines() if "skims.times" in line)
-    assert '{"*_fare": 1.8}' in line and "scenarios/dear.yaml" in line
+    line = next(line for line in capsys.readouterr().out.splitlines() if "skims.times.*_fare" in line)
+    assert line.split()[1:] == ["1.8", "scenarios/dear.yaml"]
 
 
 def test_times_goes_with_the_store_it_stands_beside(city):

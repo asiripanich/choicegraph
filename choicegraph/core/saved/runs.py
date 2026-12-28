@@ -559,14 +559,10 @@ def write_config(decl, folder: str | Path) -> Path:
         if (dest / "packages" / name).is_dir():  # an installed extension's own specs name nothing outside it
             _bring_outside(decl.load_package(name), dest)
     scenario = getattr(decl, "scenario", None)
-    if scenario is not None:  # the scenario's file and its coefficient CSVs, read back with the run
-        folder_of = dest / scenarios.FOLDER
-        folder_of.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(scenario.file, folder_of / scenario.file.name)
-        for csv in (named.file for named in scenario.rows if named.value is None):
-            rel = csv.relative_to(scenario.file.parent.resolve())  # scenarios.read keeps them there
-            (folder_of / rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(csv, folder_of / rel)
+    for layer in scenario.layers if scenario is not None else ():  # its file and those it starts from, with their CSVs
+        for file, rel in layer.files():
+            (dest / scenarios.FOLDER / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(file, dest / scenarios.FOLDER / rel)
     return dest
 
 

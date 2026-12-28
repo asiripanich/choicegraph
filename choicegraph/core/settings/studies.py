@@ -137,7 +137,7 @@ def read(chain: list[Layer], name: str) -> Study:
     keep = raw.get("keep", RESULTS)
     if keep not in KEEP:
         raise SpecError(f"{where}:{lines[('keep',)]}: keep: is {' or '.join(KEEP)}, not {keep!r}")
-    several = _scenarios(raw.get("scenarios") or [], chain, where, lines)
+    several = _scenarios([str(name) for name in raw.get("scenarios") or []], chain, where, lines)  # 2050 is a name
     varied = _varied(raw["vary"], where, lines)
     fitted = _estimations(raw["vary"].get(ESTIMATIONS), chain, where, lines)
     draws = whole(raw["runs"], f"{where}:{lines[('runs',)]}: runs:")
