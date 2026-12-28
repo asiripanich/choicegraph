@@ -63,15 +63,16 @@ class Held:
         return (read_yaml(self.path) or {}).get(coefficient_rows.KEY) or {}
 
     def clear(self) -> None:
-        """Take the scenario away, with the CSVs it names of its own, and no other that starts like them."""
+        """Take the scenario away, with the CSVs it names of its own."""
         self.free()
-        if not self.path.exists():
-            return
-        folder = self.path.parent
-        for file in filter(lambda f: isinstance(f, str), self.files().values()):
-            if Path(file).name == file and file.startswith(f"{self.path.stem}_"):
-                insist(partial((folder / file).unlink, missing_ok=True), folder)
-        insist(self.path.unlink, folder)
+        for file in self.made() if self.path.exists() else ():
+            insist(partial(file.unlink, missing_ok=True), file.parent)
+
+    def made(self) -> list[Path]:
+        """The CSVs that the scenario names of its own, no other that starts like them, and itself."""
+        named = [f for f in self.files().values() if isinstance(f, str)]
+        own = [f for f in named if Path(f).name == f and f.startswith(f"{self.path.stem}_")]
+        return [*(self.path.parent / f for f in own), self.path]
 
     def write(self, head: Sequence[str], description: str, rows: Mapping[str, pl.DataFrame]) -> Path | None:
         """These rows in place of those it held; None, and no file, when there are none. head: the comment on top, which

@@ -27,6 +27,10 @@ is a face on it, and nothing can be done only in the app.
     results.py    one saved run: its steps, its summaries, what is stale
     calibration.py  the report of a calibration: its target rows, what moved each, and what it changed
     calibrations.py the calibrations the project can run, and what each would do
+    calibration_setup.py  setting one up: the model's own shares beside the targets, which numbers may move, what a goal needs
+    calibration_edit.py   every edit of a calibration's files, and accepting what one found
+    target_rows.py  the CSV of a target, with a row changed, added or taken out
+    entries.py    an entry of a list or a block in a YAML file, put in or taken out, with the comments around it kept
     dashboard.py  runs beside a base under filters: the numbers of core.dashboard, and the segments it saves
     households.py one household of a run: its people's day and every choice behind it, in plain words (core.diary)
     network.py    what the roads and the transit lines carry, on the map of the zones

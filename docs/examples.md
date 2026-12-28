@@ -92,10 +92,11 @@ trip_mode_choice: 67 of 264 coefficients fitted to 14,194 choosers
 ## brisbane
 
 **What it shows.** How a city that has no model gets one, from files that anyone can download: a household travel survey, the
-street map and a transit timetable of South East Queensland. Its roads don't yet carry its own traffic, so nothing here is a forecast.
+street map and a transit timetable of South East Queensland. Its own trips make the traffic on
+its roads. No traffic count has tested them yet, so nothing here is a forecast.
 
 **What to look at.** `project/` has the models' specs, eight `estimations/` and the fitted `coefficients/`; `calibrated/` the five
-`calibrations/` and the constants that they moved.
+`calibrations/`, the constants that they moved, and the loop with the roads.
 
 **How to run it.**
 
@@ -103,10 +104,10 @@ street map and a transit timetable of South East Queensland. Its roads don't yet
 $ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --with fastexcel==0.22.0 \
     python examples/brisbane/build.py
 $ uv run choicegraph estimate modes examples/brisbane/project
-$ uv run choicegraph run examples/brisbane/calibrated --sample 100000
+$ uv run --extra aequilibrae choicegraph run examples/brisbane/calibrated --sample 100000 --flow models    # without the loop
 ```
 
-**Expected output.** The build downloads 430 MB and takes about 7 minutes on 4 cores, the estimation a minute and a half and the run a
+**Expected output.** The build downloads 430 MB and takes about 10 minutes on 4 cores, the estimation a minute and a half and the run a
 minute. [Brisbane, step by step](brisbane.md) explains each part, and [this page](brisbane-calibration.md) sets the region beside
 households, tickets and a census it has not seen.
 

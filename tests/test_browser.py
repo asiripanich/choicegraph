@@ -19,6 +19,7 @@ from urllib.request import Request, urlopen
 import numpy as np
 import polars as pl
 import pytest
+import yaml
 
 import calibration_city
 import dashboard_city
@@ -1156,7 +1157,7 @@ def test_a_calibration_is_read_from_the_answer_down_to_what_moved_a_row(calibrat
     page.get_by_role("heading", name="tight").wait_for()
     assert words(page, ".vbig").startswith(f"{met} of 7 target rows met")
     sees(page, "Still off")
-    sees(page, "choicegraph calibrate tight --accept")
+    page.get_by_role("button", name="Accept these numbers").wait_for()
     row = page.get_by_role("row", name=re.compile("^train", re.I)).first
     train = targets.filter(pl.col("row") == "train")
     assert f"{train['count'][0]:.0f}" in row.inner_text().split()  # the row's own observations, not all 300
@@ -1191,12 +1192,116 @@ def test_a_calibration_starts_from_the_app_carries_on_and_shows_each_pass(to_cal
     went = page.get_by_role("region", name="Passes").inner_text()
     assert "Pass 1" in went and "7 of 7 target rows met" in went
     page.get_by_role("button", name="See the report").click()
-    sees(page, "choicegraph calibrate modes --accept")
+    page.get_by_role("button", name="Accept these numbers").wait_for()
     page.get_by_role("button", name="Calibrate again").click()
     sees(page, "Last time: 7 of 7 target rows met")
     page.get_by_role("button", name="Start the calibration").click()  # it asks before it replaces the result
     page.get_by_role("button", name="Replace runs/modes").wait_for()
     assert page.url.endswith("#run/calibrate/modes")
+
+
+def test_an_answer_from_before_a_revert_does_not_bring_the_changes_back(app, page):
+    """The project is read again every time something changes, and an old answer may come after a new one."""
+    go(page, app, "travel.tour_mode")
+    page.get_by_label("Constant, Shared ride").first.fill("-1.25")
+    page.keyboard.press("Enter")
+    sees(page, "1 number changed", ".savebar")
+    sees(page, "Every step fits", ".top")
+    late: list = []
+
+    def first_waits(route):
+        if late:
+            route.continue_()
+        else:
+            late.append((route, route.fetch()))
+
+    page.route(re.compile("/api/changes"), first_waits)
+    page.get_by_label("Constant, Train").first.fill("-1.3")
+    page.keyboard.press("Enter")
+    while not late:
+        page.wait_for_timeout(50)
+    page.get_by_role("button", name="Revert all").click()
+    sees(page, "Everything is back as it was", ".savebar")
+    route, answer = late[0]
+    with page.expect_response(re.compile("/api/changes")):
+        route.fulfill(response=answer)
+    page.wait_for_timeout(100)
+    assert "Everything is back as it was" in words(page, ".savebar")
+
+
+def test_the_bar_of_changes_stays_in_its_place_while_a_step_is_read(app, page):
+    held: list | None = []
+    page.route(re.compile(r"/api/step\?"), lambda route: route.continue_() if held is None else held.append(route))
+    go(page, app, "travel.tour_mode")
+    sees(page, "Reading the step")
+    before = page.locator(".savebar").bounding_box()
+    while not held:
+        page.wait_for_timeout(50)
+    waiting, held = held, None
+    for route in waiting:
+        route.continue_()
+    sees(page, "Constant", ".sheet")
+    assert page.locator(".savebar").bounding_box() == before
+
+
+def test_a_calibration_is_set_up_run_accepted_and_taken_back_with_no_file_opened(to_calibrate, page):
+    city = to_calibrate.answers.workspace.root
+    assert main(["run", str(city), "--name", "base"]) == 0
+    before = (city / CSV).read_text()
+    go(page, to_calibrate, "run/calibrate")
+    page.get_by_role("button", name="+ New calibration").click()
+    page.get_by_role("button", name="Tour mode Tour mode").click()
+    page.get_by_role("button", name="Use Tour mode").click()
+    page.get_by_role("button", name="10 numbers in 6 groups").wait_for()  # the constants of the model that makes it
+    make = page.get_by_role("button", name="Make the calibration")
+    assert make.is_disabled()  # no target yet
+    page.get_by_label("Target of Train").fill("45")
+    page.get_by_label("Target of Bike").fill("60")
+    page.get_by_label("Target of Bike").press("Enter")
+    page.get_by_role("textbox", name="Name").fill("more_train")
+    make.click()
+    page.get_by_text("add up to at most 1").wait_for()  # the loader's own words, and nothing is written
+    assert not (city / "calibrations" / "more_train").exists()
+    page.get_by_label("Target of Bike").fill("10")
+    page.get_by_label("Target of Bike").press("Enter")
+    make.click()
+    page.get_by_text("It moves 10 numbers in 6 groups to meet 2 target rows").wait_for()
+    assert page.url.endswith("#calibration/more_train")
+    assert (city / "calibrations/more_train/tour_mode.csv").read_text() == "tour_mode,target\nbike,0.1\ntrain,0.45\n"
+
+    page.get_by_role("button", name="Start it").click()
+    page.get_by_role("button", name="Start the calibration").click()
+    page.get_by_role("button", name="See the report").first.click(timeout=60 * SECONDS)
+    page.get_by_text("2 of 2").first.wait_for()
+    page.get_by_role("button", name="Accept these numbers").click()
+    page.get_by_text("The project now has these numbers").wait_for()
+    assert (city / CSV).read_text() != before and not (city / "scenarios" / "more_train.yaml").exists()
+    page.get_by_role("button", name="Models").click()
+    page.get_by_role("button", name="Revert all").click()
+    page.get_by_text("Everything is back as it was").wait_for()
+    assert (city / CSV).read_text() == before
+
+
+def test_a_calibration_of_the_project_is_changed_on_a_phone(calibrated, page):
+    page.set_viewport_size({"width": 390, "height": 844})
+    folder = calibrated.answers.workspace.root / "calibrations" / "tight"
+    go(page, calibrated, "calibration/tight")
+    page.get_by_label("Target of Mid, Bike").fill("20")
+    page.get_by_label("Target of Mid, Bike").press("Enter")
+    page.get_by_role("button", name="Save 1 row").click()
+    page.get_by_role("button", name="Save 1 row").wait_for(state="detached")
+    assert "mid,bike,0.2" in (folder / "by_income.csv").read_text()
+    page.get_by_role("button", name="Which of them").click()
+    page.get_by_role("button", name="Bus").click()
+    page.get_by_text("4 groups to meet").wait_for()
+    page.get_by_label("Highest").fill("2")
+    page.get_by_label("Highest").press("Enter")
+    page.get_by_role("button", name="By trial").click()
+    page.get_by_role("button", name="By trial", pressed=True).wait_for()
+    raw = yaml.safe_load((folder / "calibration.yaml").read_text())
+    assert raw["parameters"][0]["rows"] == {"tour_mode": "asc[*/train|bike|walk|bus]"}
+    assert (raw["parameters"][0]["move"], raw["method"]) == ([-0.1, 2], "spsa")
+    assert page.evaluate("document.documentElement.scrollWidth") == 390  # nothing is wider than the phone
 
 
 def test_a_calibration_stopped_past_the_passes_of_its_file_carries_on_with_more(to_calibrate, page, monkeypatch):
