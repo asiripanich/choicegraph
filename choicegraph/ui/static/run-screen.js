@@ -7,7 +7,7 @@
 //   the foot    the last line that the run printed; a click opens them all
 import { html, render, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, plural } from "./common.js";
-import { CarryOn, Going } from "./calibrate.js";
+import { CarryOn, cuts, Going } from "./calibrate.js";
 import { drawGraph } from "./graph/graph.js";
 import { Asked, toCome, toCompare } from "./run-asked.js";
 import { blocked, FORM, RunForm } from "./run-form.js";
@@ -101,7 +101,7 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
   const chosen = calibrates && what ? what.flow : ahead && flows.includes(ahead.flow) ? ahead.flow : flows.includes(form.flow) ? form.flow : project.flow;
   const flow = home || !run ? chosen : flows.includes(run.flow) ? run.flow : flows[0] || project.flow;
   const other = useAnswer(flow === project.flow ? null : `flow?name=${encodeURIComponent(flow)}`, 0, project.signature, setError);
-  const plan = flow === project.flow ? { order, problems: project.problems || [], to_get: project.to_get || [], error: project.error } : other;
+  const plan = flow === project.flow ? { order, problems: project.problems || [], to_get: project.to_get || [], choose: project.choose || [], error: project.error } : other;
   const drawing = useAnswer(`graph${flow === project.flow ? "" : `?flow=${encodeURIComponent(flow)}`}`, 0, reads, setError);
   const graph = drawing && !drawing.error ? drawing : null;
   const here = new Set(order.steps.map((s) => s.id));  // the steps the Models screen can open
@@ -166,7 +166,7 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
   const ask = (on) => { setAsks(on); if (on && picked) pick(""); };
   const tell = { it, name, row, busy, broke, last, pick, see: seeResults, open: (id) => open(id), here, ask, mine, listed, others: saved, beside: (base) => compare({ base, places: [name] }), again: (n) => { setForm({ ...form, from: n, name: "" }); ask(true); }, carryOn: (study) => { setForm({ ...form, things: [`study/${study}`], from: "" }); ask(true); } };
   const beside = listed && !going ? toCompare(asked, data.runs) : null;
-  const cut = run && run.calibration && !run.running ? (list || []).find((c) => c.name === run.name && c.stopped) : null;  // it can be carried on
+  const cut = run && run.calibration && !run.running ? cuts(list || []).find((c) => c.run === run.name) : null;  // it can be carried on
   return html`<main class="page graphpage">
     ${error ? html`<div class="notice" role="alert"><span>${error}</span><button class="link" onClick=${() => setError(null)}>Close</button></div>` : null}
     ${drawing && drawing.error ? html`<div class="notice" role="alert"><span><b>The project could not be read.</b> ${drawing.error}<br />The page follows once the file reads again.</span></div>` : null}
@@ -178,7 +178,7 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
     <${Into} to=${parts.home}>${!data ? html`<p>Reading…</p>` : home ? html`<${RunForm} data=${data} what=${ahead} form=${form} setForm=${setForm} plan=${plan} flows=${flows} chosen=${chosen} reads=${project.signature} open=${open} here=${here} send=${send}
         calibrates=${calibrates ? { list, name: aim, what } : null} calibrate=${(n) => see("", of, n)} setUp=${setUp} estimates=${estimates} estimate=${estimate} toStudy=${toStudy} close=${asks ? () => ask(false) : null} />` :
       html`${listed ? html`<${Asked} asked=${asked} name=${name.split("/")[0]} show=${(n) => see("", n)} halt=${halt} stopping=${stopping} compare=${beside && (() => compare(beside))} />` : null}
-        ${it ? html`<${HowItGoes} ...${tell} among=${Boolean(beside)} carry=${cut ? html`<${CarryOn} key=${cut.name} c=${cut} send=${send} lint=${blocked(plan)} />` : null} />` : html`<p>Reading the run…</p>`}`}<//>
+        ${it ? html`<${HowItGoes} ...${tell} among=${Boolean(beside)} carry=${cut ? html`<${CarryOn} key=${cut.run} c=${cut} send=${send} lint=${blocked(plan)} />` : null} />` : html`<p>Reading the run…</p>`}`}<//>
     <${Into} to=${parts.foot}>${run ? html`<${Printed} lines=${run.console} shown=${printed} show=${setPrinted} />` : null}<//>
   </main>`;
 }

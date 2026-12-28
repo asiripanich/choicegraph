@@ -2417,6 +2417,7 @@ def run(
                 progress.spsa_kept(spsa_state),
                 runs.now(),
                 why,
+                at.cal.name,
                 drawn_before,
             ).write(keep, anew=done is None and len(rows) == 1)
 
