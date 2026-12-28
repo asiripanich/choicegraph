@@ -600,6 +600,8 @@ on <code class="docutils literal notranslate"><span class="pre">main</span></cod
 another version or the tests have not passed, and it never publishes.</p></li>
 <li><p><strong>The maintainer reads the draft and presses Publish.</strong> The upload to PyPI and the release's docs start by themselves.</p></li>
 </ol>
+<p><a class="reference external" href="https://cg.amarin.dev">https://cg.amarin.dev</a> opens the docs of <code class="docutils literal notranslate"><span class="pre">dev</span></code>, which follow <code class="docutils literal notranslate"><span class="pre">main</span></code>, until 1.0 is released. From then on it opens <code class="docutils literal notranslate"><span class="pre">stable</span></code>, the latest
+release (<code class="docutils literal notranslate"><span class="pre">scripts/publish_docs.py</span></code>). The list of versions at the top left of a page leads to every other one.</p>
 <p>To correct the description of any release, change its file, merge, and run the same workflow with its version.</p>
 <details>
 <summary>What the notes look like</summary>

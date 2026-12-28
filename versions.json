@@ -1,11 +1,11 @@
 [
  {
-  "name": "stable",
-  "label": "stable (latest release)"
+  "name": "dev",
+  "label": "dev (not yet released)"
  },
  {
-  "name": "dev",
-  "label": "dev"
+  "name": "stable",
+  "label": "stable (latest release)"
  },
  {
   "name": "0.4.0",
