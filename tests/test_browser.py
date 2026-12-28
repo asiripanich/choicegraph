@@ -1240,6 +1240,47 @@ def test_a_limit_added_to_a_filter_leaves_its_other_end_as_it_was(app, page):
     page.get_by_role("button", name="Change the filter income >= 20000 and income < 50000").wait_for()
 
 
+def test_a_whole_model_says_who_took_an_option_and_what_a_part_that_counts_for_more_would_change(app, page, city):
+    """The numbers are those of tests/test_ui_whole_model.py; here: that each control asks for the right ones, and that the address
+    keeps them."""
+    tours = dashboard_city.tours(city / "runs" / "base")
+    walked = lambda rows: f"{rows.filter(pl.col('mode') == 'walk').height} tours took Walk"
+    go(page, app, "results?base=base&show=could&open=tour_mode&f.households=income%3E%3D60000")
+    page.get_by_role("button", name="Show all").click()
+    page.get_by_role("link", name="Walk", exact=True).click()  # from an option of Results, with its filters
+    who = page.get_by_role("region", name="Who took an option, and who did not")
+    sees(page, walked(tours.filter(pl.col("income") >= 60_000)))
+    page.get_by_role("button", name="Remove the filter income>=60000").click()
+    sees(page, walked(tours))
+    biked = tours.filter(pl.col("mode") == "bike").height
+    who.get_by_label("Option").select_option(label=f"Bike: {biked}")
+    who.get_by_role("heading", name="Who took Bike, and who did not").wait_for()
+
+    what = page.get_by_role("region", name="What if")
+    slider = what.get_by_role("slider")
+    assert slider.get_attribute("aria-valuetext") == "double"
+    slider.press("End")
+    sees(page, "3 times", ".wm-ask")
+    page.wait_for_function("() => location.hash.includes('times=3')")
+    moved = what.get_by_text("would take another option").inner_text()
+    for _ in range(4):
+        slider.press("ArrowLeft")
+    sees(page, "This is the run as it is")
+    slider.press("End")
+    page.wait_for_function("() => location.hash.includes('times=3')")
+    page.reload()
+    what.get_by_text(moved).wait_for()
+    who.get_by_role("heading", name="Who took Bike, and who did not").wait_for()
+
+    page.get_by_role("button", name="+ Filter").click()
+    page.get_by_role("button", name="Tours", exact=True).wait_for()
+    page.get_by_role("button", name="Households", exact=True).click()
+    page.get_by_role("button", name="Write it yourself").click()
+    page.get_by_role("textbox", name="Written like").fill("cars == 0")
+    page.get_by_role("button", name="Apply filter").click()
+    sees(page, f"{tours.filter(pl.col('cars') == 0).height} tours kept")
+
+
 def test_what_people_could_choose_beside_what_they_chose(app, page, city):
     """The shares are those of the server, which tests/test_choice_sets.py counts; here: that they are in the right cells."""
     go(page, app, "results?base=base&runs=short_walks")

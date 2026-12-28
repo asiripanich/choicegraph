@@ -342,6 +342,18 @@ class Board:
         """How many rows of the table the filters keep in the run, and how many it has."""
         return self._of_table(run, table, lambda i: i.rows(i.masks(dict(filters or {})))[table])
 
+    def kept(self, run: str, table: str, filters: Mapping[str, str]) -> tuple[pl.Series, pl.Series]:
+        """The keys of the rows of the table that the filters keep in the run, and those of the households they are of."""
+
+        def ask(index: Index) -> tuple[pl.Series, pl.Series]:
+            mask = index.masks(segments.parse("filter", dict(filters)).filters).get(table)
+            rows = np.arange(index.heights[table]) if mask is None else np.flatnonzero(mask)
+            homes = index.households_of(table)[rows]
+            top = next(name for name, level in index.tree.items() if level.parent is None)
+            return index.keys(table)[rows], index.keys(top)[homes[homes >= 0]]
+
+        return self._of_table(run, table, ask)
+
     def notes(self, run: str, filters: Mapping[str, str]) -> list[str]:
         """What a person may not have meant in filters that can be read, as the run has it: `Index.notes`."""
         with self._lock:
