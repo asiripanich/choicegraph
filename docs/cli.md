@@ -330,7 +330,7 @@ $ choicegraph compare activitysim ASIM_OUTPUT OUT_DIR --model stop_frequency
 |---|---|
 | `--model NAME` | this model alone, with the utilities of the first choices that differ; repeatable |
 | `--base-seed N` | the ActivitySim run's `rng_base_seed`, if it had one |
-| `--out FOLDER` | where `differences.csv` and `columns.csv` go (default `compare-activitysim/`) |
+| `--out FOLDER` | where `differences.csv`, `columns.csv` and `report.json` go (default `compare-activitysim/`) |
 | `--inputs-dir`, `--skims-dir` | where the data is ([shared flags](#every-command)) |
 
 It exits with 0 when nothing is left for you to look into, with 1 when something is, and with 2 when the two cannot be compared.

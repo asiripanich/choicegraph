@@ -7,11 +7,16 @@ compare-activitysim/
                     comes from; and a row for each tour, trip or other row that one side alone made
   columns.csv       a row for each value that differs in a column that both sides have, with the known fault of
                     ActivitySim's it comes from
+  report.json       what is printed, for the browser app and other programs: `as_dict`
 """
 
 from __future__ import annotations
 
+import json
+import math
+from collections.abc import Iterator, Mapping
 from pathlib import Path
+from typing import Any
 
 import polars as pl
 
@@ -19,10 +24,11 @@ from ....core.reporting.colour import bare, mark
 from ....core.reporting.words import left, right
 from .found import CHOICE_SCHEMA, ColumnFound, Comparison, ModelFound
 
-FOLDER = "compare-activitysim"
+FOLDER, REPORT = "compare-activitysim", "report.json"
 COLUMNS, VALUES = 10, 3  # columns that the screen shows, and differing rows of each
 FEW = 100  # choices that are the same and still say little of a model
 TERM = 60  # characters of a term that the utilities of --model show
+FIRST = 10  # choices of a model, and rows of a column, that differ in report.json
 
 
 def lines(found: Comparison, folder: Path) -> list[str]:
@@ -36,7 +42,7 @@ def lines(found: Comparison, folder: Path) -> list[str]:
         ]
     if table := _table(found.models):
         out += ["", *table]
-    if few := [f"{m.step} ({m.choices})" for m in found.models if 0 < m.choices < FEW and not m.differs]:
+    if few := [f"{m.step} ({m.choices})" for m in _few(found)]:
         out += ["", f"Few choices to go by, compare more households to be sure of: {', '.join(few)}"]
     if found.lost:
         out += [
@@ -77,8 +83,13 @@ def _reasons(why: dict[str, list[str]]) -> list[str]:
     return [f"  {', '.join(names)}: {reason}" for reason, names in why.items()]
 
 
-def write(found: Comparison, folder: Path) -> None:
-    """The files. They have no rows where nothing differs, so that none of an earlier comparison stays behind."""
+def _few(found: Comparison) -> list[ModelFound]:
+    return [m for m in found.models if 0 < m.choices < FEW and not m.differs]
+
+
+def write(found: Comparison, folder: Path, about: Mapping[str, Any] | None = None) -> None:
+    """The files. They have no rows where nothing differs, so that none of an earlier comparison stays behind. about: what
+    report.json says of the comparison itself."""
     folder.mkdir(parents=True, exist_ok=True)
     choices = [pl.DataFrame(schema={"model": pl.String, **CHOICE_SCHEMA})]
     for m in found.models:
@@ -91,12 +102,109 @@ def write(found: Comparison, folder: Path) -> None:
         where = [pl.lit(v).alias(n) for n, v in zip(names, (c.step, c.table, c.column))]
         values.append(c.differ.select(*where, pl.first().alias("id"), *names[4:]).cast(pl.String))
     pl.concat(values).write_csv(folder / "columns.csv")
+    said = json.dumps({**(about or {}), **as_dict(found)}, indent=1)
+    (folder / REPORT).write_text(said + "\n", encoding="utf-8")
+
+
+def as_dict(found: Comparison) -> dict:
+    """The report as JSON: the counts, each model with its notes and its first choices that differ, what else differs, and
+    what was not compared. verdict: `same`, `known` where all that differs is a fault of ActivitySim's own, else `look`."""
+    choosing, same = _choosing(found)
+    return {
+        "households": found.households,
+        "base_seed": found.base_seed,
+        "verdict": "look" if found.unexplained else "known" if found.differs else "same",
+        "other_numbers": found.other_numbers,
+        "same": same,
+        "of": len(choosing) + len(found.failed),
+        "asked": len(found.asked),
+        "not_compared": len(found.not_compared),
+        "columns": found.columns_compared,
+        "columns_differ": _columns_differ(found),
+        "models": [_model(m) for m in found.models],
+        "failed": [{"model": name, "why": why} for name, why in found.failed.items()],
+        "lost": [{"why": why, "names": names} for why, names in found.lost.items()],
+        "order": found.order,
+        "few": [m.step for m in _few(found)],
+        "differing_columns": [
+            {
+                "column": f"{c.table}.{c.column}",
+                "after": c.step,
+                "rows": c.rows,
+                "differ": c.differ.height,
+                "first": [[i, _value(a), _value(b)] for i, a, b, _ in c.differ.head(VALUES).rows()],
+                "known": [[r["count"], r["known_fault"]] for r in _known(c.differ).iter_rows(named=True)],
+            }
+            for c in found.columns
+        ],
+        "explained": [
+            _explained(next(m for m in found.models if m.step == step), who, terms)
+            for step, who, terms in found.explained
+        ],
+        "left_out": [{"why": why, "names": names} for why, names in found.left_out.items()],
+    }
+
+
+def _model(m: ModelFound) -> dict:
+    differ = m.differ.filter(~pl.col("rounding"))
+    chose = bool(m.choices or m.rows_alone or m.uneven or not m.compared)
+    return {
+        "model": m.step,
+        "steps": m.models,  # the project's
+        "choices": m.choices if m.compared and chose else None,
+        "differ": m.faults if chose else None,
+        "logsums_off": m.logsum,
+        "says": "look" if m.unexplained else "known" if m.differs else "same" if m.compared else "partly",
+        "notes": _notes(m),
+        "first": [
+            {
+                "who": _who(r),
+                "household": r["household"],
+                "activitysim": _choice(r["activitysim"]),
+                "choicegraph": _choice(r["choicegraph"]),
+                "chance": _number(r["p_activitysim"]),
+                "known": r["known_fault"],
+            }
+            for r in differ.head(FIRST).iter_rows(named=True)
+        ],
+    }
+
+
+def _explained(m: ModelFound, who: int, why: pl.DataFrame) -> dict:
+    """The terms of our utilities of both sides' choices, for one chooser."""
+    r = m.differ.filter(pl.col("id") == who).row(0, named=True)
+    numbers = {name: _number(r[name]) for name in ("p_activitysim", "p_choicegraph", "draw", "distance")}
+    options = [
+        {
+            "option": name,
+            "terms": [
+                {"term": t, "coefficient": b, "value": _number(x), "utility": _number(u)} for t, b, x, u in terms
+            ],
+        }
+        for name, terms in _terms(why)
+    ]
+    sides = {side: _choice(r[side]) for side in ("activitysim", "choicegraph")}
+    return {"model": m.step, "who": _who(r), "household": r["household"], **sides, **numbers, "options": options}
+
+
+def _number(value: float | None) -> float | None:
+    """JSON has no word for a number that is none, or that has no end."""
+    return None if value is None or not math.isfinite(value) else value
+
+
+def _choosing(found: Comparison) -> tuple[list[ModelFound], int]:
+    """The models whose choices were compared, and how many of them make all of ActivitySim's."""
+    choosing = [m for m in found.models if m.compared and (m.choices or m.rows_alone or m.uneven)]
+    return choosing, sum(not m.differs for m in choosing)
+
+
+def _columns_differ(found: Comparison) -> int:
+    return len({(c.table, c.column) for c in found.columns})
 
 
 def _answer(found: Comparison) -> list[str]:
-    choosing = [m for m in found.models if m.compared and (m.choices or m.rows_alone or m.uneven)]
+    choosing, same = _choosing(found)
     names = [*(m.step for m in choosing), *found.failed]
-    same = sum(not m.differs for m in choosing)
     out = []
     if names:
         who = f"All {len(names)} models choose" if same == len(names) else f"{same} of {len(names)} models choose"
@@ -109,7 +217,7 @@ def _answer(found: Comparison) -> list[str]:
         out.append(
             f"{len(left)} of ActivitySim's {len(found.asked)} models {were} not compared, for the reasons below."
         )
-    wrong, every = len({(c.table, c.column) for c in found.columns}), found.columns_compared
+    wrong, every = _columns_differ(found), found.columns_compared
     which = f"{every - wrong} of the {every}" if wrong else f"All {every}"
     out.append(f"{which} columns that both sides have hold the same values.")
     if found.unexplained:
@@ -245,20 +353,29 @@ def _utilities(m: ModelFound, who: int, why: pl.DataFrame) -> list[str]:
         f"the probabilities {r['p_activitysim']:.4g} and {r['p_choicegraph']:.4g}; the draw, {r['draw']:.6f}, is "
         f"{r['distance']:.2g} from the edge of ActivitySim's choice."
     ]
-    for (name,), terms in why.group_by("alternative", maintain_order=True):
-        rows = [(f"{name}", "coefficient", "value", "utility")]
-        for t in terms.iter_rows(named=True):
-            term = t["term"].removesuffix(f" @ {name}")
-            if t["contribution"] or term.startswith("="):
-                term = term if len(term) <= TERM else term[: TERM - 3] + "..."
-                beta = "" if t["beta"] is None else f"{t['beta']:.6g}"
-                rows.append((term, beta, "" if t["x"] is None else f"{t['x']:.6g}", f"{t['contribution']:.4f}"))
+    for name, terms in _terms(why):
+        rows = [(name, "coefficient", "value", "utility")]
+        for term, beta, x, utility in terms:
+            term = term if len(term) <= TERM else term[: TERM - 3] + "..."
+            rows.append(
+                (term, "" if beta is None else f"{beta:.6g}", "" if x is None else f"{x:.6g}", f"{utility:.4f}")
+            )
         wide = [max(len(row[c]) for row in rows) for c in range(4)]
         out += [
             "",
             *("  " + "  ".join([f"{row[0]:<{wide[0]}}", *(f"{row[c]:>{wide[c]}}" for c in (1, 2, 3))]) for row in rows),
         ]
     return out
+
+
+def _terms(why: pl.DataFrame) -> Iterator[tuple[str, list[tuple[str, float | None, float | None, float]]]]:
+    """Of each option: its terms that add something and its totals, as (term, coefficient, value, utility)."""
+    for (name,), terms in why.group_by("alternative", maintain_order=True):
+        said = [(t["term"].removesuffix(f" @ {name}"), t) for t in terms.iter_rows(named=True)]
+        yield (
+            str(name),
+            [(s, t["beta"], t["x"], t["contribution"]) for s, t in said if t["contribution"] or s.startswith("=")],
+        )
 
 
 def _alone(table: str, rows: pl.DataFrame) -> pl.DataFrame:

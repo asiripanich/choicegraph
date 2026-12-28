@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from choicegraph.core.settings import coefficient_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import ChoicegraphError
 from choicegraph.ui import scenario_sheet
@@ -25,6 +26,8 @@ FUTURE = """constants: {fuel: 22, wait_by_area: {1: 4}}
 coefficients: {tour_mode: {'asc[low/train]': 0.4, b_cost: -0.3}}
 """
 ROWS = 'name,index,value\n# trains are liked\nasc,low/train,-1\n"asc",*/train,-1.2\n'
+KINDS, ALTS = ("low", "mid", "high"), ("shared_ride", "train", "bus", "ferry", "walk", "bike")
+SKIMS = ("CAR_FAR", "BUS_FAR", "BUS_WAIT")
 
 
 @pytest.fixture
@@ -272,7 +275,23 @@ def test_a_scenario_has_what_the_ones_that_it_starts_from_say_with_the_name_of_t
     heads = {c["name"]: (c["extends"], c["starts"], c["children"]) for c in sheet["columns"]}
     assert heads["2050"] == ("", ["dearer", "trains"], ["toll"])
     assert heads["toll"] == ("2050", ["2050", "dearer", "trains"], ["liked"])
-    assert heads["liked"] == ("toll", ["2050", "dearer", "toll", "trains"], [])
+    assert heads["liked"] == ("toll", ["2050", "toll", "dearer", "trains"], [])
+
+
+def test_a_scenario_stands_before_those_that_start_from_it(tree):
+    (tree / "scenarios/also.yaml").write_text("extends: 2050\n", encoding="utf-8")
+    sheet = scenario_sheet.sheet(Workspace(tree))
+    in_order = [("2050", 1), ("also", 2), ("toll", 2), ("liked", 3), ("dearer", 1), ("trains", 1)]
+    assert [(c["name"], c["depth"]) for c in sheet["columns"]] == in_order
+    # what makes a year stands first, and the coefficients last
+    (tree / "scenarios/also.yaml").write_text("extends: liked\noptions: {households: 10}\n", encoding="utf-8")
+    sheet = scenario_sheet.sheet(Workspace(tree))
+    assert list(dict.fromkeys(r["part"] for r in sheet["rows"])) == ["constants", "options", "coefficients"]
+    # a circle, and one that starts from what is not there, are shown too
+    (tree / "scenarios/2050.yaml").write_text("extends: also\n" + FUTURE, encoding="utf-8")
+    (tree / "scenarios/dearer.yaml").write_text("extends: nobody\n" + DEARER, encoding="utf-8")
+    names = [(c["name"], c["depth"]) for c in scenario_sheet.sheet(Workspace(tree))["columns"]]
+    assert names == [("dearer", 1), ("trains", 1), ("2050", 1), ("toll", 2), ("liked", 3), ("also", 4)]
 
 
 def test_a_scenario_is_made_from_another_and_let_go_again(tree):
@@ -315,8 +334,108 @@ def test_a_scenario_that_others_start_from_takes_them_to_its_new_name_and_stays(
     do(tree, "rename_scenario", "2051", name="1e3")  # a number to YAML too, but another one than its text
     assert text(tree, "toll.yaml").startswith("extends: '1e3'\n")
     (tree / "studies/both.yaml").unlink()
-    with pytest.raises(ChoicegraphError, match="toll starts from 1e3; let it start from another first"):
+    with pytest.raises(ChoicegraphError, match="toll starts from 1e3: say whether it stays"):
         do(tree, "delete_scenario", "1e3")
+
+
+def of_a_run(root: Path, name: str) -> dict:
+    """What a run of a scenario reads: the numbers, the options and the files."""
+    decl = ProjectDecl.load(root, scenario=name)
+    package = decl.load_package("travel")
+    numbers = {(c.name, c.index, c.alt): c.value for c in coefficient_rows.cells(package, "tour_mode")}
+    # a kind of household that a file has no row for has the number of all of them
+    every = {
+        (kind, alt): numbers.get(("asc", kind, alt), numbers.get(("asc", "*", alt))) for kind in KINDS for alt in ALTS
+    }
+    others = {key: value for key, value in numbers.items() if key[0] != "asc"}
+    times = decl.scaling.within(SKIMS) if decl.scaling is not None else {}
+    return {"constants": decl.constants.values, "options": decl.options, "inputs": decl.inputs, "skims": decl.skims,
+            "times": times, "asc": every, "coefficients": others}  # fmt: skip
+
+
+def test_a_scenario_that_goes_leaves_what_it_changes_to_those_that_start_from_it(tree):
+    toll, liked = of_a_run(tree, "toll"), of_a_run(tree, "liked")
+    out = do(tree, "delete_scenario", "2050", others="keep")
+    assert text(tree, "toll.yaml") == (
+        "constants: {fuel: 30, wait_by_area: {1: 4}}\n"
+        "coefficients:\n  tour_mode:\n    asc[low/train]: 0.4\n    b_cost: -0.3\n"
+    )
+    assert [c["name"] for c in out["sheet"]["columns"]] == ["dearer", "toll", "liked", "trains"]
+    assert (of_a_run(tree, "toll"), of_a_run(tree, "liked")) == (toll, liked)
+    do(tree, "delete_scenario", "toll", others="keep")
+    # its own asc[*/train] left nothing of asc[low/train], so that isn't written
+    assert text(tree, "liked.yaml").startswith("coefficients: {tour_mode: {'asc[*/train]': 0.5, b_cost: -0.3}}\n")
+    assert "low" not in text(tree, "liked.yaml") and of_a_run(tree, "liked") == liked
+
+
+def test_the_rows_of_its_csv_go_to_a_csv_that_is_called_as_the_one_that_stays(tree):
+    files = {
+        "rail.yaml": "extends: trains\nconstants: {fuel: 30}\n",
+        "tram.yaml": "extends: trains\ncoefficients: {tour_mode: tram.csv}\n",
+        "tram.csv": "name,index,value\n# trams\nasc,low/train,0.7\n",
+    }
+    for name, said in files.items():
+        (tree / "scenarios" / name).write_text(said, encoding="utf-8")
+    rail, tram = of_a_run(tree, "rail"), of_a_run(tree, "tram")
+    do(tree, "delete_scenario", "trains", others="keep")
+    assert text(tree, "rail.yaml") == "constants: {fuel: 30}\ncoefficients:\n  tour_mode: rail.csv\n"
+    assert text(tree, "rail.csv") == ROWS and not (tree / "scenarios/trains.csv").exists()
+    assert text(tree, "tram.csv").startswith("name,index,value\n# trams\nasc,low/train,0.7\n")
+    assert (of_a_run(tree, "rail"), of_a_run(tree, "tram")) == (rail, tram)
+
+
+@pytest.mark.parametrize(
+    ("gone", "stays"),
+    [
+        # without the first, a pattern of the second would stand for numbers that the first switched off, or gave two of
+        ("{'asc[low/*]': 999}", "{'asc[*/train]': 0.5}"),
+        ("{'mu[*]': 0.5}", "{mu: 0.9}"),
+        ("{'asc[low|high/bus]': 2}", "{'asc[low/*]': 1}"),
+        ("{'asc[*/*]': 1}", "{'asc[low/train]': 2, b_cost: -1}"),
+    ],
+)
+def test_the_coefficients_stay_the_same_where_a_pattern_would_stand_for_others(tree, gone, stays):
+    for name, said in {"first": gone, "second": stays}.items():
+        below = "extends: first\n" if name == "second" else ""
+        (tree / f"scenarios/{name}.yaml").write_text(f"{below}coefficients: {{tour_mode: {said}}}\n", encoding="utf-8")
+    before = of_a_run(tree, "second")
+    do(tree, "delete_scenario", "first", others="keep")
+    assert of_a_run(tree, "second") == before and "extends" not in text(tree, "second.yaml")
+
+
+def test_the_files_and_the_skims_of_a_scenario_that_goes_stay_too(region):
+    files = {
+        "2050": "inputs: {zones: {file: 2050/land_use.csv, rename: {AREA: area}}}   # of the plan\n"
+        "skims: [2050.omx, {times: {'*_FAR': 1.2, BUS_WAIT: 0.5}}]\n",
+        "toll": "extends: 2050\ninputs: {zones: {rename: {AREA: zone_area}}}\nskims: {times: {BUS_*: 1.1}}\n",
+        "roads": "extends: 2050\nskims: roads.omx\n",
+    }
+    for name, said in files.items():
+        (region / f"scenarios/{name}.yaml").write_text(said, encoding="utf-8")
+    before = {name: of_a_run(region, name) for name in ("toll", "roads")}
+    do(region, "delete_scenario", "2050", others="keep")
+    assert {name: of_a_run(region, name) for name in before} == before
+    assert before["toll"]["times"] == {"CAR_FAR": 1.2, "BUS_FAR": 1.1, "BUS_WAIT": 1.1}
+    assert before["roads"]["times"] == {}  # other files are read as they are
+    assert "land_use.csv" in text(region, "toll.yaml") and "zone_area" in text(region, "toll.yaml")
+
+
+def test_a_scenario_goes_with_those_that_start_from_it_unless_a_study_runs_one(tree):
+    (tree / "studies").mkdir()
+    (tree / "studies/both.yaml").write_text("scenarios: [liked]\nruns: 2\n", encoding="utf-8")
+    with pytest.raises(ChoicegraphError, match="the study both runs liked; take it out there first"):
+        do(tree, "delete_scenario", "2050", others="too")
+    (tree / "studies/both.yaml").unlink()
+    out = do(tree, "delete_scenario", "2050", others="too")
+    assert [c["name"] for c in out["sheet"]["columns"]] == ["dearer", "trains"]
+    assert sorted(p.name for p in (tree / "scenarios").iterdir()) == ["dearer.yaml", "trains.csv", "trains.yaml"]
+
+
+def test_a_copy_can_start_from_another_one(tree):
+    do(tree, "new_scenario", name="toll_today", like="scenario/toll", extends="")
+    assert text(tree, "toll_today.yaml") == "constants: {fuel: 30}\n"
+    do(tree, "new_scenario", name="toll_dearer", like="scenario/toll", extends="dearer")
+    assert text(tree, "toll_dearer.yaml") == "extends: dearer\nconstants: {fuel: 30}\n"
 
 
 @pytest.mark.parametrize("name", ["", "a b", "../x", "x.yaml", "dearer"])
