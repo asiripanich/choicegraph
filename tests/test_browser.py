@@ -782,7 +782,10 @@ def test_a_name_typed_before_the_list_of_names_is_there_waits_for_it(app, page, 
     page.keyboard.press("Enter")
     sees(page, "Saving", ".wfoot")
     assert "0.02" not in spec.read_text(encoding="utf-8")
-    asked[0].continue_()
+    # A page that opens reads its step twice, and the names with it: what it asks for from here on goes through as well
+    page.route("**/names?*", lambda route: route.continue_())
+    for route in asked:
+        route.continue_()
     sees(page, "1 thing changed", ".savebar")
     assert "  - 0.02 * person.age * (hh.cars == 1)\n" in spec.read_text(encoding="utf-8")
 
@@ -2370,7 +2373,7 @@ def test_the_keyboard_stays_in_a_box_while_a_new_scenario_is_made(app, page, cit
     with held_back(page, "/api/edit"):
         page.get_by_role("button", name="Make it").click()
         cell(page, "walk_limit", "short_walks").click()
-        page.keyboard.press("Control+a")
+        page.keyboard.press("ControlOrMeta+a")
         page.keyboard.type("1")
     cell(page, "walk_limit", "later").wait_for()
     page.wait_for_timeout(100)  # a frame or two
