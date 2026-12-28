@@ -172,14 +172,21 @@ class _Part(NamedTuple):
 
 
 def _each(
-    rows: Rows, pkg: PackageDecl, tables: dict[Path, pl.DataFrame], said: Mapping[Path, str] = {}
+    rows: Rows,
+    pkg: PackageDecl,
+    tables: dict[Path, pl.DataFrame],
+    said: Mapping[Path, str] = {},
+    only_rows: bool = False,
 ) -> Iterator[_Part]:
     """The changes of the package's coefficients files in the order they apply. tables: the files changed so far, by
     their paths in the package; a change is made in them once what asks for it has seen it. said: the texts of CSVs of
-    changed rows that are not as they are on the disk."""
+    changed rows that are not as they are on the disk. only_rows: nothing reads the tables after this, so a change is
+    made only when a value comes after it, which goes over the numbers there are."""
     from ...engine import load_coefficients
 
-    for named, step in ((n, s) for n in rows for s in pkg.models if s.label == n.model):
+    each = [(n, s) for n in rows for s in pkg.models if s.label == n.model]
+    last = max((i for i, (n, _) in enumerate(each) if n.value is not None), default=0) if only_rows else len(each)
+    for i, (named, step) in enumerate(each):
         model = step.load()
         if named.value is None:
             was, changes = [], read(named.file, named.where, said.get(named.file))
@@ -189,9 +196,10 @@ def _each(
         for prefix, some in _by_prefix(changes).items():
             for spec, path, part in _parts(model, prefix, some, pkg, named.where):
                 yield _Part(named, prefix, spec, path, part, was)
-                base = tables.get(path)
-                base = load_coefficients(_found(pkg, path)) if base is None else base
-                tables[path] = _changed(spec, base, part, named.where)
+                if i < last:
+                    base = tables.get(path)
+                    base = load_coefficients(_found(pkg, path)) if base is None else base
+                    tables[path] = _changed(spec, base, part, named.where)
 
 
 def apply(rows: Rows, pkg: PackageDecl) -> dict[Path, Path]:
@@ -309,7 +317,7 @@ def each_row(
     """The rows in the order that `apply` puts them in place; the last that gives a row holds. For files that are not as
     they are on the disk: said, the texts of CSVs of changed rows, and beside, the package's own coefficients files, by
     their paths in it."""
-    for part in _each(rows, pkg, dict(beside), said):
+    for part in _each(rows, pkg, dict(beside), said, only_rows=True):
         for name, index, value in part.rows.select("name", "index", "value").iter_rows():
             yield Given(part.named, part.path, row(name, index), part.there(name), index, value)
 

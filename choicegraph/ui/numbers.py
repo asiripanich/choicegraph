@@ -18,7 +18,6 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..core.settings import coefficient_rows
 from ..core.settings.coefficient_rows import KEY
 from ..core.settings.fitted import joined, unused
 from ..engine import ALT_COLUMN, KEY_SEP, index_patterns, load_coefficients
@@ -52,7 +51,6 @@ from .given import (
     given,
     given_then,
     homes,
-    parents_rows,
     shown,
     starter_of,
     written,
@@ -133,12 +131,9 @@ def _cells(rows: Iterable[Row]) -> Iterator[tuple[At, Row, str]]:
 
 def _below(ws: "Workspace", loaded: "_Loaded", pkg: "PackageDecl", csv: Path) -> dict[At, str]:
     """The numbers of a CSV as they are without `coefficients:` of this project."""
-    columns, rows = read_rows(csv)
-    theirs = parents_rows(ws, loaded)
-    if theirs:
-        table = coefficient_rows.tables(theirs, loaded.decl.with_named(pkg)).get(pkg.relative(csv))
-        rows = rows if table is None else _laid_over(columns, rows, table, {})[1]
-    return {at: r.values[column].strip() for at, r, column in _cells(rows)}
+    of = (pkg.name, pkg.relative(csv))
+    its = {at: r.values[column].strip() for at, r, column in _cells(read_rows(csv)[1])}
+    return its | {n.at: entry.text for n, entry in given(ws, loaded).below.items() if n.of == of}
 
 
 def _starters(ws: "Workspace", pkg: "PackageDecl", csv: Path) -> bool:
