@@ -55,8 +55,8 @@ positional arguments:
     coefficients        print a spec's coefficients: by key and alternative for p.name[..., alt]
     spec                show how a model spec reads: spec show SPEC prints its terms and
                         attributes
-    tables              describe every table as Markdown: its columns, units, ranges, codes and
-                        links
+    tables              describe every table, as a page or as Markdown: its columns, units,
+                        ranges, codes and links
     schema              write JSON Schemas so editors check and complete the project's YAML
     skills              install or list the agent skills this version ships, for the agents that
                         write specs and projects
@@ -768,7 +768,8 @@ positional arguments:
 options:
   -h, --help           show this help message and exit
   --packages PACKAGES  comma-separated subset of packages
-  -o OUT, --out OUT    file to write; without it, the text goes to stdout
+  -o OUT, --out OUT    file to write: .html for a page, else Markdown; without it, the Markdown
+                       goes to stdout
 ```
 
 ### choicegraph schema

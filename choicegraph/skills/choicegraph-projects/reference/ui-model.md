@@ -193,6 +193,20 @@ formulas. Pick a table at the left, and a column to open its settings.
 
 Your project's `entities.yaml` gets only what is new or other than in the starter ([how the two go together](changing-a-project.md#package-files)).
 
+## Save as a page
+
+
+**Save as a page** puts what you see into one file, for someone who has no choicegraph. It opens in any browser, on a phone too, and needs no network.
+
+![the page of the tables of a project, with income typed in its search box: the columns of households and persons that have it, what each holds, and a mark on those that the input files must have](https://cg.amarin.dev/stable/_images/ui-saved-tables.png)
+
+| The button is on | The file has | In a terminal |
+|---|---|---|
+| **Run**, beside the search box of [the graph](ui-run.md#the-graph) | the steps of the model, and what feeds each. <a href="graphs/mtc-loop.html">Open one</a> | [`choicegraph graph -o page.html`](https://cg.amarin.dev/stable/cli.html#graph) |
+| **Project**, on **Tables and columns** | every table: what its columns hold, its formulas, links and checks. <a href="graphs/mtc-loop-tables.html">Open one</a> | [`choicegraph tables -o page.html`](https://cg.amarin.dev/stable/cli.html#tables) |
+
+The mark **input** is on each column that the input files must have, with the first step that reads it: a list for whoever prepares your data. Save again after a change.
+
 ## The order of the run
 
 

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{name}}: tables</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+{{sizes}}
+:root {
+  color-scheme: light dark; --ink: light-dark(#17171c, #efeff3); --page: light-dark(#fff, #16161b); --quiet: light-dark(#5d5f6b, #a6a8b5);
+  --edge: light-dark(#e3e3e9, #33343d); --box: light-dark(#f6f6f8, #202027); --acc: light-dark(#6420d8, #b592ff); --acc-back: light-dark(#f3edfd, #2c2147);
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 64px; }
+body { margin: 0; font: var(--t-body)/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--page); }
+.all { max-width: 1160px; margin: 0 auto; padding: 0 20px 60px; }
+h1 { font-size: var(--t-title); margin: 0; }
+h2 { font-size: var(--t-head); margin: 0; }
+h3 { font-size: var(--t-body); margin: 18px 0 4px; }
+p { margin: 4px 0; }
+a { color: var(--acc); }
+code { font: var(--t-code)/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+header { padding: 20px 0 6px; }
+.quiet { color: var(--quiet); }
+.top { position: sticky; top: 0; z-index: 1; padding: 10px 0; background: var(--page); }
+#find { width: 100%; max-width: 360px; padding: 7px 10px; font: inherit; color: inherit; background: var(--page); border: 1px solid var(--quiet); border-radius: 7px; }
+nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 10px; }
+nav a { padding: 3px 10px; border: 1px solid var(--edge); border-radius: 7px; color: inherit; text-decoration: none; }
+nav a:hover { background: var(--acc-back); }
+.from { white-space: nowrap; }
+nav small, .from { font-size: var(--t-small); color: var(--quiet); }
+section { margin-top: 14px; padding: 14px 16px 16px; border: 1px solid var(--edge); border-radius: 10px; }
+.wide { overflow-x: auto; }
+table { width: 100%; margin-top: 8px; border-collapse: collapse; }
+th { padding: 4px 14px 4px 0; text-align: left; font-size: var(--t-small); font-weight: 500; color: var(--quiet); }
+td { padding: 6px 14px 6px 0; border-top: 1px solid var(--edge); vertical-align: top; }
+td:first-child { width: 26%; min-width: 140px; }
+.fill { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--acc-back); color: var(--acc); font-size: var(--t-small); }
+[hidden] { display: none !important; }
+@media (max-width: 800px) { .all { padding: 0 12px 40px; } #find { max-width: none; font-size: var(--t-field); } section { padding: 12px; }
+  thead { display: none; } tr { display: block; padding: 8px 0; border-top: 1px solid var(--edge); } td, td:first-child { display: block; width: auto; padding: 1px 0; border: 0; } td:empty { display: none; }
+}
+@media print { .top { display: none; } section { break-inside: avoid-page; } }
+</style>
+</head>
+<body>
+<div class="all">
+<header>
+<h1>{{name}}: tables</h1>
+<p class="quiet">{{counts}}{{marked}}</p>
+</header>
+<div class="top"><input id="find" type="search" placeholder="Find a table or a column" aria-label="Find a table or a column"></div>
+<nav aria-label="Tables">{{list}}</nav>
+<main>{{tables}}</main>
+<p id="none" hidden>Nothing matches.</p>
+</div>
+<script>
+const find = document.getElementById("find"), sections = [...document.querySelectorAll("section")];
+find.addEventListener("input", () => {
+  const words = find.value.trim().toLowerCase();
+  let any = false;
+  for (const s of sections) {
+    const whole = s.id.toLowerCase().includes(words);  // all of a table whose name has the words
+    let here = whole;
+    for (const row of s.querySelectorAll("tbody tr, li")) { row.hidden = !whole && !row.textContent.toLowerCase().includes(words); here ||= !row.hidden; }
+    for (const part of s.querySelectorAll(".part")) part.hidden = !part.querySelector("tbody tr:not([hidden]), li:not([hidden])");
+    s.hidden = !here;
+    any ||= here;
+  }
+  document.getElementById("none").hidden = any;
+});
+</script>
+</body>
+</html>
