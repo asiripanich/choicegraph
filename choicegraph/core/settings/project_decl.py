@@ -162,10 +162,8 @@ class ProjectDecl:
             skims, scaling = take_scaling(raw.get("skims"), resolved.origins.get("skims", "project.yaml"))
             chosen = scenarios.read(resolved.chain, scenario) if scenario else None
             named_by = "project.yaml"  # the file that names the skims' stores
-            for layer in (
-                chosen.layers if chosen is not None else ()
-            ):  # over project.yaml and local.yaml, and one another
-                options.update(layer.options)  # --option still wins
+            for layer in chosen.layers if chosen is not None else ():  # each over what is there; --option still wins
+                options.update(layer.options)
                 sources.update(dict.fromkeys(layer.options, layer.label))
                 with at_file(layer.file):
                     inputs = changed(inputs, layer.inputs) if layer.inputs else inputs

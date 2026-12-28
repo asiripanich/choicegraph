@@ -454,10 +454,8 @@ def _coefficients(
 
 def _giver(cell: Cell, rows: list[tuple[str, Given]]) -> Named:
     """What gives a number that the scenario changes: the last of the rows that is one of its."""
-    place, keys = (
-        (cell.package, cell.file, cell.name.rpartition(".")[2]),
-        {k for r in cell.rows for k in index_patterns(r)},
-    )
+    place = (cell.package, cell.file, cell.name.rpartition(".")[2])
+    keys = {k for r in cell.rows for k in index_patterns(r)}
     return next(g.named for pkg, g in reversed(rows) if (pkg, g.file, g.row[0]) == place and keys & g.row[1])
 
 
