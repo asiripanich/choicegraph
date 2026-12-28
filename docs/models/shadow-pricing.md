@@ -152,7 +152,9 @@ The expected, ctramp and daysim methods start from prices already found: inside 
 `choicegraph run . --option shadow_prices=runs/base`, else, in a
 [scenario's run](../scenarios.md), from its base run's prices, for each zone whose target
 the scenario leaves the same (`--cold` starts afresh). The simulation method always
-starts afresh. A choice among entities in a loop starts from the prices of the iteration
+starts afresh. With `--option keep_shadow_prices=true` a scenario takes the base run's prices as they
+are, for every zone, so that only its own changes move people
+([Who gains](../who-gains.md#keep-the-shadow-prices)). A choice among entities in a loop starts from the prices of the iteration
 before.
 
 ## Choices among other entities

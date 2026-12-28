@@ -133,6 +133,7 @@ Scenarios: what if? <scenarios>
 Segments: who is affected? <segments>
 How sure is a forecast? <how-sure>
 Studies: uncertain numbers <studies>
+Who gains, in dollars and minutes <who-gains>
 ```
 
 ```{toctree}

@@ -5,6 +5,15 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **Who gains from a scenario, in dollars and minutes a day.** `choicegraph compare NAME --benefits` says what a scenario is worth to the households, for everyone and by income,
+  or by any other column of the households and people with `--by`. The Results tab of the browser app has it as **Who gains**, by group and on a map. It is the change of the
+  logsum of the trip mode choice by the rule of a half, needs `method: eet`, and says what it leaves out ([Who gains, and how much](docs/who-gains.md)).
+- **`benefits:` in a spec says how much utility a dollar and a minute are**, and `choicegraph lint` checks it by raising the skims that `check:` names. The trip mode choices of
+  the MTC and SANDAG starters have it, and that of `examples/brisbane` in minutes ([Say what a dollar is worth](docs/who-gains.md#say-what-a-dollar-is-worth)).
+- **`--option keep_shadow_prices=true` gives a scenario the shadow prices of its base run**, as they are, so that nobody changes where they work for the prices alone
+  ([Keep the shadow prices](docs/who-gains.md#keep-the-shadow-prices)).
+- **`cg.model(name, under=other_run)`** computes a model's utilities for one saved run's people with the skims, constants and coefficients of another
+  ([The same people under another run](docs/models/call.md#the-same-people-under-another-run)).
 - **A model's `prepare:` can count and add up related rows**, such as `n_adults: count(members, age >= 18)` for a household. `choicegraph lint` passed such a formula, and the run
   then stopped with `unable to find column "count(members, age >= 18)"`. It gives what the same formula gives in `entities.yaml`, and lint checks the rows and columns it names
   ([Preparing data for a model](docs/models/prepare.md#the-prepare-block)).

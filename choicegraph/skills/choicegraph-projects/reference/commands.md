@@ -195,25 +195,31 @@ options:
 ### choicegraph compare
 
 ```text
-usage: choicegraph compare [-h] [--base RUN] [--segment NAME] [--models] [--anyway]
+usage: choicegraph compare [-h] [--base RUN] [--segment NAME] [--models] [--anyway] [--benefits]
+                           [--by TABLE.COLUMN]
                            run[,run...] [project]
 
 positional arguments:
-  run[,run...]    the scenario's run: its folder or its name, such as dearer_driving; several are
-                  printed in one table, a column each
-  project         the project folder (default: the one this folder is in)
+  run[,run...]       the scenario's run: its folder or its name, such as dearer_driving; several
+                     are printed in one table, a column each
+  project            the project folder (default: the one this folder is in)
 
 options:
-  -h, --help      show this help message and exit
-  --base RUN      the run to compare it with (default: the one that run --base gave, else the run
-                  of its flow without a scenario, base)
-  --segment NAME  compare a part of the population: a segment of the project's segments.yaml, such
-                  as low_income; the tables have every model's choices too, and go to
-                  runs/NAME/compare/SEGMENT
-  --models        of one run, what every model chose too, as for several: the shares of its
-                  alternatives, or of its bins of distance and time
-  --anyway        compare runs of different households or seeds too; much of the change is then
-                  the sample or the random draws
+  -h, --help         show this help message and exit
+  --base RUN         the run to compare it with (default: the one that run --base gave, else the
+                     run of its flow without a scenario, base)
+  --segment NAME     compare a part of the population: a segment of the project's segments.yaml,
+                     such as low_income; the tables have every model's choices too, and go to
+                     runs/NAME/compare/SEGMENT
+  --models           of one run, what every model chose too, as for several: the shares of its
+                     alternatives, or of its bins of distance and time
+  --anyway           compare runs of different households or seeds too; much of the change is then
+                     the sample or the random draws
+  --benefits         who gains and who loses, in money and minutes a day: for everyone and for
+                     each group of --by. The runs need method: eet, and the project a model that
+                     says what a dollar is worth (benefits: in its spec)
+  --by TABLE.COLUMN  with --benefits, what the groups are of, such as persons.age (default: the
+                     income of the households)
 ```
 
 ### choicegraph compare activitysim

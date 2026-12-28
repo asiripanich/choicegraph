@@ -16,7 +16,7 @@ Read a reference page when you need its rules, not all of them first:
   `steps:` for one step, `coefficients:` for a few values, `extends:` for another project's files.
 - `reference/run-output.md`: what is in a run's folder, what `save:` keeps, a run that failed; `reference/commands.md`: every command with its options.
 - `reference/inputs.md`: `inputs:`, adapters, random draws, runs on a sample, constants, input checks.
-- `reference/scenarios.md`: write a scenario, compare it, warm starts; `reference/segments.md`: compare runs for a part of the population;
+- `reference/scenarios.md`: write a scenario, compare it, warm starts; `reference/segments.md`: compare runs for a part of the population; `reference/who-gains.md`: what a scenario is worth to people;
   `reference/how-sure.md`: the range of a change, what is in it and what is not; `reference/studies.md`: many runs with uncertain numbers drawn.
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
@@ -154,11 +154,11 @@ also takes the path of a scenario file kept elsewhere, which ends in `.yaml`.
    riders) has no range: run both with `--seeds 4` for one (saved to `runs/base/seed_K/` and `runs/NAME/seed_K/`). The range holds chance alone, not how
    sure the coefficients and inputs are: say so, and see the next section. The tables are in `runs/NAME/compare/`. It stops when the two runs are of
    different households or seeds. `--models` adds what every model chose, and `choicegraph compare A,B,C` puts several scenarios side by side.
-4. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add
-   `--segment low_income`: no run is made again (`reference/segments.md`).
+4. **Who gains from it:** `choicegraph compare NAME --benefits`, in money and minutes a day by income, or `--by persons.age` (`reference/who-gains.md`). It needs `method: eet` and a `benefits:` block in the trip mode choice. Report the minutes and the share of income beside the money, and what is left out: costs of the scenario, tolls and fares received, crashes, emissions.
+5. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add `--segment low_income`: no run is made again (`reference/segments.md`).
 
 A scenario's loop and shadow prices start from those of `runs/base` when that run matches, and the run says so;
-`--base RUN` names another base run, which `compare` then uses too, and `--cold` starts afresh.
+`--base RUN` names another base run, which `compare` then uses too, and `--cold` starts afresh. `--option keep_shadow_prices=true` keeps the base's prices as they are.
 
 ## How sure a result is: a study
 
