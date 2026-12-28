@@ -479,7 +479,7 @@ class Workspace:
                 "name": lp.name,
                 "first": lp.first,
                 "last": lp.last,
-                **{key: loops.shown(getattr(lp.settings, key), key) for key in loops.NAMES},
+                **{key: loops.shown(value, key) for key, value in loops.settings_of(lp.settings).items()},
                 "from": copied,
             }
             for lp in plan.loops

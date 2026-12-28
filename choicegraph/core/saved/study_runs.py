@@ -37,7 +37,7 @@ CHANGES = "changes"
 NUMBERS = "numbers.parquet"  # of one run
 VALUES = "values.parquet"  # of all
 INPUTS = "inputs.csv"
-_ROOM = (runs.CONFIG, STATE, EVENTS, "graph.html")
+_ROOM = (runs.CONFIG, STATE, EVENTS)
 
 
 def is_study(folder: str | Path) -> bool:

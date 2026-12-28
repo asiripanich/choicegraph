@@ -28,6 +28,17 @@ constants and functions that fit show as you type.
 - **Add an option**, on **Alternatives**: give it a name, and an option to **start from**. The new one then has the same coefficients, rules, attributes and
   nest, and you change what differs. **Take out** removes an option from all of them.
 
+## What a household does together
+
+
+![The Together tab of cdap, with a new number: 0.6 for a full-time worker who stays home with a school child and a preschool child](https://cg.amarin.dev/stable/_images/ui-together.png)
+
+In `cdap`, the members of a household choose [their day together](https://cg.amarin.dev/stable/models/group-and-scheduling.html). **Together** has what they gain by doing the same: two people, three, or
+all of them. Click a number to change it. **Add a number**, under the tables, is for a group that has none yet: pick who they are and the kind of day.
+
+- **To leave a group out**, make its number 0.
+- **How many people choose together**, and which column has their type, is under **Settings**. So is a choice that all of them make at once, such as a tour together.
+
 ## Settings of a step
 
 
@@ -86,7 +97,7 @@ formulas. Pick a table at the left, and a column to open its settings.
 |---|---|
 | **Columns** | what a column holds (a whole number, a number, yes or no, text, or one of some codes), its limits, unit and meaning, and whether it may be empty |
 | **Worked out by a formula** | [columns](https://cg.amarin.dev/stable/concepts/entities.html#entities) that every model can read, such as `income_in_thousands` |
-| **Links** | [which row of another table](https://cg.amarin.dev/stable/concepts/entities.html#links) each row belongs to |
+| **Links** | [which row of another table](https://cg.amarin.dev/stable/concepts/entities.html#links) each row belongs to, or which several rows |
 | **Checks** | a formula that every row should meet, and whether the run stops when one does not |
 
 - **Your region has other codes?** Open the column, and change a code or what it means. Lint then finds the formulas that ask for a code that is gone.
