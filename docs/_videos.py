@@ -307,6 +307,14 @@ VIDEOS = (
         commit="6ef9ace79234972fed42b4c8808ab40113480f6f",
     ),
     Video(
+        "household-cars",
+        "Cars of a household",
+        "1:29",
+        "extensions/activitysim/household-cars",
+        "One car, two adults: who gets it, what the other one does, and a home from Brisbane in the browser app.",
+        commit="94b859c02a663f1985fc70653a1eb4c6d3150263",
+    ),
+    Video(
         "estimate-day",
         "Fit a whole day to your survey",
         "1:48",

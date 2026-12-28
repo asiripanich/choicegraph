@@ -3,6 +3,10 @@
 **A home with one car can't drive to work and to school at the same time.** With `cars:` on the tour mode choice, the people of
 each home share its cars: none is in two places at once, and a car goes where the home gains the most by it.
 
+```{raw} html
+:file: ../../_generated/showcase/video-household-cars.html
+```
+
 ![The day of a home with one car, twice. First everybody chooses as if the car were there: Ann drives to work from 7:00 to 16:00, and Ben drives a child to school at 8:00 and goes to the shops at 17:00, so at 8:00 the one car would be in two places. The car is worth 0.9 to the tour to work, 3.2 to the one to school and 1.1 to the one to the shops. The home gains the most, 4.3, when the car goes to school and then to the shops. Ann chooses again without it, and takes the bus](../../_static/household-cars.svg)
 
 What a car is worth to a tour is a difference of utilities: that of its choice, less that of the best it can do without the car.
