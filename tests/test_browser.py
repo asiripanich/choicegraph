@@ -986,7 +986,7 @@ def test_a_file_that_is_not_there_is_said_before_a_run_until_it_comes(lacking, p
     (tmp_path / "inputs").mkdir()
     (tmp_path / "inputs" / "zones.csv").write_text("zone_id,area\n1,2.5\n", encoding="utf-8")
     note.wait_for(state="detached")  # with no reload
-    assert start.is_enabled()
+    start.click(trial=True)  # which waits until it can be pressed: what would run is asked again first
 
 
 def test_two_runs_are_compared_for_everyone_and_for_a_part(app, page, city):
