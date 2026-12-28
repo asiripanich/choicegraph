@@ -119,3 +119,9 @@ def test_values_are_short_to_write():
 def test_without_a_range_of_the_result_the_answer_has_none():
     end, _, _ = search(lambda x: x, Goal(3, 0.1, 0, 10))
     assert end.how == s.MET and end.low is None
+
+
+@pytest.mark.parametrize(("lowest", "low"), [(0, 0), (-1, pytest.approx(-0.5))])
+def test_chance_puts_no_value_below_0_where_none_was_looked_for(lowest, low):
+    points = [Point(lowest, lowest), Point(0.5, 0.5, -0.5, 1.5), Point(1, 1)]
+    assert s.value_range(points[1], points, Goal(0.5, 0.01, lowest, 1)) == (low, pytest.approx(1.5))

@@ -207,7 +207,7 @@ def _found(best: Point, points: Sequence[Point], goal: Goal) -> End:
 
 def value_range(best: Point, points: Sequence[Point], goal: Goal) -> tuple[float | None, float | None]:
     """The values that would give the goal if the result of `best` were anywhere in its range; None where the range is not known,
-    or the result does not move there."""
+    or the result does not move there. Of a number that is searched from 0 up, such as a fare, none is below 0."""
     if best.low is None or best.high is None:
         return None, None
     line = sorted({p.x: p for p in points}.values(), key=lambda p: p.x)
@@ -217,4 +217,5 @@ def value_range(best: Point, points: Sequence[Point], goal: Goal) -> tuple[float
         return None, None
     slope = (right.y - left.y) / (right.x - left.x)
     ends = [best.x + (goal.y - y) / slope for y in (best.low, best.high)]
-    return min(best.x, *ends), max(best.x, *ends)
+    low, high = min(best.x, *ends), max(best.x, *ends)
+    return (max(low, 0.0) if goal.lowest >= 0 else low), high

@@ -124,9 +124,8 @@ Write `PACKAGE.STEP` when two packages have a step of that name. `lint` says to 
   there keeps the results only (`outputs/`, and shadow prices), which saves most of the disk, but that run can't be explained,
   resumed or loaded again, and no scenario's loop can start from its road times: keep the base run whole. `margin: true`
   (default false) fills the choice log's `margin` column: how far ahead of the runner-up each choice came, with `method: eet`.
-- **Named numbers** (costs per mile, a walk speed) go in `constants.yaml`, read as `c.name` in a spec; a
-  project that extends another overrides one value by listing it alone. A
-  coefficient is an estimated value (see "An estimation" below); a constant is not.
+- **Named numbers** (costs per mile, a walk speed) go in `constants.yaml`, read as `c.name` in a spec; a project that extends another overrides one value
+  by listing it alone. A coefficient is an estimated value (see "An estimation" below); a constant is not.
 - **Options** of the project's own are `options:` of `project.yaml`, each changed for one run with `--option name=value`
   (repeat the flag). They fill `{name}` in `inputs:` and reach a `data:` function.
 
@@ -142,9 +141,8 @@ coefficients:
     coef_ivt[work]: -0.03   # name[index/alternative]; for many, a CSV beside this file: tour_mode_choice: dearer.csv
 ```
 
-It may also hold `inputs:`, `skims:` and `options:`. It cannot change the seed, method, steps, specs or household
-sample: that is another project, which `extends:` the base. `--scenario`
-also takes the path of a scenario file kept elsewhere, which ends in `.yaml`.
+It may also hold `inputs:`, `skims:` and `options:`. It cannot change the seed, method, steps, specs or household sample: that is another project, which
+`extends:` the base. `--scenario` also takes the path of a scenario file kept elsewhere, which ends in `.yaml`.
 
 1. `choicegraph lint . --scenario NAME`.
 2. Run the base and the scenario with the same sample and seed: `choicegraph run .`, then `choicegraph run . --scenario NAME`
@@ -156,6 +154,8 @@ also takes the path of a scenario file kept elsewhere, which ends in `.yaml`.
    different households or seeds. `--models` adds what every model chose, and `choicegraph compare A,B,C` puts several scenarios side by side.
 4. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add
    `--segment low_income`: no run is made again (`reference/segments.md`).
+5. What must a toll or a fare be to reach a goal? Don't try scenarios by hand: `choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[AUTO]' --is -5%`
+   makes 4 to 10 runs, in the background (`reference/find-a-value.md`). Report the value **with its range**; on exit code 1 no value gives the goal: say the nearest.
 
 A scenario's loop and shadow prices start from those of `runs/base` when that run matches, and the run says so;
 `--base RUN` names another base run, which `compare` then uses too, and `--cold` starts afresh.
@@ -186,19 +186,6 @@ Ask the user for the ranges, or say that they are your own guess: they decide th
 `estimations/NAME/covariance.csv` that `choicegraph estimate NAME --accept` writes.
 
 To see it, the Results tab of `choicegraph ui` puts several studies side by side: what each varies, the ranges, and each run behind a number.
-
-## The value that meets a goal: a search
-
-When the question is what a toll, a fare or a cost must be to reach a goal, don't try scenarios by hand: `choicegraph find`
-(`reference/find-a-value.md`) runs the model until the result is there.
-
-```bash
-choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[AUTO]' --is -5% --keep fewer_car_trips
-```
-
-It needs a finished run of the project as it is. It makes 4 to 10 runs, so run it in the background and don't edit the project meanwhile. Report the value
-**with its range**. On exit code 1 no value gives the goal: say the nearest and what it gives, or that several do, and let the user choose. It answers a policy
-question; to make the model match what was observed, use a calibration.
 
 ## A calibration
 
