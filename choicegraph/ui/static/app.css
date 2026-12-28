@@ -112,6 +112,7 @@ button.nofit { text-decoration: underline dotted; text-underline-offset: 3px; }
 .looppage { display: grid; grid-template-columns: 130px minmax(0, 460px); gap: 18px 16px; align-content: start; align-items: baseline; padding: 14px 20px 24px; }
 .looppage h3 { font-size: var(--t-body); font-weight: 600; }
 .looppage .txt.lim { width: 72px; margin: 0 4px; text-align: right; }
+.looppage .txt.lsays { width: 100%; }
 .looppage .saved-in { grid-column: 1 / -1; }
 .rbtns { display: flex; gap: 8px; padding: 2px 16px 8px; }
 .rbtns .btn { padding: 4px 10px; font-size: var(--t-small); }

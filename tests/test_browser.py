@@ -555,6 +555,28 @@ def test_a_step_is_set_with_the_controls_of_its_settings(child, page, tmp_path, 
 
 
 @pytest.mark.parametrize("width", [1280, 390])
+def test_a_household_gets_a_number_for_a_group_that_had_none(child, page, tmp_path, width):
+    page.set_viewport_size({"width": width, "height": 900})
+    go(page, child, "activitysim.cdap")
+    page.get_by_text(re.compile("^Together")).first.click()
+    page.get_by_role("button", name="Add a number").click()
+    new = page.get_by_role("group", name="A new number")
+    new.get_by_label("All of them choose").select_option(label="Home")
+    for n, who in enumerate(("Full-time worker", "School child", "Preschool child"), start=1):
+        new.get_by_label(f"Person {n}").select_option(label=who)
+    new.get_by_label("Adds to the utility").fill("0.6")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.keyboard.press("Enter")
+    page.get_by_label(re.compile("^Full-time worker, school child, preschool child, Home")).wait_for()
+    models = tmp_path / "packages/activitysim/models"
+    assert "types: [1, 7, 8]" in (models / "cdap.yaml").read_text(encoding="utf-8")
+    sees(page, "2 things changed", ".savebar")
+    page.get_by_role("button", name="Revert all").click()
+    page.get_by_text("Everything is back as it was").wait_for()
+    assert not models.exists()
+
+
+@pytest.mark.parametrize("width", [1280, 390])
 def test_a_column_of_a_table_is_set_with_its_controls(child, page, tmp_path, width):
     page.set_viewport_size({"width": width, "height": 900})
     go(page, child, "project/tables/persons")

@@ -374,6 +374,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "app-household",
+        "What a household does together",
+        "0:41",
+        "ui-model",
+        "Add what a worker and two children gain by staying home together, which the model had no number for.",
+        section="#what-a-household-does-together",
+        commit="689be08c40bc34a0df24664d32622df0f268f6de",
+        group="videos-app",
+    ),
+    Video(
         "app-step-settings",
         "Settings of a step",
         "0:48",
