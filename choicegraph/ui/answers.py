@@ -10,6 +10,7 @@
     GET signature       changes when a file of the project changes; the page asks every two seconds
     GET changes         what the project changes in its models and steps, one change at a time (history.py)
     GET runs            the saved runs, the scenarios, and the run the app started (runner.py)
+    GET progress?name=  how a saved run went, or goes: its steps with their times, the passes of its loops, its log (runner.py)
     GET run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py), and
                              the report of a calibration (calibration.py)
     GET dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Results screen
@@ -25,7 +26,7 @@
                              open: {step, file}: answers that step again too
     POST run            start `choicegraph run` ({name, flow, scenario, memory, workers}; replace: the name of a
                              saved run it may replace), or `choicegraph calibrate` ({calibration, name, sample, passes}; resume: carry on);
-                             POST stop stops it
+                             POST stop stops it ({name}: that run)
 
 An answer is a status, as HTTP has them, and a text in JSON. 409 is a no: a run that cannot be read or an edit that cannot be made,
 with nothing written and the reason for the page to show.
@@ -96,6 +97,8 @@ class Answers:
                 return {"changes": ws.changes()}
             case "runs":
                 return ws.runs()
+            case "progress":
+                return ws.runner.of(name)
             case "run":
                 return ws.run(name)
         first, _, rest = route.partition("/")
@@ -114,6 +117,6 @@ class Answers:
             case "run":
                 return ws.runner.start(body)
             case "stop":
-                return ws.runner.stop()
+                return ws.runner.stop(str(body.get("name") or "") or None)
         first, _, rest = route.partition("/")
         return dashboard.do(self.dashboard, rest, body) if first == "dashboard" else None
