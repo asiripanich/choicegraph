@@ -187,7 +187,7 @@ def _with(prepared, rows: pl.DataFrame, there):
 
 def _drives(chosen: ChoiceResult, modes: list[str]) -> np.ndarray:
     """Which choices are a mode that takes a car."""
-    return np.isin(chosen.labels, modes)[chosen.options]
+    return np.isin(np.asarray(chosen.labels), modes)[chosen.options]
 
 
 def _best(step, model, compiled, prepared) -> np.ndarray:
