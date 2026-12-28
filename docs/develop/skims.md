@@ -41,8 +41,15 @@ zones into positions of large ones, reads the store, and lays the pairs over the
 Pairs are rows sorted by origin and destination: where each origin starts, the
 destinations, and one array per skim. A lookup is a binary search in one origin's row.
 
-The NumPy engine calls `lookup()`, and a step that reads whole rows of zones calls `block()`. The compiled kernels read
-whole matrices only, so NumPy computes the models of a two-zone project that read skims.
+The NumPy engine calls `lookup()`, and a step that reads whole rows of zones calls `block()`. The compiled kernels do the
+same inside their loops: a leg of the skims comes to them as the large-zone matrix and each zone's position in it, with the arrays
+of the pairs where the skim has any.
+
+- A kernel that reads one cell searches the origin's pairs first, then reads the matrix.
+- The kernel that draws a sample computes utilities for every small zone of one chooser, so it lays out the row of that chooser's
+  zone once: the large-zone values, with the pairs written over them.
+- A leg read by column, every zone to one destination, needs the pairs in order of the destination. The first one to ask makes
+  them as a file beside the pairs, in `transposed/<digest>`, under the rules of [a transposed matrix](#a-matrix-read-by-column).
 
 ### Sampling among small zones
 
@@ -77,7 +84,7 @@ The main model then computes utilities for only the zones drawn: 30 numbers a ch
 
 A sample model that doesn't split this way (a pair skim, or a term that multiplies a
 destination column by a skim) has its utilities computed in full, as with one zone level, and says so in a
-warning. At a region's size that is too slow, so the spec should be changed.
+warning. With SEMCOG's 28,637 small zones that is about ten times the work of the split.
 
 Where each large zone's small zones are next to each other in the zones table, the draws are
 also the same ones, number for number, as computing utilities for every small zone gives. Otherwise each zone

@@ -75,7 +75,7 @@ def write(ws: "Workspace", name: str, description: str, changes: Sequence[Asked]
         if len(after) > ROWS:
             raise EditError(f"these changes are of {len(after)} numbers, and a scenario takes at most {ROWS} here")
         for row, number in after.items():
-            text = scenario_sheet._with_cell(text, project, row, None, text_of(number))
+            text = scenario_sheet._with_cell(text, row, None, text_of(number))
         path = settings.file_in(ws, f"{scenarios.FOLDER}/{name}.yaml")
         settings.write(ws, [Change(path, None, text)])
     return said

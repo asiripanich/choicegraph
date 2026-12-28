@@ -9,6 +9,11 @@ can change between releases, and no compatibility shims are kept.
   computer, write a scenario, with a constant, skims or coefficients changed, run it and read the results beside the project's own run. A program that supports MCP Apps shows them as a chart in
   the chat, and "open it in the app" opens the browser app on that run. The chat never changes the project itself, and its answers hold totals only: no household, no person, no zone. It needs `pip install "choicegraph[mcp]"`
   ([Ask from an AI chat](docs/ai-chat.md)).
+- **An example of a home that plans its day together**, `examples/brisbane/tasha`: the people of the Brisbane example, modelled the way of TASHA, the model of Toronto. They choose what to do, the
+  activities are put into the day one after another, the cars go to the tours for which the utility of the whole home is largest, and who has none may get a lift from someone who really
+  drives ([Brisbane, the TASHA way](docs/brisbane-tasha.md)).
+- **A calibration moves the coefficients of a model that only the code of another step runs** (`step.other_step`). It said that the run has no such model
+  ([All limitations](docs/calibration-file.md#all-limitations)).
 - **How much each change of a scenario did.** When a scenario changes several things at once, `choicegraph compare NAME --parts` and **What did what** on the Results tab of the browser app
   make the few runs that tell the changes apart, and give each its share of the result with the range that chance leaves it. `parts:` in the scenario's file names the changes and
   puts some together ([What did what?](docs/what-did-what.md)).
@@ -23,10 +28,16 @@ can change between releases, and no compatibility shims are kept.
   ([The same people under another run](docs/models/call.md#the-same-people-under-another-run)).
 - **A scenario can start from another one**, with `extends: 2050` in its file, and holds only what it changes. So a future year with its own people, land use and roads is one scenario, and each policy of
   that year is another. `choicegraph config` names the file of every value. A run starts from the road times and shadow prices of the run of the scenario that its own starts from, `choicegraph compare` puts it beside
-  that run, and several at once go in that order. The Scenarios tab of the browser app has **Starts from** and **New scenario from it**, and shows in grey what comes from the other scenario
-  ([Future years](docs/future-years.md)).
+  that run, and several at once go in that order ([Future years](docs/future-years.md)).
+- **The Scenarios tab of the browser app draws the tree of scenarios over its columns**, and each value as a band, from the scenario that sets it over all that take it. After an edit it says which scenarios follow, and how many saved runs
+  are out of date. A new scenario can take its data from a folder, such as `inputs/2050/`: each table gets the file of its name there. The rows of the input files say how many rows each has, and those of skim files how many matrices. A
+  scenario can start from another one later on, be copied under another, and be deleted while others start from it: they keep their numbers, or go too ([Scenarios side by side](docs/ui-scenarios.md)).
+- **What is typed in a cell of the Scenarios tab is no longer cut short while a new scenario is being made.** The page moved the keyboard to the new scenario once it was there, so of 12.75 it could
+  save 1. The page now leaves the keyboard alone, on every tab, when somebody is in a box.
 - **A scenario's `skims: {times: ...}` goes over the project's own one skim at a time.** It took the place of all of it, so a scenario with faster transit lost what the project scales. A scenario that names its own skims still leaves the project's
   `times:` out.
+- **Models of a project with two zone levels run in compiled code.** Those that read skims, such as mode choice and the zones of trips, were computed with NumPy. With 10,000 of PSRC's households the zones of
+  trips take 4 s in place of 69, and every choice is the same. `choicegraph compile` makes the code for them ahead ([Two zone levels](docs/develop/skims.md#two-zone-levels)).
 - **`choicegraph status` no longer calls a run stale when a setting says the same in other words**: the patterns of `times:` or the keys of `rename:` in another order, or a skim times 1. A run
   saved before this is called stale once.
 - **`choicegraph lint` reads the file of every scenario**, also without `--scenario`, and reports one that can't be read or that starts from a scenario that is not there.
@@ -44,6 +55,15 @@ can change between releases, and no compatibility shims are kept.
 - **The formulas, options and nests of a model can be changed in the browser app**, not only its terms and numbers. Availability rules, attributes, prepared columns and who
   makes the choice open in the editor that terms have. An option can be added like another one, with its coefficients, rules and nest, or taken out. Options and nests are dragged
   from nest to nest, and a new nest starts at a scale that changes no choice ([Build a model in the app](docs/ui-model.md)).
+- **A formula is written in the browser app where it stands, with a list of what fits.** Each name in it is a pill in plain words, with a colour for whose data it is. `p.` lists the
+  numbers of the model with their values, `hh.` what is known of the household, and a word every name that has it. A new term gets a number of its own at 0, and a misspelt name is
+  underlined, with what it may be. Rules, attributes and prepared columns are written the same way. A project gives its own short words in `words.yaml`, under `pills:` and `whose:`
+  ([Write a formula](docs/ui-model.md#write-a-formula)).
+- **Many numbers of a model change at once in the browser app.** They are chosen by dragging, with Shift, or by a row's number or a column's name, and then multiplied, added to, set
+  or filled, in the bar under the table or by typing `×0.9`. What is copied goes to a spreadsheet, and comes back to the rows and columns of its names. Ctrl+Z takes back the
+  last edit of a page as a whole. A phone has number keys with a minus
+  ([Change many numbers at once](docs/ui-model.md#change-many-numbers-at-once)).
+- **A new name for a term whose formula takes several lines was not saved** in the browser app.
 - **The order of the run is arranged in the browser app.** Its stages are one list, moved by arrows or dragged, and a loop is a box around those it repeats: a stage goes in
   or out over its edge. Loops and flows are added and taken out there too. All of it is written to `run:` in project.yaml, each comment staying with its line
   ([The order of the run](docs/ui-model.md#the-order-of-the-run)).
@@ -69,6 +89,10 @@ can change between releases, and no compatibility shims are kept.
 - **The browser app has a first page that opens and makes projects.** `choicegraph ui` in a folder without a project opens on it: it lists the projects opened on this computer, makes one
   from a starter or from a project of yours, and imports ActivitySim's configs, naming each row that is left to write by hand. **Projects**, at the top of an open project, leads
   there, and several projects can be open at once ([Open or make a project](docs/ui-start.md)). The command said `no project folder given` there before.
+- **The browser app says whether each model chooses what a finished ActivitySim run chose**, as `choicegraph compare activitysim` does. Press **Against ActivitySim** on the Results
+  tab and name the run's output folder. A model that differs opens on its first differing choices, with the utilities behind them term by term. The command also writes
+  `report.json`, which holds all that it prints, and says on stderr which step it is at
+  ([Check that it chooses the same](docs/import-check.md#in-the-browser-app)).
 - **What the members of a household gain by doing the same can be added in the browser app**, for two or three people of some types or for the whole household, and the choice that all
   of them make at once has its settings there ([What a household does together](docs/ui-model.md#what-a-household-does-together)). So does how many versions of the skims a loop
   keeps, and what the loop is for ([The limits of a loop](docs/ui-run.md#the-limits-of-a-loop)).

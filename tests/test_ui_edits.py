@@ -12,7 +12,7 @@ import yaml
 import choicegraph
 from choicegraph.engine import load_coefficients
 from choicegraph.ui.changes import changes_between, without
-from choicegraph.ui.edits import EditError, edit_rows, edit_terms
+from choicegraph.ui.edits import EditError, edit_cells, edit_rows, edit_terms
 from choicegraph.ui.model import read_rows
 from choicegraph.ui.server import App
 from choicegraph.ui.step_edits import entry_value
@@ -82,6 +82,21 @@ def test_a_comment_typed_after_a_term_is_written_as_the_comment_of_its_line():
         unchanged_except(SPEC, changed, {10}, kept)
 
 
+def test_a_term_gets_another_name_and_its_formula_stays_as_it_is_written():
+    block = {"index": 1, "new": "p.b_cost * (cost + p.wtp_time * time)", "expect": None}
+    named = edit_terms(SPEC, "set_term", **block, name="What it costs")
+    unchanged_except(SPEC, named, {7}, ["  - >-  # What it costs"])
+    again = edit_terms(named, "set_term", **block, name="Cost # and time")
+    unchanged_except(SPEC, again, {7}, ["  - >-  # Cost # and time"])
+    assert edit_terms(again, "set_term", **block, name="") == SPEC
+    line = {"index": 2, "new": "p.b_x * chooser.x", "expect": "p.b_x * chooser.x"}
+    assert edit_terms(SPEC, "set_term", **line, name="") == SPEC.replace("  # per x", "")
+    both = edit_terms(SPEC, "set_term", 2, "p.b_x * chooser.x * 2", expect=None, name="Twice")
+    unchanged_except(SPEC, both, {10}, ["  - p.b_x * chooser.x * 2  # Twice"])
+    added = edit_terms(SPEC, "add_term", 2, "p.b_y * chooser.y", expect=None, name="Has a y")
+    assert "  - p.b_x * chooser.x  # per x\n  - p.b_y * chooser.y  # Has a y\n" in added
+
+
 def test_a_term_with_a_name_of_its_own_has_its_own_row(child):
     ws = Workspace(child / "city")
     term = "p.b_pass * transit_pass * 2"
@@ -149,6 +164,22 @@ def test_a_row_below_a_note_with_a_line_break_is_edited_as_any_other(tmp_path, n
     out = edit_rows(text, "set_cells", row.line, row.key, {"a": "-0.03"})
     assert out == text.replace("-0.02", "-0.03")
     assert without(text, out, ".csv", [c.id for c in changes_between(text, out, ".csv")]) == text
+
+
+def test_many_cells_are_set_at_once_or_none_of_them():
+    row = {"line": 3, "expect": "asc"}
+    cells = [{**row, "column": c, "value": v} for c, v in (("a", ""), ("b", "1.5"), ("c", "2"))]
+    cells.append({"line": 4, "expect": "b_cost", "column": "value", "was": "-0.5", "value": "-0.75"})
+    out = edit_cells(CSV, cells)
+    one_by_one = CSV
+    for cell in cells:
+        one_by_one = edit_cells(one_by_one, [cell])
+    assert out == one_by_one
+    assert out.splitlines() == [
+        "name,index,value,a,b,c,note", "# a comment", "asc,,,,1.5,2,", "b_cost,,-0.75,,,,per dollar",
+    ]  # fmt: skip
+    with pytest.raises(EditError, match="it is -0.5 now, not -0.4"):
+        edit_cells(CSV, [*cells[:3], {**cells[3], "was": "-0.4"}])
 
 
 def test_row_edits_that_cannot_be_made_are_refused():

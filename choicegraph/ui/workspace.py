@@ -43,11 +43,15 @@ if TYPE_CHECKING:
     from ..core.packages.decl import Declarations, PackageDecl, StepDecl
     from ..core.packages.step_changes import Names
     from ..core.settings.project_decl import ProjectDecl
+    from . import parts
+    from .child import Child
     from .given import Given
     from .model import ModelView
     from .parts import Meaning, Part
 
-SKIP = frozenset({"runs", "inputs", ".git", "__pycache__", ".choicegraph", ".venv", "node_modules"})
+SKIP = frozenset(
+    {"runs", "inputs", "compare-activitysim", ".git", "__pycache__", ".choicegraph", ".venv", "node_modules"}
+)
 # the edits of what is no step's -> the module of this folder that has a function of that name: (workspace, step, file,
 # args) -> what the page gets back
 OPS = {
@@ -157,6 +161,17 @@ class _Fault:
     readers: list[str]  # those that only read a file it is in, such as the mode choice a logsum comes from
 
 
+@dataclass
+class _Opened:
+    """The spec of a model step that the app shows: the step's own, or another one that it reads."""
+
+    own: "ModelView"  # the step's own
+    view: "ModelView"
+    file: Path
+    files: dict[str, Path]  # every spec of the step by its name, its own first
+    names: "parts.Names"  # what the names in the one that is shown mean
+
+
 def _stamp(files: str, lacks: "list[ToGet]") -> str:
     """The signature the page compares: of the project's files, and of what a run lacks."""
     return f"{files} {hashlib.sha1(repr(lacks).encode()).hexdigest()}" if lacks else files
@@ -177,11 +192,14 @@ class Workspace:
         self._lock = threading.RLock()  # held while the files are read, and from reading to writing in an edit
         self._checking = threading.Lock()  # held while lint checks the project after an edit; never inside _lock
         self.session = Session()  # what the app has written, to show as lines and to undo
+        from .against import Against
         from .estimating import Estimating
         from .runner import Runner
 
         self.runner = Runner(self.root)  # the run the app started, if any
-        self.estimating = Estimating(self.root, self.runner)  # and the estimation
+        self.beside: list[Child] = []  # what the app starts that is no run, one of them at a time
+        self.estimating = Estimating(self.root, self.runner, self.beside)
+        self.against = Against(self.root, self.runner, self.beside)  # the comparison with an ActivitySim run
 
     # ------------------------------------------------------------------ reading
     def signature(self) -> str:
@@ -199,6 +217,14 @@ class Workspace:
                 continue
             h.update(f"{p}\0{st.st_mtime_ns}\0{st.st_size}\n".encode())
         return h.hexdigest()
+
+    def changed_since(self, when: float) -> bool:
+        """Whether a config file of the project, or of one it extends, was written after `when`."""
+        for p in self._watched():
+            with suppress(OSError):
+                if p.stat().st_mtime > when:
+                    return True
+        return False
 
     @staticmethod
     def _lacks(loaded: _Loaded | None) -> "list[ToGet]":
@@ -496,10 +522,10 @@ class Workspace:
         """One step: where it runs, what it reads and writes, whether it fits, its settings, and its model (the
         spec `file`, a path relative to the step's own spec, else the step's own spec)."""
         from . import numbers
-        from .model import read_model, tokens
         from .page import io_tables, sentence
-        from .parts import Names, choosers, given_by, sets_of
+        from .parts import sets_of
         from .sheet import lay_out, nests_of
+        from .vocabulary import Vocabulary
 
         state = self.state()
         loaded = state.loaded
@@ -514,8 +540,7 @@ class Workspace:
         node = graph.nodes.get(f"s:{package}:{index}")
         position = graph.plan.position(package, index)
         loop = None if position is None else graph.plan.loop_of(position)
-        names = {f"s:{p}:{i}": sid for sid, (p, i) in loaded.ids.items()}
-        feeds = _feeds(graph, f"s:{package}:{index}", names)
+        feeds = _feeds(graph, f"s:{package}:{index}", _nodes(loaded))
         faults = self._faults(loaded)
         told = str((self._own_changes(loaded).get(step_id) or {}).get("description") or "")
         out: dict = {
@@ -539,25 +564,15 @@ class Workspace:
             "list": self._list_json(loaded, package, index, step) if step.file else None,
             "model": None,
             "files": [],
+            **self._turns(step_id, ""),
         }
         if not _is_model(step):
             out["io"] = io_tables(step, loaded.declarations, loaded.words, feeds, loaded.writers())
             return out
-        spec = Path(step.target)
-
-        def model_of(file: Path) -> "ModelView":
-            rows_of = partial(numbers.rows_of, self, loaded, pkg)
-            return read_model(file, lambda name: _coefficients(pkg, file, name), self._shown(file), rows_of)
-
-        own = model_of(spec)
-        folders = tuple(pkg.roots)  # a run looks in all of them, so a project may hold its own copy of one spec only
-        files = {spec.name: spec, **{name: named_file(spec, name, folders) for name in own.related}}
-        if file is None and "interactions" in own.raw:  # a household's joint choice: open on what each member adds
-            file = next((n for n, role in own.roles.items() if role == "member_model" and n in files), None)
-        if (file or spec.name) not in files:
+        opened = self.opened(loaded, step_id, file, feeds)
+        if opened is None:
             return {**out, "error": f"{step_id} reads no spec {file}"}
-        wanted = files[file or spec.name]
-        view = own if wanted == spec else model_of(wanted)
+        own, view, wanted, files, names_in = opened.own, opened.view, opened.file, opened.files, opened.names
         out["files"] = [
             {
                 "file": name, "shown": self._shown(f), "owned": self.owned(f), "open": f == wanted,
@@ -565,24 +580,8 @@ class Workspace:
             }
             for name, f in files.items()
         ]  # fmt: skip
-        written: dict[str, list[str]] = {}
-        for d in feeds["from"]:
-            for column in d["columns"] if d["step"] else ():
-                written.setdefault(column, []).append(d["step"])
-        constants = loaded.decl.constants
-        names_in = Names(
-            view.raw,
-            view.parts,
-            tokens,
-            loaded.declarations,
-            constants.values,
-            constants.origins,
-            written,
-            (choosers(view.raw) if str(file) not in own.borrowed else None) or choosers(own.raw),
-            given_by(own.raw, str(file)) if str(file) in own.borrowed else None,
-        )
-        view.explain(names_in)
-        words = loaded.words
+        out |= self._turns(step_id, next(f["file"] for f in out["files"] if f["open"]))
+        words, folders = loaded.words, tuple(pkg.roots)
 
         def beside(name: str) -> Path | None:
             found = named_file(wanted, name, folders)
@@ -594,14 +593,12 @@ class Workspace:
             if not key["written"]:
                 key["source"] = key["standard"]
             key["steps"], key["inputs"] = names_in.sources(key["key"], key["source"])
+        in_words = Vocabulary(names_in, words, [t.text for t in view.terms])
+        in_words.mark()
         view.names = names_in.json()
         model = view.to_json()
+        model["whose"] = {w: in_words.whose[w] for w in sorted({m.whose for m in names_in.found.values()})}
         model["sheet"] = sheet
-        before = list(loaded.ids)[: list(loaded.ids).index(step_id)]
-        needs = loaded.graph.needs  # what the inputs have, also of a column that a later step writes again
-        later = {c for c, by in loaded.writers().items() if not set(by) & set(before)} - {n.name for n in needs}
-        model["offered"] = names_in.offered(later, {*loaded.decl.inputs, *(n.entity for n in needs)})
-        model["reads"] = self._readable(loaded)
         model["options"] = [{"code": a, "name": words.name(a, step.label)} for a in view.alternatives]
         model["sets"] = sets_of(view.raw)
         model["brief"] = {k: self._brief(loaded, view.parts, k, v) for k, v in names_in.found.items()}
@@ -623,20 +620,52 @@ class Workspace:
         out["model"] = model
         return out
 
-    def _readable(self, loaded: _Loaded) -> dict[str, list[str]]:
-        """The names that a formula of any model can read: skims, columns of zones, constants and functions."""
-        from ..core.world.catalog import held_skims, store_folders
-        from ..spec_tree import FUNCTIONS
+    def opened(self, loaded: _Loaded, step_id: str, file: str | None, feeds: dict | None = None) -> _Opened | None:
+        """The spec of a model step that the app shows, `file` or its own, read with what its names mean; None when the step
+        has no such spec."""
+        from . import numbers
+        from .model import read_model, tokens
+        from .parts import Names, choosers, given_by
 
-        decl, zones = loaded.decl, loaded.declarations.entities.get("zones")
-        stores = store_folders(decl.skims, decl.root, decl.options)
-        there = [s for s in stores if (s / "manifest.json").exists()]
-        return {
-            "skims": sorted(held_skims(there)),
-            "zones": sorted({*zones.columns, *zones.derived}) if zones else [],
-            "constants": sorted(map(str, decl.constants.values)),
-            "functions": sorted(FUNCTIONS),
-        }
+        package, index = loaded.ids.get(step_id, ("", 0))
+        pkg = loaded.declarations.packages.get(package)
+        if pkg is None or not _is_model(pkg.steps[index]):
+            return None
+        spec = Path(pkg.steps[index].target)
+
+        def model_of(file: Path) -> "ModelView":
+            rows_of = partial(numbers.rows_of, self, loaded, pkg)
+            return read_model(file, lambda name: _coefficients(pkg, file, name), self._shown(file), rows_of)
+
+        own = model_of(spec)
+        folders = tuple(pkg.roots)  # a run looks in all of them, so a project may hold its own copy of one spec only
+        files = {spec.name: spec, **{name: named_file(spec, name, folders) for name in own.related}}
+        if file is None and "interactions" in own.raw:  # a household's joint choice: open on what each member adds
+            file = next((n for n, role in own.roles.items() if role == "member_model" and n in files), None)
+        if (file or spec.name) not in files:
+            return None
+        wanted = files[file or spec.name]
+        view = own if wanted == spec else model_of(wanted)
+        if feeds is None:
+            feeds = _feeds(loaded.graph, f"s:{package}:{index}", _nodes(loaded))
+        written: dict[str, list[str]] = {}
+        for d in feeds["from"]:
+            for column in d["columns"] if d["step"] else ():
+                written.setdefault(column, []).append(d["step"])
+        constants = loaded.decl.constants
+        names = Names(
+            view.raw,
+            view.parts,
+            tokens,
+            loaded.declarations,
+            constants.values,
+            constants.origins,
+            written,
+            (choosers(view.raw) if str(file) not in own.borrowed else None) or choosers(own.raw),
+            given_by(own.raw, str(file)) if str(file) in own.borrowed else None,
+        )
+        view.explain(names)
+        return _Opened(own, view, wanted, files, names)
 
     @staticmethod
     def _brief(loaded: _Loaded, parts: "list[Part]", name: str, meaning: "Meaning") -> str:
@@ -696,6 +725,12 @@ class Workspace:
     def edit(self, step_id: str, file: str | None, op: str, args: dict) -> dict:
         """Make one edit (edits.py, numbers.py, formulas.py), write it, and answer with the step as it now reads and every change so
         far."""
+        if not step_id:
+            return self._edit(step_id, file, op, args)
+        with self._at_once(), self.session.edit_of(self._page(step_id, file)):  # which `undo` can take back whole
+            return self._edit(step_id, file, op, args)
+
+    def _edit(self, step_id: str, file: str | None, op: str, args: dict) -> dict:
         from . import add_step, arrange, formulas, numbers
         from .step_edits import LIST_OPS, SETTING_OPS
 
@@ -722,6 +757,16 @@ class Workspace:
             plan = formulas.plan if op in formulas.OPS else numbers.plan
             self._write(plan(self, self._loaded(), step_id.partition(".")[2], found, op, args))
             return {"step": self.step(step_id, file), "changes": self.changes()}
+
+    def _page(self, step_id: str, file: str | None) -> tuple[str, str]:
+        """A step, and the spec that its page shows: the one that it opens with when none is named, "" where there is none."""
+        loaded = None if file else self.state().loaded
+        opened = None if loaded is None else self.opened(loaded, step_id, None)
+        return step_id, file or (next(n for n, f in opened.files.items() if f == opened.file) if opened else "")
+
+    def _turns(self, step_id: str, file: str) -> dict:
+        """Whether the last edit of a step's page can be taken back, and one that was, made again."""
+        return {k: bool(self.session.last((step_id, file), again)) for k, again in (("undo", False), ("redo", True))}
 
     def _loaded(self) -> _Loaded:
         loaded = self.state().loaded
@@ -1375,11 +1420,16 @@ class Workspace:
     def undo(self, args: dict) -> dict:
         """Take changes back: {items: [ids]}, {step: the changes of one step}, {all: true}; made_here: only those the
         app made. {bring_back: true} undoes the last revert. open: {step, file}: the step the page shows, to answer with
-        as it now reads."""
+        as it now reads; {last: true} takes back the last edit made on it, whole, and again: true makes it again."""
         from . import history
 
         with self._at_once():
-            if args.get("bring_back"):
+            if args.get("last"):
+                here, again = args.get("open") or {}, bool(args.get("again"))
+                page = self._page(str(here.get("step", "")), here.get("file") or None)
+                if changes := self.session.last(page, again):
+                    self._write_if_it_loads(changes, partial(self.session.turn, page, again))
+            elif args.get("bring_back"):
                 self._write_if_it_loads(self.session.brought_back(), self.session.bring_back)
             else:
                 ids, step = args.get("items"), None if args.get("all") else args.get("step")
@@ -1480,6 +1530,11 @@ def _coefficients(pkg, spec: Path, name: str) -> Path | None:
     some of its numbers (numbers.py)."""
     found = named_file(spec, name, tuple(pkg.roots))
     return found if found.exists() else None
+
+
+def _nodes(loaded: _Loaded) -> dict[str, str]:
+    """A step's node in lint's graph -> its id."""
+    return {f"s:{package}:{index}": sid for sid, (package, index) in loaded.ids.items()}
 
 
 def _feeds(graph, node_id: str, names: dict[str, str]) -> dict:

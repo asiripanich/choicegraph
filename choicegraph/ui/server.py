@@ -40,7 +40,7 @@ STATIC = Path(__file__).parent / "static"
 # the drawing that the page of `choicegraph graph` has too, served as /static/graph/...
 SHARED = {f"graph/{name}": GRAPH_PAGE / name for name in ("graph.js", "graph.css")}
 HOST = "127.0.0.1"
-MAX_BODY = 1_000_000  # bytes of a request: an edit is a few lines
+MAX_BODY = 5_000_000  # bytes of a request: an edit of every number of a large model has one
 NOT_OPEN = error(HTTPStatus.NOT_FOUND, "this project is not open; open it from the first page")
 LINGER = 2.0  # seconds that a refused request has to finish sending its body
 

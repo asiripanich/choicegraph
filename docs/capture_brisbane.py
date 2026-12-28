@@ -3,9 +3,9 @@
     python docs/capture_brisbane.py [WORK]
     python docs/capture_brisbane.py --forecast     # only what docs/how-sure.md prints: 125 runs, 12 minutes on 4 cores
 
-WORK is the build's folder, examples/brisbane/work unless said, with its estimates (`build.py --estimate`). The last nine charts are of
-the runs named `base` of `project` and `calibrated`, once examples/brisbane/check.py has compared them. The docs build has none of
-it, so the charts are kept in docs/_static/brisbane/ and drawn again with this script when the data or the estimates change. What
+WORK is the build's folder, examples/brisbane/work unless said, with its estimates (`build.py --estimate`). The last ten charts are of
+the runs named `base` of `project`, `calibrated` and `tasha`, once examples/brisbane/check.py and tasha/compare.py have compared them.
+The docs build has none of it, so the charts are kept in docs/_static/brisbane/ and drawn again with this script when the data or the estimates change. What
 the commands print about faster transit is kept in docs/compare_output/ and docs/study_output/.
 """
 
@@ -604,6 +604,41 @@ def cars(before: pl.DataFrame, after: pl.DataFrame) -> None:
     picture("cars-by-suburb", top + size + 48, "Cars of the households, in all and in each suburb", said, out)
 
 
+def tasha(rows: pl.DataFrame) -> None:
+    """Whether a day can be lived: the homes with more cars out than they own, and the children driven while someone of the home drives."""
+    sides = {"Survey": ("survey", SEEN), "Each alone": ("calibrated", NEAR), "Home together": ("tasha", MODEL)}
+    panels = (
+        ("the home's cars", 1000, "Of 1,000 homes, those with", "more cars out than they own"),
+        ("who drives the children", 100, "Of 100 children driven to or from school,", "those whose driver can be someone of the home"),
+    )  # fmt: skip
+    out, line, top = [], 30, 92
+    for k, (measure, per, *title) in enumerate(panels):
+        x, start, wide = 16 + 352 * k, 122 + 352 * k, 180
+        row = rows.filter(pl.col("measure") == measure).row(0, named=True)
+        most = max(row[side] for side, _ in sides.values())
+        out += [
+            text(x, 52 + 18 * i, said, more=f' fill="{token("ink")}" font-weight="600"') for i, said in enumerate(title)
+        ]
+        for i, (name, (side, colour)) in enumerate(sides.items()):
+            y, value = top + line * i, row[side] * per
+            long = max(wide * row[side] / most, 1.5)
+            out += [
+                text(x, y + 15, name),
+                f'<rect x="{start}" y="{y}" width="{long:.1f}" height="21" rx="{min(3, long / 2):.1f}" fill="{colour}"/>',
+                text(
+                    start + long + 7,
+                    y + 15,
+                    f"{value:.0f}" if value >= 1 else f"{value:.1f}",
+                    more=f' fill="{token("ink")}"',
+                ),
+            ]
+    said = (
+        "Homes with more cars out than they own, and children driven to or from school while someone of the home drives, "
+        "in the survey, when each person chooses alone, and when the home plans together"
+    )
+    picture("tasha", top + 3 * line + 12, "Can the day be lived?", said, out)
+
+
 def forecast() -> None:
     """What `compare` and `study` print of faster transit, with their colours: its range of chance, and that of the study."""
 
@@ -648,6 +683,7 @@ def main(work: Path) -> None:
     cars(check, after)
     own_times(after)
     full_roads(work, CITY / "calibrated/runs/base", zones)
+    tasha(pl.read_csv(CITY / "tasha/runs/base/compare.csv"))
 
 
 if __name__ == "__main__":

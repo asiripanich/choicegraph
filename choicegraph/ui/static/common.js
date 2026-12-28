@@ -26,18 +26,19 @@ export async function api(path, body) {
   return out;
 }
 
-// what is being written and not saved yet: leaving it asks first
-const draft = { text: null, what: "" };
+// what is being written and not saved yet: leaving it asks first, unless it can be saved on the way
+const draft = { text: null, what: "", save: null };
 export function leave() {
-  if (draft.text !== null && !confirm(`The ${draft.what} you are writing is not saved. Leave it?`)) return false;
+  if (draft.text !== null && !(draft.save && draft.save()) && !confirm(`The ${draft.what} you are writing is not saved. Leave it?`)) return false;
   draft.text = null;
   return true;
 }
 addEventListener("beforeunload", (e) => { if (draft.text !== null) e.preventDefault(); });
-// text: what is written, or null when it is nothing yet or as it was
-export function useDraft(text, what = "term") {
+// text: what is written, or null when it is nothing yet or as it was. save(): sends it, and says whether it is fit for that
+export function useDraft(text, what = "term", save = null) {
   useEffect(() => { Object.assign(draft, { text, what }); }, [text]);
-  useEffect(() => () => { draft.text = null; }, []);
+  useEffect(() => { draft.save = save; });
+  useEffect(() => () => { draft.text = draft.save = null; }, []);
 }
 
 // What a control shows while its edit is on the way: [what is sent, or else `value`; send it]. save(v): resolves once the
@@ -106,8 +107,13 @@ export function useAway(box, close) {
 export const Fold = ({ name, at, shown, show }) => html`<button class="fold" aria-expanded=${shown ? "true" : "false"} onClick=${() => show(!shown)}>
   <b>${shown ? "Close" : name}</b><span>${shown ? "" : at}</span></button>`;
 
-// puts the keyboard on what find() gives, once the page shows the last change
-export const focusOn = (find) => requestAnimationFrame(() => { const to = find(); if (to) to.focus(); });
+// puts the keyboard on what find() gives, once the page shows the last change. Not when somebody is in a box by then, as after an
+// answer that took a while: what is typed next would be lost
+export const focusOn = (find) => requestAnimationFrame(() => {
+  if (document.activeElement && document.activeElement.matches("input:not([type=checkbox]):not([type=radio]), textarea")) return;
+  const to = find();
+  if (to) to.focus();
+});
 
 // the box that has the keyboard when a form opens: ref=${useFirst()}
 export function useFirst() {
@@ -158,7 +164,15 @@ export const stageName = (s) => { const t = (s || "steps").replace(/_/g, " "); r
 // an example of a name, in capitals where the model's own options are
 export const inCase = (model, name) => model.options.length && model.options[0].code === model.options[0].code.toUpperCase() ? name.toUpperCase() : name;
 export const labelOf = (id) => id.slice(id.indexOf(".") + 1);
+const APPLE = /Mac|iPhone|iPad/.test(navigator.platform || "");  // how a key is written there
+export const CTRL = APPLE ? "⌘" : "Ctrl+", SHIFT = APPLE ? "⇧" : "Shift+";
+// the key that was pressed: "Enter", or what it writes, in small letters. With Ctrl or ⌘ it is the key of a Latin keyboard: Ctrl and
+// the Z of a Thai one write ผ
+export const keyOf = ({ key, code, ctrlKey, metaKey }) => key.length > 1 ? key : !(ctrlKey || metaKey) || key < "\u007f" ? key.toLowerCase() :
+  /^Key[A-Z]$/.test(code) ? code[3].toLowerCase() : code === "Slash" ? "/" : key;
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+// words or pieces of the page as a sentence lists them: a, b and c
+export const and = (its) => its.flatMap((x, k) => k ? [k === its.length - 1 ? " and " : ", ", x] : [x]);
 // a long name may break after an underscore
 export const soft = (s) => String(s).replace(/([_.])/g, "$1\u200b");
 export const first = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;

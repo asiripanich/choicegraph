@@ -268,6 +268,7 @@ reported, with `objective: false`. Lint names such a target. Counted this way ar
 
 - trips by the mode of their tour, and any other summary of a table that is not the choosers' (the tours and stops that a frequency model makes are the exception, see the table below)
 - Python summaries, and `min` and `max`
+- a target of a model that only [the code of another step](models/steps.md#steps-that-use-other-models) runs. Its coefficients move like those of any other
 - a target of nothing but models a call cannot stand in for: destination models over every zone without `sample:`, models of an
   extension kind that is not a plain model step, and models that choose in rounds but keep none of their alternatives' columns.
   Beside other models, these count as the run drew them

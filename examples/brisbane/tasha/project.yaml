@@ -1,0 +1,20 @@
+# Brisbane modelled the way TASHA does it (see README.md). An experiment: ../calibrated is the model to use.
+# People choose what they do in a day, the activities are put into the day one after another, and tours come out of that. Then the
+# household shares its cars, and who has none may get a lift from someone of the home who really drives.
+extends: ../calibrated
+run:
+- activitysim.accessibility
+- activitysim.long_term
+- tasha.schools
+- activitysim.daily_pattern
+- tasha.bound
+- activitysim.joint_tours
+- tasha.together
+- tasha.alone
+- tasha.travel
+- activitysim.atwork_subtours
+- tasha.from_work
+- activitysim.outputs
+skims: [../../project/inputs/skims.omx, ../../project/inputs/other_traffic.omx]
+inputs:
+  links: null    # the cars don't go on the roads here
