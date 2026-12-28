@@ -111,6 +111,7 @@ def test_what_is_matched_with_counts_of_today_is_named_for_another_year(app):
 
 
 # ------------------------------------------------------------------ the press, and the Undo
+@pytest.mark.slow
 def test_the_press_turns_the_project_and_one_undo_puts_it_back(app):
     app.set("dearer", "constants/fares[train]", "4")
     was, before = contents(app.root), app.ask("changes")["changes"]
@@ -131,6 +132,7 @@ def test_the_press_turns_the_project_and_one_undo_puts_it_back(app):
     assert "train: 3" in (app.root / "scenarios" / "dearer.yaml").read_text()
 
 
+@pytest.mark.slow
 def test_the_undo_is_offered_until_something_is_changed_or_run(app):
     app.do("promote", name="2050", keep="today", others="follow")
     assert app.bar["others"] == ["dearer"]
@@ -142,10 +144,15 @@ def test_the_undo_is_offered_until_something_is_changed_or_run(app):
     assert app.bar is None and app.no("undo", turned=True)
 
 
+@pytest.mark.slow
 def test_nothing_is_turned_while_a_run_goes(app, monkeypatch):
     was = contents(app.root)
     monkeypatch.setattr(app.answers.workspace.runner, "running", lambda: ["2050"])
     assert "a run is still going" in app.no("promote", name="2050", keep="today", others="keep")
+    monkeypatch.undo()
+    monkeypatch.setattr(app.answers.workspace.against, "running", lambda: True)
+    why = "the comparison with ActivitySim is still going; stop it first"
+    assert app.no("promote", name="2050", keep="today", others="keep") == why
     monkeypatch.undo()
     app.do("promote", name="2050", keep="today", others="keep")
     monkeypatch.setattr(app.answers.workspace.runner, "running", lambda: ["2050"])

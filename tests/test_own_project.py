@@ -82,6 +82,7 @@ def test_the_new_project_chooses_as_the_scenario_did_and_the_old_one_stays(city,
     assert "began as the scenario 2050 of city" in (mine / "README.md").read_text() and not describe(mine).problems
 
 
+@pytest.mark.slow
 def test_a_scenario_further_down_has_what_each_on_the_way_changes(city, tmp_path):
     was = chosen(city, "toll", "rail")
     out = save(city, "toll", mine := tmp_path / "mine")
@@ -201,15 +202,16 @@ def test_the_question_says_why_a_scenario_can_not_be_saved(region):
 
 
 # ------------------------------------------------------------------ in the app
-def test_what_the_app_asks_and_makes(region, tmp_path):
-    answers = Answers(Workspace(region))
+def test_what_the_app_asks_and_makes(region, tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path.parent)  # folders are shown from there
+    place, answers = Path("~") / tmp_path.name, Answers(Workspace(region))
 
     def ask(route: str, **query: str) -> dict:
         status, text = answers.to_question(route, query)
         return json.loads(text) if status == 200 else pytest.fail(text)
 
     asked = ask("scenarios/own", name="2050")
-    assert asked == {"as": "region_2050", "place": str(tmp_path), "along": ["toll"], "reads": True}
+    assert asked == {"as": "region_2050", "place": str(place), "along": ["toll"], "reads": True}
     size = sum(len(name) for name in ("land_use_2050.csv", "roads_2050.omx"))
     assert ask("scenarios/own/files", name="2050", along="no") == {"files": 2, "bytes": size, "elsewhere": []}
     for name, why in (("", "give the new project a name"), ("../out", "is a path: give a name"), ("region", "region")):
@@ -217,6 +219,6 @@ def test_what_the_app_asks_and_makes(region, tmp_path):
         assert status == 409 and why in text
     status, text = answers.to_order("own", {"name": "2050", "as": "region_2050", "along": False, "inputs": True})
     made = tmp_path / "region_2050"
-    assert (status, json.loads(text)) == (200, {"as": "region_2050", "folder": str(made), "shown": str(made)})
+    assert (status, json.loads(text)) == (200, {"as": made.name, "folder": str(made), "shown": str(place / made.name)})
     assert below(made) == {} and "inputs/roads_2050.omx" in held(made)
     assert ask("scenarios/own", name="2050")["as"] == "region_2050_2"

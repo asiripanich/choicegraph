@@ -29,8 +29,9 @@ let asked = 0;  // the questions so far, which goes on when the screen is left a
 // summary(name): the page of a summary, "" for a new one.
 // visit(address, replace): opens an address of the page; replace: in place of the one that is open. openStep(id): a step on the Models
 // screen; calibrate(name): the Run screen with that calibration; accepted(changes): the numbers of one are the project's own; toRun(): the Run screen; seeTimes(run): the times of a run there; carryOn(run): the form there, to run only what changed since a run;
+// against(): the page that holds the project against an ActivitySim run, null where there is none
 // edits: {post}, for the settings that are changed here
-export function ResultsScreen({ hash, visit, signature, summary, openStep, calibrate, accepted, toRun, seeTimes, carryOn, edits }) {
+export function ResultsScreen({ hash, visit, signature, summary, openStep, calibrate, accepted, toRun, seeTimes, carryOn, against, edits }) {
   const state = readHash(hash);
   const shown = useRef([]);  // the runs that are asked for
   const { runs, saved, active, error: unlisted, look: readAgain } = useSavedRuns(shown);
@@ -136,7 +137,8 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
   }, [state.open, drawn]);
 
   if (!runs) return html`<div class="cols compare"><main class="main" aria-busy="true"><p class="mut">Looking for saved runs…</p></main></div>`;
-  const noRuns = html`<${NoRuns} error=${unlisted} some=${saved.length > 0} toRun=${toRun} />`;
+  const besideActivitysim = against ? html`<p class="ag-way"><button class="link" onClick=${against}>Against ActivitySim</button><span class="mut sm">Whether each model chooses what a finished ActivitySim run chose. It needs no run here.</span></p>` : null;
+  const noRuns = html`<${NoRuns} error=${unlisted} some=${saved.length > 0} toRun=${toRun} />${besideActivitysim}`;
   if (!runs.length && !saved.length) return html`<div class="cols compare"><main class="main">${noRuns}</main></div>`;
 
   const names = runs.map((r) => r.name);
@@ -188,6 +190,7 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
       <${Runs} runs=${runs} saved=${saved} ticked=${ticked} state=${state} view=${fresh ? view : null} columns=${columns} gone=${gone} toggle=${toggle} only=${only} rebase=${rebase} each=${Object.keys(own).length > 0}
         anyway=${(name) => go({ anyway: [...state.anyway, name] })} />
       ${decisions ? html`<${Decisions} panels=${decisions} columns=${could || map || parts ? [] : columns} rank=${rank} order=${state.order} current=${current} open=${open} faded=${!fresh} summary=${could || map || parts ? null : summary} />` : null}
+      ${besideActivitysim}
     </aside>
     <main class="main" aria-busy=${wait}>
       ${there ? html`<div class="rtop">

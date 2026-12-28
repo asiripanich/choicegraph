@@ -30,6 +30,8 @@ can change between releases, and no compatibility shims are kept.
   start from it. It reads the input files where they are, or gets a copy of those that it reads with `--with-inputs`. In a browser tab it is downloaded as a zip.
 - **`description:` in `project.yaml`** says what the project is, over its column in the Scenarios tab. A description may be a whole number, such as `2050`, there and in a scenario.
 - **A saved run is no longer called stale when its coefficients CSV has the same numbers in another order of rows**, or written another way. A run saved before this is called stale once.
+- **What is typed in a cell of the Scenarios tab is no longer cut short while a new scenario is being made.** The page moved the keyboard to the new scenario once it was there, so of 12.75 it could
+  save 1. The page now leaves the keyboard alone, on every tab, when somebody is in a box.
 - **A scenario's `skims: {times: ...}` goes over the project's own one skim at a time.** It took the place of all of it, so a scenario with faster transit lost what the project scales. A scenario that names its own skims still leaves the project's
   `times:` out.
 - **`choicegraph status` no longer calls a run stale when a setting says the same in other words**: the patterns of `times:` or the keys of `rename:` in another order, or a skim times 1. A run
@@ -79,6 +81,10 @@ can change between releases, and no compatibility shims are kept.
 - **The browser app has a first page that opens and makes projects.** `choicegraph ui` in a folder without a project opens on it: it lists the projects opened on this computer, makes one
   from a starter or from a project of yours, and imports ActivitySim's configs, naming each row that is left to write by hand. **Projects**, at the top of an open project, leads
   there, and several projects can be open at once ([Open or make a project](docs/ui-start.md)). The command said `no project folder given` there before.
+- **The browser app says whether each model chooses what a finished ActivitySim run chose**, as `choicegraph compare activitysim` does. Press **Against ActivitySim** on the Results
+  tab and name the run's output folder. A model that differs opens on its first differing choices, with the utilities behind them term by term. The command also writes
+  `report.json`, which holds all that it prints, and says on stderr which step it is at
+  ([Check that it chooses the same](docs/import-check.md#in-the-browser-app)).
 - **What the members of a household gain by doing the same can be added in the browser app**, for two or three people of some types or for the whole household, and the choice that all
   of them make at once has its settings there ([What a household does together](docs/ui-model.md#what-a-household-does-together)). So does how many versions of the skims a loop
   keeps, and what the loop is for ([The limits of a loop](docs/ui-run.md#the-limits-of-a-loop)).

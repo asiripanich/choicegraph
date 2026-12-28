@@ -357,7 +357,7 @@ def _control_like(value: object) -> dict:
 def _keep(ws: "Workspace", loaded: "_Loaded") -> dict:
     project = _project(ws, loaded)
     reasons, state = _reasons(project.holds("save", "reasons")), project.holds("save", "state")
-    few = "For the few models that cannot be asked again, such as firms that choose a building."
+    few = "For the few models that cannot be asked again, such as travellers choosing among the airports in a table."
     why = {
         "none": "Most models need none: why someone chose is worked out again from the tables below.",
         "all": f"{few} About five rows for each choice.",

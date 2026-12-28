@@ -9,7 +9,7 @@ show("\\n".join(report.lines(found, folder)))
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from pathlib import Path
 from typing import Any
 
@@ -43,12 +43,13 @@ def compare(
     *,
     base_seed: int = 0,
     options: dict[str, Any] | None = None,
+    told: Callable[[str], None] = lambda line: None,
 ) -> Comparison:
     """Hold the project's steps against a finished ActivitySim run, each from ActivitySim's tables just before it.
 
     output: the run's output folder. project: a project with the same input files. models: look at these alone, by
     either side's name, and work out why their first differing choosers chose as they did. base_seed: the run's
-    rng_base_seed. options: the project's, as choicegraph.open takes them."""
+    rng_base_seed. options: the project's, as choicegraph.open takes them. told: is given a line before each step."""
     run = AsimRun(output)
     drawn = run.table("households", len(run.steps) - 1)
     if drawn is None:
@@ -72,6 +73,7 @@ def compare(
     last = max((k for k, name in enumerate(run.steps) if name in wanted), default=len(run.steps) - 1)
     for k, name in enumerate(run.steps[: last + 1]):
         shown = not models or name in wanted
+        told(f"{k + 1} of {last + 1}: {name}")
         if mine[name] and name in UNLIKE:
             if shown:
                 found.left_out.setdefault(UNLIKE[name], []).append(name)
