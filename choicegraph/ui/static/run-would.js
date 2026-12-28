@@ -17,3 +17,16 @@ export function useWould(ask, reads) {
   }, [key]);
   return { ...got, sure: Boolean(key) && got.key === key };
 }
+
+// The Start button's click. After a file of the project changed, the server is asked again what the form would do; were the button
+// off for that moment, a click then would be lost. So the click waits for the answer, unless the form is changed meanwhile or the
+// answer takes long, as when the app was stopped: a run that starts by itself later would surprise.
+export function useStart(ask, sure, off, start) {
+  const [due, setDue] = useState(null), now = JSON.stringify(ask);
+  useEffect(() => {
+    if (!due || !sure && due.ask === now) return;
+    setDue(null);
+    if (due.ask === now && !off && performance.now() - due.at < 10_000) start();
+  }, [due, sure, now]);
+  return () => { if (sure) start(); else setDue({ ask: now, at: performance.now() }); };
+}

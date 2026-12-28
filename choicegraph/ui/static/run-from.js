@@ -2,7 +2,7 @@
 // of date, which steps run again and which are taken from the saved run, and the graph beside it shows the same.
 import { html, useState } from "./vendor/preact-htm.js";
 import { plural } from "./common.js";
-import { useWould } from "./run-would.js";
+import { useStart, useWould } from "./run-would.js";
 import { said } from "./run-times.js";
 
 /** The saved runs that can be carried on, the newest first. */
@@ -45,6 +45,7 @@ export function OnlyChanged({ runs, what, form, setForm, holds, reads, send, sto
     setAsking(false);
     await send({ ...ask, replace: way ? would.way : [] }, { ...form, name: "" });
   };
+  const off = stopped || !ask || !would || Boolean(wrong), press = useStart(ask, sure, off, start);
   const over = what && what.status !== "finished";
   return html`
     ${runs.length > 1 ? html`<label class="r-field"><span>Carry on from</span><select value=${from} onChange=${(e) => put({ from: e.target.value })}>${runs.map((r) => html`<option value=${r.name}>${r.name}</option>`)}</select></label>` : null}
@@ -63,7 +64,7 @@ export function OnlyChanged({ runs, what, form, setForm, holds, reads, send, sto
     ${wrong && ask ? html`<div class="fit bad why" role="alert">${wrong}</div>` : null}
     ${asking && way ? html`<div class="fit bad" role="alert">The results saved in ${run(`runs/${to}`)} are deleted once the new run finishes. To keep them, give the new run another name, such as ${run(would.free)}.
       <button class="slink" onClick=${() => setAsking(false)}>Keep them</button></div>` : null}
-    <div class="run-tools"><button class="btn strong" disabled=${stopped || !ask || !sure || Boolean(wrong)} onClick=${start}>${asking && way ? `Replace runs/${to}` : ready ? `Run ${plural(what.again.length, "step")} again` : "Nothing to start"}</button></div>
+    <div class="run-tools"><button class="btn strong" disabled=${off} onClick=${press}>${asking && way ? `Replace runs/${to}` : ready ? `Run ${plural(what.again.length, "step")} again` : "Nothing to start"}</button></div>
     ${would && ask && !wrong ? html`<div class="r-cmd">The same as this from a shell: ${would.commands.map((c) => html`<code>${c}</code>`)}
       It saves to ${run(`runs/${to}`)}${way ? html`, <strong>replacing the run saved there</strong>` : ""}.</div>` : null}`;
 }

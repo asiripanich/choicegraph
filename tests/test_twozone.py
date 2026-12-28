@@ -246,7 +246,7 @@ def test_times_scales_a_skim_at_both_levels(folders, two, tmp_path):
         pairs = (np.arange(12)[:, None], np.arange(12)[None, :], "AM")
         assert np.allclose(dear.gather(name, *pairs), number * two.gather(name, *pairs), rtol=1e-6), name
         assert np.allclose(dear.block(name, "AM", [2, 5]), number * two.block(name, "AM", [2, 5]), rtol=1e-6), name
-    assert cat.record()["digest"].endswith('+%s times {"DISTWALK|TIME|BIKE": 1.5}' % store_digest(folders[1]))
+    assert cat.record()["digest"].endswith("+%s times {1.5 for BIKE, DISTWALK, TIME}" % store_digest(folders[1]))
 
 
 def test_trips_between_small_zones_are_summed_between_the_large_ones(two):

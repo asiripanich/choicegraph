@@ -27,8 +27,8 @@ To fit a model to a survey, see [Estimate in the app](ui-estimate.md).
 | **a [scenario](scenarios.md)** | one run with its changes, under its own name |
 | **a [study](ui-studies.md#run-it)** | many runs, each with other numbers: the form says how many. It keeps the ones that are there already |
 
-The project as it is goes first, because the scenarios [start from the road times](scenarios.md#starting-from-the-base-run) that it ends on and are compared with it.
-Several scenarios go [at the same time](scenarios.md#memory-and-time) where the memory and the cores allow.
+What a scenario [starts from](future-years.md), most often the project as it is, goes first: the scenario [begins with its road times](scenarios.md#starting-from-another-run)
+and is compared with it. Several scenarios go [at the same time](scenarios.md#memory-and-time) where memory and cores allow.
 
 **An empty box means as the project says**, which stands in it in grey. What holds for every run is on [the Project tab](ui-project.md).
 

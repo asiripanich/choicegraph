@@ -266,20 +266,25 @@ def random_edit(ws: Workspace, r: random.Random) -> None:
         pass
 
 
+@pytest.mark.parametrize("own", [False, True], ids=["extends", "own files"])
 @pytest.mark.parametrize("seed", range(3))
-def test_after_any_edits_revert_all_gives_the_files_back_byte_for_byte(tmp_path, ws, seed):
-    child = ws.root / "project.yaml"
-    child.write_text(child.read_text() + "steps:  # ours\n  make_tours:\n    # a memo\n    with: {z: 1}   # tuned\n")
-    for one in (ws, Workspace(copy_city(tmp_path / "own"))):
-        was, r = files_in(one.root), random.Random(seed)
-        for _ in range(5):
-            random_edit(one, r)
-        edited = files_in(one.root)
-        assert edited != was and one.changes()["total"]
-        one.undo({"all": True, "made_here": True})
-        assert files_in(one.root) == was
-        one.undo({"bring_back": True})
-        assert files_in(one.root) == edited
+def test_after_any_edits_revert_all_gives_the_files_back_byte_for_byte(tmp_path, ws, seed, own):
+    if own:
+        ws = Workspace(copy_city(tmp_path / "own"))
+    else:
+        child = ws.root / "project.yaml"
+        child.write_text(
+            child.read_text() + "steps:  # ours\n  make_tours:\n    # a memo\n    with: {z: 1}   # tuned\n"
+        )
+    was, r = files_in(ws.root), random.Random(seed)
+    for _ in range(5):
+        random_edit(ws, r)
+    edited = files_in(ws.root)
+    assert edited != was and ws.changes()["total"]
+    ws.undo({"all": True, "made_here": True})
+    assert files_in(ws.root) == was
+    ws.undo({"bring_back": True})
+    assert files_in(ws.root) == edited
 
 
 def test_a_number_changed_before_the_app_started_and_again_since_can_go_back_to_what_it_was_then(ws):
