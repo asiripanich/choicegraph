@@ -6,7 +6,7 @@
     runs/A/compare/<segment>/       the same tables, of the rows that the segment keeps: summaries/, models/, seeds.csv and
                                     compare.json, which says what the segment is and what it does not reach
 
-The numbers are those of the Compare screen (core.dashboard.board), and core.compare_table prints them. Households that
+The numbers are those of the Results screen (core.dashboard.board), and core.compare_table prints them. Households that
 any of the runs skipped are left out of all of them, so that every column is of the same people.
 
 A study stands in several columns, one for its project as it is and one for each scenario. Its tables have a column

@@ -45,7 +45,7 @@ survey's tables. Then fit any part and look at its report, run the models, and l
 cd examples/brisbane
 uv run choicegraph estimate modes project          # writes project/runs/modes/estimation/report.md
 uv run choicegraph run calibrated --name try --sample 100000 --flow models    # the models once, about a minute; all people: leave --sample out
-uv run --extra aequilibrae choicegraph run calibrated --name loop --sample 100000   # and their own traffic: about 18 minutes
+uv run --extra aequilibrae choicegraph run calibrated --name loop --sample 100000   # and their own traffic: about 20 minutes
 uv run --extra aequilibrae python check.py calibrated/runs/try            # beside survey, tickets and census that it has not seen
 uv run choicegraph ui calibrated
 ```

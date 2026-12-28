@@ -169,7 +169,7 @@ in `state/` but the shadow prices goes once the run has finished. You can also d
 `choicegraph list`, `status` and `compare` read such a run as before. What it can't do:
 
 - It can't be loaded, explained or carried on from. The message says so.
-- The [Compare screen](ui-results.md#compare) of `choicegraph ui` shows it for everyone and for the segments that `segments.yaml` had when it ran (kept
+- The [Results screen](ui-results.md#compare) of `choicegraph ui` shows it for everyone and for the segments that `segments.yaml` had when it ran (kept
   in `outputs/panels.parquet`), but under no other filter.
 - A scenario's loop can't [start from its road times](scenarios.md#memory-and-time). Keep the base run whole, and only
   the results of its scenarios.
@@ -205,8 +205,9 @@ A run looks before each step whether the folder is still its own. When another r
 | `beat` | every 5 seconds while it runs | `memory_gb`, and `chunk` of `chunks` |
 | `end` | it ended | `seconds`, `rows`, `chunks`, `engine`, `memory_gb`, `peak_gb` |
 | `stopped` | it failed | `seconds` |
+| `pass` | a pass of a loop ended | `seconds`, `demand_change`, `converged`; no step |
 
-`where` is the block or phase in a run in blocks. `run.json` says when the whole run has ended.
+`where` is the block or phase in a run in blocks, and `blocks` how many blocks there are. `run.json` says when the whole run has ended.
 
 A project that Python opened and runs (`project.simulate()`) prints nothing by default. Turn on Python's logging to see the rows of the
 steps. `project.progress.frame()` holds them as a table either way:

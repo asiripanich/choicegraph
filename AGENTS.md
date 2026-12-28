@@ -147,7 +147,7 @@ choicegraph/core/dashboard/                          # The scenario dashboard: m
 choicegraph/core/diary/                              # One household of a saved run: its people, their day, and every choice behind it.
 choicegraph/core/estimation/                         # Fitting the coefficients of a project's models to what the people of a survey chose.
 choicegraph/core/lint/                               # The model system as a graph, without its data: its problems (`choicegraph lint`), its drawings and its traces.
-choicegraph/core/lint/graph_page/                    # the drawing of the model system: the page of `choicegraph graph -o page.html` and the Graph screen of `choicegraph ui`
+choicegraph/core/lint/graph_page/                    # the drawing of the model system: the page of `choicegraph graph -o page.html` and the Run screen of `choicegraph ui`
 choicegraph/core/packages/                           # What a package of a project declares, and the checks of it: tables, links, steps, extensions and the run order.
 choicegraph/core/panels/                             # What each model and each summary of a run shows as a table, for everyone or under any filter.
 choicegraph/core/parallel/                           # One run in blocks of households, on several processes: the plan, the phases, the processes and the memory budget.
@@ -308,7 +308,7 @@ These were decided by the project owner. Don't change them without being asked.
 - A command is in one place in `cli.py`: `add_NAME` declares its flags right above `cmd_NAME`, which does the work and returns the exit code;
   `build_parser` only lists them, in the order of the help.
 - `core/launch.py` starts one run; several at once (`--seeds`, `--scenario a,b`) are in `core/side_by_side.py`.
-- A table that the Compare screen, `compare --segment` or a study shows has one owner, `core/panels/`: it says what is shown and counts it,
+- A table that the Results screen, `compare --segment` or a study shows has one owner, `core/panels/`: it says what is shown and counts it,
   `core/dashboard/` puts runs beside each other, and `core/compare_many.py` and `ui/static/compare*.js` only print and draw. Its numbers must equal
   those of `core.tables.summaries`: `tests/test_dashboard_index.py` holds the plain code to check a new way of counting against.
 - The lines of `lint --verbose` are worked out when first read: add them with `graph.make_details.append(...)`.

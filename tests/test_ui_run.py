@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 import time
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -71,6 +72,32 @@ def test_progress_lines_from_several_processes_become_one_row_per_step(tmp_path)
     assert summarise(tmp_path / "nothing.jsonl")["steps"] == []
 
 
+def test_the_blocks_of_a_step_and_the_passes_of_a_loop_are_read_from_the_progress_lines(tmp_path):
+    def line(event, where, **more):
+        return json.dumps({"event": event, "where": where, "package": "p", "step": 1, "name": "s1", "loop": "supply",
+                           "iteration": 2, "blocks": 3, **more})  # fmt: skip
+
+    began = (datetime.now() - timedelta(seconds=40)).isoformat()
+    lines = [
+        json.dumps({"event": "pass", "loop": "supply", "iteration": 1, "seconds": 9.5, "demand_change": None, "converged": False}),
+        line("start", "pass 2, block 2", at=began), line("start", "pass 2, block 1", at=began),
+        line("end", "pass 2, block 2", seconds=3.0, memory_gb=0.4),
+    ]  # fmt: skip
+    (tmp_path / "progress.jsonl").write_text("\n".join(lines))
+    got = summarise(tmp_path / "progress.jsonl")
+    assert got["passes"] == [
+        {"part": None, "loop": "supply", "iteration": 1, "seconds": 9.5, "demand_change": None, "converged": False}
+    ]
+    (step,) = got["steps"]
+    assert step["blocks"] == 3 and step["held_gb"] == 0.4 and 40 <= step["seconds"] < 70
+    assert step["parts"] == [
+        {"block": 1, "status": "running", "seconds": None},
+        {"block": 2, "status": "done", "seconds": 3.0},
+    ]
+    (ended,) = summarise(tmp_path / "progress.jsonl", going=False)["steps"]
+    assert ended["parts"][0]["status"] == "stopped" and ended["seconds"] == 3.0
+
+
 def test_the_peaks_of_the_blocks_are_added_up_as_steps_csv_has_them(tmp_path):
     lines = [
         json.dumps(
@@ -96,6 +123,32 @@ def saved(folder, **meta):
     (folder / "run.json").write_text(
         json.dumps({"status": "running", "started": runs.now(), "host": process()["host"], **meta})
     )
+
+
+def test_two_runs_that_go_are_each_read_and_stopped_by_name(tmp_path):
+    code = "import time\nfrom choicegraph.machine import interrupt\nwith interrupt.noted():\n    print(flush=True)\n    while True: time.sleep(0.01)\n"
+    pipes = {"stdout": subprocess.PIPE, "stderr": subprocess.DEVNULL}
+    going = {n: subprocess.Popen([sys.executable, "-c", code], **pipes) for n in ("one", "two")}
+    try:
+        for name, proc in going.items():
+            proc.stdout.readline()  # it listens now
+            saved(tmp_path / "runs" / name, pid=proc.pid)
+        saved(tmp_path / "runs" / "old", status="finished", seconds=3.0, peak_gb=0.2)
+        runner = Runner(tmp_path)
+        assert all(runner.of(name)["running"] for name in going)
+        old = runner.of("old")
+        assert not old["running"] and old["status"] == "finished" and (old["seconds"], old["peak_gb"]) == (3.0, 0.2)
+        with pytest.raises(SpecError, match="there is no saved run 'new'"):
+            runner.of("new")
+        with pytest.raises(SpecError, match="run old is not going"):
+            runner.stop("old")
+        runner.stop("one")
+        going["one"].wait(timeout=30)
+        assert going["two"].poll() is None and not runner.of("one")["running"] and runner.of("two")["running"]
+    finally:
+        for proc in going.values():
+            proc.kill()
+            proc.communicate()
 
 
 def test_a_process_with_a_dead_runs_number_is_not_taken_for_the_run(tmp_path):

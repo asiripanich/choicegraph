@@ -411,12 +411,14 @@ class Workspace:
         ]
         return {"error": None, "steps": steps, "loops": over, "taken_out": taken_out}
 
-    def graph(self) -> dict:
-        """The model system as the Graph screen draws it, the id each of its steps has in the app, and what is wrong with
-        a step."""
+    def graph(self, flow: str | None = None) -> dict:
+        """The model system as the Run screen draws it, the id each of its steps has in the app, and what is wrong with
+        a step. flow: of another flow of run: than the app shows."""
         from ..core.lint.render import as_dict
         from ..core.packages.depends import node_id
 
+        if (other := self._on_flow(flow)) is not self:
+            return other.graph()
         state = self.state()
         if state.loaded is None:
             return {"error": state.error}
@@ -1372,7 +1374,8 @@ def _is_model(step: "StepDecl") -> bool:
 
 def _run_row(name: str, meta: dict, size: int | None) -> dict:
     """A saved run in the list the Run and Results screens show. outcome: its status in one word, also for a run of
-    several seeds or a study; opens: whether the Results screen can show it."""
+    several seeds or a study; opens: whether the Results screen has something to show of it; times: whether it has steps
+    of its own, for the Run screen."""
     from ..core.saved import runs
 
     scenario = meta.get("scenario")
@@ -1380,10 +1383,12 @@ def _run_row(name: str, meta: dict, size: int | None) -> dict:
     several = "seeds" in meta or "wanted" in meta  # run --seeds, or a study: their runs are in the folder
     return {
         "name": name,
-        **{k: meta.get(k) for k in ("started", "seconds", "peak_gb", "message")},
+        **{k: meta.get(k) for k in ("started", "seconds", "peak_gb", "message", "flow")},
         "status": meta.get("status") if several else outcome,
         "outcome": outcome,
-        "opens": not several and outcome not in ("running", "unreadable"),
+        # of a study there is nothing to show before it has numbers, and of any other run how far it got
+        "opens": outcome != "unreadable" and ("wanted" not in meta or outcome == "finished"),
+        "times": not several and outcome != "unreadable",
         "scenario": scenario.get("name") if isinstance(scenario, dict) else scenario,
         "mb": None if size is None else round(size / 1e6, 1),
     }

@@ -1,4 +1,4 @@
-"""What stands beside what on the Compare screen: core.dashboard.board, and the rows of a panel (core.dashboard.rows)."""
+"""What stands beside what on the Results screen: core.dashboard.board, and the rows of a panel (core.dashboard.rows)."""
 
 import json
 import math
@@ -649,9 +649,9 @@ def test_what_the_rows_of_a_panel_are(about):
         assert made(_shown(ranks, [table], [], about))["by_zone"] is many
     hours = Summary("hours", "share_of", table="tours", share_of="depart", by=("mode",))
     frame = _counts({"mode": ["bus", "bus"], "depart": [7, 24]}, [1.0, 3.0])
-    assert made(_shown(hours, [frame], [], about))["clock"] == []  # no schedule says what its periods are
+    assert made(_shown(hours, [frame], [], about))["clock"] == {}  # no schedule says what its periods are
     found = made(_shown(hours, [frame], [], replace(about, clock=True)))
-    assert found["clock"] == [1] and not found["by_zone"] and not found["whole"]  # a share
+    assert found["clock"] == {1: {7: 7.0, 24: 24.0}} and not found["by_zone"] and not found["whole"]  # a share
 
 
 def test_several_groups_of_shares_are_added_up_by_nest_in_each(about):

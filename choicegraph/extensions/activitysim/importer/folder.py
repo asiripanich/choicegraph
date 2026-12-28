@@ -109,6 +109,10 @@ class ModelsFolder:
             else:
                 content.write_csv(folder / name)
 
+    def spec(self, name: str) -> dict:
+        """The body of <name>.yaml, {} where no model has added it."""
+        return self._specs[name].body if name in self._specs else {}
+
     # ---- what the specs need of each other
     def missing_logsums(self) -> dict[str, str]:
         """The mode choices that the specs compute logsums with and that no model has added -> the table of their choosers."""

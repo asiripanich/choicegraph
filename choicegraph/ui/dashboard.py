@@ -1,4 +1,4 @@
-"""What the Compare screen asks: runs beside a base, for everyone or for one part of the population.
+"""What the Results screen asks: runs beside a base, for everyone or for one part of the population.
 
 The numbers are core.dashboard's, as `choicegraph compare A,B --segment NAME` prints them: one `Board` for the server,
 which keeps the runs it has read, asked by one request at a time. What the screen adds is plain words for the names
@@ -116,10 +116,8 @@ class Dashboard:
         step = out["panel"].rpartition(".")[2]
         out["said"] = words.steps.get(step, "")
         for option in out.get("options", ()):
-            hour = out["clock"] and isinstance(option["value"], int)
-            option["said"] = (
-                _hour(option["value"]) if hour else plain_value(words, option["value"], option["label"], step)
-            )
+            hour = out["clock"].get(option["value"])
+            option["said"] = plain_value(words, option["value"], option["label"], step) if hour is None else _hour(hour)
         for nest in out.get("nests", ()):
             nest["said"] = plain_value(words, nest["value"], nest["label"], step)
         for column in out.get("can_by", ()):
@@ -297,7 +295,7 @@ def _named(words: Words, panel: Mapping, key: Sequence[object], parts: Sequence[
         under = panel["by"][k] if k < len(panel["by"]) else ""
         if panel["kind"] == "bins" and k == len(parts) - 1:
             out.append(text)
-        elif k in panel["clock"] and isinstance(hour := key[k], int):
+        elif (hour := panel["clock"].get(k, {}).get(key[k])) is not None:
             out.append(_hour(hour))
         else:
             out.append(plain_value(words, key[k], text, under, step))
@@ -326,9 +324,12 @@ def _number(x: float) -> str:
     return f"{x:,.0f}" if x == round(x) else f"{x:,.4g}"
 
 
-def _hour(hour: int) -> str:
-    at = hour % 24
-    return {0: "midnight", 12: "noon"}.get(at) or f"{at % 12} {'am' if at < 12 else 'pm'}"
+def _hour(hour: float) -> str:
+    """7 am, 7:30 am, noon."""
+    at, minutes = divmod(round(hour * 60) % (24 * 60), 60)
+    if not minutes and at in (0, 12):
+        return "noon" if at else "midnight"
+    return f"{at % 12 or 12}{f':{minutes:02d}' if minutes else ''} {'am' if at < 12 else 'pm'}"
 
 
 def _bins(words: Words, of: str, unit: str) -> dict:

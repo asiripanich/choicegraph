@@ -1,0 +1,216 @@
+// The Results screen: what saved runs gave. One run that is ticked shows its own results, and several stand beside a base, for everyone or
+// for one part of the population. On the left are the runs (results-runs.js) and the decisions; on the right what they chose
+// (compare.js, under the filters of compare-filters.js), what they could choose (compare-could.js), how the runs went (results-how.js) or the
+// report of a calibration (calibration.js). What is asked stands in the address (compare-state.js), so a reload and the back button show
+// the same.
+import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { Calibration } from "./calibration.js";
+import { api, coded, focusNow, Fold, sentence } from "./common.js";
+import { Beside, Decisions, NoBase, NoRuns, Numbers, Waiting, Wrong } from "./compare.js";
+import { Could, couldDecide, useCould } from "./compare-could.js";
+import { Who } from "./compare-filters.js";
+import { rankOf } from "./compare-numbers.js";
+import { Tip } from "./compare-panels.js";
+import { alone, bases, beside, called, calledShort, LOOKS, put, readHash, start, take, tick, withSlots, writeHash } from "./compare-state.js";
+import { Facts, HowItRan, Since, useRunViews, Written } from "./results-how.js";
+import { boxOf, Runs, useSavedRuns } from "./results-runs.js";
+
+const PAGE = Math.random().toString(36).slice(2);  // this page, so that the server can drop its older questions
+let asked = 0;  // the questions so far, which goes on when the screen is left and opened again
+
+// visit(address, replace): opens an address of the page; replace: in place of the one that is open. openStep(id): a step on the Models
+// screen; calibrate(name): the Run screen with that calibration; toRun(): the Run screen; seeTimes(run): the times of a run there
+export function ResultsScreen({ hash, visit, signature, openStep, calibrate, toRun, seeTimes }) {
+  const state = readHash(hash);
+  const shown = useRef([]);  // the runs that are asked for
+  const { runs, saved, error: unlisted, look: readAgain } = useSavedRuns(shown);
+  const [answer, setAnswer] = useState(null);  // {key, view}: the last answer, and the question it is to
+  const [error, setError] = useState(null);  // {key, text}
+  const [again, setAgain] = useState(0);  // a question asked again, after a segment was saved
+  const [saving, setSaving] = useState(false);
+  const [listed, setListed] = useState(false);  // on a phone the runs and the decisions are folded away until they are asked for
+  const charts = useRef(null);  // where the charts start, above the bar that stays in view
+  const was = useRef(null);  // the decision that was open before; null until the first answer is drawn
+  const go = (what) => visit(writeHash({ ...state, ...what }));
+
+  const run = (name) => (runs || []).find((r) => r.name === name);
+  const folder = (name) => saved.find((r) => r.name === name);
+  const isStudy = (name) => (run(name) || {}).kind === "study";
+  useEffect(() => {  // no run in the address yet, or a study, which has no numbers of its own to be the base
+    if (!runs || state.none || !(state.base ? isStudy(state.base) : bases(runs).length)) return;
+    const to = state.base ? alone(runs, state.base) : start(runs);
+    if (to.base) visit(writeHash({ ...state, ...to }), true);
+  }, [runs, hash]);
+
+  // the runs that have numbers; one seed of a run of several is not in their list, and has its own
+  const whole = (name) => !!run(name) || name.includes("/") && !!run(name.split("/")[0]) && (folder(name) || {}).outcome === "finished";
+  const picked = state.places.filter((r) => r && r !== state.base);
+  const here = picked.filter(whole);
+  const gone = runs ? [state.base, ...picked].filter((r) => r && !whole(r) && !folder(r)) : [];
+  const there = !!runs && !!state.base && !gone.includes(state.base);  // its folder is there, if not all of it
+  const ready = there && whole(state.base) && !isStudy(state.base);
+  shown.current = [state.base, ...picked];
+  // when each was made: one made again under its name has other numbers
+  const stamp = (name) => { const r = run(name), f = folder(name); return `${name} ${r ? `${r.ended} ${r.about}` : f ? f.started : ""}`; };
+  const made = shown.current.filter(whole).map(stamp).join("|");
+  const ticked = there ? [state.base, ...here] : here;
+  const views = useRunViews(ticked.filter((n) => !isStudy(n)), (n) => `${stamp(n)} ${(folder(n) || {}).status}`, signature);
+  const calibrated = ticked.filter((n) => (folder(n) || {}).calibration);
+  const single = there && ticked.length === 1 ? state.base : "";
+
+  // of a run that did not finish there is only how far it got
+  const possible = (id) => id === "calibration" ? calibrated.length > 0 : id === "how" || ready;
+  const look = there && !ready ? "how" : state.look && possible(state.look) ? state.look : single && calibrated.length ? "calibration" : "chose";
+  const could = look === "could";
+  const counts = could || look === "chose";  // it shows numbers that the filters reach
+
+  const key = JSON.stringify([state.base, here, made, state.filters, state.anyway]);
+  useEffect(() => {  // the last click wins: an answer to an older question is dropped here, or not worked out at all
+    if (!ready || !counts) return;
+    const n = ++asked;
+    const q = new URLSearchParams({ base: state.base, runs: here.join(","), filters: JSON.stringify(state.filters), anyway: state.anyway.join(","), page: PAGE, asked: n });
+    api(`dashboard?${q}`).then((view) => {
+      if (n !== asked || view.superseded) return;
+      setAnswer({ key, view });
+      setError(null);
+    }, (e) => {
+      if (n !== asked) return;
+      setError({ key, text: String(e.message || e) });
+      readAgain();  // a run may be gone since
+    });
+  }, [ready, counts, key, again, signature]);
+
+  // what they could choose, of one run: once the filters are known to be right
+  const lookedAt = here.includes(state.of) ? state.of : state.base;
+  const decision = !!answer && answer.view.panels.some((p) => p.name === state.open && p.step === null) ? "" : state.open;  // a summary has no choosers
+  const found = useCould({ on: could && ready && !!answer && answer.key === key && !Object.keys(answer.view.wrong).length, page: PAGE, run: lookedAt, made, panel: decision, filters: state.filters, by: state.by, likely: state.likely });
+
+  const drawn = !!answer;
+  useEffect(() => {  // a decision that opens is shown from its top; closing it goes back to where it stands among the others
+    if (!charts.current) return;  // an address that names one: when the first answer is there
+    const before = was.current;
+    was.current = state.open;
+    if ((before || "") === state.open) return;
+    const closed = document.getElementById(`panel-${before}`);
+    const to = state.open ? charts.current : closed || charts.current;
+    const main = charts.current.closest(".main");
+    const bar = charts.current.nextElementSibling;
+    main.scrollTop += to.getBoundingClientRect().top - main.getBoundingClientRect().top - (state.open ? 0 : bar.offsetHeight + 12);
+    // the button that was pressed is not there any more
+    if (before !== null && document.activeElement === document.body) focusNow(state.open ? bar.querySelector(".cevery") : closed && closed.querySelector(".cpanel-head button"));
+  }, [state.open, drawn]);
+
+  if (!runs) return html`<div class="cols compare"><main class="main" aria-busy="true"><p class="mut">Looking for saved runs…</p></main></div>`;
+  const noRuns = html`<${NoRuns} error=${unlisted} some=${saved.length > 0} toRun=${toRun} />`;
+  if (!runs.length && !saved.length) return html`<div class="cols compare"><main class="main">${noRuns}</main></div>`;
+
+  const names = runs.map((r) => r.name);
+  const fresh = !!answer && answer.key === key;
+  const failed = error && error.key === key ? error.text : null;
+  const view = answer && answer.view;
+  const columns = view ? withSlots(view.columns, state.places) : [];
+  const taken = new Set(columns.filter((c) => c.name !== c.run && state.places.includes(c.run)).map((c) => c.slot));  // by a study's scenarios
+  const rank = rankOf(columns);
+  const shortBase = calledShort(run(state.base)) || state.base;
+  const some = Object.keys(state.filters).length > 0;
+  const wrong = fresh ? Object.entries(view.wrong) : [];
+  const wait = !fresh && !failed && ready;
+
+  // another run is looked at in the same way, where it can be
+  const only = (name) => { setListed(false); go({ ...alone(runs, name), none: false, look: counts || look === "how" ? state.look : "", row: "" }); };
+  const toggle = (name) => go({ none: false, look: look === "calibration" ? "" : state.look, ...tick(runs, state, name, taken) });
+  const rebase = (name) => {  // the base goes where the new one was picked, so that the two change places
+    const places = take(state.places, name);
+    const back = whole(state.base) && !(run(state.base) || {}).study;  // the own run of a study is among the study's
+    go({ base: name, places: back ? put(places, state.base, taken) : places });
+  };
+  // another decision is of other people, who may have no such groups
+  const open = (name) => { setListed(false); go({ open: name, row: "", ...(could ? { by: "" } : {}) }); };
+  const clear = () => { focusNow(document.querySelector(".cwho-head select")); go({ filters: {} }); };
+  const mend = (table) => { const { [table]: _, ...filters } = state.filters; go({ filters }); };
+  const report = () => { const pair = beside(runs, calibrated[0]); go({ ...pair, look: "chose" }); };
+
+  const decisions = view && counts && ready && view.panels.length && !wrong.length ? could ? couldDecide(view.panels, found.view) : view.panels : null;
+  const warned = counts && fresh ? Object.entries(view.warned) : [];
+  const numbers = view && counts && ready && !failed && !wrong.length;
+  return html`<div class="cols compare">
+    <aside class=${`rail folds${listed ? " shown" : ""}`} aria-label="Runs and decisions">
+      <${Fold} name="Runs and decisions" at=${ticked.join(", ")} shown=${listed} show=${setListed} />
+      <${Runs} runs=${runs} saved=${saved} ticked=${ticked} state=${state} view=${fresh ? view : null} columns=${columns} gone=${gone} toggle=${toggle} only=${only} rebase=${rebase}
+        anyway=${(name) => go({ anyway: [...state.anyway, name] })} />
+      ${decisions ? html`<${Decisions} panels=${decisions} columns=${could ? [] : columns} rank=${rank} order=${state.order} current=${could ? decision || (found.view ? found.view.panel : "") : state.open} open=${open} faded=${!fresh} />` : null}
+    </aside>
+    <main class="main" aria-busy=${wait}>
+      ${there ? html`<div class="rtop">
+          <${Title} state=${state} view=${fresh && look === "chose" ? view : null} segment=${fresh && counts ? view.segment : null} columns=${columns} here=${here} some=${some} question=${key} base=${run(state.base)} wrong=${wrong.length > 0} askSave=${() => setSaving(true)}>
+            ${single && calibrated.length ? html`<button class="btn" onClick=${() => calibrate(((views[single] || {}).calibration || {}).name || single)}>Calibrate again</button>` : null}<//>
+          ${single ? html`<${Facts} row=${folder(single)} />` : null}
+          ${look === "how" ? null : html`<${Since} names=${ticked} views=${views} see=${() => go({ look: "how" })} />`}</div>
+        <${Looks} look=${look} possible=${possible} go=${(to) => go({ look: to, row: "" })} />` : null}
+      ${state.none ? html`<section class="ccard cstate"><h2>No run is ticked</h2><p class="mut">Tick a run in the list to see its results, or several to compare them.</p></section>`
+        : gone.includes(state.base) ? html`<section class="ccard cstate"><h2>${state.base} is gone</h2><p class="mut">There is no saved run of this name any more. Pick another in the list.</p></section>`
+        : ready || there ? null : runs.length ? html`<${NoBase} />` : noRuns}
+      ${look === "how" && there ? html`<${HowItRan} names=${ticked} studies=${ticked.filter(isStudy)} views=${views} size=${(n) => (folder(n) || {}).mb} slot=${(n) => n === state.base ? -1 : state.places.indexOf(n)} open=${openStep} toRun=${toRun} seeTimes=${seeTimes} />` : null}
+      ${look === "calibration" ? html`<${Report} names=${calibrated} views=${views} open=${openStep} compare=${single && beside(runs, single) ? report : null} />` : null}
+      ${warned.length ? html`<div class="cwarned" role="note">${warned.map(([name, why]) => html`<p key=${name}><span class="mono">${name}</span>${state.anyway.includes(name) ? " is shown all the same. " : ": "}${coded(sentence(why, names))}
+        ${name === state.base ? null : html` <button class="link" onClick=${() => { focusNow(boxOf(name)); go({ places: take(state.places, name) }); }} aria-label=${`Leave ${name} out`}>Leave it out</button>`}</p>`)}</div>` : null}
+      ${view && counts && ready ? html`<${Who} run=${state.base} made=${(run(state.base) || {}).ended} levels=${view.levels} columns=${columns} filters=${state.filters} segments=${view.segments} fresh=${fresh} wrong=${fresh ? view.wrong : {}}
+        setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} />` : null}
+      ${failed && counts ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${sentence(failed, names)}</p>
+        <div class="row-gap">${some ? html`<button class="btn" onClick=${clear}>Clear filters</button>` : null}<button class="btn" onClick=${() => { setError(null); setAgain((n) => n + 1); }}>Try again</button></div></section>` : null}
+      ${wait && counts ? html`<${Waiting} first=${!view} />` : null}
+      ${counts && wrong.length ? html`<${Wrong} wrong=${wrong} levels=${view.levels} filters=${state.filters} drop=${mend} />` : null}
+      ${!numbers ? null : could ? html`<${Could} runs=${[state.base, ...here]} run=${lookedAt} asks=${state} found=${found} go=${go} some=${some} clear=${clear} />` : html`<div class=${fresh ? "cresult" : "cresult cdim"} inert=${!fresh}>
+        <${Numbers} view=${view} ask=${{ base: state.base, runs: here, filters: state.filters, anyway: state.anyway, made }} columns=${columns} rank=${rank} base=${shortBase} state=${state} go=${go} open=${open} charts=${charts} runs=${runs} clear=${clear} />
+        ${columns.length ? html`<${Beside} key=${state.base} base=${state.base} made=${made} columns=${columns} anyway=${state.anyway} filtered=${some} />` : null}
+        <${Written} names=${ticked.filter((n) => !isStudy(n))} views=${views} filtered=${some} /></div>`}
+    </main>
+    <${Tip} />
+  </div>`;
+}
+
+// what is beside what, and the command that prints it. view: the answer while its numbers are shown; segment: the name of the filters
+function Title({ state, view, segment, columns, here, some, question, base, wrong, askSave, children }) {
+  const [copied, setCopied] = useState(false);
+  const [saved, setSaved] = useState(null);
+  const now = useRef(null);
+  now.current = question;
+  const names = view && !wrong ? [...new Set(columns.map((c) => c.run))] : here;
+  useEffect(() => { setSaved(null); setCopied(false); }, [question]);  // it stays while the same tables are shown
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(view.command); setCopied(true); } catch (e) { setCopied(false); }
+  };
+  const save = async () => {
+    const say = (what) => { if (now.current === question) setSaved(what); };  // other tables may be shown by the time it is done
+    setSaved({ text: "Saving…" });
+    try {
+      const out = await api("dashboard/save", { base: state.base, runs: [...new Set(columns.map((c) => c.run))], segment: view.segment, anyway: state.anyway });
+      say({ text: `Saved to ${out.saved.join(", ")}` });
+    } catch (e) { say({ text: String(e.message || e), bad: true }); }
+  };
+  const unnamed = view && some && !view.segment && !wrong;
+  const whose = !names.length ? called(base) || state.base : base && base.study && names.join() === base.study ? base.study : "";  // a study with no other
+  return html`<header class="ctitle">
+    <div><h1>${whose ? whose : html`${names.length < 3 ? names.join(" and ") : `${names.length} runs`} <span>beside</span> ${called(base) || state.base}`}${segment ? html` <span>for</span> ${segment}` : null}</h1>
+      ${unnamed ? html`<p class="sm cwarn">These filters have no name yet. <button class="link" onClick=${askSave}>Save these filters as a segment</button> to use them on the command line.</p>`
+        : view && view.command ? html`<p class="mut sm ccommand"><span>The same numbers on the command line: <span class="mono">${view.command.split(" ").map((w) => w.startsWith("--") ? html`<span class="cflag">${w}</span> ` : `${w} `)}</span></span>
+          <button class="link sm" onClick=${copy}>${copied ? "Copied" : "Copy"}</button></p>` : null}
+      ${saved ? html`<p class=${`sm ${saved.bad ? "error" : "csaved"}`} role="status">${saved.text}</p>` : null}</div>
+    ${children}
+    ${here.length && view ? html`<button class="btn" disabled=${!columns.length || unnamed || wrong} title=${unnamed ? "Save the filters as a segment first" : null} onClick=${save}>Save these tables</button>` : null}
+  </header>`;
+}
+
+function Looks({ look, possible, go }) {
+  return html`<nav class="vtabs rlooks" aria-label="What to see of these runs">${Object.entries(LOOKS).filter(([id]) => id !== "calibration" || possible(id)).map(([id, name]) =>
+    html`<button class="sht" key=${id} aria-current=${look === id ? "true" : "false"} disabled=${!possible(id)} onClick=${() => { if (look !== id) go(id); }}>${name}</button>`)}</nav>`;
+}
+
+// names: the calibrations among the runs that are ticked
+function Report({ names, views, open, compare }) {
+  const [pick, setPick] = useState("");
+  const name = names.includes(pick) ? pick : names[0];
+  const v = views[name];
+  return html`${names.length > 1 ? html`<div class="cviews" role="group" aria-label="Which run">${names.map((n) => html`<button class="mono" aria-pressed=${n === name} onClick=${() => setPick(n)}>${n}</button>`)}</div>` : null}
+    ${!v ? html`<p class="mut">Reading the report…</p>` : v.failed ? html`<p class="error">${v.failed}</p>` : v.calibration ? html`<${Calibration} key=${name} c=${v.calibration} open=${open} compare=${compare} />` : null}`;
+}

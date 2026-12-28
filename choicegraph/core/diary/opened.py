@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from collections.abc import Iterable, Mapping, Sequence
 from functools import cached_property
 from pathlib import Path
@@ -10,16 +9,12 @@ from pathlib import Path
 import polars as pl
 
 from ...errors import DataError, SpecError
-from ..dashboard.about import DAY, About
+from ..dashboard.about import About
 from ..packages.decl import HOUSEHOLDS
 from ..panels.source import OfFolder, SkimsOfRun
 from ..project import Project
 from ..saved import runs
-from ..tables import expr as cexpr
 from .tables import Tables
-
-DEPART, CLOCK = "depart", "clock"  # columns of the trips: the period one leaves in, and the hour at which that begins
-PERIODS = 200  # more than a day has, in periods of a quarter of an hour
 
 
 class OpenRun:
@@ -50,22 +45,8 @@ class OpenRun:
 
     @cached_property
     def hours(self) -> Mapping[int, float]:
-        """Each period of the run's schedules -> the hour of the day at which it begins, 7.5 for half past seven. A run that counts
-        in hours needs nothing for it. One that counts otherwise has a derived column `clock` on its trips, of `depart`
-        alone; without it nothing says when its trips are, and this is empty."""
-        formula = "" if self.tables.trips is None else self.decl.entities[self.tables.trips].derived.get(CLOCK, "")
-        if formula:
-            periods = pl.DataFrame({DEPART: range(PERIODS)})
-            try:
-                hour = cexpr.to_polars(cexpr.parse(formula), constants=self.decl.constants).cast(pl.Float64)
-                begins = periods.select(hour.alias(CLOCK))[CLOCK].to_list()
-            except pl.exceptions.PolarsError as exc:
-                raise SpecError(
-                    f"{CLOCK} of {self.tables.trips} says at what hour each period begins, from {DEPART} alone: {formula} "
-                    f"does not ({str(exc).splitlines()[0]})"
-                ) from None
-            return {period: hour for period, hour in enumerate(begins) if hour is not None and math.isfinite(hour)}
-        return {hour: float(hour) for hour in range(DAY + 1)} if self.about.clock else {}
+        """Each period of the run's schedules -> the hour of the day at which it begins; {} where nothing says it."""
+        return self.about.hours
 
     @cached_property
     def lasts(self) -> Mapping[float, int]:

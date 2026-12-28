@@ -93,9 +93,15 @@ def test_a_run_of_several_seeds_lists_each_seeds_run(two):
     assert main(["run", str(two.root), "--name", "often", "--seeds", "2", *OPT]) == 0
     rows = {r["name"]: r for r in two.runs()["runs"]}
     assert [n for n in rows if n.startswith("often")] == ["often", "often/seed_42", "often/seed_43"]
-    assert (rows["often"]["outcome"], rows["often"]["opens"]) == ("finished", False) and rows["often/seed_42"]["opens"]
+    assert rows["often"]["outcome"] == "finished" and rows["often"]["opens"] and rows["often/seed_42"]["opens"]
     assert rows["often"]["status"] == "2 seeds finished" and rows["often/seed_43"]["status"] == "finished"
     assert two.run("often/seed_43")["meta"]["seed"] == 43
-    for name in ("often/seed_9", "often", "often/../base"):
+    whole, each = two.run("often"), [two.run(f"often/seed_{k}") for k in (42, 43)]
+    assert (whole["seeds"], whole["meta"]["status"], whole["summaries"]) == (2, "2 seeds finished", [])
+    for step, *same in zip(whole["steps"], *(v["steps"] for v in each), strict=True):
+        assert step["name"] == same[0]["name"] and step["peak_gb"] == max(s["peak_gb"] for s in same)
+        assert step["seconds"] == pytest.approx(sum(s["seconds"] for s in same) / 2)
+    assert whole["stale"] == each[0]["stale"]
+    for name in ("often/seed_9", "often/base_000", "often/../base"):
         with pytest.raises(SpecError, match="no saved run"):
             two.run(name)
