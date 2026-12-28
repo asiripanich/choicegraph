@@ -27,6 +27,9 @@ can change between releases, and no compatibility shims are kept.
 - **A project's `entities.yaml` goes over its starter's key by key**: `age: {max: 130}` changes that limit and nothing else, `null` takes out what the starter says, and `level: none`
   ends a check. Two files that said different things of a column stopped the run, so a project could not change one
   ([Changing a project](docs/concepts/changing-a-project.md#package-files)).
+- **The browser app runs only what changed.** Its Run form carries on from a saved run that kept checkpoints, as `choicegraph run --from` does: it says what an edit changed, marks the
+  steps that run again on the graph and takes the others from the run. A run that failed is carried on from where it got to. The run.json of such a run says which one it
+  carries on from, under `carried_on` ([Run only what changed](docs/ui-run.md#run-only-what-changed)).
 - **What the members of a household gain by doing the same can be added in the browser app**, for two or three people of some types or for the whole household, and the choice that all
   of them make at once has its settings there ([What a household does together](docs/ui-model.md#what-a-household-does-together)). So does how many versions of the skims a loop
   keeps, and what the loop is for ([The limits of a loop](docs/ui-run.md#the-limits-of-a-loop)).

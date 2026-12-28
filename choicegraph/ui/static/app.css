@@ -515,6 +515,7 @@ p.nbar { padding-top: 12px; }
 .run-form label { max-width: 100%; }
 .run-form input { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; min-width: 140px; max-width: 100%; color: var(--ink); }
 .run-tools { display: flex; gap: 8px; margin-top: 10px; }
+.run-tools + .rfrom { margin-top: 12px; }
 .run-table, table.data { border-collapse: collapse; font-size: var(--t-body); margin-top: 8px; }
 .run-table th, .run-table td, table.data th, table.data td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--thin); }
 .run-table th, table.data th { color: var(--mut); font-weight: 500; border-color: var(--edge); }
