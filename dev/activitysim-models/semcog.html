@@ -477,57 +477,56 @@ use, not a prototype.</p>
 <p>The run prints this, here on a cloud machine with 4 cores and 16 GB. The first run also compiles the kernels and takes about a
 minute. This is the second one.</p>
 <div class="cg-tall highlight-text notranslate"><div class="highlight"><pre><span></span>$ choicegraph run WORK/semcog --sample 2000
-memory: 14.4 GB (16.1 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 2,000 households in one piece (about 0.5 GB): with so few, blocks on 4 cores would save little time
-replacing the run in WORK/semcog/runs/base from 2026-12-28 11:22 (finished)
+memory: 14.3 GB (15.9 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 2,000 households in one piece (about 0.5 GB): with so few, blocks on 4 cores would save little time
+replacing the run in WORK/semcog/runs/base from 2026-12-28 11:30 (finished)
 running semcog (micro)
 run order: activitysim
 activitysim, 41 steps
     time      step                                         seconds       rows    memory      peak  engine  chunks
-    11:22:16    1  accessibility                               0.1              0.26 GB   0.26 GB  numpy         
-    11:22:16    2  school_location                             0.1      1,541   0.27 GB   0.27 GB  numpy         
-    11:22:16    3  workplace_location                          0.6      2,010   0.27 GB   0.54 GB  numpy         
-    11:22:16    4  work_from_home                              0.0      2,010   0.27 GB   0.54 GB  numpy         
-    11:22:16    5  transit_pass_subsidy                        0.0      3,699   0.27 GB   0.54 GB  numpy         
-    11:22:16    6  transit_pass_ownership                      0.1      3,699   0.27 GB   0.54 GB  numpy         
-    11:22:16    7  auto_ownership                              0.0      2,000   0.27 GB   0.54 GB  numpy         
-    11:22:17    8  free_parking                                0.0      1,904   0.27 GB   0.54 GB  numpy         
-    11:22:17    9  telecommute_frequency                       0.0      1,904   0.27 GB   0.54 GB  numpy         
-    11:22:17   10  cdap                                        0.1      3,699   0.27 GB   0.54 GB                
-    11:22:17   11  mandatory_tour_frequency                    0.1      2,065   0.27 GB   0.54 GB  numpy         
-    11:22:18   12  mandatory_tour_scheduling_work              0.9      1,079   0.32 GB   0.54 GB  mixed         
-    11:22:18   13  mandatory_tour_scheduling_school            0.2        271   0.32 GB   0.54 GB  kernel        
-    11:22:18   14  mandatory_tour_scheduling_univ              0.4        872   0.32 GB   0.54 GB  mixed         
-    11:22:18   15  joint_tour_frequency                        0.1        766   0.32 GB   0.54 GB  numpy         
-    11:22:18   16  joint_tour_composition                      0.1        160   0.32 GB   0.54 GB  numpy         
-    11:22:18   17  joint_tour_participation                    0.1        525   0.33 GB   0.54 GB  numpy         
-    11:22:18   18  joint_tour_destination                      0.1        160   0.33 GB   0.54 GB  numpy         
-    11:22:19   19  joint_tour_scheduling                       0.1        160   0.32 GB   0.54 GB  kernel        
-    11:22:19   20  non_mandatory_tour_frequency                0.1      3,086   0.33 GB   0.54 GB  kernel        
-    11:22:19   21  non_mandatory_tour_destination              0.5      2,106   0.34 GB   0.56 GB  numpy         
-    11:22:20   22  non_mandatory_tour_scheduling_escort        0.4        327   0.33 GB   0.56 GB  kernel       2
-    11:22:20   23  non_mandatory_tour_scheduling_shopping      0.5        583   0.34 GB   0.56 GB  mixed        2
-    11:22:20   24  non_mandatory_tour_scheduling_othmaint      0.3        285   0.34 GB   0.56 GB  kernel       2
-    11:22:21   25  non_mandatory_tour_scheduling_othdiscr      0.4        458   0.33 GB   0.56 GB  kernel       2
-    11:22:21   26  non_mandatory_tour_scheduling_eatout        0.4        317   0.33 GB   0.56 GB  kernel       2
-    11:22:22   27  non_mandatory_tour_scheduling_social        0.3        136   0.33 GB   0.56 GB  kernel       2
-    11:22:22   28  tour_mode_choice                            0.1      4,488   0.33 GB   0.56 GB  numpy         
-    11:22:22   29  atwork_subtour_frequency                    0.1      1,079   0.33 GB   0.56 GB  numpy         
-    11:22:22   30  atwork_subtour_destination                  0.1        210   0.33 GB   0.56 GB  numpy         
-    11:22:22   31  atwork_subtour_scheduling                   0.1        210   0.33 GB   0.56 GB  kernel       2
-    11:22:22   32  atwork_subtour_mode_choice                  0.1        210   0.33 GB   0.56 GB  numpy         
-    11:22:22   33  stop_frequency                              0.2      4,698   0.33 GB   0.56 GB  numpy         
-    11:22:22   34  trip_purpose                                0.0      3,526   0.34 GB   0.56 GB  numpy         
-choicegraph/zonesample.py:166: UserWarning: trip_destination: its sample model trip_destination_sample computes utilities for all 184 zones for every chooser, not the large zones: dp.DISTBIKE is a skim between pairs of small zones
-  drawn = sampling.sample()
-    11:22:24   35  trip_destination                            1.9      3,526   0.34 GB   0.56 GB  numpy         
-    11:22:24   36  trip_purpose_and_destination                0.0              0.34 GB   0.56 GB                
-    11:22:24   37  trip_scheduling                             0.2     12,922   0.34 GB   0.56 GB                
-    11:22:25   38  trip_mode_choice                            0.2     12,922   0.39 GB   0.56 GB  numpy         
-    11:22:25   39  od_matrices.trip_matrices                   0.0              0.39 GB   0.56 GB                
-    11:22:25   40  write_trip_matrices                         0.0              0.33 GB   0.56 GB                
-    11:22:25   41  write_tables                                0.1              0.34 GB   0.56 GB                
-done in 10.2 s: 79,613 choice rows, 0.56 GB peak
-slowest: trip_destination 1.9 s, mandatory_tour_scheduling_work 0.9 s, workplace_location 0.6 s
+    11:30:29    1  accessibility                               0.1              0.26 GB   0.26 GB  numpy         
+    11:30:30    2  school_location                             0.1      1,541   0.27 GB   0.27 GB  numpy         
+    11:30:30    3  workplace_location                          0.5      2,010   0.27 GB   0.53 GB  numpy         
+    11:30:30    4  work_from_home                              0.0      2,010   0.27 GB   0.53 GB  numpy         
+    11:30:30    5  transit_pass_subsidy                        0.0      3,699   0.27 GB   0.53 GB  numpy         
+    11:30:30    6  transit_pass_ownership                      0.1      3,699   0.27 GB   0.53 GB  numpy         
+    11:30:30    7  auto_ownership                              0.0      2,000   0.27 GB   0.53 GB  numpy         
+    11:30:30    8  free_parking                                0.0      1,904   0.27 GB   0.53 GB  numpy         
+    11:30:30    9  telecommute_frequency                       0.0      1,904   0.27 GB   0.53 GB  numpy         
+    11:30:30   10  cdap                                        0.1      3,699   0.27 GB   0.53 GB                
+    11:30:30   11  mandatory_tour_frequency                    0.1      2,065   0.27 GB   0.53 GB  numpy         
+    11:30:31   12  mandatory_tour_scheduling_work              0.8      1,079   0.32 GB   0.53 GB  mixed         
+    11:30:31   13  mandatory_tour_scheduling_school            0.2        271   0.32 GB   0.53 GB  kernel        
+    11:30:32   14  mandatory_tour_scheduling_univ              0.3        872   0.32 GB   0.53 GB  mixed         
+    11:30:32   15  joint_tour_frequency                        0.1        766   0.32 GB   0.53 GB  numpy         
+    11:30:32   16  joint_tour_composition                      0.1        160   0.33 GB   0.53 GB  numpy         
+    11:30:32   17  joint_tour_participation                    0.1        525   0.33 GB   0.53 GB  numpy         
+    11:30:32   18  joint_tour_destination                      0.1        160   0.33 GB   0.53 GB  numpy         
+    11:30:32   19  joint_tour_scheduling                       0.1        160   0.33 GB   0.53 GB  kernel        
+    11:30:32   20  non_mandatory_tour_frequency                0.1      3,086   0.33 GB   0.53 GB  kernel        
+    11:30:33   21  non_mandatory_tour_destination              0.5      2,106   0.34 GB   0.55 GB  numpy         
+    11:30:33   22  non_mandatory_tour_scheduling_escort        0.4        327   0.34 GB   0.55 GB  kernel       2
+    11:30:34   23  non_mandatory_tour_scheduling_shopping      0.5        583   0.34 GB   0.55 GB  mixed        2
+    11:30:34   24  non_mandatory_tour_scheduling_othmaint      0.4        285   0.33 GB   0.55 GB  kernel       2
+    11:30:35   25  non_mandatory_tour_scheduling_othdiscr      0.5        458   0.33 GB   0.55 GB  kernel       2
+    11:30:35   26  non_mandatory_tour_scheduling_eatout        0.5        317   0.33 GB   0.55 GB  kernel       2
+    11:30:35   27  non_mandatory_tour_scheduling_social        0.3        136   0.33 GB   0.55 GB  kernel       2
+    11:30:36   28  tour_mode_choice                            0.2      4,488   0.33 GB   0.55 GB  numpy         
+    11:30:36   29  atwork_subtour_frequency                    0.0      1,079   0.33 GB   0.55 GB  numpy         
+    11:30:36   30  atwork_subtour_destination                  0.1        210   0.33 GB   0.55 GB  numpy         
+    11:30:36   31  atwork_subtour_scheduling                   0.1        210   0.33 GB   0.55 GB  kernel       2
+    11:30:36   32  atwork_subtour_mode_choice                  0.1        210   0.33 GB   0.55 GB  numpy         
+    11:30:36   33  stop_frequency                              0.2      4,698   0.33 GB   0.55 GB  numpy         
+    11:30:36   34  trip_purpose                                0.0      3,526   0.34 GB   0.55 GB  numpy         
+note: trip_destination: its sample model trip_destination_sample computes utilities for all 184 zones for every chooser, not the large zones: od.DISTWALK is a skim between pairs of small zones
+    11:30:38   35  trip_destination                            1.9      3,526   0.34 GB   0.55 GB  numpy         
+    11:30:38   36  trip_purpose_and_destination                0.0              0.34 GB   0.55 GB                
+    11:30:38   37  trip_scheduling                             0.2     12,922   0.34 GB   0.55 GB                
+    11:30:38   38  trip_mode_choice                            0.2     12,922   0.38 GB   0.55 GB  numpy         
+    11:30:38   39  od_matrices.trip_matrices                   0.0              0.38 GB   0.55 GB                
+    11:30:39   40  write_trip_matrices                         0.0              0.38 GB   0.55 GB                
+    11:30:39   41  write_tables                                0.1              0.39 GB   0.55 GB                
+done in 10.2 s: 79,613 choice rows, 0.55 GB peak
+slowest: trip_destination 1.9 s, mandatory_tour_scheduling_work 0.8 s, workplace_location 0.5 s
 saved the world and the choice log and 7 tables, with steps.csv, to WORK/semcog/runs/base
 </pre></div>
 </div>

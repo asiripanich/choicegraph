@@ -419,7 +419,7 @@
 for travel that leaves the region, for what a household owns besides cars, and for parking.</strong></p>
 <div class="cg-figure">
 <svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 304" role="img" aria-label="SANDAG: 874 small zones in 385 large, 55,269 households in the data, 62 steps in a run, 12,008 trips made, 0.9 GB of memory at most. Trips by mode: WALK 57.1%, DRIVEALONE 30.2%, SHARED2 5.4%, SHARED3 3.0%, BIKE 2.5%, TNC_SINGLE 0.6%.">
-<text class="cg-title" x="10.0" y="20.0" text-anchor="start">SANDAG, San Diego: 2,000 households in 35 seconds</text>
+<text class="cg-title" x="10.0" y="20.0" text-anchor="start">SANDAG, San Diego: 2,000 households in 34 seconds</text>
 <text class="cg-title" x="10.0" y="56.0" text-anchor="start">874</text>
 <text class="cg-value" x="10.0" y="73.0" text-anchor="start">small zones in 385 large</text>
 <text class="cg-title" x="158.0" y="56.0" text-anchor="start">55,269</text>
@@ -471,83 +471,80 @@ is a folder of your choosing. From a clone of the repository:</p>
 </div>
 <p>The run prints every step with its time and memory:</p>
 <div class="cg-tall highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> WORK/sandag <span class="na">--sample</span> <span class="m">2000</span>
-<span class="go">memory: 14.3 GB (16.0 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 2,000 households in one piece (about 0.5 GB): with so few, blocks on 4 cores would save little time</span>
-<span class="go">replacing the run in WORK/sandag/runs/base from 2026-12-28 11:18 (finished)</span>
+<span class="go">memory: 14.5 GB (16.2 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 2,000 households in one piece (about 0.5 GB): with so few, blocks on 4 cores would save little time</span>
+<span class="go">replacing the run in WORK/sandag/runs/base from 2026-12-28 11:30 (finished)</span>
 <span class="go">running sandag (micro)</span>
 <span class="go">run order: activitysim</span>
 <span class="go">activitysim, 62 steps</span>
 <span class="go">    time      step                                        seconds       rows    memory      peak  engine  chunks</span>
-<span class="go">    11:20:06    1  accessibility_peak                         0.8              0.26 GB   0.26 GB  numpy         </span>
-<span class="go">    11:20:07    2  accessibility_offpeak                      0.3              0.24 GB   0.36 GB  numpy         </span>
-<span class="go">    11:20:07    3  nearest_external_station                   0.0              0.25 GB   0.36 GB                </span>
-<span class="go">choicegraph/core/steps/call.py:381: UserWarning: workplace_location asks for shadow prices and the run has none yet; it has its utilities computed without them (shadow=None says so)</span>
-<span class="go">  return hook(self, self.shadow)</span>
-<span class="go">    11:20:17    4  disaggregate_accessibility             running</span>
-<span class="go">    11:20:27    4  disaggregate_accessibility                20.6              0.29 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:27    5  av_ownership                               0.0      2,000   0.29 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:27    6  auto_ownership                             0.0      2,000   0.29 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:27    7  work_from_home                             0.0      2,072   0.29 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:27    8  external_worker_identification             0.0      1,906   0.29 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:27    9  external_workplace_location                0.1         12   0.29 GB   0.94 GB  numpy         </span>
-<span class="go">choicegraph/zonesample.py:166: UserWarning: school_location: its sample model school_location_sample computes utilities for all 874 zones for every chooser, not the large zones: '(dest.collegeenroll &gt; 5000) * miles' mixes od.DIST with dest.collegeenroll</span>
-<span class="go">  drawn = sampling.sample()</span>
-<span class="go">    11:20:28   10  school_location                            0.3        371   0.29 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:29   11  workplace_location                         1.2      1,894   0.28 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:29   12  transit_pass_subsidy                       0.0      1,872   0.28 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:29   13  transit_pass_ownership                     0.0      3,146   0.28 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:29   14  initialize_vehicles                        0.0              0.28 GB   0.94 GB                </span>
-<span class="go">    11:20:29   15  vehicle_type_choice                        0.1      2,104   0.27 GB   0.94 GB  kernel        </span>
-<span class="go">    11:20:29   16  scale_operating_cost                       0.0              0.27 GB   0.94 GB                </span>
-<span class="go">    11:20:29   17  transponder_ownership                      0.0      2,000   0.27 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:29   18  free_parking                               0.0      1,906   0.27 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:29   19  telecommute_frequency                      0.0      1,906   0.27 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:29   20  telecommute_status                         0.0      2,072   0.27 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:29   21  cdap                                       0.0      3,146   0.27 GB   0.94 GB                </span>
-<span class="go">    11:20:29   22  mandatory_tour_frequency                   0.0      1,095   0.27 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:30   23  mandatory_tour_scheduling_work             0.6      1,057   0.28 GB   0.94 GB  mixed         </span>
-<span class="go">    11:20:30   24  mandatory_tour_scheduling_school           0.1        185   0.28 GB   0.94 GB  kernel        </span>
-<span class="go">    11:20:30   25  mandatory_tour_scheduling_univ             0.1         22   0.28 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:30   26  school_escort_participants                 0.0              0.28 GB   0.94 GB                </span>
-<span class="go">    11:20:30   27  school_escorting_outbound                  0.1         85   0.28 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:30   28  school_escorting_inbound                   0.1         85   0.28 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:30   29  school_escorting_outbound_cond             0.1         85   0.28 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:30   30  school_escort_tours                        0.0              0.28 GB   0.94 GB                </span>
-<span class="go">    11:20:31   31  joint_tour_frequency_composition           0.1        154   0.28 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:31   32  external_joint_tour_identification         0.0        201   0.28 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:31   33  joint_tour_participation                   0.1        503   0.28 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:31   34  joint_tour_destination                     0.1        199   0.28 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:31   35  external_joint_tour_destination            0.1          2   0.28 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:31   36  joint_tour_scheduling                      0.1        201   0.28 GB   0.94 GB  kernel        </span>
-<span class="go">    11:20:31   37  non_mandatory_tour_frequency               0.1      2,652   0.28 GB   0.94 GB  kernel        </span>
-<span class="go">    11:20:31   38  renumber_tours                             0.0              0.28 GB   0.94 GB                </span>
-<span class="go">    11:20:31   39  external_non_mandatory_identification      0.0      2,549   0.28 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:32   40  non_mandatory_tour_destination             0.8      2,333   0.29 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:32   41  external_non_mandatory_destination         0.1         53   0.29 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:33   42  non_mandatory_tour_scheduling              1.2      2,549   0.29 GB   0.94 GB  mixed        2</span>
-<span class="go">    11:20:33   43  vehicle_allocation                         0.1              0.29 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:33   44  tour_mode_choice                           0.2      4,014   0.29 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:33   45  school_escort_tour_modes                   0.0              0.29 GB   0.94 GB                </span>
-<span class="go">    11:20:33   46  atwork_subtour_frequency                   0.0      1,057   0.29 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:34   47  atwork_subtour_destination                 0.2        367   0.28 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:34   48  atwork_subtour_scheduling                  0.1        367   0.28 GB   0.94 GB  kernel       2</span>
-<span class="go">    11:20:34   49  atwork_subtour_mode_choice                 0.1        367   0.28 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:34   50  stop_frequency                             0.1      4,381   0.28 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:34   51  school_escort_trips                        0.0              0.28 GB   0.94 GB                </span>
-<span class="go">    11:20:34   52  trip_purpose                               0.0      3,169   0.28 GB   0.94 GB  numpy         </span>
-<span class="go">choicegraph/zonesample.py:166: UserWarning: trip_destination: its sample model trip_destination_sample computes utilities for all 874 zones for every chooser, not the large zones: od.BIKE_LOGSUM is a skim between pairs of small zones</span>
-<span class="go">  drawn = sampling.sample()</span>
-<span class="go">    11:20:37   53  trip_destination                           2.8      3,169   0.49 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:37   54  trip_purpose_and_destination               0.0              0.49 GB   0.94 GB                </span>
-<span class="go">    11:20:37   55  trip_scheduling                            0.1     11,522   0.49 GB   0.94 GB                </span>
-<span class="go">    11:20:37   56  trip_mode_choice                           0.4     12,008   0.49 GB   0.94 GB  numpy         </span>
-<span class="go">    11:20:37   57  school_escort_trip_modes                   0.0              0.49 GB   0.94 GB                </span>
-<span class="go">    11:20:37   58  parking_location_choice                    0.1      2,431   0.49 GB   0.94 GB  numpy        4</span>
-<span class="go">    11:20:38   59  od_matrices.trip_matrices                  0.1              0.49 GB   0.94 GB                </span>
-<span class="go">    11:20:38   60  write_trip_matrices                        0.3              0.50 GB   0.94 GB                </span>
-<span class="go">    11:20:38   61  trip_distances                             0.0              0.50 GB   0.94 GB                </span>
-<span class="go">    11:20:38   62  write_tables                               0.4              0.53 GB   0.94 GB                </span>
-<span class=" -Cg -Cg-Good">done in 34.4 s</span><span class="go">: 97,311 choice rows, 0.95 GB peak</span>
-<span class="go">slowest: disaggregate_accessibility 20.6 s, trip_destination 2.8 s, non_mandatory_tour_scheduling 1.2 s</span>
+<span class="go">    11:31:19    1  accessibility_peak                         0.8              0.24 GB   0.24 GB  numpy         </span>
+<span class="go">    11:31:20    2  accessibility_offpeak                      0.3              0.24 GB   0.36 GB  numpy         </span>
+<span class="go">    11:31:20    3  nearest_external_station                   0.0              0.25 GB   0.36 GB                </span>
+<span class=" -Cg -Cg-Care">note:</span><span class="go"> workplace_location asks for shadow prices and the run has none yet; it has its utilities computed without them (shadow=None says so)</span>
+<span class="go">    11:31:30    4  disaggregate_accessibility             running</span>
+<span class="go">    11:31:40    4  disaggregate_accessibility                20.0              0.38 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:40    5  av_ownership                               0.0      2,000   0.38 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:40    6  auto_ownership                             0.0      2,000   0.38 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:40    7  work_from_home                             0.0      2,072   0.39 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:40    8  external_worker_identification             0.0      1,906   0.39 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:40    9  external_workplace_location                0.1         12   0.38 GB   0.95 GB  numpy         </span>
+<span class=" -Cg -Cg-Care">note:</span><span class="go"> school_location: its sample model school_location_sample computes utilities for all 874 zones for every chooser, not the large zones: '(dest.collegeenroll &gt; 5000) * miles' mixes od.DIST with dest.collegeenroll</span>
+<span class="go">    11:31:40   10  school_location                            0.3        371   0.38 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:41   11  workplace_location                         1.1      1,894   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:41   12  transit_pass_subsidy                       0.0      1,872   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:41   13  transit_pass_ownership                     0.0      3,146   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:41   14  initialize_vehicles                        0.0              0.36 GB   0.95 GB                </span>
+<span class="go">    11:31:42   15  vehicle_type_choice                        0.1      2,104   0.36 GB   0.95 GB  kernel        </span>
+<span class="go">    11:31:42   16  scale_operating_cost                       0.0              0.36 GB   0.95 GB                </span>
+<span class="go">    11:31:42   17  transponder_ownership                      0.0      2,000   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:42   18  free_parking                               0.0      1,906   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:42   19  telecommute_frequency                      0.0      1,906   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:42   20  telecommute_status                         0.0      2,072   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:42   21  cdap                                       0.1      3,146   0.36 GB   0.95 GB                </span>
+<span class="go">    11:31:42   22  mandatory_tour_frequency                   0.0      1,095   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:42   23  mandatory_tour_scheduling_work             0.6      1,057   0.36 GB   0.95 GB  mixed         </span>
+<span class="go">    11:31:42   24  mandatory_tour_scheduling_school           0.1        185   0.36 GB   0.95 GB  kernel        </span>
+<span class="go">    11:31:42   25  mandatory_tour_scheduling_univ             0.1         22   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:42   26  school_escort_participants                 0.0              0.36 GB   0.95 GB                </span>
+<span class="go">    11:31:43   27  school_escorting_outbound                  0.1         85   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:43   28  school_escorting_inbound                   0.1         85   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:43   29  school_escorting_outbound_cond             0.1         85   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:43   30  school_escort_tours                        0.0              0.36 GB   0.95 GB                </span>
+<span class="go">    11:31:43   31  joint_tour_frequency_composition           0.1        154   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:43   32  external_joint_tour_identification         0.0        201   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:43   33  joint_tour_participation                   0.1        503   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:43   34  joint_tour_destination                     0.1        199   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:43   35  external_joint_tour_destination            0.1          2   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:43   36  joint_tour_scheduling                      0.1        201   0.36 GB   0.95 GB  kernel        </span>
+<span class="go">    11:31:43   37  non_mandatory_tour_frequency               0.1      2,652   0.36 GB   0.95 GB  kernel        </span>
+<span class="go">    11:31:43   38  renumber_tours                             0.0              0.36 GB   0.95 GB                </span>
+<span class="go">    11:31:43   39  external_non_mandatory_identification      0.0      2,549   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:44   40  non_mandatory_tour_destination             0.8      2,333   0.38 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:44   41  external_non_mandatory_destination         0.1         53   0.37 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:46   42  non_mandatory_tour_scheduling              1.2      2,549   0.36 GB   0.95 GB  mixed        2</span>
+<span class="go">    11:31:46   43  vehicle_allocation                         0.1              0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:46   44  tour_mode_choice                           0.2      4,014   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:46   45  school_escort_tour_modes                   0.0              0.36 GB   0.95 GB                </span>
+<span class="go">    11:31:46   46  atwork_subtour_frequency                   0.1      1,057   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:46   47  atwork_subtour_destination                 0.2        367   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:46   48  atwork_subtour_scheduling                  0.1        367   0.36 GB   0.95 GB  kernel       2</span>
+<span class="go">    11:31:46   49  atwork_subtour_mode_choice                 0.1        367   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:46   50  stop_frequency                             0.1      4,381   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:46   51  school_escort_trips                        0.0              0.36 GB   0.95 GB                </span>
+<span class="go">    11:31:46   52  trip_purpose                               0.0      3,169   0.37 GB   0.95 GB  numpy         </span>
+<span class=" -Cg -Cg-Care">note:</span><span class="go"> trip_destination: its sample model trip_destination_sample computes utilities for all 874 zones for every chooser, not the large zones: od.BIKE_LOGSUM is a skim between pairs of small zones</span>
+<span class="go">    11:31:49   53  trip_destination                           2.7      3,169   0.50 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:49   54  trip_purpose_and_destination               0.0              0.50 GB   0.95 GB                </span>
+<span class="go">    11:31:49   55  trip_scheduling                            0.1     11,522   0.49 GB   0.95 GB                </span>
+<span class="go">    11:31:50   56  trip_mode_choice                           0.4     12,008   0.49 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:50   57  school_escort_trip_modes                   0.0              0.49 GB   0.95 GB                </span>
+<span class="go">    11:31:50   58  parking_location_choice                    0.1      2,431   0.49 GB   0.95 GB  numpy        4</span>
+<span class="go">    11:31:50   59  od_matrices.trip_matrices                  0.1              0.49 GB   0.95 GB                </span>
+<span class="go">    11:31:50   60  write_trip_matrices                        0.3              0.50 GB   0.95 GB                </span>
+<span class="go">    11:31:50   61  trip_distances                             0.0              0.50 GB   0.95 GB                </span>
+<span class="go">    11:31:51   62  write_tables                               0.4              0.53 GB   0.95 GB                </span>
+<span class=" -Cg -Cg-Good">done in 33.6 s</span><span class="go">: 97,311 choice rows, 0.95 GB peak</span>
+<span class="go">slowest: disaggregate_accessibility 20.0 s, trip_destination 2.7 s, non_mandatory_tour_scheduling 1.2 s</span>
 <span class="go">saved the world and the choice log and 8 tables, with steps.csv, to WORK/sandag/runs/base</span>
 </pre></div>
 </div>
