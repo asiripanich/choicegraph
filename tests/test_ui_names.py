@@ -96,6 +96,7 @@ def test_a_name_that_no_file_has_is_told_apart(tmp_path):
     assert [names[n]["nowhere"] for n in ("hh.cars", "chooser.home_zone", "income_scale")] == [False, False, False]
 
 
+@pytest.mark.slow  # it reads the whole MTC starter
 def test_a_household_that_chooses_is_called_by_its_plain_words(cars):
     places, columns, model = by(cars["places"]), cars["columns"], cars["model"]
     assert places["chooser"]["typed"] == ["hh", "household", "chooser"]
@@ -137,6 +138,7 @@ def test_a_column_is_empty_until_the_steps_that_fill_it_have_run(tmp_path):
     assert people(MODE) == {"busy": None, "good": None, "score": None, "ready": None}
 
 
+@pytest.mark.slow
 def test_a_column_that_a_later_step_fills_is_empty_in_a_starter(cars):
     late = {c["name"]: c["late"] for c in cars["columns"]["households"] if c.get("late")}
     assert late["auto_ownership"] == ["auto_ownership"]
