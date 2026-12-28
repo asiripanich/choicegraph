@@ -40,6 +40,7 @@ from .settings.options import STATE_OPTION, given as given_options
 from .settings.project_decl import ProjectDecl
 from .settings.save import Checkpoint, parse_checkpoints
 from .status import checkpoint_before_stale, format_text, status
+from .steps.steps import ModelStep
 from .tables.targets import lines_of
 from .world.layout import WORKING, Layout
 
@@ -76,6 +77,14 @@ def option_pairs(items: list[str] | None, flag: str) -> dict:
 def has_loop(decl) -> bool:
     """Whether the flow the project runs has a loop of demand and supply."""
     return any(isinstance(entry, LoopEntry) for entry in decl.run or ())
+
+
+def starts_warm(decl: ProjectDecl) -> bool:
+    """Whether a run can start from what another one ended on (core.saved.warm): the road times of a loop, or shadow prices."""
+    steps = (step for name in decl.packages for step in decl.load_package(name).steps)
+    return has_loop(decl) or any(
+        isinstance(step, ModelStep) and getattr(step.load(), "shadow_pricing", None) is not None for step in steps
+    )
 
 
 class NotRun(SpecError):
@@ -215,7 +224,8 @@ def execute(request: RunRequest) -> RunResult:
         if found is None:
             return RunResult("nothing to rerun")
         request, checkpoint = found
-        return _carry_out(request, partial(_resumed, checkpoint=checkpoint), (Path(source),))
+        body = partial(_resumed, checkpoint=checkpoint)
+        return _carry_out(request, body, (Path(source),), checkpoints.origin(checkpoint))
     request, graph = _lint(request)
     _check_mode(request, graph)
     _check_segments(request)
@@ -258,10 +268,13 @@ def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
     for line in graph.said_by_run:
         runlog.say(note(line))
     decl = request.decl() if request.scenario and not request.resume_from else None
-    if decl is not None and decl.scenario is not None and fitted.written_by(decl.scenario.file, calibration.MARK):
+    for layer in decl.scenario.layers if decl is not None and decl.scenario is not None else ():
+        if not fitted.written_by(layer.file, calibration.MARK):
+            continue
         # a calibration's scenario that a killed pass left as its trial
-        name = decl.scenario.name
-        said = killed_trial(decl.root, name, runs.run_folder(decl.root, calibration.run_of(decl.scenario.file) or name))
+        assert decl is not None
+        name = layer.name
+        said = killed_trial(decl.root, name, runs.run_folder(decl.root, calibration.run_of(layer.file) or name))
         if said:
             raise NotRun(f"--scenario {request.scenario}: {said}")
     for package, names in graph.dropped.items():
@@ -348,11 +361,12 @@ def _carry_out(
     request: RunRequest,
     body: Callable[[RunRequest, ProjectDecl, Saved, Callable[[], None]], _Done],
     protect: tuple[Path, ...] = (),
+    carried_on: dict | None = None,
 ) -> RunResult:
     """The part every run shares: its folder and run.json from start to end, its log, the kernels compiled ahead, and
-    what is said and kept when it stops. `body` does the running."""
+    what is said and kept when it stops. `body` does the running. carried_on: what run.json says of the run that it goes on from."""
     decl = request.decl()
-    saved = Saved(request, decl, protect)
+    saved = Saved(request, decl, protect, carried_on)
     try:
         saved.begin()
     except SpecError as exc:
@@ -414,6 +428,7 @@ def _in_one_piece(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_
 def _resumed(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, checkpoint: Path) -> _Done:
     """The rest of a run, from a checkpoint of it."""
     project = Project._resume(checkpoint, saved.folder, cold=request.cold)
+    project._carried_on = saved.carried_on
     try:
         show(f"{mark('strong', f'resuming {project.decl.name}')} from {checkpoint}")
         _say_start(project.warm)
@@ -820,7 +835,9 @@ class Saved:
     """Where a run is saved, and the run.json that says how it is going: running when it starts,
     then finished, failed or stopped (core.saved.runs). No folder when the run is not saved (--no-save)."""
 
-    def __init__(self, request: RunRequest, decl: ProjectDecl, protect: tuple[Path, ...] = ()):
+    def __init__(
+        self, request: RunRequest, decl: ProjectDecl, protect: tuple[Path, ...] = (), carried_on: dict | None = None
+    ):
         if request.name:
             runs.check_name(request.name)
         self.folder: Path | None = (
@@ -835,6 +852,7 @@ class Saved:
             self.name = f"{self.folder.parent.name}/{self.name}"
         self.decl, self.root, self.seed, self.protect = decl, decl.root, decl.seed, protect
         self.quiet, self.verbose, self.heartbeat = request.quiet, request.verbose, heartbeat(request, decl)
+        self.carried_on = carried_on  # of --from: the run and the step that it goes on from
         self.checkpoint = bool(request.until)  # --until saves a checkpoint, which is read against the live project
         self.record: runs.Record | None = None
         self.replaced: runs.Replaced | None = None  # the run that was in the folder, until this one ends
@@ -870,6 +888,8 @@ class Saved:
     def _write_start(self, folder: Path) -> None:
         """What a run writes before its first step."""
         about = {"flow": self.decl.flow, **runs.scenario_record(self.decl)}
+        if self.carried_on is not None:
+            about["carried_on"] = self.carried_on
         self.record = runs.Record.start(folder, self.root, self.name, self.seed, **about)
         if not self.checkpoint:  # what the run is made from, kept before anything can fail
             runs.write_config(self.decl, folder)

@@ -27,8 +27,8 @@ To fit a model to a survey, see [Estimate in the app](ui-estimate.md).
 | **a [scenario](scenarios.md)** | one run with its changes, under its own name |
 | **a [study](ui-studies.md#run-it)** | many runs, each with other numbers: the form says how many. It keeps the ones that are there already |
 
-The project as it is goes first, because the scenarios [start from the road times](scenarios.md#starting-from-the-base-run) that it ends on and are compared with it.
-Several scenarios go [at the same time](scenarios.md#memory-and-time) where the memory and the cores allow.
+What a scenario [starts from](future-years.md), most often the project as it is, goes first: the scenario [begins with its road times](scenarios.md#starting-from-another-run)
+and is compared with it. Several scenarios go [at the same time](scenarios.md#memory-and-time) where memory and cores allow.
 
 **An empty box means as the project says**, which stands in it in grey. What holds for every run is on [the Project tab](ui-project.md).
 
@@ -69,10 +69,10 @@ Copy the command and run it in a terminal. The note goes away by itself when the
 | `2/4` | in a [run in blocks](workers-memory-chunks.md): two of the four blocks have done it |
 | grey time | in a loop: the time of the pass before, until this pass gets there |
 
-The graph follows the step that runs. Scroll, and it stays where you put it; **Follow** takes it back. **Rows** shows how many choices each step made in place
+The graph follows the step that runs. Scroll, and it stays there; **Follow** takes it back. **Rows** shows how many choices each step made in place
 of its time.
 
-Above the graph stand the time so far, the pass of the loop, the memory in use and how long your last run took. **What it prints**, at the bottom, opens
+**What it prints**, at the bottom, opens
 what a shell would show.
 
 ### Several, one after the other
@@ -101,6 +101,22 @@ The times stay on the graph, and the panel lists the steps that took the longest
 **When a run fails**, its step is red, and the panel says why, with a button that opens the step. The names of the steps that did not run are grey:
 
 ![a run that failed: atwork_subtour_destination is red, the panel says that 682 choosers have no available alternative, and the steps after it are grey](ui-run-failed.png)
+
+## Run only what changed
+
+```{raw} html
+:file: _generated/showcase/video-run-only-what-changed.html
+```
+
+![Only what changed is picked in the form: 12 steps run again, from stop frequency on, and 33 are taken from base. On the graph those 12 are marked again and the others are grey](ui-run-only-changed.png)
+
+After an edit, take the steps before it from a saved run, and run only the rest:
+
+1. **Have a run keep places to carry on from**, under **Memory, cores, checkpoints** or, for every run, on [the Project tab](ui-project.md#what-a-run-keeps).
+2. **Change the model**, choose **Only what changed** and run it. The result is a run of its own, with the choices that a whole run makes.
+3. **Compare with base** puts the two side by side.
+
+A changed input file or skim is not seen: run everything then. A loop runs again whole. A run that failed or was stopped has **Carry on from there**.
 
 (the-graph)=
 
@@ -136,7 +152,7 @@ a box and press Enter:
 | **Skims kept** | `keep_versions: 2` | how many [versions of the travel times](models/loops.md#what-a-run-keeps) stay in the run's folder; `all` keeps those of every pass |
 | **What it is for** | `description:` | a sentence for those who read the run order |
 
-Leave the second box empty to run every pass: the file then says `until: {}`. A change is listed [with the others](ui.md#undo-and-revert), with **Undo** and
+Leave the second box empty to run every pass. A change is listed [with the others](ui.md#undo-and-revert), with **Undo** and
 **Revert this loop**. **Arrange** changes [what the loop repeats](ui-model.md#the-order-of-the-run), or adds a loop.
 
 A project that [extends](concepts/changing-a-project.md#extending-another-project) another may have no `run:` of its own. The first change then copies the

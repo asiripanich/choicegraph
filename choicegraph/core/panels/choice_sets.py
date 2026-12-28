@@ -52,6 +52,8 @@ class Sets:
     nests: dict[str, list[int]]  # of a nested logit: each nest at the top of its tree -> its lines
     rows: pl.DataFrame  # row (of the choosers' table), available, likely (a bit for each line, then each nest), chosen
     homes: tuple[int, int]  # the households that were read, and those that the run has
+    model: str = ""  # its name in the choice log
+    options: list[int | None] = field(default_factory=list)  # each line as the log has it (None: it is several options)
     notes: list[str] = field(default_factory=list)  # what is not as the run had it
 
     def had(self, likely: bool, nests: bool = False) -> np.ndarray:
@@ -104,18 +106,21 @@ def step_of(decl: Declarations, panel: Panel) -> ModelStep:
 
 
 def first(decl: Declarations, panels: Sequence[Panel]) -> str | None:
-    """The panel to look at first: that of a model with many options that not everyone has."""
+    """The panel to look at first."""
+    return telling({panel.name: step_of(decl, panel).load() for panel in panels if not why_not(decl, panel)})
 
-    def ruled(panel: Panel) -> int:
-        spec = step_of(decl, panel).load()
+
+def telling(models: Mapping[str, object]) -> str | None:
+    """The name of the one to look at first: a model with many options that not everyone has. models: name -> its spec."""
+
+    def ruled(spec: object) -> int:
         if not isinstance(spec, ChoiceModel) or spec.kind == "probabilities":
             return 0
         return sum(a.available is not None for a in spec.alternatives)
 
-    some = {panel.name: ruled(panel) for panel in panels if not why_not(decl, panel)}
-    many = 0.75 * max(
-        some.values(), default=0
-    )  # the first that has about as many as any: tours come before their trips
+    some = {name: ruled(spec) for name, spec in models.items()}
+    # the first that has about as many as any: tours come before their trips
+    many = 0.75 * max(some.values(), default=0)
     return next((name for name, n in some.items() if n >= many), None)
 
 
@@ -165,7 +170,8 @@ def worked_out(run: Project, panel: Panel, source: Source, lend: Callable[[Proje
     rows = both.select(
         pl.Series("row", rows_of(both["key"], ids)), "available", "likely", chosen.alias("chosen")
     ).filter(pl.col("row") >= 0, pl.col("chosen").is_not_null())
-    return Sets(list(lines), nests, rows, (len(read), len(homes)), _notes(both, choices.height, priced))
+    single = [options[0] if len(options) == 1 else None for options in lines.values()]
+    return Sets(list(lines), nests, rows, (len(read), len(homes)), name, single, _notes(both, choices.height, priced))
 
 
 def _lines(

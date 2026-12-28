@@ -37,7 +37,7 @@ CHANGES = "changes"
 NUMBERS = "numbers.parquet"  # of one run
 VALUES = "values.parquet"  # of all
 INPUTS = "inputs.csv"
-_ROOM = (runs.CONFIG, STATE, EVENTS, "graph.html")
+_ROOM = (runs.CONFIG, STATE, EVENTS)
 
 
 def is_study(folder: str | Path) -> bool:
@@ -108,14 +108,18 @@ def has_numbers(run: Path) -> bool:
 def summary(folder: str | Path) -> dict:
     """What `choicegraph list` shows of a study as one row, in the shape of a run.json."""
     meta = read(folder)
+    return {**summed_up(meta, "study"), "scenario": ",".join(meta.get("scenarios") or []) or None}
+
+
+def summed_up(meta: dict, kind: str) -> dict:
+    """Several runs that are made together, as one row. meta: what their folder says of them; kind: what they are."""
     wanted = meta.get("wanted") or []
     done = [meta["runs"][name] for name in finished(meta) if name in wanted]
     whole = f"{len(done)} runs finished" if len(done) == len(wanted) else f"{len(done)} of {len(wanted)} runs"
     return {
         **meta,
         "outcome": runs.status(meta),  # in one word
-        "status": f"study running, {whole}" if runs.status(meta) == "running" else f"study, {whole}",
-        "scenario": ",".join(meta.get("scenarios") or []) or None,
+        "status": f"{kind} running, {whole}" if runs.status(meta) == "running" else f"{kind}, {whole}",
         "seconds": round(sum(run["seconds"] for run in done), 1) if done else None,
         "peak_gb": max((run["peak_gb"] or 0 for run in done), default=None),
     }
@@ -133,12 +137,12 @@ def thin(folder: Path) -> None:
 
 
 class Record:
-    """The study.json of a study whose runs are being made."""
+    """The study.json of a study whose runs are being made, or the batch.json of a batch (core.saved.batches)."""
 
-    def __init__(self, folder: Path, root: Path, settings: dict, earlier: dict | None):
+    def __init__(self, folder: Path, root: Path, settings: dict, earlier: dict | None, file: str = FILE):
         """settings: what decides the runs, compared when the study carries on. earlier: the study.json there, whose
         runs are kept."""
-        self.folder = folder
+        self.folder, self.file = folder, file
         folder.mkdir(parents=True, exist_ok=True)
         before = earlier or {}
         self.meta: dict = {
@@ -154,7 +158,7 @@ class Record:
         self.write()
 
     def write(self) -> None:
-        runs.put(self.folder / FILE, self.meta)
+        runs.put(self.folder / self.file, self.meta)
 
     def set(self, name: str, digest: str, status: str, **about: object) -> None:
         """How a run is going, or how it ended."""

@@ -117,7 +117,7 @@ def test_lookups_equal_skims_copied_out_to_every_pair(two, copied):
 
 def test_the_search_for_large_lookups_finds_the_same_pairs(two, copied, monkeypatch):
     # as plain Python; the slow test below compiles it
-    monkeypatch.setattr("choicegraph.kernels.gather.overlay", choicegraph.kernels.gather.overlay.py_func)
+    monkeypatch.setattr("choicegraph.kernels.gather.overlay", choicegraph.kernels.gather.overlay.__wrapped__)
     monkeypatch.setattr("choicegraph.twozone.PARALLEL_GATHER_MIN", 1)
     o, d = np.repeat(SMALL, 12), np.tile(SMALL, 12)
     for name in ("DISTWALK", "BIKE", "MINUTES"):
@@ -246,7 +246,7 @@ def test_times_scales_a_skim_at_both_levels(folders, two, tmp_path):
         pairs = (np.arange(12)[:, None], np.arange(12)[None, :], "AM")
         assert np.allclose(dear.gather(name, *pairs), number * two.gather(name, *pairs), rtol=1e-6), name
         assert np.allclose(dear.block(name, "AM", [2, 5]), number * two.block(name, "AM", [2, 5]), rtol=1e-6), name
-    assert cat.record()["digest"].endswith('+%s times {"DISTWALK|TIME|BIKE": 1.5}' % store_digest(folders[1]))
+    assert cat.record()["digest"].endswith("+%s times {1.5 for BIKE, DISTWALK, TIME}" % store_digest(folders[1]))
 
 
 def test_trips_between_small_zones_are_summed_between_the_large_ones(two):

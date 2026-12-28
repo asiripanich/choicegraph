@@ -16,8 +16,8 @@ Read a reference page when you need its rules, not all of them first:
   `steps:` for one step, `coefficients:` for a few values, `extends:` for another project's files.
 - `reference/run-output.md`: what is in a run's folder, what `save:` keeps, a run that failed; `reference/commands.md`: every command with its options.
 - `reference/inputs.md`: `inputs:`, adapters, random draws, runs on a sample, constants, input checks.
-- `reference/scenarios.md`: write a scenario, compare it, warm starts; `reference/segments.md`: compare runs for a part of the population;
-  `reference/how-sure.md`: the range of a change, what is in it and what is not; `reference/studies.md`: many runs with uncertain numbers drawn.
+- `reference/scenarios.md`: write a scenario, compare it, warm starts; `reference/future-years.md`: a year with its own people and roads, and its policies;
+  `reference/segments.md`: compare runs for a part of the population; `reference/how-sure.md`: the range of a change; `reference/studies.md`: many runs with uncertain numbers drawn.
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
 - `reference/calibration.md`: `choicegraph calibrate` step by step; `reference/calibration-targets.md`: targets from a survey or any number,
@@ -142,9 +142,9 @@ coefficients:
     coef_ivt[work]: -0.03   # name[index/alternative]; for many, a CSV beside this file: tour_mode_choice: dearer.csv
 ```
 
-It may also hold `inputs:`, `skims:` and `options:`. It cannot change the seed, method, steps, specs or household
-sample: that is another project, which `extends:` the base. `--scenario`
-also takes the path of a scenario file kept elsewhere, which ends in `.yaml`.
+It may also hold `inputs:`, `skims:` and `options:`, and start from another scenario with `extends: 2050`: write a future year once, with its own `inputs:` and
+`skims:`, and each policy of that year as a scenario that starts from it (`reference/future-years.md`). It cannot change the seed, method, steps, specs or household
+sample: that is another project, which `extends:` the base. `--scenario` also takes the path of a scenario file kept elsewhere, which ends in `.yaml`.
 
 1. `choicegraph lint . --scenario NAME`.
 2. Run the base and the scenario with the same sample and seed: `choicegraph run .`, then `choicegraph run . --scenario NAME`
@@ -153,12 +153,12 @@ also takes the path of a scenario file kept elsewhere, which ends in `.yaml`.
    **Report a change with its range. A line marked `?` may be chance: never report it as an effect of the scenario.** One marked `*` (traffic, transit
    riders) has no range: run both with `--seeds 4` for one (saved to `runs/base/seed_K/` and `runs/NAME/seed_K/`). The range holds chance alone, not how
    sure the coefficients and inputs are: say so, and see the next section. The tables are in `runs/NAME/compare/`. It stops when the two runs are of
-   different households or seeds. `--models` adds what every model chose, and `choicegraph compare A,B,C` puts several scenarios side by side.
+   another sample or seed. `--models` adds what every model chose, and `choicegraph compare A,B,C` puts several scenarios side by side.
 4. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add
-   `--segment low_income`: no run is made again (`reference/segments.md`).
+   `--segment low_income`: no run is made again (`reference/segments.md`). `--parts` says how much each of its changes did, on average over their orders.
 
-A scenario's loop and shadow prices start from those of `runs/base` when that run matches, and the run says so;
-`--base RUN` names another base run, which `compare` then uses too, and `--cold` starts afresh.
+A scenario's loop and shadow prices start from those of `runs/base`, or of the run of the scenario that it starts from, when that run matches, and `compare` uses
+the same run. `--base RUN` names another base run for both, and `--cold` starts afresh.
 
 ## How sure a result is: a study
 
@@ -242,12 +242,12 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
 
 ## The browser app
 
-`choicegraph ui PROJECT` opens the project in a local browser app (experimental; `reference/ui.md`). Offer it when the user wants
-to see or change things: a model as a table, constants and the project's settings, the run order and a loop's limits, starting and watching a run or a
-calibration, and saved runs side by side. Its Explain tab shows one household's day on a map with the reasons for each choice:
-offer it when the user asks whether a run's days make sense. Its Results tab shows how many could take each option beside how many
-did: offer it when a share looks wrong. It works on the project's own files, so their edits and yours meet. You don't need it for
-your own work, as `lint`, `spec show`, `compare` and `explain` say the same. An estimation is started from the command line.
+`choicegraph ui PROJECT` opens the project in a local browser app (experimental; `reference/ui.md`). Offer it when the user wants to see or change
+things: a model as a table, constants and settings, the run order, starting and watching a run or a calibration, and saved runs side by side. Its
+Explain tab shows one household's day on a map with the reasons for each choice: offer it when the user asks whether a run's days make sense.
+**A whole model** there says why many or few took an option, with a slider for what if a cost or a time counted for less. Its Results tab shows how
+many could take each option beside how many did: offer it when a share looks wrong. After an edit, its Run tab runs only what changed, from a run
+that kept checkpoints. It works on the project's own files. For your own work, `lint`, `spec show`, `compare` and `explain` say the same.
 
 The command serves until it is stopped, so run it in the background, with `--no-open` if the user's browser is not on
 this machine, and give the user the whole address it prints, token included. It listens on 127.0.0.1 only: to use it from

@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 import polars as pl
 
 from ..errors import ChoicegraphError, SpecError
+from . import whole_model
 from .choice import ChoiceInWords
 from .dashboard import Dashboard
 from .day import DayInWords, asks, id_of, took_in_words
@@ -32,6 +33,7 @@ from .workspace import shorter
 if TYPE_CHECKING:
     from ..core.diary.choices import Choice
     from ..core.diary.day import Day
+    from ..core.diary.everyone import Everyone
     from ..core.diary.finding import Finder
     from ..core.diary.opened import OpenRun
     from ..core.diary.options import Options
@@ -58,7 +60,7 @@ class Households:
         other runs that there are."""
         from ..core.diary.finding import RARE, SORTS
 
-        runs = self._runs()
+        runs = self.runs()
         if not runs:
             return {"run": None, "runs": [], "rows": [], "of": 0, "page": 0, "pages": 0, "sort": sort, "find": find}
         run, sort, page = run or runs[0]["name"], sort or RARE, min(max(page, 0), 10**9)
@@ -79,18 +81,18 @@ class Households:
         return {"run": run, "runs": runs, "rows": said, **about}
 
     def household(self, run: str, key: int) -> dict:
-        with self._run(run) as r:
+        with self.opened(run) as r:
             part, day, chosen = r.household(key)
-            return {"run": run, "of": r.households, **DayInWords(r, part, day, self._words()).household(chosen)}
+            return {"run": run, "of": r.households, **DayInWords(r, part, day, self.words()).household(chosen)}
 
     def choice(self, run: str, key: int, choice: str) -> dict:
         """choice: one of the household's choices, by the id that `household` gives it."""
-        with self._run(run) as r:
+        with self.opened(run) as r:
             part, day, chosen = r.household(key)
             its = next((c for c in chosen if id_of(c) == choice), None)
             if its is None:
                 raise SpecError(f"household {key} of {run} made no choice {choice!r}")
-            return {"run": run, "household": key, **ChoiceInWords(r, part, day, self._words()).choice(its)}
+            return {"run": run, "household": key, **ChoiceInWords(r, part, day, self.words()).choice(its)}
 
     def map_of(self, run: str) -> dict:
         """The zones as the map draws them: each at its point, `x` to the east and `y` to the north of the middle, and with its
@@ -118,14 +120,15 @@ class Households:
         from ..core.diary import shapes
 
         now = self.workspace.state().loaded
-        r = self._run(run)  # not held: all this stays as it was read, and the first list of a run holds it for seconds
+        # not held: all this stays as it was read, and the first list of a run holds it for seconds
+        r = self.opened(run)
         given = (now.decl.zone_map if now is not None else None) or r.run.project.decl.zone_map
         zones = r.run.tables.zones
         places = r.places if zones is None else shapes.onto(r.places, given, r.run.decl.entities[zones].key)
         return places, given
 
     # ------------------------------------------------------------------ the runs
-    def _runs(self) -> list[dict]:
+    def runs(self) -> list[dict]:
         """The runs that can be looked at, the newest first: not the fractional ones, unless there are no others."""
         from ..core.saved import runs
 
@@ -140,9 +143,9 @@ class Households:
     @property
     def newest(self) -> str:
         """The run that a question is about when it names none."""
-        return next((run["name"] for run in self._runs()), "")
+        return next((run["name"] for run in self.runs()), "")
 
-    def _run(self, name: str) -> OneRun:
+    def opened(self, name: str) -> OneRun:
         return self._opened(name, self.dashboard.board.folder(name))
 
     def _opened(self, name: str, folder: Path) -> OneRun:
@@ -161,7 +164,7 @@ class Households:
     def _row(self, r: OneRun, row: Any) -> dict:
         out = {"id": row.id, "people": row.people, "trips": row.trips, "cars": row.cars, "rare": None}
         if row.rare is not None:
-            c, words = row.rare, self._words()
+            c, words = row.rare, self.words()
             step = r.options.step(c.model)
             took = took_in_words(words, r.places, r.options.of(c.model, c.option), step.label if step else c.model)
             below = r.rarity.below(c.model, c.chance)
@@ -169,7 +172,7 @@ class Households:
             out["rare"] = {"model": c.model, "title": title, "took": took, "chance": c.chance, "below": below}
         return out
 
-    def _words(self) -> Words:
+    def words(self) -> Words:
         return self.dashboard._words()
 
 
@@ -178,6 +181,7 @@ class OneRun:
 
     def __init__(self, folder: Path, root: Path) -> None:
         from ..core.diary import places
+        from ..core.diary.everyone import Everyone
         from ..core.diary.finding import Finder
         from ..core.diary.opened import OpenRun
         from ..core.diary.options import Options
@@ -189,6 +193,7 @@ class OneRun:
         self.rarity: Rarity = Rarity(self.run.project.log, self.run.project.run_id)
         self.finder: Finder = Finder(self.run, self.rarity)
         self.places: Places = places.of(self.run)
+        self.everyone: Everyone = Everyone(self.run)
         self._days: OrderedDict[int, tuple[Project, Day, list[Choice]]] = OrderedDict()
         self._lock = threading.RLock()
 
@@ -249,7 +254,7 @@ def ask(households: Households, route: str, query: Mapping[str, str]) -> dict | 
         return households.choice(run, _number(query.get("id", ""), "id"), query.get("choice", ""))
     if route == "map":
         return households.map_of(run)
-    return None
+    return whole_model.ask(households, route, run, query)
 
 
 def _number(text: str, name: str) -> int:

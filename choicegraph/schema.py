@@ -992,9 +992,13 @@ SEGMENTS = {
 }
 
 # scenarios/<name>.yaml (core.settings.scenarios)
+_SCENARIO_NAME = {"type": ["string", "integer"]}  # 2050 is a number to YAML
 SCENARIO = obj(
     {
         "description": described(STR, "one line saying what the scenario is", "What it is"),
+        "extends": described(
+            _SCENARIO_NAME, "the scenario that it starts from; without it, the project as it is", "Starts from"
+        ),
         "constants": {**CONSTANTS, "title": "Constants"},
         "coefficients": described(
             {"type": "object", "additionalProperties": _CHANGED},
@@ -1013,6 +1017,15 @@ SCENARIO = obj(
             "title": "Skims",
         },
         "options": described(ANY_MAP, "options of the project", "Options"),
+        "parts": described(
+            {
+                "type": "object",
+                "additionalProperties": {"anyOf": [STR, {"type": "array", "items": STR, "minItems": 1}]},
+            },
+            "names for what the scenario changes, for compare --parts: a name, and the change it stands for or a list of those "
+            "that belong together, such as {dearer driving: costPerMile}",
+            "Parts",
+        ),
     }
 )
 
@@ -1045,7 +1058,7 @@ STUDY = obj(
             {"type": "integer", "minimum": 1}, "how many draws to run, besides the project as it is", "Runs"
         ),
         "scenarios": described(
-            {"type": "array", "items": STR}, "scenarios to run with the same draws too", "Scenarios"
+            {"type": "array", "items": _SCENARIO_NAME}, "scenarios to run with the same draws too", "Scenarios"
         ),
         "vary": described(
             obj(

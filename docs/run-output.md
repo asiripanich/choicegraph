@@ -31,11 +31,10 @@ anywhere else. A few folders are shown collapsed:
 | `outputs/skipped_households.parquet` | the households the run [left out](models/spec.md#utilities), if any | you |
 | `state/` | the tables as the run ended, the [choice log](concepts/choice-log.md), a loop's last skims, shadow prices and checkpoints | `explain`, `Project.load`, `cg.model`, `--from` |
 | `config/` | a copy of what the run was made from: `project.yaml`, `constants.yaml`, the models and their coefficients | `explain`, `cg.model` |
-| `run.json` | how the run went: status, time, peak memory, seed, options, the version of choicegraph and the project's git commit | `list`, `compare` |
+| `run.json` | how the run went: status, time, peak memory, seed, options, the version of choicegraph and the project's git commit, and of one [carried on](cli.md#run) from another run, which one (`carried_on`) | `list`, `compare` |
 | `steps.csv` | [the time and memory of each step](#the-time-and-memory-of-each-step) | you |
 | `run.log` | what the run printed, every step of every block, and the traceback if it failed | you |
 | `progress.jsonl` | a line as each step starts and ends, [while the run goes](#follow-a-run-from-a-program) | programs |
-| `graph.html` | [the drawing](cli.md#the-interactive-page) of the project it ran | you |
 
 `compare` adds a folder `compare/`, and `calibrate` a folder `calibration/`.
 
@@ -172,7 +171,7 @@ in `state/` but the shadow prices goes once the run has finished. You can also d
 - It can't be loaded, explained or carried on from. The message says so.
 - The [Results screen](ui-results.md#compare) of `choicegraph ui` shows it for everyone and for the segments that `segments.yaml` had when it ran (kept
   in `outputs/panels.parquet`), but under no other filter.
-- A scenario's loop can't [start from its road times](scenarios.md#starting-from-the-base-run). Keep the base run whole, and only
+- A scenario's loop can't [start from its road times](scenarios.md#starting-from-another-run). Keep the base run whole, and only
   the results of its scenarios.
 - `compare` can't leave out the households that either run skipped.
 

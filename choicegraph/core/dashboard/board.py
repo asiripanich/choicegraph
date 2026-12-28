@@ -154,6 +154,10 @@ class Board:
         self._abouts: OrderedDict[tuple, About] = OrderedDict()
         self._summaries: tuple[object, dict[tuple[str, str], Summary]] = (None, {})  # what the files were, and hold
 
+    def also(self, name: str, folder: Path) -> None:
+        """Know one more run that is not in the project's runs folder."""
+        self._elsewhere[name] = folder
+
     # ---------------------------------------------------------------- questions
     def runs(self) -> list[dict]:
         """Every finished run of the project: its name, its kind (run, seeds or study), its scenario and what it is of. After
@@ -203,8 +207,12 @@ class Board:
         runs: Sequence[str],
         filters: Mapping[str, str] | None = None,
         anyway: Collection[str] = (),
+        sums: Mapping[str, Mapping[str, float]] | None = None,
+        counts: bool = False,
     ) -> View:
-        """`view`, with the runs and the tables that it is made from."""
+        """`view`, with the runs and the tables that it is made from. sums: columns to show in place of the runs', each the changes of
+        some of them, times a number, added up (core.dashboard.shares); all the runs then have to be there. counts: a panel of shares
+        shows how many instead; not of a study."""
         asked = segments.parse("filter", dict(filters)).filters if filters else {}
         first = self._run(base)
         if first.kind == STUDY:
@@ -244,6 +252,10 @@ class Board:
         if top.note:
             warned.setdefault(base, []).append(top.note)
         columns, sides = self._columns(beside, own, asked, without)
+        if sums is not None:
+            if why := {**refused, **cannot}:
+                raise SpecError("; ".join(f"{name}: {said}" for name, said in why.items()))
+            columns, sides = _summed(columns, sides, sums)
         shown, left_out, unlike = _panels(base, list(own.values()), sides, self._about_rows)
         for name, note in dict.fromkeys([*((s.run, s.note) for s in sides if s.note), *unlike]):
             warned.setdefault(name, []).append(note)
@@ -254,6 +266,7 @@ class Board:
             have = {}
             warned.setdefault(base, []).append(f"{_said(exc)}, so no segment is listed")
         named = next((n for n, s in have.items() if segments.same(s.filters, asked)), None) if asked else None
+        shown = [replace(s, counts=counts) for s in shown]
         rows = _rows(shown, top, asked, left_out)
         heads, others = _heads(rows, shown, list(own.values()), sides)
         said = {
@@ -337,6 +350,18 @@ class Board:
     def rows(self, run: str, table: str, filters: Mapping[str, str] | None = None) -> tuple[int, int]:
         """How many rows of the table the filters keep in the run, and how many it has."""
         return self._of_table(run, table, lambda i: i.rows(i.masks(dict(filters or {})))[table])
+
+    def kept(self, run: str, table: str, filters: Mapping[str, str]) -> tuple[pl.Series, pl.Series]:
+        """The keys of the rows of the table that the filters keep in the run, and those of the households they are of."""
+
+        def ask(index: Index) -> tuple[pl.Series, pl.Series]:
+            mask = index.masks(segments.parse("filter", dict(filters)).filters).get(table)
+            rows = np.arange(index.heights[table]) if mask is None else np.flatnonzero(mask)
+            homes = index.households_of(table)[rows]
+            top = next(name for name, level in index.tree.items() if level.parent is None)
+            return index.keys(table)[rows], index.keys(top)[homes[homes >= 0]]
+
+        return self._of_table(run, table, ask)
 
     def notes(self, run: str, filters: Mapping[str, str]) -> list[str]:
         """What a person may not have meant in filters that can be read, as the run has it: `Index.notes`."""
@@ -488,16 +513,19 @@ class Board:
         rates = {t: r for t, r in (meta.get("sample_rates") or {}).items() if r != 1}
         whole = ", ".join(f"{100 * r:.3g}% of {t}" for t, r in rates.items()) or "all households"
         luck, reached = f"seed {meta.get('seed')}", all(r.meta.get("saved_run", True) for r in run.each.values())
+        scenarios: list[str] = []
         if run.kind == SEEDS:
             luck = f"{len(run.each)} seeds"
         if run.kind == STUDY:
             study = study_runs.read(run.folder)
             luck, reached = _several(_draws(study), "draw"), False
             meta = {**meta, "scenario": None, "ended": study.get("ended")}
+            scenarios = [s for s, draws in study_runs.by_draw(study).items() if s != study_runs.BASE and 0 in draws]
         return {
             "name": run.name,
             "kind": run.kind,
             "scenario": meta.get("scenario"),
+            "scenarios": scenarios,  # of a study: those that have a column each, beside that of its project as it is
             "ended": meta.get("ended"),
             "about": f"{whole}, {luck}",
             "network": run.kind != STUDY and network.has(run.first),  # whether it put its trips on roads or lines
@@ -675,18 +703,16 @@ class Board:
         if extra:
             raise SpecError(f"{_cannot_leave_out(run, len(extra))} that other runs skipped")
         have = kept.read(run.folder)
-        tables = (
-            have.everyone
-            if not asked
-            else next((t for f, t in have.segments.values() if segments.same(f, asked)), None)
-        )
-        if tables is None:
+        sets = {kept.EVERYONE: ({}, have.everyone), **have.segments}
+        name = next((n for n, (f, _) in sets.items() if segments.same(f, asked)), None)
+        if name is None:
             raise SpecError(
                 f"{run.name} keeps no tables (save: {{state: false}}), so a filter reaches it only as a segment that was "
                 "saved before it ran: save this filter as a segment, and run it again"
             )
         shown, decl = _declared(run)
-        return _Seen(shown, decl, tables, run.folder, levels(decl))
+        reached = have.reached.get(name, kept.Reached({}, {}))
+        return _Seen(shown, decl, sets[name][1], run.folder, levels(decl), reached.rows, reached.lots)
 
     def _sides(self, study: Run, asked: Mapping[str, str]) -> list:
         """The study's columns: the project as it is, then each scenario it ran."""
@@ -762,11 +788,29 @@ class _Side:
     of_change: bool = False
     of_value: Mapping[str, pl.DataFrame] = field(default_factory=dict)
     note: str = ""  # what to know of its tables
+    weights: Sequence[float] | None = None  # as a Column has them
 
     def counted(self, table: str) -> bool:
         """Whether it is known how many of the table's rows the filters keep, in every run of the column. Not of a run
         that keeps no tables, nor of a study."""
         return bool(self.rows) and all(table in rows for pair in self.rows for rows in pair)
+
+
+def _summed(
+    columns: list[dict], sides: list[_Side], sums: Mapping[str, Mapping[str, float]]
+) -> tuple[list[dict], list[_Side]]:
+    """The columns that are asked for in place of those of the runs."""
+    of, about = {side.name: side for side in sides}, {c["name"]: c for c in columns}
+    out: tuple[list[dict], list[_Side]] = [], []
+    for name, weights in sums.items():
+        its = [of[run] for run, x in weights.items() if x]
+        each = [about[side.name] for side in its]
+        known = all(c["range"] for c in each)
+        out[0].append({**each[0], "name": name, "run": name, "scenario": None, "range": HOUSEHOLDS if known else None})
+        pairs, rows, lots = ([x for side in its for x in getattr(side, what)] for what in ("pairs", "rows", "lots"))
+        numbers = [weights[side.name] / len(side.pairs) for side in its for _ in side.pairs]  # of each seed as much
+        out[1].append(replace(its[0], name=name, run=name, pairs=pairs, rows=rows, lots=lots, note="", weights=numbers))
+    return out
 
 
 def _panels(
@@ -800,7 +844,8 @@ def _panels(
             pairs = [
                 (usable(a.get(name), narrowed, types), usable(b.get(name), narrowed, types)) for a, b in side.pairs
             ]
-            if theirs is None or all(b is None for _, b in pairs):
+            lost = [a is None or b is None for a, b in pairs]
+            if theirs is None or (any(lost) if side.weights else all(b is None for _, b in pairs)):
                 gone[side.run] = _why(name, [b for _, b in side.pairs])
                 continue
             same = _same_columns([*base, *(t for pair in pairs for t in pair if t is not None)])
@@ -810,7 +855,7 @@ def _panels(
                     {n: retyped(of[n], types) for n in (name, nests) if n in of} for of in (side.ranges, side.of_value)
                 )
                 its = ranges.get(name), ranges.get(nests), side.of_change, of_value.get(name), of_value.get(nests)
-                columns.append(Column(side.name, pairs, *its))
+                columns.append(Column(side.name, pairs, *its, side.weights))
             elif name not in unlike.setdefault(side.run, []):
                 unlike[side.run].append(name)
         tables = base or [b for c in columns for _, b in c.pairs if b is not None]
@@ -935,7 +980,7 @@ def _levels(own: list[_Seen], sides: list[_Side], asked: Mapping[str, str]) -> l
                 "rows": round(sum(seen.rows[table][1] for seen in own) / len(own)),
                 "filter": asked.get(table),
                 "narrowed_by": [t for t in above(top.tree, table)[1:] if t in asked],
-                **one_row(kept, each, lots),
+                **one_row(kept, each, lots, {side.name: side.weights for side in sides}),
             }
         )
     return out
