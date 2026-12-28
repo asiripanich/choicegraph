@@ -1,4 +1,4 @@
-"""Take the pictures of the browser app that docs/ui.md, docs/ui-model.md, docs/ui-run.md and docs/ui-results.md show (docs/ui*.png but those of the
+"""Take the pictures of the browser app that docs/ui.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-run.md and docs/ui-results.md show (docs/ui*.png but those of the
 Results tab: docs/capture_compare.py takes most of them).
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]
@@ -210,6 +210,39 @@ def runs(camera: Camera, project: Path) -> None:
     camera.shoot("ui-run-failed")
 
 
+FASTER = """description: trains and buses 20% quicker
+skims:
+  times:
+    '*_TOTIVT': 0.8
+"""
+PATIENT = """description: time on the way to work weighs less, as when people can work on the train
+coefficients:
+  tour_mode_choice:
+    coef_ivt[work]: -0.01
+"""
+
+
+def scenarios(camera: Camera, project: Path) -> None:
+    """The Scenarios tab: three side by side, what a new row can be of, and the same on a phone."""
+    page = camera.page
+    shutil.copytree(LOOP, project, ignore=shutil.ignore_patterns("runs", ".choicegraph"))
+    (project / "scenarios/faster_transit.yaml").write_text(FASTER, encoding="utf-8")
+    (project / "scenarios/work_on_the_train.yaml").write_text(PATIENT, encoding="utf-8")
+    camera.serve(project)
+    camera.go("scenarios", height=640)
+    type_number(page, "coef_ivt[work] in work_on_the_train", "-0.008")
+    page.get_by_role("button", name="Undo coef_ivt[work] in work_on_the_train").wait_for()
+    page.get_by_role("heading", name="Scenarios").click()
+    camera.shoot("ui-scenarios")
+    page.get_by_role("button", name="Change something else").click()
+    page.get_by_role("button", name="A coefficient").click()
+    page.get_by_label("The model").select_option("tour_mode_choice")
+    page.get_by_label("Find", exact=True).fill("ivt")
+    page.get_by_role("button", name=re.compile("^coef_ivt")).click()
+    page.set_viewport_size({"width": 1360, "height": 860})
+    camera.shoot("ui-scenarios-add")
+
+
 def main(data: Path, out: Path, chromium: str | None = None) -> None:
     folder = Path(tempfile.mkdtemp())
     with sync_playwright() as p:
@@ -229,6 +262,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         formulas(camera)
         edits(camera)
         settings(camera)
+        scenarios(camera, folder / "bay_area")
         runs(camera, folder / "mtc_small")
         browser.close()
 

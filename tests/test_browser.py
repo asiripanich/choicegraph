@@ -1164,6 +1164,97 @@ def test_a_constant_is_changed_added_and_taken_back_on_the_project_tab(app, page
     assert file.read_text(encoding="utf-8") == text and fuel.input_value() == "18.29"
 
 
+def cell(page, row: str, scenario: str):
+    return page.get_by_label(f"{row} in {scenario}", exact=True)
+
+
+def types(page, box, text: str) -> None:
+    box.fill(text)
+    box.press("Enter")
+    settled(page)
+
+
+def test_scenarios_are_changed_side_by_side_and_a_new_one_is_made_and_run(app, page, city):
+    file, more = city / "scenarios/short_walks.yaml", city / "scenarios/long_walks.yaml"
+    go(page, app)
+    page.get_by_role("navigation", name="Screens").get_by_role("button", name="Scenarios").click()
+    types(page, cell(page, "walk_limit", "short_walks"), "0.4")
+    sees(page, "was 0.5")
+    assert file.read_text(encoding="utf-8") == "constants: {walk_limit: 0.4}\n"
+    types(page, cell(page, "walk_limit", "short_walks"), "0.4 km")
+    sees(page, "walk_limit is a number, not '0.4 km'", ".notice")  # refused, and nothing is written
+    assert file.read_text(encoding="utf-8") == "constants: {walk_limit: 0.4}\n"
+
+    page.get_by_role("button", name="New scenario").click()
+    page.get_by_label("Name of the scenario").fill("long_walks")
+    page.get_by_role("button", name="Make it").click()
+    types(page, cell(page, "walk_limit", "long_walks"), "12")
+    page.get_by_label("What long_walks is", exact=True).fill("people walk further")
+    page.get_by_label("What long_walks is", exact=True).press("Enter")
+    page.get_by_role("button", name="Change something else").click()
+    page.get_by_role("button", name="A coefficient").click()
+    page.get_by_label("Find", exact=True).fill("dist")
+    page.get_by_role("button", name=re.compile("^b_walk_dist")).click()
+    cell(page, "b_walk_dist", "long_walks").wait_for()
+    here = "(at) => document.activeElement === document.querySelector(`[aria-label='${at}']`)"
+    page.wait_for_function(here, arg="b_walk_dist in long_walks")  # of the scenario that was changed last
+    types(page, cell(page, "b_walk_dist", "long_walks"), "-0.8")
+    page.wait_for_function("() => document.querySelectorAll('.scn-cell.has').length === 3")
+    assert yaml.safe_load(more.read_text(encoding="utf-8")) == {
+        "description": "people walk further", "constants": {"walk_limit": 12}, "coefficients": {"tour_mode": {"b_walk_dist": -0.8}},
+    }  # fmt: skip
+    page.get_by_role("button", name="Undo walk_limit in short_walks").click()
+    sees(page, "in scenario long_walks", ".savebar")
+    assert file.read_text(encoding="utf-8") == "constants: {walk_limit: 0.5}\n"
+    page.get_by_role("button", name="Run long_walks").click()
+    page.get_by_role("button", name="Start the run").wait_for()
+    assert page.locator(".r-field", has_text="Scenario").locator("select").input_value() == "long_walks"
+
+
+def test_a_scenario_is_copied_renamed_and_deleted_from_its_menu(app, page, city):
+    folder = city / "scenarios"
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="What to do with short_walks").click()
+    page.get_by_role("menuitem", name="Copy it").click()
+    page.get_by_role("button", name="Make it").click()
+    page.get_by_role("button", name="What to do with short_walks_copy").click()
+    page.get_by_role("menuitem", name="Rename it").click()
+    page.get_by_label("Name of the scenario").fill("shorter")
+    page.keyboard.press("Enter")
+    page.get_by_role("button", name="What to do with shorter").wait_for()
+    assert sorted(p.name for p in folder.iterdir()) == ["short_walks.yaml", "shorter.yaml"]
+    page.get_by_role("button", name="What to do with short_walks").click()
+    page.get_by_role("menuitem", name="Delete it").click()
+    sees(page, "Its saved run stays.")
+    page.get_by_role("button", name="Delete it").click()
+    page.get_by_role("button", name="What to do with short_walks").wait_for(state="detached")
+    assert [p.name for p in folder.iterdir()] == ["shorter.yaml"] and (city / "runs/short_walks").is_dir()
+    page.get_by_role("button", name="Revert all").click()
+    page.get_by_role("button", name="What to do with short_walks").wait_for()
+    assert [p.name for p in folder.iterdir()] == ["short_walks.yaml"]
+
+
+def test_a_calibration_is_a_scenario_that_leads_to_its_report(calibrated, page):
+    go(page, calibrated, "scenarios")
+    sees(page, "From the calibration modes")
+    page.get_by_role("button", name="See it, and accept").first.click()
+    page.get_by_role("button", name="Accept these numbers").wait_for()
+
+
+def test_scenarios_on_a_phone_keep_the_names_in_sight(app, page, city):
+    page.set_viewport_size({"width": 390, "height": 800})
+    go(page, app, "scenarios")
+    box = cell(page, "walk_limit", "short_walks")
+    types(page, box, "0.3")
+    sees(page, "was 0.5")
+    assert "0.3" in (city / "scenarios/short_walks.yaml").read_text(encoding="utf-8")
+    page.locator(".scn").evaluate("e => { e.scrollLeft = 999; }")
+    name = page.locator(".scn-row .scn-what", has_text="walk_limit").bounding_box()
+    assert name["x"] == 0 and box.bounding_box()["x"] >= name["width"] - 1
+    assert box.bounding_box()["height"] >= 40
+    assert page.evaluate("() => document.documentElement.scrollWidth") == 390
+
+
 def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, page, city):
     file = city / "project.yaml"
     before = file.read_text(encoding="utf-8")

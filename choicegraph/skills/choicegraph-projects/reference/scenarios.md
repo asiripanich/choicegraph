@@ -20,6 +20,8 @@ Both runs have the same seed and the same households, so they differ [only by wh
 Here it is one file with only the changes.
 
 
+[The browser app](https://cg.amarin.dev/stable/ui-scenarios.html) shows every scenario side by side, and writes these files as you type.
+
 ## Write one
 
 `examples/mtc_small/scenarios/dearer_driving.yaml` makes driving dearer:

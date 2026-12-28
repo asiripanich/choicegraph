@@ -21,6 +21,7 @@ is a face on it, and nothing can be done only in the app.
     loops.py      a loop's most passes and the share of demand it stops under, in run: of project.yaml
     settings.py   the settings files of a project: one key set, or a whole file, and a setting as a row of the page
     pages.py      the pages of settings, each a few groups of rows: Constants
+    scenario_sheet.py  every scenario side by side: what each changes, a cell of it, and making, copying and renaming one
     left_out.py   the steps an owned package.yaml no longer lists, which Put back puts in again
     files.py      files as they are written: line ends, marks, and lines that others changed since
     changes.py    what differs between two versions of a file, one number or entry at a time, and taking it back

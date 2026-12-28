@@ -357,6 +357,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "scenarios-side-by-side",
+        "Scenarios side by side",
+        "0:51",
+        "ui-scenarios",
+        "See what every scenario changes in one sheet, type in a cell, and make a new scenario and run it.",
+        commit="eb947de97c66bcfa4c4b1ddd3b5a6ee67e6f4b64",
+        group="videos-app",
+    ),
+    Video(
         "run-tab",
         "Run your model and see where the time goes",
         "1:07",
