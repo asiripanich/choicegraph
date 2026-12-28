@@ -114,10 +114,15 @@ rise from 194 to 220.
 25 of 26 models choose the same as ActivitySim 1.6. The one that differs, `stop_frequency`, does so
 [by a fault of ActivitySim's](../import-check.md#what-is-left-in-activitysims-examples).
 
+## With 100,000 households
+
+```{include} ../_generated/showcase/asim-model-arc-larger.md
+```
+
 ## What it is not
 
-- The data is 36 zones cut out of the region. Its numbers say nothing about Atlanta.
+- The data of this page is 36 zones cut out of the region. Its numbers say nothing about Atlanta.
 - It has no road assignment, and no parking zones.
 - ActivitySim's
   [list of examples](https://github.com/ActivitySim/activitysim/blob/v1.6.0/activitysim/examples/example_manifest.yaml)
-  also has ARC on 1,296 and 5,922 zones. Neither was tried here.
+  also has ARC on all 5,922 zones, which was not tried here.

@@ -24,6 +24,7 @@ columns shows which scenario starts from which.** So you see at a glance how you
 | ▸ with **20 changed** | a model with many changed numbers: click to see its rows |
 | **its run is out of date** | something that the saved run read has changed since. Point at the words to see what |
 | **From the calibration modes** | [`choicegraph calibrate`](calibration.md) keeps what it found as a scenario. **See it, and accept** opens its report |
+| **From the search find-costPerMile** | the scenario holds the answer of [a search for a value](find-a-value.md). **See it** opens the search |
 | **A run would not start** | what is wrong with the scenario's file |
 
 ```{raw} html
@@ -49,6 +50,11 @@ skim files or an option. Pick one, and type its new value in the new row.
 ![The list under the sheet: the coefficients of tour_mode_choice with ivt in their name, one for each purpose, each with its number](ui-scenarios-add.png)
 
 For skims you can type a pattern, as `*_FAR` for every fare.
+
+## Find a value for a goal
+
+**Find a value** asks for a number, a result and what that is to be, such as 5% fewer car trips. The model then runs until it is there, and the answer can be kept as a
+scenario here. The button shows once the project has a finished run to start from. [Find a value](find-a-value.md) shows the page.
 
 ## Make, copy, rename and delete
 

@@ -33,6 +33,19 @@ export function useWould(ask, reads) {
   return { ...got, sure: Boolean(key) && got.key === key };
 }
 
+// The Start button's click. After a file of the project changed, the server is asked again what the form would do; were the button
+// off for that moment, a click then would be lost. So the click waits for the answer, unless the form is changed meanwhile or the
+// answer takes long, as when the app was stopped: a run that starts by itself later would surprise.
+export function useStart(ask, sure, off, start) {
+  const [due, setDue] = useState(null), now = JSON.stringify(ask);
+  useEffect(() => {
+    if (!due || !sure && due.ask === now) return;
+    setDue(null);
+    if (due.ask === now && !off && performance.now() - due.at < 10_000) start();
+  }, [due, sure, now]);
+  return () => { if (sure) start(); else setDue({ ask: now, at: performance.now() }); };
+}
+
 // data: the saved runs, and the things that can be ticked; flows, chosen: those of run:, and the one to run; reads: changes with the
 // files of the project; what: what carrying on from form.from would do; here: the steps that can be opened; send(body, form): start it, and what the form holds then;
 // calibrates: null, or {list, name, what} of the calibrations; calibrate(name): show one (null: a run); setUp(name): the page to change one, or to make one with no name; estimates: whether the
@@ -81,6 +94,7 @@ function Runs({ data, form, setForm, flows, chosen, reads, send, toStudy, stoppe
     setAsking(null);
     await send({ ...ask, replace: way }, { ...form, name: "", again: false });  // the next run gets a free name again
   };
+  const off = stopped || !ask || !would || Boolean(wrong) || !would.runs || stale.length > 0 && !form.again, press = useStart(ask, sure, off, start);
   const tick = (t) => {
     const on = things.includes(t), study = on && would && would.studies[t.name], saved = on && !alone && would && would.saves[t.id];
     const much = study ? study.kept === study.runs ? `its ${plural(study.runs, "run")} are there already` : `${plural(study.runs, "run")}${study.kept ? `, ${study.kept} of them there already` : ""}` : plural(t.draws || 0, "draw");
@@ -117,7 +131,7 @@ function Runs({ data, form, setForm, flows, chosen, reads, send, toStudy, stoppe
     ${asks ? html`<div class="fit bad" role="alert">The results saved in ${listed} are deleted once the new ${way.length > 1 ? "runs finish" : "run finishes"}.
       ${alone ? html` To keep them, give the new run another name, such as <span class="mono">${would.free}</span>.` : " To keep one of them, run that one by itself, under another name."}${" "}
       <button class="slink" onClick=${() => setAsking(null)}>Keep ${way.length > 1 ? "them all" : "them"}</button></div>` : null}
-    <div class="run-tools"><button class="btn strong" disabled=${stopped || !ask || !sure || Boolean(wrong) || !would.runs || stale.length > 0 && !form.again} onClick=${start}>${
+    <div class="run-tools"><button class="btn strong" disabled=${off} onClick=${press}>${
       !ask ? "Tick what to run" : asks ? way.length > 1 ? `Replace these ${way.length} runs` : `Replace ${run(way[0])}` : !would || would.runs === 1 ? "Start the run" : would.runs ? `Start ${would.runs.toLocaleString("en")} runs` : "All its runs are there"}</button></div>
     ${would && ask && !wrong ? html`<div class="r-cmd">The same as this from a shell: ${would.commands.map((c) => html`<code>${c}</code>`)}
       ${would.commands.length > 1 ? "They go one after the other, while the app is open." : alone ? html`It saves to <span class="mono">${run(would.saves[things[0].id])}</span>${way.length ? html`, <strong>replacing the run saved there</strong>` : ""}.` : null}</div>` : null}`;

@@ -7,6 +7,8 @@ import re
 import sys
 from pathlib import Path
 
+import h5py
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,6 +46,46 @@ def test_sandag_is_a_copy_of_the_starter(tmp_path):
     assert (tmp_path / "sandag" / "packages/activitysim/models/av_ownership.yaml").exists()
 
 
+def test_the_larger_data_takes_the_place_of_the_small(tmp_path, monkeypatch):
+    project, more = tmp_path / "work" / "mtc-larger", tmp_path / "persons.csv"
+    more.write_text("person_id\n1\n", encoding="utf-8")
+    renames = ["HHID: household_id", "PERSONS: hhsize", "workers: num_workers", "VEHICL: cars", "PERID: person_id"]
+
+    def import_it(argv):
+        project.mkdir(parents=True)
+        lines = ["inputs:", *(f"      {line}" for line in renames)]
+        (project / "project.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    monkeypatch.setattr(build, "choicegraph", import_it)
+    build.make_project("mtc", project, tmp_path, {"persons.csv": more})
+    assert [p.name for p in (project / "inputs").iterdir()] == ["persons.csv"]
+    assert (project / "project.yaml").read_text(encoding="utf-8") == "inputs:\n      auto_ownership: cars\n"
+    with pytest.raises(SystemExit, match="larger.yaml is out of date"):
+        build._use_larger(project, build.LARGER["mtc"], {})
+
+
+def test_the_larger_mwcog_skims_are_one_file_with_each_matrix_once(tmp_path):
+    parts = {}
+    for name, matrices in {"skims0.omx": {"A": 1.0, "B": 2.0}, "skims1.omx": {"B": 2.0, "C": 3.0}}.items():
+        parts[name] = tmp_path / name
+        with h5py.File(parts[name], "w") as part:
+            for matrix, value in matrices.items():
+                part[f"data/{matrix}"] = np.full((2, 2), value)
+    with h5py.File(build._mwcog_skims(tmp_path, parts)) as one:
+        assert {matrix: held[0, 1] for matrix, held in one["data"].items()} == {"A": 1.0, "B": 2.0, "C": 3.0}
+
+
+def test_the_larger_semcog_data_gets_the_two_matrices_it_lacks(tmp_path):
+    given = {"skims_offpeak.omx": tmp_path / "skims_offpeak.omx", "land_use.csv": tmp_path / "land_use.csv"}
+    night = np.arange(9, dtype="float32").reshape(3, 3)
+    with h5py.File(given["skims_offpeak.omx"], "w") as skims:
+        skims["data/SOV_DIST__EA"] = night
+    given["land_use.csv"].write_text("MAZ,TAZ,COUNTY\n7,1,5\n8,1,5\n9,3,2\n", encoding="utf-8")
+    with h5py.File(build._semcog_skims(tmp_path, given)) as added:
+        assert (added["data/DIST"][:] == night).all()
+        assert added["data/COUNTY"][:].tolist() == [[5, 0, 2]] * 3
+
+
 @pytest.mark.parametrize("name", build.MODELS)
 def test_the_docs_keep_a_run_of_each_model(name):
     kept = ROOT / "docs" / "activitysim_models_output"
@@ -53,3 +95,13 @@ def test_the_docs_keep_a_run_of_each_model(name):
     assert f"activitysim, {facts['steps']} steps" in printed
     assert sum(mode["trips"] for mode in facts["modes"]) == facts["trips"]
     assert not re.search(r"/home/|/Users/", printed)
+
+
+@pytest.mark.parametrize("name", build.LARGER)
+def test_the_docs_keep_what_a_run_of_100_000_households_took(name):
+    kept = ROOT / "docs" / "activitysim_models_output" / f"{name}-larger.json"
+    facts = json.loads(kept.read_text(encoding="utf-8"))
+    assert facts["called"] == build.LARGER[name]["called"]
+    assert facts["sample"] == 100_000 < facts["households"]
+    assert facts["skipped"] < 0.01 * facts["sample"]
+    assert facts["machine"]["cores"] == 4

@@ -190,6 +190,19 @@ m3 = m.with_coefficients({"sample.dist_0_1": -0.5})  # the sample model's own co
 the sample model; the rest is a key as above. Both the logsum and the destination utilities
 move, and the result is what a project on the edited CSVs gives.
 
+## The same people under another run
+
+`under=` asks a saved run's people the question of another run: who they are and what they did is of the first run, and the skims, constants and
+coefficients are of the second.
+
+```python
+base, tolls = choicegraph.load("runs/base"), choicegraph.load("runs/tolls")
+before = base.model("trip_mode_choice").logsums()
+after = base.model("trip_mode_choice", under=tolls).logsums()  # the same trips, with the tolls
+```
+
+`choicegraph compare tolls --benefits` works out from such calls [who gains](../who-gains.md#how-it-is-worked-out).
+
 ## Which specs a loaded run uses
 
 `choicegraph.load("runs/base")` reads the models' specs and coefficients from the run's own `config/`, not from

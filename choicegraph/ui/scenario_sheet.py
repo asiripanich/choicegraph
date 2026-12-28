@@ -32,6 +32,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from ..core.find import MARK as FOUND
 from ..core.saved import runs
 from ..core.settings import coefficient_rows, extends, parts as apart, scenarios
 from ..core.settings.coefficient_rows import FILE
@@ -44,6 +45,7 @@ from .files import as_was, plain, read
 from .settings import change_of, held, note_at, text_of, typed, value_at, with_key, without_key
 
 if TYPE_CHECKING:
+    from ..core.settings.project_decl import ProjectDecl
     from .workspace import Workspace, _Loaded
 
 FOLDER = scenarios.FOLDER
@@ -472,7 +474,8 @@ def sheet(ws: "Workspace") -> dict:
             row: {**x, "file": study["file"], "path": list(study_cells.path_of(row))}
             for row, x in study.pop("cells").items()
         }
-    saved = scenario_runs.of_each(ws.root)
+    there = runs.list_runs(ws.root)
+    saved = scenario_runs.of_each(there)
     ids = dict.fromkeys(row for cells in found.values() for row in cells)
     models, tables = list(project.models), list(loaded.decl.inputs)
     rows = []
@@ -493,15 +496,25 @@ def sheet(ws: "Workspace") -> dict:
         cells = {column: its[row] for column, its in found.items() if row in its}
         theirs = {column: its[row] for column, its in below.items() if row in its}
         rows.append({**project.row(row), "cells": cells, "below": theirs})
+    offers = project.offers()
     return {
         "columns": [
             *({**_head(ws, loaded, c, columns, saved.get(c.name, [])), "depth": deep} for c, deep in tree),
             *varied,
         ],
         "rows": rows,
-        "offers": project.offers(),
+        "offers": offers,
         "tells": ws.runner.several,  # whether to ask which runs are out of date: a browser tab answers one question at a time
+        "finds": ws.runner.several
+        and bool(offers["constants"] or offers["skims"])
+        and _has_own_run(loaded.decl, there),
     }
+
+
+def _has_own_run(decl: ProjectDecl, there: list[dict]) -> bool:
+    """Whether the project's own run has ended and kept its tables: a search for a value starts from it (ui/find.py)."""
+    own: dict = next((run["meta"] for run in there if run["name"] == runs.default_name(decl)), {})
+    return (own.get("outcome") or own.get("status")) == "finished" and own.get("saved_run", True)
 
 
 def _said(cell: Cell) -> dict:
@@ -532,7 +545,7 @@ def _head(ws: "Workspace", loaded: "_Loaded", column: Column, columns: list[Colu
 
 
 def _maker(column: Column) -> dict | None:
-    """The calibration or the estimation that left the scenario: {kind, name, run}."""
+    """The calibration, the estimation or the search that left the scenario: {kind, name, run}."""
     from ..core.estimation import estimate
     from ..core.settings import calibration
     from ..core.settings.fitted import written_by
@@ -541,7 +554,9 @@ def _maker(column: Column) -> dict | None:
         return {"kind": "calibration", "name": column.name, "run": calibration.run_of(column.path)}
     if written_by(column.path, estimate.MARK):
         return {"kind": "estimation", "name": column.name.removesuffix("_estimated"), "run": None}
-    return None
+    from .find import made_by
+
+    return made_by(column.path)
 
 
 def folder(ws: "Workspace", name: str, below: str) -> dict:
@@ -899,13 +914,13 @@ def _own_study(ws: "Workspace", name: str, what: str) -> Path:
 
 
 def _without_mark(text: str) -> list[str]:
-    """The lines without the comment on top that says which calibration or estimation keeps the scenario: a copy is the
+    """The lines without the comment on top that says which calibration, estimation or search keeps the scenario: a copy is the
     person's own."""
     from ..core.estimation import estimate
     from ..core.settings import calibration
 
     lines = text.splitlines(keepends=True)
-    if text.startswith((calibration.MARK, estimate.MARK)):
+    if text.startswith((calibration.MARK, estimate.MARK, FOUND)):
         while lines and lines[0].startswith("#"):
             del lines[0]
     return lines
@@ -1040,7 +1055,7 @@ def _own_csvs(columns: list[Column], *its: Column) -> list[str]:
 
 def _mine(ws: "Workspace", column: Column, what: str) -> None:
     made = _maker(column)
-    if made is not None:
+    if made is not None and made["kind"] != "search":  # which a scenario outlives
         raise EditError(
             f"{column.name} holds what the {made['kind']} {made['name']} found, so it can't be {what}; copy it"
         )

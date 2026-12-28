@@ -206,7 +206,7 @@ function Card({ view, ground, base, run, wanted, others, asks, go, slot, anyway 
       <div class="cmap-both"><div>
         <div class="cmap-box"><${ZoneMap} zones=${zones} lines=${lines} ...${onHomes} pad=${sight ? PAD_ONE : PAD} frame=${sight} frameKey=${live && drawn ? "homes" : aim ? aim.key : ""}
           says=${live ? `Map of where the people on ${called} live ${words.when}. The list beside it says the same.` : `Map of the ${onLines ? "transit lines" : "roads"}: ${compared ? `how ${run} differs from ${base}` : group ? `where ${group.said} is of the people on them in ${shown}` : `what they carry in ${shown}`} ${words.when}. The list beside it says the same.`}>
-          ${live ? drawn && !drawn.few ? html`<${KeyOfHomes} paint=${drawn.paint} words=${{ unit: "percent", alone: true }} />` : null : html`<${Key} words=${words} kinds=${kinds} most=${picture.most} theirs=${theirs} />`}<//></div>
+          ${live ? drawn && !drawn.few ? html`<${KeyOfHomes} paint=${drawn.paint} words=${{ alone: true, number: (b) => `${b}%`, less: "Few", more: "Many" }} />` : null : html`<${Key} words=${words} kinds=${kinds} most=${picture.most} theirs=${theirs} />`}<//></div>
         <${Times} view=${view} run=${shown} measure=${onLines ? "boardings" : "vehicle_distance"} time=${time} pick=${(t) => go({ time: t === usual ? "" : t < 0 ? DAY : view.periods[t].name })} /></div>
       <div class="cmap-list cnet-side">${live ? html`<${Homes} asked=${homes} drawn=${drawn} name=${called} words=${words} group=${theirGroup} over=${setOver} back=${() => go({ live: "" })} />`
         : known ? html`<section class="cnet-card" aria-label="What was picked"><button class="link sm cnet-close" onClick=${() => { setAim(null); go({ pick: "" }); }}>Close</button>

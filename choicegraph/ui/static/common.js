@@ -2,7 +2,9 @@
 // remembers of a step, and how a number shows.
 import { createContext, html, useContext, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 
-const TOKEN = new URLSearchParams(location.search).get("token") || "";
+const ASKED = new URLSearchParams(location.search), TOKEN = ASKED.get("token") || "", PROJECT = ASKED.get("project");
+// the first page, which opens and makes projects; none where the app has no server
+export const OTHERS = TOKEN ? `/?token=${encodeURIComponent(TOKEN)}&start=1` : "";
 
 // whether the server has gone: nothing can be saved, so the cells are read only
 export const Stopped = createContext(false);
@@ -11,6 +13,7 @@ const gone = () => Object.assign(new Error(GONE), { stopped: true });
 
 export async function api(path, body) {
   const init = { headers: { "X-Token": TOKEN } };
+  if (PROJECT) init.headers["X-Project"] = encodeURIComponent(PROJECT);
   if (body !== undefined) {
     init.method = "POST";
     init.headers["Content-Type"] = "application/json";

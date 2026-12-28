@@ -18,6 +18,10 @@ prices the base saved (state/shadow_prices/), for each zone whose target is the 
 target changed (a scenario that moves jobs) starts afresh. A model the scenario leaves alone fits in its first round and
 makes the base's choices. The simulation method always starts afresh. run.json keeps the folder under "warm_prices".
 
+With the option keep_shadow_prices the scenario takes the base's prices as they are and moves none ("kept_prices"): a
+price says how short of jobs or places a zone is, so where it stays, what changes between the two runs is the scenario
+alone. That is what a benefit is measured with (core.dashboard.benefits). A run that cannot have the base's prices stops.
+
 A run that carries on from a checkpoint starts what is left to run where the checkpoint's run did, and a warning says when
 it cannot: the base was run again since, or is gone. What is over at the checkpoint keeps its record.
 """
@@ -32,9 +36,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import polars as pl
+
 from ...errors import SpecError
 from ...machine.files import insist
+from ..choices.expected import by_simulation
 from ..settings import scenarios
+from ..settings.options import KEEP_PRICES_OPTION
 from ..steps.steps import ModelStep
 from ..tables.stack import link_file
 from ..world.layout import Layout
@@ -95,19 +103,22 @@ class Warm:
     times: WarmStart | None = None  # the road times its first loop starts from; None: the project's skims
     prices: Path | None = None  # the folder of the shadow prices its models start from; None: they start afresh
     lines: tuple[str, ...] = field(default=(), compare=False)  # what the run says of it on its first lines
+    kept: bool = False  # the prices stay as they are there, whatever the scenario does (keep_shadow_prices)
     base: str | None = None  # the run that --base gave, as run.json names it (runs.in_project); None: the default
 
     @classmethod
     def recorded(cls, meta: dict) -> Warm:
         """Where the run started that this run.json is of."""
         times, prices = meta.get("warm_start"), meta.get("warm_prices")
-        return cls(WarmStart(**times) if times else None, Path(prices) if prices else None, base=meta.get("base_run"))
+        folder, kept = Path(prices) if prices else None, bool(meta.get("kept_prices"))
+        return cls(WarmStart(**times) if times else None, folder, kept=kept, base=meta.get("base_run"))
 
     def record(self) -> dict:
         """What run.json keeps of it."""
         return {
             "warm_start": None if self.times is None else self.times.record(),
             "warm_prices": None if self.prices is None else str(self.prices),
+            "kept_prices": self.kept,
             "base_run": self.base,
         }
 
@@ -183,10 +194,20 @@ def find(
             moved.append(line)
     saved = Layout.of(folder).shadow
     kept = saved.is_dir() and any(saved.glob("*.parquet"))
-    if (kept or was.prices is not None) and _prices_ahead(project):
+    keep = _keeps(project)
+    if (kept or keep or was.prices is not None) and _prices_ahead(project):
         off = afresh(was.prices) or ("" if kept else f": {named} kept none")
         prices = None if off else saved
-        line = f"start afresh{off}" if off else f"start from those of {named}; --cold starts afresh"
+        if keep and off:
+            raise SpecError(f"{KEEP_PRICES_OPTION}: there are no shadow prices of the base run to keep{off}")
+        if keep and (closed := closed_zones(saved)):
+            raise SpecError(
+                f"{KEEP_PRICES_OPTION}: {named} found the shadow prices of {', '.join(closed)} with method: simulation, which closes "
+                "full zones and leaves no price to keep. Give them method: expected in project.yaml "
+                "(steps: MODEL: {shadow_pricing: {method: expected, fail_threshold: null}}) and run the base again"
+            )
+        line = f"start from those of {named}; --cold starts afresh"
+        line = f"start afresh{off}" if off else f"those of {named}, kept as they are" if keep else line
         lines.append(f"shadow prices: {line}")
         if was.prices is not None and (again or prices is None):
             moved.append(lines[-1])
@@ -197,7 +218,20 @@ def find(
             + "\n  ".join(moved),
             stacklevel=4,  # who called resume
         )
-    return Warm(times, prices, tuple(lines), given)
+    return Warm(times, prices, tuple(lines), keep and prices is not None, given)
+
+
+def closed_zones(prices: Path) -> list[str]:
+    """The models of this folder of shadow prices whose full zones were closed (method: simulation), so that they have none."""
+    return [file.stem for file in sorted(prices.glob("*.parquet")) if by_simulation(pl.read_parquet(file))]
+
+
+def _keeps(project: Project) -> bool:
+    """Whether the option keep_shadow_prices is on."""
+    asked = project.options.get(KEEP_PRICES_OPTION)
+    if asked not in (None, True, False, "true", "false"):
+        raise SpecError(f"{KEEP_PRICES_OPTION}: true or false, not {asked!r}")
+    return asked in (True, "true")
 
 
 def _started(meta: dict) -> datetime:
@@ -298,7 +332,8 @@ def _base(project: Project, folder: Path, mode: str, into: Path | None) -> _Base
                 folder, meta, f"{named} ran {scenarios.shown(ran)}, which {scenario.label} does not start from"
             )
         over = over[below.index(ran) + 1 :]
-    own = {name for layer in over for name in layer.options}
+    # a base run may have found the prices that this one keeps
+    own = {KEEP_PRICES_OPTION, *(name for layer in over for name in layer.options)}
     theirs = {k: v for k, v in (meta.get("options") or {}).items() if k not in own}
     ours = {k: v for k, v in project.options.items() if k not in own}
     state = meta.get("state") or {}

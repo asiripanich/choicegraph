@@ -36,6 +36,7 @@ is a face on it, and nothing can be done only in the app.
     changes.py    what differs between two versions of a file, one number or entry at a time, and taking it back
     settings_changed.py  what differs in the settings files, one key at a time, and taking it back
     history.py    what the project changes in each step and setting: undo one, revert a model, a page or all, bring it back
+    find.py       a search for the value at which a result is what a person wants: its form, its runs, keeping the answer
     commands.py   the commands that the Run form stands for, and what they would make: the project, scenarios, studies
     runner.py     starting, watching and stopping them, one after the other (progress.jsonl, run.json)
     results.py    one saved run: its steps, its summaries, what is stale

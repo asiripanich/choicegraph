@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, TypeVar
 
 import polars as pl
 
+from ... import worth
 from ..._near import near
 from ...engine import compile_model, load_coefficients
 from ...errors import SpecError
@@ -813,6 +814,27 @@ class StepChecks:
         )
         if note not in self.g.notes:
             self.g.notes.append(note)
+
+    def check_benefits(self, model: ChoiceModel) -> None:
+        """What its benefits: says of a dollar and a minute is what the utilities say, one model of the project says it, and
+        the income it names is there."""
+        if (about := model.benefits) is None:
+            return
+        where = f"{self.where} {model.name}: benefits"
+        if (other := self.g.benefits_by) is not None and other != model.name:
+            self.report(f"{where}: {other} has one too, and benefits are never added over models: keep one of them")
+        self.g.benefits_by = model.name
+        if about.income:
+            table, _, column = about.income.rpartition(".")
+            if table not in self.decl.entities:
+                self.report(f"{where}.income: {about.income!r} is not a column of a table, such as households.income")
+            else:
+                self.check_columns(f"{where}.income", table, [column])
+        try:
+            with_values = compile_model(model)
+        except BAD_SPEC:
+            return  # reported where the model is compiled
+        self.report(*(f"{self.where} {problem}" for problem in worth.problems(with_values)))
 
     def note_unkept_schedule(self, model: ChoiceModel) -> None:
         """Say that nothing stores the times a scheduling model chooses, though its choosers have columns for them: the

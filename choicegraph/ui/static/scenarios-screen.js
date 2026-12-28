@@ -23,8 +23,9 @@ const changesOf = (changes, file, path) => changes.groups.flatMap((g) => g.items
   c.key && c.file === file && path.every((k, i) => String(c.key[i]) === String(k)));
 
 // post: sends an edit; undo: takes changes back; run(column): the run form with the scenario, or the study; report(run): that run's results;
-// bar(says): the bar at the bottom, with what the last edit did
-export function ScenariosScreen({ changes, post, undo, reads, open, run, report, notices, bar }) {
+// bar(says): the bar at the bottom, with what the last edit did; find(name): to the page that finds the value a scenario needs, or to one
+// that was
+export function ScenariosScreen({ changes, post, undo, reads, open, run, find, report, notices, bar }) {
   const [sheet, setSheet] = useState(null);  // as it was last read
   const [why, setWhy] = useState({});  // a scenario that a run would not read -> the reason
   const [error, setError] = useState(null);
@@ -153,7 +154,7 @@ export function ScenariosScreen({ changes, post, undo, reads, open, run, report,
           <div class="scn-head base" role="columnheader" style="--d:0"><div class="scn-name"><b class="project">Project</b>${depths.length ? html`<i class="scn-line"></i>` : null}</div><small>as it is</small></div>
           ${columns.map((c, k) => html`<${Head} key=${c.id} c=${c} k=${k} depths=${depths} first=${c === first} send=${send} copy=${() => setForm({ kind: c.kind, like: c })} from=${() => setForm({ kind: c.kind, extends: c.name })} start=${() => setForm({ start: c })} remove=${() => setGone(c)} forget=${() => setDraft(null)} />`)}</div>
         <div class="scn-row scn-abouts" role="row" style=${grid}><span class="scn-what" role="cell"></span><span class="scn-about" role="cell"></span>
-          ${columns.map((c) => html`<${About} key=${c.id} c=${c} first=${c === first} why=${why[c.id]} runs=${(runs[c.name] || {}).its} send=${send} run=${run} report=${report}>
+          ${columns.map((c) => html`<${About} key=${c.id} c=${c} first=${c === first} why=${why[c.id]} runs=${(runs[c.name] || {}).its} send=${send} run=${run} find=${find} report=${report}>
             ${isStudy(c) ? html`<${StudyHead} c=${c} set=${setting(c)} opened=${opened === c} more=${() => setForm(opened === c ? null : { settings: c.id })} />` : null}<//>`)}</div>
         ${[...parts].map(([id, its]) => html`<${Part} key=${id} rows=${its} columns=${columns} grid=${grid} folded=${isFolded(id, its)} fold=${() => fold(id)} step=${its[0].step} open=${open}>
           ${(r) => html`<${Row} key=${r.id} r=${r} columns=${columns} first=${first} grid=${grid} fresh=${says && said.row === r.id ? said.its : []} changes=${changes} put=${put} undo=${undo} drop=${() => drop(r)} />`}<//>`)}
@@ -164,7 +165,8 @@ export function ScenariosScreen({ changes, post, undo, reads, open, run, report,
         form && form.start ? html`<${StartFrom} key=${form.start.id} c=${form.start} save=${(from) => start(form.start, from)} close=${() => setForm(null)} />` :
         html`<button class=${`btn${form || bare ? "" : " strong"}`} onClick=${() => setForm({ kind: "scenario" })}>New scenario</button>
           <button class="btn" disabled=${Boolean(draft)} title=${draft ? `Give ${draft} a range first` : ""} onClick=${() => setForm({ kind: "study" })}>New study</button>
-          ${columns.length ? html`<button class=${`btn${bare && !form ? " strong" : ""}`} aria-expanded=${form === "row" ? "true" : "false"} onClick=${() => setForm(form === "row" ? null : "row")}>Change something${bare ? "" : " else"}</button>` : null}`}</div>
+          ${columns.length ? html`<button class=${`btn${bare && !form ? " strong" : ""}`} aria-expanded=${form === "row" ? "true" : "false"} onClick=${() => setForm(form === "row" ? null : "row")}>Change something${bare ? "" : " else"}</button>` : null}
+          ${sheet.finds ? html`<button class="btn" title="The value of one number at which a result is what you want" onClick=${() => find()}>Find a value</button>` : null}`}</div>
       ${opened ? html`<${StudySettings} c=${opened} set=${setting(opened)} changes=${changes} undo=${undo} close=${() => setForm(null)} />` : null}
       ${form === "row" ? html`<${SomethingElse} ranges=${columns.every(isStudy)} offers=${sheet.offers} there=${rows.map((r) => r.id)} add=${add} close=${() => setForm(null)} />` : null}
     </div>` : error ? null : html`<p class="loading">Reading the scenarios…</p>`}
@@ -263,14 +265,14 @@ function Head({ c, k, depths, first, send, copy, from, start, remove, forget }) 
 }
 
 // Under the name: what it is, whether a run would start, and its runs
-function About({ c, first, why, runs, send, run, report, children }) {
+function About({ c, first, why, runs, send, run, find, report, children }) {
   const study = isStudy(c);
   return html`<div class=${`scn-about${first ? " first" : ""}`} role="cell">
     ${c.extends ? html`<span class="scn-up">starts from <span class="mono">${soft(c.extends)}</span></span>` : null}
     ${c.draft ? children : html`
       <${Box} tag="textarea" rows="2" data-words class="scn-says" aria-label=${`What ${c.name} is`} placeholder="What is it?" value=${c.says} save=${(value) => send({ op: "describe_scenario", column: c.id, value })} />
       ${children}
-      ${c.from ? html`<p class="scn-from">From the ${c.from.kind} ${soft(c.from.name)}${c.from.run ? html`. <button class="link" onClick=${() => report(c.from.run)}>${c.from.kind === "calibration" ? "See it, and accept" : "See it"}</button>` : ""}</p>` : null}
+      ${c.from ? html`<p class="scn-from">From the ${c.from.kind} ${soft(c.from.name)}${c.from.run ? html`. <button class="link" onClick=${() => report(c.from.run)}>${c.from.kind === "calibration" ? "See it, and accept" : "See it"}</button>` : c.from.kind === "search" ? html`. <button class="link" onClick=${() => find(c.from.name)}>See it</button>` : ""}</p>` : null}
       ${why ? html`<${Why} text=${why.replace(/^project\.yaml: /, "").replace(`${c.file}: `, "")} />` : null}
       <div class="scn-state"><button class="link sm" aria-label=${`Run ${c.name}`} onClick=${() => run(c)}>${study && c.saved && c.saved.done < c.saved.of ? "Carry on" : "Run it"}</button>
         ${study ? html`<${Saved} c=${c} report=${report} />` : html`<${Runs} c=${c} runs=${runs} />`}

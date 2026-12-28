@@ -33,10 +33,10 @@ def stale(ws: "Workspace", name: str) -> dict[str, str | None]:
     return out
 
 
-def of_each(root: Path) -> dict[str, list[str]]:
-    """A scenario's name -> its saved runs, those of several seeds as one."""
+def of_each(there: list[dict]) -> dict[str, list[str]]:
+    """A scenario's name -> its runs among the saved ones (runs.list_runs), those of several seeds as one."""
     out: dict[str, list[str]] = {}
-    for run in runs.list_runs(root):
+    for run in there:
         if given := run["meta"].get("scenario"):
             out.setdefault(Path(str(given)).stem, []).append(run["name"])
     return out
@@ -44,7 +44,7 @@ def of_each(root: Path) -> dict[str, list[str]]:
 
 def _finished(root: Path, name: str) -> Iterator[tuple[str, Path]]:
     """The runs of a scenario that finished, each with the folder of what it read."""
-    for run in of_each(root).get(name, []):
+    for run in of_each(runs.list_runs(root)).get(name, []):
         folder = runs.run_folder(root, run)
         if seeds.is_seeds(folder):
             folder = next(iter(seeds.finished(folder).values()), folder)
