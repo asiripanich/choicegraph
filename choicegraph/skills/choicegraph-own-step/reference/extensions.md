@@ -149,6 +149,15 @@ STEPS = {
         "skims of the empty roads, so that every model reads skims of one network",
         libraries=AEQUILIBRAE,
     ),
+    "road_users": ExtensionStep(
+        users.road_users,
+        _users_settings,
+        lambda opts: ["links", f"od_matrices.{opts['matrices']}"],
+        lambda opts: [],
+        "split the volume of each road by who makes the trips, from the paths of the last road assignment",
+        skims=_given_trips,
+        libraries=AEQUILIBRAE,
+    ),
     "transit_assign": ExtensionStep(
         transit.assign_transit,
         _transit_settings,

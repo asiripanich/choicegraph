@@ -955,6 +955,37 @@ def test_what_the_roads_and_the_lines_carry(app, page, city):
     side.get_by_role("img", name="base: at most 45 riders; short_walks: at most 90 riders").wait_for()
 
 
+def test_who_uses_the_roads_and_the_lines(app, page, city):
+    go(page, app, "results?base=base&runs=short_walks&show=roads")
+    side = page.locator(".cnet-side")
+    for run, scale in {"base": 1, "short_walks": 2}.items():
+        network_runs.assigned(city / "runs" / run, scale)
+        network_runs.used(city / "runs" / run, scale)
+    network_runs.places(city)
+    page.reload()
+    page.get_by_role("button", name="Who uses it").click()
+    side.get_by_text("37% of the distance that residents drive in AM").wait_for()
+    rows = lambda: [" ".join(row.split()) for row in side.locator("ol li").all_inner_texts()]
+    assert rows() == [
+        "Road 1 50% up to 450 vehicles on 1.1 km"
+    ]  # road 3 has their usual share, and of road 2 too few trips are sampled
+    side.get_by_role("button", name="Road 1").click()
+    who = side.locator(".cnet-who").first
+    who.wait_for()
+    assert [" ".join(row.split()) for row in who.locator("tbody tr").all_inner_texts()] == ["1 50% 50%", "2 50% 50%"]
+    page.reload()
+    who.wait_for()  # the address has it all
+    page.get_by_label("Group").select_option("Shopping")
+    side.get_by_role("button", name="Close").click()
+    side.get_by_text("Shopping: 25% of the distance that residents drive in AM").wait_for()
+    page.get_by_role("button", name="Transit", exact=True).click()
+    side.get_by_text("Shopping: 25% of all boardings in AM").wait_for()
+    side.get_by_role("button", name="b1").click()
+    side.get_by_text("Who uses it in AM").wait_for()
+    page.get_by_role("button", name="PM", exact=True).click()
+    side.get_by_text("Only about 20 sampled trips use it, too few to say who they are.").wait_for()
+
+
 def test_the_two_ways_of_a_street_lie_side_by_side_and_the_pointer_finds_each(app, page):
     """Two links between the points 0, 0 and 100, 0, in a window of 200 by 100 pixels around their middle."""
     go(page, app, "results")

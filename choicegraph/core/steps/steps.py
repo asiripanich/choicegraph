@@ -1040,6 +1040,8 @@ class MatricesStep(StepDecl):
             detail.append(f"modes from {o['mode']}")
         elif o.get("mode_column"):
             detail.append(f"modes from {table}.{o['mode_column']}")
+        if o["by"]:
+            detail.append("split by " + ", ".join(o["by"]))
         checks.box("python", self.label, detail)
         t.write(OD_MATRICES, [self.target])
         if o.get("mode"):
@@ -1052,6 +1054,7 @@ class MatricesStep(StepDecl):
         cols = list(dict.fromkeys([legs[0][0], legs[0][1], *periods, *filter(None, named)]))
         t.read(table, [decl.entities[table].key, *cols])
         checks.check_columns(where, table, cols)
+        checks.check_split(where, table, o["by"])
         if o.get("mode") and o["mode"] not in checks.made.get(MODELS, set()):
             checks.report(f"{where}: mode: {o['mode']!r} is not a model that runs before it")
         have = self._modes(decl)
@@ -1097,6 +1100,9 @@ class MatricesStep(StepDecl):
                 raise DataError(f"{where}: mode model {model!r} made no choices")
         large = skims.large_at if isinstance(skims, TwoZoneSkims) else None  # two zone levels: sum to the large zones
         rows = ctx.table(table)
+        paths = [c for c in dict.fromkeys(o["by"].values()) if c not in rows.columns]
+        if paths:
+            rows = rows.with_columns(project.world.snapshot().path_values(table, rows, paths, ctx.table).values())
         if project._team.rank and table not in partitioned_entities(project.declarations):
             rows = rows.clear()  # every process holds the whole table: the first one counts its trips
         raw = sum_trips(
