@@ -516,6 +516,7 @@ def test_a_step_is_set_with_the_controls_of_its_settings(child, page, tmp_path, 
     memory = page.get_by_role("textbox", name="Memory for one chunk")
     memory.fill("512")
     page.keyboard.press("Enter")
+    page.locator(".srow", has_text="Memory for one chunk").get_by_text("was as the run").wait_for()
     sees(page, "2 things changed", ".savebar")
     page.locator(".savebar").get_by_text("saving").wait_for(state="detached")
     said = (tmp_path / "project.yaml").read_text(encoding="utf-8")

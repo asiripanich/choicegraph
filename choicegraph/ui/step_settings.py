@@ -465,7 +465,7 @@ def _reasons(value: Any) -> dict:
         ["these", "These", None, {"kind": "yaml", "empty": "{households: [12, 15]}"}],
     ]  # fmt: skip
     return {
-        "says": "Which people's reasons a run keeps, for the Households tab and explain. More take more room.",
+        "says": "Which people's reasons a run keeps, for the Explain tab. More take more room.",
         "control": {"kind": "ways", "way": way, "choices": choices, "text": text, **({"box": box} if box else {})},
     }
 

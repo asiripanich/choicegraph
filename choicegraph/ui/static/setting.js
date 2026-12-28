@@ -62,9 +62,10 @@ function wasOf(mine, made, row) {
   if (mine.length > 1) return "changed";
   const [c] = mine;
   const was = made && c.older ? c.held : c.was;
-  if (was === null || was === undefined) {
+  if (was === null || was === undefined || was === "") {
     if (c.nothing === "not there") return "new";
-    return `was ${textOf(row.below) ? inWords(row.control, textOf(row.below)) : row.control.empty || c.nothing}`;
+    const none = row.control.kind === "ways" && row.control.choices.find((choice) => choice[2] === null);  // As the run
+    return `was ${textOf(row.below) ? inWords(row.control, textOf(row.below)) : none ? none[1] : row.control.empty || c.nothing || "empty"}`;
   }
   const said = inWords(row.control, was);
   return said.length > 34 ? "changed" : `was ${said}`;
