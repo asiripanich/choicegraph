@@ -63,7 +63,7 @@ GROUPS = {
     "page:data": ("Data", "page"),
     "page:constants": ("Constants", "page"),
     "page:segments": ("Segments", "page"),
-    "page:project": ("Project files", "page"),
+    "page:files": ("Files", "page"),
     "page:scenarios/": ("Scenario {}", "scenario"),
     "page:studies/": ("Study {}", "study"),
     "page:calibrations/": ("Calibration {}", "calibration"),

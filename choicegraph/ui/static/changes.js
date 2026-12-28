@@ -2,6 +2,7 @@
 // or this page of settings, and "Revert all".
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { fmt, focusOn, labelOf, plural } from "./common.js";
+import { fileAddress } from "./project-files.js";
 
 const its = (c) => c.kind === "term" || c.kind === "row" || c.kind === "entry" && /^(attribute|availability|prepared|nest|group) /.test(c.name);  // there, or not
 const shown = (c, v) => {
@@ -74,7 +75,7 @@ export function ChangeBar({ changes, step, saving, idle, undo }) {
   return html`${show ? html`<div class="chlist" role="region" aria-label="Changes">${groups.map((g) => {
       const mine = all.filter((c) => c.steps.includes(g.step));
       return html`<div class="chg"><b>${g.name}</b><button class="link" data-of=${`step ${g.step}`} aria-label=${g.step ? `${revertWords(g.kind)}: ${g.name}` : null} onClick=${() => revert({ step: g.step }, mine)}>${revertWords(g.kind)}</button>
-          <span class="mut mono sm files">${g.files.join(", ")}</span></div>
+          <span class="mut mono sm files">${g.files.map((f, k) => html`${k ? ", " : ""}<a href=${`#${fileAddress(f)}`} title="See its lines">${f}</a>`)}</span></div>
         ${g.items.map((c) => html`<div class=${`chl${c.kind === "number" ? "" : " t"}`} key=${c.id}>
           <span title=${`${c.name} ${c.at}`}>${c.name} <span class="mut">${c.at}</span></span>
           <span class="old">${shown(c, c.was)}</span><span class="new">${gone(c, c.now)}</span>

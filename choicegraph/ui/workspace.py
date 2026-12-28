@@ -717,10 +717,12 @@ class Workspace:
         changes: list[Change],
         write: Callable[[list[Change]], None],
         also: Callable[[], None] | None = None,
+        whole: bool = False,
     ) -> None:
         """Write the changes (write: a way of the session's) and read the files again. When the project loaded before them
         and does not now, they are taken back at once and refused with the loader's reason. also: raises NotRead when a
-        file that the project loads without does not read with them."""
+        file that the project loads without does not read with them. whole: the files were written as text, and the reason
+        says at which line of them."""
         loaded = self._current().loaded is not None
         try:
             with self.session.all_or_nothing(changes):
@@ -735,7 +737,8 @@ class Workspace:
             raise
         except EditError as exc:
             self._state = None
-            why = re.sub(r"^\S+?:\d+: ", "", str(exc))  # the line of a starter that the value is merged into
+            # the line is that of a starter which the value is merged into, or of the text that was not written
+            why = str(exc) if whole else re.sub(r"^\S+?:\d+: ", "", str(exc))
             what = "taken back" if write == self.session.revert else "written"
             raise EditError(f"the project would not load, so nothing was {what}: {why}") from None
         except BaseException:

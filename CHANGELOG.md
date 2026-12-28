@@ -38,9 +38,10 @@ can change between releases, and no compatibility shims are kept.
   start or end of a tour or trip. A change that could be chance is pale: the seeds say so, or with one run beside one the households that changed. It follows
   the filters and segments, needs shapes or coordinates of the zones, has the **Streets** button of the map on the Explain tab, and shows a run's own numbers when nothing stands beside it
   ([Where it changes, on a map](docs/ui-map.md)).
-- **The browser app has a Project tab, for the settings that hold for every run.** Its four pages are the constants, with the models that read each one; how it runs (the method, the
-  seed, the households, what happens to someone with no possible choice, and the options of the project's own code); what a run keeps; and this machine (its memory, its cores and its
-  folders, in `local.yaml`). A row says whether the value is the starter's, the project's own or the standard one. A change is listed with those of the models, and goes back
+- **The browser app has a Project tab, for the settings that hold for every run.** Its pages are the constants, with the models that read each one; how it runs (the method, the
+  seed, the households, what happens to someone with no possible choice, and the options of the project's own code); what a run keeps; this machine (its memory, its cores and its
+  folders, in `local.yaml`); and the files themselves, each with the lines that the app changed or that a starter's file has otherwise. **Edit as text** changes one as a whole: a text that
+  does not load is refused with its line, and so is one whose file changed since it was opened. A row says whether the value is the starter's, the project's own or the standard one. A change is listed with those of the models, and goes back
   with Undo ([Project settings in the app](docs/ui-project.md)).
 - **Bring your own data files in the browser app.** The Project tab opens on a new page, **Data**: the file of each table, and beside each column that the models need the column
   of the file that fills it, with some of its values. Those that look right are taken with one button, and `project.yaml` gets the file with its `rename:` and `links:`. The page also names what is not

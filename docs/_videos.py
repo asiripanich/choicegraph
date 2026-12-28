@@ -345,6 +345,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "project-files",
+        "See and edit the files of your project",
+        "0:43",
+        "ui-project",
+        "Every line that the app wrote, and a whole file changed as text, checked before it is saved.",
+        commit="COMMIT_F",
+        section="#files",
+        group="videos-app",
+    ),
+    Video(
         "app-model",
         "Change the rules, nests and options of a model",
         "0:53",

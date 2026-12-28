@@ -23,7 +23,7 @@ open http://127.0.0.1:52817/?token=...
 
 | Tab | What it is for |
 |---|---|
-| **Project** | [the settings that hold for every run](ui-project.md): your data files, the constants, how it runs, what a run keeps, and this computer |
+| **Project** | [the settings that hold for every run](ui-project.md): your data files, the constants, how it runs, what a run keeps, this computer, and the files themselves |
 | **Models** | [read](#reading-a-model) and [change](#editing-a-model) a model, its [settings and the run order](#settings-and-run-order) |
 | **Scenarios** | [every scenario side by side](ui-scenarios.md): what each one changes, in a sheet that you type in |
 | **Run** | the whole model as [a graph](ui-run.md#the-graph): [start runs or a calibration](ui-run.md), and see the time of each step on it |
@@ -272,7 +272,7 @@ A run that is made again under its name shows what its households do now a few s
 
 ## The files stay the truth
 
-Every edit is a change to a file that you could make by hand, and one made by hand or by an agent shows in the app within a few seconds. A file that does not read is named with its line, and the page goes on once it reads again.
+Every edit is a change to a file that you could make by hand, and one made by hand or by an agent shows in the app within a few seconds. A file that does not read is named with its line, and can be mended on [Files](ui-project.md#files).
 
 When the app stops, the page says so and its numbers can only be read. Start it again and open the new address. All it shows is also on the
 [command line](cli.md), but for the maps, the day of a household and what people could choose.

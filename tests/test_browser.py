@@ -1575,6 +1575,66 @@ def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, 
     assert file.read_text(encoding="utf-8") == before and not (city / "local.yaml").exists()
 
 
+def test_a_file_shows_its_changed_lines_and_is_changed_as_text(app, page, city):
+    file = city / "project.yaml"
+    before = file.read_text(encoding="utf-8")
+    go(page, app, "project/run")
+    page.get_by_label("Random seed").fill("7")
+    page.keyboard.press("Enter")
+    page.get_by_role("button", name="Undo Random seed").wait_for()
+    page.get_by_role("button", name="Show changes").click()
+    page.get_by_role("link", name="project.yaml").first.click()
+    view = page.get_by_role("region", name="project.yaml")
+    sees(page, "1 line changed in the app", ".pbar")
+    assert view.locator(".pnew").inner_text().split("\t")[-1].endswith("seed: 7")
+    assert page.url.endswith("#project/files/project.yaml")
+    page.get_by_role("button", name="Hide changes").click()
+
+    view.get_by_role("button", name="Edit as text").click()
+    box = page.get_by_label("The text of project.yaml")
+    text = box.input_value()
+    assert text == file.read_text(encoding="utf-8")
+    line = len(text.splitlines()) + 1
+    box.fill(text + "method: perhaps\n")
+    view.get_by_role("button", name="Check and save").click()
+    sees(page, f"line {line}: method: 'perhaps' is not one of", ".pbad")
+    assert (
+        box.evaluate("t => t.value.slice(t.selectionStart, t.selectionEnd)") == "method: perhaps"
+    )  # the line is picked
+    assert file.read_text(encoding="utf-8") == text
+    page.once("dialog", lambda d: d.dismiss())  # what is written is not left without a question
+    page.get_by_role("button", name="How it runs").click()
+    assert box.is_visible()
+    box.fill(text + "method: monte_carlo\n")
+    view.get_by_role("button", name="Check and save").click()
+    box.wait_for(state="detached")
+    sees(page, "2 lines changed in the app", ".pbar")
+    assert file.read_text(encoding="utf-8") == text + "method: monte_carlo\n"
+
+    view.get_by_role("button", name="Edit as text").click()
+    file.write_text(text, encoding="utf-8")  # someone else, meanwhile
+    page.get_by_label("The text of project.yaml").fill("name: mine\n")
+    view.get_by_role("button", name="Check and save").click()
+    sees(page, "was changed while you wrote; nothing was written", ".pbad")
+    view.get_by_role("button", name="Cancel").click()
+    page.get_by_role("button", name="Revert all").click()
+    sees(page, "Everything is back as it was", ".savebar")
+    assert file.read_text(encoding="utf-8") == before
+
+
+def test_a_project_that_does_not_load_is_mended_on_the_files_page(app, page, city):
+    file = city / "project.yaml"
+    before = file.read_text(encoding="utf-8")
+    file.write_text(before + "save: {margin\n", encoding="utf-8")
+    go(page, app, "project/files/project.yaml")
+    sees(page, "A file does not read. project.yaml:")
+    page.get_by_role("button", name="Edit as text").click()
+    page.get_by_label("The text of project.yaml").fill(before)
+    page.get_by_role("button", name="Check and save").click()
+    page.get_by_text("Every step fits").first.wait_for()
+    assert file.read_text(encoding="utf-8") == before
+
+
 def test_every_step_and_tab_of_the_mtc_starter_opens(starter, page):
     go(page, starter)
     steps = page.locator("aside .list button.step")
@@ -2441,6 +2501,15 @@ def test_on_a_phone_the_steps_fold_away_until_they_are_asked_for(app, page):
     fold.click()
     page.get_by_role("button", name="Constants").click()
     page.get_by_role("heading", name="Constants").wait_for()
+
+    go(page, app, "project/files")
+    page.get_by_role("navigation", name="Files of the project").get_by_role("button", name="project.yaml").click()
+    page.get_by_role("button", name="Edit as text").click()  # the file stands in the place of the list
+    assert not page.get_by_role("navigation", name="Files of the project").is_visible()
+    assert page.locator("html").evaluate("e => e.scrollWidth - e.clientWidth") <= 1
+    page.get_by_role("button", name="Cancel").click()
+    page.get_by_role("button", name="All files").click()
+    page.get_by_role("navigation", name="Files of the project").wait_for()
 
     go(page, app, "results")
     page.wait_for_selector(".fold")

@@ -206,6 +206,17 @@ def test_the_targets_that_were_changed_are_listed_and_can_be_taken_back(app, cit
     assert read_tree(city) == before
 
 
+def test_a_calibration_written_as_text_is_read_as_a_run_would_read_it(app, city):
+    file = "calibrations/tight/calibration.yaml"
+    before = (city / file).read_text()
+    for old, by in (("by_income.csv", "gone.csv"), ('"asc[', '"asd[')):
+        text = before.replace(old, by, 1)
+        assert text != before
+        refused = app._read(app.answers.to_order("edit", {"op": "set_text", "file": file, "text": text}))
+        assert isinstance(refused, str) and by.strip('"[') in refused, refused
+        assert (city / file).read_text() == before
+
+
 def test_a_calibration_can_be_taken_away(app, city):
     app.do("delete", "tight")
     assert not (city / "calibrations" / "tight").exists() and app.ask("start")["taken"] == ["modes"]

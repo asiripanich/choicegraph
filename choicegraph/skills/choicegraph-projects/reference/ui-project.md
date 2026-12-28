@@ -3,7 +3,7 @@
 # Project settings in the app
 
 **The Project tab has the settings that hold for every run: the files of your data and what their columns are, the constants of the formulas, how a choice is made, what a
-run keeps, and what this computer gives it.** Change one there, and it is saved in the file that has it. This page shows how to read a row, and what is on each page of the tab, in
+run keeps, what this computer gives it, and the settings files themselves.** Change one there, and it is saved in the file that has it. This page shows how to read a row, and what is on each page of the tab, in
 [the browser app](ui.md).
 
 **Coming from ActivitySim:** the tab stands for `settings.yaml`, the `CONSTANTS:` of each model's YAML, and options such as `chunk_size`.
@@ -100,3 +100,28 @@ Saved in [`local.yaml`](https://cg.amarin.dev/stable/cli.html#local-yaml), which
 - **Power**: the memory and the cores that a run may use. Leave them empty, and a run uses every core and the memory that is free ([what they do](workers-memory-chunks.md)).
 - **Folders**: where the input files, the skims and the runs are, when they are not in the project. A folder that is not there says so.
 - **To try things here**: other households, or other values of the project's options, on this computer only.
+
+## Files
+
+
+![The Files page: project.yaml is open. sample: 200 is crossed out in orange, with sample: 1000 in purple under it, and the new lines after it are purple too](https://cg.amarin.dev/stable/_images/ui-project-files.png)
+
+Every setting of the app is a line in one of these files, and this page shows them all. Your data and your runs are not among them.
+
+| You see | It means |
+|---|---|
+| **a number beside a file** | how many of its lines are not as they were before you changed them in the app. A copy of a starter's file is compared with the starter's |
+| **a purple line** | a line that is new, or that says something else now |
+| **an orange line**, crossed out | what stood there before |
+
+**Next change** goes from one to the next. In the list of changes at the bottom of the app, click the name of a file to see its lines here.
+
+**Edit as text** opens the whole file, for the rare thing that no page has a place for. **Check and save** reads it first, as a run would:
+
+![A text that is refused: line 27 is picked, and the message above it says that explicit is no method](https://cg.amarin.dev/stable/_images/ui-project-files-refused.png)
+
+- A text that does not load is refused with its line, and nothing is written.
+- So is a file that someone else changed after you opened it. Yours stays in the box, so that you can copy it.
+- A file with a mistake from before does not stop you: mend it here, and the app goes on.
+
+Python files can only be read here.

@@ -412,6 +412,7 @@ p.nbar { padding-top: 12px; }
 .chg { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: baseline; font-family: var(--sans); font-size: 13px; padding-top: 6px; }
 .chg .link { flex: none; white-space: nowrap; }
 .chg .files { min-width: 0; overflow-wrap: anywhere; font-size: 11.5px; }
+.chg .files a { color: inherit; }
 .chl { display: grid; grid-template-columns: minmax(300px, 560px) 90px 90px 50px; gap: 12px; align-items: baseline; }
 .chl > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chl.t { grid-template-columns: minmax(170px, 260px) minmax(0, 1fr) minmax(0, 1fr) 50px; }
