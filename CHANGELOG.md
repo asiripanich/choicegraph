@@ -27,6 +27,10 @@ can change between releases, and no compatibility shims are kept.
   saved before this is called stale once.
 - **`choicegraph lint` reads the file of every scenario**, also without `--scenario`, and reports one that can't be read or that starts from a scenario that is not there.
 - **A study runs a scenario whose name is a number**, such as `scenarios: [2050]`. It refused the number.
+- **`choicegraph find` finds the value of one number at which a result is what you want**: `choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[AUTO]' --is -5%`.
+  Three values run at the same time, then one after another, each nearer. The answer has the range that chance leaves it, and `--keep` writes it as a scenario. Every run is
+  kept, so a search that was stopped goes on, and another goal uses them again. **Find a value**, on the Scenarios tab of the browser app, does the same with a form and a curve that
+  grows with each run ([Find a value](docs/find-a-value.md)).
 - **A run no longer writes `graph.html` into its folder.** `choicegraph graph PROJECT -o page.html` makes the same page, and the Run tab of
   `choicegraph ui` has the drawing ([The interactive page](docs/cli.md#the-interactive-page)).
 - **A model's `prepare:` can count and add up related rows**, such as `n_adults: count(members, age >= 18)` for a household. `choicegraph lint` passed such a formula, and the run

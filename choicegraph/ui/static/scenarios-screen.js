@@ -15,8 +15,9 @@ const partOf = (row) => `${row.part}/${row.model}`;
 const changesOf = (changes, file, path) => changes.groups.flatMap((g) => g.items).filter((c) =>
   c.key && c.file === file && path.every((k, i) => String(c.key[i]) === String(k)));
 
-// post: sends an edit; undo: takes changes back; run(column): the run form with the scenario, or the study; report(run): that run's results
-export function ScenariosScreen({ changes, post, undo, reads, open, run, report, notices, bar }) {
+// post: sends an edit; undo: takes changes back; run(column): the run form with the scenario, or the study; report(run): that run's results;
+// find(name): to the page that finds the value a scenario needs, or to one that was
+export function ScenariosScreen({ changes, post, undo, reads, open, run, find, report, notices, bar }) {
   const [sheet, setSheet] = useState(null);  // as it was last read
   const [why, setWhy] = useState({});  // a scenario that a run would not read -> the reason
   const [error, setError] = useState(null);
@@ -101,7 +102,7 @@ export function ScenariosScreen({ changes, post, undo, reads, open, run, report,
     ${sheet ? html`<div class="sheet scn">
       ${columns.length ? html`<div class="scn-table" role="table" aria-label="Scenarios" ref=${at}>
         <div class="scn-row scn-heads" role="row" style=${grid}><span class="scn-what" role="columnheader"><b>What changes</b></span><span class="scn-base" role="columnheader"><b>Project</b><small>as it is</small></span>
-          ${columns.map((c) => html`<${Head} key=${c.id} c=${c} first=${c === first} why=${why[c.id]} send=${send} run=${run} report=${report} copy=${() => setForm({ kind: c.kind, like: c })} from=${() => setForm({ kind: c.kind, extends: c.name })} forget=${() => setDraft(null)}>
+          ${columns.map((c) => html`<${Head} key=${c.id} c=${c} first=${c === first} why=${why[c.id]} send=${send} run=${run} find=${find} report=${report} copy=${() => setForm({ kind: c.kind, like: c })} from=${() => setForm({ kind: c.kind, extends: c.name })} forget=${() => setDraft(null)}>
             ${isStudy(c) ? html`<${StudyHead} c=${c} set=${setting(c)} opened=${opened === c} more=${() => setForm(opened === c ? null : { settings: c.id })} />` : null}<//>`)}</div>
         ${[...parts].map(([id, its]) => html`<${Part} key=${id} rows=${its} columns=${columns} grid=${grid} folded=${isFolded(id, its)} fold=${() => fold(id)} step=${its[0].step} open=${open}>
           ${(r) => html`<div class="scn-row" role="row" key=${r.id} style=${grid}>
@@ -115,7 +116,8 @@ export function ScenariosScreen({ changes, post, undo, reads, open, run, report,
       <div class="scn-more">${adding ? html`<${NewScenario} key=${`${form.kind} ${form.like ? form.like.id : ""} ${form.extends || ""}`} kind=${form.kind} columns=${columns} like=${form.like} below=${form.extends} send=${send} done=${made} begin=${begin} close=${() => setForm(null)} />` :
         html`<button class=${`btn${form || bare ? "" : " strong"}`} onClick=${() => setForm({ kind: "scenario" })}>New scenario</button>
           <button class="btn" disabled=${Boolean(draft)} title=${draft ? `Give ${draft} a range first` : ""} onClick=${() => setForm({ kind: "study" })}>New study</button>
-          ${columns.length ? html`<button class=${`btn${bare && !form ? " strong" : ""}`} aria-expanded=${form === "row" ? "true" : "false"} onClick=${() => setForm(form === "row" ? null : "row")}>Change something${bare ? "" : " else"}</button>` : null}`}</div>
+          ${columns.length ? html`<button class=${`btn${bare && !form ? " strong" : ""}`} aria-expanded=${form === "row" ? "true" : "false"} onClick=${() => setForm(form === "row" ? null : "row")}>Change something${bare ? "" : " else"}</button>` : null}
+          ${sheet.finds ? html`<button class="btn" title="The value of one number at which a result is what you want" onClick=${() => find()}>Find a value</button>` : null}`}</div>
       ${opened ? html`<${StudySettings} c=${opened} set=${setting(opened)} changes=${changes} undo=${undo} close=${() => setForm(null)} />` : null}
       ${form === "row" ? html`<${SomethingElse} ranges=${columns.every(isStudy)} offers=${sheet.offers} there=${rows.map((r) => r.id)} add=${add} close=${() => setForm(null)} />` : null}
     </div>` : error ? null : html`<p class="loading">Reading the scenarios…</p>`}
@@ -153,7 +155,7 @@ function Cell({ r, c, first, changes, put, undo }) {
 }
 
 // A scenario over its column: its name, what it is, a run of it, and what can be done with it
-function Head({ c, first, why, send, run, report, copy, from, forget, children }) {
+function Head({ c, first, why, send, run, find, report, copy, from, forget, children }) {
   const [doing, setDoing] = useState("");  // "", menu, name or delete
   const box = useRef(null);
   useAway(box, () => setDoing((d) => d === "menu" ? "" : d));
@@ -175,7 +177,7 @@ function Head({ c, first, why, send, run, report, copy, from, forget, children }
       ${starts.length ? html`<label class="scn-starts">Starts from <select class=${c.extends ? "mono" : ""} aria-label=${`What ${c.name} starts from`} value=${c.extends} onChange=${(e) => send({ op: "start_scenario", column: c.id, extends: e.target.value })}>
         <option value="">the project</option>${starts.map((n) => html`<option value=${n}>${n}</option>`)}</select></label>` : null}
       ${children}
-      ${c.from ? html`<p class="scn-from">From the ${c.from.kind} ${soft(c.from.name)}${c.from.run ? html`. <button class="link" onClick=${() => report(c.from.run)}>${c.from.kind === "calibration" ? "See it, and accept" : "See it"}</button>` : ""}</p>` : null}
+      ${c.from ? html`<p class="scn-from">From the ${c.from.kind} ${soft(c.from.name)}${c.from.run ? html`. <button class="link" onClick=${() => report(c.from.run)}>${c.from.kind === "calibration" ? "See it, and accept" : "See it"}</button>` : c.from.kind === "search" ? html`. <button class="link" onClick=${() => find(c.from.name)}>See it</button>` : ""}</p>` : null}
       ${why ? html`<${Why} text=${why.replace(/^project\.yaml: /, "").replace(`${c.file}: `, "")} />` : null}
       <button class="link sm" aria-label=${`Run ${c.name}`} onClick=${() => run(c)}>${isStudy(c) && c.saved && c.saved.done < c.saved.of ? "Carry on" : "Run it"}</button>
       ${isStudy(c) ? html`<${Saved} c=${c} report=${report} />` : c.runs.length ? html`<span class="mut sm">${plural(c.runs.length, "saved run")}</span>` : null}

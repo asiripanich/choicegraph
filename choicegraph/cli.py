@@ -29,6 +29,7 @@ import atexit
 import gc
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -1409,6 +1410,80 @@ def cmd_study(args) -> int:
     return run_study(args)
 
 
+def add_find(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "find",
+        help="find the value of one number at which a result is what you want, by running the model",
+        description="Find the value of one number of the project, such as a toll or a cost per mile, at which a result "
+        "is what you want: `choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[DRIVE*]' --is -5%%`. "
+        "Three values run at the same time, then one after another, each nearer, until the result is near enough. "
+        "The answer comes with the range that chance alone gives it. The runs are in runs/NAME/; stopped, the same command "
+        "carries on from them, and another goal for the same number uses them again.",
+    )
+    p.add_argument(
+        "what",
+        metavar="NUMBER",
+        help="what to change: a constant (costPerMile), one number of a table of constants (fare_factor[bus]), or skims by "
+        "name (*_FAR), which are read times the number",
+    )
+    p.add_argument("project", nargs="?", help="the project folder (default: the project this folder is in)")
+    p.add_argument(
+        "--between",
+        nargs=2,
+        required=True,
+        metavar=("LOW", "HIGH"),
+        help="the lowest and the highest value to try, or changes from the project's own as +10%%",
+    )
+    p.add_argument(
+        "--until",
+        required=True,
+        metavar="TABLE[ROWS]",
+        help="the result to watch: a table of the Results screen (a model's or a summary's), and in brackets its rows, "
+        "added up: * is any text, a|b either, a/b one for each column that names the rows, and a nest is all its alternatives",
+    )
+    p.add_argument(
+        "--is",
+        required=True,
+        metavar="GOAL",
+        help="what the result is to be: a change from the base (-5%%, +2000), or the value itself (330000; 12%% of a share)",
+    )
+    p.add_argument("--value", metavar="COLUMN", help="what to watch of the table: count (the default), share, mean ...")
+    p.add_argument(
+        "--within",
+        metavar="NEAR",
+        help="how near is near enough, as 0.1%% or 500. Default: a hundredth of the way to the goal",
+    )
+    p.add_argument("--runs", type=int, default=10, metavar="N", help="the most runs to make (default 10)")
+    p.add_argument("--keep", metavar="SCENARIO", help="write the answer as scenarios/SCENARIO.yaml")
+    p.add_argument("--base", metavar="RUN", help="the saved run to start from (default: the project's own, runs/base)")
+    p.add_argument("--name", help="the folder in runs/ for the runs (default: find- and the number's name)")
+    p.add_argument("--again", action="store_true", help="make every run again, also those that are there")
+    p.add_argument("--flow", help="the flow of run: to run, by name (default: the first one in project.yaml)")
+    p.add_argument(
+        "--at-once",
+        type=int,
+        metavar="N",
+        help="how many runs go at the same time. Default: as many as the memory (--memory) and the cores allow",
+    )
+    p.add_argument(
+        "--memory",
+        metavar="GB|PERCENT",
+        help="the memory all the runs may use together, as for choicegraph run. Default: local.yaml's memory:, else the "
+        "memory available",
+    )
+    p.add_argument("--cores", metavar="N", help=CORES_HELP)
+    p._negative_number_matcher = re.compile(r"^-(\d[\d,]*\.?\d*|\.\d+)%?$")  # -5% is no flag
+    p.set_defaults(fn=cmd_find)
+
+
+def cmd_find(args) -> int:
+    from .core.find import run_find
+
+    if args.at_once is not None and args.at_once < 1:
+        raise NotRun("--at-once is at least 1")
+    return run_find(args)
+
+
 def add_explain(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser("explain", help="why choosers chose what they chose, from a saved run")
     p.add_argument("run", help="a saved run: its folder, or its name in this project's runs/")
@@ -1660,6 +1735,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_compile,
         add_run,
         add_study,
+        add_find,
         add_explain,
         add_coefficients,
         add_spec,
