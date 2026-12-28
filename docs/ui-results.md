@@ -84,16 +84,18 @@ A filter keeps the rows on its own level and what belongs to them on the levels 
 
 ### The panels
 
-![the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range over seeds or over the runs of a study](ui-compare-panels.png)
+![the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range](ui-compare-panels.png)
 
-- **Change** draws a dot for each run: how far a share moved, in percentage points, or a count, in percent.
-- **A filled dot** is a change whose range over the seeds leaves out zero. **A hollow dot** could be chance, as every change of a single run could.
-  With a 95% range, about 1 change in 20 looks clear by chance.
+- **Change** draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. The line is its
+  [range](how-sure.md#chance-shown-by-itself).
+- **A filled dot** is a change whose range leaves out zero. **A hollow dot** could be chance.
+  About 1 change in 20 looks clear by chance.
 - **Faded** changes are of fewer than 500 rows.
 - **Values** draws the base and each run as bars, and **Table** gives the numbers.
 - **Open** shows one decision at full width, with all its options. Nests stand first.
 
-Roads, transit, the trips in the matrices, time and memory are at the foot of the page, for everyone: no filter reaches them. A run of other households or
+Roads, transit, the trips in the matrices, time and memory are at the foot of the page, for everyone: no filter reaches them. Only
+[several seeds](how-sure.md#when-to-run-several-seeds) give them a range. A run of other households or
 another seed than the base is shown only after you press **Compare anyway**, with a warning.
 
 ### How sure the numbers are
@@ -102,7 +104,7 @@ another seed than the base is shown only after you press **Compare anyway**, wit
 :file: _generated/showcase/video-compare-studies.html
 ```
 
-Tick a [study](studies.md), or several. Read **What is uncertain** before the ranges: it says what each study takes as unsure, and how far its runs went from the
+For how far the coefficients and the inputs could move a result, tick a [study](studies.md), or several. Read **What is uncertain** before the ranges: it says what each study takes as unsure, and how far its runs went from the
 project's own value. A study that varies less has narrower ranges, and is no surer for it.
 
 ![two studies side by side: one varies the cost of driving, the fares and the weight of travel time, the other only the cost of driving](ui-compare-uncertain.png)

@@ -66,26 +66,26 @@ dearer_driving, fast_transit and free_transit beside base, for low_income_east_b
   keeps 832 of 5,000 households, 1,725 of 13,074 persons, 1,090 of 8,661 vehicles, 259 of 2,048
     escort_bundles, 2,321 of 18,868 tours, 5,860 of 47,279 trips, 100 of 806 joint_tour_participants
 
-                                              base  dearer_driving  fast_transit  free_transit
-escort_bundles                                 259           +0.8%             0         +2.3%
-tours                                        2,321           +0.1%        +0.04%         -0.6%
-trips                                        5,860           +0.1%         -0.2%         -1.1%
-person_tours                                 2,378           +0.1%        +0.04%         -0.6%
-person_trips                                 6,011           +0.2%         -0.2%         -1.0%
-total_vmt                                   24,120          -11.0%         +0.6%         -8.6%
-vmt_per_capita                                  14          -11.0%         +0.6%         -8.6%
-tours_per_household_count                     2.86           +0.1%        +0.04%         -0.6%
-trips_per_household_count                     7.22           +0.2%         -0.2%         -1.0%
+                                           base  dearer_driving      fast_transit     free_transit
+escort_bundles                              259      +0.8% ±4.9 ?               0       +2.3% ±4.2 ?
+tours                                     2,321      +0.1% ±0.4 ?     +0.04% ±0.4 ?     -0.6% ±0.5  
+trips                                     5,860      +0.1% ±0.6 ?      -0.2% ±0.4 ?     -1.1% ±0.7  
+person_tours                              2,378      +0.1% ±0.4 ?     +0.04% ±0.4 ?     -0.6% ±0.5  
+person_trips                              6,011      +0.2% ±0.6 ?      -0.2% ±0.4 ?     -1.0% ±0.7  
+total_vmt                                24,120     -11.0% ±3.0        +0.6% ±2.1 ?     -8.6% ±4.0  
+vmt_per_capita                               14     -11.0% ±3.0        +0.6% ±2.1 ?     -8.6% ±4.0  
+tours_per_household_count                  2.86      +0.1% ±0.4 ?     +0.04% ±0.4 ?     -0.6% ±0.5  
+trips_per_household_count                  7.22      +0.2% ±0.6 ?      -0.2% ±0.4 ?     -1.0% ±0.7  
 
 trip_mode_choice (share): 5,860 trips by trip_mode
-  AUTO                                       71.4%        -2.2 pts      -0.1 pts      -5.5 pts
-    DRIVEALONEFREE                           38.8%        -0.8 pts      -0.2 pts      -3.6 pts
-  NONMOTORIZED                               14.6%        +1.1 pts      -0.2 pts      -1.6 pts
-  TRANSIT                                     9.1%        +0.9 pts      +0.3 pts      +7.3 pts
-    WALK_EXP                                  1.4%        +0.1 pts     -0.03 pts      +1.3 pts
-    WALK_HVY                                  1.8%        +0.1 pts      -0.1 pts      +2.1 pts
-    WALK_LOC                                  4.0%        +0.5 pts      +0.2 pts      +2.5 pts
-  RIDEHAIL                                    4.9%        +0.3 pts     +0.03 pts      -0.2 pts
+  AUTO                                    71.4%   -2.2 ±0.9 pts     -0.1 ±0.7 pts ?  -5.5 ±1.3 pts  
+    DRIVEALONEFREE                        38.8%   -0.8 ±0.6 pts     -0.2 ±0.5 pts ?  -3.6 ±1.0 pts  
+  NONMOTORIZED                            14.6%   +1.1 ±0.9 pts     -0.2 ±0.5 pts ?  -1.6 ±1.2 pts  
+  TRANSIT                                  9.1%   +0.9 ±0.7 pts     +0.3 ±0.7 pts ?  +7.3 ±1.5 pts  
+    WALK_EXP                               1.4%   +0.1 ±0.3 pts ?  -0.03 ±0.2 pts ?  +1.3 ±0.7 pts  
+    WALK_HVY                               1.8%   +0.1 ±0.3 pts ?   -0.1 ±0.3 pts ?  +2.1 ±0.8 pts  
+    WALK_LOC                               4.0%   +0.5 ±0.7 pts ?   +0.2 ±0.6 pts ?  +2.5 ±1.0 pts  
+  RIDEHAIL                                 4.9%   +0.3 ±0.6 pts ?  +0.03 ±0.2 pts ?  -0.2 ±0.4 pts ?
   and 15 alternatives that changed less
 ```
 
@@ -96,8 +96,8 @@ More tables follow. After the totals come the models and [summaries](https://cg.
 the nests come first, each with the alternatives in it that changed most. A model that picks a zone is shown by how far away the
 zone is.
 
-With one run beside the base, the table has that run's own numbers too. Over [several seeds](scenarios.md#is-the-change-real-or-chance)
-it has the range of each change, and a `?` marks a change that may be chance. Of what
+Every change has [its range](how-sure.md#chance-shown-by-itself), and a `?` marks one that may be chance. A segment has fewer households than the region, so its ranges are
+wider. With one run beside the base, or with [several seeds](how-sure.md#when-to-run-several-seeds) of both, the table has that run's own numbers too. Of what
 `choicegraph compare dearer_seeds --base base_seeds --segment low_income_east_bay` prints:
 
 ```console
@@ -120,10 +120,10 @@ Each run gets a folder of its own for the segment, `runs/<run>/compare/<segment>
 
 | file | what it holds |
 | --- | --- |
-| `models/<model>.csv` | the alternatives of each model, or the bins of a distance: each value as `<value>_base`, `<value>_scenario` and `<value>_change` |
+| `models/<model>.csv` | the alternatives of each model, or the bins of a distance: each value as `<value>_base`, `<value>_scenario` and `<value>_change`, and its range as `<value>_low` and `<value>_high` |
 | `summaries/<name>.csv` | the project's summaries, in the same columns |
 | `seeds.csv` | with several seeds: each seed's totals |
-| `compare.json` | the two runs, the segment's filters, how many rows of each table they keep, and `not_narrowed`: what no filter reaches, which has no file here |
+| `compare.json` | the two runs, the segment's filters, how many rows of each table they keep, `ranges`, which says what the ranges are worked out from, and `not_narrowed`: what no filter reaches, which has no file here |
 
 ## What a segment does not reach
 

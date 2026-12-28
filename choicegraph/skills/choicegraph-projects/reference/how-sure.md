@@ -1,0 +1,131 @@
+<!-- Copied from docs/how-sure.md by scripts/update_skills.py. Edit that page, not this copy. -->
+
+# How sure is a forecast?
+
+**A forecast is a range, not a number.** choicegraph shows how far chance could move each result by itself, and works out the rest when you ask.
+
+![Three doubts of a forecast. Chance is shown by itself, by choicegraph compare. The errors of the coefficients and the inputs take a study, made when you ask. The model itself is in no range: test it on what it has not seen](https://cg.amarin.dev/stable/_images/how-sure.svg)
+
+| The doubt | Where you see it | More households |
+| --- | --- | --- |
+| **Chance**: which random numbers were drawn, and which households are in the run | [on every comparison](#chance-shown-by-itself) | make it smaller |
+| **The coefficients**: a survey asked some people and not all | in [a study](#coefficients-and-inputs-when-you-ask) | leave it as it is |
+| **The inputs**: travel times, prices, next year's fares | in the same study | leave it as it is |
+| **The model itself** | [in no range](#the-model-itself-in-no-range) | leave it as it is |
+
+A run of the whole region has almost no chance left in it. It looks sure, and says nothing yet about the other three.
+
+## Chance, shown by itself
+
+`choicegraph compare`, its files and the [Compare screen](ui-results.md#compare) give each change its range, from one run of each side:
+
+
+**How to read it.** Other random numbers, and other households like these, would leave the change in its range 95 times in 100. A change with 0 in its range is
+marked `?`, and has a hollow dot: it may be chance.
+
+**How it is worked out.** Two runs of the same households and random numbers differ only where the scenario changed something. `compare` shares the households out into 100
+lots and sees how differently the lots changed. If a few households make the whole change, other households could have made another one, and the range is wide.
+
+**Is it right?** We ran 5,000 households with 8 or 10 seeds and set the range of one pair beside what the seeds really did:
+
+| Runs | Changes that lie in their range | How wide it is, beside what the seeds say |
+| --- | ---: | ---: |
+| no loop, no shadow prices | 95 of 100 | the same |
+| with shadow prices | 94 of 100 | the same |
+| with a road loop | 93 of 100 | 5% wider |
+
+### When to run several seeds
+
+`compare` marks a number with `*` when the households alone can't tell its range: traffic on the roads, riders of a transit line, and the trips in the matrices. Run
+both sides with several seeds, and these get a range too:
+
+```console
+$ choicegraph run . --seeds 4
+$ choicegraph run . --scenario dearer_driving --seeds 4
+$ choicegraph compare dearer_driving
+```
+
+The runs are saved to `runs/base/seed_0` to `seed_3`, and the same under `runs/dearer_driving/`. Here are 200 households (`--sample 200`) over 4 seeds, in runs named
+`base_200` and `dearer_200`:
+
+```console
+$ choicegraph compare dearer_200 --base base_200
+dearer_200 beside base_200
+
+                           base_200  dearer_200            change               range
+trips in the matrices        36,003      35,831    -172.0 (-0.5%)      -1.2% to +0.3% ?
+tours                         770.5       768.8     -1.75 (-0.2%)      -0.7% to +0.3% ?
+trips                         1,900       1,892      -7.5 (-0.4%)     -0.8% to -0.02%  
+person_tours                  792.5         791      -1.5 (-0.2%)      -0.8% to +0.4% ?
+person_trips                  1,954       1,946      -7.5 (-0.4%)     -0.8% to -0.02%  
+total_vmt                     9,683       9,027    -656.3 (-6.8%)     -10.9% to -2.7%  
+vmt_per_capita                 18.1        16.8     -1.23 (-6.8%)     -11.0% to -2.6%  
+tours_per_household_count      3.96        3.96   -0.0075 (-0.2%)      -0.8% to +0.4% ?
+trips_per_household_count      9.77        9.73   -0.0375 (-0.4%)     -0.8% to -0.02%  
+
+trips_by_mode_count (sum)
+  BIKE                         21.5          26     +4.5 (+20.9%)     +6.8% to +35.1%  
+  DRIVEALONEFREE              736.8         714     -22.8 (-3.1%)      -4.1% to -2.0%  
+  DRIVE_LRF                       8           8                 0    -36.3% to +36.3% ?
+  SHARED2FREE                 342.5       348.8     +6.25 (+1.8%)      +1.0% to +2.6%  
+  SHARED3FREE                 291.8       279.2     -12.5 (-4.3%)     -10.4% to +1.8% ?
+  TNC_SHARED                     35        37.2     +2.25 (+6.4%)     -9.9% to +22.8% ?
+  WALK                        242.5       246.5        +4 (+1.6%)      -1.0% to +4.3% ?
+  WALK_LOC                     78.5        85.5        +7 (+8.9%)     +5.2% to +12.6%  
+  and 12 rows that changed less
+
+means over 4 seeds; ? marks a change that may be chance: the range that holds it 95 times in 100 has
+  0 in it
+```
+
+That is enough to say that dearer driving cuts driving: the range of `total_vmt` stays below zero.
+
+<details>
+<summary>How the seeds are paired, and what the files have</summary>
+
+Seed 3 of the scenario is paired with seed 3 of the base. The change is the mean over the pairs, and the range is that mean plus or
+minus Student's t times the standard error of the pairs' changes. It needs 3 seeds or more. With fewer, the range is that of the households.
+
+In the CSVs each `<value>_change` has `<value>_low` and `<value>_high` beside it. `compare.json` says under `ranges` what they are worked out from (`worked_out_from`), and
+which numbers have none (`without`).
+
+`--seeds N` runs the project's `seed:` and the ones after it; `--seed K` sets the first, or the seed of one run. A
+sampled run draws its households again with each seed, so the range covers the sample too. `Project.load("runs/base/seed_3")` opens
+the run of one seed, and `compare dearer_driving/seed_3` compares one pair.
+
+</details>
+
+## Coefficients and inputs, when you ask
+
+This range takes many runs, so it is made only when you ask for it. A [study](studies.md) runs the project again and again with other coefficients and inputs, each as far
+from yours as it could well be:
+
+```yaml
+# studies/how_sure.yaml
+scenarios: [faster_transit]
+vary:
+  estimations: [modes, destinations]                       # by the errors that `choicegraph estimate` found
+  skims:
+    "CAR_TIME": {from: -10%, to: +10%, name: car times}    # by as much as you think it could be off
+```
+
+- **The errors of the coefficients are known**, when you fitted them to a survey. The fit leaves them in the project, with which coefficients
+  [go together](studies.md#coefficients-that-you-estimated).
+- **Those of the inputs are mostly your guess.** Say so when you show the range.
+
+## Brisbane: a forecast with its range
+
+BRISBANE
+
+## The model itself, in no range
+
+No range says whether the model has the right form. These doubts stay outside of it, however many households or runs you make:
+
+- **What the model leaves out**, such as a parent who drives a child to school, or a car that somebody else has taken.
+- **How it puts together what it has.** A model with another structure, fitted to the same survey, could answer otherwise.
+- **What was held or fixed in the fit.** It has no error, so a study takes it as certain. The constants that a calibration moved keep the error of the fit, and not one of
+  the targets.
+- **What the study does not vary.** It counts as certain too. Say what you varied when you show the range.
+
+What helps is a test on something the model has not seen: [households kept aside, tickets, a census](https://cg.amarin.dev/stable/brisbane-calibration.html#what-is-left-to-check-against). For an assumption that you can
+change, run it as [a scenario](scenarios.md) of its own.

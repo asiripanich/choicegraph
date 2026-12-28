@@ -283,7 +283,8 @@ $ choicegraph import activitysim CONFIGS_DIR OUT_DIR
 ## compare
 
 Puts a [scenario](scenarios.md#compare-it-with-the-base)'s saved run beside its base run: summaries, trips, roads, and the time and
-memory of each run. It prints what changed most and writes every table to `runs/NAME/compare/`. It loads no model.
+memory of each run, each change with [the range that chance leaves it](how-sure.md#chance-shown-by-itself). It prints what changed most and writes every table to
+`runs/NAME/compare/`. It loads no model.
 
 ```console
 $ choicegraph compare dearer_driving
@@ -341,7 +342,7 @@ $ choicegraph estimate modes my_project --accept
 
 | option | meaning |
 |---|---|
-| `--accept` | make the values of the last fit the project's own, without fitting again |
+| `--accept` | make the values of the last fit the project's own, without fitting again, and leave their errors in `estimations/NAME/covariance.csv` for a [study](studies.md#coefficients-that-you-estimated) |
 | `--bundle-only` | write what each model computes on the survey, and fit nothing |
 
 It writes a `report.md` and the data of each model to `runs/NAME/estimation/`, and the new values as the scenario `NAME_estimated`. It
@@ -536,7 +537,7 @@ In a file or a pipe it prints [a row for each step](run-output.md#the-time-and-m
 | `--base RUN` | the base run whose road times and shadow prices a scenario starts from, [instead of `runs/base`](scenarios.md#memory-and-time) |
 | `--cold` | start a scenario's loop from the project's own skims, and its shadow prices afresh |
 | `--seed K` | the seed of the random draws, instead of project.yaml's |
-| `--seeds N` | run with N seeds, saved to `runs/NAME/seed_K`, to see [whether a change is chance](scenarios.md#is-the-change-real-or-chance) |
+| `--seeds N` | run with N seeds, saved to `runs/NAME/seed_K`, for [the range of what one run can't tell](how-sure.md#when-to-run-several-seeds), such as traffic |
 | `--mode fractional` | [weighted segments](concepts/packages.md#how-choices-are-drawn) instead of individuals (`micro`, the default). The run stops at the start if a step needs one choice for each row |
 
 **How it uses the machine** ([Workers, memory and chunks](workers-memory-chunks.md))

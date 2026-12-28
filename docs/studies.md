@@ -2,7 +2,7 @@
 
 A forecast rests on numbers nobody knows exactly: the price of fuel, next year's fares, a coefficient estimated from a
 survey. A study says how uncertain they are, runs the project many times with other values of them, and tells you how
-far each result can move and **which number moves it most**:
+far each result can move and **which number moves it most**. Chance has [a range of its own](how-sure.md), which needs no study:
 
 ```{raw} html
 :file: _generated/showcase/study-flow.html
@@ -68,6 +68,7 @@ off stays as it is. A plain number would undo what the scenario changes, so the 
 | `skims:` | skims by name without the period, `*` for any text and `a\|b` for either. Always a percent; the skim store stays shared, as when a scenario [scales skims](scenarios.md#scale-skims) |
 | `coefficients:` | by model: a coefficient with all its rows, `coef_ivt`, or some, `coef_ivt[work]` and `asc[*/walk]` (the last key is the alternative), as [`coefficients:` of a project](concepts/changing-a-project.md#changing-a-few-coefficients) names them |
 | `options:` | an option of the project, with `values:` |
+| `estimations:` | the names of [estimations](estimation.md): every coefficient that they fitted, by the [errors of the fit](#coefficients-that-you-estimated) |
 
 Every cell of a skim is scaled, also one that stands for "no path", such as 999: with a rule such as `ivt < 999`, a draw
 below 0% would open those pairs.
@@ -80,6 +81,26 @@ call it. To move two entries together, give one the range and let the other foll
     tour_mode_choice: {coef_ivt: {sd: 10%}}
     trip_mode_choice: {coef_ivt: {as: tour_mode_choice.coef_ivt}}
 ```
+
+### Coefficients that you estimated
+
+A fit gives each coefficient a standard error, and says which of them go together. One line has a study use both:
+
+```yaml
+vary:
+  estimations: [modes, destinations]
+```
+
+[`choicegraph estimate NAME --accept`](estimation.md#6-try-the-new-values-then-keep-them) leaves them in the project, in `estimations/NAME/covariance.csv`.
+
+- **All coefficients of a fit are drawn together.** Where time counts a little less than estimated, the constants count a little more, and the survey is matched
+  as well as before. Drawn one by one, they would give results that the survey rules out: in [Brisbane](how-sure.md#brisbane-a-forecast-with-its-range) the
+  ranges would be 2 to 10 times too wide.
+- **A draw is a change from the estimate**, added to the project's own value. So a constant that was [calibrated](calibration.md) since keeps what the calibration
+  gave it. The bounds of the estimation hold, and so does 0 to 1 for the scale of a nest.
+- **What was held or fixed counts as certain**, as the fit has no error for it.
+- **The results have them as one input**, *estimated coefficients*. There are hundreds, so their share is what the other inputs do not explain.
+- A coefficient can't stand under `coefficients:` too, and two estimations can't have fitted the same one.
 
 ## Run it
 
@@ -211,8 +232,8 @@ input which does nothing would stay under in 19 of 20 studies.
 
 - **Every run has the same households and the same random draws**, so runs differ only by the inputs. (A
   [loop](models/loops.md) stops when it is close enough, which leaves small differences of its own.) A study doesn't
-  measure the noise of the draws: several [seeds](scenarios.md#is-the-change-real-or-chance) do.
-- **It is the range of your inputs' doubt.** What the study doesn't vary counts as certain, also the model itself.
+  measure chance: [`choicegraph compare`](how-sure.md#chance-shown-by-itself) does, from one run of each side.
+- **It is the range of your inputs' doubt.** What the study doesn't vary counts as certain, also [the model itself](how-sure.md#the-model-itself-in-no-range).
 - The draws are spread evenly over each range ([randomised Halton
   points](https://en.wikipedia.org/wiki/Halton_sequence)), so fewer
   runs are enough: in our tests 100 gave the range about as closely as 300 random ones with up to four inputs, and as 200

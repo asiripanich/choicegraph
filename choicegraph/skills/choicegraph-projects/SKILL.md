@@ -16,8 +16,8 @@ Read a reference page when you need its rules, not all of them first:
   `steps:` for one step, `coefficients:` for a few values, `extends:` for another project's files.
 - `reference/run-output.md`: what is in a run's folder, what `save:` keeps, a run that failed; `reference/commands.md`: every command with its options.
 - `reference/inputs.md`: `inputs:`, adapters, random draws, runs on a sample, constants, input checks.
-- `reference/scenarios.md`: write a scenario, run it with several seeds, compare it, warm starts; `reference/segments.md`: compare
-  runs for a part of the population; `reference/studies.md`: how sure a result is, from many runs with uncertain numbers drawn.
+- `reference/scenarios.md`: write a scenario, compare it, warm starts; `reference/segments.md`: compare runs for a part of the population;
+  `reference/how-sure.md`: the range of a change, what is in it and what is not; `reference/studies.md`: many runs with uncertain numbers drawn.
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
 - `reference/calibration.md`: `choicegraph calibrate` step by step; `reference/calibration-targets.md`: targets from a survey or any number,
@@ -147,13 +147,12 @@ sample: that is another project, which `extends:` the base. `--scenario`
 also takes the path of a scenario file kept elsewhere, which ends in `.yaml`.
 
 1. `choicegraph lint . --scenario NAME`.
-2. Run the base and the scenario with the same sample and the same seeds: `choicegraph run . --seeds 5`, then
-   `choicegraph run . --scenario NAME --seeds 5` (saved to `runs/base/seed_K/` and `runs/NAME/seed_K/`; `--scenario a,b`
-   runs several). Runs go at the same time when they fit in memory. One seed each is enough to see that it works, not
-   to report a change.
-3. `choicegraph compare NAME` prints the change of every total and summary, and with 3 seeds or more its 95% range.
-   **A line marked `?` may be chance: never report it as an effect of the scenario.** The tables are in
-   `runs/NAME/compare/`. It stops when the two runs are of different households or seeds. `--models` adds what every model
+2. Run the base and the scenario with the same sample and seed: `choicegraph run .`, then `choicegraph run . --scenario NAME`
+   (`--scenario a,b` runs several, at the same time when they fit in memory).
+3. `choicegraph compare NAME` prints the change of every total and summary with its 95% range, from one run of each side.
+   **Report a change with its range. A line marked `?` may be chance: never report it as an effect of the scenario.** One marked `*` (traffic, transit riders) has
+   no range: run both with `--seeds 4` for one (saved to `runs/base/seed_K/` and `runs/NAME/seed_K/`). The range holds chance alone, not how sure the
+   coefficients and inputs are: say so, and see the next section. The tables are in `runs/NAME/compare/`. It stops when the two runs are of different households or seeds. `--models` adds what every model
    chose, and `choicegraph compare A,B,C` puts several scenarios side by side.
 4. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add
    `--segment low_income`: no run is made again (`reference/segments.md`).
@@ -174,7 +173,10 @@ vary:
   constants: {costPerMile: {from: -20%, to: +50%}}
   skims: {"*_FAR": {from: -20%, to: +20%, name: fares}}
   coefficients: {tour_mode_choice: {coef_ivt: {sd: 10%}}}
+  estimations: [modes]      # every coefficient that this estimation fitted, by the errors of its fit
 ```
+
+`estimations:` needs `estimations/NAME/covariance.csv`, which `choicegraph estimate NAME --accept` writes. Prefer it to a guess for coefficients that were fitted.
 
 1. `choicegraph study NAME --plan` checks it and says how many runs it takes; `choicegraph study NAME --runs 5` tries it.
 2. `choicegraph study NAME` makes the runs. It is a long command: run it in the background, and don't edit the project
@@ -238,7 +240,7 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
 4. `choicegraph estimate NAME`, then read `runs/NAME/estimation/report.md`: what was fitted, what was held and why, and the
    choosers left out. Tell the user all three.
 5. Try the new values as the scenario `NAME_estimated` (`choicegraph run . --scenario NAME_estimated`).
-   `choicegraph estimate NAME --accept` makes them the project's own: only when the user asks.
+   `choicegraph estimate NAME --accept` makes them the project's own, and leaves their errors for a study: only when the user asks.
 
 ## The browser app
 

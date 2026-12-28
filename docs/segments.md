@@ -76,8 +76,8 @@ More tables follow. After the totals come the models and [summaries](models/summ
 the nests come first, each with the alternatives in it that changed most. A model that picks a zone is shown by how far away the
 zone is.
 
-With one run beside the base, the table has that run's own numbers too. Over [several seeds](scenarios.md#is-the-change-real-or-chance)
-it has the range of each change, and a `?` marks a change that may be chance. Of what
+Every change has [its range](how-sure.md#chance-shown-by-itself), and a `?` marks one that may be chance. A segment has fewer households than the region, so its ranges are
+wider. With one run beside the base, or with [several seeds](how-sure.md#when-to-run-several-seeds) of both, the table has that run's own numbers too. Of what
 `choicegraph compare dearer_seeds --base base_seeds --segment low_income_east_bay` prints:
 
 ```{literalinclude} compare_output/seeds.txt
@@ -97,10 +97,10 @@ Each run gets a folder of its own for the segment, `runs/<run>/compare/<segment>
 
 | file | what it holds |
 | --- | --- |
-| `models/<model>.csv` | the alternatives of each model, or the bins of a distance: each value as `<value>_base`, `<value>_scenario` and `<value>_change` |
+| `models/<model>.csv` | the alternatives of each model, or the bins of a distance: each value as `<value>_base`, `<value>_scenario` and `<value>_change`, and its range as `<value>_low` and `<value>_high` |
 | `summaries/<name>.csv` | the project's summaries, in the same columns |
 | `seeds.csv` | with several seeds: each seed's totals |
-| `compare.json` | the two runs, the segment's filters, how many rows of each table they keep, and `not_narrowed`: what no filter reaches, which has no file here |
+| `compare.json` | the two runs, the segment's filters, how many rows of each table they keep, `ranges`, which says what the ranges are worked out from, and `not_narrowed`: what no filter reaches, which has no file here |
 
 ## What a segment does not reach
 
