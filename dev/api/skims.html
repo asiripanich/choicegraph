@@ -795,6 +795,17 @@ between large zones (twozone.TwoZoneSkims).</p>
 </dl>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py" id="choicegraph.twozone.TwoZoneSkims.unpaired">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">unpaired</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims" title="choicegraph.twozone.TwoZoneSkims"><span class="pre">TwoZoneSkims</span></a></span><a class="headerlink" href="#choicegraph.twozone.TwoZoneSkims.unpaired" title="Link to this definition">¶</a></dt>
+<dd><p>0 where a skim is not between large zones either.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>These skims with no pair of small zones listed</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.twozone.TwoZoneSkims.over">
 <span class="sig-name descname"><span class="pre">over</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">version</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/twozone.html#TwoZoneSkims.over"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.twozone.TwoZoneSkims.over" title="Link to this definition">¶</a></dt>
@@ -868,6 +879,23 @@ small zone reads; its pairs of small zones, or None). transposed: from the secon
 <span class="sig-name descname"><span class="pre">block</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">period</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">orig</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dest</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/twozone.html#TwoZoneSkims.block"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.twozone.TwoZoneSkims.block" title="Link to this definition">¶</a></dt>
 <dd><p>Part of a matrix: the origins in orig (positions or a slice) by the
 destinations in dest (positions; all of them by default).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> (<em>str</em>)</p></li>
+<li><p><strong>period</strong> (<em>str</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>ndarray</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.twozone.TwoZoneSkims.block_back">
+<span class="sig-name descname"><span class="pre">block_back</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">period</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">orig</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dest</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/twozone.html#TwoZoneSkims.block_back"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.twozone.TwoZoneSkims.block_back" title="Link to this definition">¶</a></dt>
+<dd><p>The way back of <cite>block</cite>: from each zone of dest to each of orig, in the same shape.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -998,11 +1026,13 @@ order. A NaN is a pair that skim lacks.</p>
 <li><a class="reference internal" href="#choicegraph.skimstore.store_digest"><code class="docutils literal notranslate"><span class="pre">store_digest()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims</span></code></a><ul>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.whole"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.whole</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.unpaired"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.unpaired</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.over"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.over()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.has"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.has()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.parts"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.parts()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.gather"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.gather()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.block"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.block()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.block_back"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.block_back()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#choicegraph.twozone.SmallZonesWriter"><code class="docutils literal notranslate"><span class="pre">SmallZonesWriter</span></code></a><ul>

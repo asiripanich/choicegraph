@@ -51,6 +51,12 @@ of the pairs where the skim has any.
 - A leg read by column, every zone to one destination, needs the pairs in order of the destination. The first one to ask makes
   them as a file beside the pairs, in `transposed/<digest>`, under the rules of [a transposed matrix](#a-matrix-read-by-column).
 
+A model that computes utilities for every small zone with NumPy, such as an accessibility, works out what it can between large
+zones (`_LargeZones` in `evaluator.py`). An expression that reads a zone only through skims from or to the chooser's own, such as
+`exp((od.TIME + do.TIME) * -0.05)`, is worked out for one small zone of each large one and laid out over them all, then worked out
+again at the listed pairs. The numbers are the same to the last bit. And where a model reads nothing of its origins but skims between
+large zones, `CompiledModel.like_origins` says so, and accessibility computes one origin for each large zone.
+
 ### Sampling among small zones
 
 Drawing a sample computes utilities for every alternative for every chooser. Among 25,000 small zones that

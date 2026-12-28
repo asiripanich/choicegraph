@@ -550,6 +550,7 @@ road assignment in a loop works at the large level.</p>
 </tbody>
 </table>
 </div>
+<p><a class="reference internal" href="activitysim-models/semcog.html#with-100-000-households"><span class="std std-ref">SEMCOG's model</span></a>, with 28,637 small zones in 2,811 large ones, runs 100,000 households in 3.1 GB.</p>
 <p>The large store is memory mapped: a run holds only the pages it touches, the operating
 system drops them under pressure, and scenarios that read the same store share one copy.
 A step reading 60 matrices touches at most 6 GB. Copied out it would be 150 GB.</p>
@@ -576,9 +577,6 @@ draws each zone on its own, so it computes utilities for every small zone, and s
 <li><p>The park and ride origin-destination kind (<code class="docutils literal notranslate"><span class="pre">activitysim.od</span></code>) draws its own sample and
 computes utilities for every small zone.</p></li>
 <li><p>Blending pair values with large-zone values by distance.</p></li>
-<li><p>No region-sized model has been run. A trial of the sampling step alone, with 25,000 small
-zones in 5,000 large ones and one skim, drew 30 zones for 2,000 choosers in under 2
-seconds and stayed below 0.4 GB.</p></li>
 </ul>
 </section>
 </section>

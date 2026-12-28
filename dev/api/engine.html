@@ -840,6 +840,25 @@ the bind either. A fit asks for it; a run never does: skip_failed_households doe
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.like_origins">
+<span class="sig-name descname"><span class="pre">like_origins</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.like_origins"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.like_origins" title="Link to this definition">¶</a></dt>
+<dd><p>Where the skims have two zone levels: (one chooser of each large zone, which of these each chooser is like),
+when all choosers in a large zone have the same utilities, because the model over a table reads nothing of
+them but skims between large zones from their zone. None otherwise.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ctx</strong> (<em>DataContext</em>)</p></li>
+<li><p><strong>choosers</strong> (<em>DataFrame</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>tuple[<em>ndarray</em>, <em>ndarray</em>] | None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.simulate">
 <span class="sig-name descname"><span class="pre">simulate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">streams</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chunk_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'eet'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shadow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.simulate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.simulate" title="Link to this definition">¶</a></dt>
 <dd><p>Bind and simulate in chunks. Results are identical for any chunk size.</p>
@@ -1426,6 +1445,17 @@ and kept; <cite>take</cite> gives an evaluator of some of the choosers that keep
 </dd>
 </dl>
 <dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.evaluator.Evaluator.held">
+<span class="sig-name descname"><span class="pre">held</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/evaluator.html#Evaluator.held"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.evaluator.Evaluator.held" title="Link to this definition">¶</a></dt>
+<dd><p>The arrays of values that are kept.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><em>Iterable</em>[<em>ndarray</em>]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.evaluator.Evaluator.take">
 <span class="sig-name descname"><span class="pre">take</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">at</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/evaluator.html#Evaluator.take"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.evaluator.Evaluator.take" title="Link to this definition">¶</a></dt>
 <dd><p>The same for some of the choosers (their positions), with values of its own: these are not kept here.</p>
@@ -1800,6 +1830,7 @@ the trip's two ends. rows: what else is known of the choosers, which the draw do
 <li><a class="reference internal" href="#choicegraph.engine.CompiledModel.bind"><code class="docutils literal notranslate"><span class="pre">CompiledModel.bind()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.engine.CompiledModel.check_data"><code class="docutils literal notranslate"><span class="pre">CompiledModel.check_data()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.engine.CompiledModel.keeps"><code class="docutils literal notranslate"><span class="pre">CompiledModel.keeps()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel.like_origins"><code class="docutils literal notranslate"><span class="pre">CompiledModel.like_origins()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.engine.CompiledModel.simulate"><code class="docutils literal notranslate"><span class="pre">CompiledModel.simulate()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.engine.CompiledModel.utility_kernel"><code class="docutils literal notranslate"><span class="pre">CompiledModel.utility_kernel()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.engine.CompiledModel.sample_kernel"><code class="docutils literal notranslate"><span class="pre">CompiledModel.sample_kernel()</span></code></a></li>
@@ -1842,6 +1873,7 @@ the trip's two ends. rows: what else is known of the choosers, which the draw do
 </ul>
 </li>
 <li><a class="reference internal" href="#choicegraph.evaluator.Evaluator"><code class="docutils literal notranslate"><span class="pre">Evaluator</span></code></a><ul>
+<li><a class="reference internal" href="#choicegraph.evaluator.Evaluator.held"><code class="docutils literal notranslate"><span class="pre">Evaluator.held()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.evaluator.Evaluator.take"><code class="docutils literal notranslate"><span class="pre">Evaluator.take()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.evaluator.Evaluator.repeated"><code class="docutils literal notranslate"><span class="pre">Evaluator.repeated()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.evaluator.Evaluator.columns_read"><code class="docutils literal notranslate"><span class="pre">Evaluator.columns_read()</span></code></a></li>

@@ -705,14 +705,15 @@ because of a fault of ActivitySim's. The destination models and the four univers
 </section>
 <section id="with-100-000-households">
 <span id="with-100000-households"></span><h2>With 100,000 households<a class="headerlink" href="#with-100-000-households" title="Link to this heading">¶</a></h2>
-<p>ActivitySim's <code class="docutils literal notranslate"><span class="pre">production_semcog_full</span></code> covers the whole region: 1,938,208 households and 28,637 small zones in 2,811 large, 3.6 GB to download. A run of 100,000 households took 39 minutes and 4.3 GB of memory, on <a class="reference internal" href="../activitysim-models.html#with-100-000-households"><span class="std std-ref">this machine</span></a>.</p>
+<p>ActivitySim's <code class="docutils literal notranslate"><span class="pre">production_semcog_full</span></code> covers the whole region: 1,938,208 households and 28,637 small zones in 2,811 large, 3.6 GB to download. A run of 100,000 households took 6 minutes and 3.1 GB of memory, on <a class="reference internal" href="../activitysim-models.html#with-100-000-households"><span class="std std-ref">this machine</span></a>.</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/activitysim/build.py semcog WORK <span class="na">--larger</span>
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/semcog-larger <span class="na">--sample</span> <span class="m">100000</span>
 </pre></div>
 </div>
-<p>Two steps take 32 of the 39 minutes. <code class="docutils literal notranslate"><span class="pre">accessibility</span></code> adds up the jobs that each of the 28,637 small zones can reach in all the others.
-<code class="docutils literal notranslate"><span class="pre">trip_destination</span></code> computes utilities for all of them too, not for the large zones first, since its sample reads the bike distance between
-small zones.</p>
+<p>Its longest step, <code class="docutils literal notranslate"><span class="pre">accessibility</span></code>, takes 1 of those minutes. It adds up the jobs that each of the 28,637 small zones can reach in all the
+others, and works out the travel times between the 2,811 large zones for that. <code class="docutils literal notranslate"><span class="pre">trip_destination</span></code> computes utilities for all
+the small zones, not for the large ones first, since its sample reads the bike distance between small zones. That takes three quarters
+of a minute.</p>
 </section>
 <section id="what-it-is-not">
 <h2>What it is not<a class="headerlink" href="#what-it-is-not" title="Link to this heading">¶</a></h2>
