@@ -502,14 +502,21 @@ finishes, and stays when the new one fails. To keep both, run it alone and give 
 </section>
 <section id="when-the-button-is-grey">
 <h2>When the button is grey<a class="headerlink" href="#when-the-button-is-grey" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/get-the-data.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/010bbf6372eff8f725490fecbc34ca7dd98b2eb8/videos/get-the-data.mp4" aria-label="Video: Get the data, 0:44"></video>
+<figcaption><strong>Video, 0:44.</strong> Get it downloads the files that a new project needs, after one more question, and says when they are there. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
 <p>Start the run waits for two things:</p>
 <ul class="simple">
 <li><p><strong>Every step fits.</strong> The app makes the check of <a class="reference internal" href="cli.html#lint"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code></span></a>, and lists each problem with a link to its step.</p></li>
 <li><p><strong>Everything the run needs is on this machine.</strong> When a data file or a Python package is missing, the tab shows the command that brings it:</p></li>
 </ul>
-<p><img alt="the Run tab of a new project: its data files are missing, with the command that downloads them and a Copy button, and Start the run is greyed out" src="_images/ui-to-get.png" /></p>
-<p>Copy the command and run it in a terminal. The note goes away by itself when the files are there. The command for the files is the project's own, under
-<a class="reference internal" href="models/inputs.html#say-where-the-files-come-from"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">fetch:</span></code></span></a> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>.</p>
+<p><img alt="the Run tab of a new project: its data files are missing, with the command that downloads them, and the buttons Get it and Copy under it" src="_images/ui-to-get.png" /></p>
+<p>Press <strong>Get it</strong>, and the app runs the command. It asks first, as the command is the project's own, from
+<a class="reference internal" href="models/inputs.html#say-where-the-files-come-from"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">fetch:</span></code></span></a> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>: run it only if you trust who wrote it. The tab says how much has come, and the note goes
+away when the files are there. If the command stops half way, <strong>Remove</strong> takes away what it left. <strong>Copy</strong> is for a terminal, where Python packages are always installed.</p>
 </section>
 <section id="while-it-runs">
 <h2>While it runs<a class="headerlink" href="#while-it-runs" title="Link to this heading">¶</a></h2>
@@ -637,8 +644,11 @@ a box and press Enter:</p>
 </div>
 <p>Leave the second box empty to run every pass. A change is listed <a class="reference internal" href="ui.html#undo-and-revert"><span class="std std-ref">with the others</span></a>, with <strong>Undo</strong> and
 <strong>Revert this loop</strong>. <strong>Arrange</strong> changes <a class="reference internal" href="ui-model.html#the-order-of-the-run"><span class="std std-ref">what the loop repeats</span></a>, or adds a loop.</p>
+<details>
+<summary>When the run order is your starter's</summary>
 <p>A project that <a class="reference internal" href="concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">extends</span></a> another may have no <code class="docutils literal notranslate"><span class="pre">run:</span></code> of its own. The first change then copies the
 parent's <code class="docutils literal notranslate"><span class="pre">run:</span></code> into your project.yaml, and later changes to the parent's run order do not reach it. Undo the change while the same app runs, and the copy goes.</p>
+</details>
 </section>
 <section id="a-calibration">
 <h2>A calibration<a class="headerlink" href="#a-calibration" title="Link to this heading">¶</a></h2>

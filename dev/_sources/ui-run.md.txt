@@ -48,15 +48,20 @@ finishes, and stays when the new one fails. To keep both, run it alone and give 
 
 ## When the button is grey
 
+```{raw} html
+:file: _generated/showcase/video-get-the-data.html
+```
+
 Start the run waits for two things:
 
 - **Every step fits.** The app makes the check of [`choicegraph lint`](cli.md#lint), and lists each problem with a link to its step.
 - **Everything the run needs is on this machine.** When a data file or a Python package is missing, the tab shows the command that brings it:
 
-![the Run tab of a new project: its data files are missing, with the command that downloads them and a Copy button, and Start the run is greyed out](ui-to-get.png)
+![the Run tab of a new project: its data files are missing, with the command that downloads them, and the buttons Get it and Copy under it](ui-to-get.png)
 
-Copy the command and run it in a terminal. The note goes away by itself when the files are there. The command for the files is the project's own, under
-[`fetch:`](models/inputs.md#say-where-the-files-come-from) in `project.yaml`.
+Press **Get it**, and the app runs the command. It asks first, as the command is the project's own, from
+[`fetch:`](models/inputs.md#say-where-the-files-come-from) in `project.yaml`: run it only if you trust who wrote it. The tab says how much has come, and the note goes
+away when the files are there. If the command stops half way, **Remove** takes away what it left. **Copy** is for a terminal, where Python packages are always installed.
 
 ## While it runs
 
@@ -155,8 +160,13 @@ a box and press Enter:
 Leave the second box empty to run every pass. A change is listed [with the others](ui.md#undo-and-revert), with **Undo** and
 **Revert this loop**. **Arrange** changes [what the loop repeats](ui-model.md#the-order-of-the-run), or adds a loop.
 
+<details>
+<summary>When the run order is your starter's</summary>
+
 A project that [extends](concepts/changing-a-project.md#extending-another-project) another may have no `run:` of its own. The first change then copies the
 parent's `run:` into your project.yaml, and later changes to the parent's run order do not reach it. Undo the change while the same app runs, and the copy goes.
+
+</details>
 
 ## A calibration
 

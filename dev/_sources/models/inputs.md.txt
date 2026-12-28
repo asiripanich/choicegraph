@@ -60,7 +60,7 @@ fetch:
 ```
 
 While one of the files is not there, `choicegraph lint`, a run and [the browser app](../ui-run.md#when-the-button-is-grey) name it with this
-command. choicegraph only shows the command and never runs it.
+command. Only the app runs it, when you press **Get it**.
 
 In the command, `{inputs}` is the folder that the run reads its inputs from, `{here}` the folder of this `project.yaml`
 and `{python}` the Python that choicegraph runs on. They are filled in as whole paths, so the command works from any folder.
