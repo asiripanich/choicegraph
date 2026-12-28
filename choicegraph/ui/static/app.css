@@ -769,8 +769,9 @@ details.summary summary { cursor: pointer; }
 .cbar { display: flex; align-items: center; gap: 6px; height: 13px; }
 .cbar { position: relative; }
 .cwhisker { position: absolute; top: 5px; height: 3px; min-width: 2px; background: var(--ink); box-shadow: 0 0 0 1px #fff; }
-.cbar i { height: 10px; min-width: 1px; border-radius: 0 3px 3px 0; }
+.cbar i { height: 10px; min-width: 1px; flex: none; border-radius: 0 3px 3px 0; }
 .cbar .cnum { font-size: 11.5px; line-height: 1; color: var(--mut); }
+.cbar .crange { white-space: nowrap; }
 .ctable { overflow-x: auto; }
 .ctable table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .ctable th, .ctable td { padding: 4px 6px; border-top: 1px solid var(--thin); text-align: right; vertical-align: top; font-variant-numeric: tabular-nums; }
