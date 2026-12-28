@@ -129,6 +129,11 @@ export function TermEditor({ model, section = "terms", held, term = null, what =
   const start = hint || (small ? `Type p.${near ? `, ${near.typed[0]}.` : ""} or a word` : `Type p. for a number${near ? `, ${near.typed[0]}. for ${near.says.replace(/^(\w)/, (c) => c.toLowerCase())}` : ""}, or a word`);
   const say = told(names, held, ps, on, parts, held.text === null ? "" : "It is empty now.");
 
+  const wrong = () => {  // which pieces are, as the box counts them: what is typed now is -1
+    const { left, right } = held.ed, here = caret.whole(names, held.ed).length - left.length - right.length;
+    return new Set(faults(names, ps).map((f) => f.at < left.length ? f.at : f.at < left.length + here ? -1 : f.at - here));
+  };
+
   // ---- done with it
   const submit = async (how, force) => {
     if (held.saving) return held.saving;
@@ -177,7 +182,7 @@ export function TermEditor({ model, section = "terms", held, term = null, what =
     ${remove ? html`<button class="link sm" disabled=${!!held.saving} onClick=${remove}>Delete</button>` : null}</div>`;
   const all = html`${children}${below ? null : named}
     ${raw ? html`<${Raw} own=${area} value=${held.typed} put=${(typed, here) => put({ typed, here })} keys=${keys} locked=${!!held.saving} hint=${start} />${below ? named : null}${foot}` :
-      html`<${FormulaBox} ...${{ names, view, term, parts, numbersOf, cancel, remark }} ed=${held.ed} put=${(next) => { if (!held.saving) put({ ed: next }); }} bad=${say.how === "no" ? new Set(faults(names, [...held.ed.left, ...held.ed.right]).map((f) => f.at)) : NONE}
+      html`<${FormulaBox} ...${{ names, view, term, parts, numbersOf, cancel, remark }} ed=${held.ed} put=${(next) => { if (!held.saving) put({ ed: next }); }} bad=${say.how === "no" ? wrong() : NONE}
         hint=${start} docked=${small} done=${submit}>${below ? named : null}${foot}<//>`}`;
   return small ? html`<${Page} own=${own} title=${title} cancel=${cancel} action=${saves}>${all}<//>` : html`<div class="wr" ref=${own}>${all}</div>`;
 }

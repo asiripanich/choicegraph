@@ -184,6 +184,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   const [editing, write, shut] = useWriting();  // the term that is written: index and text as it was opened (terms.js)
   const [opened, setOpened] = useKept(`${here}|opened`, {});  // heads that show each of their columns
   const [split, setSplit] = useState({});
+  const [made, setMade] = useState([]);  // coefficients that are new: they show a number for each option, though all are 0
   const [everything, setEverything] = useKept(`${here}|everything`, false);
   const [zeros, setZeros] = useKept(`${here}|zeros`, false);
   const [extra, setExtra] = useState(false);  // the coefficients no term uses
@@ -216,11 +217,13 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   const change = async ({ text, name, rows }) => {
     const held = editing, was = held.text;
     if (!await edit("set_term", { index: writing, text, name, expect: was, rows })) return false;
+    setMade((names) => [...names, ...rows.map((r) => r.name)]);
     if (row && row.text === was) setRow({ index: writing, text: oneLine(text) });  // the open row stays open
     return true;
   };
   const addNew = async ({ text, name, rows }) => {
     if (!await edit("add_term", { text, name, rows })) return false;
+    setMade((names) => [...names, ...rows.map((r) => r.name)]);
     setRow({ index: terms.length, text: oneLine(text) });
     return true;
   };
@@ -292,7 +295,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     const said = Math.min(on.length, off.length) < 3 && named.length * 7 < n * wide - 220 ? named : `${on.length} of the ${sheet.columns.length} options`;
     return [on.length ? `one number, for ${said}` : "one number, but the term is 0 for every option", `It holds for ${on.join(", ") || "none"}. The term is 0 for ${off.join(", ")}`];
   };
-  const lineOf = (ref, label, id) => {
+  const lineOf = (ref, label) => {
     const cells = cellsOf(ref);
     if (!cells.length || cells.every((c) => c === NO_CELL)) return html`<${Empty} span=${n} />`;
     if (ref.span === "wide") {
@@ -306,7 +309,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     if (ref.span === "first") return html`${td([cells[0]], heads[0], ref, label)}${n > 1 ? html`<${Empty} span=${n - 1} />` : null}`;
     const each = heads.map((h) => ({ h, cells: cells.slice(h.from, h.from + h.count) }));
     // a row stays as it is while its cells are edited: joined at once, it would take away the box that is typed in
-    const save = (...its) => { setSplit((s) => ({ ...s, [id]: true })); return edit(...its); };
+    const save = (...its) => { setSplit((s) => ({ ...s, [ref.name]: true })); return edit(...its); };
     const cell = ({ h, cells: some }) => td(some, h, ref, label, save);
     // a run of columns that hold one value is one number, unless the row was split
     const real = cells.filter((c) => c >= 0);
@@ -315,10 +318,10 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     const to = full.lastIndexOf(true) + 1;
     const run = full.slice(from, to).every(Boolean) && !each.some((e, i) => !full[i] && e.cells.some((c) => c >= 0));
     const room = (to - from) * wide;  // the words get shorter with it
-    if (real.length > 3 && room > 150 && !split[id] && run && new Set(real).size === real.length && new Set(real.map((c) => numbers.at(c).value)).size === 1) {
+    if (real.length > 3 && room > 150 && !split[ref.name] && !made.includes(ref.name) && run && new Set(real).size === real.length && new Set(real.map((c) => numbers.at(c).value)).size === 1) {
       const colours = each.slice(from, to).map(({ h }) => touches(ref, h) ? shade(numbers.at(real[0]).value, ref, numbers.scale) : "transparent");
       return html`${each.slice(0, from).map(cell)}<span class="td" style=${`grid-column: span ${to - from}; background: ${bands(colours)}`}>${number(real, label, { kind: "ea" })}
-        ${room > 220 ? html`<span class="ct">${room > 330 ? `the same in ${real.length === cells.length ? "all" : "these"} ${real.length} columns` : `same in ${real.length}`}</span>` : null}<button class="link sm" onClick=${() => setSplit({ ...split, [id]: true })}>Split</button></span>${each.slice(to).map(cell)}`;
+        ${room > 220 ? html`<span class="ct">${room > 330 ? `the same in ${real.length === cells.length ? "all" : "these"} ${real.length} columns` : `same in ${real.length}`}</span>` : null}<button class="link sm" onClick=${() => setSplit({ ...split, [ref.name]: true })}>Split</button></span>${each.slice(to).map(cell)}`;
     }
     return each.map(cell);
   };
@@ -380,9 +383,9 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   const body = (some) => {
     const refs = sheet.refs[some[0]];
     const label = sheet.labels[some[0]];
-    if (refs.length < 2) return rowOf(some, { body: refs.length ? lineOf(refs[0], label, `${some[0]}|0`) : html`<${Empty} span=${n} />` });
-    const subs = refs.map((r, i) => html`<div class="tr sub" style=${`grid-template-columns: ${cols}`}><span></span><span class="subname" title=${r.name}>${r.label}</span>
-      ${lineOf(r, `${label}, ${r.label}`, `${some[0]}|${i}`)}</div>`);
+    if (refs.length < 2) return rowOf(some, { body: refs.length ? lineOf(refs[0], label) : html`<${Empty} span=${n} />` });
+    const subs = refs.map((r) => html`<div class="tr sub" style=${`grid-template-columns: ${cols}`}><span></span><span class="subname" title=${r.name}>${r.label}</span>
+      ${lineOf(r, `${label}, ${r.label}`)}</div>`);
     return rowOf(some, { body: html`<${Empty} span=${n} />` }, null, subs);
   };
   const head = (title) => html`<div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><span class="bt">${title}</span>

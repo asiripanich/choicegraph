@@ -76,7 +76,7 @@ function idleWords(step, tab, loop, run, add) {
   if (tab !== "table" && tab !== "nests") return "No changes. Press Edit beside a formula to change it.";
   if (sheet && sheet.shape === "fixed") return `No changes. This part is read only here: it is written in ${model.file}.`;
   if (tab === "nests") return "No changes. Click a scale to edit it, or a nest to move it.";
-  return sheet && sheet.shape === "shares" ? "No changes. Click a Match by item to change it." : "No changes. Click any number to edit it.";
+  return sheet && sheet.shape === "shares" ? "No changes. Click a Match by item to change it." : "No changes. Click any number or formula to edit it.";
 }
 
 function App() {

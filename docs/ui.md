@@ -66,7 +66,9 @@ Pick a step on the left. One table is its model:
 - **The colour is what the term does**, not the sign of the number. It gets stronger up to the end of the scale above the table. A pale cell
   multiplies an amount, such as minutes or dollars, so its size does not say how much it matters. A number that makes nothing more or
   less likely, such as a divisor, has no colour.
-- **Click a term** to read its whole expression. **Find** keeps the rows with a word.
+- **The formula is under the name of its term.** Each name in it is a pill in plain words, with a colour for whose data it is. **Names** shows the names of
+  the files instead, and **Text** the text of the file.
+- **Click the name of a term** to see what the names in its formula are. **Find** keeps the rows with a word.
 - **Buttons over the table** (Work, School, University) are the values of a coefficient key: pick the one to see.
 - **A nest is one column** until you open it with ▸. **1 of 5** under a number says that only one option of the closed nest has one.
   A row with one number for every column shows it once, and says so when it is only for some.
@@ -92,8 +94,7 @@ A step without a table, such as the trip matrices or your own Python, shows the 
 ![A work tour's schedule: a column for each hour, with the chance that the terms for everyone give on their own](ui-hours.png)
 
 A term such as *for each hour before 9* has one number, and each hour is coloured by what the term adds there. Point at an hour for the sum.
-The bars show how likely each hour would be from the terms that hold for everyone. They leave out the terms of some travellers only, those that
-multiply an amount, and those that no single hour decides, such as travel time. Where the hours of a term differ by a key, such as the tour
+The bars show how likely each hour would be from the terms that hold for everyone alone. Where the hours of a term differ by a key, such as the tour
 type, you see those of the value you pick.
 
 ### Match by
@@ -118,7 +119,7 @@ the options and the groups of them. [All of them can be changed](ui-model.md) wh
 
 ### What a name is
 
-Click a name in an open term, or in one of the tabs. A name inside its definition opens too, and the trail at the top leads back.
+Click a name under an open term, or in a formula of the tabs. A name inside its definition opens too, and the trail at the top leads back.
 
 ![Tour mode choice's ivt clicked: its definition for each mode under the term](ui-names.png)
 
@@ -132,8 +133,7 @@ Click a name in an open term, or in one of the tabs. A name inside its definitio
 
 ### Plain names
 
-*Lives alone* and *Each tour chooses how to travel* are plain words for names in the files. To name a term of your own, put a comment at the end of
-its line:
+*Lives alone* and *Each tour chooses how to travel* are plain words for names in the files. The name that you give a term is a comment in its line:
 
 ```yaml
 utilities:
@@ -144,7 +144,7 @@ The others come from a `words.yaml` in the extension's folder. A name without wo
 plus*. Nothing in a run reads these words.
 
 <details>
-<summary>Change these words, or the unit of distance</summary>
+<summary>Change these words, what may be typed for a table, or the unit of distance</summary>
 
 The first of these that has the name counts:
 
@@ -159,6 +159,17 @@ the Results tab names it too:
 ```yaml
 data:
   od.DIST: Kilometres to the zone
+```
+
+`pills:` has the word or two that a name shows in inside a formula, and `whose:` what one row of a table is called there, a short form that may be typed for it, and
+its picture (`house`, `person`, `route`, `arrow`, `car`, `pin`, `clock` or `table`):
+
+```yaml
+pills:
+  num_workers: workers            # a column by its name, or households.num_workers for that table alone
+  od.DIST: kilometres to the zone
+whose:
+  households: {word: household, short: hh, icon: house}
 ```
 
 </details>
@@ -176,10 +187,9 @@ The list at the left folds into a bar: **Steps** on Models, **Runs and decisions
 ```
 
 - **Change a number**: click it, type, and press Enter to go to the one below. Empty makes a blank cell, and Esc leaves it as it was.
-- **Add a term**, or **Edit**, **Copy** or **Delete** an open one. The coefficients and columns that fit show as you type. A comment after
-  the term, such as `# Big household`, becomes its name.
+- **Change a formula**: click it and [type](ui-model.md#write-a-formula), with a list of what fits. **Add a term** is at the foot of the table, **Copy** and
+  **Delete** are in an open term.
 - **Rules, attributes, options and nests** have [a page of their own](ui-model.md).
-- **Add it** gives a coefficient that has no number yet its rows, at 0 for each option. **Save** writes them with the term, and **Cancel** writes nothing.
 - A number that several terms or models use says so, because an edit changes them all.
 
 An edit is saved at once, and lint checks the project again when you pause. An edit that the project would not load with, that does not read
@@ -266,8 +276,6 @@ A starter's files are never written. Each edit changes only its own lines, and e
   ([changing one step](concepts/changing-a-project.md#changing-one-step)). A step moved back to the starter's place loses its line. A move that would need
   the line of another step is refused, and says which step to move instead.
 - **When `steps:` in project.yaml already moves steps** of a package of your own, the app writes further moves there too.
-
-A run that is made again under its name shows what its households do now a few seconds after it has finished.
 
 ## The files stay the truth
 

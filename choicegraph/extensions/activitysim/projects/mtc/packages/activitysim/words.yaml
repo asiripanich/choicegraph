@@ -88,3 +88,26 @@ pills:
   SOV_TIME: minutes by car
   SOV_DIST: miles by car
   SOV_BTOLL: bridge toll
+  SOVTOLL_TIME: minutes by toll road
+  SOVTOLL_DIST: miles by toll road
+  SOVTOLL_BTOLL: bridge toll by toll road
+  SOVTOLL_VTOLL: road toll
+  HOV2_TIME: minutes by car for 2
+  HOV2_DIST: miles by car for 2
+  HOV2_BTOLL: bridge toll for 2
+  HOV2TOLL_TIME: minutes by toll road for 2
+  HOV2TOLL_DIST: miles by toll road for 2
+  HOV2TOLL_BTOLL: bridge toll by toll road for 2
+  HOV2TOLL_VTOLL: road toll for 2
+  HOV3_TIME: minutes by car for 3+
+  HOV3_DIST: miles by car for 3+
+  HOV3_BTOLL: bridge toll for 3+
+  HOV3TOLL_TIME: minutes by toll road for 3+
+  HOV3TOLL_DIST: miles by toll road for 3+
+  HOV3TOLL_BTOLL: bridge toll by toll road for 3+
+  HOV3TOLL_VTOLL: road toll for 3+
+  ivot: hours per dollar
+  costShareSr2: cost split for 2
+  costShareSr3: cost split for 3+
+  waitThresh: wait threshold
+  topology_trn_multiplier: terrain multiplier, transit

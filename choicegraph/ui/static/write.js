@@ -11,8 +11,8 @@ import { COEF } from "./vocab.js";
 
 const SPACE = 8;  // px that the list keeps from the edges of the window
 
-// ed: the formula and its caret (caret.js), which put(ed) changes. parts: what the list has. bad: which pieces are wrong.
-// docked: the list stands under the box, and does not float. done(how, force): "enter" or "tab"; force: whatever is wrong with it.
+// ed: the formula and its caret (caret.js), which put(ed) changes. parts: what the list has. bad: which pieces are wrong (-1:
+// what is typed now). docked: the list stands under the box, and does not float. done(how, force): "enter" or "tab"; force: whatever is wrong with it.
 // remark(words, typed): a comment that was pasted, or that is typed on in the box of the name. numbersOf(name): the numbers of a coefficient, by the heads of the table.
 // children: what stands under the formula
 export function FormulaBox({ names, ed, put, parts, view, term, bad, hint, docked, done, cancel, remark, numbersOf, children }) {
@@ -107,7 +107,7 @@ export function FormulaBox({ names, ed, put, parts, view, term, bad, hint, docke
   const id = (i) => `wopt${i}`;
   return html`<div class="wbox" ref=${box} role="group" aria-label="Formula">
     <div class="fline" onMouseDown=${press}>${ed.left.map(draw)}
-      <span class=${`wdraft${ed.draft ? " some" : ""}${look ? ` w-${look.tint}` : ""}`} data-v=${ed.draft || placeholder}>
+      <span class=${`wdraft${ed.draft ? " some" : ""}${bad.has(-1) ? " bad" : ""}${look ? ` w-${look.tint}` : ""}`} data-v=${ed.draft || placeholder}>
         <input ref=${input} value=${ed.draft} placeholder=${placeholder} aria-label="Formula" role="combobox" aria-autocomplete="list" aria-expanded=${open ? "true" : "false"} aria-controls="wopts" aria-activedescendant=${open && at >= 0 ? id(at) : undefined} aria-describedby="wtext"
           enterkeyhint="done" onInput=${write} onCompositionEnd=${(e) => go(caret.type(names, ed, e.target.value, more))} onKeyDown=${key} onFocus=${() => setHere(true)} onBlur=${() => setHere(false)}
           onCopy=${(e) => copy(e)} onCut=${(e) => copy(e, true)} onPaste=${paste} /></span>

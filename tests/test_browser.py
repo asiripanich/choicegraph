@@ -692,6 +692,7 @@ def test_a_term_is_written_from_the_list_and_gets_a_number_of_its_own(app, page,
     sees(page, "at 0 to start with", ".wfoot")
     page.keyboard.press("Enter")  # and this one adds the term
     page.wait_for_function("document.activeElement.matches('input.num')")
+    assert page.locator(".row.sel input.num").count() == 7  # a box for each option, though all are 0
     page.keyboard.type("0.25")
     page.keyboard.press("Enter")
     sees(page, "2 things changed", ".savebar")
@@ -725,9 +726,15 @@ def test_a_slip_in_a_name_is_told_and_mended_and_a_click_elsewhere_saves(app, pa
     go(page, app, "travel.tour_mode")
     cars = page.locator('.row[data-term="2"] .pill', has_text="cars")
     cars.click()
-    page.keyboard.type("hh.crs ")
+    marked = page.locator(".fline .bad")
+    page.keyboard.type("hh.crsx")
+    sees(page, "There is no hh.crsx.", ".wfoot")
+    assert marked.count() == 1 and marked.locator("input").input_value() == "hh.crsx"  # and not the sign after it
+    page.keyboard.press("Backspace")
+    page.keyboard.type(" ")
     page.keyboard.press("Enter")
     sees(page, "There is no hh.crs.", ".wfoot")
+    assert marked.all_inner_texts() == ["hh.crs"]
     page.get_by_role("button", name="Did you mean cars?").click()
     assert in_the_box(page) == "p.b_one_car[alt] * (hh.cars == 1)"
     page.keyboard.press("Escape")
