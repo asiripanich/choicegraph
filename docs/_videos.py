@@ -293,9 +293,10 @@ VIDEOS = (
     Video(
         "app-edit",
         "Change a model, and take it back",
-        "0:55",
+        "1:04",
         "ui",
         "Type a new number, add a term, and undo what you did not mean.",
+        commit="4ec216a4f3a0baeea0868cf91806d0a0ea92a66e",
         section="#editing-a-model",
         group="videos-app",
     ),

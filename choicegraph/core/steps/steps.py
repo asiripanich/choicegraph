@@ -47,7 +47,15 @@ from ..choices.capacity import Solve
 from ..choices.choice import ChoiceResult, choosing
 from ..choices.chunks import chunked, gated
 from ..choices.entity_choice import EntityChoice
-from ..choices.models import ExtensionModel, compile_any, constants_of, load_model, overlay_constants, specs_of
+from ..choices.models import (
+    ExtensionModel,
+    compile_any,
+    constants_of,
+    load_model,
+    overlay_coefficients,
+    overlay_constants,
+    specs_of,
+)
 from ..choices.reasons import logging_reasons
 from ..choices.skip import skipping
 from ..packages.contract import LOG, Contract, parse
@@ -329,6 +337,7 @@ class ModelStep(StepDecl):
         g.spec_files[checks.sid] = self.spec_files()
         name = getattr(model, "name", None) or model.spec.name
         checks.made.setdefault(MODELS, set()).add(name)  # for od_matrices mode:
+        overlay_coefficients(model, decl.packages.values())
         overlay_constants(model, g.constants)
         try:
             with at_file(self.target):

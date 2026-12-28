@@ -2,7 +2,8 @@
 
 A file of the project that stands in for a starter's file is compared with the starter's; any other with what it held
 before the app wrote it. `steps:` of project.yaml is compared entry by entry with the project it extends, and a step that
-it adds with what it said before the app wrote it. Each change says which steps read the file, so the page can count them
+it adds with what it said before the app wrote it. The numbers that `coefficients:` gives are compared one by one
+(numbers.py). Each change says which steps read the file, so the page can count them
 for each step, revert one model or all of them, and undo a single one. `here` says that the app made the change since it
 started, `older` that some of it was there before, or was made by hand on a line the app had changed: a revert asks before
 it takes those, and can leave them. A number changed before the app started and again since is both, and then goes back to
@@ -13,7 +14,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Collection, Iterable, Iterator
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -23,7 +24,7 @@ from .._yaml import load_yaml, parsed, with_names
 from ..core.packages.step_changes import KINDS, PLACES, merge
 from ..errors import SpecError
 from ..spec_files import named_file
-from . import loops
+from . import loops, numbers
 from .changes import (
     Difference,
     as_it_stood,
@@ -38,6 +39,7 @@ from .changes import (
 )
 from .edits import Change, EditError
 from .files import as_was, plain, read
+from .given import Number, starter_of
 from .step_edits import TAKE_OUT, _steps_as_block, flow, set_step_change
 
 if TYPE_CHECKING:
@@ -67,10 +69,13 @@ class Item:
     older: bool  # some of it was there before, or made by hand
     held: str | None = None  # what it was when the app started, for one that is both
     held_changed: bool = False  # it is a step taken out, which ran then with changes of its own
-    cell: tuple[str, ...] = ()  # a number's coefficient, row index and column
+    table: str = ""  # the coefficients CSV that a number is of, as the page names it
+    # its cells there: the coefficient, the row's index, the column (None: the whole row), and what each was
+    cells: list[tuple[str, str, str | None, str]] = field(default_factory=list)
     path: Path = field(repr=False, default=Path())
     of: str = field(repr=False, default="")  # its id among the changes of its file
     since: list[str] = field(repr=False, default_factory=list)  # the ids among those the app made since it started
+    numbers: tuple[Number, ...] = field(repr=False, default=())  # those that coefficients: gives by it
 
 
 def files_of(ws: "Workspace", loaded: "_Loaded") -> dict[Path, list[str]]:
@@ -137,16 +142,6 @@ def _named(raw: Any) -> Iterator[str]:
         yield raw
 
 
-def starter_of(ws: "Workspace", pkg: Any, path: Path) -> Path | None:
-    """The starter's file that the project's own copy at `path` stands in for."""
-    try:
-        rel = pkg.relative(path)
-    except SpecError:
-        return None
-    below = (r / rel for r in pkg.roots if not ws.owned(r))
-    return next((p for p in below if p.exists()), None)
-
-
 def _bases(ws: "Workspace", loaded: "_Loaded") -> dict[Path, tuple[str, list[str], bool]]:
     """The files that may hold changes -> (what to compare them with, their steps, whether that is a starter's)."""
     out = {}
@@ -180,7 +175,7 @@ def changes(ws: "Workspace") -> list[Item]:
     if loaded is None:
         return []
     out: list[Item] = []
-    for path, (base, steps, _) in _bases(ws, loaded).items():
+    for path, (base, steps, starter) in _bases(ws, loaded).items():
         now, original = plain(read(path)), _plain(ws.session.original(path))
         original = now if original is None else original  # the app has not written it: every change is older
         mine = _plain(ws.session.mine(path)) or now
@@ -192,6 +187,9 @@ def changes(ws: "Workspace") -> list[Item]:
         except (yaml.YAMLError, SpecError, ValueError, LookupError):  # being edited by hand
             continue
         shown, shares = ws._shown(path), "\nprobabilities:" in now
+        if path.suffix == ".csv" and not starter and found:
+            was = numbers.blanked(ws, loaded, path)
+            found = [replace(c, was=was(c)) for c in found]
         for c in found:
             part, older, held = when[c.id]
             here = bool(part) and c.id in made
@@ -202,14 +200,40 @@ def changes(ws: "Workspace") -> list[Item]:
                     id=_id(shown, c.id), steps=of, kind=c.kind, name=name, at=_place(loaded, c.kind, c.at, path.stem),
                     was=c.was, now=c.now, file=shown, here=here, older=older or not here, path=path, of=c.id,
                     held=held if here and older else None, since=[p.id for p in part] if here else [],
-                    cell=(c.name, *c.at) if c.kind in ("number", "row") else (),
+                    table=shown if path.suffix == ".csv" else "", cells=_cells(c),
                 )
             )  # fmt: skip
+    out += _number_items(ws, loaded)
     out += _step_items(ws, loaded)
     out += _loop_items(ws, loaded)
     order: dict[str, float] = {sid: k for k, sid in enumerate(loaded.ids)}
     order.update({f"{loops.GROUP}{lp.name}": lp.first - 0.5 for lp in loaded.graph.plan.loops})  # above its steps
     return sorted(out, key=lambda i: order.get(i.steps[0], len(order)))
+
+
+def _cells(c: Difference) -> list[tuple[str, str, str | None, str]]:
+    """The cells of the page's table that a change of a CSV is of: one, or a whole row."""
+    index, column = (*c.at, "", "")[:2]
+    if c.kind == "number":
+        return [(c.name, index, column, c.was or "")]
+    return [(c.name, index, None, "")] if c.kind == "row" and c.was is None else []
+
+
+def _number_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
+    """What `coefficients:` of project.yaml, and the CSVs of changed rows that it names, change (numbers.py)."""
+    out = []
+    for c in numbers.changed(ws, loaded):
+        name, file, table = c.numbers[0].name, ws._shown(c.file), ws._shown(c.csv)
+        at = _place(loaded, "number", (c.index, c.column), c.csv.stem)
+        at = ", ".join(filter(None, [at, f"{len(c.cells)} numbers" if len(c.cells) > 1 else ""]))
+        out.append(
+            Item(
+                _id(file, table, name, c.index, c.column, str(c.now)), loaded.files(ws)[c.csv.resolve()],
+                "row" if c.was is None or c.now is None else "number", name, at, c.was, c.now, file, c.here, c.older,
+                c.held, table=table, cells=c.cells, path=c.file, numbers=c.numbers,
+            )
+        )  # fmt: skip
+    return out
 
 
 def _loop_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
@@ -274,7 +298,7 @@ def listing(ws: "Workspace") -> dict:
         if i.file not in group["files"]:
             group["files"].append(i.file)
         said = asdict(i)
-        del said["path"], said["of"]
+        del said["path"], said["of"], said["numbers"]
         group["items"].append(said)
     counts: dict[str, int] = {}
     for i in items:
@@ -524,9 +548,9 @@ def take_back(
             its.append(ws.root / PROJECT)
         others = [path for path in its if ws.session.mine(path) == read(path)]
     made: list[Change] = []
-    for path in dict.fromkeys([*(i.path for i in items), *others]):
-        mine = [i for i in items if i.path == path]
-        there = [i for i in found if i.path == path]
+    for path in dict.fromkeys([*(i.path for i in items if not i.numbers), *others]):
+        mine = [i for i in items if i.path == path and not i.numbers]
+        there = [i for i in found if i.path == path and not i.numbers]
         text, original = read(path), ws.session.original(path)
         # with everything the app changed goes the file as it was before, byte for byte, unless someone else changed
         # it on or beside the same lines, or something is back as the starter has it: that is in no list, and stays
@@ -563,7 +587,8 @@ def take_back(
     if wanted is None:
         out = [path for path, steps in ws.session.steps_of.items() if path not in bases and (every or step in steps)]
         made += [c for path in out for c in _out_of_the_run(ws, loaded, path)]
-    return made
+    some = [n for i in items for n in i.numbers]
+    return numbers.take_back(ws, loaded, made, some, step, every, made_here)
 
 
 def _out_of_the_run(ws: "Workspace", loaded: "_Loaded", path: Path) -> list[Change]:

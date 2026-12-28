@@ -239,20 +239,26 @@ def as_coef_table(coefficients, model: str, reads: Iterable[str] = ()) -> pl.Dat
 def index_patterns(index: str, where: str = "coefficients") -> list[tuple[str, ...]]:
     """The keys one CSV index matches, each value as `key_text` writes it, with lists spread out: "work|school/*"
     gives ("work", "*") and ("school", "*"); "" gives (); a lone "*" gives ("*",)."""
+    try:
+        return list(_patterns(index))
+    except ValueError as exc:
+        raise SpecError(f"{where}: index {index!r} {exc}") from None
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def _patterns(index: str) -> tuple[tuple[str, ...], ...]:
+    """The same, once for each text: a project with a few changed coefficients asks for every row of a CSV many times."""
     if not index:
-        return [()]
+        return ((),)
     options = []
     for part in index.split(KEY_SEP):
         values = [key_text(v.strip()) for v in part.split(ONE_OF)]
         if any(not v for v in values):
-            raise SpecError(f"{where}: index {index!r} has an empty value; write a value, a list a|b or *")
+            raise ValueError("has an empty value; write a value, a list a|b or *")
         if ANY in values and len(values) > 1:
-            raise SpecError(f"{where}: index {index!r} lists * with other values; * already matches them")
+            raise ValueError("lists * with other values; * already matches them")
         options.append(values)
-    out: list[tuple[str, ...]] = [()]
-    for values in options:
-        out = [p + (v,) for p in out for v in values]
-    return out
+    return tuple(itertools.product(*options))
 
 
 def _wildness(pattern: tuple, key_len: int) -> int | None:

@@ -129,11 +129,13 @@ def by_model(rows: Rows) -> dict[str, Rows]:
     return out
 
 
-def read(path: Path, where: str) -> pl.DataFrame:
-    """A CSV of changed rows, in the columns name, index (optional) and value."""
+def read(path: Path, where: str, said: str | None = None) -> pl.DataFrame:
+    """A CSV of changed rows, in the columns name, index (optional) and value. said: its text, when it is not the one on
+    the disk."""
+    source = path if said is None else io.BytesIO(said.encode("utf-8"))
     try:
         text = {"name": pl.String, "index": pl.String}
-        table = pl.read_csv(path, schema_overrides=text, comment_prefix="#", infer_schema_length=None)
+        table = pl.read_csv(source, schema_overrides=text, comment_prefix="#", infer_schema_length=None)
     except (pl.exceptions.PolarsError, OSError) as exc:
         raise SpecError(f"{where}: cannot read {path.name}: {exc}") from None
     missing = [c for c in ("name", "value") if c not in table.columns]
@@ -169,24 +171,35 @@ class _Part(NamedTuple):
         return f"{self.prefix}.{name}" if self.prefix else name
 
 
-def _each(rows: Rows, pkg: PackageDecl, tables: dict[Path, pl.DataFrame]) -> Iterator[_Part]:
+def _each(
+    rows: Rows,
+    pkg: PackageDecl,
+    tables: dict[Path, pl.DataFrame],
+    said: Mapping[Path, str] = {},
+    only_rows: bool = False,
+) -> Iterator[_Part]:
     """The changes of the package's coefficients files in the order they apply. tables: the files changed so far, by
-    their paths in the package; a change is made in them once what asks for it has seen it."""
+    their paths in the package; a change is made in them once what asks for it has seen it. said: the texts of CSVs of
+    changed rows that are not as they are on the disk. only_rows: nothing reads the tables after this, so a change is
+    made only when a value comes after it, which goes over the numbers there are."""
     from ...engine import load_coefficients
 
-    for named, step in ((n, s) for n in rows for s in pkg.models if s.label == n.model):
+    each = [(n, s) for n in rows for s in pkg.models if s.label == n.model]
+    last = max((i for i, (n, _) in enumerate(each) if n.value is not None), default=0) if only_rows else len(each)
+    for i, (named, step) in enumerate(each):
         model = step.load()
         if named.value is None:
-            was, changes = [], read(named.file, named.where)
+            was, changes = [], read(named.file, named.where, said.get(named.file))
         else:
             was = _over(named, cells(pkg, named.model, tables))
             changes = _as_rows(was, named.value[1])
         for prefix, some in _by_prefix(changes).items():
             for spec, path, part in _parts(model, prefix, some, pkg, named.where):
                 yield _Part(named, prefix, spec, path, part, was)
-                base = tables.get(path)
-                base = load_coefficients(_found(pkg, path)) if base is None else base
-                tables[path] = _changed(spec, base, part, named.where)
+                if i < last:
+                    base = tables.get(path)
+                    base = load_coefficients(_found(pkg, path)) if base is None else base
+                    tables[path] = _changed(spec, base, part, named.where)
 
 
 def apply(rows: Rows, pkg: PackageDecl) -> dict[Path, Path]:
@@ -286,13 +299,43 @@ def row(name: str, index: str) -> Row:
     return name, frozenset(index_patterns(index))
 
 
+@dataclass(frozen=True)
+class Given:
+    """A row of a coefficients file that `coefficients:` changes."""
+
+    named: Named  # the entry that gives it
+    file: Path  # the coefficients file, by its path in the package
+    row: Row
+    name: str  # the coefficient's name as the entry has it, with sample. or logsum.<name>. before it
+    index: str
+    value: float
+
+
+def each_row(
+    rows: Rows, pkg: PackageDecl, said: Mapping[Path, str] = {}, beside: Mapping[Path, pl.DataFrame] = {}
+) -> Iterator[Given]:
+    """The rows in the order that `apply` puts them in place; the last that gives a row holds. For files that are not as
+    they are on the disk: said, the texts of CSVs of changed rows, and beside, the package's own coefficients files, by
+    their paths in it."""
+    for part in _each(rows, pkg, dict(beside), said, only_rows=True):
+        for name, index, value in part.rows.select("name", "index", "value").iter_rows():
+            yield Given(part.named, part.path, row(name, index), part.there(name), index, value)
+
+
 def given(rows: Rows, pkg: PackageDecl) -> dict[Path, dict[Row, tuple[Named, str]]]:
     """The rows as `apply` puts them in place: {a coefficients file of the package, by its path in it: {the row, however
     its index is spaced: (the last entry to give it, whichever model it is under; the coefficient's name there)}}."""
     out: dict[Path, dict[Row, tuple[Named, str]]] = {}
-    for part in _each(rows, pkg, {}):
-        for name, index in part.rows.select("name", "index").iter_rows():
-            out.setdefault(part.path, {})[row(name, index)] = (part.named, part.there(name))
+    for g in each_row(rows, pkg):
+        out.setdefault(g.file, {})[g.row] = (g.named, g.name)
+    return out
+
+
+def tables(rows: Rows, pkg: PackageDecl) -> dict[Path, pl.DataFrame]:
+    """{a coefficients file of the package, by its path in it: its table with the rows changed}."""
+    out: dict[Path, pl.DataFrame] = {}
+    for _ in _each(rows, pkg, out):
+        pass
     return out
 
 
