@@ -243,7 +243,7 @@ command then ends with 1.
 For one scenario, `--parts` says [which of its changes did what](https://cg.amarin.dev/stable/what-did-what.html).
 
 `--segment low_income` compares the runs for a [part of the population](segments.md). The
-[Results screen](ui-results.md#compare) of the browser app draws the same numbers.
+[Results screen](ui-results.md#compare) draws the same numbers. `--benefits` says [who gains](who-gains.md), in dollars and minutes.
 
 ## Is the change real, or chance?
 
@@ -288,8 +288,8 @@ turn. Each run divides its households [for its share of the cores](workers-memor
 4 cores, and 53 seconds in turn.
 
 Runs that go one after another each draw their [screen](https://cg.amarin.dev/stable/cli.html#run); of runs at the same time you see a line when each starts and
-ends, and the rest is in each run's `run.log`. A run that fails is reported and the others still run. A misspelt scenario stops
-them all before any runs.
+ends, and the rest is in each run's `run.log`. A run that fails is reported and the others still run. A misspelt name stops
+all of them.
 
 
 ### Starting from another run

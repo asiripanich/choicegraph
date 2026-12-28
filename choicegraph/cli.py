@@ -215,6 +215,17 @@ def add_compare(commands: argparse._SubParsersAction) -> None:
         help="compare runs of different households or seeds too; much of the change is then the sample or the random draws",
     )
     p.add_argument(
+        "--benefits",
+        action="store_true",
+        help="who gains and who loses, in money and minutes a day: for everyone and for each group of --by. The runs need "
+        "method: eet, and the project a model that says what a dollar is worth (benefits: in its spec)",
+    )
+    p.add_argument(
+        "--by",
+        metavar="TABLE.COLUMN",
+        help="with --benefits, what the groups are of, such as persons.age (default: the income of the households)",
+    )
+    p.add_argument(
         "--parts",
         action="store_true",
         help="of one scenario that changes several things: how much of its change each of them did. This runs the scenario "
@@ -243,6 +254,8 @@ def cmd_compare(args) -> int:
                 f"to compare two runs, use choicegraph compare {args.run} --base {args.project}; for two beside their "
                 f"base, choicegraph compare {args.run},{args.project}"
             )
+    if args.by and not args.benefits:
+        raise SpecError("--by says what the groups of --benefits are of: give both")
     from .core.compare_many import compare_many, write
     from .core.compare_table import lines
     from .core.dashboard.board import Board
@@ -262,6 +275,12 @@ def cmd_compare(args) -> int:
     root = args.project or runs.project_of(first, runs.read(first))
     models = args.models or args.segment is not None or len(folders) > 1 or any(map(study_runs.is_study, folders))
     board = Board(root, {name: folder for folder, name in names.items()}, models)
+    if args.benefits:
+        from .core.compare_benefits import compare_benefits
+
+        asked = [names[f] for f in folders]
+        show("\n".join(compare_benefits(board, names[base], asked, args.segment, args.by, args.anyway)))
+        return 0
     found = compare_many(board, names[base], [names[f] for f in folders], args.segment, args.anyway)
     write(found)
     show("\n".join(lines(found)))
@@ -275,10 +294,8 @@ def _what_did_what(args) -> int:
     from .core.split import Split, out_of_reach
     from .core.split_table import before, lines
 
-    if args.models or args.anyway:
-        raise SpecError(
-            f"--parts has no --{'models' if args.models else 'anyway'}: it makes runs of the same households"
-        )
+    if other := [f for f in ("models", "anyway", "benefits", "by") if getattr(args, f)]:
+        raise SpecError(f"--parts has no --{other[0]}: it says what each change did to the tables of `compare`")
     if args.at_once is not None and args.at_once < 1:
         raise NotRun("--at-once is at least 1")
     scenario, base, flow = _scenario_of(args.run, args.project)
@@ -776,7 +793,11 @@ def add_ui(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser(
         "ui", help="open the project in a local browser app: the run order, each model's utilities and coefficients"
     )
-    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument(
+        "project",
+        nargs="?",
+        help="project folder (default: the project this folder is in; where there is none, a page to open or make one)",
+    )
     p.add_argument("--port", type=int, default=0, help="the port on 127.0.0.1 (default: a free one)")
     p.add_argument("--no-open", action="store_true", help="print the address but do not open a browser")
     p.add_argument("--flow", help="the flow of run: to show, by name (default: the first one in project.yaml)")
@@ -1596,9 +1617,9 @@ def _find_project(args) -> None:
     if not left_out or args.command in ("list", "compare", "status", "skills") or getattr(args, "resume_from", None):
         return
     found = runs.find_project()
-    if found is None:
+    if found is None and args.command != "ui":  # the app opens on its first page, where a project is picked or made
         raise SpecError("no project folder given, and no project.yaml in this folder or above")
-    args.project = str(found)
+    args.project = found and str(found)
 
 
 class _Parser(argparse.ArgumentParser):

@@ -488,6 +488,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "start-without-a-terminal",
+        "Start without a terminal",
+        "0:51",
+        "ui-start",
+        "Open a project, make one from a starter, or import one from ActivitySim: the app's first page does it.",
+        commit="da7d3b0e2719f93a155ab8286df5de913a6f957d",
+        group="videos-app",
+    ),
+    Video(
         "run-only-what-changed",
         "Run only what changed",
         "0:50",
@@ -575,6 +584,15 @@ VIDEOS = (
         "what-did-what",
         "A scenario changes three things at once: how much of the result did each of them do?",
         commit="27ea6318b01e6489010b7b77890427b111495df6",
+        group="videos-app",
+    ),
+    Video(
+        "app-gains",
+        "Who gains, and how much",
+        "1:17",
+        "who-gains",
+        "What a scenario is worth to people, in dollars, in minutes and as a share of income, by group and on a map.",
+        commit="f304a1d5a956be46d071b0a48106f3ecb86fe113",
         group="videos-app",
     ),
     Video(

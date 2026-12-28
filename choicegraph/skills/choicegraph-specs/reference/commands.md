@@ -86,7 +86,8 @@ options:
 usage: choicegraph ui [-h] [--port PORT] [--no-open] [--flow FLOW] [project]
 
 positional arguments:
-  project      project folder (default: the project this folder is in)
+  project      project folder (default: the project this folder is in; where there is none, a page
+               to open or make one)
 
 options:
   -h, --help   show this help message and exit
@@ -195,8 +196,9 @@ options:
 ### choicegraph compare
 
 ```text
-usage: choicegraph compare [-h] [--base RUN] [--segment NAME] [--models] [--anyway] [--parts]
-                           [--again] [--at-once N] [--memory GB|PERCENT] [--cores N]
+usage: choicegraph compare [-h] [--base RUN] [--segment NAME] [--models] [--anyway] [--benefits]
+                           [--by TABLE.COLUMN] [--parts] [--again] [--at-once N]
+                           [--memory GB|PERCENT] [--cores N]
                            run[,run...] [project]
 
 positional arguments:
@@ -216,6 +218,11 @@ options:
                        alternatives, or of its bins of distance and time
   --anyway             compare runs of different households or seeds too; much of the change is
                        then the sample or the random draws
+  --benefits           who gains and who loses, in money and minutes a day: for everyone and for
+                       each group of --by. The runs need method: eet, and the project a model that
+                       says what a dollar is worth (benefits: in its spec)
+  --by TABLE.COLUMN    with --benefits, what the groups are of, such as persons.age (default: the
+                       income of the households)
   --parts              of one scenario that changes several things: how much of its change each of
                        them did. This runs the scenario with some of its changes and without the
                        others, as often as it takes to tell them apart (4 runs of 2 changes, 8 of

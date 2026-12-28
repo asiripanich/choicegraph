@@ -17,7 +17,7 @@ Read a reference page when you need its rules, not all of them first:
 - `reference/run-output.md`: what is in a run's folder, what `save:` keeps, a run that failed; `reference/commands.md`: every command with its options.
 - `reference/inputs.md`: `inputs:`, adapters, random draws, runs on a sample, constants, input checks.
 - `reference/scenarios.md`: write a scenario, compare it, warm starts; `reference/future-years.md`: a year with its own people and roads, and its policies;
-  `reference/segments.md`: compare runs for a part of the population; `reference/how-sure.md`: the range of a change; `reference/studies.md`: many runs with uncertain numbers drawn.
+  `reference/segments.md`: compare runs for a part of the population; `reference/who-gains.md`: what a scenario is worth to people; `reference/how-sure.md`: the range of a change; `reference/studies.md`: many runs with uncertain numbers drawn.
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
 - `reference/calibration.md`: `choicegraph calibrate` step by step; `reference/calibration-targets.md`: targets from a survey or any number,
@@ -154,11 +154,11 @@ sample: that is another project, which `extends:` the base. `--scenario` also ta
    riders) has no range: run both with `--seeds 4` for one (saved to `runs/base/seed_K/` and `runs/NAME/seed_K/`). The range holds chance alone, not how
    sure the coefficients and inputs are: say so, and see the next section. The tables are in `runs/NAME/compare/`. It stops when the two runs are of
    another sample or seed. `--models` adds what every model chose, and `choicegraph compare A,B,C` puts several scenarios side by side.
-4. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add
-   `--segment low_income`: no run is made again (`reference/segments.md`). `--parts` says how much each of its changes did, on average over their orders.
+4. **Who gains from it:** `choicegraph compare NAME --benefits`, in money and minutes a day by income, or `--by persons.age` (`reference/who-gains.md`). It needs `method: eet` and a `benefits:` block in the trip mode choice. Report the minutes and the share of income beside the money, and what is left out: costs of the scenario, tolls and fares received, crashes, emissions.
+5. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add `--segment low_income`: no run is made again (`reference/segments.md`). `--parts` says how much each of its changes did, on average over their orders.
 
 A scenario's loop and shadow prices start from those of `runs/base`, or of the run of the scenario that it starts from, when that run matches, and `compare` uses
-the same run. `--base RUN` names another base run for both, and `--cold` starts afresh.
+the same run. `--base RUN` names another base run for both, and `--cold` starts afresh. `--option keep_shadow_prices=true` keeps the base's prices as they are.
 
 ## How sure a result is: a study
 
@@ -242,8 +242,8 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
 
 ## The browser app
 
-`choicegraph ui PROJECT` opens the project in a local browser app (experimental; `reference/ui.md`). Offer it when the user wants to see or change
-things: a model as a table, constants and settings, the run order, starting and watching a run or a calibration, and saved runs side by side. Its
+`choicegraph ui PROJECT` opens the project in a local browser app (experimental; `reference/ui.md`). In a folder without a project it opens on a
+page that opens or makes one. Offer it when the user wants to see or change things: a model as a table, constants and settings, the run order, starting and watching a run or a calibration, and saved runs side by side. Its
 Explain tab shows one household's day on a map with the reasons for each choice: offer it when the user asks whether a run's days make sense.
 **A whole model** there says why many or few took an option, with a slider for what if a cost or a time counted for less. Its Results tab shows how
 many could take each option beside how many did: offer it when a share looks wrong. After an edit, its Run tab runs only what changed, from a run
