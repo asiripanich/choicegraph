@@ -320,6 +320,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "app-step-settings",
+        "Settings of a step",
+        "0:45",
+        "ui-model",
+        "Sample more zones, change how shadow prices are found, and give a step memory of its own, each with a control.",
+        section="#settings-of-a-step",
+        commit="0000000000000000000000000000000000000000",
+        group="videos-app",
+    ),
+    Video(
         "app-add-step",
         "Add a step",
         "0:49",

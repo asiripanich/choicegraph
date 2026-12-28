@@ -1,6 +1,6 @@
 # Build a model in the app
 
-**Change when an option can be chosen, what a term reads, how the options are nested and what runs when, and add steps, without opening a file.**
+**Change the rules, formulas and nests of a model, every setting of a step and what runs when, and add steps, without opening a file.**
 This page is about the models of [the browser app](ui.md), whose first page shows how to read one, and change its numbers and terms.
 
 ```{raw} html
@@ -28,6 +28,31 @@ constants and functions that fit show as you type.
 - **Take out the nest** leaves its options in the nest around it.
 - **Add an option**, on **Alternatives**: give it a name, and an option to **start from**. The new one then has the same coefficients, rules, attributes and
   nest, and you change what differs. **Take out** removes an option from all of them.
+
+## Settings of a step
+
+```{raw} html
+:file: _generated/showcase/video-app-step-settings.html
+```
+
+![The Settings tab of workplace_location: 50 zones sampled for each worker, which was 30, with Undo beside it, and under it how the shadow prices are found](ui-step-settings.png)
+
+**Settings**, the last tab of a model, has a row for each thing that the step can be told. A row says what the setting does and where its value comes from: the
+starter, this project, or the standard value that holds when nobody says another. A step that is not a model has them under **Reads** and **Writes**.
+
+| Under | You set |
+|---|---|
+| **Which zones** | whether each person looks at every zone or at a sample, its size, and how it is drawn ([sampling](models/spec.md#sampling-alternatives)) |
+| **Shadow prices** | whether everyone has to fit, the places in each zone, and how the prices are found ([shadow pricing](models/shadow-pricing.md)) |
+| **Time windows** | whose hours a tour or trip takes up, and what it knows of the one before |
+| **Its own settings** | what this kind of step takes, such as the person types that count as workers |
+| **The model** | whether it has nests, what happens to a row with no option available, and whose reasons a run keeps |
+| **The step** | [blocks](workers-memory-chunks.md#blocks-for-one-step-blocks) and [memory](workers-memory-chunks.md#chunks-chunk-mb) of its own, and the sentence that says what it does |
+
+- **A value in grey** comes from the starter, or is the standard one. Type over it to set your own, and empty the box to have it back.
+- **More settings** opens those that one hardly ever changes. One that you change stays in view.
+- **Set by the extension** lists what the step's code needs as it is.
+- **Add a setting** is for one that has no row yet. A misspelt one, or one that the step does not take, shows under **Does not fit**.
 
 ## Add a step
 
