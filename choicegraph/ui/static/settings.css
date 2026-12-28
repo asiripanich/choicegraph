@@ -7,23 +7,23 @@
 .srow.under { min-height: 0; padding-top: 4px; padding-bottom: 4px; }
 .srow.under .sname { padding-left: 16px; }
 .shead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; padding: 20px 20px 6px; border-bottom: 1px solid var(--thin); }
-.shead h2 { font-size: 14.5px; font-weight: 600; }
-.sname { font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
-.sname > .mono { font-size: 13px; }
-.sname small { display: block; font: 12.5px/1.4 var(--sans); color: var(--mut); }
-.sname small.mono { font: 11.5px/1.4 var(--mono); }
+.shead h2 { font-size: var(--t-head); font-weight: 600; }
+.sname { font-size: var(--t-body); font-weight: 500; overflow-wrap: anywhere; }
+.sname > .mono { font-size: var(--t-body); }
+.sname small { display: block; font: var(--t-small)/1.4 var(--sans); color: var(--mut); }
+.sname small.mono { font: var(--t-code)/1.4 var(--mono); }
 .sctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.ssays { font-size: 12.5px; color: var(--mut); overflow-wrap: anywhere; }
+.ssays { font-size: var(--t-small); color: var(--mut); overflow-wrap: anywhere; }
 .ssays .warn { margin-top: 2px; }
-.sfrom { font-size: 12.5px; color: var(--mut); display: flex; flex-direction: column; align-items: flex-start; }
+.sfrom { font-size: var(--t-small); color: var(--mut); display: flex; flex-direction: column; align-items: flex-start; }
 .sfrom.row-gap { flex-direction: row; align-items: center; }
 .sfrom .own { color: var(--ink); }
 .sfrom .was { color: var(--bad); overflow-wrap: anywhere; }
-.sfrom .link { font-size: 12.5px; }
-.sbox { width: 96px; max-width: 100%; border: 1px solid var(--edge); border-radius: 6px; background: #fff; padding: 5px 8px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.sfrom .link { font-size: var(--t-small); }
+.sbox { width: 96px; max-width: 100%; border: 1px solid var(--edge); border-radius: 6px; background: #fff; padding: 5px 8px; text-align: right; font-size: var(--t-body); font-variant-numeric: tabular-nums; }
 .sbox.left { width: 150px; text-align: left; }
 .sbox.wide { width: 300px; }
-.sbox.mono { font: 12.5px var(--mono); }
+.sbox.mono { font: var(--t-code) var(--mono); }
 .sbox:hover, .settings select:hover { border-color: var(--edge-strong); }
 .sbox:focus, .snote input:focus { border-color: var(--acc); outline: 2px solid #d9c5fb; outline-offset: 0; background: #fff; }
 .sbox.edited, .settings select.edited { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); }
@@ -35,21 +35,21 @@
 .switch i { position: absolute; left: 2px; top: 2px; width: 17px; height: 17px; border-radius: 50%; background: #fff; }
 .switch[aria-checked="true"] { background: var(--acc); }
 .switch[aria-checked="true"] i { left: 17px; }
-.snote { display: flex; align-items: center; gap: 4px; flex: 1 0 100%; font: 11.5px var(--mono); color: var(--mut); }
+.snote { display: flex; align-items: center; gap: 4px; flex: 1 0 100%; font: var(--t-code) var(--mono); color: var(--mut); }
 .snote input { flex: 1; min-width: 0; border: 1px solid transparent; border-radius: 5px; background: transparent; padding: 2px 5px; font: inherit; color: inherit; }
 .snote input:hover { border-color: var(--edge); }
-.sone { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--edge); border-radius: 6px; padding: 2px 4px 2px 8px; font-size: 12px; }
+.sone { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--edge); border-radius: 6px; padding: 2px 4px 2px 8px; font-size: var(--t-small); }
 .sone button { border: 0; background: transparent; padding: 0 4px; color: var(--mut); }
 .sadd { padding: 10px 20px 4px; }
 .sfile { padding: 14px 20px 0; }
-.sfixed { padding: 14px 20px 0; font-size: 13px; }
-.sfixed summary { cursor: pointer; color: var(--acc); font-size: 12.5px; }
+.sfixed { padding: 14px 20px 0; font-size: var(--t-body); }
+.sfixed summary { cursor: pointer; color: var(--acc); font-size: var(--t-small); }
 .sfixed dl { margin: 6px 0 0; max-width: 900px; }
 .sfixed dl div { display: grid; grid-template-columns: minmax(120px, 230px) minmax(0, 1fr); gap: 2px 14px; padding: 4px 0; border-bottom: 1px solid var(--thin); }
-.sfixed dt, .sfixed dd { margin: 0; font-size: 12.5px; overflow-wrap: anywhere; }
+.sfixed dt, .sfixed dd { margin: 0; font-size: var(--t-small); overflow-wrap: anywhere; }
 .sfixed dd { color: var(--mut); }
-.spage b { display: block; font-weight: 500; font-size: 13.5px; }
-.spage small { display: block; font-size: 12px; font-weight: 400; color: var(--mut); }
+.spage b { display: block; font-weight: 500; font-size: var(--t-body); }
+.spage small { display: block; font-size: var(--t-small); font-weight: 400; color: var(--mut); }
 .spage[aria-current="true"] small { color: #c9c9d3; }
 @container settings (max-width: 1130px) {  /* what a setting does goes under its control */
   .srow { grid-template: auto 1fr / minmax(170px, 230px) minmax(0, 1fr) 116px; }
@@ -64,33 +64,32 @@
   .srow .sfrom { grid-column: 2; grid-row: 1; align-items: flex-end; text-align: right; max-width: 150px; padding-top: 0; }
   .srow .sctl, .srow .ssays { grid-column: 1 / -1; grid-row: auto; }
   .srow.adding .sname, .srow.adding .sfrom { grid-column: 1 / -1; grid-row: auto; max-width: none; }
-  .sbox { min-height: 42px; font-size: 16px; width: 112px; }
-  .sbox.mono { font-size: 15px; }
+  .sbox { min-height: 42px; width: 112px; }
   .sbox.wide { width: 100%; }
   .segs.framed { width: 100%; }
   .segs.framed .seg { flex: 1; min-height: 38px; padding: 4px 6px; }
   .switch { width: 46px; height: 28px; border-radius: 14px; }
   .switch i { width: 24px; height: 24px; }
   .switch[aria-checked="true"] i { left: 20px; }
-  .snote input { min-height: 34px; font-size: 13px; }
+  .snote input { min-height: 34px; font-size: var(--t-body); }
 }
 /* The Data page (project-data.js): a table opens on its columns, each beside the one of the file that fills it */
 .settings > .toget { margin: 14px 20px 6px; }
 .stable .fitted { color: var(--good); }
 .stable.open { border-bottom: 0; }
-.stable .ssays .link { font-size: 12.5px; }
+.stable .ssays .link { font-size: var(--t-small); }
 .sopen { border-bottom: 1px solid var(--thin); padding: 0 20px 14px; }
 .cmatch { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
 .cm { display: grid; grid-template-columns: minmax(180px, 1.2fr) minmax(220px, 1.2fr) minmax(120px, 1fr); gap: 4px 16px; align-items: center; padding: 6px 12px; border-top: 1px solid var(--thin); }
 .cm > * { min-width: 0; }
-.cm.chd { border-top: 0; background: var(--soft); font-size: 12px; color: var(--mut); padding: 5px 12px; }
+.cm.chd { border-top: 0; background: var(--soft); font-size: var(--t-small); color: var(--mut); padding: 5px 12px; }
 .cm.lost { box-shadow: inset 3px 0 0 var(--bad); }
-.cn b { font-size: 12.5px; font-weight: 500; }
-.cn small { display: block; font-size: 12px; line-height: 1.35; color: var(--mut); overflow-wrap: anywhere; }
+.cn b { font-size: var(--t-small); font-weight: 500; }
+.cn small { display: block; font-size: var(--t-small); line-height: 1.35; color: var(--mut); overflow-wrap: anywhere; }
 .cc { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.cc select { max-width: 100%; width: 190px; font: 12.5px var(--mono); }
+.cc select { max-width: 100%; width: 190px; font: var(--t-code) var(--mono); }
 .cc select.unset { font-family: var(--sans); color: var(--bad); }
-.cv { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cv { font-size: var(--t-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ctake { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 9px 12px; border-top: 1px solid var(--thin); background: var(--acc-bg); }
 .smore { padding-top: 10px; }
 .smore .srow { padding-left: 0; padding-right: 0; }
@@ -99,8 +98,8 @@
 @container settings (max-width: 600px) {
   .cm { grid-template-columns: minmax(0, 1fr); padding: 10px 12px; }
   .cm.chd { display: none; }
-  .cc select { width: 100%; min-height: 42px; font-size: 15px; }
+  .cc select { width: 100%; min-height: 42px; }
   .cc .link, .stable .ssays .link, .smore > .link { min-height: 38px; }
   .ctake .btn, .settings .sadd .btn { min-height: 42px; }
-  .settings .sadd select { width: 100%; min-height: 42px; font-size: 15px; }
+  .settings .sadd select { width: 100%; min-height: 42px; }
 }

@@ -175,10 +175,12 @@ const stayBlock = (h, p, s) => {
   return { kind: home ? "home" : "stay", n: p.n, from: s.from, to: s.to, choice: by && !home ? by.why.where : null, trip: s.by, tour: by && by.tour, text: [what, home ? "" : h.place(s.zone)],
     says: `${p.name}: ${home ? "at home" : `${lower(what)}, ${h.place(s.zone)}`}, ${span(s.from, s.to)}` };
 };
+// clear: when a tour that is made from this one covers it, so that its words end before that
 const tourBlock = (h, p, tour) => {
-  const its = p.trips.map(h.trip).filter((x) => x.tour === tour.id), from = Math.min(...its.map((x) => x.leave)), to = Math.max(...its.map((x) => x.arrive));
+  const trips = p.trips.map(h.trip), its = trips.filter((x) => x.tour === tour.id), from = Math.min(...its.map((x) => x.leave)), to = Math.max(...its.map((x) => x.arrive));
+  const inside = new Set(h.tours.filter((x) => x.parent === tour.id).map((x) => x.id)), clear = Math.min(to, ...trips.filter((x) => inside.has(x.tour)).map((x) => x.leave));
   const when = h.choices.find((c) => c.kind === "when" && c.tour === tour.id && c.trip === null);
-  return { kind: tour.parent === null ? "tour" : "tour hh-inner", n: p.n, from, to, choice: when ? when.id : its[0].why.when, trip: null, tour: tour.id, text: [tour.says || "Tour", span(from, to)],
+  return { kind: tour.parent === null ? "tour" : "tour hh-inner", n: p.n, from, to, clear, choice: when ? when.id : its[0].why.when, trip: null, tour: tour.id, text: [tour.says || "Tour", span(from, to)],
     says: `${p.name}: ${lower(tour.says)}, ${span(from, to)}` };
 };
 // the lines of How, always in this order. The last is for the modes whose words say nothing that has an icon, such as a ferry
@@ -258,7 +260,7 @@ export function Timeline({ h, n, choice, clock, open, skip }) {
   };
   const later = (b) => choice && b.choice && !marked.has(b) && (h.choice(b.choice) || choice).at > choice.at;
   const block = (b, laned) => {
-    const px = wide * (b.to - b.from) / (to - from), trip = b.kind === "trip";
+    const px = wide * ((b.clear || b.to) - b.from) / (to - from), trip = b.kind === "trip";
     const go = b.choice ? () => open({ choice: b.choice }) : n ? null : () => open({ n: b.n });
     const props = { key: `${b.kind}${b.from}`, title: b.says, class: `hh-b hh-${b.kind}${marked.has(b) ? " hh-sel" : later(b) ? " hh-later" : ""}`,
       style: { left: at(b.from), width: `${(100 * ((trip ? Math.max(b.to, b.from + SHORT) : b.to) - b.from) / (to - from)).toFixed(3)}%`, [trip ? "background" : "--hh-own"]: colourOf(b.n), "--hh-pale": PALE[b.n] || PALE[0] } };

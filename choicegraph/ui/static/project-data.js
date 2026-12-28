@@ -107,7 +107,7 @@ export function Fetches({ rows, changes, set, undo, open, post, shown }) {
     const out = await post({ op: "set_key", file: FILE, path: ["fetch", form.name.trim()], value: { files, command: form.command.trim() }, was: null, page: "data" });
     if (out) { setForm(null); shown(out.page); }
   };
-  const box = (key, says) => html`<input class="sbox left wide" aria-label=${says} placeholder=${says} spellcheck="false" value=${form[key]} onInput=${(e) => setForm({ ...form, [key]: e.target.value })} />`;
+  const box = (key, says) => html`<input class="sbox left wide" aria-label=${says} placeholder=${says} value=${form[key]} onInput=${(e) => setForm({ ...form, [key]: e.target.value })} />`;
   return html`<section class="sfetch"><div class="shead"><h2>Commands that bring files</h2><span class="mut sm">Shown to anyone who opens the project without them. The app never runs one</span></div>
     ${rows.length ? html`<${Rows} rows=${rows} changes=${changes} set=${set} undo=${undo} open=${open} />` : null}
     ${form ? html`<div class="srow adding" onKeyDown=${(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") save(); if (e.key === "Escape") setForm(null); }}>
@@ -161,7 +161,7 @@ function NewOne({ more, choices, taken, add, close }) {
   const save = () => { if (ready) add(name.trim(), number.trim()); };
   return html`<div class="srow adding" onKeyDown=${(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") save(); if (e.key === "Escape") close(); }}>
     <div class="sname">${times ? "Read times a number" : "Skims over them"}</div>
-    <div class="sctl"><input ref=${box} class=${`sbox left mono${times ? "" : " wide"}`} list=${times ? null : "skims-to-lay-over"} aria-label=${times ? "Which skims" : "File of the skims"} placeholder=${times ? "*_FAR" : "a file"} spellcheck="false" value=${name} onInput=${(e) => setName(e.target.value)} />
+    <div class="sctl"><input ref=${box} class=${`sbox left mono${times ? "" : " wide"}`} list=${times ? null : "skims-to-lay-over"} aria-label=${times ? "Which skims" : "File of the skims"} placeholder=${times ? "*_FAR" : "a file"} value=${name} onInput=${(e) => setName(e.target.value)} />
       ${times ? html`<span class="mut">×</span><input class="sbox" inputmode="decimal" aria-label="Number" placeholder="1.2" value=${number} onInput=${(e) => setNumber(e.target.value)} />` : html`<datalist id="skims-to-lay-over">${choices.map((c) => html`<option value=${c}></option>`)}</datalist>`}</div>
     <div class="ssays">${wrong ? html`<span class="warn">${wrong}</span>` : times ? "* is any text, a|b is either. 1.2 is 20% more. For one scenario, see the Scenarios tab." : "A skim that both have is read from this one."}</div>
     <div class="sfrom row-gap"><button class="btn strong" disabled=${!ready} onClick=${save}>Add</button><button class="link" onClick=${close}>Cancel</button></div></div>`;

@@ -95,7 +95,7 @@ function Picked({ model, tree, chosen, move, edit, clear }) {
   const nest = chosen.length === 1 && nests.find((n) => n.code === chosen[0]);
   return html`<div class="nbar row-gap" role="region" aria-label="What is picked"><b>${chosen.map(nameOf).join(", ")}</b>
     ${places.length ? html`<label class="sm">Move to <select value="?" onChange=${(e) => move(chosen, e.target.value)}><option value="?" disabled>choose a nest</option>${places.map((n) => html`<option value=${n.code}>${n.name}${n.code && n.code !== n.name ? ` (${n.code})` : ""}</option>`)}</select></label>` : null}
-    ${around.size === 1 ? html`<label class="sm">New nest <input class="txt" value=${name} spellcheck="false" placeholder=${inCase(model, "active")} onInput=${(e) => setName(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") make(); }} /></label><button class="btn" disabled=${!name.trim()} onClick=${make}>Make a nest of ${chosen.length === 1 ? "it" : "them"}</button>` : null}
+    ${around.size === 1 ? html`<label class="sm">New nest <input class="txt" value=${name} placeholder=${inCase(model, "active")} onInput=${(e) => setName(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") make(); }} /></label><button class="btn" disabled=${!name.trim()} onClick=${make}>Make a nest of ${chosen.length === 1 ? "it" : "them"}</button>` : null}
     ${nest ? html`<button class="btn" onClick=${async () => { if (await edit("delete_nest", { name: nest.code })) clear(); }}>Take out the nest</button>` : null}
     <button class="link" onClick=${() => { setName(""); clear(); }}>Clear</button></div>`;
 }

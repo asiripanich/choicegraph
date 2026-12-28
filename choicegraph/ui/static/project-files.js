@@ -103,6 +103,6 @@ function TextBox({ file, text, setText, refused }) {
   const count = text.split("\n").length;
   return html`${refused ? html`<p class="pbad" role="alert">${refused}</p>` : null}
     <div class="ptext"><div class="pnos" aria-hidden="true"><div ref=${numbers}>${Array.from({ length: count }, (_, k) => html`<span key=${k} class=${k + 1 === bad ? "bad" : ""}>${k + 1}</span>`)}</div></div>
-      <textarea ref=${box} aria-label=${`The text of ${file}`} aria-invalid=${refused ? "true" : null} spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" value=${text} onInput=${(e) => setText(e.target.value)}
+      <textarea ref=${box} aria-label=${`The text of ${file}`} aria-invalid=${refused ? "true" : null} wrap="off" value=${text} onInput=${(e) => setText(e.target.value)}
         onScroll=${(e) => { numbers.current.style.transform = `translateY(${-e.target.scrollTop}px)`; }}></textarea></div>`;
 }

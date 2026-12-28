@@ -1,6 +1,7 @@
 """`choicegraph run PROJECT` saves to PROJECT/runs/NAME; run.json says how the run is going."""
 
 import errno
+import importlib.metadata
 import io
 import json
 import os
@@ -50,6 +51,16 @@ def loop_run(tmp_path_factory):
 
 def meta(folder):
     return json.loads((folder / "run.json").read_text())
+
+
+def test_a_run_says_which_choicegraph_made_it_from_any_folder(ran, monkeypatch):
+    """In a browser tab it is installed in the folder that Python begins in, and a run changes the folder."""
+
+    def lost(name):
+        raise importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(importlib.metadata, "version", lost)
+    assert runs.version() == choicegraph.__version__ == meta(ran / "runs" / "base")["choicegraph"]
 
 
 def test_a_run_is_saved_to_runs_base_and_says_what_it_is(ran):
