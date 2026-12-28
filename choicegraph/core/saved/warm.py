@@ -34,8 +34,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import polars as pl
+
 from ...errors import SpecError
 from ...machine.files import insist
+from ..choices.expected import by_simulation
 from ..packages.runplan import DEFAULT_FLOW
 from ..settings import scenarios
 from ..settings.options import KEEP_PRICES_OPTION
@@ -184,6 +187,12 @@ def find(
         prices = None if off else saved
         if keep and off:
             raise SpecError(f"{KEEP_PRICES_OPTION}: there are no shadow prices of the base run to keep{off}")
+        if keep and (closed := closed_zones(saved)):
+            raise SpecError(
+                f"{KEEP_PRICES_OPTION}: {named} found the shadow prices of {', '.join(closed)} with method: simulation, which closes "
+                "full zones and leaves no price to keep. Give them method: expected in project.yaml "
+                "(steps: MODEL: {shadow_pricing: {method: expected, fail_threshold: null}}) and run the base again"
+            )
         line = f"start from those of {named}; --cold starts afresh"
         line = f"start afresh{off}" if off else f"those of {named}, kept as they are" if keep else line
         lines.append(f"shadow prices: {line}")
@@ -197,6 +206,11 @@ def find(
             stacklevel=4,  # who called resume
         )
     return Warm(times, prices, tuple(lines), keep and prices is not None, given)
+
+
+def closed_zones(prices: Path) -> list[str]:
+    """The models of this folder of shadow prices whose full zones were closed (method: simulation), so that they have none."""
+    return [file.stem for file in sorted(prices.glob("*.parquet")) if by_simulation(pl.read_parquet(file))]
 
 
 def _keeps(project: Project) -> bool:

@@ -317,7 +317,10 @@ class ModelCall:
                 f"{self.spec.name} has its utilities computed on the tables as the run ended, and steps after it wrote what it reads: {shown}"
             )
         elif self.spec.prepare is not None and self.spec.prepare.python:
-            self.note(f"{self.spec.name}: its prepare: python function may read columns that later steps wrote")
+            self.note(
+                f"{self.spec.name}: the Python function {self.spec.prepare.python} prepares its rows, and nothing tells whether it "
+                "reads a column that later steps wrote"
+            )
 
     @functools.cached_property
     def _prepared(self) -> tuple:

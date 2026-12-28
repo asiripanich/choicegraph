@@ -6,7 +6,7 @@ can change between releases, and no compatibility shims are kept.
 ## Unreleased
 
 - **Who gains from a scenario, in dollars and minutes a day.** `choicegraph compare NAME --benefits` says what a scenario is worth to the households, for everyone and by income,
-  or by any other column of the households and people with `--by`. The Results tab of the browser app has it as **Who gains**, by group and on a map. It is the change of the
+  or by any other column of the households and people with `--by`. The Results tab of the browser app has it as **Who gains**, by group and on a map, where a model has `benefits:`. It is the change of the
   logsum of the trip mode choice by the rule of a half, needs `method: eet`, and says what it leaves out ([Who gains, and how much](docs/who-gains.md)).
 - **`benefits:` in a spec says how much utility a dollar and a minute are**, and `choicegraph lint` checks it by raising the skims that `check:` names. The trip mode choices of
   the MTC and SANDAG starters have it, and that of `examples/brisbane` in minutes ([Say what a dollar is worth](docs/who-gains.md#say-what-a-dollar-is-worth)).

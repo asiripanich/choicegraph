@@ -30,6 +30,8 @@ function amount(view, measure, x, plus = "") {
   const sign = !/[1-9]/.test(said) ? "" : x < 0 ? MINUS : plus;
   return `${sign}${measure === "money" ? view.currency : ""}${said}`;
 }
+// a sentence that starts with the name of a run or a model keeps the name as it is
+const sentence = (s) => /^\w*(_|:)/.test(s) ? s : first(s);
 const between = (view, measure, { low, high }) => `${amount(view, measure, low, "+")} and ${amount(view, measure, high, "+")}`;
 const ofPeople = (share) => share < 0.0005 ? "none" : share < 0.005 ? "almost none" : share > 0.995 && share < 1 ? "almost all" : share === 1 ? "all" : `${Math.round(100 * share)}%`;
 const people = (view) => view.unit === "persons" ? "people" : view.unit;
@@ -53,7 +55,7 @@ export function Gains({ base, runs, run, asks, found, go, some, clear }) {
     ${wrong ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${wrong}</p><div class="row-gap">
       ${some ? html`<button class="btn" onClick=${clear}>Clear filters</button>` : null}${asks.by || asks.area ? html`<button class="btn" onClick=${() => go({ by: "", area: "" })}>Start with the usual groups</button>` : null}</div></section>` : null}
     ${wait ? html`<${Working}>Asking the people of both runs what the other one is worth to them. The first time for two runs, this can take a minute; then it is kept.<//>` : null}
-    ${view && !wrong ? html`<div class=${wait ? "cresult cdim" : "cresult"} inert=${wait}>${view.why ? html`<section class="ccard cstate"><h2>Who gains can't be told</h2><p>${first(view.why)}${/[.!?]$/.test(view.why) ? "" : "."}</p>
+    ${view && !wrong ? html`<div class=${wait ? "cresult cdim" : "cresult"} inert=${wait}>${view.why ? html`<section class="ccard cstate"><h2>Who gains can't be told</h2><p>${sentence(view.why)}${/[.!?]$/.test(view.why) ? "" : "."}</p>
         <p class="mut"><a class="link" href=${GUIDE} target="_blank" rel="noreferrer">What it needs</a></p></section>`
       : map !== !!view.map || map && !ground.view ? null : html`<${Card} view=${view} ground=${ground.view} go=${go} />`}</div>` : null}`;
 }
@@ -128,7 +130,7 @@ function Note({ view, main, per }) {
       ${same ? ` Of the ${amount(view, main, Math.abs(all))}${per}, ${amount(view, main, Math.abs(kept))} is what ${all < 0 ? "the trips they still make got worse by" : "the trips they made anyway got better by"}. The rest is from trips that they changed.` : ""}</p>
     ${view.in_money ? html`<p class="mut">A dollar is worth less to those who have more of them. A minute counts the same for everybody.${vot ? ` Here an hour is ${view.currency}${vot.value} for everyone: ${vot.source}.` : ""}</p>` : null}
     ${asked < there ? html`<p class="mut">Worked out for ${whole(asked)} of the ${whole(there)} households, evenly spread.</p>` : null}
-    ${view.notes.map((n) => html`<p class="mut" key=${n}>${first(n)}.</p>`)}
+    ${view.notes.map((n) => html`<p class="mut" key=${n}>${sentence(n)}.</p>`)}
     <p class="mut">Not in here: what the scenario costs to build and run, what tolls, fares and fuel tax bring in, crashes and emissions. <a class="link" href=${GUIDE} target="_blank" rel="noreferrer">How it is worked out</a></p>
   </div>`;
 }

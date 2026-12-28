@@ -113,7 +113,16 @@ other reason than the prices, and it blurs who gains. To keep the prices of the 
 $ choicegraph run --scenario dearer_driving --option keep_shadow_prices=true
 ```
 
-Or for good, in `project.yaml`: `options: {keep_shadow_prices: true}`. Keep them when costs and times change. When jobs or homes move, let the scenario find its own.
+The MTC and SANDAG starters find their prices as ActivitySim does, by closing the zones that are full, and that leaves no prices to keep. So first change how they are found, in
+`project.yaml`, and run the base again:
+
+```yaml
+steps:
+  activitysim.workplace_location: {shadow_pricing: {method: expected, fail_threshold: null}}
+  activitysim.school_location: {shadow_pricing: {method: expected, fail_threshold: null}}
+```
+
+To keep the prices in every scenario, put `options: {keep_shadow_prices: true}` there too. Keep them when costs and times change. When jobs or homes move, let the scenario find its own.
 
 (say-what-a-dollar-is-worth)=
 ## Say what a dollar is worth

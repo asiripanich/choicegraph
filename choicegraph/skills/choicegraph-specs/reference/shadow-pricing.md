@@ -154,7 +154,7 @@ The expected, ctramp and daysim methods start from prices already found: inside 
 `choicegraph run . --option shadow_prices=runs/base`, else, in a
 [scenario's run](https://cg.amarin.dev/stable/scenarios.html), from its base run's prices, for each zone whose target
 the scenario leaves the same (`--cold` starts afresh). The simulation method always
-starts afresh. With `--option keep_shadow_prices=true` a scenario takes the base run's prices as they
+starts afresh, and leaves no prices to keep. With `--option keep_shadow_prices=true` a scenario takes the base run's prices as they
 are, for every zone, so that only its own changes move people
 ([Who gains](https://cg.amarin.dev/stable/who-gains.html#keep-the-shadow-prices)). A choice among entities in a loop starts from the prices of the iteration
 before.

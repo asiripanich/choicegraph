@@ -52,6 +52,7 @@ from ..saved.asked import even
 from ..saved.beside import other_people
 from ..saved.results import Results
 from ..saved.runs import CONFIG
+from ..saved.warm import closed_zones
 from ..settings.extends import package_files
 from ..steps.steps import ModelStep
 from ..world.layout import Layout
@@ -242,9 +243,11 @@ def _of_prices(run: Project) -> list[str]:
     prices = Layout.of(run._saved_run or "").shadow
     if meta.get("kept_prices") or not (prices.is_dir() and any(prices.glob("*.parquet"))):
         return []
+    how = "run it with --option keep_shadow_prices=true to keep those of the base"
+    if closed := closed_zones(prices):
+        how = f"give {' and '.join(closed)} shadow_pricing: method: expected in both runs, and keep the prices of the base"
     return [
-        f"{_name(run)} found its shadow prices again, so where people work or study changes for another reason too: run it with "
-        "--option keep_shadow_prices=true to keep those of the base"
+        f"{_name(run)} found its shadow prices again, so where people work or study changes for another reason too: {how}"
     ]
 
 

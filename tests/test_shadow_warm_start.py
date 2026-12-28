@@ -225,4 +225,4 @@ def test_prices_that_cannot_be_kept_stop_the_run(tmp_path, capsys):
     pull(sim)
     assert main(["run", str(sim), *QUIET]) == 0
     assert main(["run", str(sim), "--scenario", "pull", *KEEP, *QUIET]) == 1
-    assert "the simulation method finds no prices that another run could keep" in capsys.readouterr().err
+    assert "with method: simulation, which closes full zones and leaves no price to keep" in capsys.readouterr().err
