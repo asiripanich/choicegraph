@@ -7,6 +7,14 @@ const FIRST = 1500;  // the lines of a long file that are drawn before the rest 
 export const fileAddress = (file) => ["project", "files", file].filter(Boolean).map(encodeURIComponent).join("/");
 const folderOf = (file) => file.slice(0, file.lastIndexOf("/") + 1);
 
+// the page that runs the app in a browser tab gives a way to keep the project (scripts/ui_tab/page.js); an installed app has it in a folder
+function Download() {
+  const [busy, setBusy] = useState(false);
+  if (!window.inTab) return null;
+  const get = () => { setBusy(true); window.inTab.download().catch(() => {}).then(() => setBusy(false)); };
+  return html`<p class="say"><button class="btn" disabled=${busy} onClick=${get}>${busy ? "Making the zip…" : "Download this project"}</button> <span class="mut sm">A zip without the runs, for choicegraph ui on your computer</span></p>`;
+}
+
 const stands = (f) => f.against ? f.changed ? `${plural(f.changed, "line")} not as in ${f.against}` : `As ${f.against} has it` :
   f.new ? "New, made in the app" : f.changed ? `${plural(f.changed, "line")} changed in the app` : "";
 
@@ -25,7 +33,7 @@ export function ProjectFiles({ file, visit, save, reads }) {
   const open = all.files.find((f) => f.file === file) || (file ? null : first);
   const folders = [...new Set(all.files.map((f) => folderOf(f.file)))];
   return html`<div class="head"><h1>Files</h1><p class="mut say">What you change in the app is written in these files. A line that is not as it was is marked.</p>
-      <dl class="pfacts"><div><dt>Name</dt><dd>${all.name}</dd></div>${all.extends.length ? html`<div><dt>Extends</dt><dd class="mono">${all.extends.join(", ")}</dd></div>` : null}</dl></div>
+      <dl class="pfacts"><div><dt>Name</dt><dd>${all.name}</dd></div>${all.extends.length ? html`<div><dt>Extends</dt><dd class="mono">${all.extends.join(", ")}</dd></div>` : null}</dl><${Download} /></div>
     ${all.error ? html`<div class="notice" role="alert"><span><b>A file does not read.</b> ${all.error}<br />Mend it here: pick it, and press Edit as text.</span></div>` : null}
     <div class=${`sheet pfiles${file ? " picked" : ""}`}>
       <nav class="plist" aria-label="Files of the project">${folders.map((folder) => html`<section key=${folder}>
