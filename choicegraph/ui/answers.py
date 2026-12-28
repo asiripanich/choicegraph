@@ -22,6 +22,7 @@
     GET signature       changes when a file of the project changes; the page asks every two seconds
     GET changes         what the project changes in its models and steps, one change at a time (history.py)
     GET runs            the saved runs, what the Run form can tick, and what the app was asked to run (runner.py)
+    GET study?name=     what a study would run, and how much of it is there (studying.py)
     GET progress?name=  how a saved run went, or goes: its steps with their times, the passes of its loops, its log (runner.py)
     GET run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py), and
                              the report of a calibration (calibration.py)
@@ -74,6 +75,7 @@ from . import (
     network,
     pages,
     scenario_sheet,
+    studying,
     summary_edit,
 )
 from .workspace import Workspace
@@ -150,6 +152,8 @@ class Answers:
                 return {"changes": ws.changes()}
             case "runs":
                 return ws.runs()
+            case "study":
+                return studying.ahead(ws, name)
             case "progress":
                 return ws.runner.of(name)
             case "run":

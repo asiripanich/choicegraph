@@ -52,6 +52,19 @@
 .scn-cell input:hover::placeholder, .scn-cell input:focus::placeholder { color: #74757f; opacity: 1; }
 .scn-was { display: flex; gap: 8px; padding: 0 9px 2px; font-size: var(--t-small); color: var(--bad); }
 .scn-was .link { padding: 0; font-size: var(--t-small); }
+/* the studies, whose cells are ranges */
+.scn-row > .first { border-left: 2px solid var(--edge-strong); }
+.scn-name em { display: block; font: 600 var(--t-small)/1.5 var(--sans); color: var(--mut); }
+.scn-draws { font-size: var(--t-small); line-height: 1.7; margin: 1px 0 3px; overflow-wrap: anywhere; }
+.scn-draws .sbox { width: 52px; padding: 2px 6px; font-size: var(--t-small); }
+.scn-draws .link { padding: 0; }
+.scn-cell.not { background: repeating-linear-gradient(135deg, var(--soft) 0 5px, #fff 5px 10px); }
+.scn-row .scn-called { padding: 0 9px 2px; }
+.scn-title { flex-wrap: wrap; row-gap: 3px; }
+.scn-ways { flex: 1 0 100%; margin: 0; }
+.scn-ways .mono { font-size: var(--t-small); white-space: nowrap; }
+.scn-study .srow { padding-left: 10px; padding-right: 10px; }
+.scn-study h2 { font-size: var(--t-body); margin: 0; }
 .scn-more, .scn-else, .scn-none { position: sticky; left: 0; width: 100cqw; }
 .scn-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 14px 20px 10px; }
 .scn-none { padding: 18px 20px 0; }
