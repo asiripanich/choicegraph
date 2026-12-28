@@ -2,6 +2,10 @@
 
 **A forecast is a range, not a number.** choicegraph shows how far chance could move each result by itself, and works out the rest when you ask.
 
+```{raw} html
+:file: _generated/showcase/video-range-on-forecasts.html
+```
+
 ![Three doubts of a forecast. Chance is shown by itself, by choicegraph compare. The errors of the coefficients and the inputs take a study, made when you ask. The model itself is in no range: test it on what it has not seen](_static/how-sure.svg)
 
 | The doubt | Where you see it | More households |

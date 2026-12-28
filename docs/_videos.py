@@ -74,6 +74,14 @@ VIDEOS = (
         "Double the transit fares in a small file, compare with the base run, and see how sure the answer is.",
     ),
     Video(
+        "range-on-forecasts",
+        "A range on every forecast",
+        "1:37",
+        "how-sure",
+        "How far chance could move a result, what a survey leaves open, and a forecast for Brisbane with its range.",
+        commit="1c4f270f1ab5bda440c06f27fa6250e03585c6d2",
+    ),
+    Video(
         "studies",
         "How sure is a forecast?",
         "1:51",
