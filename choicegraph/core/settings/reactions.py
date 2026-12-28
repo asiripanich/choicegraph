@@ -29,6 +29,7 @@ project that only knows the share of fuel writes `dearer_driving: {share: 0.6}`;
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -40,7 +41,6 @@ from ..._near import near
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...yaml_lines import at_file, key_lines, shown
-from ..saved.runs import check_name
 from ..steps.steps import ModelStep
 
 if TYPE_CHECKING:
@@ -50,6 +50,7 @@ if TYPE_CHECKING:
 
 FILE = "reactions.yaml"
 BY = 1.1
+_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")  # a run has it
 
 
 @dataclass(frozen=True)
@@ -143,10 +144,8 @@ def dump(chain: list[Layer]) -> str:
 
 def _parsed(name: str, body: Mapping[str, Any], at: str) -> Reaction:
     here = f"{at}: {name}"
-    try:
-        check_name(name)  # a run has it
-    except SpecError as exc:
-        raise SpecError(f"{here}: {exc}") from None
+    if not _NAME.fullmatch(name):
+        raise SpecError(f"{here}: a test's name is letters, digits, '-', '_' and '.', and does not start with a dot")
     said = {k: v for k, v in body.items() if v is not None}
     by = float(said.get("by", BY))
     if not by > 0 or by == 1:
