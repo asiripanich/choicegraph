@@ -67,6 +67,10 @@ A click on a road or a line says who uses it. The mark on each bar is that group
 
 ## Where they live
 
+```{raw} html
+:file: _generated/showcase/video-app-homes.html
+```
+
 ![Where the people live who drive over the bridge from San Francisco to Oakland in the morning peak: most of them in San Francisco and just south of it. The bridge is a black line on the map](ui-roads-homes.png)
 
 Whose road is it? Click a road or a line, then **Show where they live**. The map shades the places where the people who use it live: the darker, the more of them. This is the
