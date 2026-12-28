@@ -308,6 +308,34 @@ class Edits:
             raise
 
 
+@dataclass(frozen=True)
+class Accepting:
+    """What --accept would write: the new text of each file, and the scenario that then goes."""
+
+    edits: Edits
+    held: Held
+    right: Callable[[], None]  # raises when the project does not have the new values
+    after: str  # what is so once the scenario is taken away
+    also: Mapping[Path, bytes | None] = field(default_factory=dict)  # files of its own beside them; None: one that goes
+
+    @property
+    def lines(self) -> list[str]:
+        """What is done, a line each."""
+        gone = self.held.path.relative_to(self.edits.decl.root).as_posix()
+        return [*self.edits.lines, f"{gone} taken away: {self.after}"]
+
+    def write(self) -> list[str]:
+        """Do it. Returns what was done, a line each."""
+        self.edits.write(self.right)
+        self.held.clear()
+        for path, data in self.also.items():
+            path.unlink(missing_ok=True)
+            if data is not None:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+        return self.lines
+
+
 def unused(folder: Path, model: str) -> Path:
     """A CSV for the changed rows of a model, that is not there yet."""
     out, k = folder / f"{model}.csv", 2

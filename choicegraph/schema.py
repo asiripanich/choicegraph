@@ -939,11 +939,14 @@ _MODEL_ROWS = {"type": "object", "additionalProperties": _ROWS}
 _BY = ("name", "index", "alt")
 _ENTRY = obj(
     {
-        "rows": described(_MODEL_ROWS, "a model and its coefficients that the entry fits, such as {tour_mode: b_cost}"),
+        "rows": described(
+            _MODEL_ROWS, "a model and its coefficients that the entry fits, such as {tour_mode: b_cost}", "Coefficients"
+        ),
         "group": {
             "anyOf": [{"enum": ["one", "each", *_BY]}, {"type": "array", "items": {"enum": [*_BY]}}],
             "description": "one (the default): one number for all the cells; each: a number for every cell; name, index "
             "or alt, or a list of them: a number for each of their values",
+            "title": "How many numbers",
         },
         "move": {
             "type": "array",
@@ -951,6 +954,7 @@ _ENTRY = obj(
             "minItems": 2,
             "maxItems": 2,
             "description": "how far the number may go from the value now: [lowest, highest], such as [-2, 2]",
+            "title": "How far it may move",
         },
         "bounds": {
             "type": ["array", "null"],
@@ -958,9 +962,10 @@ _ENTRY = obj(
             "minItems": 2,
             "maxItems": 2,
             "description": "where the value itself must stay: [lowest, highest], null for an open end",
+            "title": "Where it must stay",
         },
-        "keep_sign": described(BOOL, "true: no cell crosses 0"),
-        "name": described(STR, "how the report calls the number"),
+        "keep_sign": described(BOOL, "true: no cell crosses 0", "Keep its sign"),
+        "name": described(STR, "how the report calls the number", "Name in the report"),
     },
     ("rows",),
 )
@@ -968,11 +973,13 @@ _FITTED = {
     "parameters": {
         "anyOf": [{"type": "array", "items": _ENTRY}, _ENTRY, {"type": "null"}],
         "description": "the coefficients to fit: a list of entries with rows:",
+        "title": "What is fitted",
     },
     "fixed": {
         "type": ["object", "null"],
         "additionalProperties": _ROWS,
         "description": "a model and its coefficients that keep their values",
+        "title": "What stays",
     },
 }
 PARAMETERS = obj(_FITTED)
@@ -980,20 +987,23 @@ _COLUMN = {"type": "string", "pattern": r"^\w+\.\w+$"}
 _ESTIMATED = obj(
     {
         "observed": described(
-            _COLUMN, "the column that holds the choice, as table.column; the one the model writes by default"
+            _COLUMN,
+            "the column that holds the choice, as table.column; the one the model writes by default",
+            "What people chose",
         ),
-        "weight": described(_COLUMN, "the column that weights each chooser, as table.column"),
+        "weight": described(_COLUMN, "the column that weights each chooser, as table.column", "Counts for"),
         "sample": {
             "type": "integer",
             "minimum": 1,
             "description": "how many zones each chooser draws, for a destination model; every zone by default",
+            "title": "Zones for each person",
         },
     }
 )
 ESTIMATION = obj(
     {
-        "description": STR,
-        "survey": described(STR, "the project folder of the survey's tables, from this file's folder"),
+        "description": described(STR, "one line, kept with the fitted numbers", "What it is for"),
+        "survey": described(STR, "the project folder of the survey's tables, from this file's folder", "The survey"),
         "models": {
             "type": "object",
             "additionalProperties": {
@@ -1001,6 +1011,7 @@ ESTIMATION = obj(
                 "description": "where the survey has the model's choice (observed, weight, sample), or nothing",
             },
             "description": "the models to fit, in order: each reads the new values of those before it",
+            "title": "The models to fit",
         },
         **_FITTED,
         "min_choosers": {
@@ -1008,9 +1019,12 @@ ESTIMATION = obj(
             "minimum": 1,
             "description": "a coefficient is fitted when this many choosers ask for a higher value and for a lower one "
             "(10 by default)",
+            "title": "Choices a number needs",
         },
         "hold_size_unit": described(
-            BOOL, "one weight in the size of a zone keeps its value, as the unit of the others (true by default)"
+            BOOL,
+            "one weight in the size of a zone keeps its value, as the unit of the others (true by default)",
+            "Keep one size weight",
         ),
     },
     ("survey", "models"),
@@ -1043,26 +1057,37 @@ _LINK = {
     ],
     "description": "the target that the entry moves, for method: log_ratio and for a target counted from each rerun: its "
     "name, or {target:, where:, direction:, damping:}",
+    "title": "The target it moves",
 }
 _MOVED = {**_ENTRY, "properties": {**_ENTRY["properties"], "link": _LINK}}
 _GOAL = obj(
     {
-        "summary": described(SUMMARY, "the summary to meet, as summaries.yaml writes one, when it is not there"),
-        "file": described(STR, "a CSV beside calibration.yaml: the summary's group columns, then target"),
+        "summary": described(
+            SUMMARY, "the summary to meet, as summaries.yaml writes one, when it is not there", "The summary to meet"
+        ),
+        "file": described(
+            STR, "a CSV beside calibration.yaml: the summary's group columns, then target", "File of the target"
+        ),
         **{k: TARGET["properties"][k] for k in ("tolerance", "value", "source", "widen", "warn")},
-        "loss": described({"enum": ["squared", "absolute"]}, "how a gap counts (squared)"),
-        "objective": described(BOOL, "false: only reported against its target, before and after"),
-        "weight": described(_ABOVE_0, "how much its rows count beside those of the other targets (1)"),
+        "loss": described({"enum": ["squared", "absolute"]}, "how a gap counts (squared)", "How a gap counts"),
+        "objective": described(BOOL, "false: only reported against its target, before and after", "Must be met"),
+        "weight": described(_ABOVE_0, "how much its rows count beside those of the other targets (1)", "Weight"),
     }
 )
 _METHODS = {
-    "newton": {"max_calls": described(INT, "model calls that the moves of a solve may take (60)")},
+    "newton": {
+        "max_calls": described(INT, "model calls that the moves of a solve may take (60)", "Model calls at most")
+    },
     "log_ratio": {
-        "damping": described(_ABOVE_0, "the share of ln(target / model) that a coefficient moves by, at most 1 (1)"),
-        "iterations": described(INT, "steps of a solve at most (20)"),
+        "damping": described(
+            _ABOVE_0,
+            "the share of ln(target / model) that a coefficient moves by, at most 1 (1)",
+            "How much of the gap to close",
+        ),
+        "iterations": described(INT, "steps of a solve at most (20)", "Steps at most"),
     },
     "spsa": {
-        "iterations": described(INT, "steps of a solve, two evaluations each (100)"),
+        "iterations": described(INT, "steps of a solve, two evaluations each (100)", "Steps"),
         "a": described(_TUNED, "the step gain; left out, the warm-up sets it"),
         "c": described(_ABOVE_0, "the size of the nudge (0.1)"),
         "A": described(_TUNED, "holds the first steps back (a tenth of iterations)"),
@@ -1071,17 +1096,25 @@ _METHODS = {
         "warm_up": described(INT, "gradient estimates that the tuning of a averages (5)"),
         "first_step": described(_ABOVE_0, "what the tuned first steps move a coefficient by (0.1)"),
         "per_parameter": described(BOOL, "true: a coefficient that does less to the targets is moved by more"),
-        "seed": described(INT, "of the random directions (0)"),
+        "seed": described(INT, "of the random directions (0)", "Random seed"),
     },
 }
 CALIBRATION = obj(
     {
-        "description": described(STR, "one line, kept in the scenario and the report"),
-        "run": obj(
-            {
-                "flow": described(STR, "the flow of project.yaml's run: that a pass runs, when it is not the first"),
-                "through": described(STR, "the model that a pass stops after"),
-            }
+        "description": described(STR, "one line, kept in the scenario and the report", "What it is for"),
+        "run": described(
+            obj(
+                {
+                    "flow": described(
+                        STR,
+                        "the flow of project.yaml's run: that a pass runs, when it is not the first",
+                        "The flow to run",
+                    ),
+                    "through": described(STR, "the model that a pass stops after", "Stop after"),
+                }
+            ),
+            "how much of the model a pass runs again",
+            "What a pass runs",
         ),
         "targets": {
             "anyOf": [
@@ -1090,20 +1123,25 @@ CALIBRATION = obj(
             ],
             "description": "what to meet: summaries that have a target in summaries.yaml, as a list of names, or a mapping of "
             "names to settings (file:, tolerance:, summary:, weight:)",
+            "title": "Targets",
         },
         "parameters": {
             "anyOf": [{"type": "array", "items": _MOVED}, _MOVED, {"type": "null"}],
             "description": "the coefficients that may move: a list of entries with rows:",
+            "title": "What may move",
         },
         "survey": {
             "anyOf": [
                 STR,
                 obj(
                     {
-                        "project": described(STR, "the project folder of the survey's tables, from this file's folder"),
+                        "project": described(
+                            STR, "the project folder of the survey's tables, from this file's folder", "The survey"
+                        ),
                         "weights": described(
                             {"type": "object", "additionalProperties": {"type": ["string", "number"]}},
                             "a table and the column that holds its weights, as {tours: tour_weight}, or one number",
+                            "What each row counts for",
                         ),
                     },
                     ("project",),
@@ -1111,15 +1149,19 @@ CALIBRATION = obj(
             ],
             "description": "the survey that a target with tolerance: and no file: is worked out from: its project folder, or "
             "{project:, weights:}",
+            "title": "The survey",
         },
-        "watch": described(NAMES, "summaries to report before and after, with no target"),
-        "passes": described({"type": "integer", "minimum": 1}, "how many times it runs the models again at most (6)"),
+        "watch": described(NAMES, "summaries to report before and after, with no target", "Also report"),
+        "passes": described(
+            {"type": "integer", "minimum": 1}, "how many times it runs the models again at most (6)", "Rounds at most"
+        ),
         "method": {
             "anyOf": [
                 {"enum": [*_METHODS]},
                 obj({"use": {"enum": [*_METHODS]}, **{name: obj(options) for name, options in _METHODS.items()}}),
             ],
             "description": "how the moves are found: newton (the default), log_ratio or spsa, or {use: spsa, spsa: {its options}}",
+            "title": "Method",
         },
     },
     ("targets", "parameters"),
