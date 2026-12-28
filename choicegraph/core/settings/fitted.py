@@ -250,7 +250,7 @@ class Edits:
             readers = {n.model for n in own if file in coefficient_rows.files(package, n.model)}
             target = next((n.file for n in reversed(own) if n.model in readers and n.value is None), None)
             if target is None:
-                target = _unused(top.parent / coefficient_rows.KEY, model)
+                target = unused(top.parent / coefficient_rows.KEY, model)
                 self.texts[target] = b"name,index,value\n"
                 name = target.relative_to(top.parent).as_posix()
                 self.texts[top] = coefficient_rows.named(self.text(top).decode("utf-8"), model, name).encode("utf-8")
@@ -307,7 +307,7 @@ class Edits:
             raise
 
 
-def _unused(folder: Path, model: str) -> Path:
+def unused(folder: Path, model: str) -> Path:
     """A CSV for the changed rows of a model, that is not there yet."""
     out, k = folder / f"{model}.csv", 2
     while out.exists():

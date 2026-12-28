@@ -237,23 +237,40 @@ class ProjectDecl:
 
     def with_named(self, pkg: PackageDecl) -> PackageDecl:
         """The package with the models `coefficients:` names and its package.yaml does not list, as a project it extends
-        has them: a model that is listed may read their files (a logsum), and so may an estimation's."""
+        has them, or as their files say when the project took their steps out: a model that is listed may read their
+        files (a logsum), and so may an estimation's."""
         there = {s.label for s in pkg.models}
         left = [m for m in coefficient_rows.by_model(self.coefficient_rows) if m not in there]
         (changes, places), read = self._changes(pkg.name), (self.estimated or {}).get(pkg.name, ())
         listed = _listed(pkg) if left else []
-        more = [m for m in left if m in listed or changes.get(m) is not None]
+        more = [m for m in left if m in listed or changes.get(m) is not None or self._left_out(pkg, m)]
         return load_package(pkg.roots, changes, places, (*read, *more)) if more else pkg
 
+    def _left_out(self, pkg: PackageDecl, model: str) -> bool:
+        """Whether a model that the package does not list still has its spec there, and no other package has the model."""
+        if pkg.find(f"models/{model}.yaml") is None:
+            return False
+        others = (step_names(p, package_roots(self.folders, p)).listed for p in self.packages if p != pkg.name)
+        return not any(model in names for names in others)
+
     def unknown_rows(self, packages: dict[str, PackageDecl]) -> list[str]:
-        """A problem for each model of `coefficients:` that no package has. This project's own rows are for models it
-        lists; those of a project it extends, and all of an estimation's, are for any model of the packages."""
-        below = {str(layer.folder / "project.yaml") for layer in self.chain[1:]}
-        far = [n for n in self.coefficient_rows if self.estimated is not None or n.by in below]
-        near = [n for n in self.coefficient_rows if n not in far]
+        """A problem for each model of `coefficients:` that no package has, in its run or out of it."""
         whole = {name: self.with_named(pkg) for name, pkg in packages.items()}
-        out = coefficient_rows.unknown(near, packages)
-        return out + coefficient_rows.unknown(far, whole, lambda: [m for p in packages.values() for m in _listed(p)])
+        return coefficient_rows.unknown(
+            self.coefficient_rows, whole, lambda: [m for p in packages.values() for m in _listed(p)]
+        )
+
+    def idle_rows(self, packages: dict[str, PackageDecl]) -> list[str]:
+        """A note for each model that this project's own `coefficients:` changes and its run does not have."""
+        below = {str(layer.folder / "project.yaml") for layer in self.chain[1:]}
+        own = coefficient_rows.by_model([n for n in self.coefficient_rows if n.by not in below])
+        run = {s.label for p in packages.values() for s in p.models}
+        return [
+            f"{rows[0].at}: {coefficient_rows.KEY}.{model}: the run has no {model}, so these numbers are kept and change "
+            f"nothing in it"
+            for model, rows in own.items()
+            if model not in run
+        ]
 
     @property
     def input_places(self) -> dict[str, str]:

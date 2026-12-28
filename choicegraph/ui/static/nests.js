@@ -45,7 +45,7 @@ export function Nests({ step, edit, changes }) {
     lines.push([right, at, 20, 1], [right + 20, ends[0][0], 1, ends[ends.length - 1][0] - ends[0][0] + 1], ...ends.map(([to, end]) => [right + 20, to, end - right - 20, 1]));
     nodes.push(html`<div class=${`nd${why ? " bad" : ""}`} style=${`left: ${x(d)}px; top: ${at - 21}px; width: ${w(d)}px`}>
       <span class="nn"><span title=${node.name}>${node.name}</span>${node.code && node.code !== node.name ? html`<span class="mono nk">${node.code}</span>` : null}</span>
-      ${node.cell !== null && node.cell !== -1 ? html`<${Num} key=${node.code} cells=${[numbers.at(node.cell)]} label=${`${node.name}, nest scale`} edit=${edit} locked=${!!model.coefficients_changed} box />` : null}
+      ${node.cell !== null && node.cell !== -1 ? html`<${Num} key=${node.code} cells=${[numbers.at(node.cell)]} label=${`${node.name}, nest scale`} edit=${edit} box />` : null}
       ${why ? html`<span class="nw">${why}</span>` : null}</div>`);
     return at;
   };
