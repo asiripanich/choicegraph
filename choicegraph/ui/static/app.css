@@ -455,7 +455,7 @@ p.nbar { padding-top: 12px; }
 .arr { align-self: start; margin-top: 52px; height: 12px; position: relative; }
 .arr::before { content: ""; position: absolute; left: 8px; right: 12px; top: 5px; height: 2px; background: var(--edge-strong); }
 .arr span { position: absolute; right: 8px; top: 1px; width: 0; height: 0; border: 5px solid transparent; border-left: 8px solid var(--edge-strong); border-right: 0; }
-.sett { padding: 10px 0 14px; }
+.sett { padding: 16px 20px 6px; max-width: 900px; }
 .fh2 { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; margin-bottom: 4px; }
 .fh2 .mut { overflow-wrap: anywhere; }
 .sr { display: grid; gap: 4px 14px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--thin); }
@@ -464,9 +464,7 @@ p.nbar { padding-top: 12px; }
 .sr.sh span { padding-left: 9px; }
 .sk { font-size: 12.5px; overflow-wrap: anywhere; }
 .sm2 { overflow-wrap: anywhere; line-height: 1.4; }
-.fixed { overflow-wrap: anywhere; padding-left: 9px; color: var(--mut); }
 .sett summary { cursor: pointer; color: var(--acc); }
-.setpage { max-width: 780px; padding: 6px 20px 24px; }
 .newset { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .newset .txt { display: block; width: 190px; margin-top: 3px; }
 
