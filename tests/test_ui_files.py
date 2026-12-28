@@ -138,7 +138,7 @@ def test_a_copy_edited_by_hand_stays_when_the_edit_that_made_it_is_undone(tmp_pa
     child.mkdir()
     (child / "project.yaml").write_text("name: child\nextends: ../city\n")
     ws = Workspace(child)
-    set_cost(ws, "-9")
+    ws.edit(STEP, None, "add_rows", {"rows": [{"name": "b_new", "value": "1"}]})
     copy = child / CSV
     copy.write_text(copy.read_text() + "b_hand,,1,,,\n")
     ws.undo({"all": True, "made_here": True})
@@ -177,16 +177,18 @@ def test_a_file_that_is_not_yaml_is_named_with_its_line_and_the_project_reads_ag
 
 
 @pytest.mark.parametrize("given, file", [("rows.csv", "rows.csv"), ("{b_cost: -0.7}", "project.yaml")])
-def test_rows_that_project_yaml_changes_are_shown_as_the_run_reads_them_and_not_edited(ws, given, file):
+def test_numbers_that_project_yaml_changes_are_shown_as_the_run_reads_them_and_edited_there(ws, given, file):
     (ws.root / "rows.csv").write_text("name,value\nb_cost,-0.7\n")
     project = ws.root / "project.yaml"
     project.write_text(project.read_text() + f"coefficients: {{tour_mode: {given}}}\n")
+    before = {name: (ws.root / name).read_text() for name in ("rows.csv", "project.yaml", CSV)}
     model = ws.step(STEP)["model"]
     assert [r["values"]["value"] for r in model["rows"] if r["name"] == "b_cost"] == ["-0.7"]
     assert model["coefficients_changed"] == [{"file": file, "rows": 1}]
     assert model["coefficients_shown"] == CSV and model["coefficients_owned"]
-    with pytest.raises(EditError, match="coefficients: in project.yaml"):
-        set_cost(ws, "-9")
+    set_cost(ws, "-9")
+    before[file] = before[file].replace("-0.7", "-9")
+    assert {name: (ws.root / name).read_text() for name in before} == before
 
 
 def test_a_write_that_fails_leaves_the_files_as_they_were_and_no_other_file(ws, monkeypatch):

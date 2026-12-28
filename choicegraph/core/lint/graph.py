@@ -323,6 +323,7 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
         files = {name: {step.label: step.file for step in pkg.steps} for name, pkg in decl.packages.items()}
         g.notes += extends.over_own_files(pdecl.chain[0].folder, files, pdecl.step_changes, pdecl.step_places)
         if rows := pdecl.coefficient_rows:
+            g.notes += pdecl.idle_rows(decl.packages) if estimated is None else []
             for pkg in map(pdecl.with_named, decl.packages.values()):
                 g.notes += coefficient_rows.notes(rows, pkg)
                 g.said_by_run += coefficient_rows.new_keys(rows, pkg)
