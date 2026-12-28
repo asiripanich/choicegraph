@@ -103,6 +103,8 @@ class Plan:
     # where the project's own Python works out one number from all the rows of a table of which each block, or each process
     # of the shared phase (True), holds a part
     own_numbers: list[tuple[str, bool]] = field(default_factory=list)
+    # why a run that nobody asked to divide stays in one piece where that fits the memory: blocks could change what it does
+    whole_because: str = ""
 
     def own_note(self, shared: bool, mark: str = "") -> str:
         """What to say of own_numbers, '' for none. shared: also of those that only several processes of the shared phase
@@ -263,8 +265,28 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
         if not plan.problems:  # nothing is left for blocks
             return whole
         if not whole.problems:
-            return replace(whole, notes=[*whole.notes, plan.problems[0].replace("--blocks:", "in blocks,", 1)])
-    return plan
+            plan = replace(whole, notes=[*whole.notes, plan.problems[0].replace("--blocks:", "in blocks,", 1)])
+    return replace(plan, whole_because=_whole_because(project, plan))
+
+
+def _whole_because(project: Project, plan: Plan) -> str:
+    """Plan.whole_because."""
+    if plan.own_numbers:
+        text, _ = plan.own_numbers[0]
+        return f"blocks would change a number that the project's own code works out from every row: {text}"
+    if project.decl.save.checkpoints.on:
+        return "project.yaml asks for checkpoints, which a run in blocks does not make"
+    if not plan.shared_alone and plan.loop is None:
+        return ""  # its processes check the rows below as they load them (core.world.checks), and stop the run
+    decl = project.declarations
+    divided = partitioned_entities(decl)
+    filled = {pair for t in plan.graph.touched for pair in t.writes}  # by a step, so not from the input
+    for table in sorted(divided.intersection(project.decl.inputs) - {HOUSEHOLDS}):
+        links = [link.name for link in decl.one_links(table) if link.target in divided]
+        given = [name for name in links if (table, name) not in filled]
+        if len(given) > 1:
+            return f"a row of {table} can belong to two households, by {' and '.join(given)}, and a row is in one block"
+    return ""
 
 
 def _plan(project: Project, graph: SystemGraph, apart: bool = True) -> Plan:

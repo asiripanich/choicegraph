@@ -1,14 +1,15 @@
-"""The memory budget of a run: how many blocks of households, and how many at once, fit in the memory the user gave.
+"""How a run uses the machine: how many blocks of households, and how many at once, for its cores and its memory.
 
     memory: 16          in local.yaml, or `choicegraph run --memory 16`: GB of own memory for the run (or 16GB, or
                         80% of the machine's memory); the skims, which every process maps from the same files, are not counted
 
-With no budget the run is given the memory available when it starts, less a margin of 10% of the machine's memory. `pick` prefers one piece when its estimate fits.
-When it does not, it runs as many blocks at once as the cores (up to 8) and 85% of the budget allow, with at least
-100,000 households in each block (each block pays a fixed cost to load its share and start its kernels); with no
-such pick it runs one block at a time, in the fewest blocks that fit. The same rule holds for a budget asked for
-and for the default. It counts every phase of a run in blocks, not only
-the blocks: a project whose shared phase alone is over the budget is told so, because more blocks cannot help it.
+With no budget the run is given the memory available when it starts, less a margin of 10% of the machine's memory.
+`pick` gives a run one number of blocks, as many at once as the cores (up to 8) and 85% of the budget allow, and in the
+fewest blocks that fit: each block pays a fixed cost to load its share and start its kernels (`START_HOUSEHOLDS`). A run
+that fits in one piece stays in one piece when it has so few households or cores that blocks save too little time
+(`WORTH`), or when blocks could change what it chooses (`Plan.whole_because`). One that fits neither way runs one block at a time, in the fewest blocks that fit. The
+same rule holds for a budget asked for and for the default. It counts every phase of a run in blocks, not only the
+blocks: a project whose shared phase alone is over the budget is told so, because more blocks cannot help it.
 `--workers N` runs N blocks at once (`for_workers` picks the blocks for them) and `--blocks` overrides the count.
 
 The estimates are straight lines through measured runs of the MTC region (`FIGURES`, the only place the
@@ -18,6 +19,7 @@ figure to put in `FIGURES` for this project.
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, ClassVar
@@ -59,27 +61,25 @@ class Figure:
         return min(first, self.after_fixed_gb + households * self.after_kb / 1e6)
 
 
-# the shared phase on several processes (`--workers N`): the hub and N processes, each at households / N. Measured on 4 processes:
-# the full region on a Mac (2,875,192 households, 16 blocks) 9.21 GB summed, 2.25 GB a process; on 4 vCPU 100,000
-# households 0.91, 1.63 and 3.04 GB for 1, 2 and 4 processes (0.7 GB a process added) and 50,000 households 0.68,
-# 1.11 and 1.90 GB. A process costs more at the full region than a line through the small runs says, so this errs high there.
-SHARED_PROCESS = Figure(1.0, 1.8)
-
 # A block and a run in one piece (one block of everyone) share one figure. It errs high, never low.
 BLOCK_FIGURE = Figure(PROCESS_GB, 12.0, 1.7, 5.0)
 
-FIGURES = {
+LINUX = {  # and Windows, whose runs took 4.4 GB where Linux took 4.3 (docs/performance.md)
     "one piece": BLOCK_FIGURE,  # 0.75 GB at 25k, 1.05 at 50k, 16.1 at the 2.9 million households (real 14.5 to 16.1)
     # the shared phase up to a step where households meet (location choice with shadow prices), hub included: 6.26 GB at the
     # full region (real 5.67 and 6.20); its price array is capped by the chunk, so most of it is fixed
-    "shared meeting": Figure(0.8, 1.9),  # one process; on several, each is `SHARED_PROCESS` at its share
+    "shared meeting": Figure(0.8, 1.9),  # one process
+    # the same on several processes: the hub and N of these, each at households / N. A process took 0.73 GB with 1,250
+    # households, 0.80 with 25,000 and 0.84 with 125,000 (4 processes, Linux)
+    "shared process": Figure(1.0, 1.8),
     "shared inputs": Figure(0.55, 0.6),  # the shared phase that only loads the inputs and the zones' steps
     # a step that runs together after tours are made (a mode choice of every tour of the region), hub included: 1.20 GB at
     # 500,000 households, 4.40 at the full region. It loads every table, and works in chunks of rows
     "together": Figure(0.6, 1.35),
     "block": BLOCK_FIGURE,  # a block: its process, and its households (8.89 GB at 1.44 million, real 8.90)
-    # the combine phase without summaries: it stacks the blocks' final tables (3.09 at the full region; real 2.92, 3.05 on a Mac)
-    "combine": Figure(0.5, 0.9),
+    # the combine phase without summaries: it stacks the blocks' final tables (real 0.42 GB at 100,000 households, 0.85 and
+    # 1.31 at 500,000, 2.92 and 3.05 at the full region on a Mac)
+    "combine": Figure(0.5, 1.7),
     # the combine phase of a project with summaries that blocks cannot add up (a python summary that reads a household
     # table, core.tables.summaries.whole_region): it also loads every column they read for all households and works
     # the summaries out in the one process, 1.1 KB per household for the columns and about as much again for their
@@ -90,10 +90,30 @@ FIGURES = {
     # it writes, and the tables its steps read, for no household table; set by the network, not the households
     "loop once-steps": Figure(1.4, 1.0),  # 1.41 GB at 5k, 1.48 GB at 50k; not measured at the full region
 }
-SPARE = 0.85  # blocks run at once keep 15% of the budget spare: their figure is fit across two machines
+# macOS keeps the large blocks of memory that a process frees, for it to use again, and counts them as its own. The full region
+# there with 28 blocks, 7 at once: 2.08 GB a block of 103,000 households, and 1.93 a process of the shared phase, of 411,000
+MACOS = {
+    "one piece": Figure(PROCESS_GB, 16.0, 1.9, 5.0),
+    "block": Figure(PROCESS_GB, 16.0, 1.9, 5.0),
+    "shared process": Figure(1.15, 2.0),
+}
+
+
+def figures(platform: str) -> dict[str, Figure]:
+    return LINUX | MACOS if platform == "darwin" else LINUX
+
+
+FIGURES = figures(sys.platform)
+SPARE = 0.85  # blocks run at once keep 15% of the budget spare: another project's blocks can be larger than the figure
 MAX_AT_ONCE = 8
-MIN_AT_ONCE_HOUSEHOLDS = 100_000  # blocks run at once are not made smaller than this: each pays its fixed cost
 MIN_BLOCK_HOUSEHOLDS = 1_000  # no block is made smaller: the fixed cost of a block is not worth it
+START_HOUSEHOLDS = 10_000  # what starting a block costs, 6 to 9 s: its steps do this many households in that time
+SERIAL = 0.625  # the share of the work that one process does on one core, whatever its threads
+# a run that fits in one piece goes in blocks when they are this many times as fast: they take two to four times the memory.
+# The MTC starter, seconds of the whole command in one piece and in blocks, as many at once as the cores. 4 cores: 18 and 23
+# with 5,000 households, 29 and 29 with 25,000, 43 and 34 with 50,000, 71 and 45 with 100,000, 294 and 143 with 500,000.
+# 2 cores: 32 and 32 with 25,000, 49 and 45 with 50,000, 86 and 72 with 100,000
+WORTH = 1.3
 
 
 # ----------------------------------------------------------------------------------------- the budget
@@ -172,6 +192,7 @@ class Pick:
     own: dict[int, int] = field(
         default_factory=dict
     )  # for steps that ask for their own number of blocks: how many at once
+    why: str = ""  # why this many, for the line the run prints
     notes: list[str] = field(default_factory=list)
 
     @property
@@ -193,14 +214,14 @@ class Pick:
         """What `run` and `lint --blocks` print before anything runs."""
         head = f"memory: {self.budget.gb:.1f} GB ({self.budget.how}); {self.households:,} households"
         if self.blocks is None:
-            out = [head + f"; one piece, about {self.one_piece_gb:.1f} GB"]
+            out = [head + f"; one piece, about {self.one_piece_gb:.1f} GB" + (f": {self.why}" if self.why else "")]
         else:
             out = [
                 head
                 + f"; one piece would take about {self.one_piece_gb:.1f} GB"
                 + (", so the run" if self.one_piece_gb > self.budget.gb else "; the run")
                 + f" is in {self.blocks} blocks of about {self.block_households:,.0f} households, "
-                f"{self.at_once} at once",
+                f"{self.at_once} at once" + (f", {self.why}" if self.why else ""),
                 self.ESTIMATE + ", ".join(f"{k} {v:.1f} GB" for k, v in self.phases.items()),
             ]
         out += [f"  {n}" for n in self.notes]
@@ -236,44 +257,64 @@ def pick(
     """The blocks and how many at once for `households` in the budget, from the estimates.
 
     plan: the plan of a run in blocks (core.parallel.block_plan.make_plan); None, or a plan that cannot split, or one
-    that refuses, means one piece. blocks / at_once: what the user fixed. A fixed `blocks` is used as it is and
-    `at_once` is picked beside it (1 when no budget was asked for)."""
+    that refuses, means one piece. cores: how many blocks may run at once, None for every core. blocks / at_once: what
+    the user fixed. A fixed `blocks` is used as it is and `at_once` is picked beside it (1 when no budget was asked for)."""
     cores, budget_gb = min(cores or _cores.available(), most_processes()), budget.gb
     whole = one_piece_gb(households, loop=plan is not None and plan.loop is not None)
     out = Pick(households, budget, None, 1, {}, whole)
     can_split = plan is not None and plan.split is not None and not plan.problems
     if not can_split:
-        if plan is not None and plan.problems and whole > budget_gb:
-            out.notes.append(
-                "blocks cannot run this project: " + "; ".join(p.removeprefix("--blocks: ") for p in plan.problems)
-            )
+        if plan is not None and plan.problems:
+            wrong = "; ".join(p.removeprefix("--blocks: ") for p in plan.problems)
+            out.notes.append(f"blocks cannot run this project, so it runs on fewer cores: {wrong}")
+        elif plan is not None:
+            out.why = "households meet in every step"
         return out
     assert plan is not None
     parts = [part for where in ("before", "in", "after") for part in plan.parts(where)]
     shared_gb = _shared_gb(plan, households, plan.shared_processes(at_once or 1, blocks))
     combine_gb = FIGURES["combine with summaries" if plan.summaries else "combine"].gb(households)
     once = FIGURES["loop once-steps"].gb(households) if plan.loop is not None else None
-    if blocks is None and whole <= budget_gb:
+    fits = whole <= budget_gb
+    if blocks is None and fits and (why := why_whole(households, cores) or plan.whole_because):
+        out.why = why
         return out
     user_blocks = blocks is not None
     alike = [part for part in parts if part.together]
     together_gb = max((_together_gb(households, part.processes(at_once or 1)) for part in alike), default=0.0)
 
     def shared_fits(n: int) -> bool:
-        """Whether the shared phase, on the processes that n blocks at once give it, takes no more than the budget, or
-        than one process does."""
+        """Whether the phases that hold every household, on the processes that n blocks at once give them, take no more than
+        the budget, or than one process does."""
         gb = _shared_gb(plan, households, plan.shared_processes(n, blocks))
-        return gb <= max(budget_gb, _shared_gb(plan, households))
+        apart = all(_together_gb(households, part.processes(n)) <= max(budget_gb, together_gb) for part in alike)
+        return apart and gb <= max(budget_gb, _shared_gb(plan, households))
 
     if blocks is None:
         counts = [at_once] if at_once else [n for n in range(min(cores, MAX_AT_ONCE), 1, -1) if shared_fits(n)]
         best = _several_at_once(households, budget_gb, counts)
-        if best is not None:
+        if fits:  # blocks are for the time they save
+            if plan.made:
+                out.why = f"{', '.join(sorted(plan.made))} rows are made before the blocks, so blocks would save little"
+            elif best is None:
+                out.why = "two blocks at once do not fit"
+            elif not _worth(households, *best, cores):
+                out.why = "the blocks that fit would save little time"
+            if out.why:
+                return out
+            assert best is not None
+            blocks, at_once = best
+            out.why = f"to use the {cores} cores"
+        elif best is not None:
             blocks, at_once = best
         else:
             most = max(1, households // MIN_BLOCK_HOUSEHOLDS)
             blocks = next((b for b in range(1, most + 1) if blocks_gb(households, b, 1) <= budget_gb), most)
-        if max(shared_gb, together_gb, combine_gb, once or 0.0, blocks_gb(households, blocks, at_once or 1)) >= whole:
+        if (
+            not fits
+            and max(shared_gb, together_gb, combine_gb, once or 0.0, blocks_gb(households, blocks, at_once or 1))
+            >= whole
+        ):
             out.notes.append(
                 "blocks would not lower the peak of this project (a phase that holds every household is as large as one piece)"
             )
@@ -335,6 +376,15 @@ def pick(
     return out
 
 
+def why_whole(households: float, cores: int) -> str:
+    """Why a run that fits the budget in one piece is no faster in blocks, whatever its steps; "" when it is."""
+    if cores < 2:
+        return "only one block would run at a time"
+    if any(_worth(households, k, k, cores) for k in range(2, min(cores, MAX_AT_ONCE) + 1)):
+        return ""
+    return f"with so few, blocks on {cores} cores would save little time"
+
+
 def _together_gb(households: float, processes: int) -> float:
     """Steps that run together after tours are made, on one process, or on several with a share of the households each."""
     each = FIGURES["together"].gb(households / processes)
@@ -342,7 +392,7 @@ def _together_gb(households: float, processes: int) -> float:
 
 
 def cores_at_once() -> int:
-    """How many blocks `--workers auto` runs at once when one piece fits the budget: the cores, up to MAX_AT_ONCE."""
+    """How many blocks run at once where memory sets no limit: the cores, up to MAX_AT_ONCE."""
     return max(1, min(_cores.available(), MAX_AT_ONCE))
 
 
@@ -378,18 +428,25 @@ def for_workers(
 
 
 def _several_at_once(households: float, budget_gb: float, counts: Iterable[int]) -> tuple[int, int] | None:
-    """(blocks, at once) for the first of `counts`, how many blocks at once, that keeps each
-    block at MIN_AT_ONCE_HOUSEHOLDS or more households and the hub and those blocks within SPARE of the budget:
-    the fewest blocks that fit for that many. None when no such pick exists (then one block at a time)."""
+    """(blocks, at once) for the fastest of `counts`, how many blocks at once: each in the fewest blocks for which the hub
+    and those at once stay within SPARE of the budget. None when none does (then one block at a time)."""
+    most = int(households // MIN_BLOCK_HOUSEHOLDS)
+    fit = []
     for k in counts:
-        if k < 2:
-            continue
-        blocks = k
-        while households / blocks >= MIN_AT_ONCE_HOUSEHOLDS:
-            if blocks_gb(households, blocks, k) <= SPARE * budget_gb:
-                return blocks, k
-            blocks += 1
-    return None
+        room = lambda b, k=k: blocks_gb(households, b, k) <= SPARE * budget_gb
+        if k > 1 and (blocks := next((b for b in range(k, most + 1) if room(b)), None)):
+            fit.append((blocks, k))
+    return max(fit, key=lambda at: _speed(households, *at), default=None)
+
+
+def _speed(households: float, blocks: int, at_once: int) -> float:
+    """How many times as fast as one process on one core: each block has START_HOUSEHOLDS on top of its own to do."""
+    return at_once / (1 + START_HOUSEHOLDS * blocks / households)
+
+
+def _worth(households: float, blocks: int, at_once: int, cores: int) -> bool:
+    """Whether blocks are WORTH times as fast as one piece, which has a thread for every core."""
+    return _speed(households, blocks, at_once) >= WORTH / (SERIAL + (1 - SERIAL) / cores)
 
 
 def _shared_gb(plan: Plan, households: float, processes: int = 1) -> float:
@@ -398,7 +455,7 @@ def _shared_gb(plan: Plan, households: float, processes: int = 1) -> float:
     if plan.made:
         return one_piece_gb(households)
     if processes > 1:
-        return HUB_GB + processes * SHARED_PROCESS.gb(households / processes)
+        return HUB_GB + processes * FIGURES["shared process"].gb(households / processes)
     return FIGURES["shared meeting" if plan.meeting() else "shared inputs"].gb(households)
 
 

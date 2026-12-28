@@ -115,6 +115,7 @@ def test_a_step_a_hook_and_a_prepare_function_are_read(tmp_path):
         "(travel.tour_mode) max() over tours",
     ]
     assert not any(shared for _, shared in plan.own_numbers)
+    assert plan.whole_because.endswith("mean() over households")  # so a run that nobody divides stays in one piece
 
 
 def test_lint_says_it_in_a_note_and_finds_no_problem(tmp_path, capsys, monkeypatch):

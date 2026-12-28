@@ -36,17 +36,16 @@ many jobs each suburb has is known only for the City of Brisbane. The census's c
 After the [build](brisbane-reproduce.md), from the repository's folder:
 
 ```console
-$ uv run choicegraph run examples/brisbane/project --name try --sample 100000   # 35 seconds
+$ uv run choicegraph run examples/brisbane/project --name try --sample 100000   # 30 seconds
 $ uv run choicegraph run examples/brisbane/project --name base                    # everyone
 $ uv run --extra aequilibrae python examples/brisbane/check.py examples/brisbane/project/runs/base
 ```
 
-**Everyone took 7 minutes and 4.4 GB of memory** on a machine with 4 cores: 3,780,582 people, 3.79 million tours and 8.83 million
+**Everyone took 3 minutes and 3.4 GB of memory** on a machine with 4 cores: 3,780,582 people, 3.79 million tours and 8.83 million
 trips. The last command compares the run with what no model was fitted on, and writes every number to `check.csv` in the run's folder.
 
-**In blocks it is faster and smaller, and the same.** With `--blocks 4 --workers 2`, everyone took 5.4 minutes and 2.6 GB on that machine (the
-calibrated models, against 8.5 minutes and 4.1 GB in one piece). We compared all of them: every person, tour and trip came out the
-same. On a machine with less memory a run [splits itself](workers-memory-chunks.md).
+**A run [uses every core](workers-memory-chunks.md#what-a-run-picks).** It put the 1.47 million households in 8 blocks, 4 at once. In one piece they take 6.6
+minutes and 4.4 GB. We compared the two: every person, tour and trip came out the same.
 
 ## Is it any good?
 
