@@ -1,0 +1,4 @@
+# The skims hold boardings in hundredths (100 is one bus); the specs expect a count.
+description: boardings as a count of rides, not in hundredths
+skims:
+  times: {"*_BOARDS": 0.01}

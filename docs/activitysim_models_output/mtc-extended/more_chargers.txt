@@ -1,0 +1,36 @@
+$ choicegraph compare more_chargers WORK/mtc-extended
+more_chargers beside base
+
+                         base  more_chargers           change               range
+seconds                  10.3             10     -0.3 (-2.9%)                   -  
+peak memory (GB)        0.365          0.367   +0.002 (+0.5%)                   -  
+trips in the matrices  26,533         26,532  -0.751 (-0.00%)                   - *
+person_tours            4,136          4,136                0                   -  
+person_trips           10,934         10,934                0                   -  
+
+vehicles_by_fuel (count)
+  BEV                       7             21    +14 (+200.0%)   +79.9% to +320.1%  
+  Diesel                    6             11      +5 (+83.3%)   -62.0% to +228.6% ?
+  Gas                     660            598      -62 (-9.4%)     -12.2% to -6.6%  
+  Hybrid                   51             44      -7 (-13.7%)    -46.5% to +19.1% ?
+  PEV                      26             76    +50 (+192.3%)  +123.8% to +260.8%  
+
+trips_by_mode_count (sum)
+  BIKE                    318            318                0    -11.4% to +11.4% ?
+  SHARED2FREE              95             97       +2 (+2.1%)    -16.7% to +21.0% ?
+  SHARED3FREE              59             58       -1 (-1.7%)    -23.3% to +19.9% ?
+  WALK                  7,384          7,381      -3 (-0.04%)      -0.4% to +0.3% ?
+  WALK_LOC              1,970          1,972       +2 (+0.1%)      -1.2% to +1.4% ?
+  and 6 rows that changed less
+
+changes are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts
+? marks a change that may be chance: other random numbers, and other households like these, would
+  leave it in a range that has 0 in it (95 times in 100, worked out from how differently these
+  households changed)
+* has no range, as the households alone can't tell it: running both with --seeds 4 gives it one
+chance is all that these ranges hold, and not how sure the coefficients and the inputs are:
+  choicegraph study makes the range of those
+1 more table changed, and 4 did not
+every table is in WORK/mtc-extended/runs/more_chargers/compare
+
+what every model chose too: add --models
