@@ -227,6 +227,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-estimates.html">Estimates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-run.html">Run</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-roads.html">Traffic</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-reproduce.html">Reproduce</a></li>
 </ul>
 </li>
@@ -400,7 +401,7 @@
 <span id="whats-new-in-05"></span><h1>What's new in 0.5<a class="headerlink" href="#what-s-new-in-0-5" title="Link to this heading">¶</a></h1>
 <p><strong>A forecast says how sure it is. The browser app changes the numbers, rules, nests and options of a model, sets a calibration up, and shows where the time of a run goes,
 one run or many side by side, where on the map a scenario changes something, what every road and transit line carries, and how every trip of a person's day was made, for any
-ActivitySim region.</strong> Version 0.5 is not released yet: what is on this page is on the main branch, and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else is on its way.</p>
+ActivitySim region.</strong> <strong>And Brisbane makes its own traffic.</strong> Version 0.5 is not released yet: what is on this page is on the main branch, and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else is on its way.</p>
 <section id="a-range-on-every-forecast">
 <h2>A range on every forecast<a class="headerlink" href="#a-range-on-every-forecast" title="Link to this heading">¶</a></h2>
 <p>Compare a scenario with its base, and every change shows how far chance could move it: in the terminal, in the files and in the browser app. One run of each
@@ -644,6 +645,35 @@ choices are the same.</p>
 <p>The first lines say what it picked and why. <code class="docutils literal notranslate"><span class="pre">--workers</span></code>, <code class="docutils literal notranslate"><span class="pre">--memory</span></code> and <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> overrule it.</p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">PROJECT</span> <span class="pre">--blocks</span></code> says what a run would pick, without running. <a class="reference internal" href="../workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">What a run picks</span></a> has the rules.</p>
 </section>
+<section id="brisbane-makes-its-own-traffic">
+<h2>Brisbane makes its own traffic<a class="headerlink" href="#brisbane-makes-its-own-traffic" title="Link to this heading">¶</a></h2>
+<p>The model of <a class="reference internal" href="../brisbane.html"><span class="std std-doc">Brisbane</span></a>, made from open data alone, now fills its own roads. Everybody chooses, their cars go on the roads with trucks and
+cars from outside the region, and everybody chooses again with the new travel times, until they agree. So a policy that takes cars off the road also makes the road
+faster.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../brisbane-roads.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/57e32c20cb17498fc9b869b0ae952dfbd9ef7369/videos/own-traffic.mp4" aria-label="Play the video: A city that makes its own traffic, 1:17">
+<img src="../_static/video/own-traffic.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>A city that makes its own traffic</strong> <span>1:17</span></figcaption></figure>
+</div>
+<div class="cg-figure">
+<svg role="img" aria-label="A loop: everybody chooses, their cars and the other traffic go on the roads, the roads get slower where they fill, and everybody chooses again with the new times, until under 1% of the car trips change" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 246" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <defs><marker id="own-roads-own" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cg-focus, #6d28e8)"/></marker><marker id="own-roads-own-in" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cg-mid, #5e596b)"/></marker></defs>
+  <rect width="720" height="246" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <g fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"><rect x="158" y="14" width="194" height="52" rx="6"/><rect x="368" y="14" width="194" height="52" rx="6"/></g>
+  <g text-anchor="middle"><text x="255" y="36" font-weight="600" fill="var(--cg-ink, #17141f)">Vans and trucks</text><text x="255" y="54">the same in every pass</text><text x="465" y="36" font-weight="600" fill="var(--cg-ink, #17141f)">Cars from outside</text><text x="465" y="54">the towns around the region</text></g>
+  <g fill="none" stroke="var(--cg-mid, #5e596b)"><path d="M255 66V80H360M465 66V80H360V96" marker-end="url(#own-roads-own-in)"/></g>
+  <g fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"><rect x="16" y="98" width="176" height="82" rx="6"/><rect x="272" y="98" width="176" height="82" rx="6"/><rect x="528" y="98" width="176" height="82" rx="6"/></g>
+  <g text-anchor="middle" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)"><text x="104" y="124">Everybody chooses</text><text x="360" y="124">Cars on the roads</text><text x="616" y="124">New travel times</text></g>
+  <g text-anchor="middle"><text x="104" y="146">where to go, when,</text><text x="104" y="164">and how</text><text x="360" y="146">each takes the way that</text><text x="360" y="164">is quickest in the traffic</text><text x="616" y="146">longer where the</text><text x="616" y="164">roads are full</text></g>
+  <g fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5"><path d="M192 139h78" marker-end="url(#own-roads-own)"/><path d="M448 139h78" marker-end="url(#own-roads-own)"/><path d="M616 180v34H104v-32" marker-end="url(#own-roads-own)"/></g>
+  <text x="360" y="234" text-anchor="middle" fill="var(--cg-ink, #17141f)">again, until under 1% of the car trips change</text>
+</svg>
+</div>
+<p><strong>On the whole region, 3.78 million people, it takes 33 minutes and 4.0 GB of memory</strong> on 4 cores. At every distance a car trip then takes about as long as people
+said in the travel survey, to about a minute, and no number was moved to make it so.</p>
+<p><strong>Try it:</strong> <a class="reference internal" href="../brisbane-roads.html"><span class="std std-doc">Its own traffic</span></a> has the command, and says where each number comes from, so that you can do the same for your city.</p>
+</section>
 </section>
 
         </article>
@@ -713,6 +743,7 @@ choices are the same.</p>
 <li><a class="reference internal" href="#your-region-in-the-app">Your region in the app</a></li>
 <li><a class="reference internal" href="#change-the-rules-nests-and-options-of-a-model">Change the rules, nests and options of a model</a></li>
 <li><a class="reference internal" href="#every-core-with-nothing-to-set">Every core, with nothing to set</a></li>
+<li><a class="reference internal" href="#brisbane-makes-its-own-traffic">Brisbane makes its own traffic</a></li>
 </ul>
 </li>
 </ul>

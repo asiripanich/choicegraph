@@ -227,6 +227,7 @@
 <li class="toctree-l2"><a class="reference internal" href="brisbane-estimates.html">Estimates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-run.html">Run</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-roads.html">Traffic</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-reproduce.html">Reproduce</a></li>
 </ul>
 </li>
@@ -493,17 +494,18 @@ the ones ActivitySim publishes.</p>
 <section id="brisbane">
 <h2>brisbane<a class="headerlink" href="#brisbane" title="Link to this heading">¶</a></h2>
 <p><strong>What it shows.</strong> How a city that has no model gets one, from files that anyone can download: a household travel survey, the
-street map and a transit timetable of South East Queensland. Its roads don't yet carry its own traffic, so nothing here is a forecast.</p>
+street map and a transit timetable of South East Queensland. Its own trips make the traffic on
+its roads. No traffic count has tested them yet, so nothing here is a forecast.</p>
 <p><strong>What to look at.</strong> <code class="docutils literal notranslate"><span class="pre">project/</span></code> has the models' specs, eight <code class="docutils literal notranslate"><span class="pre">estimations/</span></code> and the fitted <code class="docutils literal notranslate"><span class="pre">coefficients/</span></code>; <code class="docutils literal notranslate"><span class="pre">calibrated/</span></code> the five
-<code class="docutils literal notranslate"><span class="pre">calibrations/</span></code> and the constants that they moved.</p>
+<code class="docutils literal notranslate"><span class="pre">calibrations/</span></code>, the constants that they moved, and the loop with the roads.</p>
 <p><strong>How to run it.</strong></p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="na">--extra</span> <span class="k">aequilibrae</span> <span class="na">--with</span> access-parser==0.0.6 <span class="na">--with</span> rdata==1.1.0 <span class="na">--with</span> fastexcel==0.22.0 \
     <span class="k">python</span> examples/brisbane/build.py
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> modes examples/brisbane/project
-<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/brisbane/calibrated <span class="na">--sample</span> <span class="m">100000</span>
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="na">--extra</span> <span class="k">aequilibrae</span> choicegraph run examples/brisbane/calibrated <span class="na">--sample</span> <span class="m">100000</span> <span class="na">--flow</span> models    <span class="c"># without the loop</span>
 </pre></div>
 </div>
-<p><strong>Expected output.</strong> The build downloads 430 MB and takes about 7 minutes on 4 cores, the estimation a minute and a half and the run a
+<p><strong>Expected output.</strong> The build downloads 430 MB and takes about 10 minutes on 4 cores, the estimation a minute and a half and the run a
 minute. <a class="reference internal" href="brisbane.html"><span class="std std-doc">Brisbane, step by step</span></a> explains each part, and <a class="reference internal" href="brisbane-calibration.html"><span class="std std-doc">this page</span></a> sets the region beside
 households, tickets and a census it has not seen.</p>
 </section>
