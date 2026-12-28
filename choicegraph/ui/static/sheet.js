@@ -1,7 +1,7 @@
 // The table of a choice model: a row for each term, a column for each option, and in each cell a number that can be
 // edited. The server lays it out (ui/sheet.py) and says which cell of the CSV each number is; this draws it.
 import { html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
-import { bands, first, fmt, focusOn, hourName, labelOf, leave, plural, shade, Stopped, tint, useKept } from "./common.js";
+import { bands, first, fmt, focusOn, hourName, labelOf, leave, plural, shade, Stopped, tint, useDraft, useKept } from "./common.js";
 import { Tokens, useAsked } from "./names.js";
 import { TermEditor, newRows, oneLine } from "./terms.js";
 
@@ -23,7 +23,7 @@ function scaleOf(model) {
 
 // How wide the columns are and how large the text of their heads is, so that a head breaks between its words and never
 // inside one: a word that does not fit is a little smaller, and the columns get wider when that is not enough
-const HEAD = 12.5, LEAST = 11, PADS = 17;  // px: the text of a head, the smallest one, and what is beside it in its column
+const HEAD = 12, LEAST = 11, PADS = 17;  // px: the text of a head, the smallest one, and what is beside it in its column
 const ruler = document.createElement("canvas").getContext("2d");
 const sizes = new Map();
 function longestWord(name) {
@@ -147,7 +147,7 @@ export function Num({ cells, label, edit, narrow, box, kind }) {
   const was = changed ? cells.find((c) => c.was !== undefined).was : null;
   const title = `${label}${changed ? `, was ${was === "" ? "blank" : was}` : ""}${cells.length > 1 ? `, sets ${cells.length} numbers` : ""}`;
   return html`<input ref=${own} class=${`num${changed || sent !== null ? " edited" : ""}${value === 0 ? " zero" : ""}${narrow ? " nar" : ""}${box ? " box" : ""}${now === "" ? " blank" : ""} ${kind || ""}`}
-    aria-label=${title} title=${title} spellcheck="false" inputmode="decimal" readonly=${locked} value=${text !== null ? text : inside ? now : plain}
+    aria-label=${title} title=${title} inputmode="decimal" readonly=${locked} value=${text !== null ? text : inside ? now : plain}
     onMouseDown=${press}
     onFocus=${(e) => { if (locked) return; e.target.value = text === null ? now : text; focused(true); e.target.select(); }}
     onInput=${type} onBlur=${save} onKeyDown=${key} />`;
@@ -570,6 +570,15 @@ export function Together({ step, edit, find, changes }) {
   const [day, setDay] = useState(alternatives[0].id);
   const names = new Map(sheet.types.map((t) => [t.id, t.name]));
   const words = find.trim().toLowerCase();
+  const added = useRef(null), body = useRef(null);  // the number that was just added is brought in sight
+  useEffect(() => {
+    if (!added.current) return;
+    const { alt, who, count } = added.current, named = who.map((t) => names.get(t)), day = alternatives.find((a) => a.id === alt).name;
+    const labels = !who.length ? [`${count} people`] : who.length === 2 ? [named.join(" and "), named.reverse().join(" and ")] : sheet.sets.filter((s) => [...s.types].sort().join("|") === [...who].sort().join("|")).map((s) => setName(s.types, names));
+    const box = [...body.current.querySelectorAll("[aria-label]")].find((e) => labels.some((l) => e.getAttribute("aria-label").startsWith(l)) && e.getAttribute("aria-label").includes(`, ${day}`));
+    added.current = null;
+    if (box) box.scrollIntoView({ block: "center" });
+  }, [sheet.count]);
   const cell = (at, label) => at === undefined || at === NO_CELL ? html`<${Empty} />` : html`<span class="td" style=${`background: ${tint(numbers.at(at).value, numbers.scale)}`}>
     <${Num} key=${boxOf([at])} cells=${[numbers.at(at)]} label=${label} edit=${edit} /></span>`;
   const head = (title, heads, cols) => html`<div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><span class="bt">${title}</span>${heads.map((h) => html`<span class="hc">${h}</span>`)}</div>`;
@@ -581,7 +590,7 @@ export function Together({ step, edit, find, changes }) {
   const three = `34px minmax(${nameWidth(270)}, 1fr) repeat(${alternatives.length}, 118px)`;
   const dayName = alternatives.find((a) => a.id === day).name;
   const fits = (label) => !words || label.toLowerCase().includes(words);
-  return html`<div class="sheet"><div style=${`min-width: calc(${nameWidth(270)} + ${34 + sheet.types.length * 88}px)`}>
+  return html`<div class="sheet" ref=${body}><div style=${`min-width: calc(${nameWidth(270)} + ${34 + sheet.types.length * 88}px)`}>
     ${pairs.size ? html`<section><div class="segs inner" role="group" aria-label="Kind of day">${alternatives.map((a) => html`<button class=${`seg${a.id === day ? " on" : ""}`} aria-pressed=${a.id === day ? "true" : "false"} onClick=${() => setDay(a.id)}>${a.name}</button>`)}</div>
       ${head("Two people do the same", sheet.types.map((t) => t.name), wide)}
       <p class="note">Added when both have this kind of day. The table reads the same both ways.</p>
@@ -593,8 +602,36 @@ export function Together({ step, edit, find, changes }) {
         ${rows.map(([label, cells]) => row(label, alternatives.map((a) => cell(cells[a.id], `${label}, ${a.name}`)), three))}</section>` : null; })}
     ${sheet.everyone.length && fits("the whole household people") ? html`<section>${head("The whole household does the same", alternatives.map((a) => a.name), three)}
       ${sheet.everyone.map((s) => { const label = `${s.count} people${s.count === sheet.most ? " who choose together" : ""}`; return row(label, alternatives.map((a) => cell(s.cells[a.id], `${label}, ${a.name}`)), three); })}</section>` : null}
-    <${Files} model=${model} />
-  </div></div>`;
+    </div>
+    ${words ? null : html`<${NewGain} sheet=${sheet} edit=${edit} done=${(alt, who, count) => { setDay(alt); added.current = { alt, who, count }; }} />`}
+    <${Files} model=${model} /></div>`;
+}
+
+// a number that the model does not have yet: for members of some types, or a whole household of so many, who do the same
+function NewGain({ sheet, edit, done }) {
+  const [form, setForm] = useState(null);  // null while it is closed; who: the types picked, or [] for the whole household
+  const box = useRef(null), open = form !== null;
+  useLayoutEffect(() => { if (open) box.current.querySelector("select").focus(); }, [open]);
+  useDraft(form && form.value.trim() ? form.value : null, "number");
+  const types = sheet.every_type;
+  if (!open) return html`<div class="sadd"><button class="btn" onClick=${() => setForm({ alt: sheet.alternatives[0].id, who: types.length ? ["", ""] : [], count: "3", value: "" })}>Add a number</button></div>`;
+  const set = (more) => setForm({ ...form, ...more });
+  const whole = !form.who.length, picked = form.who.filter(Boolean);
+  const number = form.value.trim(), ready = number !== "" && !isNaN(number) && (whole ? /^\d+$/.test(form.count.trim()) : picked.length > 0);
+  const add = async () => {
+    if (!ready || !await edit("add_gain", { alt: form.alt, value: number, ...(whole ? { all: form.count.trim() } : { types: picked }) })) return;
+    done(form.alt, picked, form.count.trim());
+    setForm(null);
+  };
+  const pick = (k, id) => { const who = form.who.map((t, j) => j === k ? id : t); set({ who: who.every(Boolean) && who.length < sheet.at_once ? [...who, ""] : who }); };
+  const list = (label, value, options, change) => html`<label class="sm">${label}<select value=${value} onChange=${(e) => change(e.target.value)}>${options.map(([v, word]) => html`<option value=${v}>${word}</option>`)}</select></label>`;
+  return html`<div class="tnew" ref=${box} role="group" aria-label="A new number" onKeyDown=${(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") add(); if (e.key === "Escape") setForm(null); }}>
+    ${list("All of them choose", form.alt, sheet.alternatives.map((a) => [a.id, a.name]), (alt) => set({ alt }))}
+    ${types.length ? list("Who", whole ? "all" : "some", [["some", "These people"], ["all", "The whole household"]], (v) => set({ who: v === "all" ? [] : ["", ""] })) : null}
+    ${whole ? html`<label class="sm">People in it<input class="sbox" inputmode="numeric" value=${form.count} onInput=${(e) => set({ count: e.target.value })} /></label>` :
+      form.who.map((id, k) => list(`Person ${k + 1}`, id, [["", "nobody"], ...types.map((t) => [t.id, t.name])], (v) => pick(k, v)))}
+    <label class="sm">Adds to the utility<input class="sbox" inputmode="decimal" value=${form.value} onInput=${(e) => set({ value: e.target.value })} /></label>
+    <span class="row-gap"><button class="btn strong" disabled=${!ready} onClick=${add}>Add</button><button class="link" onClick=${() => setForm(null)}>Cancel</button></span></div>`;
 }
 
 export function Fixed({ step }) {

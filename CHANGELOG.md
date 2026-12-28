@@ -18,10 +18,18 @@ can change between releases, and no compatibility shims are kept.
   or out over its edge. Loops and flows are added and taken out there too. All of it is written to `run:` in project.yaml, each comment staying with its line
   ([The order of the run](docs/ui-model.md#the-order-of-the-run)).
 - **ActivitySim's models of six regions as an example**, `examples/activitysim`: MTC, MTC extended, ARC, MWCOG, PSRC, SEMCOG and SANDAG. One command downloads a model and its
-  data from the source and makes a project that runs with no edit ([ActivitySim's models](docs/activitysim-models.md)).
+  data from the source and makes a project that runs with no edit ([ActivitySim's models](docs/activitysim-models.md), with a page and a scenario to try for each).
 - **Every setting of a step has a control in the browser app**, with a sentence on what it does and where its value comes from: how many zones are sampled, how shadow prices
   are found, time windows, blocks and memory of its own, and what each kind of step takes. They were boxes of YAML for `with:` and `shadow_pricing:` alone. The bar of changes
   lists `blocks:`, `chunk_mb:` and the other keys of `steps:` too ([Settings of a step](docs/ui-model.md#settings-of-a-step)).
+- **What each column of a table holds can be changed in the browser app**, under Tables and columns on the Project tab: its type, limits, codes, unit and meaning, the columns worked
+  out by a formula, the links and the checks. A project gets only what differs from its starter ([Tables and columns](docs/ui-model.md#tables-and-columns)).
+- **A project's `entities.yaml` goes over its starter's key by key**: `age: {max: 130}` changes that limit and nothing else, `null` takes out what the starter says, and `level: none`
+  ends a check. Two files that said different things of a column stopped the run, so a project could not change one
+  ([Changing a project](docs/concepts/changing-a-project.md#package-files)).
+- **What the members of a household gain by doing the same can be added in the browser app**, for two or three people of some types or for the whole household, and the choice that all
+  of them make at once has its settings there ([What a household does together](docs/ui-model.md#what-a-household-does-together)). So does how many versions of the skims a loop
+  keeps, and what the loop is for ([The limits of a loop](docs/ui-run.md#the-limits-of-a-loop)).
 - **`choicegraph schema` says in plain words what each key of a step and a model does**, for the editor that reads it.
 - **A step can be added in the browser app**: one that the starter has ready, one of another starter, whose files are copied into the project, or a new one. A new one is a yes or
   no, one of a list, one of the zones, shares from a table, or a Python function, and starts with a file that runs. The app says what of a ready one would not fit before it is
@@ -72,6 +80,16 @@ can change between releases, and no compatibility shims are kept.
     and what changed when they are of an older project.
 - **`--checkpoint all` works with several scenarios or seeds at once.** Each run was also given a share of the memory, which it refuses beside `--checkpoint`, so all of them stopped.
 - In the browser app, a project with no saved run had no button to start one on a phone, and a **Start the run** that waits for something could not be read.
+- **The Run tab of the browser app fits a phone.** What a run prints takes the place of the graph, where its lines were drawn over the details of the run and could not be closed again. The details
+  leave half of the room to the graph, every table of the legend shows, and the time of a step is a line under its name.
+- On a phone, the ranges of Results stay inside their cards, the explanation above the charts scrolls away with the page, and on Explain the hours of a tour are no longer covered by one made
+  from it, such as lunch from work.
+- **The browser app has one set of text sizes**: one for titles, one for headings, one for text and one for what is said beside it. It had 21. A phone no longer makes the text of a
+  wide line larger, or zooms into a box that is typed in and leaves the page too wide.
+- The box of a formula is as tall as the formula, and no browser underlines its names as spelling mistakes. The notes on its columns wrap, where their end was cut off.
+- On a phone, the title and the command at the top of Results use the whole width.
+- In a browser tab, Results warned that a run made there came from an unknown choicegraph. A run records the version of the code that made it now, from any folder.
+- The black bar over the app in a browser tab stays closed once it is closed, also through a run. Only something that went wrong brings it back.
 - On Windows, the browser app no longer shows an empty line after each line that a run prints.
 - When a download of the app in a browser tab fails, the bar at its top says so. It said `app is undefined`.
 - **Every number of a model can be changed in the browser app, also after a calibration.** A model with numbers that `coefficients:` in project.yaml changes, as
@@ -92,6 +110,11 @@ can change between releases, and no compatibility shims are kept.
 - **A taxi has an icon of its own** in the browser app: it had the one of a car.
 - In the browser app, the bar with **Revert all** jumped down as a model opened, so a quick click could miss it, and an answer from before a revert could put the reverted
   changes back on the page until the next edit.
+- **A study is made, run and read in the browser app.** It is a column of the Scenarios tab whose cells are ranges, such as `-20% to +50%`, `15 to 25, likely 18` or `sd 10%`, with
+  the number of runs and the scenarios that it runs too. The Run tab starts it, says how many runs are done and about how long the others take, stops it, and carries on from the
+  runs that are there ([Studies in the app](docs/ui-studies.md)).
+- In the browser app on a slow machine, the question that **Revert all** asks and the editor of a filter on the Results tab could close by themselves, when they were opened just as
+  the page changed.
 - **A calibration is set up in the browser app.** **+ New calibration** on the Run tab shows what the model gives now, with a box for the target of each row beside it, suggests
   which numbers may move, and writes the files of `calibrations/NAME/`. The same page changes a calibration that the project has, and comments in its files stay. A target from
   a survey can be set there too ([Set one up](docs/ui-run.md#set-one-up)).

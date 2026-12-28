@@ -156,7 +156,9 @@ def parse_checks(raw: object, where: str) -> list[CheckDecl]:
             raise SpecError(f"{at}: is {{that: formula, level: warn, says: ...}}; level: and says: may be left out")
         level = body.get("level", LEVELS[0])
         if level not in LEVELS:
-            raise SpecError(f"{at}: level: is {' or '.join(LEVELS)}, not {level!r}")
+            raise SpecError(
+                f"{at}: level: is {' or '.join(LEVELS)}, or none to end a check of a file below; not {level!r}"
+            )
         cexpr.parse(body["that"], f"{at}.that")
         out.append(CheckDecl(cexpr.one_line(body["that"]), level, str(body.get("says") or "")))
     return out

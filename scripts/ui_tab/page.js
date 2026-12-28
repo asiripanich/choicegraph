@@ -21,11 +21,11 @@ document.body.prepend(bar);
 const READY = "Everything runs in this tab, and your model stays in it. A reload forgets what you change.";
 let closed = false;
 bar.querySelector("button").onclick = () => { closed = bar.hidden = true; };
-// a bar that was closed comes back for what is wrong and for what the page waits for
+// a bar that was closed comes back only for what is wrong
 const says = (text, wrong) => {
   bar.querySelector("span").textContent = text;
   bar.classList.toggle("wrong", !!wrong);
-  bar.hidden = closed && text === READY;
+  bar.hidden = closed && !wrong;
 };
 
 // ---------------------------------------------------------------------- the app

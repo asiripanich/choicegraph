@@ -5,10 +5,11 @@ import { api, soft, useKept } from "./common.js";
 const MOST = 60;  // of a long list; the search finds the others
 const row = (part, name, more = {}) => ({ id: `${part}/${more.model ? `${more.model}/` : ""}${name}`, part, model: "", name, says: "", base: "", unit: "", control: { kind: "number" }, there: true, cells: {}, ...more });
 
-// offers: what the server says a row can be of; there: the ids of the rows that are in the sheet; add(row): put one there
-export function SomethingElse({ offers, there, add, close }) {
+// offers: what the server says a row can be of; there: the ids of the rows that are in the sheet; add(row): put one there;
+// ranges: every column is a study, which can't vary a file
+export function SomethingElse({ offers, ranges, there, add, close }) {
   const kinds = [["constants", "A constant", offers.constants.length], ["coefficients", "A coefficient", offers.coefficients.length], ["skims", "A skim", offers.scales],
-    ["inputs", "A table", offers.inputs.length], ["skim files", "The skim files", offers["skim files"].length], ["options", "An option", offers.options.length]].filter(([, , some]) => some);
+    ["inputs", "A table", offers.inputs.length], ["skim files", "The skim files", offers["skim files"].length], ["options", "An option", offers.options.length]].filter(([k, , some]) => some && !(ranges && (k === "inputs" || k === "skim files")));
   const [picked, setKind] = useKept("scenarios kind", kinds.length ? kinds[0][0] : "");
   const kind = kinds.some(([k]) => k === picked) ? picked : kinds.length ? kinds[0][0] : "";
   const [model, setModel] = useKept("scenarios model", "");
@@ -43,7 +44,7 @@ export function SomethingElse({ offers, there, add, close }) {
     <div class="scn-kinds"><div class="segs framed" role="group" aria-label="What to change">${kinds.map(([k, word]) => html`<button class=${`seg${k === kind ? " on" : ""}`} aria-pressed=${k === kind ? "true" : "false"} onClick=${() => { setKind(k); setFind(""); setName(""); }}>${word}</button>`)}</div>
       <button class="link" onClick=${close}>Close</button></div>
     <div class="scn-find">${kind === "coefficients" ? html`<label>of <select aria-label="The model" value=${of} onChange=${(e) => { setModel(e.target.value); setName(""); }}>${models.map((m) => html`<option value=${m.model}>${m.model}</option>`)}</select></label>` : null}
-      <input class="sbox left wide" type="search" spellcheck="false" aria-label="Find" placeholder=${kind === "skims" ? "a name, or *_WAIT for all that end so" : "find by name"} value=${find} onInput=${(e) => setFind(e.target.value)}
+      <input class="sbox left wide" type="search" aria-label="Find" placeholder=${kind === "skims" ? "a name, or *_WAIT for all that end so" : "find by name"} value=${find} onInput=${(e) => setFind(e.target.value)}
         onKeyDown=${(e) => { if (e.key === "Enter" && typed) add(skim(typed)); }} /></div>
     ${error ? html`<p class="warn">${error}</p>` : null}
     <div class="scn-offers">

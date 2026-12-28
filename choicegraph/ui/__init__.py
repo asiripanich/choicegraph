@@ -14,16 +14,17 @@ is a face on it, and nothing can be done only in the app.
     page.py       a step's sentence, what it reads and writes, its settings
     words.py      plain words for names: words.yaml of an extension, else made from the name
     edits.py      the edits to a spec's terms and a CSV's rows, the copy of a starter's file, what the app wrote
-    formulas.py   the edits to the rest of a spec: its formulas, its options and the groups of them, its nests
+    formulas.py   the edits to the rest of a spec: its formulas, its options and the groups of them, its nests, and what a household gains
     numbers.py    which file a changed number goes to: where it stands, or a row of its own over a starter's
     given.py      the numbers that coefficients: of project.yaml gives, as values and in CSVs of changed rows, and writing them
     step_edits.py a step's settings and place: a line of steps: in project.yaml, or its own package.yaml in place
-    loops.py      a loop's most passes and the share of demand it stops under, in run: of project.yaml
+    loops.py      what a loop is told: its most passes, the share of demand it stops under, the skims it keeps, in run: of project.yaml
     add_step.py   a step that the project does not run yet, put in the run: a ready one, a copy, or a new one
     arrange.py    the order of the run, what its loops repeat, and its flows: run: of project.yaml
     entries.py    an entry put into a list of a settings file, or taken out, every other line as it is
     settings.py   the settings files of a project: one key set, or a whole file, and a setting as a row of the page
-    pages.py      the pages of settings, each a few groups of rows: Constants
+    pages.py      the pages of settings, each a few groups of rows: Constants, How it runs, What a run keeps, This machine
+    tables.py     the tables and what each column holds, entities.yaml: rows of the page, and one edit over the starter's
     data_page.py  the page of the data: the file of each table, the skims, the maps, and what is missing
     matching.py   which column of a file is which column of its table, the likely ones, and how an entry of inputs: says it
     scenario_sheet.py  every scenario side by side: what each changes, a cell of it, and making, copying and renaming one
@@ -43,6 +44,8 @@ is a face on it, and nothing can be done only in the app.
     estimation_edit.py    every edit of an estimation's file, and accepting what one found
     estimating.py         starting, watching and stopping `choicegraph estimate` from the app
     summary_edit.py       what the page of a summary asks, its table while you choose, and every edit of it
+    study_cells.py        a study as a column of the Scenarios sheet: the text of a range, and what typing it writes
+    studying.py           a study on the Run screen: what it would run, and how far it is
     own_folders.py  what the edits of a calibration and of an estimation share: a folder of the project's own, copied when it is inherited
     target_rows.py  the CSV of a target, with a row changed, added or taken out
     entries.py    an entry of a list or a block in a YAML file, put in or taken out, with the comments around it kept

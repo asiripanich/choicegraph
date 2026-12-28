@@ -5,6 +5,9 @@ import pytest
 from choicegraph.ui import step_settings
 from choicegraph.ui.edits import EditError
 from choicegraph.ui.workspace import Workspace
+from citydata import add_step, copy_city
+
+pytestmark = pytest.mark.slow  # each reads the whole starter, which takes about 3 s of CPU time on GitHub
 
 TOP = "name: kid\nextends: activitysim/mtc\n"
 WORK = "activitysim.workplace_location"
@@ -50,7 +53,6 @@ def test_every_setting_has_a_name_a_control_and_a_sentence(ws):
     assert "compete for the same places" in said["step", "blocks"]["says"]
 
 
-@pytest.mark.slow
 def test_a_change_goes_to_the_models_file_and_back(ws):
     said = put(ws, WORK, "spec.sample.size", "50")
     assert "sample: {size: 50, cap_at_available: true}" in text(ws, MODEL)
@@ -70,7 +72,6 @@ def test_what_holds_without_a_key_is_not_written(ws):
     assert not (ws.root / MODEL).exists() and items(ws) == []
 
 
-@pytest.mark.slow
 def test_a_way_to_find_shadow_prices_keeps_only_what_it_takes(ws):
     said = put(ws, WORK, "shadow_pricing.method", "ctramp")
     assert "shadow_pricing: {method: ctramp" in text(ws)
@@ -84,7 +85,6 @@ def test_a_way_to_find_shadow_prices_keeps_only_what_it_takes(ws):
     assert text(ws) == TOP
 
 
-@pytest.mark.slow
 def test_blocks_and_memory_go_to_steps(ws):
     step = "activitysim.auto_ownership"
     put(ws, step, "step.blocks", 1)
@@ -114,7 +114,6 @@ def test_what_a_step_does_not_take_is_refused_and_nothing_is_written(ws):
     assert text(ws) == TOP and items(ws) == []
 
 
-@pytest.mark.slow
 def test_settings_of_a_kind_of_model_are_offered_before_anyone_gives_them(ws):
     step = "activitysim.cdap"
     workers = rows(ws.step(step))["with", "workers"]
@@ -127,7 +126,6 @@ def test_settings_of_a_kind_of_model_are_offered_before_anyone_gives_them(ws):
     assert told["written"] is False and told["from"] == "standard value"
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize("starter", ["mtc", "sandag"])
 def test_every_step_of_a_starter_shows_its_settings(tmp_path, starter):
     (tmp_path / "project.yaml").write_text(f"name: kid\nextends: activitysim/{starter}\n", encoding="utf-8")
@@ -140,3 +138,29 @@ def test_every_step_of_a_starter_shows_its_settings(tmp_path, starter):
             assert r["name"] and r["control"]["kind"] and r["at"][0] in ("with", "spec", "step", step_settings.PRICES)
         spots = [tuple(r["at"]) for g in held["groups"] for r in g["rows"]]
         assert len(spots) == len(set(spots)), step["id"]
+
+
+@pytest.mark.slow
+def test_a_household_choice_shows_what_all_choose_at_once_and_what_each_can_do(tmp_path):
+    (tmp_path / "project.yaml").write_text("name: kid\nextends: activitysim/sandag\n", encoding="utf-8")
+    ws, cdap = Workspace(tmp_path), "activitysim.cdap"
+    said, spec = rows(ws.step(cdap)), "packages/activitysim/models/cdap.yaml"
+    assert [said["spec", "group_option", k]["name"] for k in ("label", "requires")] == ["Its name", "Where it is there"]
+    assert said["spec", "member_alternatives"]["value"] == ["M", "N", "H"]
+    put(ws, cdap, "spec.group_option.requires", "n('M') >= 2")
+    assert "n('M') >= 2" in text(ws, spec) and "member_model: cdap_joint_tour.yaml" in text(ws, spec)
+    whole = put(ws, cdap, "spec.group_option.requires", "")
+    assert not (tmp_path / spec).exists() and whole["spec", "group_option", "requires"]["from"] == "activitysim/sandag"
+
+
+def test_the_shares_of_a_table_hold_for_a_range_of_a_column(ws):
+    between = rows(ws.step("activitysim.trip_purpose"))["spec", "probabilities", "between"]
+    assert between["value"] == {"start": ["depart_range_start", "depart_range_end"]} and not between["rare"]
+
+
+def test_your_own_function_of_a_step_is_named_there(tmp_path):
+    code = "\n\ndef first(ctx):\n    return None\n"
+    ws = Workspace(
+        add_step(copy_city(tmp_path / "city"), "  - {python: steps.first, reads: [tours], writes: [tours]}\n", code)
+    )
+    assert rows(ws.step("travel.first"))["step", "python"]["text"] == "steps.first"

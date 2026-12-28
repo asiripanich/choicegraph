@@ -416,12 +416,11 @@ def git_state(root: str | Path) -> dict | None:
 
 
 def version() -> str:
-    from importlib.metadata import PackageNotFoundError, version
+    """Of the code that runs. It is read once, as choicegraph starts: what is installed may be found by a path that no longer leads
+    there once the folder has changed, as in a browser tab."""
+    from ... import __version__
 
-    try:
-        return version("choicegraph")
-    except PackageNotFoundError:
-        return "unknown"
+    return __version__
 
 
 def identity(root: str | Path, folder: Path, name: str, seed: object, started: str, git: bool = True) -> dict:

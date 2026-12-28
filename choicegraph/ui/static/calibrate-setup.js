@@ -4,7 +4,7 @@
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { MovesEntry } from "./calibrate-moves.js";
 import { PickTarget, TargetCard } from "./calibrate-targets.js";
-import { api, Box, first, kept, plural, useKept } from "./common.js";
+import { api, Box, first, kept, Pick, plural, useKept } from "./common.js";
 
 const EMPTY = { name: "", description: "", targets: [], parameters: [], method: "newton", passes: "", through: "", flow: "", watch: [], survey: null };
 const METHODS = [
@@ -22,17 +22,22 @@ const OPTIONS = {
 export const numeric = (text) => text.trim() === "" ? null : text.trim() === "true" ? true : text.trim() === "false" ? false : Number.isNaN(Number(text)) ? text.trim() : Number(text);
 const ask = (route, query) => api(`calibration/${route}?${new URLSearchParams(Object.entries(query).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]))}`);
 
-// The last answer to a question, and why it was refused. It is asked again when `key` changes; null: not asked
+// The last answer to a question, and why it was refused. It is asked again when `key` changes; null: not asked.
+// next(): resolves with the answer to the next key, or to one after it that took its place
 export function useAsked(key, question) {
   const [got, setGot] = useState({ said: null, error: null, key: null });
+  const waits = useRef([]);
   useEffect(() => {
     if (key === null) return;
     let stop = false;
-    const timer = setTimeout(() => question().then((said) => { if (!stop) setGot({ said, error: null, key }); },
-      (e) => { if (!stop && !e.stopped) setGot((old) => ({ ...old, error: String(e.message || e), key })); }), got.key === null ? 0 : 150);
-    return () => { stop = true; clearTimeout(timer); };
+    const mine = waits.current;  // they asked before this question was put
+    waits.current = [];
+    const answer = (it) => { if (stop) return; setGot(it); mine.splice(0).forEach((told) => told()); };
+    const timer = setTimeout(() => question().then((said) => answer({ said, error: null, key }),
+      (e) => answer((old) => e.stopped ? old : { ...old, error: String(e.message || e), key })), got.key === null ? 0 : 150);
+    return () => { stop = true; clearTimeout(timer); waits.current.push(...mine); };
   }, [key]);
-  return { ...got, late: got.key !== key };
+  return { ...got, late: got.key !== key, next: () => new Promise((told) => { waits.current.push(told); }) };
 }
 
 // name: the calibration of the address, "" for a new one; signature: changes with the project's files; go(name): to another's page,
@@ -113,22 +118,23 @@ function Made({ name, signature, go, run, toRuns, saved }) {
   const start = useAsked(key, () => ask("start", { run: from }));
   const plan = useAsked(key, () => api(`calibration?name=${encodeURIComponent(name)}`));
   const it = got.said;
-  const send = async (op, more) => {
+  const write = async (op, more) => {
     try {
       const out = await api("calibration", { op, name, ...more });
       setError(null);
       saved(out.changes);
-      setTimes((n) => n + 1);
       return true;
     } catch (e) { setError(String(e.message || e)); return false; }
   };
+  const read = () => { setTimes((n) => n + 1); return got.next(); };
+  const send = async (op, more) => { const done = await write(op, more); if (done) await read(); return done; };  // what was typed shows until the page has read it
   if (!it) return html`<main class="page csetup"><p class="loading">${got.error || "Reading the calibration…"}</p></main>`;
   const goals = (it.raw && it.raw.targets) || {}, method = (it.raw && it.raw.method) || "newton", ran = (it.raw && it.raw.run) || {};
   const how = (key, value) => key === "through" || key === "flow" ? send("key", { path: ["run", key], value }) :
     key === "passes" ? send("key", { path: ["passes"], value: numeric(String(value)) }) :
     key === "method" && nameOf(value) === "log_ratio" ? link(value) : send("key", { path: [key], value: key === "method" && value === "newton" ? null : value });
   const link = async (value) => {  // this method needs to know the target that each entry follows
-    for (const [i, { entry }] of it.parameters.entries()) if (!entry.link && !await send("parameter", { index: i, entry: { ...entry, link: it.targets[0].name } })) return false;
+    for (const [i, { entry }] of it.parameters.entries()) if (!entry.link && !await write("parameter", { index: i, entry: { ...entry, link: it.targets[0].name } })) { await read(); return false; }
     return send("key", { path: ["method"], value });
   };
   const ops = {
@@ -137,8 +143,9 @@ function Made({ name, signature, go, run, toRuns, saved }) {
     drop: (t) => send("no_target", { target: t.name }),
     add: async (t) => {
       const { name: target, ...more } = sent(t);
-      const ok = await send("target", { target, ...more });
-      for (const entry of ok ? missing(it.parameters.map((p) => p.entry), t) : []) await send("parameter", { entry: nameOf(method) === "log_ratio" ? { ...entry, link: target } : entry });
+      const ok = await write("target", { target, ...more });
+      for (const entry of ok ? missing(it.parameters.map((p) => p.entry), t) : []) await write("parameter", { entry: nameOf(method) === "log_ratio" ? { ...entry, link: target } : entry });
+      if (ok) await read();
       return ok;
     },
     entry: (index, entry) => send("parameter", { index, entry }),
@@ -152,9 +159,9 @@ function Made({ name, signature, go, run, toRuns, saved }) {
     <div class="cs-head"><h1 class="mono">${name}</h1><${WhichRun} runs=${it.runs} run=${it.run} pick=${setFrom} />
       <span class="right row-gap"><button class="btn" onClick=${() => setGoing(!going)}>Delete</button><button class="btn strong" disabled=${Boolean(it.error)} onClick=${() => run(name)}>Start it</button></span></div>
     ${going ? html`<div class="notice" role="alert"><span>The files of <span class="mono">calibrations/${name}</span> are deleted. Its saved runs stay, and so do numbers that were accepted.</span>
-      <button class="btn" onClick=${async () => { if (await send("delete")) go(null); }}>Delete it</button><button class="btn" onClick=${() => setGoing(false)}>Keep it</button></div>` : null}
+      <button class="btn" onClick=${async () => { if (await write("delete")) go(null); }}>Delete it</button><button class="btn" onClick=${() => setGoing(false)}>Keep it</button></div>` : null}
     ${it.error ? html`<div class="fit bad" role="alert"><b>The file does not read.</b> ${it.error}</div>` : html`
-      <${Box} class="cs-say" aria-label="What it is for" placeholder="What it is for, in one line" value=${it.description} save=${(v) => send("key", { path: ["description"], value: v })} />
+      <${Box} data-words class="cs-say" aria-label="What it is for" placeholder="What it is for, in one line" value=${it.description} save=${(v) => send("key", { path: ["description"], value: v })} />
       <${Ready} what=${what} error=${plan.error} late=${plan.late} />
       ${error ? html`<div class="fit bad" role="alert"><b>Not written.</b> ${error} <button class="slink" onClick=${() => setError(null)}>Close</button></div>` : null}
       <${Parts} it=${shown} got=${it.parameters} ops=${ops} start=${start.said || { offers: [], run: "" }} signature=${key} draft=${false} />
@@ -213,7 +220,7 @@ function How({ it, ops, models, start, by }) {
   const given = (typeof it.method === "object" && it.method && it.method[by]) || {};
   const option = (key, text) => {
     const { [key]: _, ...rest } = given, value = numeric(text), all = value === null ? rest : { ...rest, [key]: value };
-    ops.how("method", Object.keys(all).length ? { use: by, [by]: all } : by);
+    return ops.how("method", Object.keys(all).length ? { use: by, [by]: all } : by);
   };
   const watched = start.offers.filter((o) => o.own && !it.targets.some((t) => t.name === o.name));
   return html`<section class="cs-part" aria-label="How"><h2><i>3</i>How it searches</h2>
@@ -222,8 +229,8 @@ function How({ it, ops, models, start, by }) {
       <label><span>Passes, at most<small>How many times it runs the model again. It ends earlier once every target is met.</small></span><${Box} class="cbox" inputmode="numeric" placeholder="6" value=${String(it.passes || "")} save=${(v) => ops.how("passes", v)} /></label>
       ${more ? html`
         ${OPTIONS[by].map(([key, says, usual]) => html`<label><span>${says}<small class="mono">${by}: ${key}</small></span><${Box} class="cbox" placeholder=${String(usual)} value=${given[key] === undefined || given[key] === null ? "" : String(given[key])} save=${(v) => option(key, v)} /></label>`)}
-        <label><span>Stop each pass after<small>A model of the run. Empty: the last one that the targets need.</small></span><select value=${it.through || ""} onChange=${(e) => ops.how("through", e.target.value)}><option value="">worked out</option>${models.map((m) => html`<option value=${m.name}>${m.said}</option>`)}</select></label>
-        ${it.flows && it.flows.length > 1 ? html`<label><span>Flow<small>Which run order it calibrates.</small></span><select value=${it.flow || ""} onChange=${(e) => ops.how("flow", e.target.value)}><option value="">the first</option>${it.flows.map((f) => html`<option value=${f}>${f}</option>`)}</select></label>` : null}
+        <label><span>Stop each pass after<small>A model of the run. Empty: the last one that the targets need.</small></span><${Pick} value=${it.through || ""} save=${(v) => ops.how("through", v)}><option value="">worked out</option>${models.map((m) => html`<option value=${m.name}>${m.said}</option>`)}</${Pick}></label>
+        ${it.flows && it.flows.length > 1 ? html`<label><span>Flow<small>Which run order it calibrates.</small></span><${Pick} value=${it.flow || ""} save=${(v) => ops.how("flow", v)}><option value="">the first</option>${it.flows.map((f) => html`<option value=${f}>${f}</option>`)}</${Pick}></label>` : null}
         ${watched.length ? html`<div><span>Also report<small>Summaries to see before and after, with no target.</small></span><span class="cs-chips">${watched.map((o) => html`<button class="cs-chip" aria-pressed=${it.watch.includes(o.name) ? "true" : "false"}
           onClick=${() => ops.how("watch", it.watch.includes(o.name) ? it.watch.filter((w) => w !== o.name) : [...it.watch, o.name])}>${first(o.said)}</button>`)}</span></div>` : null}` : null}
     </div>
