@@ -271,8 +271,8 @@ The checks don't change the data. They cover the tables that `inputs:` fills, no
 
 ## Constants
 
-`constants.yaml`, at the project root beside `project.yaml`, holds named numbers that aren't estimated.
-A spec or a formula reads one as `c.name`:
+`constants.yaml`, at the project root beside `project.yaml`, holds named numbers that aren't estimated
+([in the browser app](ui-project.md#constants)). A spec or a formula reads one as `c.name`:
 
 ```yaml
 costPerMile: 18.29                                                   # cents per mile

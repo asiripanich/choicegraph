@@ -321,8 +321,8 @@ def test_every_file_goes_back_byte_for_byte_whether_one_change_a_page_or_all_are
     put(ws, "scenarios/dearer.yaml", "constants fuel", "30")
     put(ws, "scenarios/dearer.yaml", "constants walk_limit", "2")
     assert listed(ws) == {
-        "How it runs": [("seed", "3", "7"), ("method", "the standard value", "monte_carlo")],
-        "What a run keeps": [("save.margin", "the standard value", "true")],
+        "How it runs": [("seed", "3", "7"), ("method", "eet", "monte_carlo")],
+        "What a run keeps": [("save.margin", "false", "true")],
         "Scenario dearer": [
             ("constants.fuel", "25", "30"), ("constants.walk_limit", "as the project has it", "2"),
         ],
@@ -452,7 +452,7 @@ def test_a_setting_with_several_forms_shows_the_one_that_it_has(child, page, key
     ws = Workspace(child)
     file = "local.yaml" if page == "machine" else "project.yaml"
     out = put(ws, file, key.replace(".", " "), written, page=page)
-    assert out["value"] == written
+    assert out["value"] == written and out["changes"]["total"] <= 1  # one setting, also when it is a mapping
     control = by_key(ws, page)[key]["control"]
     assert (control["way"], control["text"]) == (way, text)
     box, first = control["box"], {c[0]: c[2] for c in control["choices"]}
@@ -461,7 +461,7 @@ def test_a_setting_with_several_forms_shows_the_one_that_it_has(child, page, key
         assert put(ws, file, key.replace(".", " "), typed, page=page)["value"] == written
     for value in first.values():  # each form can be picked, as the page does it
         if value is not None:
-            put(ws, file, key.replace(".", " "), value, page=page)
+            assert put(ws, file, key.replace(".", " "), value, page=page)["changes"]["total"] <= 1
 
 
 def test_save_over_a_parents_holds_all_of_it_and_goes_once_it_says_the_same(child):
@@ -469,7 +469,7 @@ def test_save_over_a_parents_holds_all_of_it_and_goes_once_it_says_the_same(chil
     put(ws, "project.yaml", "save margin", True, page="keep")
     assert (child / "project.yaml").read_text(encoding="utf-8") == PROJECT + "save:\n  reasons: all\n  margin: true\n"
     assert by_key(ws, "keep")["save.reasons"]["from"] == "this project"
-    assert listed(ws) == {"What a run keeps": [("save.margin", "the standard value", "true")]}
+    assert listed(ws) == {"What a run keeps": [("save.margin", "false", "true")]}
     put(ws, "project.yaml", "save margin", None)
     assert files_in(child) == before
     put(ws, "project.yaml", "save reasons", "1%")

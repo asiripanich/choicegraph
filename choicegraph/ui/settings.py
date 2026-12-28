@@ -30,6 +30,8 @@ import yaml
 
 from .. import schema
 from .._yaml import compose, load_yaml
+from ..core.packages.decl import DEFAULT_CHUNK_MB
+from ..core.reporting.progress import HEARTBEAT
 from ..errors import ChoicegraphError
 from .edits import Change, EditError, NotRead, change, still_shown
 from .files import as_was, plain, read
@@ -53,6 +55,17 @@ if TYPE_CHECKING:
 GONE = object()  # in place of a value: the key is taken out
 REPLACED = ("save", "skims")  # the mappings of project.yaml that a project writes whole, over its parent's
 TEXTS = (".yaml", ".csv")  # the files that the app writes whole
+# a kind of file -> what holds where no file says anything (tests/test_ui_settings.py loads a project with nothing set)
+STANDARD: dict[str, dict] = {
+    "project": {
+        "method": "eet",
+        "seed": 0,
+        "sample": "all",
+        "skip_failed_households": "none",
+        "save": {"reasons": "none", "state": True, "margin": False, "checkpoints": "none"},
+    },
+    "local": {"chunk_mb": int(DEFAULT_CHUNK_MB), "heartbeat": int(HEARTBEAT)},
+}
 _NUMBER = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?")
 
 _KINDS = (  # a file of the project, by its path in it -> its kind in schema.KINDS

@@ -1044,6 +1044,7 @@ def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, 
     households.get_by_role("button", name="A number").click()
     assert households.get_by_role("button", name="A number").get_attribute("aria-pressed") == "true"  # at once
     page.get_by_role("button", name="Undo Households").wait_for()
+    sees(page, "was All")  # in the words of its buttons
     assert file.read_text(encoding="utf-8") == before + "sample: 1000\n"
 
     households.get_by_role("button", name="These").click()  # which asks for them first
@@ -1060,6 +1061,7 @@ def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, 
     page.get_by_role("complementary").get_by_role("button", name="What a run keeps").click()
     page.get_by_role("switch", name="Tables and choices").click()
     sees(page, "Only the results stay.")
+    sees(page, "was Kept")
     page.get_by_role("group", name="Places to carry on from").get_by_role("button", name="Every step").click()
     sees(page, "checkpoints need the tables and the choices")  # it is refused, and shows as it was
     none = page.get_by_role("group", name="Places to carry on from").get_by_role("button", name="None")

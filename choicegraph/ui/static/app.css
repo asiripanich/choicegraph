@@ -49,6 +49,8 @@ b, strong { font-weight: 600; }
 .btn.strong { background: var(--ink); border-color: var(--ink); color: #fff; }
 .link { border: 0; background: transparent; padding: 2px 0; color: var(--acc); font-size: 13px; }
 .slink { border: 0; background: transparent; padding: 0; font: 12px var(--mono); color: var(--acc); text-align: left; overflow-wrap: anywhere; }
+.nobr { white-space: nowrap; }  /* a comma stays with the word before it */
+.nobr .slink { white-space: normal; }
 .link:hover, .slink:hover { text-decoration: underline; }
 .link.sm { font-size: 12.5px; }
 .seg { border: 0; background: transparent; border-radius: 6px; padding: 5px 10px; font-size: 13px; color: var(--mut); }

@@ -23,12 +23,15 @@ open http://127.0.0.1:52817/?token=...
 
 | Tab | What it is for |
 |---|---|
+| **Project** | [the settings that hold for every run](ui-project.md): the constants, how it runs, what a run keeps, and this computer's memory and folders |
 | **Models** | [read](#reading-a-model) and [change](#editing-a-model) a model, its [settings and the run order](#settings-and-run-order) |
 | **Run** | the whole model as [a graph](ui-run.md#the-graph): [start a run or a calibration](ui-run.md), and see the time of each step on it |
 | **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
 | **Households** | [the day of one household](ui-results.md#households), and why its people chose what they did |
 
 On other pages:
+
+**[Project settings in the app](ui-project.md)**: change a constant, the seed, the households, what a run keeps, or what this machine gives it.
 
 
 **[Run and calibrate in the app](ui-run.md)**: start and follow a run, a scenario or a calibration, see what feeds each step, and set the limits of a loop.
@@ -221,6 +224,9 @@ A starter's files are never written. Each edit changes only its own lines, and e
 | how shadow prices are found | `steps:` in project.yaml | `steps:` in project.yaml |
 | the place of a step | the list in `package.yaml`, inside its stage | one line of `steps:` in project.yaml: `after:`, `first_in:`, or `null` to take it out |
 | [the limits of a loop](ui-run.md#the-limits-of-a-loop) | `run:` in project.yaml | a copy of `run:` in your project.yaml |
+| [a constant](ui-project.md#constants) | its line in constants.yaml | a line in your constants.yaml |
+| [how it runs, or what a run keeps](ui-project.md) | its key in project.yaml | its key in your project.yaml |
+| [this machine](ui-project.md#this-machine) | local.yaml, which Git leaves out | the same |
 
 - **The CSV in `coefficients/`** has only the numbers you changed, in rows such as `coef_drivers_2,1,5.2`. The starter's later changes to all others still
   reach your project.

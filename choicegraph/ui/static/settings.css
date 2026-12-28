@@ -46,15 +46,16 @@
 .spage small { display: block; font-size: 12px; font-weight: 400; color: var(--mut); }
 .spage[aria-current="true"] small { color: #c9c9d3; }
 @container settings (max-width: 1130px) {  /* what a setting does goes under its control */
-  .srow { grid-template-columns: minmax(170px, 230px) minmax(0, 1fr) 116px; }
-  .srow .ssays { grid-column: 2 / -1; grid-row: 2; }
+  .srow { grid-template: auto 1fr / minmax(170px, 230px) minmax(0, 1fr) 116px; }
+  .srow .sname, .srow .sfrom { grid-row: 1 / span 2; align-self: start; padding-top: 5px; }
+  .srow .ssays { grid-column: 2; grid-row: 2; align-self: start; }
   .srow .ssays:empty { display: none; }
-  .srow .sfrom { grid-column: 3; grid-row: 1; }
+  .srow .sfrom { grid-column: 3; padding-top: 7px; }
 }
 @container settings (max-width: 600px) {  /* a phone: one column, and what is pressed is taller */
-  .srow { grid-template-columns: minmax(0, 1fr) auto; padding: 11px 14px 12px; gap: 6px 12px; }
-  .srow .sname { grid-column: 1; }
-  .srow .sfrom { grid-column: 2; grid-row: 1; align-items: flex-end; text-align: right; max-width: 150px; }
+  .srow { grid-template: none / minmax(0, 1fr) auto; padding: 11px 20px 12px; gap: 6px 12px; }
+  .srow .sname { grid-column: 1; grid-row: auto; padding-top: 0; }
+  .srow .sfrom { grid-column: 2; grid-row: 1; align-items: flex-end; text-align: right; max-width: 150px; padding-top: 0; }
   .srow .sctl, .srow .ssays { grid-column: 1 / -1; grid-row: auto; }
   .srow.adding .sname, .srow.adding .sfrom { grid-column: 1 / -1; grid-row: auto; max-width: none; }
   .sbox { min-height: 42px; font-size: 16px; width: 112px; }
@@ -66,5 +67,4 @@
   .switch i { width: 24px; height: 24px; }
   .switch[aria-checked="true"] i { left: 20px; }
   .snote input { min-height: 34px; font-size: 13px; }
-  .shead, .sadd, .sfile { padding-left: 14px; padding-right: 14px; }
 }

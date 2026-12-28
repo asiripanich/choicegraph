@@ -121,6 +121,29 @@ def edits(camera: Camera) -> None:
     camera.shoot("ui-steps")
 
 
+def settings(camera: Camera) -> None:
+    """The four pages of the Project tab, each with a change."""
+    page = camera.page
+    camera.go("project/constants", height=770)
+    type_number(page, "costPerMile", "21")
+    camera.shoot("ui-project")
+    camera.go("project/run", height=600)
+    page.get_by_role("button", name="Explicit error terms").click()
+    page.get_by_text("was Monte Carlo draws").wait_for()
+    camera.shoot("ui-project-run")
+    camera.go("project/keep", height=560)
+    page.get_by_role("button", name="The latest step").click()
+    page.get_by_text("was None", exact=True).wait_for()
+    camera.shoot("ui-project-keep")
+    camera.go("project/machine", height=930)
+    type_number(page, "Memory a run may use", "80%")
+    page.get_by_label("Households").first.select_option(label="A number")
+    camera.shoot("ui-project-machine")
+    page.get_by_role("button", name="Show changes").click()
+    page.get_by_role("button", name="Revert all").click()
+    page.get_by_text("Everything is back as it was").wait_for()
+
+
 def started(project: Path, run: str, step: str, times: int) -> None:
     """Wait until a run has started a step this many times."""
     progress = project / "runs" / run / "progress.jsonl"
