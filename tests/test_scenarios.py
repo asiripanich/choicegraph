@@ -114,6 +114,14 @@ def test_a_scenario_that_changes_structure_or_names_nothing_real_is_refused(city
         ({"method": "monte_carlo"}, "method: cannot change"),
         ({"sample": 10}, "sample: "),
         ({"options": {"sample": 10}}, "sample: "),
+        (
+            {"options": {"save.state": False}},
+            r"save.state: is a setting of the run.*--option save.state=\.\.\..*save: {state",
+        ),
+        (
+            {"options": {"kernels": "require"}},
+            r"kernels: is a setting of the run.* would do nothing here; .*--option kernels=\.\.\.$",
+        ),
         ({"constant": {"walk_limit": 1}}, "no key 'constant'; did you mean 'constants'"),
         ({"constants": {"walk_limt": 1}}, "no constant 'walk_limt'; did you mean c.walk_limit"),
         ({"coefficients": {"tour_mode": "none.csv"}}, "no file none.csv"),

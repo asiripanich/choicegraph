@@ -282,6 +282,8 @@ def test_the_map_has_every_zone_with_its_name(app):
         16: "",
     }
     assert said["unit"] == "metres" and all(len(said["points"][axis]) == 6 for axis in "xy")
+    # its zones are at x and y of a map that nobody can find on the earth
+    assert (said["globe"], said["unplaced"]) == (None, "nothing says in which coordinates the zones are")
 
 
 # --------------------------------------------------------------------------- questions that have no answer

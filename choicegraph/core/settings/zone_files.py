@@ -9,7 +9,8 @@
 library is needed: a GeoPackage is an SQLite file, a GeoParquet file one that Polars reads, and both keep a shape in the same few bytes (WKB).
 
 Shapes stay in the coordinates that the file has, as a map is flat: what counts of a coordinate system is whether it is in
-degrees, and else how long its unit is.
+degrees, and else how long its unit is. Only the streets under a map ask for more: `to_degrees` says where on the earth a flat
+map is, with pyproj where that is installed.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ import sqlite3
 import struct
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +34,7 @@ from ...errors import DataError
 from ...machine.memory import no_garbage_collection
 
 LAYER = "layer"  # the key of map: that names the layer of a GeoPackage
+EARTH = 6_378_137.0  # metres from the middle of the earth to the equator, as the map of web pages has it
 _LOOK = 1_000_000  # characters of a GeoJSON file that `look` reads
 _AREAS = (
     "POLYGON",
@@ -51,6 +53,7 @@ class System:
     degrees: bool = False
     metres: float = 1.0  # in a unit of a flat map
     web: bool = False  # the flat map of web pages, on which everything is too large, more so away from the equator
+    said: str = field(default="", compare=False, repr=False)  # all that the file says of it, for `to_degrees`
 
 
 @dataclass(frozen=True)
@@ -397,10 +400,11 @@ def _broken(file: Path) -> DataError:
 # ---------------------------------------------------------------------- the coordinate system
 def of_wkt(text: str) -> System | None:
     """Of the text that a .prj file and a GeoPackage have. None: it says nothing that a map needs."""
+    said = text
     text = re.split(r"\bVERT_?(?:CS|CRS)\b", text)[0]  # heights may have a system of their own
     if re.search(r"\bPROJ(?:CS|CRS|ECTEDCRS)\s*[\[(]", text):
         units = re.findall(r'UNIT\s*[\[(]\s*"[^"]*"\s*,\s*([-+.\dEe]+)', text)  # the last is the map's own
-        return _flat(float(units[-1]), text) if units else None
+        return _flat(float(units[-1]), text, said) if units else None
     return System(degrees=True) if re.search(r"\bGEO(?:G|D|GRAPHIC|DETIC)C(?:S|RS)\s*[\[(]", text) else None
 
 
@@ -422,12 +426,30 @@ def _of_projjson(crs: Any) -> System | None:
         metres = 1.0 if unit == "metre" else float(unit["conversion_factor"])
     except (KeyError, IndexError, TypeError, ValueError):
         return None
-    return _flat(metres, str(crs.get("name"))) if kind == "ProjectedCRS" else None
+    return _flat(metres, str(crs.get("name")), json.dumps(crs)) if kind == "ProjectedCRS" else None
 
 
-def _flat(metres: float, said: str) -> System | None:
-    web = re.search(r"pseudo.mercator|web_mercator|mercator_auxiliary", said, re.IGNORECASE) is not None
-    return System(metres=metres, web=web) if math.isfinite(metres) and metres > 0 else None
+def _flat(metres: float, name: str, said: str) -> System | None:
+    web = re.search(r"pseudo.mercator|web_mercator|mercator_auxiliary", name, re.IGNORECASE) is not None
+    return System(metres=metres, web=web, said=said) if math.isfinite(metres) and metres > 0 else None
+
+
+def to_degrees(system: System, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray] | str:
+    """The longitude and latitude of points on a flat map, or why they are not known."""
+    if system.web:
+        x, y = x * system.metres / EARTH, y * system.metres / EARTH
+        return np.degrees(x), np.degrees(np.arctan(np.sinh(y)))
+    try:
+        import pyproj
+    except ImportError:
+        return "the zones are on a flat map, and to find it on the earth takes pyproj: pip install pyproj, and open the app again"
+    try:
+        lon, lat = pyproj.Transformer.from_crs(system.said, "EPSG:4326", always_xy=True).transform(x, y)
+    except pyproj.exceptions.ProjError:
+        lon = lat = np.array([np.nan])
+    if not (np.isfinite(lon).all() and np.isfinite(lat).all()):
+        return "the coordinate system of the zones is not one that pyproj can find on the earth"
+    return lon, lat
 
 
 # ---------------------------------------------------------------------- which format
