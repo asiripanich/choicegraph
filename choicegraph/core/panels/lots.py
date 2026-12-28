@@ -54,9 +54,12 @@ def has(s: Summary) -> bool:
     return s.kind in ("share_of", "bins") or (s.kind == "stat" and s.stat in ("count", "sum", "mean"))
 
 
-def apart(s: Summary, c: Coded, frame: pl.DataFrame, found: Counted, homes: np.ndarray) -> np.ndarray | None:
-    """What each lot adds to the value of each row of `frame`, the panel's table. found: what was counted of its groups, lot by
-    lot (`counting.counted` with lots); homes: how many households each lot has."""
+def apart(
+    s: Summary, c: Coded, frame: pl.DataFrame, found: Counted, homes: np.ndarray
+) -> tuple[np.ndarray, np.ndarray | None] | None:
+    """What each lot adds to the value of each row of `frame`, the panel's table, and of a share also what it adds to the count
+    behind it, as several rows may be added up. found: what was counted of its groups, lot by lot (`counting.counted` with
+    lots); homes: how many households each lot has."""
     keys = [*s.by, *([str(s.share_of)] if s.kind == "share_of" else ["lo", "hi"] if s.kind == "bins" else [])]
     if not 0 < frame.height <= MOST:
         return None
@@ -77,9 +80,10 @@ def apart(s: Summary, c: Coded, frame: pl.DataFrame, found: Counted, homes: np.n
         return out
 
     value = value_shown([name for name in frame.columns if name not in keys], s.stat)  # as the row shows it
-    whole = frame["count"].to_numpy()
+    whole, counts = frame["count"].to_numpy(), None
     if value == "share":
         rows = lines(long["count"])
+        counts = beyond(rows, homes).astype(np.float32)
         wholes = _wholes(frame, within(s))
         rows -= frame["share"].fill_null(0.0).to_numpy() * _added(rows, wholes)[:, wholes]
         whole = _added(whole[None, :], wholes)[0, wholes]
@@ -87,8 +91,8 @@ def apart(s: Summary, c: Coded, frame: pl.DataFrame, found: Counted, homes: np.n
         rows = lines(long["count"])
         rows = lines(long["mean"]) * rows - frame["mean"].fill_null(0.0).to_numpy() * rows
     else:
-        return beyond(lines(long[value]), homes).astype(np.float32)
-    return np.divide(rows, whole, out=np.zeros_like(rows), where=whole > 0).astype(np.float32)
+        return beyond(lines(long[value]), homes).astype(np.float32), None
+    return np.divide(rows, whole, out=np.zeros_like(rows), where=whole > 0).astype(np.float32), counts
 
 
 def beyond(rows: np.ndarray, homes: np.ndarray) -> np.ndarray:

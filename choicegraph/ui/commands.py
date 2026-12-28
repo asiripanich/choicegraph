@@ -49,6 +49,7 @@ from .settings import text_of
 
 BASE = "base"  # the project as it is
 COLD = ":cold"  # of `start`: afresh, as the project's own run did
+ONE_PROCESS = "a browser tab has one process: {}. choicegraph on your own computer does all of these"
 NAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
 
 
@@ -57,7 +58,8 @@ class Command:
     """One command, and the runs that it makes."""
 
     argv: tuple[str, ...]  # what follows `choicegraph`
-    makes: dict[str, str]  # the names in runs/ that it saves to -> what each one is: base, scenario/NAME, study/NAME
+    makes: dict[str, str]  # the names in runs/ that it saves to -> what each one is: base, scenario/NAME, study/NAME;
+    # calibration/NAME; or of a batch its kind and what it is of: KIND/NAME of the run that it stands beside
     typed: str  # as a person types it in the project's folder
     count: int = 1  # the runs that it makes, with every seed and every draw
     way: tuple[str, ...] = ()  # the saved runs that make way for them
@@ -194,10 +196,7 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
             "Places to carry on from: a run that keeps them goes in one piece, so leave Memory and Blocks at once empty"
         )
     if not several and (seeds > 1 or of["study"] or at_once or any(machine.values())):
-        raise SpecError(
-            "a browser tab has one process: one seed at a time, no study, and nothing to say of the machine. "
-            "choicegraph on your own computer does all of these"
-        )
+        raise SpecError(ONE_PROCESS.format("one seed at a time, no study, and nothing to say of the machine"))
     mode, own = _text(args, "mode"), _options(root, args, decl)
     if mode not in ("", "micro", "fractional"):
         raise SpecError(f"Choices: micro or fractional, not {mode!r}")
