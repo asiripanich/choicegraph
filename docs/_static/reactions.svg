@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" role="img" aria-label="One small change, the same people choose again, and the result beside real life. Transit fares are 10 percent higher. Transit trips go from 39,419 to 38,149, 3.2 percent fewer: an elasticity of minus 0.34. On a scale from minus 1 to 0 a dot marks the model, a band marks what was seen in real life, and a short line marks what chance could make of it." font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <rect width="720" height="300" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <text class="cg-title" x="14" y="26" font-weight="600" font-size="15" fill="var(--cg-ink, #17141f)">One small change, and how strongly people react</text>
+  <text x="14" y="58" font-weight="600" fill="var(--cg-ink, #17141f)">1. One thing changes</text>
+  <rect x="14" y="68" width="204" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="116" y="95" text-anchor="middle" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Transit fares are 10% higher</text>
+  <text x="116" y="115" text-anchor="middle">and nothing else changes</text>
+  <text x="258" y="58" font-weight="600" fill="var(--cg-ink, #17141f)">2. The same people choose again</text>
+  <rect x="258" y="68" width="204" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="360" y="95" text-anchor="middle" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Transit trips: 3.2% fewer</text>
+  <text x="360" y="115" text-anchor="middle">39,419 to 38,149</text>
+  <text x="502" y="58" font-weight="600" fill="var(--cg-ink, #17141f)">3. How strongly?</text>
+  <rect x="502" y="68" width="204" height="62" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="604" y="95" text-anchor="middle" font-weight="600" font-size="14" fill="var(--cg-focus, #6d28e8)">Elasticity −0.34</text>
+  <text x="604" y="115" text-anchor="middle">10% dearer, about 3% fewer</text>
+  <path d="M222 99h30m-5 -5l5 5l-5 5" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+  <path d="M466 99h30m-5 -5l5 5l-5 5" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+  <text x="14" y="166" font-weight="600" fill="var(--cg-ink, #17141f)">4. Beside real life</text>
+  <path d="M60 222H660" stroke="var(--cg-rest, #9a96a6)"/>
+  <path d="M60 216v12" stroke="var(--cg-rest, #9a96a6)"/><text x="60" y="248" text-anchor="middle">−1</text>
+  <path d="M360.0 216v12" stroke="var(--cg-rest, #9a96a6)"/><text x="360.0" y="248" text-anchor="middle">−0.5</text>
+  <path d="M660 216v12" stroke="var(--cg-rest, #9a96a6)"/><text x="660" y="248" text-anchor="middle">0</text>
+  <rect x="120" y="213" width="420" height="18" rx="4" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.24"/>
+  <path d="M438 222H468" stroke="var(--cg-ink, #17141f)" stroke-width="4"/>
+  <circle cx="456" cy="222" r="6.5" fill="var(--cg-ink, #17141f)"/>
+  <text x="240" y="200" text-anchor="middle">what was seen in real life: −0.9 to −0.2</text>
+  <text x="456" y="200" text-anchor="middle" font-weight="600" fill="var(--cg-ink, #17141f)">this model: −0.34</text>
+  <path d="M453 231v28" stroke="var(--cg-mid, #5e596b)" stroke-dasharray="2 2"/><text x="453" y="272" text-anchor="middle">what chance could make of it</text>
+  <text x="706" y="290" text-anchor="end" font-size="12">50,000 households of the Bay Area</text>
+</svg>

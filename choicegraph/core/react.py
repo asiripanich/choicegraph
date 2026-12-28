@@ -237,19 +237,26 @@ def _before_after(test: Reaction, decl: ProjectDecl) -> list[list]:
 
 def _look(
     names: list[str], filters: Mapping[str, str] | None, opened: Callable[[], Board]
-) -> dict[str, dict[str, Shown]]:
-    """run -> panel -> the tables of the run beside those it is measured from."""
+) -> dict[str, dict[str, Shown] | str]:
+    """run -> panel -> the tables of the run beside those it is measured from; or why the run can't be read. An error when that is
+    because of the filters: a run of a batch has kept what everyone did, and each segment that was saved before it."""
     if not names:
         return {}
     board = opened()
-    out: dict[str, dict[str, Shown]] = {}
+    out: dict[str, dict[str, Shown] | str] = {}
     for name in names:
         view = board.look(batches.START, [name], filters)
-        out[name] = {s.panel.name: s for s in view.shown} if name in view.beside else {}
+        if name in view.beside:
+            out[name] = {s.panel.name: s for s in view.shown}
+            continue
+        why = str(view.said["cannot"].get(name) or view.said["refused"].get(name) or "")
+        if filters:
+            raise SpecError(why)
+        out[name] = why
     return out
 
 
-def _reacts(test: Reaction, one: Result, shown: Mapping[str, Shown] | None) -> dict[str, Any]:
+def _reacts(test: Reaction, one: Result, shown: Mapping[str, Shown] | str | None) -> dict[str, Any]:
     said: dict[str, Any] = {
         "name": one.name,
         "title": one.title,
@@ -265,6 +272,8 @@ def _reacts(test: Reaction, one: Result, shown: Mapping[str, Shown] | None) -> d
     }
     if shown is None:
         return said
+    if isinstance(shown, str):
+        return {**said, "why": shown}
     try:
         m = _measured(one, shown)
         s = Strength.of(m, test.by)

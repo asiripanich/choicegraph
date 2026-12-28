@@ -31,6 +31,7 @@ from choicegraph.core.calibration import calibrate
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import to_html
 from choicegraph.core.project import Project
+from choicegraph.core.react import answer
 from choicegraph.core.saved.runs import process
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.ui.server import App
@@ -1756,6 +1757,44 @@ def test_a_study_is_made_in_the_sheet_run_and_read_with_no_file_opened(app, page
     sees(page, "What is uncertain")
     page.get_by_role("button", name="Scenarios").click()
     page.get_by_role("button", name="See the results of walking").wait_for()
+
+
+def test_how_strongly_the_results_react_is_tested_and_compared_with_no_file_opened(app, page, city):
+    go(page, app, "results?base=base")
+    page.get_by_role("button", name="Does it react like real life").click()
+    page.get_by_role("heading", name="No test of how the results react yet").wait_for()
+    page.get_by_role("button", name="Add a test").click()
+    page.locator(".rx-tests").get_by_role("button", name="Add a test").click()
+    page.get_by_label("In a few words").fill("People walk a fifth as far")
+    page.get_by_label("What changes").select_option("c.walk_limit")
+    page.get_by_label("By how much").fill("-80")
+    page.get_by_label("Look at").select_option("tour_mode")
+    page.get_by_label("Add a row").select_option(label="Walk")
+    page.get_by_role("button", name="Add the test").click()
+    page.get_by_role("button", name="Run 1 test").click()
+    page.locator(".rx-line .rx-dot").wait_for(timeout=60 * SECONDS)
+    name = "people_walk_a_fifth_as_far"
+    made = yaml.safe_load((city / "reactions.yaml").read_text())[name]
+    assert made["by"] == 0.2 and made["reacts"] == {"walk": {"summary": "tour_mode", "rows": ["walk"]}}
+    said = answer(city)["tests"][0]["reacts"][0]
+    before, after = int(said["before"]), int(said["after"])
+    assert before == dashboard_city.tours(city / "runs/base").filter(pl.col("mode") == "walk").height > after
+    row = page.get_by_role("row", name=re.compile("People walk a fifth as far"))
+    assert f"{math.log(after / before) / math.log(0.2):.2f}" in row.inner_text() and "no range yet" in row.inner_text()
+
+    row.get_by_role("button", name="walk").click()  # what is behind the row leads to its settings; a range needs no run
+    sees(page, f"from {before} to {after}")
+    page.get_by_role("button", name="Change this test").click()
+    low, high = (page.get_by_label(f"Range from real life, {end}") for end in ("from", "to"))
+    low.fill("0.1")
+    low.press("Tab")
+    high.fill("0.2")
+    high.press("Enter")
+    page.get_by_role("heading", name="The one reaction with a range to compare is outside it").wait_for()
+    assert yaml.safe_load((city / "reactions.yaml").read_text())[name]["reacts"]["walk"]["range"] == [0.1, 0.2]
+    page.set_viewport_size({"width": 390, "height": 844})
+    row.wait_for()
+    assert nothing_to_the_side(page)
 
 
 def test_a_study_is_changed_and_started_on_a_phone(app, page, city):

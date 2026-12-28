@@ -185,7 +185,7 @@ vary:
 Ask the user for the ranges, or say that they are your own guess: they decide the answer. For coefficients that were fitted prefer `estimations:`, which reads the
 `estimations/NAME/covariance.csv` that `choicegraph estimate NAME --accept` writes.
 
-To see it, the Results tab of `choicegraph ui` puts several studies side by side: what each varies, the ranges, and each run behind a number.
+To see it, the Results tab of `choicegraph ui` puts several studies side by side: what each varies, the ranges, and each run behind a number. Whether the model reacts as people do is another question: `choicegraph react` (`reference/reactions.md`) raises fares or driving costs by 10% and sets each elasticity beside a published range.
 
 ## The value that meets a goal: a search
 
