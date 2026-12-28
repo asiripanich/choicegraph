@@ -19,7 +19,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ...errors import SpecError
-from ..panels import kept
+from ..world.layout import Layout
 from . import runs, study_runs
 from .study_runs import AGAIN, CHANGES, run_folder
 
@@ -63,7 +63,7 @@ def still(folder: Path, run: dict) -> bool:
         return False
     if "taken" in run:
         return runs.read(folder).get("key") == run["key"]
-    return kept.left(folder) or bool(run.get("whole"))
+    return (Layout(folder).outputs / runs.PANELS).is_file() or bool(run.get("whole"))
 
 
 def summary(folder: str | Path) -> dict:
