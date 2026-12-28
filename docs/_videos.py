@@ -452,6 +452,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "ask-your-own-question",
+        "Ask your own question of a run",
+        "0:57",
+        "ui-summaries",
+        "Add a table that every run reports, and save a group of people to look at. Saved runs show both at once.",
+        "Recorded with the development version, December 2026, with a made-up city",
+        commit="62f55c9b0696aebaa7ef0fef39823a8bfe58e33f",
+        group="videos-app",
+    ),
+    Video(
         "app-calibrate",
         "Calibrate in the browser",
         "1:08",
