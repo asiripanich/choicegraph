@@ -34,6 +34,7 @@ def items(ws) -> list[dict]:
     return [i for g in ws.changes()["groups"] for i in g["items"]]
 
 
+@pytest.mark.slow  # the first here to read the whole starter
 def test_every_setting_has_a_name_a_control_and_a_sentence(ws):
     step = ws.step(WORK)
     assert [g["title"] for g in step["settings"]["groups"]] == [
