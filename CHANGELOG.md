@@ -115,6 +115,8 @@ can change between releases, and no compatibility shims are kept.
 - **The Run form of the browser app has what few runs need, under one fold**: the run that scenarios start from, or a start afresh (`--base`, `--cold`), shares in place of single
   choices (`--mode fractional`), and other values for the project's own options (`--option`). A calibration takes its cores and options there too, and one that was saved under
   another name can be carried on ([Rarely needed](docs/ui-run.md#rarely-needed)).
+- **Save as a page, in the browser app**: the graph of the Run tab, or what every table holds, as one file that opens in any browser without a network. The page of the tables is
+  new, for the command too: `choicegraph tables -o tables.html` ([Save as a page](docs/ui-model.md#save-as-a-page)).
 - **What the members of a household gain by doing the same can be added in the browser app**, for two or three people of some types or for the whole household, and the choice that all
   of them make at once has its settings there ([What a household does together](docs/ui-model.md#what-a-household-does-together)). So does how many versions of the skims a loop
   keeps, and what the loop is for ([The limits of a loop](docs/ui-run.md#the-limits-of-a-loop)).

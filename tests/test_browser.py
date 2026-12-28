@@ -246,6 +246,23 @@ def test_the_exported_graph_page_opens_on_the_table_of_its_address(page, city, t
     panel.get_by_role("heading", name="The model").wait_for()
 
 
+def test_the_graph_and_the_tables_are_saved_as_pages_that_need_no_app(app, page, tmp_path):
+    for place, name in {"run": "city-graph.html", "project/tables/households": "city-tables.html"}.items():
+        go(page, app, place)
+        with page.expect_download() as got:
+            page.get_by_role("button", name="Save as a page").click()
+        assert got.value.suggested_filename == name
+        got.value.save_as(tmp_path / name)
+    page.goto((tmp_path / "city-graph.html").as_uri())
+    page.get_by_role("button", name=re.compile("^tour mode,")).wait_for()
+    page.goto((tmp_path / "city-tables.html").as_uri())
+    page.get_by_role("searchbox").fill("income")
+    page.get_by_text("income", exact=True).first.wait_for()
+    assert 0 < page.locator("tbody tr:visible").count() < page.locator("tbody tr").count()
+    page.get_by_role("searchbox").fill("no such column")
+    page.get_by_text("Nothing matches.").wait_for()
+
+
 def test_the_graph_of_a_starter_lights_what_is_linked(starter, page):
     go(page, starter, "run")
 
@@ -782,7 +799,10 @@ def test_a_name_typed_before_the_list_of_names_is_there_waits_for_it(app, page, 
     page.keyboard.press("Enter")
     sees(page, "Saving", ".wfoot")
     assert "0.02" not in spec.read_text(encoding="utf-8")
-    asked[0].continue_()
+    # A page that opens reads its step twice, and the names with it: what it asks for from here on goes through as well
+    page.route("**/names?*", lambda route: route.continue_())
+    for route in asked:
+        route.continue_()
     sees(page, "1 thing changed", ".savebar")
     assert "  - 0.02 * person.age * (hh.cars == 1)\n" in spec.read_text(encoding="utf-8")
 
@@ -2370,7 +2390,7 @@ def test_the_keyboard_stays_in_a_box_while_a_new_scenario_is_made(app, page, cit
     with held_back(page, "/api/edit"):
         page.get_by_role("button", name="Make it").click()
         cell(page, "walk_limit", "short_walks").click()
-        page.keyboard.press("Control+a")
+        page.keyboard.press("ControlOrMeta+a")
         page.keyboard.type("1")
     cell(page, "walk_limit", "later").wait_for()
     page.wait_for_timeout(100)  # a frame or two
