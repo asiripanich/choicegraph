@@ -443,7 +443,7 @@ VIDEOS = (
         "ui-results",
         "One family of a run on a map: where each of them goes, how likely each choice was, and why a boy has his school so far away.",
         commit="ebdedee83a9df23195578d6fd577073ba7cd82d5",
-        section="#households",
+        section="#explain",
         group="videos-app",
     ),
     Video(

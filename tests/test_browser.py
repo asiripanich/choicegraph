@@ -1388,7 +1388,7 @@ def test_a_limit_being_typed_stays_when_another_program_changes_it(looped, page,
     assert [(a["value"], a["was"]) for a in asked] == [("30", "12")]
 
 
-# ------------------------------------------------------------------ the Households screen (tests/day_project.py)
+# ------------------------------------------------------------------ the Explain screen (tests/day_project.py)
 WORKERS = day_project.MADE_UP + 4  # three adults who go to work, in both runs
 CREDIT = "Zones: drawn for a test"
 # the zones in kilometres: west, south, east, north. South, zone 13, is a long strip
@@ -1452,7 +1452,7 @@ def workplace(app) -> dict:
 
 def address(run: str, *place: object) -> str:
     """Of a household, one of its people (by number), or a choice."""
-    return "/".join(["households", run, *(quote(str(part), safe="") for part in place)])
+    return "/".join(["explain", run, *(quote(str(part), safe="") for part in place)])
 
 
 def arrives(page, place: str) -> None:
@@ -1515,7 +1515,7 @@ WRITTEN = """
 
 def test_a_household_leads_to_a_person_and_a_choice_and_back(days, page):
     go(page, days)
-    page.get_by_role("navigation", name="Screens").get_by_role("button", name="Households").click()
+    page.get_by_role("navigation", name="Screens").get_by_role("button", name="Explain").click()
     first = told(days, "households", sort="rare")["rows"][0]  # of the newest run
     its = told(days, "household", id=first["id"])
     page.get_by_role("heading", name=its["title"], level=1).wait_for()
@@ -1550,7 +1550,7 @@ def test_a_household_leads_to_a_person_and_a_choice_and_back(days, page):
 
 
 def test_a_household_is_found_by_its_number_and_the_next_is_one_click_away(days, page):
-    go(page, days, "households")
+    go(page, days, "explain")
     button = page.get_by_role("button", name="Find a household")
     button.click()
     box = page.get_by_role("dialog", name="Find a household")
@@ -2086,12 +2086,12 @@ def build(world, **_):
 
 
 def test_without_a_run_or_with_nobody_in_it_the_way_on_is_the_run_screen(nobody, page):
-    go(page, nobody, "households")
+    go(page, nobody, "explain")
     page.get_by_role("heading", name="No finished runs yet").wait_for()
     page.get_by_role("button", name="Make the first run on the Run screen").click()
     page.get_by_role("button", name="Start the run").wait_for()
     day_project.run(nobody.answers.workspace.root)
-    page.get_by_role("navigation", name="Screens").get_by_role("button", name="Households").click()
+    page.get_by_role("navigation", name="Screens").get_by_role("button", name="Explain").click()
     page.get_by_role("heading", name="No households").wait_for()
     sees(page, "The run base has no households to look at.")
     page.get_by_role("button", name="Make another on the Run screen").click()

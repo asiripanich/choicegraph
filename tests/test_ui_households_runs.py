@@ -1,4 +1,4 @@
-"""The Households screen of `choicegraph ui` on runs of every kind: none, fractional ones, seeds and studies, one that is replaced
+"""The Explain screen of `choicegraph ui` on runs of every kind: none, fractional ones, seeds and studies, one that is replaced
 while it is open, one whose skims are gone, and projects and tables that say less than the screen would like, or something odd."""
 
 import math

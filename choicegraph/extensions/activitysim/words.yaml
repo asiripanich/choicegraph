@@ -52,7 +52,7 @@ steps:
   trip_distances: Looks up how far each trip goes, by the mode it uses.
   write_tables: Writes the final tables of the run, with ActivitySim's column names.
 
-# The question that each choice of a step answers, for the Households screen.
+# The question that each choice of a step answers, for the Explain screen.
 asks:
   workplace_location: Where to work
   school_location: Where to go to school

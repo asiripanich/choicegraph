@@ -26,7 +26,7 @@ open http://127.0.0.1:52817/?token=...
 | **Models** | [read](#reading-a-model) and [change](#editing-a-model) a model, its [settings and the run order](#settings-and-run-order) |
 | **Run** | the whole model as [a graph](ui-run.md#the-graph): [start a run or a calibration](ui-run.md), and see the time of each step on it |
 | **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
-| **Households** | [the day of one household](ui-results.md#households), and why its people chose what they did |
+| **Explain** | [the day of one household](ui-results.md#explain), and why its people chose what they did |
 
 On other pages:
 
@@ -34,7 +34,7 @@ On other pages:
 **[Run and calibrate in the app](ui-run.md)**: start and follow a run, a scenario or a calibration, see what feeds each step, and set the limits of a loop.
 
 
-<span id="compare"></span>**[Results and households](ui-results.md)**: read a saved run, put runs side by side, and follow one household.
+<span id="compare"></span>**[Results and Explain](ui-results.md)**: read a saved run, put runs side by side, and follow one household.
 
 **[Where it changes, on a map](ui-map.md)**: see in which zones a scenario changes something.
 

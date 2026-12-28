@@ -16,7 +16,7 @@
                              the report of a calibration (calibration.py)
     GET dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Results screen
     GET dashboard/...   runs, reading, columns, values, rows, spread, could, map, beside: what else that screen asks (dashboard.py)
-    GET households?run=&sort=&page=   the households of a saved run, a page of them, for the Households screen (households.py)
+    GET households?run=&sort=&page=   the households of a saved run, a page of them, for the Explain screen (households.py)
     GET household?run=&id=   one of them: its people, their trips and stays, its cars, and every choice behind them
     GET choice?run=&id=&choice=   one of these choices: all that it was made from, and what would have changed it
     GET map?run=        where the run's zones are, and what they are called

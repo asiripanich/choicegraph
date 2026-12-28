@@ -24,11 +24,13 @@ can change between releases, and no compatibility shims are kept.
   how many blocks there are.
 - **One Results tab in the browser app for one run and for several.** Tick one saved run to see its results, or more to put them side by side; the name of a run shows that run
   only. How long each step took, its memory and its engine stand side by side too, a run of several seeds shows the average of its seeds, and a study stands beside its own run of
-  the project ([Results and households](docs/ui-results.md)). The Compare tab is gone, and its addresses `#compare` with it: use `#results?base=NAME&runs=NAME,NAME`.
+  the project ([Results and Explain](docs/ui-results.md)). The Compare tab is gone, and its addresses `#compare` with it: use `#results?base=NAME&runs=NAME,NAME`.
+- **The Households tab of the browser app is called Explain**, as `choicegraph explain` is: it shows how each person of a household travelled, and why the model chose that. Its
+  addresses begin with `#explain` ([Explain](docs/ui-results.md#explain)).
 - **See where a scenario changes something, on a map.** The Results tab of the browser app has a new part, **On a map**: each zone, or each larger area that a column of the
   zones makes (a suburb, a county), in the colour of its change in one option of a decision or in a summary that adds up. The zone is that of the home, the workplace, or the
   start or end of a tour or trip. A change that could be chance is pale: the seeds say so, or with one run beside one the households that changed. It follows
-  the filters and segments, needs shapes or coordinates of the zones, has the **Streets** button of the Households map, and shows a run's own numbers when nothing stands beside it
+  the filters and segments, needs shapes or coordinates of the zones, has the **Streets** button of the map on the Explain tab, and shows a run's own numbers when nothing stands beside it
   ([Where it changes, on a map](docs/ui-map.md)).
 - **Every number of a model can be changed in the browser app, also after a calibration.** A model with numbers that `coefficients:` in project.yaml changes, as
   `choicegraph calibrate --accept` leaves it, could only be read there. A number now changes where it stands: as a value in project.yaml, in the CSV of changed rows that it
@@ -39,7 +41,7 @@ can change between releases, and no compatibility shims are kept.
 - In a model's table, a click on the number that Enter had opened put the caret in it, so typing 5 over 3.5401 gave 35.5401. The first click takes the whole number now.
 - **`choicegraph lint` checks a model with the numbers that `coefficients:` gives**, of project.yaml or of a scenario, as a run reads them. A nest's scale above that of the nest around it
   passed there, and stopped the run.
-- **Every trip in a person's day shows its mode.** On the Households tab, **How** has a line for each mode that the person uses, with its icon at the left and its name on the
+- **Every trip in a person's day shows its mode.** On the Explain tab, **How** has a line for each mode that the person uses, with its icon at the left and its name on the
   line, so that a trip of a few minutes is as clear as a long one. The hours of one person's day are wider, by a tenth on a laptop and by a quarter on a phone, as they
   no longer share their width with names ([One person](docs/ui-results.md#one-person)).
 - **A taxi has an icon of its own** in the browser app: it had the one of a car.
@@ -544,7 +546,7 @@ No starter and no example but Brisbane chooses otherwise than with 0.3.1. These 
 
 - **The Households tab follows one household of a saved run through its day**, on a map and a timeline, with the chance of every choice. Open
   a choice to see what else was available, why it was not taken, and what would have changed it. The list of households begins with the least
-  likely choices of the run ([Households](docs/ui-results.md#households)). The demo in the docs has the tab too, with nine households.
+  likely choices of the run ([Households](docs/ui-results.md#explain)). The demo in the docs has the tab too, with nine households.
 - **`map:` in `project.yaml` names a GeoJSON file with the shapes of the zones**, and the map of the tab draws them. Without it each zone is a dot.
   No run reads the file, and the runs that you have show the shapes too ([The shapes of the zones](docs/models/inputs.md#the-shapes-of-the-zones)).
 - **What a run needs for the tab:** its tables, so not `save: {state: false}`, and whole choices, so not `--mode fractional`. With

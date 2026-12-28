@@ -127,7 +127,7 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
     assert (rows > 10, other) == (True, [])
 
     page.evaluate(
-        "location.hash = 'households'"
+        "location.hash = 'explain'"
     )  # a map, a day and the choices behind it, worked out from the saved run
     page.wait_for_selector("text=Play the day")
     said = page.evaluate(WHY)  # each choice of a household is worked out again there
