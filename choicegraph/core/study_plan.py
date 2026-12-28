@@ -79,6 +79,7 @@ class Plan:
     skims: dict[str, str | None]  # scenario -> the digest of its skim store
     segments: dict[str, Segment]  # whose tables every drawn run works out as it ends (core.panels.kept)
     tables: dict[Path, str]  # the coefficient files that the draws change rows of, and their digests
+    extends: dict[str, list[str]]  # scenario -> those that it starts from, the nearest first
 
     @classmethod
     def of(cls, project: str, name: str, flow: str | None, given: dict, runs_: int | None, make_skims: bool) -> Plan:
@@ -92,9 +93,11 @@ class Plan:
         for entry in study.varied:
             if entry.heading == studies.OPTIONS and entry.what in given:
                 raise SpecError(f"--option {entry.what}: the study draws it for every run ({entry.where})")
-        changes, digests = {}, {}
+        changes, digests, below = {}, {}, {}
         for scenario in (BASE, *study.scenarios):
             of = decl if scenario == BASE else ProjectDecl.load(project, flow=flow, scenario=scenario)
+            if of.scenario is not None:
+                below[scenario] = of.scenario.below
             names, digests[scenario] = _skims(of, given, make_skims)
             changes[scenario] = Changes.of(study, of, names)
         u = uniforms(study.runs, len(study.inputs), decl.seed)
@@ -103,9 +106,8 @@ class Plan:
         draws = [{**{i: c[k] for i, c in zip(study.inputs, columns)}, **of} for k, of in enumerate(estimated)]
         files = [decl.load_package(package).find(file) for package, file in set(changes[BASE].places.values())]
         tables = {f: sha256_of(f) for f in files if f is not None}
-        return cls(
-            study, decl, given, folder_of(decl, name), changes, draws, digests, segments.read(decl.chain), tables
-        )
+        kept = segments.read(decl.chain)
+        return cls(study, decl, given, folder_of(decl, name), changes, draws, digests, kept, tables, below)
 
     @cached_property
     def runs(self) -> list[Planned]:
@@ -140,6 +142,7 @@ class Plan:
             "description": self.study.description,
             "wanted": [run.name for run in self.runs],
             "scenarios": list(self.study.scenarios),
+            "scenario_extends": self.extends,
             "vary": {i: f"{base.said(i)}, {how}" for i, how in self.varies.items()},
             "keep": self.study.keep,
             "seed": self.decl.seed,
@@ -203,6 +206,12 @@ class Plan:
         need = runs_needed({i: np.asarray([draw[i] for draw in self.draws]) for i in self.study.movers})
         if self.study.runs < need:
             notes.append(f"it takes {need} draws or more to say which input moves a result most")
+        for name, below in self.extends.items():
+            if below and below[0] not in self.changes:
+                notes.append(
+                    f"{name} starts from {below[0]}, which the study does not run, so its change holds that of {below[0]} "
+                    f"too: name {below[0]} under scenarios: to see what {name} itself does"
+                )
         return notes
 
 

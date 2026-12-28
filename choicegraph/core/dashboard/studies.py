@@ -41,7 +41,7 @@ from ..world.layout import Layout
 from .opened import opened
 
 FOLDER = "panels"  # in a study's folder: the sides worked out so far, a file for each set of filters
-FORM = 3  # of these files: one written in another form is worked out again
+FORM = 4  # of these files: one written in another form is worked out again
 HELD = 20  # files kept there: a study whose runs keep their rows answers any filter, and many are tried once
 GROUPS = "groups"  # tour_mode_choice/groups: the shares of a model's nests
 
@@ -61,11 +61,12 @@ class Side:
     tables: dict[str, Table]
     # panel (also `<panel>/groups`) -> its key columns, then `low`, `high` (the 5th and 95th percentile) and `moved_by` (the
     # input that moves the row most, null for none), of the panel's shown value (results.value_shown). For the project
-    # they are those of the value; for a scenario those of its change from the project, taken draw by draw
+    # they are those of the value; for a scenario those of its change from what it stands beside, taken draw by draw
     ranges: dict[str, pl.DataFrame] = field(default_factory=dict)
     # of a scenario, the ranges of the value itself, without `moved_by`; those of the project are `ranges`
     of_value: dict[str, pl.DataFrame] = field(default_factory=dict)
     note: str = ""  # what a reader should know: tables that are missing, draws that do not have the segment
+    beside: str | None = None  # the scenario its changes are from, where it starts from one that the study runs too
 
 
 def sides(folder: str | Path, filters: dict[str, str]) -> list[Side]:
@@ -76,7 +77,8 @@ def sides(folder: str | Path, filters: dict[str, str]) -> list[Side]:
         raise SpecError(f"{folder} is not a study")
     meta = study_runs.read(folder)
     of = [folder.name, saved_runs.version(), meta.get("started")]  # a study that was copied, or an older choicegraph
-    state = _digest([FORM, *of, {n: meta["runs"][n] for n in study_runs.finished(meta)}, meta.get("wanted")])
+    runs_ = {n: meta["runs"][n] for n in study_runs.finished(meta)}
+    state = _digest([FORM, *of, runs_, meta.get("wanted"), meta.get("scenario_extends")])
     file = folder / FOLDER / f"{_digest(sorted(filters.items()))}-{state}.parquet"
     with contextlib.suppress(OSError, pl.exceptions.PolarsError):  # not there, or not whole
         out, no_skims = _read(file)
@@ -155,7 +157,8 @@ def _worked_out(folder: Path, meta: dict, filters: dict[str, str]) -> tuple[list
         }
         for scenario, tables in first.items()
     }
-    found, of_value = _ranges(first, pieces, order, by_name, inputs_of(folder))
+    base = {s: study_runs.base_of(meta.get("scenario_extends") or {}, s, first) for s in first}
+    found, of_value = _ranges(first, base, pieces, order, by_name, inputs_of(folder))
     notes = []
     if len(draws[BASE]) < wanted:
         notes.append(
@@ -172,11 +175,12 @@ def _worked_out(folder: Path, meta: dict, filters: dict[str, str]) -> tuple[list
         Side(
             folder.name if scenario == BASE else f"{folder.name}: {scenario}",
             None if scenario == BASE else scenario,
-            len(draws[scenario] & draws[BASE]),
+            len(draws[scenario] & draws[base[scenario]]),
             tables,
             {name: df for name, df in found[scenario].items() if name in tables},
             {name: df for name, df in of_value[scenario].items() if name in tables},
             "; ".join(notes),
+            None if base[scenario] == BASE else base[scenario],
         )
         for scenario, tables in first.items()
     ]
@@ -350,13 +354,14 @@ PLACE = "__place"
 
 def _ranges(
     first: Mapping[str, Tables],
+    base: Mapping[str, str],
     pieces: Pieces,
     order: Sequence[Run],
     panels: Mapping[str, Panel],
     inputs: pl.DataFrame | None,
 ) -> tuple[dict[str, dict[str, pl.DataFrame]], dict[str, dict[str, pl.DataFrame]]]:
     """scenario -> panel -> its key columns, low, high and moved_by (see Side.ranges), and for a scenario the same of its
-    value (Side.of_value). first: scenario -> the tables of its run without draws."""
+    value (Side.of_value). first: scenario -> the tables of its run without draws; base: scenario -> what it stands beside."""
     each: dict[str, _Rows] = {}
     alike: dict[bytes, list[str]] = {}  # the panels that the same runs have, whose ranges are found at once
     for name in first[BASE]:
@@ -384,7 +389,7 @@ def _ranges(
             at = [i for i, (s, _) in enumerate(order) if s == scenario and has[i]]
             grids[scenario] = Grid(places, [order[i][1] for i in at], number[:, at])
         for scenario, grid in grids.items():
-            both = grid if scenario == BASE else changes(grid, grids[BASE])
+            both = grid if scenario == BASE else changes(grid, grids[base[scenario]])
             if drawn := [k for k in both.runs if k]:
                 out[scenario].update(_by_panel(ranges(both, given(inputs, drawn)), each))
             if scenario != BASE and any(grid.runs):
@@ -500,7 +505,8 @@ def _write(path: Path, all_sides: list[Side], no_skims: str) -> None:
         for ranges_ in (side.ranges, side.of_value):
             sets.append(("ranges", {}, {name: Table(df) for name, df in ranges_.items()}))
         wide = [name for name, table in side.tables.items() if not table.narrowed]
-        about.append({k: getattr(side, k) for k in ("name", "scenario", "draws", "note")} | {"not_narrowed": wide})
+        said = {k: getattr(side, k) for k in ("name", "scenario", "draws", "note", "beside")}
+        about.append({**said, "not_narrowed": wide})
     new = path.with_name(f"{path.name}.{secrets.token_hex(4)}.new")
     try:
         kept.write_sets(new, sets, {"sides": about, "no_skims": no_skims})

@@ -132,9 +132,10 @@ def tables_of(run: Path, filters: dict) -> dict[str, Table]:
 
 
 def study_of(city: Path) -> Path:
-    """A study of the project, how_sure, whose first run is runs/base."""
+    """A study of the project and of a scenario, how_sure, whose runs without draws are copies of runs/base."""
     folder = city / "runs" / "how_sure"
-    shutil.copytree(city / "runs" / "base", folder / "runs" / "base_000")
+    for name in ("base_000", "short_000"):
+        shutil.copytree(city / "runs" / "base", folder / "runs" / name)
     each = {name: {"status": "finished"} for name in ("base_000", "base_001", "base_002", "short_000")}
     (folder / "study.json").write_text(json.dumps({"status": "finished", "runs": each}))
     return folder
@@ -182,3 +183,4 @@ class Side:
     ranges: dict = field(default_factory=dict)
     of_value: dict = field(default_factory=dict)
     note: str = ""
+    beside: str | None = None

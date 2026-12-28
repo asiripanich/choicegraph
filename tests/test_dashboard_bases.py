@@ -63,14 +63,14 @@ def test_other_households_are_said_once_for_each_run_that_they_are_beside(four):
     more = "120 instead of 80"
     assert view(["2050", POLICY, "short_walks"], OWN) == {
         "runs": ["2050"],
-        "says": f"2050 has other households than base: {more}. {TOTALS}",
+        "says": f"2050 has other households than base, {more}. {TOTALS}",
     }
     assert view(["2050", POLICY]) == {
         "runs": ["2050", POLICY],
-        "says": f"2050 and {POLICY} have other households than base: {more}. {TOTALS}",
+        "says": f"2050 and {POLICY} have other households than base, {more}. {TOTALS}",
     }
     assert view(["short_walks"]) == {"runs": [], "says": ""}
-    assert Board(four).households("2050", "base").startswith("base has other households than 2050: 80 instead of 120.")
+    assert Board(four).households("2050", "base").startswith("base has other households than 2050, 80 instead of 120.")
     assert Board(four).households("2050", POLICY) == ""
 
 

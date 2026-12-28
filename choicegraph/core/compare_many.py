@@ -10,8 +10,9 @@ The numbers are those of the Results screen (core.dashboard.board), and core.com
 any of the runs skipped are left out of all of them, so that every column is of the same people.
 
 A study stands in several columns, one for its project as it is and one for each scenario. Its tables have a column
-`scenario` for that (empty: the project as it is), and `<value>_low` and `<value>_high` hold the range over its draws; the
-base of a scenario's change is the study's own project.
+`scenario` for that (empty: the project as it is), and `<value>_low` and `<value>_high` hold the range over its draws. A
+scenario's change is from the study's own project or, where it starts from another scenario of the study, from that one:
+`beside` in compare.json says which.
 """
 
 from __future__ import annotations
@@ -221,10 +222,12 @@ def _write_study(found: Compared, name: str, b: Beside, folder: Path) -> None:
             into.mkdir(parents=True, exist_ok=True)
             pl.concat(tables, how="diagonal_relaxed").write_csv(into / f"{shown.panel.name}.csv")
     folder.mkdir(parents=True, exist_ok=True)
+    of = {s["name"]: s["scenario"] or "" for s in sides}
     about = {
         "base": runs.relative_to(b.pairs[0][0].folder, b.run.folder.parent),
         "study": runs.relative_to(b.run.folder, b.run.folder.parent),
         "draws": {s["scenario"] or "": s["n"] for s in sides},
+        "beside": {s["scenario"]: of.get(s["beside"], "") for s in sides if s["scenario"]},  # "": the project as it is
         "told_differently": found.view.notes.get(name, []),
         **({"segment": _about(found.view, found.segment, found.not_narrowed)} if found.segment else {}),
     }

@@ -37,7 +37,7 @@ def said(answers, route: str, bases: object = None, status: int = 200, **query: 
 def test_every_question_is_about_the_run_that_each_stands_beside(answers):
     view = said(answers, "dashboard", OWN)
     assert [(c["name"], c["beside"]) for c in view["columns"]] == [("2050", "base"), (POLICY, "2050")]
-    assert view["other_households"]["says"].startswith("2050 has other households than base: 120 instead of 80.")
+    assert view["other_households"]["says"].startswith("2050 has other households than base, 120 instead of 80.")
     modes = next(panel for panel in view["panels"] if panel["name"] == "tour_mode")["alternatives"]
     walk = next(row for row in modes if row["key"] == ["walk"])
     [point] = said(answers, "dashboard/spread", OWN, **WALKING)["columns"][POLICY]["points"]
@@ -68,7 +68,7 @@ def test_the_roads_say_whose_households_are_others(city, tmp_path):
     network_runs.places(root)
     answers = Answers(Workspace(root))
     its = said(answers, "network", run="2050")
-    assert its["households"].startswith("2050 has other households than base: 120 instead of 80.")
+    assert its["households"].startswith("2050 has other households than base, 120 instead of 80.")
     its = said(answers, "network", base="2050", run=POLICY)
     assert (its["base"], its["run"], its["households"], its["refused"]) == ("2050", POLICY, "", "")
     assert said(answers, "network")["households"] == ""  # the base alone

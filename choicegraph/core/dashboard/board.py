@@ -282,6 +282,7 @@ class Board:
         if top.note:
             warned.setdefault(base, []).append(top.note)
         columns, sides = self._columns(beside, asked, without)
+        strangers = self._other_households([side.first for side in sides])
         if sums is not None:
             if why := {**refused, **cannot}:
                 raise SpecError("; ".join(f"{name}: {said}" for name, said in why.items()))
@@ -305,7 +306,7 @@ class Board:
             "refused": refused,
             "cannot": cannot,
             "warned": {name: "; ".join(notes) for name, notes in warned.items()},
-            "other_households": self._other_households(beside.values()),
+            "other_households": strangers,
             "filters": asked,
             "segment": named,
             "segments": [{"name": n, "description": s.description, "filters": s.filters} for n, s in have.items()],
@@ -325,16 +326,16 @@ class Board:
 
     def households(self, base: str, run: str, anyway: bool = False) -> str:
         """What to know of the households of a run beside another, where they are others; else ""."""
-        return self._other_households([self.pair(base, run, anyway)[1]])["says"]
+        return self._other_households([self.pair(base, run, anyway)[1].pairs[0]])["says"]
 
-    def _other_households(self, beside: Iterable[Beside]) -> dict:
+    def _other_households(self, pairs: Iterable[tuple[Results, Results]]) -> dict:
 
         def other(a: Results, b: Results) -> bool:
             return _keep(self._others, (_key(a), _key(b)), KEPT, partial(other_households, a, b))
 
         with self._lock:
-            those = [b for b in beside if other(*b.pairs[0])]
-            return {"runs": [b.run.name for b in those], "says": said_of_households([b.pairs[0] for b in those])}
+            those = [pair for pair in pairs if other(*pair)]
+            return {"runs": [b.name for _, b in those], "says": said_of_households(those)}
 
     def spread(
         self,
@@ -363,11 +364,11 @@ class Board:
                     columns[name] = {"points": spread.points([_seed_of(b.run, r) for _, r in b.pairs], pairs[name])}
                 continue
             was = pairs[name][0][0] if name in pairs else None  # what the project as it is stands beside
+            its = {c["name"]: c for c in view.said["columns"] if c["run"] == name}
+            before = {c["scenario"]: its[c["beside"]]["scenario"] for c in its.values() if c["beside"] in its}
             with self._lock:
-                found = spread.of_study(b.run.folder, view.said["filters"], shown, key, nest, was)
-            for column in view.said["columns"]:
-                if column["run"] == name and column["name"] in pairs and column["scenario"] in found:
-                    columns[column["name"]] = found[column["scenario"]]
+                found = spread.of_study(b.run.folder, view.said["filters"], shown, key, nest, was, before)
+            columns |= {n: found[c["scenario"]] for n, c in its.items() if n in pairs and c["scenario"] in found}
         return {**out, "columns": columns}
 
     def told(self, b: Beside) -> list[str]:
@@ -857,20 +858,28 @@ class Board:
                 columns.append({"name": name, **said, "n": n, "range": held})
                 tables, rows = [(a.tables, r.tables) for a, r in seen], [(a.rows, r.rows) for a, r in seen]
                 one, lots = seen[0][1], [(a.lots, r.lots) for a, r in seen]
-                sides.append(_Side(name, name, one.panels, one.decl, tables, rows, lots, note=one.note))
+                sides.append(_Side(name, name, b.pairs[0], one.panels, one.decl, tables, rows, lots, note=one.note))
                 continue
             shown, decl = _declared(b.run.first)
-            found = self._sides(b.run, asked)
-            for side in found:
+            found = {side.scenario: side for side in self._sides(b.run, asked)}
+            undrawn = {s: self._undrawn(b.run, side) for s, side in found.items()}
+            for scenario, side in found.items():
+                before = found[side.beside]  # the project of the study as it is, for that itself too
                 drawn = {"n": side.draws, "range": _held(side.draws) if side.ranges else None}
-                columns.append({"name": side.name, **said, "scenario": side.scenario, **drawn})
-                before = self._see(b.pairs[0][0], asked, without) if side is found[0] else found[0]
-                pair = [(before.tables, side.tables)]
-                changed = side is not found[0]
-                sides.append(
-                    _Side(side.name, name, shown, decl, pair, [], [], side.ranges, changed, side.of_value, side.note)
-                )
+                columns.append({"name": side.name, **said, "scenario": scenario, **drawn})
+                if side.beside is not None:
+                    columns[-1]["beside"] = before.name
+                changed = side is not before
+                first = (undrawn[side.beside], undrawn[scenario]) if changed else b.pairs[0]
+                pair = (before if changed else self._see(first[0], asked, without)).tables, side.tables
+                ranges = side.ranges, changed, side.of_value
+                sides.append(_Side(side.name, name, first, shown, decl, [pair], [], [], *ranges, side.note))
         return columns, sides
+
+    def _undrawn(self, study: Run, side: studies.Side) -> Results:
+        """The run behind a column of a study in which nothing is drawn, called as the column."""
+        run = study_runs.run_name(side.scenario or study_runs.BASE, 0)
+        return self._results(study_runs.run_folder(study.folder, run), side.name)
 
 
 @dataclass(frozen=True)
@@ -879,6 +888,7 @@ class _Side:
 
     name: str
     run: str  # the name it was asked for
+    first: tuple[Results, Results]  # what it stands beside, and its own run: the first seed's, or that without draws
     panels: Panels
     decl: Declarations
     pairs: Sequence[

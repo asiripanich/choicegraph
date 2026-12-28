@@ -148,6 +148,7 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
   const shortBase = calledShort(run(state.base)) || state.base;
   const groups = view ? groupsOf(withSlots(view.columns, state.places), view.base, shortBase, state.places) : [];
   const columns = groups.flatMap((g) => g.columns);  // those beside the base first
+  const columnNames = [...names, ...columns.map((c) => c.name)];  // also the scenarios of a study
   const taken = new Set(columns.filter((c) => c.name !== c.run && state.places.includes(c.run)).map((c) => c.slot));  // by a study's scenarios
   const rank = rankOf(columns);
   const some = Object.keys(state.filters).length > 0;
@@ -210,7 +211,7 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
         ${name === state.base ? null : html` <button class="link" onClick=${() => { focusNow(boxOf(name)); go({ places: take(state.places, name) }); }} aria-label=${`Leave ${name} out`}>Leave it out</button>`}</p>`)}</div>` : null}
       ${view && counts && ready ? html`<${Who} run=${state.base} made=${(run(state.base) || {}).ended} levels=${view.levels} columns=${columns} filters=${state.filters} segments=${view.segments} fresh=${fresh} wrong=${fresh ? view.wrong : {}}
         setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} short=${map || gains || parts} />` : null}
-      ${numbers && !gains && !could && view.other_households.says ? html`<p class=${`mut chomes${fresh ? "" : " cdim"}`}>${named(sentence(view.other_households.says, names), names)}</p>` : null}
+      ${numbers && !gains && !could && view.other_households.says ? html`<p class=${`mut chomes${fresh ? "" : " cdim"}`}>${named(sentence(view.other_households.says, columnNames), columnNames)}</p>` : null}
       ${failed && counts ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${sentence(failed, names)}</p>
         <div class="row-gap">${some ? html`<button class="btn" onClick=${clear}>Clear filters</button>` : null}<button class="btn" onClick=${() => { setError(null); setAgain((n) => n + 1); }}>Try again</button></div></section>` : null}
       ${!wait || !counts ? null : !view ? html`<${Waiting} />` : could || map || gains || parts ? null : html`<${Working}>Working out the new numbers…<//>`}

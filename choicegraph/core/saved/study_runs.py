@@ -22,6 +22,7 @@ whether the project changed since.
 
 from __future__ import annotations
 
+from collections.abc import Container, Mapping, Sequence
 from pathlib import Path
 
 from ...errors import SpecError
@@ -93,6 +94,13 @@ def by_draw(meta: dict) -> dict[str, dict[int, str]]:
             names[0] = AGAIN
         out[scenario] = {k: name for k, name in names.items() if name in done and name in wanted}
     return out
+
+
+def base_of(extends: Mapping[str, Sequence[str]], scenario: str, there: Container[str]) -> str:
+    """What the changes of a scenario are from: the nearest scenario that it starts from and that the study runs too, else the
+    project as it is. extends: scenario -> those that it starts from, the nearest first (`scenario_extends` in study.json);
+    there: the scenarios that have runs."""
+    return next((name for name in extends.get(scenario, ()) if name in there), BASE)
 
 
 def has_numbers(run: Path) -> bool:

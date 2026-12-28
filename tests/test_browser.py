@@ -1416,7 +1416,7 @@ def test_each_run_stands_beside_the_one_that_its_scenario_starts_from(future, pa
     titled = lambda name: page.get_by_role("heading", name=name, exact=True).wait_for()
     go(page, future, "results?base=base&runs=2050,2050_walks,short_walks")
     titled(f"3 runs, {EACH_ITS_OWN}")
-    sees(page, "2050 has other households than base: 120 instead of 80.")
+    sees(page, "2050 has other households than base, 120 instead of 80.")
     page.get_by_role("group", name="What the charts show").get_by_role("button", name="Table").click()
     table = page.locator(".cpanel", has=page.get_by_role("heading", name="tour_mode", exact=True)).locator("thead")
     heads = table.inner_text().replace("\u200b", "").split()  # a name may go on in the next line after its _
@@ -1428,7 +1428,7 @@ def test_each_run_stands_beside_the_one_that_its_scenario_starts_from(future, pa
         titled("3 runs beside base")
         sees(page, "Working out")
         assert page.evaluate(TOPS, ".cwho .btn, .chomes, .cresult") == before
-    sees(page, "2050 and 2050_walks have other households than base: 120 instead of 80.")
+    sees(page, "2050 and 2050_walks have other households than base, 120 instead of 80.")
     page.reload()
     titled("3 runs beside base")
     page.get_by_label("Compared with").select_option(label="the one each starts from")
@@ -1451,7 +1451,7 @@ def test_a_map_and_the_roads_are_of_the_run_that_it_stands_beside(future, page):
     assert not page.get_by_text("other households than").count()
     which.get_by_role("button", name="2050", exact=True).click()
     side.get_by_text("+100% distance driven in AM").wait_for()
-    sees(page, "2050 has other households than base: 120 instead of 80.")
+    sees(page, "2050 has other households than base, 120 instead of 80.")
 
 
 def test_the_seeds_of_a_run_are_listed_when_it_is_the_one_shown(app, page, city):

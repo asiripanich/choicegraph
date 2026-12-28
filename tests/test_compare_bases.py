@@ -59,7 +59,7 @@ def test_one_table_has_a_group_of_columns_for_each_run_that_others_stand_beside(
     assert "household_income (share): 80 households in base, 120 in 2050 (few)" in words
     assert "changes are in percent of the run that each stands beside" in words
     said = (
-        "note: 2050 has other households than base: 120 instead of 80. Totals hold that difference; shares and numbers"
+        "note: 2050 has other households than base, 120 instead of 80. Totals hold that difference; shares and numbers"
     )
     assert said in words and words.count("other households than") == 1
 
@@ -78,7 +78,7 @@ def test_the_files_of_a_run_are_those_of_the_pair_alone(city, capsys):
 def test_one_base_for_all_of_them_is_asked_for_by_name(city, capsys):
     out = compare(city, capsys, f"2050,{POLICY}", "--base", "base")
     assert out.splitlines()[0] == f"2050 and {POLICY} beside base" and heads(out) == [["base", "2050", POLICY]]
-    assert f"note: 2050 and {POLICY} have other households than base: 120 instead of 80." in " ".join(out.split())
+    assert f"note: 2050 and {POLICY} have other households than base, 120 instead of 80." in " ".join(out.split())
 
 
 def test_more_columns_than_fit_are_a_table_for_each_base(city, capsys):

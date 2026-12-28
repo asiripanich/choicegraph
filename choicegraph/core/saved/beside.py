@@ -94,14 +94,13 @@ def same_households(run: Results) -> str | None:
 
 
 def homes(run: Results) -> int | None:
-    """How many households the run had, with those that it skipped; None of one that keeps no tables."""
-    file = Layout(run.folder).world / "entity" / f"{HOUSEHOLDS}.parquet"
-    return pl.scan_parquet(file).select(pl.len()).collect().item() + len(run.skipped()) if file.is_file() else None
+    """How many households the run had, with those that it skipped; None where its record does not say."""
+    return run.meta.get("households")
 
 
 def said_of_households(pairs: Sequence[tuple[Results, Results]]) -> str:
     """What to know of these pairs, a base and a run beside it, which are of other households: "2050 has other households than
-    base: 65,000 instead of 50,000. Totals hold that difference; ..."; "" of none."""
+    base, 65,000 instead of 50,000. Totals hold that difference; ..."; "" of none."""
     of: dict[str, tuple[int | None, list[Results]]] = {}
     for a, b in pairs:
         of.setdefault(a.name, (homes(a), []))[1].append(b)
@@ -111,7 +110,7 @@ def said_of_households(pairs: Sequence[tuple[Results, Results]]) -> str:
         said = f"{and_([b.name for b in runs_])} {'has' if one else 'have'} other households than {base}"
         if own is not None and None not in each:
             many = and_([f"{n:,}" for n in each])
-            said += f", {many} in {'both' if one else 'all'}" if each == [own] else f": {many} instead of {own:,}"
+            said += f", {many} " + (("in both" if one else "in all") if each == [own] else f"instead of {own:,}")
         differ = differ or each != [own]
         out.append(said)
     if differ:
