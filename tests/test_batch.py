@@ -206,6 +206,17 @@ def test_what_stands_is_told_without_holding_the_batch(city):
     assert not any(there.values()) and "of the scenario short_walks" in why
 
 
+def test_a_batch_and_a_run_never_take_the_place_of_each_other(tmp_path):
+    for name, marker in (("batch", runs.BATCH), ("run", "run.json")):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / marker).write_text(json.dumps({"status": "finished"}))
+    with pytest.raises(SpecError, match="made to answer a question"):
+        runs.replaceable(tmp_path / "batch")
+    with pytest.raises(SpecError, match="another run of the project"):
+        runs.replaceable(tmp_path / "run", many=runs.BATCH)
+    assert runs.replaceable(tmp_path / "batch", many=runs.BATCH) == {"status": "finished"}
+
+
 def test_with_a_warm_start_changes_are_measured_from_the_project_once_more(city, monkeypatch, made):
     monkeypatch.setattr(batch, "starts_warm", lambda decl, base: True)
     with Batch.open(city, kind="test", name="warm") as b:
