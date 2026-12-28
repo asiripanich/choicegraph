@@ -147,6 +147,10 @@ Blocks do not go with `--from`, `--until` or `--checkpoint`.
 Most steps run in the run's blocks. A step can say its own number, and `1` is every household together:
 
 ```{raw} html
+:file: _generated/showcase/video-blocks-per-step.html
+```
+
+```{raw} html
 :file: _generated/showcase/blocks-per-step.html
 ```
 
@@ -159,12 +163,11 @@ steps:
 
 - **When to use it.** `blocks: 1` for a step that needs everybody: one that works out a mean, a rank or a count over all households, or limits
   a total. A number of its own for a step that needs more memory than the others (more blocks), or less.
-- **It changes no choice of a shipped model.** A step's `blocks:` says how it is run, so a run in one piece takes no notice of it.
-- **What it costs.** Every change of blocks starts new processes, which load what the ones before saved: with 500,000 households of the
+- **It changes no choice of a shipped model.** A run in one piece takes no notice of it.
+- **What it costs.** A change of blocks starts new processes, which load what the ones before saved: with 500,000 households of the
   MTC region, one step together takes the run from 172 s to 202 s (4 cores). Steps next to each other with the same number share their blocks.
 - **Its memory.** A step that runs together holds the tables of every household, but computes them in chunks: 1.3 GB in that run, where four blocks
   at once take 3.7 GB. Large blocks run fewer at once when they would not fit the budget.
-- Tours and trips are not in memory twice, and the numbers need not divide each other: a block reads each save that holds some of its households.
 
 A step where households meet runs together by itself, so it needs no `blocks:`, and any number but 1 is refused there. `choicegraph lint --blocks`
 shows the plan:
