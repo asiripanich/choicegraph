@@ -22,10 +22,9 @@ from choicegraph.errors import SpecError
 
 TAB = Path(__file__).resolve().parents[1] / "scripts" / "ui_tab"
 sys.path.insert(0, str(TAB))
+import build
 import lacks  # these three are found on the path set above
 import tab
-
-import build
 
 
 # ---------------------------------------------------------------------------- the files that go from one side to the other
