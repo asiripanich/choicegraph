@@ -115,8 +115,8 @@ with:
 | `sample_rate` | the share of households in the run, by which the spaces are scaled | the run's own |
 
 When every lot is full, the tours that choose again get no lot. The choices of a round are logged as
-`park_and_ride_lot_choice_1`, `_2` and so on. Households meet at a full lot, so a run in blocks does the steps up to this
-one [together](../../workers-memory-chunks.md).
+`park_and_ride_lot_choice_1`, `_2` and so on. Households meet at a full lot, so a run in blocks does this
+step on every household [together](../../workers-memory-chunks.md#blocks-blocks), and goes on in blocks.
 
 ## From ActivitySim's configs
 

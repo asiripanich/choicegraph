@@ -641,8 +641,8 @@ to own one. The share drawn is the share expected, give or take the noise of dra
 <p>The target is a share of all households, so households meet inside the step. The kind says so with
 <code class="docutils literal notranslate"><span class="pre">meets</span></code>, and a run in blocks (<code class="docutils literal notranslate"><span class="pre">--blocks</span></code>, <code class="docutils literal notranslate"><span class="pre">--workers</span></code>) runs such a step in the shared phase, on every household
 together, with everything before it in the run order. The location choices with shadow prices are in the shared
-phase already. Placed <em>after</em> auto ownership, the step would pull auto ownership into the shared phase too, and
-<code class="docutils literal notranslate"><span class="pre">--blocks</span></code> would refuse the project. So the example's <code class="docutils literal notranslate"><span class="pre">run:</span></code> puts it first:</p>
+phase already. Placed <em>after</em> auto ownership, the step would pull auto ownership into the shared phase too, which runs
+on fewer cores. So the example's <code class="docutils literal notranslate"><span class="pre">run:</span></code> puts it first:</p>
 <div class="literal-block-wrapper docutils container" id="id9">
 <div class="code-block-caption"><span class="caption-text">project.yaml</span><a class="headerlink" href="#id9" title="Link to this code">¶</a></div>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">activitysim.accessibility</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">mysteps.av</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">activitysim.long_term</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">activitysim</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">mysteps</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">activitysim.outputs</span><span class="p p-Indicator">]</span>
@@ -656,7 +656,16 @@ for every stage that <code class="docutils literal notranslate"><span class="pre
 <section id="blocks-and-chunks">
 <span id="5-blocks-and-chunks"></span><h2>5. Blocks and chunks<a class="headerlink" href="#blocks-and-chunks" title="Link to this heading">¶</a></h2>
 <p>A run in blocks (<code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">N</span></code>, <code class="docutils literal notranslate"><span class="pre">--memory</span></code>, <code class="docutils literal notranslate"><span class="pre">--workers</span></code>) cuts the households into parts and runs the parts one after the other
-or side by side. A step of your own meets that in three ways:</p>
+or side by side. <strong>A step that needs everybody says <code class="docutils literal notranslate"><span class="pre">blocks:</span> <span class="pre">1</span></code></strong>, and then runs on every household together, whatever the run does with
+the other steps (<a class="reference internal" href="../workers-memory-chunks.html#blocks-for-one-step-blocks"><span class="std std-ref">Blocks for one step</span></a>):</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">steps</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">python</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">steps.relative_income</span>
+<span class="w">    </span><span class="nt">reads</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">households</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">writes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">households.relative_income</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">blocks</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+</pre></div>
+</div>
+<p>Without it, this is what a step of your own meets:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -669,10 +678,10 @@ or side by side. A step of your own meets that in three ways:</p>
 <td><p>runs in every block, on that block's rows. The columns it names under <code class="docutils literal notranslate"><span class="pre">reads:</span></code> and <code class="docutils literal notranslate"><span class="pre">writes:</span></code> are what it touches</p></td>
 </tr>
 <tr class="row-odd"><td><p>a Python step that works out one number from all the rows, such as the mean income of the households or a rank</p></td>
-<td><p>runs in every block, and <strong>gets the number of that block's rows</strong>. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> and a run in blocks <a class="reference internal" href="#a-number-from-all-the-rows">say so in a note</a>, where the code shows it. Work it out where the table is read: the <a class="reference internal" href="inputs.html#id1"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">python:</span></code> function of an input</span></a> gets the whole table</p></td>
+<td><p>runs in every block, and <strong>gets the number of that block's rows</strong>. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> and a run in blocks <a class="reference internal" href="#a-number-from-all-the-rows">say so in a note</a>, where the code shows it. Give the step <code class="docutils literal notranslate"><span class="pre">blocks:</span> <span class="pre">1</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>a step that reads a table the blocks divide, or <code class="docutils literal notranslate"><span class="pre">log</span></code>, and writes a whole table (<code class="docutils literal notranslate"><span class="pre">zones</span></code>) or a measure</p></td>
-<td><p><strong>refused</strong>, with the step named: each block would count its own households only. Write the count as a <a class="reference internal" href="summaries.html"><span class="std std-doc">summary</span></a> instead: it runs once on every household</p></td>
+<td><p><strong>refused</strong>, with the step named: each block would count its own households only. Give the step <code class="docutils literal notranslate"><span class="pre">blocks:</span> <span class="pre">1</span></code>, or write the count as a <a class="reference internal" href="summaries.html"><span class="std std-doc">summary</span></a> when no later step reads it</p></td>
 </tr>
 <tr class="row-odd"><td><p>a step that adds rows of trips (or of another table the blocks divide) and reads whole tables only, such as truck trips made from <code class="docutils literal notranslate"><span class="pre">zones</span></code>, or a model that makes the tours of firms</p></td>
 <td><p>runs in every block, and each row stays in one of them: with the person, tour or household it links to, or in the first when it links to none. (A row of a person that the run does not hold, such as one left out by <code class="docutils literal notranslate"><span class="pre">sample:</span></code>, is in no block.) Make such rows in a step of their own: one that also reads persons gives every block's copy of a row of no household, and the run stops when it puts the blocks together</p></td>
@@ -683,11 +692,11 @@ or side by side. A step of your own meets that in three ways:</p>
 <tr class="row-odd"><td><p>a step that reads a table the blocks divide and writes nothing</p></td>
 <td><p><strong>refused</strong>, for the same reason</p></td>
 </tr>
-<tr class="row-even"><td><p>a step that writes columns of tours and reads from <code class="docutils literal notranslate"><span class="pre">log</span></code> the choices of a model that chose before the households were divided, such as a workplace with shadow prices</p></td>
-<td><p><strong>refused</strong>: a block's log holds only what the block chose. A step reads the models that its code or its <code class="docutils literal notranslate"><span class="pre">with:</span></code> names, and every model when it takes the log whole (<code class="docutils literal notranslate"><span class="pre">step.log.count()</span></code>, <code class="docutils literal notranslate"><span class="pre">step.log.choices()</span></code> with no filter on <code class="docutils literal notranslate"><span class="pre">model</span></code>) or puts a name together (<code class="docutils literal notranslate"><span class="pre">f&quot;{purpose}_mode&quot;</span></code>). Name the one it needs: <code class="docutils literal notranslate"><span class="pre">step.log.choices(&quot;tour_mode&quot;)</span></code></p></td>
+<tr class="row-even"><td><p>a step that reads the choices of earlier models from <code class="docutils literal notranslate"><span class="pre">log</span></code></p></td>
+<td><p>runs in every block. The log has every earlier choice of that block's households</p></td>
 </tr>
 <tr class="row-odd"><td><p>a step that reads only <code class="docutils literal notranslate"><span class="pre">log</span></code> and whole tables, and writes nothing</p></td>
-<td><p>runs once, in the combine phase, on the whole log. In a <a class="reference internal" href="loops.html"><span class="std std-doc">loop</span></a> it is refused</p></td>
+<td><p>runs once, in the combine phase, on the whole log, or in its place on every household together when a later step changes what it reads. In a <a class="reference internal" href="loops.html"><span class="std std-doc">loop</span></a> it is refused</p></td>
 </tr>
 <tr class="row-even"><td><p>a step or a <code class="docutils literal notranslate"><span class="pre">then:</span></code> hook that runs in every block and writes a file to <code class="docutils literal notranslate"><span class="pre">step.outputs</span></code>, or gives a loop's pass a number with <code class="docutils literal notranslate"><span class="pre">step.report</span></code></p></td>
 <td><p><strong>refused</strong>: the run would keep one block's file or number, or none. Do that in a step of its own with <code class="docutils literal notranslate"><span class="pre">writes:</span> <span class="pre">[]</span></code>, which runs once after the blocks</p></td>
@@ -704,13 +713,13 @@ or side by side. A step of your own meets that in three ways:</p>
 <p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>, and a run in more than one block before it starts, read the code of your Python steps, <code class="docutils literal notranslate"><span class="pre">then:</span></code> hooks, <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> functions and
 <code class="docutils literal notranslate"><span class="pre">data:</span></code> function, and name each line that works out one number from all the rows of a table that blocks divide:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>note: in a run in blocks, this code gets the number of its block's rows, not of all rows: packages/travel/steps.py:8
-(travel.relative_income) mean() over households. Work it out in the `python:` function of the input, which gets the whole
-table, or run with `--blocks 1` (docs/models/write-your-own-step.md, Blocks and chunks)
+(travel.relative_income) mean() over households. Give the step `blocks: 1`, so that it runs on every household together, or
+work it out in the `python:` function of the input, which gets the whole table (docs/models/write-your-own-step.md, Blocks and chunks)
 </pre></div>
 </div>
 <ul class="simple">
 <li><p>It is a note: lint finds no problem and the run goes on. A number that is only a limit or a check may be fine as it is.</p></li>
-<li><p>A column that a model of the run chose is in no input. Run such a step with <code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">1</span></code>, which needs the memory for every household.</p></li>
+<li><p>The <a class="reference internal" href="inputs.html#id1"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">python:</span></code> function of an input</span></a> gets the whole table too, which costs no step of its own. It has no column that a model of the run chose.</p></li>
 <li><p>It looks for <code class="docutils literal notranslate"><span class="pre">mean</span></code>, <code class="docutils literal notranslate"><span class="pre">sum</span></code>, <code class="docutils literal notranslate"><span class="pre">median</span></code>, <code class="docutils literal notranslate"><span class="pre">quantile</span></code>, <code class="docutils literal notranslate"><span class="pre">rank</span></code>, <code class="docutils literal notranslate"><span class="pre">std</span></code>, <code class="docutils literal notranslate"><span class="pre">var</span></code>, <code class="docutils literal notranslate"><span class="pre">max</span></code>, <code class="docutils literal notranslate"><span class="pre">min</span></code>, <code class="docutils literal notranslate"><span class="pre">n_unique</span></code>, <code class="docutils literal notranslate"><span class="pre">qcut</span></code>, <code class="docutils literal notranslate"><span class="pre">cum_sum</span></code> and <code class="docutils literal notranslate"><span class="pre">pl.len()</span></code>, and leaves out what goes group
 by group (<code class="docutils literal notranslate"><span class="pre">.over(&quot;household&quot;)</span></code>, <code class="docutils literal notranslate"><span class="pre">group_by(...).agg(...)</span></code>), tables that every block holds whole (<code class="docutils literal notranslate"><span class="pre">zones</span></code>) and steps that run once for everybody.</p></li>
 <li><p>It says only what the code shows. It does not see <code class="docutils literal notranslate"><span class="pre">households.height</span></code>, the first rows of a sorted table, SQL, or what another file or

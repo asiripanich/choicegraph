@@ -505,7 +505,11 @@ The choices are the same whichever way a run is split, and a run that cannot be 
 <td><p><code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">B</span></code></p></td>
 <td><p>overrides the number the budget picks</p></td>
 </tr>
-<tr class="row-even"><td><p>a step to use less working memory</p></td>
+<tr class="row-even"><td><p>one step on every household together, or in its own blocks</p></td>
+<td><p><a class="reference internal" href="#blocks-for-one-step-blocks"><code class="docutils literal notranslate"><span class="pre">blocks:</span></code> on the step</a></p></td>
+<td><p>the run is divided again between its steps</p></td>
+</tr>
+<tr class="row-odd"><td><p>a step to use less working memory</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">chunk_mb:</span></code></p></td>
 <td><p>smaller chunks inside a step</p></td>
 </tr>
@@ -528,14 +532,15 @@ its shadow prices. The run then says that the shared phase alone is over the bud
 <ul class="simple">
 <li><p>One piece, when its estimate fits. Otherwise as many blocks at once as the cores (up to 8) and 85% of the budget allow, with at least
 100,000 households in each, since each block pays a fixed cost to start. If no such pick fits, one block at a time, in the fewest
-blocks that fit. All three phases are counted.</p></li>
+blocks that fit. Every phase is counted.</p></li>
 <li><p>The estimates are lines through measured runs of the MTC region (<code class="docutils literal notranslate"><span class="pre">FIGURES</span></code> in <code class="docutils literal notranslate"><span class="pre">core/parallel/budget.py</span></code>), meant to be a little high.
 A project whose steps are bigger or smaller sees other real figures, and a run in blocks prints them: each phase's peak beside its
 estimate, and the memory a household took in the busiest block.</p></li>
 <li><p>Blocks pay off when the households, not the zones, set the peak. At 100,000 households two blocks at once are no better than one piece.</p></li>
 <li><p>The households are counted from the file that <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> names for <code class="docutils literal notranslate"><span class="pre">households</span></code>, and <code class="docutils literal notranslate"><span class="pre">sample:</span></code>. When they come from a python adapter
 or a <code class="docutils literal notranslate"><span class="pre">data:</span></code> function they can't be counted, so give <code class="docutils literal notranslate"><span class="pre">--blocks</span></code>.</p></li>
-<li><p>When the shared phase makes tour or trip rows, blocks would not bound the peak. The plan names the step, and the run stays in one piece.</p></li>
+<li><p>When a loop has tour or trip rows before it, or a step that makes them can't run in blocks, one process holds them all and blocks would not
+bound the peak. The plan names the step, and the run stays in one piece.</p></li>
 </ul>
 </details>
 </section>
@@ -585,7 +590,7 @@ households (they come from a python adapter) or to repeat a run with an exact sp
 blocks, two at a time. Households go to a block by a keyed draw, so the split is the same in every run.</p>
 <p>What runs where:</p>
 <ul class="simple">
-<li><p><strong>Shared:</strong> every step up to the last one where households meet: shadow prices, <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">pnr</span></code>, the mean of
+<li><p><strong>Shared:</strong> the first steps, up to the last one where households meet before there are tours: shadow prices, the mean of
 <code class="docutils literal notranslate"><span class="pre">scale_operating_cost</span></code>. With <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> it runs on N processes, each with a share of the households, which add up the zone
 counts of every shadow price round (the choices and prices are those of one process) and the costs behind the mean;
 with <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> on a choice among entities or for choosers of no household (firms), or <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">pnr</span></code>, it stays one
@@ -593,11 +598,13 @@ process and the plan says so. The blocks are then a multiple of N, so each block
 <li><p><strong>Blocks:</strong> each block loads its households, runs every step left, saves and leaves. It holds every zone, truck and other row
 that belongs to no household too: what these choose, and the trips <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> counts of them, count once in the run.
 A person whose household is empty, where entities.yaml allows it (<code class="docutils literal notranslate"><span class="pre">missing:</span> <span class="pre">ok</span></code>), is in the first block, with that person's tours and trips.</p></li>
+<li><p><strong>Together:</strong> every household again, for a step after that where households meet, such as <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">pnr</span></code> (a car park fills up), or one that
+says <a class="reference internal" href="#blocks-for-one-step-blocks"><code class="docutils literal notranslate"><span class="pre">blocks:</span> <span class="pre">1</span></code></a>. Then blocks again.</p></li>
 <li><p><strong>Combine:</strong> merges the blocks' files, adds up trip matrices, runs the steps that run once, such as the matrices
 file and road assignment.</p></li>
 </ul>
 <p>Some steps can't run in blocks, such as one that counts the choices of every household into the zones. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">--blocks</span></code>
-names each of them, and why (<a class="reference internal" href="models/write-your-own-step.html#blocks-and-chunks"><span class="std std-ref">what a step of your own may do</span></a>).</p>
+names each of them, why, and whether <code class="docutils literal notranslate"><span class="pre">blocks:</span> <span class="pre">1</span></code> lets it run (<a class="reference internal" href="models/write-your-own-step.html#blocks-and-chunks"><span class="std std-ref">what a step of your own may do</span></a>).</p>
 <p>A row goes with one household, the one its first link leads to. A row that also links to a person of another household,
 such as a lift with a driver and a rider, may be in one block and what it links to in another. With
 <code class="docutils literal notranslate"><span class="pre">--workers</span></code> such a row of an input file stops the run. With <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> or <code class="docutils literal notranslate"><span class="pre">--memory</span></code> the run goes on, and what a step
@@ -608,6 +615,88 @@ piece, whatever the memory, also one with a step that can't run in blocks.</p>
 <p>A python summary that reads a household table keeps the columns it reads whole in the combine phase. Name the columns it needs
 (<code class="docutils literal notranslate"><span class="pre">reads:</span> <span class="pre">[trips.auto_distance]</span></code>), or have it take other <a class="reference internal" href="models/summaries.html"><span class="std std-doc">summaries</span></a> instead (<code class="docutils literal notranslate"><span class="pre">summaries:</span> <span class="pre">[trips_by_zone]</span></code>).</p>
 <p>Blocks do not go with <code class="docutils literal notranslate"><span class="pre">--from</span></code>, <code class="docutils literal notranslate"><span class="pre">--until</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>.</p>
+</section>
+<section id="blocks-for-one-step-blocks">
+<h2>Blocks for one step: <code class="docutils literal notranslate"><span class="pre">blocks:</span></code><a class="headerlink" href="#blocks-for-one-step-blocks" title="Link to this heading">¶</a></h2>
+<p>Most steps run in the run's blocks. A step can say its own number, and <code class="docutils literal notranslate"><span class="pre">1</span></code> is every household together:</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/blocks-per-step.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/28d5ad525af1cff9fb8145963c146975e2ebdc0a/videos/blocks-per-step.mp4" aria-label="Video: Choose the blocks for each step, 1:13"></video>
+<figcaption><strong>Video, 1:13.</strong> One step on every household together, the next in blocks of its own number: how to say it, how to see the plan, and what it costs. Measured on a cloud machine with 4 cores and 16 GB, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 744 300" role="img" aria-label="One run whose steps are not divided alike. First every household together, for the location choices with shadow prices. Then eight blocks of households. Then tour mode choice on every household together, because it says blocks: 1. Then the trip steps in four blocks, because they say blocks: 4. The files are put together into one saved run with the same choices.">
+  <defs><marker id="cg-bpshead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <path class="cg-bracket" d="M34,74 L26,74 L26,250 L34,250"/>
+  <text class="cg-sub" transform="translate(16,162) rotate(-90)" text-anchor="middle">every household</text>
+  <rect class="cg-box" x="42" y="74" width="104" height="176" rx="8"/>
+  <text class="cg-name" x="94.0" y="44" text-anchor="middle">Shared</text>
+  <text class="cg-sub" x="94.0" y="62" text-anchor="middle">together</text>
+  <text class="cg-sub cg-strong" x="94.0" y="274" text-anchor="middle">location choices</text>
+  <text class="cg-sub" x="94.0" y="290" text-anchor="middle">with shadow prices</text>
+  <path class="cg-arrow" d="M148,162 L166,162" marker-end="url(#cg-bpshead)"/>
+  <rect class="cg-cmd" x="168" y="74" width="140" height="18.5" rx="4"/>
+  <rect class="cg-cmd" x="168" y="96.5" width="140" height="18.5" rx="4"/>
+  <rect class="cg-cmd" x="168" y="119" width="140" height="18.5" rx="4"/>
+  <rect class="cg-cmd" x="168" y="141.5" width="140" height="18.5" rx="4"/>
+  <rect class="cg-cmd" x="168" y="164" width="140" height="18.5" rx="4"/>
+  <rect class="cg-cmd" x="168" y="186.5" width="140" height="18.5" rx="4"/>
+  <rect class="cg-cmd" x="168" y="209" width="140" height="18.5" rx="4"/>
+  <rect class="cg-cmd" x="168" y="231.5" width="140" height="18.5" rx="4"/>
+  <text class="cg-name" x="238.0" y="44" text-anchor="middle">8 blocks</text>
+  <text class="cg-sub" x="238.0" y="62" text-anchor="middle">as the run has</text>
+  <text class="cg-sub cg-strong" x="238.0" y="274" text-anchor="middle">steps up to</text>
+  <text class="cg-sub" x="238.0" y="290" text-anchor="middle">the tour modes</text>
+  <path class="cg-arrow" d="M310,162 L328,162" marker-end="url(#cg-bpshead)"/>
+  <rect class="cg-done" x="330" y="74" width="112" height="176" rx="8"/>
+  <text class="cg-name" x="386.0" y="44" text-anchor="middle">Together</text>
+  <text class="cg-sub" x="386.0" y="62" text-anchor="middle">blocks: 1</text>
+  <text class="cg-sub cg-strong" x="386.0" y="274" text-anchor="middle">tour_mode_choice</text>
+  <text class="cg-sub" x="386.0" y="290" text-anchor="middle">every tour at once</text>
+  <path class="cg-arrow" d="M444,162 L462,162" marker-end="url(#cg-bpshead)"/>
+  <rect class="cg-cmd" x="464" y="74" width="140" height="41" rx="4"/>
+  <rect class="cg-cmd" x="464" y="119" width="140" height="41" rx="4"/>
+  <rect class="cg-cmd" x="464" y="164" width="140" height="41" rx="4"/>
+  <rect class="cg-cmd" x="464" y="209" width="140" height="41" rx="4"/>
+  <text class="cg-name" x="534.0" y="44" text-anchor="middle">4 blocks</text>
+  <text class="cg-sub" x="534.0" y="62" text-anchor="middle">blocks: 4</text>
+  <text class="cg-sub cg-strong" x="534.0" y="274" text-anchor="middle">trip steps</text>
+  <text class="cg-sub" x="534.0" y="290" text-anchor="middle">in their own number</text>
+  <path class="cg-arrow" d="M606,162 L624,162" marker-end="url(#cg-bpshead)"/>
+  <rect class="cg-box" x="626" y="74" width="104" height="176" rx="8"/>
+  <text class="cg-name" x="678.0" y="44" text-anchor="middle">Combine</text>
+  <text class="cg-sub" x="678.0" y="62" text-anchor="middle">files put together</text>
+  <text class="cg-sub cg-strong" x="678.0" y="274" text-anchor="middle">one saved run</text>
+  <text class="cg-sub" x="678.0" y="290" text-anchor="middle">the same choices</text>
+</svg>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># project.yaml</span>
+<span class="nt">steps</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">activitysim.tour_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">blocks</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">}</span><span class="w">    </span><span class="c1"># every tour of the region at once</span>
+<span class="w">  </span><span class="nt">activitysim.trip_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">blocks</span><span class="p">:</span><span class="w"> </span><span class="nv">4</span><span class="p p-Indicator">}</span><span class="w">    </span><span class="c1"># larger blocks, or smaller ones</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>When to use it.</strong> <code class="docutils literal notranslate"><span class="pre">blocks:</span> <span class="pre">1</span></code> for a step that needs everybody: one that works out a mean, a rank or a count over all households, or limits
+a total. A number of its own for a step that needs more memory than the others (more blocks), or less.</p></li>
+<li><p><strong>It changes no choice of a shipped model.</strong> A run in one piece takes no notice of it.</p></li>
+<li><p><strong>What it costs.</strong> A change of blocks starts new processes, which load what the ones before saved: with 500,000 households of the
+MTC region, one step together takes the run from 172 s to 202 s (4 cores). Steps next to each other with the same number share their blocks.</p></li>
+<li><p><strong>Its memory.</strong> A step that runs together holds the tables of every household, but computes them in chunks: 1.3 GB in that run, where four blocks
+at once take 3.7 GB. Large blocks run fewer at once when they would not fit the budget.</p></li>
+</ul>
+<p>A step where households meet runs together by itself, so it needs no <code class="docutils literal notranslate"><span class="pre">blocks:</span></code>, and any number but 1 is refused there. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">--blocks</span></code>
+shows the plan:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>shared: 4 steps (shadow pricing)
+blocks: from activitysim.auto_ownership to activitysim.vehicle_allocation
+together: activitysim.tour_mode_choice (blocks: 1)
+blocks: from activitysim.school_escort_tour_modes to activitysim.trip_scheduling
+4 blocks: activitysim.trip_mode_choice
+blocks: from activitysim.school_escort_trip_modes on
+combine: activitysim.write_trip_matrices (runs once, after every block)
+</pre></div>
+</div>
 </section>
 <section id="a-demand-and-supply-loop-in-blocks">
 <h2>A demand and supply loop in blocks<a class="headerlink" href="#a-demand-and-supply-loop-in-blocks" title="Link to this heading">¶</a></h2>
@@ -740,6 +829,7 @@ gets that of its block. <code class="docutils literal notranslate"><span class="
 <li><a class="reference internal" href="#what-a-run-in-blocks-prints-verbose-heartbeat">What a run in blocks prints: <code class="docutils literal notranslate"><span class="pre">--verbose</span></code>, <code class="docutils literal notranslate"><span class="pre">--heartbeat</span></code></a></li>
 <li><a class="reference internal" href="#cores-cores">Cores: <code class="docutils literal notranslate"><span class="pre">--cores</span></code></a></li>
 <li><a class="reference internal" href="#blocks-blocks">Blocks: <code class="docutils literal notranslate"><span class="pre">--blocks</span></code></a></li>
+<li><a class="reference internal" href="#blocks-for-one-step-blocks">Blocks for one step: <code class="docutils literal notranslate"><span class="pre">blocks:</span></code></a></li>
 <li><a class="reference internal" href="#a-demand-and-supply-loop-in-blocks">A demand and supply loop in blocks</a></li>
 <li><a class="reference internal" href="#chunks-chunk-mb">Chunks: <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code></a></li>
 <li><a class="reference internal" href="#why-the-choices-do-not-change">Why the choices do not change</a></li>

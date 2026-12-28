@@ -396,7 +396,7 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-4">
 <span id="whats-new-in-04"></span><h1>What's new in 0.4<a class="headerlink" href="#what-s-new-in-0-4" title="Link to this heading">¶</a></h1>
-<p><strong>See your model on a map from the zone file that you have, and run one inside a browser tab.</strong> Version 0.4 is not released yet: what is on this page is on the main branch,
+<p><strong>See your model on a map from the zone file that you have, run one inside a browser tab, and choose how each step of a large run is divided.</strong> Version 0.4 is not released yet: what is on this page is on the main branch,
 and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else is on its way.</p>
 <section id="bring-your-own-map">
 <h2>Bring your own map<a class="headerlink" href="#bring-your-own-map" title="Link to this heading">¶</a></h2>
@@ -486,6 +486,71 @@ ActivitySim's example of 25 zones and 5,000 households. All 45 steps take about 
 </div>
 <p><strong>Try it:</strong> <a class="reference internal" href="../in-your-browser.html"><span class="std std-doc">Run a model in your browser</span></a>.</p>
 </section>
+<section id="choose-the-blocks-for-each-step">
+<h2>Choose the blocks for each step<a class="headerlink" href="#choose-the-blocks-for-each-step" title="Link to this heading">¶</a></h2>
+<p>A large run divides its households into blocks. A step can say how many it wants: one step on every household together, the next ones in four blocks, and the
+rest in as many as the run has. Use it for a step that needs everybody, such as one that works out a mean or a rank, or that shares out a limited number of places.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../workers-memory-chunks.html#blocks-for-one-step-blocks" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28d5ad525af1cff9fb8145963c146975e2ebdc0a/videos/blocks-per-step.mp4" aria-label="Play the video: Choose the blocks for each step, 1:13">
+<img src="../_static/video/blocks-per-step.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Choose the blocks for each step</strong> <span>1:13</span></figcaption></figure>
+</div>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 744 300" role="img" aria-label="One run whose steps are not divided alike. First every household together, for the location choices with shadow prices. Then eight blocks of households. Then tour mode choice on every household together, because it says blocks: 1. Then the trip steps in four blocks, because they say blocks: 4. The files are put together into one saved run with the same choices.">
+  <defs><marker id="cg-bpshead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <path class="cg-bracket" d="M34,74 L26,74 L26,250 L34,250"/>
+  <text class="cg-sub" transform="translate(16,162) rotate(-90)" text-anchor="middle">every household</text>
+  <rect class="cg-box" x="42" y="74" width="104" height="176" rx="8"/>
+  <text class="cg-name" x="94.0" y="44" text-anchor="middle">Shared</text>
+  <text class="cg-sub" x="94.0" y="62" text-anchor="middle">together</text>
+  <text class="cg-sub cg-strong" x="94.0" y="274" text-anchor="middle">location choices</text>
+  <text class="cg-sub" x="94.0" y="290" text-anchor="middle">with shadow prices</text>
+  <path class="cg-arrow" d="M148,162 L166,162" marker-end="url(#cg-bpshead)"/>
+  <rect class="cg-cmd" x="168" y="74" width="140" height="18.5" rx="4"/>
+  <rect class="cg-cmd" x="168" y="96.5" width="140" height="18.5" rx="4"/>
+  <rect class="cg-cmd" x="168" y="119" width="140" height="18.5" rx="4"/>
+  <rect class="cg-cmd" x="168" y="141.5" width="140" height="18.5" rx="4"/>
+  <rect class="cg-cmd" x="168" y="164" width="140" height="18.5" rx="4"/>
+  <rect class="cg-cmd" x="168" y="186.5" width="140" height="18.5" rx="4"/>
+  <rect class="cg-cmd" x="168" y="209" width="140" height="18.5" rx="4"/>
+  <rect class="cg-cmd" x="168" y="231.5" width="140" height="18.5" rx="4"/>
+  <text class="cg-name" x="238.0" y="44" text-anchor="middle">8 blocks</text>
+  <text class="cg-sub" x="238.0" y="62" text-anchor="middle">as the run has</text>
+  <text class="cg-sub cg-strong" x="238.0" y="274" text-anchor="middle">steps up to</text>
+  <text class="cg-sub" x="238.0" y="290" text-anchor="middle">the tour modes</text>
+  <path class="cg-arrow" d="M310,162 L328,162" marker-end="url(#cg-bpshead)"/>
+  <rect class="cg-done" x="330" y="74" width="112" height="176" rx="8"/>
+  <text class="cg-name" x="386.0" y="44" text-anchor="middle">Together</text>
+  <text class="cg-sub" x="386.0" y="62" text-anchor="middle">blocks: 1</text>
+  <text class="cg-sub cg-strong" x="386.0" y="274" text-anchor="middle">tour_mode_choice</text>
+  <text class="cg-sub" x="386.0" y="290" text-anchor="middle">every tour at once</text>
+  <path class="cg-arrow" d="M444,162 L462,162" marker-end="url(#cg-bpshead)"/>
+  <rect class="cg-cmd" x="464" y="74" width="140" height="41" rx="4"/>
+  <rect class="cg-cmd" x="464" y="119" width="140" height="41" rx="4"/>
+  <rect class="cg-cmd" x="464" y="164" width="140" height="41" rx="4"/>
+  <rect class="cg-cmd" x="464" y="209" width="140" height="41" rx="4"/>
+  <text class="cg-name" x="534.0" y="44" text-anchor="middle">4 blocks</text>
+  <text class="cg-sub" x="534.0" y="62" text-anchor="middle">blocks: 4</text>
+  <text class="cg-sub cg-strong" x="534.0" y="274" text-anchor="middle">trip steps</text>
+  <text class="cg-sub" x="534.0" y="290" text-anchor="middle">in their own number</text>
+  <path class="cg-arrow" d="M606,162 L624,162" marker-end="url(#cg-bpshead)"/>
+  <rect class="cg-box" x="626" y="74" width="104" height="176" rx="8"/>
+  <text class="cg-name" x="678.0" y="44" text-anchor="middle">Combine</text>
+  <text class="cg-sub" x="678.0" y="62" text-anchor="middle">files put together</text>
+  <text class="cg-sub cg-strong" x="678.0" y="274" text-anchor="middle">one saved run</text>
+  <text class="cg-sub" x="678.0" y="290" text-anchor="middle">the same choices</text>
+</svg>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">steps</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">activitysim.tour_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">blocks</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">}</span><span class="w">    </span><span class="c1"># every tour of the region at once</span>
+<span class="w">  </span><span class="nt">activitysim.trip_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">blocks</span><span class="p">:</span><span class="w"> </span><span class="nv">4</span><span class="p p-Indicator">}</span>
+</pre></div>
+</div>
+<p>The choices are the same as in one piece. A step where households affect each other, such as a tour mode choice with car parks that fill up, runs on every
+household together without being asked, and the steps around it stay in blocks.</p>
+<p><strong>Try it:</strong> <a class="reference internal" href="../workers-memory-chunks.html#blocks-for-one-step-blocks"><span class="std std-ref">Blocks for one step</span></a>, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">--blocks</span></code> to see the plan of your own project.</p>
+</section>
 </section>
 
         </article>
@@ -546,6 +611,7 @@ ActivitySim's example of 25 zones and 5,000 households. All 45 steps take about 
 <li><a class="reference internal" href="#">What's new in 0.4</a><ul>
 <li><a class="reference internal" href="#bring-your-own-map">Bring your own map</a></li>
 <li><a class="reference internal" href="#run-a-model-in-your-browser">Run a model in your browser</a></li>
+<li><a class="reference internal" href="#choose-the-blocks-for-each-step">Choose the blocks for each step</a></li>
 </ul>
 </li>
 </ul>
