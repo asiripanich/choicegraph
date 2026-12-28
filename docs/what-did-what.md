@@ -2,6 +2,10 @@
 
 **A scenario often changes several things at once: driving costs more, transit is free, and it is faster too. choicegraph says how much of the result each change did.**
 
+```{raw} html
+:file: _generated/showcase/video-what-did-what.html
+```
+
 ![Car trips of the Bay Area as steps: 349,576 in the base, then 11,378 fewer by dearer driving, 18,101 fewer by free transit and 2,938 fewer by faster transit, to 317,159 with all three](ui-parts.png)
 
 Free transit takes away 18,101 car trips here, more than half of the 32,417 that go. Dearer driving does most of the rest.
