@@ -2,8 +2,8 @@
 let python, project, app, tab;
 
 const say = (stage) => postMessage({ stage });
-const bytes = async (address) => {
-  const answer = await fetch(address);
+const bytes = async (address, more) => {
+  const answer = await fetch(address, more);
   if (!answer.ok) throw new Error(`${address}: ${answer.status}`);
   return answer.arrayBuffer();
 };
@@ -14,6 +14,41 @@ function post(more) {
   postMessage(said, Object.values(said.files || {}).map(([body]) => body.buffer));
 }
 
+// Polars is 110 MB of code. As any other package it would be there three times: as a file, in Python's memory and compiled, and again for
+// a run, which is more than a phone gives a page. So it is compiled as it is unpacked, its file has only its beginning (how much room it
+// takes), and the Python of a run gets what the app's has compiled.
+async function polars(pyodide, made) {
+  const { file_name, sha256 } = python.lockfile.packages.polars;
+  const digest = btoa(String.fromCharCode(...sha256.match(/../g).map((two) => parseInt(two, 16))));
+  const wheel = new Uint8Array(await bytes(`${pyodide}${file_name}`, { integrity: `sha256-${digest}` }));
+  python.FS.writeFile("/tmp/polars.whl", wheel);
+  const [library, from, size] = python.runPython(`
+import os, site, zipfile
+folder = site.getsitepackages()[0]
+with zipfile.ZipFile("/tmp/polars.whl") as whole:
+    library = max(whole.infolist(), key=lambda one: one.file_size)
+    whole.extractall(folder, [one for one in whole.infolist() if one is not library])
+    whole.fp.seek(library.header_offset + 26)  # the lengths of a name and of what is said of it, which its bytes follow
+    lengths = sum(int.from_bytes(whole.fp.read(2), "little") for _ in range(2))
+os.remove("/tmp/polars.whl")
+os.path.join(folder, library.filename), library.header_offset + 30 + lengths, library.compress_size`).toJs();
+  if (!made) {
+    const [head, code] = new Blob([wheel.subarray(from, from + size)]).stream().pipeThrough(new DecompressionStream("deflate-raw")).tee();
+    const reader = head.getReader();
+    const start = reader.read().then(({ value }) => (reader.cancel(), value.slice(0, 4096)));
+    made = { code: await WebAssembly.compileStreaming(new Response(code, { headers: { "Content-Type": "application/wasm" } })), start: await start };
+  }
+  python.FS.writeFile(library, made.start);
+  const { Module } = WebAssembly;
+  WebAssembly.Module = new Proxy(Module, { construct: (one, [body]) => (body.length === made.start.length ? made.code : new one(body)) });
+  try {
+    python.runPython("import polars");
+  } finally {
+    WebAssembly.Module = Module;
+  }
+  return made;
+}
+
 async function begin({ pyodide, ...first }) {
   project = first.project;
   say("Fetching Python");
@@ -21,20 +56,19 @@ async function begin({ pyodide, ...first }) {
   const [code, stored] = [bytes(first.code), bytes(first.stored)];
   python = await loadPyodide({ indexURL: pyodide, stdout: () => {}, stderr: (line) => console.warn(line) });
   say("Fetching Polars and NumPy");
-  await python.loadPackage(["numpy", "polars", "h5py", "pyyaml", "rich"], { messageCallback: () => {} });
+  await python.loadPackage(["numpy", "h5py", "pyyaml", "rich"], { messageCallback: () => {} });
+  const made = await polars(pyodide, first.polars);
+  if (!first.polars) postMessage({ polars: made });
   say("Reading the project");
   python.unpackArchive(await code, "zip");
-  python.globals.set("stored", python.toPy(await stored));
-  python.globals.set("project", project);
   python.globals.set("post", python.runPython("lambda js: lambda **more: js(more)")(post));
   tab = python.runPython(`
-import io, tarfile, lacks
-with tarfile.open(fileobj=io.BytesIO(stored), mode="r:gz") as whole:  # which keeps when each file was written
-    whole.extractall(project, filter="data")
-del stored
+import lacks
 lacks.install()
 import tab
 tab`);
+  tab.in_small_pieces();
+  tab.unpack(python.toPy(await stored), project, !first.polars);  // a run's Python is the one that gets Polars
 }
 
 const work = {
@@ -49,6 +83,9 @@ const work = {
   },
   heard({ run, ...said }) {
     app.runner.heard(run, python.toPy(said));
+  },
+  runHere({ run, argv }) {
+    tab.run_here(app, run, python.toPy(argv), python.globals.get("post"));
   },
   run({ argv, files, gone }) {
     tab.run(project, python.toPy(argv), python.toPy(files), python.toPy(gone), python.globals.get("post"));

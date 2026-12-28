@@ -403,7 +403,8 @@ can change between releases, and no compatibility shims are kept.</p>
 <ul class="simple">
 <li><p><strong>Run a model in your browser, with nothing to install and no server.</strong> A page of the docs holds the whole browser app: change a number, run the 45 steps of the MTC
 example (25 zones, 5,000 households) in about half a minute, compare, and follow a household. Python runs in the page and nothing is sent anywhere
-(<a class="reference internal" href="../in-your-browser.html"><span class="std std-doc">Run a model in your browser</span></a>).</p></li>
+(<a class="reference internal" href="../in-your-browser.html"><span class="std std-doc">Run a model in your browser</span></a>). On a phone the app and a run share one Python, to take less memory.</p></li>
+<li><p><strong>The Run and Results screens of the browser app are one column on a phone.</strong> The form that starts a run was squeezed between the run order and the saved runs.</p></li>
 <li><p><strong>A chooser with no round number stops the run.</strong> With <code class="docutils literal notranslate"><span class="pre">sequence:</span> <span class="pre">{rounds:</span> <span class="pre">tour_num}</span></code>, a tour whose <code class="docutils literal notranslate"><span class="pre">tour_num</span></code> was empty made no choice, and nothing said so. The
 message names the column and for how many it is empty. A chooser that the model's <code class="docutils literal notranslate"><span class="pre">filter:</span></code> leaves out may have none.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">cg.model(&quot;trip_destination&quot;)</span></code> on a project stopped before that step is refused</strong>, with what to do, as for the scheduling models. The second stop of a leg started
