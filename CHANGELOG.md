@@ -5,6 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **One Results tab in the browser app for one run and for several.** Tick one saved run to see its results, or more to put them side by side; the name of a run shows that run
+  only. How long each step took, its memory and its engine stand side by side too, a run of several seeds shows the average of its seeds, and a study stands beside its own run of
+  the project ([Results and households](docs/ui-results.md)). The Compare tab is gone, and its addresses `#compare` with it: use `#results?base=NAME&runs=NAME,NAME`.
 - **A step can run in blocks of its own, or on every household together.** `blocks:` on a step, in its file or under `steps:` in `project.yaml`, says how many
   blocks of households it runs in when the run is in blocks: `activitysim.tour_mode_choice: {blocks: 1}` has every household together, `{blocks: 4}` four blocks, and the steps
   without it run in the run's number. The choices are those of a run in one piece

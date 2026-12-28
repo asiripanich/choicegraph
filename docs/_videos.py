@@ -342,12 +342,12 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
-        "app-compare",
-        "Compare runs in the browser",
-        "1:06",
+        "app-results",
+        "Read your results in the browser",
+        "1:17",
         "ui-results",
-        "Free transit beside the base, for everyone and for the poorer households.",
-        section="#compare",
+        "Tick one run for its results, or two to put them side by side: who changed, what they could choose, and how long each step took.",
+        commit="67833310cfe0c5c887303030cdfd08eb3f9b094e",
         group="videos-app",
     ),
     Video(

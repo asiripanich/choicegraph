@@ -7,7 +7,7 @@ nothing you do is sent anywhere.
 10 seconds)</p>
 
 <a href="in-your-browser/index.html"><img src="_static/in-your-browser.png" width="100%"
-  alt="The Compare screen inside a browser tab, under a black bar that says that everything runs in this tab: a run with a change beside the run without it"></a>
+  alt="The Results screen inside a browser tab, under a black bar that says that everything runs in this tab: a run with a change beside the run without it"></a>
 
 It is [the browser app](ui.md) as you would have it on your computer, with ActivitySim's example for the San Francisco Bay Area: 25 zones, 5,000 made-up
 households and 45 steps. A saved run, `base`, is there to look at first.
@@ -20,7 +20,7 @@ households and 45 steps. A saved run, `base`, is there to look at first.
 
 1. **Change a number.** Under **Models**, open any step and click a number, such as the one for bikes in `tour_mode_choice`.
 2. **Run it.** Under **Run**, press **Start the run**. Every household chooses again, in about half a minute.
-3. **Compare.** Under **Compare**, put your run beside `base`: who changed, and to what.
+3. **Compare.** Under **Results**, tick your run beside `base`: who changed, and to what.
 4. **Ask why.** Under **Households**, follow one of them through its day on a map, and click a trip to see why it was chosen.
 
 ## What runs where
