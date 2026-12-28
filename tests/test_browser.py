@@ -10,7 +10,7 @@ import shutil
 import struct
 import threading
 import zlib
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -161,10 +161,13 @@ def sees(page, text: str, within: str = "body") -> None:
 
 
 def once(page, value, holds=bool):
-    """What `value()` gives as soon as it holds: for what is drawn on a canvas, which no locator can wait for."""
+    """What `value()` gives as soon as it holds: for what no locator can wait for, as what is drawn on a canvas or stands in
+    a file. Windows opens no file at the moment that the app replaces it."""
+    got = None
     for _ in range(PATIENCE // 100):
-        if holds(got := value()):
-            return got
+        with suppress(PermissionError):
+            if holds(got := value()):
+                return got
         page.wait_for_timeout(100)
     raise AssertionError(f"still {got}")
 
