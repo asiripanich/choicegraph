@@ -93,6 +93,7 @@ asks:
 
 # Alternatives, nests and the values of keys, in the order they are listed; then columns and the stages of a run.
 names:
+  pnr_zone: Park-and-ride lot
   work: Work
   school: School
   univ: University

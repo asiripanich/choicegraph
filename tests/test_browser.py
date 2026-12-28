@@ -614,6 +614,56 @@ def test_a_summary_that_is_open_makes_way_for_a_decision(app, page):
     page.get_by_role("article", name="tour_mode").wait_for()
 
 
+def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
+    """The numbers are those of the server, which tests/test_dashboard_where.py counts; here: that they are in the right places."""
+    go(page, app, "compare?base=base&runs=short_walks")
+    page.get_by_role("heading", name="short_walks beside base").wait_for()
+    page.get_by_role("button", name="On a map").click()
+    page.get_by_role("heading", name="Where short_walks differs from base").wait_for()
+    card = page.get_by_role("article", name="Map")
+    page.get_by_label("Count", exact=True).select_option('["walk"]')
+    card.get_by_role("heading", name="Tours: Walk").wait_for()
+
+    def lost(where: str = "true") -> list[tuple[int, int]]:
+        """The homes' zones by how many fewer tours are on foot, counted from the tables that the runs saved."""
+        each = []
+        for run in ("base", "short_walks"):
+            tours = dashboard_city.tours(city / "runs" / run).filter(pl.sql_expr(where), pl.col("mode") == "walk")
+            each.append(dict(tours["home_zone"].value_counts().iter_rows()))
+        was, now = each
+        changes = {zone: now.get(zone, 0) - was.get(zone, 0) for zone in was | now}
+        return [(zone, n) for zone, n in changes.items() if n]
+
+    def shows(where: str = "true") -> None:
+        total = sum(n for _, n in lost(where))
+        card.locator(".cmap-total").get_by_text(f"\u2212{-total}", exact=True).wait_for()
+        rows = card.get_by_role("listitem")
+        for zone, n in lost(where):
+            row = rows.filter(has=page.get_by_text(f"Zone {zone}", exact=True))
+            assert f"{n:+d}".replace("-", "\u2212") in row.inner_text()
+
+    if (more := card.get_by_role("button", name=re.compile("^Show all"))).count():
+        more.click()
+    shows()
+    page.get_by_label("Saved segment").select_option("low_income")
+    shows("income < 60000")
+    zone = lost("income < 60000")[0][0]
+    row = card.get_by_role("listitem").get_by_role("button", name=re.compile(rf"^Zone {zone}\b"))
+    row.click()
+    card.get_by_role("status").get_by_text(f"Zone {zone}").wait_for()  # what is there in both runs
+    assert row.get_attribute("aria-pressed") == "true"
+    page.get_by_role("button", name="Percent").click()
+    page.wait_for_url(re.compile("unit=percent"))
+    card.locator(".cmap-total").get_by_text("%").first.wait_for()
+    page.get_by_label("By zone of").select_option("persons.work_zone")
+    card.get_by_text("by zone of work zone").wait_for()
+    page.reload()
+    card.get_by_text("by zone of work zone").wait_for()  # the address has it all
+    page.get_by_role("checkbox", name="short_walks").uncheck()
+    page.get_by_role("heading", name="base on a map").wait_for()  # a run alone has its own numbers
+    card.get_by_role("heading", name="The most").wait_for()
+
+
 def test_a_run_made_again_under_its_name_is_compared_again(app, page, city):
     """What is shown of it stays while it is made, though it is no finished run then."""
     answers: list[str] = []

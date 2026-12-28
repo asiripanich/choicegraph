@@ -1,44 +1,20 @@
 // The other side of the Compare screen: what the people of one run could choose, beside what they chose. A row for each option of a
 // decision and a column for each group of its choosers; in each cell the light bar is how many the option was available to, and
 // the dark one on it how many chose it. The filters above it hold here too.
-import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { api, percent, soft } from "./common.js";
+import { html, useState } from "./vendor/preact-htm.js";
+import { percent, soft } from "./common.js";
+import { useAsked, Working } from "./compare-asked.js";
 import { levelName, rowsOf, whole } from "./compare-numbers.js";
 
 const FEW = 100;  // a group of fewer choosers than this is faded: a few of them make its shares
 const SHARE = "5% chance or more";
-let asked = 0;
 
 const share = (x) => x === null || x === undefined ? "–" : x === 0 ? "0%" : x < 0.0005 ? "<0.1%" : percent(x);
 
-// the switch at the top of the screen
-export function Which({ could, go }) {
-  return html`<div class="cviews" role="group" aria-label="What the screen shows">
-    <button aria-pressed=${!could} onClick=${() => go({ could: false })}>What they chose</button>
-    <button aria-pressed=${could} onClick=${() => go({ could: true, row: "" })}>What they could choose</button></div>`;
-}
-
-// What the server says of these people's choices: {key, view} of the last answer, and an error. key: the question, with when the
-// run was made; null while there is nothing to ask
+// What the server says of these people's choices
 export function useCould({ on, page, run, made, panel, filters, by, likely }) {
-  const [answer, setAnswer] = useState(null);
-  const [error, setError] = useState(null);
   const key = on && run ? JSON.stringify([run, made, panel, filters, by, likely]) : null;
-  // the question of what is drawn, set as it is drawn: an effect runs a moment later, and an answer to the question before that came in
-  // between would take the place of the one that is shown, which is not asked for again
-  const now = useRef(null);
-  now.current = key;
-  useEffect(() => {
-    const n = ++asked;
-    if (!key || answer && answer.key === key) return;
-    const q = new URLSearchParams({ run, panel, filters: JSON.stringify(filters), by, likely: likely ? "1" : "", page, asked: n });
-    api(`dashboard/could?${q}`).then((view) => {
-      if (key !== now.current || view.superseded) return;
-      setAnswer({ key, view });
-      setError(null);
-    }, (e) => { if (key === now.current) setError({ key, text: String(e.message || e) }); });
-  }, [key]);
-  return { view: answer && answer.view, fresh: !!key && !!answer && answer.key === key, error: error && error.key === key ? error.text : null };
+  return useAsked("dashboard/could", key, { run, panel, filters: JSON.stringify(filters), by, likely: likely ? "1" : "", page });
 }
 
 // runs: the names of the base and of the runs that are picked; asks: what the address says: {of, by, likely}
@@ -54,17 +30,10 @@ export function Could({ runs, run, asks, found, go, some, clear }) {
         <button aria-pressed=${asks.likely} onClick=${() => go({ likely: true })}>had a ${SHARE}</button></div></div>
       ${told ? html`<${GroupBy} view=${view} pick=${(by) => go({ by })} />` : null}</div>
     ${error ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${error}</p>${some ? html`<button class="btn" onClick=${clear}>Clear filters</button>` : null}</section>` : null}
-    ${wait ? html`<${Working} />` : null}
+    ${wait ? html`<${Working}>Working out what each of them could choose. The first time for a decision, this takes some seconds…<//>` : null}
     ${view && !error ? html`<div class=${wait ? "cresult cdim" : "cresult"} inert=${wait}>${view.why ? html`<section class="ccard cstate"><h2 class="mono">${soft(view.panel)}</h2>
       <p>What people could choose here can't be shown: ${view.why}${/[.!?]$/.test(view.why) ? "" : "."}</p><p class="mut">Pick another decision.</p></section>`
       : html`<${Card} key=${view.panel} view=${view} run=${run} likely=${asks.likely} some=${some} clear=${clear} />`}</div>` : null}`;
-}
-
-function Working() {
-  const [slow, setSlow] = useState(false);
-  useEffect(() => { const later = setTimeout(() => setSlow(true), 400); return () => clearTimeout(later); }, []);
-  return slow ? html`<section class="cwait quick" role="status"><p>Working out what each of them could choose. The first time for a decision, this takes some seconds…</p>
-    <div class="ctrack" aria-hidden="true"><i class="going"></i></div></section>` : null;
 }
 
 function GroupBy({ view, pick }) {

@@ -4,8 +4,12 @@
 // #compare?base=base&runs=a,,b&f.households=income < 50000&anyway=b&view=values&order=moved&open=tour_mode_choice&row=nest:["TRANSIT"]
 // #compare?base=base&show=could&open=tour_mode_choice&by=households.cars&likely=1&of=a
 // what the people of one run (`of`; without it the base) could choose, beside what they chose (compare-could.js).
+// #compare?base=base&runs=a&show=map&open=trip_mode_choice&pick=nest:["TRANSIT"]&at=households.home_zone_id&area=county&unit=percent
+// where a run (`of`; without it the first that is beside the base) differs from the base (compare-map.js). area=zones: every zone.
 // A run's place in runs is its colour, so one that is taken out leaves its place empty.
 export const VIEWS = { change: "Change", values: "Values", table: "Table" };
+
+const SHOWS = ["could", "map"];  // what the screen shows in place of what they chose
 
 export function readHash(hash) {
   const p = new URLSearchParams(hash.replace(/^#compare\??/, ""));
@@ -15,11 +19,12 @@ export function readHash(hash) {
   return {
     base: p.get("base") || "", places: names("runs"), anyway: names("anyway").filter(Boolean), filters,
     view: VIEWS[p.get("view")] ? p.get("view") : "change", order: p.get("order") === "moved" ? "moved" : "run", open: p.get("open") || "", row: p.get("open") && p.get("row") || "",
-    could: p.get("show") === "could", by: p.get("by") || "", likely: p.get("likely") === "1", of: p.get("of") || "",
+    show: SHOWS.includes(p.get("show")) ? p.get("show") : "", of: p.get("of") || "", by: p.get("by") || "", likely: p.get("likely") === "1",
+    pick: p.get("pick") || "", at: p.get("at") || "", area: p.get("area") || "", unit: p.get("unit") === "percent" ? "percent" : "",
   };
 }
 
-export function writeHash({ base = "", places = [], anyway = [], filters = {}, view = "change", order = "run", open = "", row = "", could = false, by = "", likely = false, of = "" }) {
+export function writeHash({ base = "", places = [], anyway = [], filters = {}, view = "change", order = "run", open = "", row = "", show = "", of = "", by = "", likely = false, pick = "", at = "", area = "", unit = "" }) {
   const p = new URLSearchParams();
   if (base) p.set("base", base);
   const last = places.reduce((n, r, i) => r ? i + 1 : n, 0);
@@ -31,18 +36,17 @@ export function writeHash({ base = "", places = [], anyway = [], filters = {}, v
   if (order !== "run") p.set("order", order);
   if (open) p.set("open", open);
   if (open && row) p.set("row", row);
-  if (could) {
-    p.set("show", "could");
-    if (by) p.set("by", by);
-    if (likely) p.set("likely", "1");
-    if (of) p.set("of", of);
-  }
+  if (show) p.set("show", show);
+  if (show && of) p.set("of", of);
+  const own = { could: { by, likely: likely ? "1" : "" }, map: { pick, at, area, unit } }[show] || {};
+  for (const [k, v] of Object.entries(own)) if (v) p.set(k, v);
   const said = p.toString().replace(/%2C/g, ",").replace(/%27/g, "'");
   return `#compare${said ? `?${said}` : ""}`;
 }
 
 // the row of the open panel that shows every run behind it, as the address has it
 export const rowId = (row, nest) => `${nest ? "nest:" : ""}${JSON.stringify(row.key)}`;
+export const rowOf = (id) => ({ key: id.replace(/^nest:/, ""), nest: id.startsWith("nest:") });
 
 // a run put in the first free place, or taken out of its own
 const free = (places, taken) => { let i = 0; while (places[i] || taken.has(i)) i++; return i; };

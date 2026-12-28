@@ -3,8 +3,10 @@
 // (compare-panels.js) on the right. What is asked stands in the address, so a reload and the back button show the same.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, first, Fold, plural, soft, stageName } from "./common.js";
-import { Could, couldDecide, useCould, Which } from "./compare-could.js";
+import { Which } from "./compare-asked.js";
+import { Could, couldDecide, useCould } from "./compare-could.js";
 import { Who } from "./compare-filters.js";
+import { mapDecide, OnMap, useWhere } from "./compare-map.js";
 import { drawnWords, largest, Mark, rankOf, whole } from "./compare-numbers.js";
 import { Uncertain } from "./compare-spread.js";
 import { byChange, Heads, Legend, Panel, Tip } from "./compare-panels.js";
@@ -68,10 +70,14 @@ export function CompareScreen({ hash, visit, signature }) {
     });
   }, [ready, key, again, signature]);
 
-  // what they could choose, of one run: once the filters are known to be right
+  // what they could choose, or where it is, of one run: once the filters are known to be right
+  const right = ready && !!answer && answer.key === key && !Object.keys(answer.view.wrong).length;
   const lookedAt = here.includes(state.of) ? state.of : state.base;
   const decision = !!answer && answer.view.panels.some((p) => p.name === state.open && p.step === null) ? "" : state.open;  // a summary has no choosers
-  const could = useCould({ on: state.could && ready && !!answer && answer.key === key && !Object.keys(answer.view.wrong).length, page: PAGE, run: lookedAt, made, panel: decision, filters: state.filters, by: state.by, likely: state.likely });
+  const could = useCould({ on: state.show === "could" && right, page: PAGE, run: lookedAt, made, panel: decision, filters: state.filters, by: state.by, likely: state.likely });
+  const mapped = answer ? answer.view.columns.filter((c) => c.kind !== "study").map((c) => c.name) : here;  // the runs of a study keep no tables
+  const onMap = mapped.includes(state.of) ? state.of : mapped[0] || "";
+  const where = useWhere({ on: state.show === "map" && right, page: PAGE, base: state.base, runs: here, run: onMap, made, panel: state.open, filters: state.filters, anyway: state.anyway, asks: state });
 
   const drawn = !!answer;
   useEffect(() => {  // a decision that opens is shown from its top; closing it goes back to where it stands among the others
@@ -105,8 +111,9 @@ export function CompareScreen({ hash, visit, signature }) {
     go({ base: name, places: state.places.includes(name) && known.has(state.base) ? put(places, state.base, taken) : places, open: state.open });
   };
   // another decision is of other people, who may have no such groups
-  const open = (name) => { setListed(false); go({ open: name, row: "", ...(state.could ? { by: "" } : {}) }); };
-  const decisions = !view ? [] : state.could ? couldDecide(view.panels, could.view) : view.panels;
+  const open = (name) => { setListed(false); go({ open: name, row: "", ...(state.show ? { by: "", pick: "", at: "" } : {}) }); };
+  const decisions = !view ? [] : state.show === "could" ? couldDecide(view.panels, could.view) : state.show === "map" ? mapDecide(view.panels, where.view) : view.panels;
+  const its = state.show === "could" ? could.view : state.show === "map" ? where.view : null;  // which names the decision that it shows when nobody picked one
   const some = Object.keys(state.filters).length > 0;
   const wrong = fresh ? Object.entries(view.wrong) : [];
   const clear = () => { focusOn(document.querySelector(".cwho-head select")); go({ filters: {} }); };
@@ -116,21 +123,23 @@ export function CompareScreen({ hash, visit, signature }) {
       <${Fold} name="Runs and decisions" at=${[state.base, ...state.places].filter(Boolean).join(", ")} shown=${listed} show=${setListed} />
       <${Runs} runs=${runs} state=${state} view=${fresh ? view : null} columns=${columns} gone=${gone} toggle=${toggle} rebase=${rebase}
         anyway=${(name) => go({ anyway: [...state.anyway, name] })} drop=${(name) => go({ places: take(state.places, name) })} />
-      ${view && view.panels.length && !wrong.length ? html`<${Decisions} panels=${decisions} columns=${state.could ? [] : columns} rank=${rank} order=${state.order} current=${state.could ? decision || (could.view ? could.view.panel : "") : state.open} open=${open} faded=${!fresh} />` : null}
+      ${view && view.panels.length && !wrong.length ? html`<${Decisions} panels=${decisions} columns=${state.show ? [] : columns} rank=${rank} order=${state.order} current=${state.show ? (state.show === "could" ? decision : state.open) || (its ? its.panel : "") : state.open} open=${open} faded=${!fresh} />` : null}
     </aside>
     <main class="main" aria-busy=${wait}>
-      <${Which} could=${state.could} go=${go} />
-      ${state.could ? html`<header class="ctitle"><div><h1>What people could choose <span>in</span> ${called(run(lookedAt)) || lookedAt}${view && fresh && view.segment ? html` <span>for</span> ${view.segment}` : null}</h1></div></header>` : html`<${Title} state=${state} view=${fresh ? view : null} columns=${columns} here=${here} some=${some} question=${key} base=${run(state.base)} wrong=${wrong.length > 0} askSave=${() => setSaving(true)} />`}
+      <${Which} show=${state.show} go=${go} />
+      ${state.show === "map" ? html`<header class="ctitle"><div><h1>${onMap ? html`Where ${onMap} <span>differs from</span> ${called(run(state.base)) || state.base}` : html`${called(run(state.base)) || state.base} <span>on a map</span>`}${view && fresh && view.segment ? html` <span>for</span> ${view.segment}` : null}</h1></div></header>`
+        : state.show === "could" ? html`<header class="ctitle"><div><h1>What people could choose <span>in</span> ${called(run(lookedAt)) || lookedAt}${view && fresh && view.segment ? html` <span>for</span> ${view.segment}` : null}</h1></div></header>` : html`<${Title} state=${state} view=${fresh ? view : null} columns=${columns} here=${here} some=${some} question=${key} base=${run(state.base)} wrong=${wrong.length > 0} askSave=${() => setSaving(true)} />`}
       ${fresh && Object.keys(view.warned).length ? html`<div class="cwarned" role="note">${Object.entries(view.warned).map(([name, why]) => html`<p key=${name}><span class="mono">${name}</span>${state.anyway.includes(name) ? " is shown all the same. " : ": "}${ticked(sentence(why, [...known]))}
         ${name === state.base ? null : html` <button class="link" onClick=${() => { focusOn(boxOf(name)); go({ places: take(state.places, name) }); }} aria-label=${`Leave ${name} out`}>Leave it out</button>`}</p>`)}</div>` : null}
       ${view && ready ? html`<${Who} run=${state.base} made=${(run(state.base) || {}).ended} levels=${view.levels} columns=${columns} filters=${state.filters} segments=${view.segments} fresh=${fresh} wrong=${fresh ? view.wrong : {}}
-        setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} />` : null}
+        setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} short=${state.show === "map"} />` : null}
       ${!ready ? !bases(runs).length ? html`<${NoBase} />` : state.base ? html`<section class="ccard cstate"><h2>${state.base} is gone</h2><p class="mut">There is no saved run of this name any more. Pick another base on the left.</p></section>` : null : null}
       ${failed ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${sentence(failed, [...known])}</p>
         <div class="row-gap">${some ? html`<button class="btn" onClick=${clear}>Clear filters</button>` : null}<button class="btn" onClick=${() => { setError(null); setAgain((n) => n + 1); }}>Try again</button></div></section>` : null}
       ${wait ? html`<${Waiting} first=${!view} />` : null}
       ${wrong.length ? html`<${Wrong} wrong=${wrong} levels=${view.levels} filters=${state.filters} drop=${(table) => { const next = { ...state.filters }; delete next[table]; go({ filters: next }); }} />` : null}
-      ${view && !failed && ready && !wrong.length && state.could ? html`<${Could} runs=${[state.base, ...here]} run=${lookedAt} asks=${state} found=${could} go=${go} some=${some} clear=${clear} />`
+      ${view && !failed && ready && !wrong.length && state.show === "map" ? html`<${OnMap} base=${state.base} runs=${mapped} run=${onMap} asks=${state} found=${where} panels=${view.panels} go=${go} some=${some} clear=${clear} />`
+        : view && !failed && ready && !wrong.length && state.show === "could" ? html`<${Could} runs=${[state.base, ...here]} run=${lookedAt} asks=${state} found=${could} go=${go} some=${some} clear=${clear} />`
         : view && !failed && ready && !wrong.length ? html`<div class=${fresh ? "cresult" : "cresult cdim"} inert=${!fresh}>
         <${Results} view=${view} ask=${{ base: state.base, runs: here, filters: state.filters, anyway: state.anyway, made }} columns=${columns} rank=${rank} base=${shortBase} state=${state} go=${go} open=${open} charts=${charts} runs=${runs} clear=${clear} />
         ${columns.length ? html`<${Beside} key=${state.base} base=${state.base} made=${made} columns=${columns} anyway=${state.anyway} filtered=${some} />` : null}</div>` : null}
