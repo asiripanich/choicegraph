@@ -58,6 +58,7 @@ from typing import Any
 
 import numpy as np
 
+from .ahead import fits, read_ahead
 from .data import CodedMatrix, Skims
 from .errors import DataError
 from .machine.files import delete, insist, note_mapped
@@ -120,6 +121,7 @@ class SkimStore(Skims):
         self._entries = {(e["name"], e["period"]): e for e in self.manifest["matrices"]}
         self._open: dict[tuple[str, str], Any] = {}
         self._transposed: dict[tuple[str, str], Any] = {}
+        self._files: dict[tuple[str, str], tuple[mmap.mmap, int]] = {}  # their maps, and where the cells begin
         super().__init__(np.load(self.folder / "zones.npy"), self._open)
         self.dtype = np.dtype(self.manifest["dtype"])
         self.shape = tuple(self.manifest["shape"])
@@ -219,6 +221,7 @@ class SkimStore(Skims):
                 found = np.load(path, mmap_mode="r")
                 if found.shape != source.shape[::-1]:
                     raise OSError(f"{path} is not the matrix's transpose")
+                self._files[key] = found._mmap, found.offset % mmap.ALLOCATIONGRANULARITY
             except OSError:
                 found = np.ascontiguousarray(source.T)
                 found.flags.writeable = False
@@ -269,12 +272,32 @@ class SkimStore(Skims):
         """warm() for stored (name, period) keys, as a stack hands each layer its own."""
         if self.prefetch_mode == "off":
             return 0.0
-        keys = [k for k in keys if k not in self._warm]
-        if not keys:
+        if all(k in self._warm for k in keys) or not fits(self._bytes(keys)):  # else they push each other out again
             return 0.0
+        keys = [k for k in keys if k not in self._warm]
         t = self._read(keys)
         self._warm.update(keys)
         return t
+
+    def _bytes(self, keys) -> int:
+        """The size of these matrices in the data file."""
+        return sum(np.dtype(self._entries[k]["dtype"]).itemsize for k in keys) * int(np.prod(self.shape))
+
+    def expect(self, reads) -> None:
+        """Have the cells read from the disk together, when the matrices they are in do not fit in memory."""
+        if self.prefetch_mode == "off":
+            return
+        asked = [(key, turned, cells) for n, p, turned, cells in reads if (key := self.serves(n, p)) is not None]
+        if fits(self._bytes({key for key, _, _ in asked})):
+            return
+        parts = []
+        for key, turned, cells in asked:
+            e, itemsize = self._entries[key], np.dtype(self._entries[key]["dtype"]).itemsize
+            if not turned:
+                parts.append((self._data(), e["offset"], self.shape, itemsize, cells))
+            elif (file := self._files.get(key)) is not None:
+                parts.append((*file, self.shape[::-1], itemsize, cells))
+        read_ahead(parts)
 
     def _read(self, keys) -> float:
         """Read the byte ranges of these matrices from the data file once, in file order, merging
@@ -315,6 +338,7 @@ class SkimStore(Skims):
         until it is let go."""
         self._open.clear()
         self._transposed.clear()
+        self._files.clear()
         data, self._map = self._map, None
         if data is not None:
             try:
@@ -388,6 +412,14 @@ class SkimStack(Skims):
 
     def transposed(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
         return self._layer(name, period).transposed(name, period)
+
+    def expect(self, reads) -> None:
+        by_layer: dict[int, tuple[Skims, list]] = {}
+        for read in reads:
+            layer = self._layer(read[0], read[1])
+            by_layer.setdefault(id(layer), (layer, []))[1].append(read)
+        for layer, theirs in by_layer.values():
+            layer.expect(theirs)
 
     def warm(self, names, periods=None) -> float:
         periods = list(periods) if periods else self.periods()

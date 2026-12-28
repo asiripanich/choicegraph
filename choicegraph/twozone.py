@@ -31,6 +31,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .ahead import Cells
 from .data import PARALLEL_GATHER_MIN, CodedMatrix, Skims
 from .errors import DataError
 from .kernels.worth import pays
@@ -477,6 +478,22 @@ class TwoZoneSkims(Skims):
             self.small.transposed(name).fill(np.asarray(orig), out)
             out = out[:, dest]
         return out
+
+    def expect(self, reads) -> None:
+        """Between large zones. The lists of pairs are small, and are left to the operating system."""
+        by_large: dict[int, Cells] = {}
+
+        def large(cells: Cells) -> Cells:
+            if id(cells) not in by_large:
+
+                def find():
+                    row, column = cells.at
+                    return self.large_at[row], None if column is None else self.large_at[column]
+
+                by_large[id(cells)] = Cells(find)
+            return by_large[id(cells)]
+
+        self.large.expect([(n, p, turned, large(cells)) for n, p, turned, cells in reads if n in self._large_names])
 
     def warm(self, names, periods=None) -> float:
         warm = getattr(self.large, "warm", None)
