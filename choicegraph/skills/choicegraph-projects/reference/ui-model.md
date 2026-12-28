@@ -38,7 +38,7 @@ starter, this project, or the standard value that holds when nobody says another
 
 | Under | You set |
 |---|---|
-| **Which zones** | whether each person looks at every zone or at a sample, its size, and how it is drawn ([sampling](https://cg.amarin.dev/stable/models/spec.html#sampling-alternatives)) |
+| **Which zones** | whether each person chooses among all zones or a sample, its size, and how it is drawn ([sampling](https://cg.amarin.dev/stable/models/spec.html#sampling-alternatives)) |
 | **Shadow prices** | whether everyone has to fit, the places in each zone, and how the prices are found ([shadow pricing](https://cg.amarin.dev/stable/models/shadow-pricing.html)) |
 | **Time windows** | whose hours a tour or trip takes up, and what it knows of the one before |
 | **Its own settings** | what this kind of step takes, such as the person types that count as workers |
