@@ -23,6 +23,7 @@ import pytest
 import calibration_city
 import dashboard_city
 import day_project
+import network_runs
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
 from choicegraph.core.lint.graph import describe
@@ -985,6 +986,62 @@ def test_zones_put_together_have_one_outline_and_the_point_of_the_zone_in_their_
     corners = {tuple(outline[i : i + 2]) for i in range(0, len(outline), 2)}
     assert corners == {(0, 0), (10, 0), (20, 0), (20, 10), (10, 10), (0, 10)} and len(outline) == 12
     assert dots["shapes"] is None and dots["points"] == {"x": [15], "y": [6]}
+
+
+def test_what_the_roads_and_the_lines_carry(app, page, city):
+    """The numbers are those of network_runs.py; the second run has twice as many."""
+    go(page, app, "results?base=base&runs=short_walks")
+    page.get_by_role("heading", name="short_walks beside base").wait_for()
+    look = page.get_by_role("button", name="Roads and transit")
+    assert not look.count()  # no run put its trips on a network
+    for run, scale in {"base": 1, "short_walks": 2}.items():
+        network_runs.assigned(city / "runs" / run, scale)
+    network_runs.places(city)
+    page.reload()
+    look.click()
+    side, table = page.locator(".cnet-side"), page.locator(".cnet-table")
+    side.get_by_text("1.1 km of road at least 90% full in AM").wait_for()  # link 1; PM has no more
+    page.get_by_role("button", name="PM", exact=True).click()
+    side.get_by_role("button", name="Road 2").click()  # 800 vehicles then
+    rows = lambda: [" ".join(row.split()) for row in table.locator("tbody tr").all_inner_texts()]
+    side.get_by_role("heading", name="Road 2").wait_for()
+    assert rows() == [
+        "AM 200 20% full 400 40% full +100%",
+        "PM 800 110% full 1,600 220% full +100%",
+        "Whole day 1,000 110% full 2,000 220% full +100%",
+    ]
+    page.reload()
+    side.get_by_role("heading", name="Road 2").wait_for()  # the address has it all
+    side.get_by_text("It takes 3.0 minutes in PM in both runs.").wait_for()
+    page.get_by_role("button", name="Change from base").click()
+    side.get_by_role("button", name="Close").click()
+    side.get_by_text("+100% distance driven in PM").wait_for()
+    page.get_by_role("button", name="Transit", exact=True).click()
+    page.get_by_role("button", name="Whole day").click()
+    side.get_by_text("+100% boardings over the whole day").wait_for()
+    side.get_by_role("button", name="b1").click()
+    side.get_by_role("heading", name="b1").wait_for()
+    assert rows() == ["AM 40 80 +100%", "PM 20 40 +100%", "Whole day 60 120 +100%"]
+    side.get_by_role("img", name="base: at most 45 riders; short_walks: at most 90 riders").wait_for()
+
+
+def test_the_two_ways_of_a_street_lie_side_by_side_and_the_pointer_finds_each(app, page):
+    """Two links between the points 0, 0 and 100, 0, in a window of 200 by 100 pixels around their middle."""
+    go(page, app, "results")
+    got = page.evaluate(
+        """async () => {
+          const { drawing, network } = await import("/static/network-map.js"), went = [];
+          const its = network({ x: [0, 100, 50], y: [0, 0, 40] }, [0, 1, 0], [1, 0, 2]), v = { x: 50, y: 0, k: 1, w: 200, h: 100 };
+          const look = (i) => i === 2 ? null : { size: 1, colour: "#000", over: 0 };
+          const lines = drawing(its, { look, says: (i) => `link ${i}`, go: (i) => went.push(i) });
+          const at = (x, y, slack = 0) => { const it = lines.at(v, x, y, slack); if (it) it.go(); return it && it.says; };
+          return [its.box, [...its.long], at(100, 54), at(100, 46), at(100, 90), at(75, 25), at(100, 65, 8), went];
+        }"""
+    )
+    box, long, right, left, far, hidden, finger, went = got
+    assert box == [0, 0, 100, 40] and long[:2] == [100, 100]
+    assert (right, left) == ("link 0", "link 1")  # to the east on the south side, and to the west on the north side
+    assert far is None and hidden is None and finger == "link 0" and went == [0, 1, 0]
 
 
 def test_a_run_made_again_under_its_name_is_compared_again(app, page, city):

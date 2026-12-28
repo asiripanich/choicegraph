@@ -35,7 +35,7 @@ The left column is what you write today. The right column is where the same thin
 | --- | --- | --- |
 | sharrow | Numba kernels written from the specs of the larger models, compiled once and cached; NumPy computes the rest | [Why choicegraph is faster](why-faster.md) |
 | `chunk_size` and chunk training | nothing to train: `--memory 16` keeps a run inside 16 GB | [Workers, memory and chunks](workers-memory-chunks.md) |
-| `multiprocess` and `num_processes` | `--workers N` | [Workers](workers-memory-chunks.md#workers-workers) |
+| `multiprocess` and `num_processes` | nothing: a run [uses every core](workers-memory-chunks.md#what-a-run-picks). `--workers N` sets another number | [Workers](workers-memory-chunks.md#workers-workers) |
 | skims loaded into each process | one memory-mapped skim store, shared by every run on the machine | [The skim store](skims.md) |
 | `households_sample_size` | `--sample N` (a random sample, not the first N households) | [Run on a sample](models/inputs.md#run-on-a-sample) |
 | `rng_base_seed` | `seed:` in `project.yaml`, or `--seed K` | [How choices are drawn](concepts/packages.md#how-choices-are-drawn) |

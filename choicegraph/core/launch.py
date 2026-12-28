@@ -14,7 +14,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from ..errors import DataError, SpecError
+from ..errors import BlocksError, DataError, SpecError
 from ..kernels import worth
 from ..machine import cores as _cores, interrupt
 from ..machine.files import discard, scratch
@@ -222,7 +222,11 @@ def execute(request: RunRequest) -> RunResult:
     split = _split(request, memory, workers, graph)
     if split is not None:
         _say_own_numbers(split)
-        return _carry_out(request, partial(_in_blocks, split=split))
+        done = _carry_out(request, partial(_in_blocks, split=split))
+        if not (split.chosen and isinstance(done.error, BlocksError)):
+            return done
+        runlog.forget()
+        show(note("the run was in blocks to use the cores, and this project cannot be: it starts again in one piece"))
     _check_steps(request, graph)
     return _carry_out(request, partial(_in_one_piece, graph=graph))
 
@@ -549,6 +553,7 @@ class _Split:
     blocks: int
     at_once: int
     picked: budget.Pick | None  # the memory estimate
+    chosen: bool = False  # by the run itself, where one piece would fit too
 
 
 def _asked(request: RunRequest) -> tuple[float | None, int | str | None]:
@@ -566,7 +571,7 @@ def _asked(request: RunRequest) -> tuple[float | None, int | str | None]:
                 f"--workers {workers}: the run has {cores} core{'s' if cores > 1 else ''} (--cores), so {cores} at once"
             )
         )
-        workers = cores if cores > 1 else None  # one core: one process
+        workers = cores
     if isinstance(workers, int) and workers > most_processes():
         most = most_processes()
         show(
@@ -576,7 +581,7 @@ def _asked(request: RunRequest) -> tuple[float | None, int | str | None]:
             )
         )
         workers = most
-    asked = {"--workers": workers, "--blocks": request.blocks, "--memory": memory}
+    asked = {"--workers": None if workers == 1 else workers, "--blocks": request.blocks, "--memory": memory}
     flags = [flag for flag, value in asked.items() if value is not None]
     others = request.given("resume_from", *ONE_PIECE)
     if flags and others:
@@ -590,10 +595,9 @@ ONE_PIECE = ("until", "checkpoint", "checkpoint_keep")  # what only a run in one
 
 
 def _split(request: RunRequest, memory: float | None, workers: int | str | None, graph: SystemGraph) -> _Split | None:
-    """Whether the run goes in blocks, by the memory it may use (core.parallel.budget): None to run in one piece. A run
-    in one piece that fits the budget is not announced unless the budget was asked for (`--memory`, `memory:`).
-    `--workers N` runs N blocks at once, in blocks even when one piece would fit; `--blocks` overrides the number of
-    blocks."""
+    """Whether the run goes in blocks, by its cores and the memory it may use (core.parallel.budget): None to run in one
+    piece. `--workers N` runs N blocks at once, in blocks even when that is no faster, and `--workers 1` one at a time;
+    `--blocks` overrides the number of blocks."""
     if request.blocks is not None and request.blocks < 1:
         raise NotRun("--blocks is at least 1")
     try:
@@ -609,7 +613,7 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None,
             count = f"; {households:,} households" if households is not None else ""
             runlog.say(mark("quiet", f"memory: {limit.gb:.1f} GB ({limit.how}){count}; this run goes in one piece"))
         return None
-    if request.blocks is None and workers is None:
+    if request.blocks is None and workers in (None, 1):
         if limit is None:
             return None
         if households is None:
@@ -620,8 +624,8 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None,
                 )
             return None
         one_piece = budget.one_piece_gb(households, loop=has_loop(decl))
-        if one_piece <= limit.gb:
-            fit = f"{households:,} households fit in one piece (about {one_piece:.1f} GB)"
+        if one_piece <= limit.gb and (why := budget.why_whole(households, budget.cores_at_once())):
+            fit = f"{households:,} households in one piece (about {one_piece:.1f} GB): {why}"
             runlog.say(mark("quiet", f"memory: {limit.gb:.1f} GB ({limit.how}); {fit}"))
             return None
     return _divide(request, decl, workers, households, limit, graph)
@@ -635,8 +639,11 @@ def _divide(
     limit: budget.Budget | None,
     graph: SystemGraph,
 ) -> _Split | None:
-    """How many blocks, and how many at once: as --workers or --blocks asks, else as the budget picks. None: blocks
-    cannot split the plan, or would not help, so the run goes on in one piece."""
+    """How many blocks, and how many at once: as --workers or --blocks asks, else as the cores and the budget allow. None:
+    blocks cannot split the plan, or would not help, so the run goes on in one piece."""
+    alone = workers == 1  # one block at a time
+    if alone:
+        workers = None
     try:
         project = Project(decl, request.packages, request.options, build=False, graph=graph)
         plan = make_plan(project, graph)
@@ -654,7 +661,7 @@ def _divide(
         return _by_workers(request, plan, workers, households, limit)
     picked = None  # what the budget says of the plan, when the households and the budget are known
     if households is not None and limit is not None:
-        picked = budget.pick(households, limit, plan=plan, blocks=request.blocks)
+        picked = budget.pick(households, limit, plan=plan, cores=1 if alone else None, blocks=request.blocks)
     if request.blocks is not None:
         _say_plan(request, plan)
         if plan.split is None:  # every step meets: one piece, as without the flag
@@ -668,14 +675,14 @@ def _divide(
     if picked.blocks is None:
         return None
     _say_plan(request, plan)
-    return _Split(plan, picked.blocks, picked.at_once, picked)
+    return _Split(plan, picked.blocks, picked.at_once, picked, chosen=picked.one_piece_gb <= picked.budget.gb)
 
 
 def _by_workers(
     request: RunRequest, plan: Plan, workers: int | str, households: int | None, limit: budget.Budget | None
 ) -> _Split | None:
-    """`--workers N`: N blocks at once, even when one piece would fit. `--workers auto`: what the budget picks, and as
-    many as the cores when one piece fits."""
+    """`--workers N`: N blocks at once, even when one piece would be as fast. `--workers auto`: what the cores and the budget
+    allow, and as many as the cores for a run that would go in one piece."""
     if plan.split is None:
         _say_plan(request, plan)
         show(
@@ -773,7 +780,7 @@ def _say_start(start: warm.Warm) -> None:
 
 
 def parse_workers(value) -> int | str | None:
-    """`--workers`: None (not given, or 1: one process), a number above 1, or "auto". A wrong value raises SpecError."""
+    """`--workers`: None (not given), a number (1: one block at a time), or "auto". A wrong value raises SpecError."""
     if value is None:
         return None
     text = str(value).strip().lower()
@@ -785,7 +792,7 @@ def parse_workers(value) -> int | str | None:
         raise SpecError(f"--workers is a number or auto, not {value!r}") from None
     if n < 1:
         raise SpecError(f"--workers is at least 1, not {n}")
-    return n if n > 1 else None
+    return n
 
 
 def compile_ahead(request: RunRequest):

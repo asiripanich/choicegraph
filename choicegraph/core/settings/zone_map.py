@@ -1,13 +1,15 @@
-"""map: of project.yaml: the file with the shape of each zone, for the maps of `choicegraph ui`. Nothing else reads it: no run
-needs the file, and the block changes no result, so it makes no saved run stale.
+"""map: of project.yaml: the file with the shape of each zone and the one with the points of the road and transit network, for
+the maps of `choicegraph ui`. Nothing else reads them: no run needs the files, and the block changes no result, so it makes no
+saved run stale.
 
     map:
       zones: inputs/zones.geojson     # one shape for each zone, in any of the formats of zone_files.py
       id: zone_id                     # the property that holds the zone's number
       credit: "Zones: the Bureau"     # whose shapes they are, shown in the corner of the map
       layer: zones                    # of a GeoPackage with several
+      nodes: inputs/network/nodes.csv # node, and lon and lat or x and y: where the ends of the links are (core.diary.nodes)
 
-The path starts from the project folder, and a file of `inputs/` may also be in the folder that local.yaml calls inputs_dir.
+A path starts from the project folder, and a file of `inputs/` may also be in the folder that local.yaml calls inputs_dir.
 A project that extends another writes only the keys that change, and shows the other's shapes while it has no file of its own at
 that path. `id:` may be left out where the property has the name of the zones table's key, or the number is the feature's own
 `id` (core.diary.shapes reads the file).
@@ -26,38 +28,50 @@ from ..world.catalog import inputs_folder
 from .zone_files import LAYER
 
 KEY = "map"
+NODES = "nodes"
+FILES = ("zones", NODES)  # the keys that name a file
 
 
 @dataclass(frozen=True)
 class ZoneMap:
     """The block, read."""
 
-    places: tuple[Path, ...]  # where the file may be, the first choice first
+    places: tuple[Path, ...]  # where the file of the zones may be, the first choice first; (): none is named
     id: str | None = None  # the property that holds the zone's number
     credit: str = ""
     layer: str | None = None  # of a GeoPackage
+    node_places: tuple[Path, ...] = ()  # where the file of the network's nodes may be
 
     @property
     def file(self) -> Path:
-        """Looked for each time, as the file may come while the app is open."""
-        return next((path for path in self.places if path.is_file()), self.places[0])
+        return _there(self.places)
+
+    @property
+    def nodes(self) -> Path | None:
+        return _there(self.node_places) if self.node_places else None
+
+
+def _there(places: Sequence[Path]) -> Path:
+    """Looked for each time, as the file may come while the app is open."""
+    return next((path for path in places if path.is_file()), places[0])
 
 
 def nearest(block: dict, folders: Sequence[Path]) -> dict:
-    """The merged block with the path of the file of the first project that has it. folders: the project's own, then those of
-    the projects that it extends."""
-    zones = block.get("zones")
-    if not isinstance(zones, str):
-        return block
-    path = Path(os.path.expanduser(zones))
+    """The merged block with the path of each file as the first project has it that has the file. folders: the project's own,
+    then those of the projects that it extends."""
+    return {**block, **{key: _nearest(block[key], folders) for key in FILES if isinstance(block.get(key), str)}}
+
+
+def _nearest(named: str, folders: Sequence[Path]) -> str:
+    path = Path(os.path.expanduser(named))
     at = next((folder for folder in folders if (folder / path).is_file()), folders[0])
     if at == folders[0] or path.is_absolute():
-        return block
+        return named
     try:
         there = os.path.relpath(at / path, folders[0])
     except ValueError:  # another drive on Windows
         there = os.path.abspath(at / path)
-    return {**block, "zones": Path(there).as_posix()}
+    return Path(there).as_posix()
 
 
 def parse(raw: Mapping[str, str | None] | None, folders: Sequence[Path], options: dict) -> ZoneMap | None:
@@ -66,14 +80,17 @@ def parse(raw: Mapping[str, str | None] | None, folders: Sequence[Path], options
     given = {key: value for key, value in (raw or {}).items() if value is not None}
     if not given:
         return None
-    if "zones" not in given:
+    if not given.keys() & set(FILES) or ("zones" not in given and given.keys() - {NODES}):
         raise SpecError(f"{KEY}: needs zones:, the file with the shapes of the zones")
-    path = Path(os.path.expanduser(given["zones"]))
+    zones, nodes = (_places(given[key], folders, options) if key in given else () for key in FILES)
+    return ZoneMap(zones, given.get("id"), given.get("credit", ""), given.get(LAYER), nodes)
+
+
+def _places(named: str, folders: Sequence[Path], options: dict) -> tuple[Path, ...]:
+    path = Path(os.path.expanduser(named))
     own, *others = (Path(folder) / path for folder in folders)
     moved = [inputs_folder(folders[0], options).joinpath(*path.parts[1:])] if path.parts[:1] == ("inputs",) else []
-    return ZoneMap(
-        tuple(dict.fromkeys([own, *moved, *others])), given.get("id"), given.get("credit", ""), given.get(LAYER)
-    )
+    return tuple(dict.fromkeys([own, *moved, *others]))
 
 
 def lacks(file: str, name: str, has: Iterable[str]) -> str:

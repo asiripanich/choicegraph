@@ -232,8 +232,8 @@ for every stage that `run:` does not name, in the package's own order.
 
 ## 5. Blocks and chunks
 
-A run in blocks (`--blocks N`, `--memory`, `--workers`) cuts the households into parts and runs the parts one after the other
-or side by side. **A step that needs everybody says `blocks: 1`**, and then runs on every household together, whatever the run does with
+A large run goes [in blocks](https://cg.amarin.dev/stable/workers-memory-chunks.html#what-a-run-picks): it cuts the households into parts and runs one on each core, or one after
+the other. **A step that needs everybody says `blocks: 1`**, and then runs on every household together, whatever the run does with
 the other steps ([Blocks for one step](https://cg.amarin.dev/stable/workers-memory-chunks.html#blocks-for-one-step-blocks)):
 
 ```yaml
@@ -272,12 +272,13 @@ note: in a run in blocks, this code gets the number of its block's rows, not of 
 work it out in the `python:` function of the input, which gets the whole table (docs/models/write-your-own-step.md, Blocks and chunks)
 ```
 
-- It is a note: lint finds no problem and the run goes on. A number that is only a limit or a check may be fine as it is.
+- It is a note: lint finds no problem. A run that you did not ask to divide stays in one piece for it, on fewer cores. A number that is only a limit
+  or a check may be fine as it is: then ask for the blocks with `--workers auto`.
 - The [`python:` function of an input](https://cg.amarin.dev/stable/models/inputs.html#adapters) gets the whole table too, which costs no step of its own. It has no column that a model of the run chose.
 - It looks for `mean`, `sum`, `median`, `quantile`, `rank`, `std`, `var`, `max`, `min`, `n_unique`, `qcut`, `cum_sum` and `pl.len()`, and leaves out what goes group
   by group (`.over("household")`, `group_by(...).agg(...)`), tables that every block holds whole (`zones`) and steps that run once for everybody.
 - It says only what the code shows. It does not see `households.height`, the first rows of a sorted table, SQL, or what another file or
-  an extension works out, so no note does not mean that there is no such number.
+  an extension works out, so no note does not mean that there is no such number. When you are not sure, run once with `--blocks 1` and compare.
 
 A step that has to hold many rows at once splits its work itself with `step.row_chunks(frame, bytes_per_row)`, and a kind that binds a model
 uses `step.model_chunks(...)`, so it obeys the run's `chunk_mb`. [Extensions](extensions.md)
