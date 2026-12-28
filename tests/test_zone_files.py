@@ -6,15 +6,17 @@ import math
 import re
 import sqlite3
 import struct
+import sys
 from contextlib import closing
 
+import numpy as np
 import polars as pl
 import pytest
 
 from choicegraph.core.diary import shapes
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings import zone_files
-from choicegraph.core.settings.zone_files import System, of_wkt
+from choicegraph.core.settings.zone_files import EARTH, System, of_wkt
 from choicegraph.errors import DataError
 from projects import write_project
 
@@ -147,6 +149,48 @@ def test_a_flat_map_is_drawn_in_metres_whatever_its_unit(tmp_path, suffix):
     # at 60 degrees to the north the map of web pages has everything at twice its size
     WRITERS[suffix](web, zones(1_000_000, 6_378_137 * math.asinh(math.tan(math.radians(60))), 2000), WEB)
     assert wide(read(web)) == pytest.approx([1000, 1000], abs=2)
+
+
+def on_earth(got, zone):
+    """The longitude and latitude of a zone's south-west corner, by what the map says of the earth."""
+    ring = np.array(got.rings[zone][0]).reshape(-1, 2).min(axis=0)
+    return got.globe.lon + ring[0] / got.globe.east, got.globe.lat + ring[1] / got.globe.north
+
+
+def mercator(lon, lat):
+    return EARTH * math.radians(lon), EARTH * math.asinh(math.tan(math.radians(lat)))
+
+
+def moved(given, to):
+    return {zone: [[[to(*xy) for xy in ring] for ring in polygon] for polygon in its] for zone, its in given.items()}
+
+
+def test_a_map_knows_where_on_the_earth_it_is(tmp_path):
+    pyproj = pytest.importorskip("pyproj")
+    utm = pyproj.CRS.from_epsg(32632)  # 9 degrees to the east is its middle
+    to_utm = pyproj.Transformer.from_crs(4326, utm, always_xy=True).transform
+    shapefile(tmp_path / "degrees.shp", zones())
+    shapefile(tmp_path / "web.shp", moved(zones(), mercator), WEB)
+    shapefile(tmp_path / "utm.shp", moved(zones(), to_utm), utm.to_wkt("WKT1_ESRI"))
+    geopackage(tmp_path / "utm.gpkg", moved(zones(), to_utm), utm.to_wkt())
+    geoparquet(tmp_path / "utm.parquet", moved(zones(), to_utm), crs=utm.to_json_dict())
+    for file in ("degrees.shp", "web.shp", "utm.shp", "utm.gpkg", "utm.parquet"):
+        got = read(tmp_path / file)
+        for zone, corner in enumerate([(10.0, 50.0), (10.1, 50.0)]):
+            assert on_earth(got, zone) == pytest.approx(corner, abs=2e-5), file  # a metre or two
+        assert got.unit == "metres" and wide(got) == pytest.approx(
+            [7144, 7144], abs=9
+        )  # at 50.125 degrees to the north
+
+
+def test_a_map_that_cannot_be_found_on_the_earth_says_why(tmp_path, monkeypatch):
+    geojson(tmp_path / "flat.geojson", zones(500_000, 6_000_000, 20_000))
+    assert read(tmp_path / "flat.geojson").globe == "nothing says in which coordinates the zones are"
+    shapefile(tmp_path / "feet.shp", zones(6_000_000, 2_000_000, 5000), FEET)
+    monkeypatch.setitem(sys.modules, "pyproj", None)  # as where it is not installed
+    assert "takes pyproj: pip install pyproj" in read(tmp_path / "feet.shp").globe
+    shapefile(tmp_path / "web.shp", moved(zones(), mercator), WEB)  # this one needs no pyproj
+    assert on_earth(read(tmp_path / "web.shp"), 0) == pytest.approx((10, 50), abs=2e-5)
 
 
 @pytest.mark.parametrize("suffix", SAYS_WHERE)

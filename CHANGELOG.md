@@ -20,6 +20,9 @@ No starter and no example but Brisbane chooses otherwise than with 0.3.1. These 
 
 ### Blocks for each step
 
+- **Streets under the map of the Households tab.** A button lays the zones over OpenStreetMap, in pale colours. It is off until you turn it on, and only then does the browser
+  ask openstreetmap.org for pictures of the place you look at. It works for zones in degrees and in the coordinates of web maps; other flat maps, such as UTM and State Plane, need
+  pyproj (`pip install pyproj`), and the map says so ([Streets under the map](docs/models/inputs.md#streets-under-the-map)).
 - **A step can run in blocks of its own, or on every household together.** `blocks:` on a step, in its file or under `steps:` in `project.yaml`, says how many
   blocks of households it runs in when the run is in blocks: `activitysim.tour_mode_choice: {blocks: 1}` has every household together, `{blocks: 4}` four blocks, and the steps
   without it run in the run's number. The choices are those of a run in one piece
@@ -38,6 +41,9 @@ No starter and no example but Brisbane chooses otherwise than with 0.3.1. These 
   system, or is of another kind, gets a clear message ([The shapes of the zones](docs/models/inputs.md#the-shapes-of-the-zones)).
 - **The MTC starter and the MTC loop examples have a map.** `map:` of the starter names the shapefile of MTC's zones, and `choicegraph lint` shows the
   command that downloads it. The Households tab of `choicegraph ui` then draws the zones, also for the runs that you have.
+- **Streets under the map of the Households tab.** A button lays the zones over OpenStreetMap, in pale colours. It is off until you turn it on, and only then does the browser
+  ask openstreetmap.org for pictures of the place you look at. It works for zones in degrees and in the coordinates of web maps; other flat maps, such as UTM and State Plane, need
+  pyproj (`pip install pyproj`), and the map says so ([Streets under the map](docs/models/inputs.md#streets-under-the-map)).
 - **Run a model in your browser, with nothing to install and no server.** A page of the docs holds the whole browser app: change a number, run the 45 steps of the MTC
   example (25 zones, 5,000 households) in about half a minute, compare, and follow a household. Python runs in the page and nothing is sent anywhere
   ([Run a model in your browser](docs/in-your-browser.md)). On a phone the app and a run share one Python, to take less memory.
