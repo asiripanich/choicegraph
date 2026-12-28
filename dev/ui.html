@@ -582,13 +582,13 @@ which steps write it, or to take its value from another column. That writes one 
 <section id="nests">
 <h3>Nests<a class="headerlink" href="#nests" title="Link to this heading">¶</a></h3>
 <p><strong>Nests</strong> draws the tree, with the scale of each nest in its box. A scale of 0 or less, or above its parent's, says so.
-A nest makes no difference when its scale equals its parent's, or 1 for a nest that is in no other. You can <a class="reference internal" href="ui-model.html#options-and-nests"><span class="std std-ref">move options between nests</span></a> here too.</p>
+A nest makes no difference when its scale equals its parent's, or 1 for a nest that is in no other. Options <a class="reference internal" href="ui-model.html#options-and-nests"><span class="std std-ref">move between nests</span></a> here.</p>
 <p><img alt="The nests of tour_mode_choice as a tree, a scale in each nest" src="_images/ui-nests.png" /></p>
 </section>
 <section id="the-rest-of-the-spec">
 <h3>The rest of the spec<a class="headerlink" href="#the-rest-of-the-spec" title="Link to this heading">¶</a></h3>
-<p><strong>Availability</strong> says when each option can be chosen, <strong>Prepared columns</strong> and <strong>Attributes</strong> list the values made for the terms, and <strong>Alternatives</strong> has
-the options and the groups of them. <a class="reference internal" href="ui-model.html"><span class="std std-doc">All of them can be changed</span></a> where they stand. A step that takes its logsums from another step's spec links to it at the right of the tabs.</p>
+<p><strong>Availability</strong> says when each option can be chosen, <strong>Prepared columns</strong> and <strong>Attributes</strong> list the values made for the terms, and <strong>Alternatives</strong>
+the options and their groups. <a class="reference internal" href="ui-model.html"><span class="std std-doc">All can be changed</span></a> where they stand. A step that takes its logsums from another step's spec links to it at the right of the tabs.</p>
 </section>
 <section id="what-a-name-is">
 <h3>What a name is<a class="headerlink" href="#what-a-name-is" title="Link to this heading">¶</a></h3>
@@ -672,6 +672,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </figure>
 <ul class="simple">
 <li><p><strong>Change a number</strong>: click it, type, and press Enter to go to the one below. Empty makes a blank cell, and Esc leaves it as it was.</p></li>
+<li><p><strong>Change many</strong>: <a class="reference internal" href="ui-model.html#change-many-numbers-at-once"><span class="std std-ref">drag over them</span></a> to multiply, fill or paste.</p></li>
 <li><p><strong>Change a formula</strong>: click it and <a class="reference internal" href="ui-model.html#write-a-formula"><span class="std std-ref">type</span></a>, with a list of what fits. <strong>Add a term</strong> is at the foot of the table, <strong>Copy</strong> and
 <strong>Delete</strong> are in an open term.</p></li>
 <li><p><strong>Rules, attributes, options and nests</strong> have <a class="reference internal" href="ui-model.html"><span class="std std-doc">a page of their own</span></a>.</p></li>
@@ -691,16 +692,19 @@ back as meant, or that is of a read-only file is refused with the reason, and no
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><strong>Undo</strong></p></td>
-<td><p>one change</p></td>
+<tr class="row-even"><td><p><strong>Undo</strong>, in the bar</p></td>
+<td><p>your last edit of this page, whole. <strong>Redo</strong> makes it again</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Revert this model</strong></p></td>
+<tr class="row-odd"><td><p><strong>Undo</strong>, beside a change</p></td>
+<td><p>that one</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Revert this model</strong></p></td>
 <td><p>all changes of a step</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Revert all</strong></p></td>
+<tr class="row-odd"><td><p><strong>Revert all</strong></p></td>
 <td><p>every change</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Bring my changes back</strong>, or <strong>Undo the last revert</strong></p></td>
+<tr class="row-even"><td><p><strong>Bring my changes back</strong>, or <strong>Undo the last revert</strong></p></td>
 <td><p>the revert itself</p></td>
 </tr>
 </tbody>

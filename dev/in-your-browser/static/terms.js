@@ -3,7 +3,7 @@
 // is whole, as with a number of the table; Escape drops it. On a phone it is a page of its own.
 import { html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import * as caret from "./caret.js";
-import { focusOn, leave, useDraft, useTall } from "./common.js";
+import { giveKeyboard, leave, useDraft, useTall } from "./common.js";
 import { Icon } from "./pills.js";
 import { faults, fresh, nameFor, suggest } from "./suggest.js";
 import { join, noteIn, pieces, same } from "./syntax.js";
@@ -153,7 +153,7 @@ export function TermEditor({ model, section = "terms", held, term = null, what =
     const done = await held.saving;
     put({ saving: null });
     if (done) close(how, rows.length > 0);
-    else if (how !== "left") focusOn(() => own.current && own.current.querySelector(".fline input, .area"));  // refused: it can be mended
+    else if (how !== "left") giveKeyboard(() => own.current && own.current.querySelector(".fline input, .area"));  // refused: it can be mended, by the first key after the notice
     return done;
   };
   held.leave = async () => submit("left");

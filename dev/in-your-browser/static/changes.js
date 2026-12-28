@@ -1,7 +1,7 @@
 // The bar at the bottom: what the project changes in its models and settings, each change with its Undo, "Revert this model",
 // or this page of settings, and "Revert all".
 import { html, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { fmt, focusOn, labelOf, plural } from "./common.js";
+import { CTRL, fmt, focusOn, labelOf, plural, SHIFT } from "./common.js";
 import { fileAddress } from "./project-files.js";
 
 const its = (c) => ["run", "step", "term"].includes(c.kind) || c.kind === "row" || c.kind === "entry" && /^(attribute|availability|prepared|nest|group) /.test(c.name);  // there, or not
@@ -47,8 +47,9 @@ const backTo = (words) => words === "not there" ? "Take it out again" : words.st
 const back = ([c, ...more]) => more.length ? ["Revert only what changed since", `Revert all ${more.length + 1}`] :
   c.held_changed ? ["Put it back with them", "Put it back without them"] : [backTo(shown(c, c.held)), c.here ? backTo(shown(c, c.was)) : "Revert it"];
 
+// turns: what the last edit of the open page can do, {undo, redo, turn(again)}; null where there is no such page.
 // says: what the last edit did, on a line of its own over the rest, which stays where it is when more is said
-export function ChangeBar({ changes, step, says, saving, idle, undo }) {
+export function ChangeBar({ changes, step, says, saving, idle, undo, turns = null }) {
   const [show, setShow] = useState(false);
   const [asking, setAsking] = useState(null);  // a revert that would also take back changes the app did not make since it started
   const { groups, counts, total } = changes;
@@ -71,7 +72,10 @@ export function ChangeBar({ changes, step, says, saving, idle, undo }) {
   };
   const go = (more) => { const a = asking; setAsking(null); undo({ ...a.what, ...more }); };
   // "saving…" stands after the links, or in their place: before them it would move them when it goes, and a click would miss
-  if (!total) return html`<div class="savebar"><span class="mut">${saving ? "Saving…" : changes.back ? "Everything is back as it was." : idle}</span>
+  const turning = turns && (turns.undo || turns.redo) ? html`<span class="row-gap turns">
+      <button class="link" disabled=${!turns.undo} title=${`Undo the last edit of this page (${CTRL}Z)`} onClick=${() => turns.turn(false)}>Undo</button>
+      <button class="link" disabled=${!turns.redo} title=${`Make it again (${CTRL}${SHIFT}Z)`} onClick=${() => turns.turn(true)}>Redo</button></span>` : null;
+  if (!total) return html`<div class="savebar"><span class="mut">${saving ? "Saving…" : changes.back ? "Everything is back as it was." : idle}</span>${turning}
     ${changes.back && !saving ? html`<button class="link" onClick=${() => undo({ bring_back: true })}>Bring my changes back</button>` : null}</div>`;
   const open = groups.find((g) => g.step === step);
   return html`${show ? html`<div class="chlist" role="region" aria-label="Changes">${groups.map((g) => {
@@ -89,7 +93,7 @@ export function ChangeBar({ changes, step, says, saving, idle, undo }) {
       <button class="btn strong" onClick=${() => go({})}>${back(asking.items)[1]}</button>
       <button class="btn" onClick=${keep}>${asking.items.length > 1 ? "Keep them" : "Keep it"}</button></span></div>` :
   html`<div class="savebar dirty">${says ? html`<p class="says" role="status">${says}</p>` : null}<b>${plural(total, wordFor(all))} changed</b><span class="mut">${placesOf(groups)}</span>
-    <button class="link" aria-expanded=${show ? "true" : "false"} onClick=${() => setShow(!show)}>${show ? "Hide changes" : "Show changes"}</button>
+    <button class="link" aria-expanded=${show ? "true" : "false"} onClick=${() => setShow(!show)}>${show ? "Hide changes" : "Show changes"}</button>${turning}
     ${changes.can_bring_back ? html`<button class="link" onClick=${() => undo({ bring_back: true })}>Undo the last revert</button>` : null}
     ${saving ? html`<span class="mut">saving…</span>` : null}
     <span class="right row-gap">${here ? html`<button class="btn" onClick=${() => revert({ step }, all.filter((c) => c.steps.includes(step)))}>${revertWords(open ? open.kind : "model")}</button>` : null}
