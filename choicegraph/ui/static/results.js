@@ -19,8 +19,8 @@ const PAGE = Math.random().toString(36).slice(2);  // this page, so that the ser
 let asked = 0;  // the questions so far, which goes on when the screen is left and opened again
 
 // visit(address, replace): opens an address of the page; replace: in place of the one that is open. openStep(id): a step on the Models
-// screen; calibrate(name): the Run screen with that calibration; toRun(): the Run screen; seeTimes(run): the times of a run there
-export function ResultsScreen({ hash, visit, signature, openStep, calibrate, toRun, seeTimes }) {
+// screen; calibrate(name): the Run screen with that calibration; accepted(changes): the numbers of one are the project's own; toRun(): the Run screen; seeTimes(run): the times of a run there
+export function ResultsScreen({ hash, visit, signature, openStep, calibrate, accepted, toRun, seeTimes }) {
   const state = readHash(hash);
   const shown = useRef([]);  // the runs that are asked for
   const { runs, saved, error: unlisted, look: readAgain } = useSavedRuns(shown);
@@ -151,7 +151,7 @@ export function ResultsScreen({ hash, visit, signature, openStep, calibrate, toR
         : gone.includes(state.base) ? html`<section class="ccard cstate"><h2>${state.base} is gone</h2><p class="mut">There is no saved run of this name any more. Pick another in the list.</p></section>`
         : ready || there ? null : runs.length ? html`<${NoBase} />` : noRuns}
       ${look === "how" && there ? html`<${HowItRan} names=${ticked} studies=${ticked.filter(isStudy)} views=${views} size=${(n) => (folder(n) || {}).mb} slot=${(n) => n === state.base ? -1 : state.places.indexOf(n)} open=${openStep} toRun=${toRun} seeTimes=${seeTimes} />` : null}
-      ${look === "calibration" ? html`<${Report} names=${calibrated} views=${views} open=${openStep} compare=${single && beside(runs, single) ? report : null} />` : null}
+      ${look === "calibration" ? html`<${Report} names=${calibrated} views=${views} open=${openStep} accepted=${accepted} compare=${single && beside(runs, single) ? report : null} />` : null}
       ${warned.length ? html`<div class="cwarned" role="note">${warned.map(([name, why]) => html`<p key=${name}><span class="mono">${name}</span>${state.anyway.includes(name) ? " is shown all the same. " : ": "}${coded(sentence(why, names))}
         ${name === state.base ? null : html` <button class="link" onClick=${() => { focusNow(boxOf(name)); go({ places: take(state.places, name) }); }} aria-label=${`Leave ${name} out`}>Leave it out</button>`}</p>`)}</div>` : null}
       ${view && counts && ready ? html`<${Who} run=${state.base} made=${(run(state.base) || {}).ended} levels=${view.levels} columns=${columns} filters=${state.filters} segments=${view.segments} fresh=${fresh} wrong=${fresh ? view.wrong : {}}
@@ -207,10 +207,10 @@ function Looks({ look, possible, go }) {
 }
 
 // names: the calibrations among the runs that are ticked
-function Report({ names, views, open, compare }) {
+function Report({ names, views, open, compare, accepted }) {
   const [pick, setPick] = useState("");
   const name = names.includes(pick) ? pick : names[0];
   const v = views[name];
   return html`${names.length > 1 ? html`<div class="cviews" role="group" aria-label="Which run">${names.map((n) => html`<button class="mono" aria-pressed=${n === name} onClick=${() => setPick(n)}>${n}</button>`)}</div>` : null}
-    ${!v ? html`<p class="mut">Reading the report…</p>` : v.failed ? html`<p class="error">${v.failed}</p>` : v.calibration ? html`<${Calibration} key=${name} c=${v.calibration} open=${open} compare=${compare} />` : null}`;
+    ${!v ? html`<p class="mut">Reading the report…</p>` : v.failed ? html`<p class="error">${v.failed}</p>` : v.calibration ? html`<${Calibration} key=${name} c=${v.calibration} open=${open} compare=${compare} accepted=${accepted} />` : null}`;
 }

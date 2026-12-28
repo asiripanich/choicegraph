@@ -1,7 +1,7 @@
 // The report of a calibration, on the Results screen: how many target rows are met, how far each was and is from its
 // target, and what the calibration changed. The numbers come from ui/calibration.py.
 import { html, useState } from "./vendor/preact-htm.js";
-import { first, labelOf, plural } from "./common.js";
+import { api, first, labelOf, plural } from "./common.js";
 import { Table } from "./runs.js";
 
 const LONG = 12;  // a target with more rows than this shows those that were or are off
@@ -26,11 +26,12 @@ const shifted = (x) => `${x > 0 ? "+" : x < 0 ? MINUS : ""}${Math.abs(x).toFixed
 const offBy = (r, t, sign) => apart(r.after - r.target, t, sign, !r.met && off(r) < 1.1);
 const off = (r) => r.after === null ? 0 : Math.abs(r.after - r.target) / r.tolerance;
 
-export function Calibration({ c, open, compare }) {
+// accepted(changes): its numbers were made the project's own
+export function Calibration({ c, open, compare, accepted }) {
   const calibrated = c.targets.filter((t) => t.calibrated);
   const only = c.targets.filter((t) => !t.calibrated);
   return html`<div class="calib">
-    <${Verdict} c=${c} targets=${calibrated} compare=${compare} />
+    <${Verdict} c=${c} targets=${calibrated} compare=${compare} accepted=${accepted} />
     <section class="card wide" aria-label="Targets">
       <h2>Before and after</h2>
       <${Key} few=${Math.max(0, ...calibrated.flatMap((t) => t.rows.map((r) => r.few)))} />
@@ -47,7 +48,7 @@ export function Calibration({ c, open, compare }) {
 }
 
 // ---------------------------------------------------------------------- the answer first
-function Verdict({ c, targets, compare }) {
+function Verdict({ c, targets, compare, accepted }) {
   const all = c.met === c.rows;
   const left = targets.flatMap((t) => t.rows.filter((r) => !r.met).map((r) => ({ t, r }))).sort((a, b) => off(b.r) - off(a.r));
   const part = (n) => `${c.rows ? 100 * n / c.rows : 0}%`;
@@ -60,17 +61,25 @@ function Verdict({ c, targets, compare }) {
       ${left.length > OFF ? html`<p class="mut sm">and ${left.length - OFF} more, below</p>` : null}
       <p class="mut sm">Why it ended: ${c.reason}, after ${plural(c.passes.length, "pass").replace("passs", "passes")}.</p>` : null}
     ${c.apart.length ? html`<div class="fit bad">This run drew ${c.apart.length === 1 ? "a row" : "rows"} further from the calibrated values than chance explains: ${c.apart.join("; ")}.</div>` : null}
-    <${Standing} c=${c} compare=${compare} />
+    <${Standing} c=${c} compare=${compare} accepted=${accepted} />
   </section>`;
 }
 
-function Standing({ c, compare }) {
+function Standing({ c, compare, accepted }) {
   const { is, run } = c.standing;
-  const accept = `choicegraph calibrate ${c.name} --accept`;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const accept = async () => {
+    setBusy(true);
+    setError(null);
+    try { accepted((await api("calibration", { op: "accept", name: c.name, run })).changes); } catch (e) { setError(String(e.message || e)); }
+    setBusy(false);
+  };
   const scenario = html`<span class="mono">${c.name}</span>`;
   if (is === "kept") return html`<div class="fit vnext"><p><b>Your project has not changed.</b> The new numbers wait in the scenario ${scenario}. ${compare ? html`<button class="link" onClick=${compare}>See what else they move</button>` : null}</p>
-    <p>To make them the project's own: <code class="mono">${accept}</code></p></div>`;
-  if (is === "accepted") return html`<div class="fit good vnext"><b>Accepted.</b> The project now has these numbers.</div>`;
+    ${error ? html`<p class="cs-why" role="alert">${error}</p>` : null}
+    <div class="run-tools"><button class="btn strong" disabled=${busy} onClick=${accept}>${busy ? "Accepting…" : "Accept these numbers"}</button><span>They become the project's own. The changes list on Models can take them back.</span></div></div>`;
+  if (is === "accepted") return html`<div class="fit good vnext"><b>Accepted.</b> The project now has these numbers. You can still change each of them on Models.</div>`;
   if (is === "replaced") return html`<div class="fit vnext">The scenario ${scenario} now holds the numbers of <span class="mono">runs/${run}</span>, a later calibration.</div>`;
   if (is === "dropped") return html`<div class="fit vnext">The project does not have these numbers: its coefficients changed since, or the scenario ${scenario} was taken away. Calibrate again to use them.</div>`;
   if (is === "nothing") return html`<div class="fit vnext">No number moved, so there is nothing to accept.</div>`;

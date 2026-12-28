@@ -5,9 +5,11 @@ import shutil
 
 import polars as pl
 import pytest
+from polars.testing import assert_frame_equal
 
 import calibration_city
 from choicegraph._yaml import load_yaml
+from choicegraph.core.dashboard.board import Board
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.workspace import Workspace
 
@@ -81,7 +83,8 @@ def test_a_target_has_a_row_for_each_value_with_the_models_own_and_what_moves_it
     t = app.ask("target", summary=SHARES, run="modes")
     tours = pl.read_parquet(next((city / "runs" / "modes").rglob("tours.parquet")))
     share = tours["tour_mode"].value_counts(normalize=True)
-    assert {r["key"][0]: r["model"] for r in t["rows"]} == pytest.approx(dict(share.iter_rows()))
+    # one that nobody chose has a row too: a target may ask for some
+    assert {r["key"][0]: r["model"] for r in t["rows"]} == pytest.approx({"ferry": 0, **dict(share.iter_rows())})
     assert t["columns"] == ["tour_mode"] and t["share"] and t["suggest"] == [CONSTANTS]
     by = app.ask("target", summary={**SHARES, "within": ["income_group"]}, run="modes")
     assert by["suggest"][0]["group"] == ["index", "alt"]  # the constants stand by income: one for each
@@ -221,3 +224,9 @@ def test_accepted_numbers_are_the_projects_own_and_can_be_taken_back(app, city):
     assert "accepted already" in app.do("accept", "modes")
     app.undo(all=True)
     assert read_tree(city, but=("runs", "scenarios")) == {k: v for k, v in before.items() if "scenarios/" not in k}
+
+
+def test_a_summary_worked_out_by_itself_is_the_table_that_the_run_shows_of_it(made):
+    board = Board(made)
+    for panel, table in board.everyone("modes"):
+        assert_frame_equal(board.worked_out("modes", panel.summary), table.frame)

@@ -6,6 +6,7 @@
     rows         cells of rows of a target: {target, rows: [{key, cells}]} (target_rows.py)
     parameter    an entry of `parameters:`, in place of entry `index`, or put in after the last
     no_parameter entry `index` taken out
+    survey       {survey, targets}: the survey project, null for none, and the names of the targets worked out from it
     key          any other key of calibration.yaml: {path, value}; null takes it out
     delete       the calibration: its YAML and CSV files
     accept       the numbers that a run of it found, made the project's own, as `choicegraph calibrate --accept` does
@@ -307,6 +308,25 @@ def _key(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> Non
     texts.edit(_file(folder), lambda text: set_value(text, path, value if value not in ("", [], {}) else None))
 
 
+def _survey(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> None:
+    """The survey, and which targets follow it in place of a CSV that somebody typed. One that no longer does keeps, as its CSV,
+    the rows that the survey gave last."""
+    names, held = set(body.get("targets") or ()), _raw(texts, folder).get("targets")
+    for name, said in (held if isinstance(held, dict) else {}).items():
+        file, at = (said or {}).get("file"), ("targets", str(name), "file")
+        if name in names and file:
+            texts.edit(_file(folder), lambda text, at=at: set_value(text, at, None))  # type: ignore[misc]
+            texts.put(folder / file, None)
+        elif name not in names and not file and "tolerance" in (said or {}):
+            rows = texts.at(folder / "survey" / f"{name}.csv")
+            if rows is None:
+                raise EditError(f"the survey has not worked out {name} yet, so it has no rows to go on with")
+            own = _unused(texts, folder, str(name))
+            texts.put(own, rows)
+            texts.edit(_file(folder), lambda text, at=at, own=own: set_value(text, at, own.name))  # type: ignore[misc]
+    texts.edit(_file(folder), lambda text: set_value(text, ("survey",), body.get("survey") or None))
+
+
 def _delete(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> None:
     if not folder.is_dir():
         raise EditError("it belongs to a project that this one extends, so it can't be taken away here")
@@ -322,6 +342,7 @@ OPS: dict[str, Callable[..., None]] = {
     "parameter": _parameter,
     "no_parameter": _no_parameter,
     "key": _key,
+    "survey": _survey,
     "delete": _delete,
 }
 

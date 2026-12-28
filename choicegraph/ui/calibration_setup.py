@@ -18,7 +18,8 @@ import json
 import math
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import polars as pl
@@ -31,8 +32,6 @@ from .files import plain, read
 from .words import Words, plain_name
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from ..core.dashboard.board import Board
     from ..core.project import Project
     from ..core.settings.calibration import Calibration, Goal
@@ -175,7 +174,8 @@ def start(ws: "Workspace", loaded: "_Loaded", board: "Board", run: str) -> dict:
     if not run:
         return {"runs": [], "run": "", "offers": [], "taken": names}
     words, project = loaded.words, light(ws, loaded)
-    panels = [(p, t) for p, t in board.everyone(run) if p.summary.kind != "python"]
+    own_ones = _summaries(project)
+    panels = [(p, t) for p, t in board.everyone(run) if p.summary.kind != "python" or own_ones.get(p.name, False)]
     moved, _ = calibrate.drivers(project, {p.name: p.summary for p, _ in panels})
     steps = {step.label for _, _, step in calibrate._model_steps(project)}
     offers = []
@@ -194,16 +194,68 @@ def start(ws: "Workspace", loaded: "_Loaded", board: "Board", run: str) -> dict:
                 "stage": panel.stage,
                 "rows": table.frame.height,
                 "moved_by": by,
+                "own": panel.step is None and panel.name in own_ones,  # models/summaries.yaml has it
+                "given": panel.step is None and own_ones.get(panel.name, False),  # and its target too
                 **what_it_is(s, words),
             }
         )
     return {"runs": found, "run": run, "offers": offers, "taken": names}
 
 
+def _summaries(project: "Project") -> dict[str, bool]:
+    """The summaries of models/summaries.yaml, and whether each has its target there."""
+    its = [project.declarations.packages[p] for p in project.packages]
+    return {name: name in p.targets for p in its for name in p.summaries}
+
+
+def given(ws: "Workspace", loaded: "_Loaded", board: "Board", run: str, name: str) -> dict:
+    """A summary of models/summaries.yaml that has its target there, as a new calibration would have it."""
+    from ..core.settings import calibration
+
+    run, project = _run(board, calibration.names(loaded.decl.chain), run)[1], light(ws, loaded)
+    file = Path(ws.root) / calibration.FOLDER / name / calibration.FILE
+    goal = calibration.Goal(name, where=name)
+    cal = calibration.Calibration(name, file, None, (goal,), ())
+    out = _target(ws, project, loaded, board, run, cal, goal, {})
+    if out["error"] is None and out["kind"] != "python":
+        s = of_goal(project, cal, goal)[0]
+        out |= _suggested(project, s, own(board, run, s), "")
+    return out
+
+
+def _with_all(project: "Project", has: "Own", s: "Summary", step: str) -> "Own":
+    """The rows with one of 0 for each alternative of the model that nobody in the run chose: it may have a target too."""
+    from ..core.calibration import calibrate
+
+    if s.kind != "share_of":
+        return has
+    models = [step] if step else [d.name for d in calibrate.drivers(project, {s.name: s})[0].get(s.name, [])]
+    keys, values = [*has.keys], [*has.values]
+    for model in models:
+        spec = _models(project).get(model, (None,))[0]
+        every = [a.name for a in getattr(spec, "alternatives", ()) or ()]
+        if len(every) <= MOST and {k[-1] for k in has.keys} <= set(every):
+            for by in dict.fromkeys(tuple(k[:-1]) for k in has.keys):
+                there = {k[-1] for k in has.keys if tuple(k[:-1]) == by}
+                last = max(n for n, k in enumerate(keys) if tuple(k[:-1]) == by) + 1
+                more = [[*by, a] for a in every if a not in there]
+                keys[last:last], values[last:last] = more, [0.0] * len(more)
+            break
+    return replace(has, keys=keys, values=values)
+
+
+def _suggested(project: "Project", s: "Summary", has: "Own", step: str) -> dict:
+    from ..core.calibration import calibrate
+
+    moved = calibrate.drivers(project, {s.name: s})[0].get(s.name, [])
+    models = [step] if step else [d.name for d in moved if d.column in (s.share_of, s.value) or d.link]
+    entries = [e for m in dict.fromkeys(models) if (e := constants_entry(project, m, s, has)) is not None]
+    return {"moved_by": [d.name for d in moved], "suggest": entries}
+
+
 def target(ws: "Workspace", loaded: "_Loaded", board: "Board", run: str, raw: Mapping, step: str = "") -> dict:
     """A summary (as summaries.yaml writes one) with a row for each of its values in the run. suggest: entries of
     `parameters:` that move the constants of the model that makes it; step: that model, where it is known."""
-    from ..core.calibration import calibrate
     from ..core.settings import calibration
     from ..core.tables import summaries
 
@@ -213,12 +265,9 @@ def target(ws: "Workspace", loaded: "_Loaded", board: "Board", run: str, raw: Ma
     s = summaries._parse("target", dict(raw), "the target")
     if s.kind == "python":
         raise SpecError("a Python summary goes in models/summaries.yaml, beside its code")
-    has, words = own(board, run, s), loaded.words
-    said = _said_rows(s, has.keys[:MOST], words, loaded)
     project = light(ws, loaded)
-    moved = calibrate.drivers(project, {s.name: s})[0].get(s.name, [])
-    models = [step] if step else [d.name for d in moved if d.column in (s.share_of, s.value) or d.link]
-    entries = [e for m in dict.fromkeys(models) if (e := constants_entry(project, m, s, has)) is not None]
+    has, words = _with_all(project, own(board, run, s), s, step), loaded.words
+    said = _said_rows(s, has.keys[:MOST], words, loaded)
     return {
         "run": run,
         **what_it_is(s, words),
@@ -228,8 +277,7 @@ def target(ws: "Workspace", loaded: "_Loaded", board: "Board", run: str, raw: Ma
             for key, text, value in zip(has.keys, said, has.values, strict=False)
         ],
         "more": max(0, len(has.keys) - MOST),
-        "moved_by": [d.name for d in moved],
-        "suggest": entries,
+        **_suggested(project, s, has, step),
     }
 
 
@@ -309,6 +357,18 @@ def _named(tree: ast.AST) -> dict[str, set[str]]:
     return out
 
 
+def _of_rows(cells: list[Any], named: set[str]) -> list[Any]:
+    """The cells for rows with these values: with `work`, those of work where they stand by purpose. The row `*` is for
+    every other purpose, so it stays as it is."""
+    keys = [[{v.strip() for v in k.split("|")} for k in c.index.split(",") if k] for c in cells]
+    told = {at for key in keys for at, values in enumerate(key) if values & named}
+    return [
+        c
+        for c, key in zip(cells, keys, strict=True)
+        if all(at not in told or values & named for at, values in enumerate(key))
+    ]
+
+
 def constants_entry(project: "Project", model: str, s: "Summary", has: Own) -> dict | None:
     """An entry of `parameters:` for the constants of the model that decides what a summary counts, for the rows it counts:
     of the work tours alone, those for work, where the model has them by purpose. None for a model without constants."""
@@ -317,11 +377,11 @@ def constants_entry(project: "Project", model: str, s: "Summary", has: Own) -> d
     models = _models(project)
     if model not in models:
         return None
-    cells = _cells(project, model)
+    named = set().union(*_named(cexpr.parse(s.where)).values()) if s.where else set()
+    cells = _of_rows(_cells(project, model), named)
     names = constants(models[model][0], cells)
     if not names:
         return None
-    named = set().union(*_named(cexpr.parse(s.where)).values()) if s.where else set()
     each = [{key[k] for key in has.keys} for k in range(len(s.by))]
     patterns, split = [], False
     for name in names:
@@ -445,7 +505,6 @@ def setup(ws: "Workspace", loaded: "_Loaded", board: "Board", name: str, run: st
     from ..core.calibration import calibrate
 
     steps = [step.label for _, _, step in calibrate._model_steps(project)]
-    known = {n for p in project.packages for n in project.declarations.packages[p].summaries}
     entries = raw.get("parameters")
     return {
         **out,
@@ -463,7 +522,7 @@ def setup(ws: "Workspace", loaded: "_Loaded", board: "Board", name: str, run: st
         "watch": [*cal.watch],
         "models": steps,
         "flows": [*loaded.decl.flows],
-        "summaries": sorted(known - {g.name for g in cal.targets}),
+        "summaries": sorted(_summaries(project).keys() - {g.name for g in cal.targets}),
         "raw": raw,
     }
 
@@ -543,6 +602,7 @@ def _target(
         file = cal.file.parent / "survey" / f"{goal.name}.csv"
     csv = Rows.read(file) if file.is_file() else Rows.empty(_groups(s))
     groups = _groups(s) if s.kind != "python" else csv.groups
+    out["columns"] = groups
     missing = [g for g in groups if g not in csv.header]
     if csv.lines and missing:
         return {**out, "error": f"{file.name} has no column {', '.join(missing)}"}
@@ -607,6 +667,8 @@ def _asked(ws: "Workspace", board: "Board", route: str, query: Mapping[str, str]
     match route:
         case "start":
             return start(ws, loaded, board, run)
+        case "target" if "given" in query:
+            return given(ws, loaded, board, run, query["given"])
         case "target":
             return target(ws, loaded, board, run, from_page(json.loads(query["summary"])), query.get("step", ""))
         case "numbers":
