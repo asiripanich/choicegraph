@@ -4,6 +4,10 @@
 for all 2.9 million households of the Bay Area, with the roads and the transit lines in the loop. For each case we wrote down a range
 before the run, from a planner's rule of thumb. **Every result came out inside its range.**
 
+```{raw} html
+:file: _generated/showcase/video-policies.html
+```
+
 ```{image} _static/bay-area/policies-cases.svg
 :alt: A table with six cases across and eight figures down. Each cell has the change in percent of the base run, darker for a larger one.
 :width: 100%

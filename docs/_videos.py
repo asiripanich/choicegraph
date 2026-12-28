@@ -200,6 +200,15 @@ VIDEOS = (
         "Made with the development version, December 2026",
     ),
     Video(
+        "policies",
+        "Test policies on a whole region",
+        "1:52",
+        "bay-area-policies",
+        "Close a bridge, charge cars downtown, build a rail line, move jobs and homes: six answers beside what a planner expected.",
+        "Runs of all 2.9 million households on a laptop with 36 GB of memory, December 2026",
+        commit="15bce1be94c535e5235124888b9fdacd3e34b0f6",
+    ),
+    Video(
         "brisbane",
         "A model of Brisbane, from open data",
         "2:54",
