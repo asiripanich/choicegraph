@@ -427,7 +427,7 @@ VIDEOS = (
         "0:54",
         "ui-studies",
         "Type how far off a number may be, run the model many times, and see how far each result can move.",
-        commit="COMMIT_T",
+        commit="d82e77b98e4021977c15be7954390d469cd32b38",
         group="videos-app",
     ),
     Video(
