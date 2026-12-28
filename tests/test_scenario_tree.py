@@ -66,7 +66,10 @@ def test_each_file_lies_over_the_one_it_starts_from_as_one_scenario_that_says_it
     assert (rail.scenario.name, rail.scenario.below) == ("rail", ["toll", "2050"])
 
 
-def test_config_names_the_file_that_each_value_is_from(tree):
+def test_config_names_the_file_that_each_value_is_from(tree, capsys):
+    assert main(["config", str(tree), "--scenario", "rail"]) == 0
+    first = capsys.readouterr().out.splitlines()[0]
+    assert first.endswith(" with scenarios/rail.yaml over scenarios/toll.yaml over scenarios/2050.yaml")
     rows = {name: (value, whose) for name, value, whose in config_rows(ProjectDecl.load(tree, scenario="rail"))}
     assert rows["constants.walk_limit"] == ("2", "scenarios/2050.yaml")
     assert rows["constants.fares"] == ('{"train": 2, "bus": 1.5}', "scenarios/toll.yaml; bus: scenarios/2050.yaml")
