@@ -33,6 +33,15 @@ DRAWN = "before"  # the summaries as the first pass drew them, a Parquet file ea
 GOES_ON = (None, "passes")  # why a calibration ended, when more passes may bring it nearer (None: it was stopped)
 
 
+def name_in(run_folder: Path) -> str:
+    """The calibration whose passes a run's folder holds; empty where there are none to read."""
+    try:
+        said = json.loads((run_folder / runs.CALIBRATION / FOLDER / FILE).read_text(encoding="utf-8"))
+        return str(said.get("name") or "")
+    except (OSError, ValueError):
+        return ""
+
+
 def asked(at: "Plan", options: dict[str, Any]) -> dict[str, Any]:
     """What the numbers of a calibration's passes follow from, as JSON holds it: its shifts with the values of their
     cells, its targets, its method and the options of the run."""
@@ -69,6 +78,7 @@ class Progress:
     spsa: dict[str, Any] | None
     when: str  # its last pass ended
     reason: str | None = None  # why it ended; None while it goes, and when it was stopped
+    name: str = ""  # of the calibration, which the run may not have
     drawn_before: dict[str, pl.DataFrame] = field(default_factory=dict)
     # against the calibration as it is now (check): what is not as it was, and the shifts of the best pass
     changed: list[str] = field(default_factory=list)

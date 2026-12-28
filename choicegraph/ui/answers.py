@@ -37,6 +37,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
                              the report of a calibration (calibration.py)
     GET against         a comparison with an ActivitySim run: what the last one found, and the one that goes (against.py)
     GET against/model?name=   why the first choices of one model that differ came out as they did
+    GET get             the command that brings missing files that the app started last: how it goes, or went (getting.py)
     GET dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Results screen
     GET dashboard/...   runs, reading, columns, values, rows, spread, could, map, beside: what else that screen asks (dashboard.py)
     GET households?run=&sort=&page=   the households of a saved run, a page of them, for the Explain screen (households.py)
@@ -64,6 +65,8 @@ first page, which opens and makes projects, has answers of its own (start.py).
     POST own            save a scenario as a project of its own, beside this one: {name, as, along: with those that start from
                              it, inputs: with a copy of the input files} (own_project.py)
     POST against        start `choicegraph compare activitysim` ({output, base_seed, model}); {stop: true} stops it
+    POST get            start the project's command for missing files ({name, command}: as the page showed it); {stop: true} stops
+                             it; {close: true} forgets the one that ended, and {close: true, remove: true} removes what it left
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true}; open: {step, file}:
                              answers that step again too; {last: true, open}: the last edit of it, again: make that again;
                              {turned: true}: the scenario that was made the project
@@ -204,6 +207,8 @@ class Answers:
                 return files_page.text_of(ws, name)
             case "against":
                 return against.shown(ws)
+            case "get":
+                return ws.getting.status()
             case "against/model":
                 return against.model(ws, name)
             case "signature":
@@ -255,12 +260,17 @@ class Answers:
                 return own_project.make(ws.root, body)
             case "against":
                 return ws.against.stop() if body.get("stop") else ws.against.start(body)
+            case "get":
+                if body.get("close"):
+                    return ws.getting.close(remove=bool(body.get("remove")))
+                return ws.getting.stop() if body.get("stop") else ws.getting.start(ws, body)
             case "undo":
                 return self._with_other_names(lambda: promotion.back(ws)) if body.get("turned") else ws.undo(body)
             case "run":
                 if body.get("dry"):
                     return ws.runner.plan(body)
                 refuse_beside(ws.beside)
+                ws.getting.forget()
                 return ws.runner.start(body)
             case "stop":
                 return ws.runner.stop(str(body.get("name") or "") or None)

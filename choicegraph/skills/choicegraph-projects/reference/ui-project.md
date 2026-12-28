@@ -47,7 +47,7 @@ Every column is matched when the row says so in green. The file itself never cha
 
 | Also on the page | What it does |
 |---|---|
-| **Before a run** | the files that are not there yet, each with [the command that brings it](inputs.md#say-where-the-files-come-from) to copy |
+| **Before a run** | the files that are not there yet, each with [the command that brings it](inputs.md#say-where-the-files-come-from). [**Get it**](ui-run.md#when-the-button-is-grey) runs it |
 | **More about this file** | Python that reads it, lines to pass over, and numbers for rows that have no ids |
 | **Skims** | the OMX files or the store, other skims over them, and [some read times a number](scenarios.md#scale-skims): `*_FAR` × 1.2 makes every fare a fifth dearer |
 | **Shapes of the zones and the network** | what [the maps](ui-map.md) draw. No run reads them |

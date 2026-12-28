@@ -74,7 +74,7 @@
   .snote input { min-height: 34px; font-size: var(--t-body); }
 }
 /* The Data page (project-data.js): a table opens on its columns, each beside the one of the file that fills it */
-.settings > .toget { margin: 14px 20px 6px; }
+.settings > .toget, .settings > .got, .settings > .fit { margin: 14px 20px 6px; }
 .stable .fitted { color: var(--good); }
 .stable.open { border-bottom: 0; }
 .stable .ssays .link { font-size: var(--t-small); }

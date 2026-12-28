@@ -109,6 +109,11 @@ def test_a_scenario_that_starts_from_another_is_read_against_that_ones_run(city)
     assert not plan(city, *things)["no_base"]
     (one,) = asked(city, {"things": things})
     assert one.bases == {"2050_toll": "2050", "a_ferry": "2050_toll"}
+    finished(city, "other")
+    for start, bases in (("other", {"2050_toll": "other", "a_ferry": "other"}), (commands.COLD, one.bases)):
+        assert asked(city, {"things": things, "start": start})[0].bases == bases
+    below = {thing["id"] for thing in commands.things(ProjectDecl.load(city)) if thing.get("below")}
+    assert below == set(things)
 
 
 def test_places_to_carry_on_from_leave_the_memory_and_the_blocks_to_themselves(city):
@@ -161,6 +166,32 @@ def test_the_command_of_a_calibration_saves_to_its_name(tmp_path):
             asked(tmp_path, {"calibration": "modes", **bad})
 
 
+def test_what_few_runs_need_goes_to_the_commands_that_take_it(city):
+    many = {"start": "other", "mode": "fractional", "options": {"households": "50", "firms": " "}}
+    with pytest.raises(SpecError, match="runs/other is no run that finished"):
+        plan(city, "scenario/dearer", **many)
+    finished(city, "other")
+    got = plan(city, "base", "scenario/dearer", "study/how_sure", **many)
+    assert got["commands"] == [
+        "choicegraph run . --mode fractional --option households=50",  # it starts from nothing
+        "choicegraph run . --scenario dearer --base other --mode fractional --option households=50",
+        "choicegraph study how_sure --option households=50",
+    ]
+    assert not got["no_base"]
+    (it,) = asked(city, {"things": ["scenario/dearer"], "start": commands.COLD, "options": {"households": "a b"}})
+    assert it.typed == "choicegraph run . --scenario dearer --cold --option 'households=a b'"
+    assert it.argv[-2:] == ("--option", "households=a b") and it.bases == {"dearer": "base"}
+    (it,) = asked(city, {"calibration": "modes", "cores": "2", "options": {"households": "50"}})
+    assert it.typed == "choicegraph calibrate modes --cores 2 --option households=50"
+    for bad, said in (
+        ({"options": {"houses": "5"}}, "houses: the project has no such option; it has households, firms"),
+        ({"options": {"firms": "5\n--out x"}}, "firms: one value"),
+        ({"mode": "both"}, "Choices: micro or fractional"),
+    ):
+        with pytest.raises(SpecError, match=said):
+            asked(city, bad)
+
+
 def test_a_browser_tab_makes_one_run_at_a_time(city):
     these = {"things": ["base", "scenario/dearer", "scenario/fewer"], "sample": "50"}
     assert [c.typed for c in asked(city, these, several=False)] == [
@@ -182,6 +213,7 @@ def test_the_form_lists_what_can_be_ticked_and_what_an_empty_box_means(city):
     assert (dearer["says"], dearer["wrong"], dearer["draws"]) == ("driving costs more", "", None)
     assert (study["id"], study["says"], study["draws"]) == ("study/how_sure", "How far could it be off?", 2)
     held = commands.holds(decl)
+    assert held["base"] == "base" and held["options"].items() >= {"households": "3000", "firms": "2000"}.items()
     assert (held["sample"], held["seed"], held["memory"], held["checkpoint"]) == ("all", "42", "automatic", False)
     (city / "local.yaml").write_text("memory: 12GB\ncores: 2\nsample: 10%\n")
     held = commands.holds(ProjectDecl.load(city))
