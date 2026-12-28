@@ -18,6 +18,17 @@ can change between releases, and no compatibility shims are kept.
   line, so that a trip of a few minutes is as clear as a long one. The hours of one person's day are wider, by a tenth on a laptop and by a quarter on a phone, as they
   no longer share their width with names ([One person](docs/ui-results.md#one-person)).
 - **A taxi has an icon of its own** in the browser app: it had the one of a car.
+- **The browser app shows any ActivitySim region as it shows the Bay Area**, as the next five lines say. No model chooses otherwise.
+- **A project says how each mode is drawn**: `looks:` in its `words.yaml` has `walk`, `bike`, `car`, `taxi` or `transit` for a mode
+  ([What a project can tell the page](docs/ui-results.md#what-a-project-can-tell-the-page)). A mode without words goes by the nest that it is in, and the transit modes of
+  ARC and MWCOG have their names, so that a walk to a train is no longer drawn as a walk.
+- **A project imported from ActivitySim shows a household's day**: the import gives its trips the hour at which they leave, how long they take and whether they take a car of the
+  household (`clock`, `minutes`, `uses_car`), and its report says what they assume. Import a project again to have them.
+- **People have their names** (*Woman, 43*, *Full-time worker*) where the project has ActivitySim's codes and does not say what they mean.
+- **The Results tab shows half hours as times**, *7:30 am* where it had the number 10, in a project whose trips have a `clock`. The hours in which ARC's trips leave no longer have
+  the labels of how long a stop lasts.
+- **The SANDAG starter has the summaries of the MTC starter**, among them the distance driven per person, and its trips have their length. Its final tables
+  hold every column of the project, so they have new ones: 13 of trips, and one each of tours and persons.
 
 ## 0.4.0 (2026-12-28)
 

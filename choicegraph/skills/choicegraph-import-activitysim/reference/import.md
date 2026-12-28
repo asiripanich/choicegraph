@@ -133,11 +133,12 @@ The import also reads the two [telework models](telework.md) that came after Act
 | `parking_location_choice.yaml` and its spec | a choice among the parking zones, with the coefficients of each segment ([below](#where-a-trip-parks)) |
 | `CONSTANTS:` in a model's YAML | `constants.yaml`, read as `c.name` ([below](#constants)) |
 | `output_tables:` in `settings.yaml` | `models/write_tables.yaml`: the [final tables](final-tables.md). The report names what ActivitySim adds. A logsum is one line: `destination_logsum: logsum(trip_destination)` |
+| `skim_time_periods:` | `clock` of trips, for [the app](https://cg.amarin.dev/stable/ui-results.html#households) |
 | `write_trip_matrices.yaml` and its preprocessor | `models/trip_matrices.yaml`: the same OMX files with the same matrix names |
 | (none) | `models/summaries.yaml`: the MTC starter's summaries whose columns the project has, for `choicegraph compare` |
 | `summarize.csv` | not converted: write the summaries you need in `models/summaries.yaml` |
 
-The import also sets `method: monte_carlo` in `project.yaml`, to draw choices as ActivitySim does. Settings that people often
+The import also sets `method: monte_carlo` in `project.yaml`, to draw as ActivitySim does. Settings that people often
 add, such as `sample: 10%`, are comments at the end of that file.
 
 ## Shadow prices
