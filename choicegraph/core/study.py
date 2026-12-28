@@ -16,8 +16,8 @@ runs/NAME/ keeps the runs that finished (core.saved.study_runs), and the command
 two different projects never mix: it carries on only while the kept runs are what the study and the project say now
 (`_changed`), and a run that read another file than base_000, as the project was edited meanwhile, stops the study
 (`_use`). segments.yaml may change: what a run left for a segment is found by its filters (core.dashboard.studies), so
-the runs that lack one are counted and said, and stay. One command at a time writes a study (`_alone`); the runs that a
-killed one left behind end first (`_going`).
+the runs that lack one are counted and said, and stay. One command at a time writes a study, and the runs that a
+killed one left behind end first (core.side_by_side `alone`).
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ import contextlib
 import shutil
 import sys
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -36,7 +36,6 @@ import polars as pl
 from ..errors import DataError, SpecError
 from ..machine import interrupt
 from ..machine.files import insist
-from ..machine.locks import lock_file
 from . import side_by_side, study_results
 from .compare import edited_since
 from .dashboard.opened import opened
@@ -79,7 +78,10 @@ def run_study(args) -> int:
         show(f"nothing was run (--plan); {done} of {len(plan.runs)} runs are there")
         return 0
     try:
-        with _alone(plan.folder), interrupt.when_ended():
+        with (
+            side_by_side.alone(plan.folder, study_runs.read, f"choicegraph study {plan.study.name}"),
+            interrupt.when_ended(),
+        ):
             return _go(plan, args)
     except OSError as exc:  # a full disk
         stopped = mark("bad", "the study stopped:")
@@ -97,7 +99,7 @@ def _go(plan: Plan, args) -> int:
     if len(_finished(plan, kept)) < len(plan.runs):
         for more in plan.lint():
             show(note(more))
-        replaced = runs.prepare(plan.folder, study=True) if kept is None else None
+        replaced = runs.prepare(plan.folder, many=runs.STUDY) if kept is None else None
         if replaced is not None:
             show(replaced.note)
         record = study_runs.Record(plan.folder, plan.decl.root, plan.settings, kept)
@@ -116,38 +118,6 @@ def _go(plan: Plan, args) -> int:
 
 def _carries_on(args) -> str:
     return "the same command without --again" if args.again else "the same command"
-
-
-@contextlib.contextmanager
-def _alone(folder: Path) -> Iterator[None]:
-    """Hold the study's folder: another command that writes it is refused, and one that was killed holds it no more."""
-
-    def taken() -> None:
-        raise NotRun(f"{folder} is being written by another `choicegraph study {folder.name}`: wait for it")
-
-    folder.parent.mkdir(parents=True, exist_ok=True)
-    with lock_file(folder.with_name(f".{folder.name}.lock"), waiting=taken):
-        if going := _going(folder):
-            some = ", ".join(f"{name} ({process})" for name, process in going.items())
-            raise NotRun(
-                f"runs of a study that was killed are still going in {folder}: {some}; wait for them, or stop them. "
-                "If one is not going any more, remove its folder"
-            )
-        yield
-
-
-def _going(folder: Path) -> dict[str, str]:
-    """The runs in a study's folder that a process still writes, and which one. Of one on another machine nobody can say
-    here whether it still goes, so it counts."""
-    out = {}
-    for name, run in (study_runs.read(folder)["runs"] if study_runs.is_study(folder) else {}).items():
-        where = study_runs.run_folder(folder, name)
-        if run["status"] == "running" and runs.is_run(where):
-            meta = runs.read(where)
-            if runs.going(meta):
-                away = meta.get("host") not in (None, runs.process()["host"])
-                out[name] = f"process {meta['pid']}" + (f" on {meta['host']}" if away else "")
-    return out
 
 
 def _put_back(plan: Plan) -> None:
@@ -195,7 +165,7 @@ def _settle(plan: Plan, record: study_runs.Record) -> None:
 def _kept(plan: Plan, again: bool) -> dict | None:
     """study.json of the runs to carry on from; None to start afresh, over what is in the folder."""
     if not study_runs.is_study(plan.folder):
-        runs.replaceable(plan.folder, study=True)  # says what is in the way
+        runs.replaceable(plan.folder, many=runs.STUDY)  # says what is in the way
         return None
     if again:
         return None
@@ -453,11 +423,7 @@ def _take_up(plan: Plan, record: study_runs.Record) -> None:
 
 def _argv(plan: Plan, args) -> Callable[[Planned], list[str]]:
     """The command line of a run."""
-    always = ["run", str(plan.decl.root), "--flow", plan.decl.flow, "--quiet", "--checkpoint", "none"]
-    for flag, value in (("--memory", args.memory), ("--cores", args.cores)):
-        always += [flag, str(value)] if value is not None else []
-    for item in args.option or []:
-        always += ["--option", item]
+    always = side_by_side.quiet_run(plan.decl, args.memory, args.cores, args.option or ())
     base = study_runs.run_folder(plan.folder, FIRST).absolute()
 
     def argv(run: Planned) -> list[str]:
