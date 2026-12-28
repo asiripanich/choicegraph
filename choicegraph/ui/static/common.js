@@ -37,23 +37,36 @@ export function useDraft(text, what = "term") {
   useEffect(() => () => { draft.text = null; }, []);
 }
 
+// What a control shows while its edit is on the way: [what is sent, or else `value`; send it]. save(v): resolves once the
+// page has read the edit, or was told no
+export function useSent(value, save) {
+  const [sent, setSent] = useState(null);  // {v}; null: nothing is on its way
+  const saves = useRef(0);
+  const put = async (v) => {
+    const mine = ++saves.current;
+    setSent({ v });
+    const out = await save(v);
+    if (saves.current === mine) setSent(null);
+    return out;
+  };
+  return [sent ? sent.v : value, put];
+}
+
+// A list to pick from, and a box to tick
+export const Pick = ({ value, save, children, ...more }) => { const [now, put] = useSent(value, save); return html`<select value=${now} onChange=${(e) => put(e.target.value)} ...${more}>${children}</select>`; };
+export const Tick = ({ value, save, ...more }) => { const [now, put] = useSent(value, save); return html`<input type="checkbox" checked=${now} onChange=${(e) => put(e.target.checked)} ...${more} />`; };
+
 // A box of text: Enter, or leaving it, saves what is typed, and Escape drops it. As a number of the sheet (Num): what is typed
 // stays there when an answer or another's edit of the file comes in. begins: told when the typing starts
 export function Box({ value, save, begins, tag = "input", ...more }) {
   const [text, setText] = useState(null);  // what is typed and not confirmed yet; null when nothing is
-  const [sent, setSent] = useState(null);  // what is confirmed and not in the file yet
+  const [now, send] = useSent(value, save);
   const own = useRef(null);
-  const saves = useRef(0);
   const locked = useContext(Stopped);
-  const now = sent === null ? value : sent;
   const type = (e) => { if (text === null && begins) begins(); setText(e.target.value); };
-  const put = async () => {
+  const put = () => {
     setText(null);
-    if (text === null || text.trim() === now) return;
-    const mine = ++saves.current;
-    setSent(text.trim());
-    await save(text.trim());
-    if (saves.current === mine) setSent(null);
+    if (text !== null && text.trim() !== now) send(text.trim());
   };
   return html`<${tag} ref=${own} spellcheck="false" readonly=${locked} value=${text === null ? now : text} onInput=${type} onBlur=${put}
     onKeyDown=${(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { setText(null); requestAnimationFrame(() => own.current && own.current.blur()); } }} ...${more} />`;

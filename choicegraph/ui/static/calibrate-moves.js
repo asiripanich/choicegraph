@@ -1,7 +1,7 @@
 // One entry of what may move in a calibration (calibrate-setup.js), or of what an estimation fits (estimate.js): which coefficients of a model, which of them move together, and how far.
 // The patterns are those of the file, `name[segment/alternative]`; the chips under a pattern write it.
 import { html, useEffect, useState } from "./vendor/preact-htm.js";
-import { Box, first, plural } from "./common.js";
+import { Box, first, Pick, plural, useSent } from "./common.js";
 import { numberIn } from "./calibrate-targets.js";
 
 const listed = (x) => x === undefined || x === null ? [] : Array.isArray(x) ? x : [x];
@@ -30,14 +30,15 @@ const written = (known, picks) => picks.every((p) => !p || !p.length) ? known.na
 
 // picked: what it picks now, {error, cells, groups}; models: those of the run; read(model): its coefficients; save(entry); targets: those that it may
 // follow, for a method that asks for that; free: an estimation's, whose numbers have no limit unless one is given, and may be all of a model's
-export function MovesEntry({ entry, picked, models, read, save, drop, targets, free }) {
+export function MovesEntry({ entry: given, picked, models, read, save, drop, targets, free }) {
+  const [entry, send] = useSent(given, save);
   const [names, setNames] = useState({});
   const [open, setOpen] = useState(null);  // the pattern whose chips show
   const [more, setMore] = useState(false);
   const [list, setList] = useState(false);
   const used = Object.keys(entry.rows || {});
   useEffect(() => { for (const m of used) if (!names[m]) read(m).then((got) => setNames((n) => ({ ...n, [m]: got.names })), () => {}); }, [used.join()]);
-  const put = (change) => { const next = { ...entry, ...change }; for (const k of Object.keys(next)) if (next[k] === null || next[k] === undefined) delete next[k]; return save(next); };
+  const put = (change) => { const next = { ...entry, ...change }; for (const k of Object.keys(next)) if (next[k] === null || next[k] === undefined) delete next[k]; return send(next); };
   const patterns = (model, of) => put({ rows: { ...entry.rows, [model]: single(of) } });
   const has = { keys: used.some((m) => (names[m] || []).some((n) => n.keys.length)), alts: used.some((m) => (names[m] || []).some((n) => n.alts.length)) };
   const usual = free ? ["-.inf", ".inf"] : [-5, 5], ends = (pair) => (pair || [null, null]).map((x) => endless(x) ? null : x);
@@ -81,7 +82,7 @@ export function Pattern({ text, names, every, open, show, save, drop }) {
     save(written(at.known, at.picks.map((p, k) => k === slot ? next : p)));
   };
   return html`<div class="cs-pattern"><div>
-      ${at || all ? html`<select aria-label="Coefficient" value=${all ? "*" : at.known.name} onChange=${(e) => save(e.target.value)}>${every ? html`<option value="*">Every coefficient</option>` : null}${[true, false].map((c) => { const those = names.filter((n) => n.constant === c); return those.length ? html`<optgroup label=${c ? "Constants" : "Other coefficients"}>${those.map((n) => html`<option value=${n.name}>${n.name}</option>`)}</optgroup>` : null; })}</select>` : null}
+      ${at || all ? html`<${Pick} aria-label="Coefficient" value=${all ? "*" : at.known.name} save=${save}>${every ? html`<option value="*">Every coefficient</option>` : null}${[true, false].map((c) => { const those = names.filter((n) => n.constant === c); return those.length ? html`<optgroup label=${c ? "Constants" : "Other coefficients"}>${those.map((n) => html`<option value=${n.name}>${n.name}</option>`)}</optgroup>` : null; })}</${Pick}>` : null}
       <${Box} class="cbox wide mono" aria-label="The rows, as the file writes them" value=${text} save=${save} />
       ${at && at.slots.length ? html`<button class="link" aria-expanded=${open ? "true" : "false"} onClick=${() => show(!open)}>${open ? "Done" : "Which of them"}</button>` : null}
       ${drop ? html`<button class="link" aria-label=${`Take ${text} out`} onClick=${drop}>Take out</button>` : null}</div>

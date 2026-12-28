@@ -2040,6 +2040,50 @@ def test_the_numbers_that_an_import_holds_are_seen_and_fitted_after_all(surveyed
     assert beside.read_text() == text
 
 
+def painted(box, change):
+    """Every value that a control showed from the change until half a second after it."""
+    box.evaluate("""(el) => { const seen = window.seen = []; const look = () => {
+        const v = el.type === "checkbox" ? el.checked : el.value;
+        if (seen.at(-1) !== v) seen.push(v);
+        if (window.seen === seen) requestAnimationFrame(look); }; look(); }""")
+    change(box)
+    box.page.wait_for_timeout(500)  # the page writes, waits 0.15 s and reads again
+    return box.evaluate("() => { const seen = window.seen; window.seen = null; return seen; }")
+
+
+def entered(text):
+    return lambda box: (box.fill(text), box.press("Enter"))
+
+
+def test_what_is_picked_or_typed_in_an_estimation_stays_in_sight_while_it_is_saved(surveyed, page):
+    mine = surveyed.answers.workspace.root / "estimations/modes/estimation.yaml"
+    mine.parent.mkdir(parents=True)
+    mine.write_text("survey: ../../../survey\nmodels:\n  tour_mode: {}\nparameters:\n- {rows: {tour_mode: '*'}}\n")
+    go(page, surveyed, "estimation/modes")
+    chose = page.get_by_label("What people chose")
+    chose.locator("option[value='tours.said']").wait_for(state="attached")  # the survey is read
+    assert painted(chose, lambda box: box.select_option("tours.said")) == ["", "tours.said"]
+    page.get_by_role("region", name="What is fitted").get_by_role("button", name="More settings").click()
+    assert painted(page.get_by_label("Highest").first, entered("2")) == ["", "2"]
+    raw = yaml.safe_load(mine.read_text())
+    assert raw["models"] == {"tour_mode": {"observed": "tours.said"}} and raw["parameters"][0]["move"][1] == 2
+
+
+def test_what_is_picked_or_typed_in_a_calibration_stays_in_sight_while_it_is_saved(calibrated, page):
+    go(page, calibrated, "calibration/tight")
+    highest = page.get_by_label("Highest").first
+    assert painted(highest, entered("2"))[1:] == ["2"]
+    page.get_by_role("region", name="How").get_by_role("button", name="More settings").click()
+    through = page.get_by_label("Stop each pass after")
+    last = through.locator("option").last.get_attribute("value")
+    assert painted(through, lambda box: box.select_option(last)) == ["", last]
+    target = page.get_by_role("group", name="Target by_income")
+    target.get_by_role("button", name="More settings").click()
+    assert painted(target.get_by_label("Only report it"), lambda box: box.click()) == [True, False]
+    gap = target.get_by_label("How a gap counts")
+    assert painted(gap, lambda box: box.select_option("absolute")) == ["squared", "absolute"]
+
+
 def test_an_estimation_is_made_and_changed_on_a_phone(surveyed, page):
     page.set_viewport_size({"width": 390, "height": 844})
     city = surveyed.answers.workspace.root
