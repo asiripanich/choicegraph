@@ -117,7 +117,7 @@ def tolls(links: pl.DataFrame, nodes: pl.DataFrame) -> pl.DataFrame:
 def taken(links: pl.DataFrame, zones: np.ndarray) -> pl.DataFrame:
     """The links that a best way between two zones goes over: on empty roads, on slow main roads, and at two draws of how slow each road
     is, with tolls and without. Of links side by side, only the quickest counts."""
-    links = links.sort("free_flow_time").unique(["from_node", "to_node"], keep="first", maintain_order=True)
+    links = links.sort("free_flow_time", "link_id").unique(["from_node", "to_node"], keep="first", maintain_order=True)
     kind, n, rng = links["class"].to_numpy(), len(links), np.random.default_rng(0)
     big = np.isin(kind, ["motorway", "trunk", "primary", "secondary"])
     guesses = [

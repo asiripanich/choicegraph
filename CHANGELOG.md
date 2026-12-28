@@ -3,6 +3,14 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## Unreleased
+
+- **The Brisbane example makes its own traffic.** The cars of a run of `examples/brisbane/calibrated` go on the roads, with vans, trucks and cars from the towns around
+  the region, and everybody chooses again with the new travel times, until under 1% of the car trips change. The whole region, 3.78 million
+  people, takes 36 minutes and 4.2 GB on 4 cores, and a car trip then takes as long as in the travel survey, to about a minute at every distance.
+  Its models are calibrated again on those times. `--flow models` runs them once without the roads
+  ([Its own traffic](docs/brisbane-roads.md)).
+
 ## 0.4.0 (2026-12-28)
 
 ### Results that change

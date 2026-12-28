@@ -40,15 +40,20 @@ COLUMNS = {
 
 
 def checksum(path: Path) -> str:
-    """The SHA-256 of a file; of a cut of Overture's, that of its sorted ids, as the file itself differs with the writer. Nothing for
-    a cut that an older version of this script made, without all the columns."""
+    """The SHA-256 of a file; of a cut of Overture's, that of its sorted ids, as the file itself differs with the writer."""
     if path.suffix == ".parquet":
-        if not any(set(columns) <= set(pq.read_schema(path).names) for columns in COLUMNS.values()):
-            return ""
         ids = sorted(pq.read_table(path, columns=["id"])["id"].to_pylist())
         return hashlib.sha256("\n".join(ids).encode()).hexdigest()
     with path.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def usable(path: Path) -> bool:
+    """Whether the file is there, and has the columns that the build reads if it is a cut of Overture's: an earlier build may have left
+    some out."""
+    if path.suffix != ".parquet" or not path.exists():
+        return path.exists()
+    return any(set(columns) <= set(pq.read_schema(path).names) for columns in COLUMNS.values())
 
 
 def overture(theme: str, kind: str, out: Path) -> None:
@@ -108,14 +113,14 @@ def get(folder: Path, copies: str | None = None) -> tuple[dict[str, list[Path]],
     for row in rows:
         path, name = folder / row["file"], row["file"]
         files.setdefault(row["what"], []).append(path)
-        same = path.exists() and checksum(path) == row["sha256"]
+        same = usable(path) and checksum(path) == row["sha256"]
         for address in [*([f"{copies.rstrip('/')}/{name}"] if copies else []), row["address"]]:
-            if same or (path.exists() and address == row["address"]):
+            if same or (usable(path) and address == row["address"]):
                 break  # a file that is there stays, unless `copies` has the right one
             print(f"{name}: from {address.split('/dataset/')[0]}", flush=True)
             try:
                 fetch(address, path)
-                same, why = checksum(path) == row["sha256"], ""
+                same, why = usable(path) and checksum(path) == row["sha256"], ""
             except OSError as e:
                 why = str(e)
         if not path.exists():

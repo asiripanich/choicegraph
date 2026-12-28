@@ -9,6 +9,7 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+import yaml
 
 from choicegraph.cli import main
 
@@ -427,6 +428,39 @@ def test_a_build_goes_on_with_a_newer_file_and_says_so(scripts, tmp_path, monkey
     (tmp_path / "list.csv").write_text(listed.format(tmp_path / "gone.zip", pinned))
     with pytest.raises(SystemExit, match=r"could not be fetched:\n  timetable.zip"):
         sources.get(tmp_path / "other")
+
+
+def test_the_calibrations_read_the_times_that_the_loop_ends_on(scripts, tmp_path, monkeypatch):
+    pytest.importorskip("geopandas")
+    import build
+
+    project = tmp_path / "calibrated"
+    shutil.copytree(CITY / "calibrated", project, ignore=shutil.ignore_patterns("inputs", "runs"))
+    pass_ = lambda *words: [(project / f"runs/roads/state/skims/iter_{k:02}").mkdir(parents=True) for k in (4, 5)]
+    monkeypatch.setattr(build, "choicegraph", pass_)
+    build.settle(project)
+    skims = yaml.safe_load((project / "project.yaml").read_text(encoding="utf-8"))["skims"]
+    assert (project / "inputs" / skims[-1]).resolve() == (project / "runs/roads/state/skims/iter_05").resolve()
+    assert [Path(s).name for s in skims[:-1]] == ["skims.omx", "other_traffic.omx"]
+    for one in (project / "calibrations").iterdir():  # a model in a loop can't be calibrated
+        assert yaml.safe_load((one / "calibration.yaml").read_text(encoding="utf-8"))["run"] == {"flow": "models"}
+
+
+def test_a_build_fetches_a_cut_of_the_map_again_when_it_lacks_a_column(scripts, tmp_path, monkeypatch):
+    """An earlier build did not keep the names of the streets, which say where the tolls are."""
+    pytest.importorskip("pyarrow")
+    import sources
+
+    whole = pl.DataFrame({c: ["1"] for c in sources.COLUMNS["segment"]})
+    old, new = tmp_path / "copies/roads.parquet", tmp_path / "new.parquet"
+    old.parent.mkdir()
+    whole.drop("names").write_parquet(old)
+    whole.write_parquet(new)
+    listed = f"what,file,address,licence,bytes,sha256\nroads,roads.parquet,{new},,,{sources.checksum(new)}\n"
+    (tmp_path / "list.csv").write_text(listed)
+    monkeypatch.setattr(sources, "LIST", tmp_path / "list.csv")
+    files, others = sources.get(tmp_path / "data", copies=str(old.parent))
+    assert "names" in pl.read_parquet_schema(files["roads"][0]) and others == []
 
 
 @pytest.mark.parametrize(

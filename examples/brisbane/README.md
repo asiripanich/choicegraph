@@ -21,12 +21,14 @@ flowchart LR
   T --> H
   C --> X["choicegraph run"]
   H --> X
+  X -->|"cars"| L["Traffic on the roads,<br>with trucks and cars<br>from outside"]
+  L -->|"new times by car"| X
 ```
 
 **The people add up to the census.** The census publishes counts and no answers. So a run is of households of the survey, repeated until
 each zone has its real number of people of each age, workers, students and households of each size. None of them is a real person at a
-real address, and they have no incomes. **Do not use it for a forecast or a decision yet:** the roads don't carry the model's own traffic, and
-jobs are known by suburb only in the City of Brisbane. [More](../../docs/brisbane-run.md)
+real address, and they have no incomes. **Do not use it for a forecast or a decision yet:** jobs are known by suburb only in the City of Brisbane, trucks and cars from outside
+are stand-ins, and no traffic count has tested the roads. [More](../../docs/brisbane-run.md)
 
 ## Make it
 
@@ -42,7 +44,8 @@ survey's tables. Then fit any part and look at its report, run the models, and l
 ```bash
 cd examples/brisbane
 uv run choicegraph estimate modes project          # writes project/runs/modes/estimation/report.md
-uv run choicegraph run calibrated --name try --sample 100000              # about a minute; all of them: leave --sample out
+uv run choicegraph run calibrated --name try --sample 100000 --flow models    # the models once, about a minute; all people: leave --sample out
+uv run --extra aequilibrae choicegraph run calibrated --name loop --sample 100000   # and their own traffic: about 18 minutes
 uv run --extra aequilibrae python check.py calibrated/runs/try            # beside survey, tickets and census that it has not seen
 uv run choicegraph ui calibrated
 ```
@@ -82,6 +85,8 @@ The models are fitted on 2017 to 2024. `calibrated/` moves some of their constan
 | [zones.py](zones.py) | joins 8,131 census areas into 2,121 zones, counts the places in each, and draws the zones for the maps of the app |
 | [network.py](network.py) | roads, walks and transit lines |
 | [skims.py](skims.py) | travel times between zones, with AequilibraE |
+| [loads.py](loads.py) | the roads that a run puts its cars on: fewer links, and the lanes, capacity and toll of each |
+| [traffic.py](traffic.py) | the traffic that no household makes: vans, trucks, and cars from the towns around |
 | [survey.py](survey.py) | the survey as households, people, tours and trips |
 | [stops.py](stops.py) | what the survey's stops are for and when their trips leave, which a run draws from |
 | [census.py](census.py) | what the census says of each zone, brought to the people of 2025 |
@@ -90,7 +95,7 @@ The models are fitted on 2017 to 2024. `calibrated/` moves some of their constan
 | [targets.py](targets.py) | what the survey of 2025 and 2026 says of the region, and the census of its cars, for the calibrations, and the households kept aside for the test |
 | [check.py](check.py) | a run beside the households kept aside, Translink's tickets and the census |
 | [project](project) | the models and their fitted values |
-| [calibrated](calibrated) | the same models with the constants that the calibrations moved |
+| [calibrated](calibrated) | the same models with the constants that the calibrations moved, in a loop with the roads |
 | [survey](survey) | the survey as a project, which the models are fitted on |
 
 ## Where the data come from

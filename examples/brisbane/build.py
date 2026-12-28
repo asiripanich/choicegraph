@@ -2,7 +2,7 @@
 
     uv run --extra aequilibrae --with access-parser --with rdata --with fastexcel python examples/brisbane/build.py [--work FOLDER] [--estimate] [--calibrate]
 
-The first run downloads 430 MB into WORK/data and takes about 7 minutes. It makes, in this order: the zones, the network, the travel
+The first run downloads 430 MB into WORK/data and takes about 10 minutes. It makes, in this order: the zones, the network, the travel
 times, the people of the region, and the survey's tables. They go to `project/inputs/` and `survey/inputs/`, which git does not keep. The
 survey of 2025 and 2026 is the base year: it goes to WORK/base_year, and no model is estimated on it.
 
@@ -11,7 +11,7 @@ so the numbers differ a little from ours. `--copies` says where older files are 
 
 `--estimate` fits every model from its starting values in the order they need each other, in a copy of the project under WORK, and
 says how far the result is from the values in `project/coefficients/`. About 7 minutes. `--calibrate` does the same with the
-calibrations and `calibrated/coefficients/`, from the values in `project/`. About 36 minutes."""
+calibrations and `calibrated/coefficients/`, from the values in `project/`. About 56 minutes."""
 
 from __future__ import annotations
 

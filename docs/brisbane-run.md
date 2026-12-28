@@ -27,8 +27,8 @@ zone adds up to its census counts.
   nobody is taken to be like the rest of its suburb.
 
 :::{warning}
-**Do not use this run for a forecast or a decision yet.** The roads are as busy as the survey says and not as the model's own trips make them, and how
-many jobs each suburb has is known only for the City of Brisbane. The census's count of jobs by suburb is not open until January 2027. The people have no incomes.
+**Do not use this run for a forecast or a decision yet.** How many jobs each suburb has is known only for the City of Brisbane, and no traffic count has tested the roads, which here are as busy as the survey
+says. (In the calibrated models [their own trips make the traffic](brisbane-roads.md).) The census's count of jobs by suburb is not open until January 2027. The people have no incomes.
 :::
 
 ## Run it
@@ -101,7 +101,7 @@ early.
   the young drive, but nobody had told it why. The survey asks for the licence, so now the models do too.
 - **Homes with no car were full of drivers.** The model of cars owned knew how many adults a home has, and not how many of them may drive. Where nobody
   has a licence, 93% of the survey's homes own no car, and 19% did in the run. The number of cars was right, but many were in the wrong homes. So people from homes with
-  no car drove alone on 18% of their tours, and on 10% in the survey. Now the model counts licences, and the run has 10%, and 9% once calibrated. We did not forbid it: who has a licence and no car
+  no car drove alone on 18% of their tours, and on 10% in the survey. Now the model counts licences, and the run has 10%, before and after the calibration. We did not forbid it: who has a licence and no car
   at home drives alone on one tour in four, mostly to work, in a car that belongs to somebody else.
 
 ## What the census can still test
