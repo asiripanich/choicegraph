@@ -390,6 +390,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "every-trips-mode",
+        "Every trip's mode, in one look",
+        "0:49",
+        "ui-results",
+        "One person's day has a line for each mode, so that a trip of a few minutes says how it was made.",
+        commit="3f369af92860e13294f16a0fb5fe05484f0eb716",
+        section="#one-person",
+        group="videos-app",
+    ),
+    Video(
         "in-your-browser",
         "Run a model in your browser",
         "1:14",
