@@ -1043,6 +1043,7 @@ def test_two_runs_are_compared_for_everyone_and_for_a_part(app, page, city):
     assert walks("true") in walk.inner_text()
     page.get_by_label("Saved segment").select_option("low_income")
     page.get_by_role("heading", name="short_walks beside base for low_income").wait_for()
+    page.wait_for_function("!document.querySelector('.cresult.cdim')")
     assert walks("income < 60000") in walk.inner_text() and walks("true") != walks("income < 60000")
     assert "f.households=income" in page.url
 
@@ -1118,6 +1119,28 @@ def test_a_study_alone_stands_beside_its_own_run_of_the_project(app, page, city)
     page.wait_for_function("document.querySelector('.ctitle h1')?.innerText === 'limits beside base'")
     runs.get_by_label("Tick base").uncheck()
     page.wait_for_function("document.querySelector('.ctitle h1')?.innerText === 'limits'")
+
+
+@pytest.mark.parametrize("look", ["chose", "could"])
+def test_the_results_keep_still_while_new_numbers_are_worked_out(app, page, look):
+    """Else the answer moves what is under the mouse, and a click that it comes in the middle of is lost."""
+    go(page, app, f"results?base=base&runs=short_walks&show={look}")
+    page.locator(".cresult").wait_for()
+    late: list = []
+    page.route(re.compile(r"/api/dashboard\?"), lambda route: late.append(route))
+    page.get_by_label("Saved segment").select_option("low_income")
+    clear = page.get_by_role("button", name="Clear filters")
+    clear.hover()
+    tops = "[...document.querySelectorAll('.cwho, .cask, .cresult')].map((e) => e.getBoundingClientRect().top)"
+    before = page.evaluate(tops)
+    page.mouse.down()
+    sees(page, "Working out")
+    assert page.evaluate(tops) == before
+    late[0].continue_()
+    page.wait_for_function("!document.querySelector('.cresult.cdim')")
+    assert page.evaluate(tops) == before
+    page.mouse.up()
+    clear.wait_for(state="detached")
 
 
 def test_a_limit_added_to_a_filter_leaves_its_other_end_as_it_was(app, page):
@@ -1250,7 +1273,7 @@ def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
     page.reload()
     card.get_by_text("by zone of work zone").wait_for()  # the address has it all
     page.get_by_role("checkbox", name="short_walks").uncheck()
-    page.get_by_role("heading", name="base", exact=True).wait_for()  # a run alone has its own numbers
+    page.get_by_role("heading", name="base for low_income", exact=True).wait_for()  # a run alone has its own numbers
     card.get_by_role("heading", name="The most").wait_for()
 
 
