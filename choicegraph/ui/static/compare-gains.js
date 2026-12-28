@@ -130,7 +130,7 @@ function Note({ view, main, per }) {
       ${same ? ` Of the ${amount(view, main, Math.abs(all))}${per}, ${amount(view, main, Math.abs(kept))} is what ${all < 0 ? "the trips they still make got worse by" : "the trips they made anyway got better by"}. The rest is from trips that they changed.` : ""}</p>
     ${view.in_money ? html`<p class="mut">A dollar is worth less to those who have more of them. A minute counts the same for everybody.${vot ? ` Here an hour is ${view.currency}${vot.value} for everyone: ${vot.source}.` : ""}</p>` : null}
     ${asked < there ? html`<p class="mut">Worked out for ${whole(asked)} of the ${whole(there)} households, evenly spread.</p>` : null}
-    ${view.notes.map((n) => html`<p class="mut" key=${n}>${sentence(n)}.</p>`)}
+    ${view.notes.map((n) => html`<p class="mut" key=${n}>${sentence(n)}</p>`)}
     <p class="mut">Not in here: what the scenario costs to build and run, what tolls, fares and fuel tax bring in, crashes and emissions. <a class="link" href=${GUIDE} target="_blank" rel="noreferrer">How it is worked out</a></p>
   </div>`;
 }

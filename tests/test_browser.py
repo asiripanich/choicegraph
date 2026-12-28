@@ -2735,6 +2735,7 @@ def test_a_study_is_made_in_the_sheet_run_and_read_with_no_file_opened(app, page
     }  # fmt: skip
     page.get_by_role("button", name="Run walking").click()
     sees(page, "from -20% to +50%", ".rs-varies")
+    page.get_by_text(re.compile(r"^It takes \d+ draws or more to say which input moves a result most\.$")).wait_for()
     page.get_by_role("button", name=re.compile(r"^Start \d+ runs$")).click()
     page.get_by_role("heading", name="walking finished").wait_for(timeout=120_000)
     done = page.locator(".rs-count").inner_text()
