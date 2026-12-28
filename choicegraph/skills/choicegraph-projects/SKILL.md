@@ -262,12 +262,12 @@ another machine, pick a port with `--port N` and forward that port over SSH.
 | the run to use fewer cores (shared machine, a fair timing) | `--cores 2` |
 | a step to use less working memory | `chunk_mb:` in `local.yaml` (default 256) |
 
-With nothing set, the run uses the memory available at start less 10% of the machine's, and runs in one
-piece if that fits. `choicegraph lint PROJECT --blocks` prints the plan without running: the phase of each step, the
-memory it should take, and each step that blocks cannot run, with the reason. Read it before you promise a memory bound:
+With nothing set, the run uses the memory available at start less 10% of the machine's, and runs in one piece if that fits. `choicegraph lint PROJECT --blocks`
+prints the plan: the phase of each step, the memory it should take, and each step that blocks cannot run, with the reason. Read it before you promise a memory bound:
 
-- Steps where households meet (shadow prices, lot capacity) and all before them run once on everyone, in the shared phase.
-  The steps after them go in blocks. Only a project whose last step is such a step stays in one piece.
+- Steps where households meet before there are tours (shadow prices), and all before them, run once on everyone, in the shared phase. The rest go in
+  blocks, and one of those where households meet (lot capacity) runs on everyone together between blocks. `blocks: 1` on a step (in its file, or under `steps:` in
+  project.yaml) asks for that, for a mean, a rank or a count over all households; `blocks: 4` gives it a number of its own.
 - When `inputs:` names no households file (an adapter makes them), `--memory` cannot count them: give `--blocks B`.
 - `--from`, `--until` and `--checkpoint` do not go with blocks, and a run in blocks makes none of the checkpoints `save:` asks for.
 

@@ -29,6 +29,7 @@ The choices are the same whichever way a run is split, and a run that cannot be 
 | the run to use more cores | `--workers N` (or `auto`) | N blocks run at the same time |
 | the run to use fewer cores (a shared machine, many scenarios, a fair timing) | `--cores N` (or `cores:`) | every thread and process is held to N |
 | exactly B blocks | `--blocks B` | overrides the number the budget picks |
+| one step on every household together, or in its own blocks | [`blocks:` on the step](#blocks-for-one-step-blocks) | the run is divided again between its steps |
 | a step to use less working memory | `chunk_mb:` | smaller chunks inside a step |
 
 With nothing set, the run is given the memory available when it starts (as the OS reports it) less a margin of 10% of the machine's RAM, and runs in one piece if that fits. In a container both are of its limit. Files that the system only keeps in memory to read them again count as available. The run prints the figure and how it was worked out.
@@ -49,14 +50,15 @@ its shadow prices. The run then says that the shared phase alone is over the bud
 
 - One piece, when its estimate fits. Otherwise as many blocks at once as the cores (up to 8) and 85% of the budget allow, with at least
   100,000 households in each, since each block pays a fixed cost to start. If no such pick fits, one block at a time, in the fewest
-  blocks that fit. All three phases are counted.
+  blocks that fit. Every phase is counted.
 - The estimates are lines through measured runs of the MTC region (`FIGURES` in `core/parallel/budget.py`), meant to be a little high.
   A project whose steps are bigger or smaller sees other real figures, and a run in blocks prints them: each phase's peak beside its
   estimate, and the memory a household took in the busiest block.
 - Blocks pay off when the households, not the zones, set the peak. At 100,000 households two blocks at once are no better than one piece.
 - The households are counted from the file that `inputs:` names for `households`, and `sample:`. When they come from a python adapter
   or a `data:` function they can't be counted, so give `--blocks`.
-- When the shared phase makes tour or trip rows, blocks would not bound the peak. The plan names the step, and the run stays in one piece.
+- When a loop has tour or trip rows before it, or a step that makes them can't run in blocks, one process holds them all and blocks would not
+  bound the peak. The plan names the step, and the run stays in one piece.
 
 </details>
 
@@ -110,7 +112,7 @@ blocks, two at a time. Households go to a block by a keyed draw, so the split is
 
 What runs where:
 
-- **Shared:** every step up to the last one where households meet: shadow prices, `with: pnr`, the mean of
+- **Shared:** the first steps, up to the last one where households meet before there are tours: shadow prices, the mean of
   `scale_operating_cost`. With `--workers N` it runs on N processes, each with a share of the households, which add up the zone
   counts of every shadow price round (the choices and prices are those of one process) and the costs behind the mean;
   with `shadow_pricing:` on a choice among entities or for choosers of no household (firms), or `with: pnr`, it stays one
@@ -118,11 +120,13 @@ What runs where:
 - **Blocks:** each block loads its households, runs every step left, saves and leaves. It holds every zone, truck and other row
   that belongs to no household too: what these choose, and the trips `od_matrices` counts of them, count once in the run.
   A person whose household is empty, where entities.yaml allows it (`missing: ok`), is in the first block, with that person's tours and trips.
+- **Together:** every household again, for a step after that where households meet, such as `with: pnr` (a car park fills up), or one that
+  says [`blocks: 1`](#blocks-for-one-step-blocks). Then blocks again.
 - **Combine:** merges the blocks' files, adds up trip matrices, runs the steps that run once, such as the matrices
   file and road assignment.
 
 Some steps can't run in blocks, such as one that counts the choices of every household into the zones. `choicegraph lint --blocks`
-names each of them, and why ([what a step of your own may do](models/write-your-own-step.md#5-blocks-and-chunks)).
+names each of them, why, and whether `blocks: 1` lets it run ([what a step of your own may do](models/write-your-own-step.md#5-blocks-and-chunks)).
 
 A row goes with one household, the one its first link leads to. A row that also links to a person of another household,
 such as a lift with a driver and a rider, may be in one block and what it links to in another. With
@@ -137,6 +141,43 @@ A python summary that reads a household table keeps the columns it reads whole i
 (`reads: [trips.auto_distance]`), or have it take other [summaries](models/summaries.md) instead (`summaries: [trips_by_zone]`).
 
 Blocks do not go with `--from`, `--until` or `--checkpoint`.
+
+## Blocks for one step: `blocks:`
+
+Most steps run in the run's blocks. A step can say its own number, and `1` is every household together:
+
+```{raw} html
+:file: _generated/showcase/blocks-per-step.html
+```
+
+```yaml
+# project.yaml
+steps:
+  activitysim.tour_mode_choice: {blocks: 1}    # every tour of the region at once
+  activitysim.trip_mode_choice: {blocks: 4}    # larger blocks, or smaller ones
+```
+
+- **When to use it.** `blocks: 1` for a step that needs everybody: one that works out a mean, a rank or a count over all households, or limits
+  a total. A number of its own for a step that needs more memory than the others (more blocks), or less.
+- **It changes no choice of a shipped model.** A step's `blocks:` says how it is run, so a run in one piece takes no notice of it.
+- **What it costs.** Every change of blocks starts new processes, which load what the ones before saved: with 500,000 households of the
+  MTC region, one step together takes the run from 172 s to 202 s (4 cores). Steps next to each other with the same number share their blocks.
+- **Its memory.** A step that runs together holds the tables of every household, but computes them in chunks: 1.3 GB in that run, where four blocks
+  at once take 3.7 GB. Large blocks run fewer at once when they would not fit the budget.
+- Tours and trips are not in memory twice, and the numbers need not divide each other: a block reads each save that holds some of its households.
+
+A step where households meet runs together by itself, so it needs no `blocks:`, and any number but 1 is refused there. `choicegraph lint --blocks`
+shows the plan:
+
+```text
+shared: 4 steps (shadow pricing)
+blocks: from activitysim.auto_ownership to activitysim.vehicle_allocation
+together: activitysim.tour_mode_choice (blocks: 1)
+blocks: from activitysim.school_escort_tour_modes to activitysim.trip_scheduling
+4 blocks: activitysim.trip_mode_choice
+blocks: from activitysim.school_escort_trip_modes on
+combine: activitysim.write_trip_matrices (runs once, after every block)
+```
 
 ## A demand and supply loop in blocks
 

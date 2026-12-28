@@ -111,9 +111,9 @@ class Plan:
         if not said:
             return ""
         return (
-            f"in a run in blocks, this code gets the number of its block's rows, not of all rows: {'; '.join(said)}. Work "
-            "it out in the `python:` function of the input, which gets the whole table, or run with `--blocks 1` "
-            "(docs/models/write-your-own-step.md, Blocks and chunks)"
+            f"in a run in blocks, this code gets the number of its block's rows, not of all rows: {'; '.join(said)}. Give "
+            "the step `blocks: 1`, so that it runs on every household together, or work it out in the `python:` function of "
+            "the input, which gets the whole table (docs/models/write-your-own-step.md, Blocks and chunks)"
         )
 
     @property
@@ -297,9 +297,8 @@ def _plan(project: Project, graph: SystemGraph, apart: bool = True) -> Plan:
     asked = {k: n for k, (pkg, i) in enumerate(order) if (n := pkg.steps[i].blocks) is not None}
     meets = {k: m for k, (pkg, i) in enumerate(order) if (m := pkg.steps[i].meets(decl, partitioned)).why}
     summed = {k for k, m in meets.items() if m.summed}
-    alike = {k: ASKED for k, n in asked.items() if n == 1} | {
-        k: m.why for k, m in meets.items()
-    }  # step -> why together
+    # the steps that every household runs together, with why
+    alike = {k: ASKED for k, n in asked.items() if n == 1} | {k: m.why for k, m in meets.items()}
     # the shared phase ends before a step that asks for blocks, and with the last step that runs together before there are
     # tours or trips: from then on it would hold most of what a run holds
     until = min([k for k, n in asked.items() if n > 1], default=len(order))
@@ -362,14 +361,10 @@ def _plan(project: Project, graph: SystemGraph, apart: bool = True) -> Plan:
         if planned.phase == TOGETHER and wrong:
             plan.problems.append(f"--blocks: {planned} {wrong}")
         elif planned.phase == BLOCKS and says.refused:
-            hint = (
-                ""
-                if wrong or planned.blocks
-                else ". With blocks: 1 in its settings it runs on every household together"
-            )
-            plan.problems.append(
-                f"--blocks: {planned} {says.refused.removesuffix('.') if hint else says.refused}{hint}"
-            )
+            said = says.refused
+            if not wrong and not planned.blocks:
+                said = f"{said.removesuffix('.')}. With blocks: 1 in its settings it runs on every household together"
+            plan.problems.append(f"--blocks: {planned} {said}")
         if planned.phase == BLOCKS or says.phase != BLOCKS:
             planned.phase, planned.why = says.phase, says.why
         for table, name in writes:

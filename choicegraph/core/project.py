@@ -1117,6 +1117,7 @@ class Project:
         self._ran = list(dict.fromkeys([*tables_only, *(p for p, _ in self.plan.steps)]))
         self._made.update(made)
         self._matrices.update(averages)
+        self.log._shadow.clear()  # those of the last pass are here, and come after the others'
         for rounds in shadow_rounds:
             self.log._take_shadow(rounds)
         for row in rows:

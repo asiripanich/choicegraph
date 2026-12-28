@@ -7,7 +7,17 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from blockdata import ENTITIES, city_project, plan_of, shadow_with_tours, whole_run, workplaces
+from blockdata import (
+    ENTITIES,
+    assert_same_choices,
+    city_project,
+    edit,
+    in_blocks,
+    plan_of,
+    shadow_with_tours,
+    whole_run,
+    workplaces,
+)
 from choicegraph.cli import main
 from choicegraph.core.launch import RunRequest
 from choicegraph.core.packages.phases import COMBINE, ONCE, SHARED
@@ -17,29 +27,6 @@ from choicegraph.core.world.layout import Layout
 from choicegraph.errors import SpecError
 from citydata import copy_city, copy_loop
 from sequence_project import SCHEDULE
-
-
-def edit(path: Path, *pairs: tuple[str, str], more: str = "") -> None:
-    """Put each new text in the place of the old one in the file, and `more` at its end."""
-    text = path.read_text(encoding="utf-8")
-    for old, new in pairs:
-        assert old in text, old
-        text = text.replace(old, new)
-    path.write_text(text.rstrip() + "\n" + more, encoding="utf-8")
-
-
-def in_blocks(project, out, n=3, at_once=2):
-    """The run in n blocks, and what it says it did."""
-    plan = plan_of(project)
-    assert not plan.problems, plan.problems
-    outcome = blocks.run(RunRequest(project, quiet=True), plan, n, at_once, out=out)
-    return load(out), outcome
-
-
-def assert_same_choices(one, many) -> None:
-    key = ["model", "key"]
-    a, b = (run.log.choices().sort(key).drop("run") for run in (one, many))
-    assert a.height and a.equals(b)
 
 
 def no_accessibility(city: Path) -> Path:

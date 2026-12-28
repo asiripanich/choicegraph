@@ -691,10 +691,11 @@ class ChoiceLog:
         for model, each in marks.items():
             models[model]["rounds"] = add_marks(each) if models[model]["chooser"] in partitioned else each[0]
         (folder / "models.json").write_text(json.dumps(models, indent=1), encoding="utf-8")
-        for name, where in (("loop", record), ("demand", folder), ("shadow_rounds", folder)):
-            if (saves[0] / f"{name}.parquet").exists():
+        # the last part lists the shadow pricing rounds of those before it too
+        for name, where, at in (("loop", record, 0), ("demand", folder, 0), ("shadow_rounds", folder, -1)):
+            if (saves[at] / f"{name}.parquet").exists():
                 where.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(saves[0] / f"{name}.parquet", where)
+                shutil.copy2(saves[at] / f"{name}.parquet", where)
         skims = pl.concat([pl.read_parquet(save / "skims.parquet") for save in saves])
         skims.unique(subset=["run", "model"], keep="first", maintain_order=True).write_parquet(folder / "skims.parquet")
 

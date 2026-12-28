@@ -5,7 +5,19 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from blockdata import MODE, plan_of, shadow_with_tours, whole_run
+import pnr_capacity_project
+from blockdata import (
+    MODE,
+    assert_same_choices,
+    check_loop_run,
+    check_same_run,
+    edit,
+    in_blocks,
+    loop_with_shared_phase,
+    plan_of,
+    shadow_with_tours,
+    whole_run,
+)
 from choicegraph.core.launch import RunRequest
 from choicegraph.core.packages.phases import SHARED
 from choicegraph.core.parallel import blocks, budget
@@ -14,8 +26,6 @@ from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.world.layout import WORKING, Layout
 from choicegraph.core.world.share import overlap
 from choicegraph.errors import SpecError
-from test_blocks import check_loop_run, check_same_run, loop_with_shared_phase
-from test_blocks_whole_tables import assert_same_choices, edit, in_blocks
 
 # a number that every tour takes part in, the choices of a model that ran before, and what a zone gets from every tour
 MORE_STEPS = '''
@@ -179,6 +189,7 @@ def test_shadow_prices_after_the_tours_are_those_of_one_process(tmp_path, method
     assert_frame_equal(*(run.log.choices().sort(key).drop("run") for run in (one, many)))
     prices = [pl.read_parquet(Layout(tmp_path / run).shadow / "workplace_location.parquet") for run in ("one", "many")]
     assert_frame_equal(*prices)
+    assert_frame_equal(one.log.shadow_rounds, many.log.shadow_rounds)
 
 
 @pytest.mark.slow
@@ -234,4 +245,21 @@ def greet(step):
     one = whole_run(project, tmp_path / "one")
     many, _ = in_blocks(project, tmp_path / "many", 2, 2)
     check_loop_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
+    assert_same_choices(one, many)
+    assert_frame_equal(one.log.shadow_rounds, many.log.shadow_rounds)
+
+
+@pytest.mark.slow
+def test_a_car_park_fills_up_with_the_cars_of_every_block(tmp_path):
+    """Its spaces go to who comes first of the whole region, and the tours that find none choose again."""
+    project = pnr_capacity_project.make(tmp_path / "project", pnr_capacity_project.PNR % "latest")
+    edit(project / "project.yaml", more="steps:\n  trips.lots: {blocks: 3}\n")
+    plan = plan_of(project)
+    assert not plan.problems and parts(plan) == [
+        ("3 blocks", ["lots"]),
+        ("together", ["tour_mode_choice"]),
+    ]
+    one = whole_run(project, tmp_path / "one")
+    many, _ = in_blocks(project, tmp_path / "many", 2, 2)
+    check_same_run(one, many, [("tours", "tour_id"), ("zones", "zone_id")])
     assert_same_choices(one, many)

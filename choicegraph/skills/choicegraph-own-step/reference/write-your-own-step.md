@@ -216,8 +216,8 @@ to own one. The share drawn is the share expected, give or take the noise of dra
 The target is a share of all households, so households meet inside the step. The kind says so with
 `meets`, and a run in blocks (`--blocks`, `--workers`) runs such a step in the shared phase, on every household
 together, with everything before it in the run order. The location choices with shadow prices are in the shared
-phase already. Placed *after* auto ownership, the step would pull auto ownership into the shared phase too, and
-`--blocks` would refuse the project. So the example's `run:` puts it first:
+phase already. Placed *after* auto ownership, the step would pull auto ownership into the shared phase too, which runs
+on fewer cores. So the example's `run:` puts it first:
 
 `project.yaml`:
 
@@ -233,17 +233,28 @@ for every stage that `run:` does not name, in the package's own order.
 ## 5. Blocks and chunks
 
 A run in blocks (`--blocks N`, `--memory`, `--workers`) cuts the households into parts and runs the parts one after the other
-or side by side. A step of your own meets that in three ways:
+or side by side. **A step that needs everybody says `blocks: 1`**, and then runs on every household together, whatever the run does with
+the other steps ([Blocks for one step](https://cg.amarin.dev/stable/workers-memory-chunks.html#blocks-for-one-step-blocks)):
+
+```yaml
+steps:
+  - python: steps.relative_income
+    reads: [households]
+    writes: [households.relative_income]
+    blocks: 1
+```
+
+Without it, this is what a step of your own meets:
 
 | the step | in a run in blocks |
 |---|---|
 | a Python step that reads or writes columns of households, persons, tours or trips | runs in every block, on that block's rows. The columns it names under `reads:` and `writes:` are what it touches |
-| a Python step that works out one number from all the rows, such as the mean income of the households or a rank | runs in every block, and **gets the number of that block's rows**. `choicegraph lint` and a run in blocks [say so in a note](#a-number-from-all-the-rows), where the code shows it. Work it out where the table is read: the [`python:` function of an input](https://cg.amarin.dev/stable/models/inputs.html#adapters) gets the whole table |
-| a step that reads a table the blocks divide, or `log`, and writes a whole table (`zones`) or a measure | **refused**, with the step named: each block would count its own households only. Write the count as a [summary](summaries.md) instead: it runs once on every household |
+| a Python step that works out one number from all the rows, such as the mean income of the households or a rank | runs in every block, and **gets the number of that block's rows**. `choicegraph lint` and a run in blocks [say so in a note](#a-number-from-all-the-rows), where the code shows it. Give the step `blocks: 1` |
+| a step that reads a table the blocks divide, or `log`, and writes a whole table (`zones`) or a measure | **refused**, with the step named: each block would count its own households only. Give the step `blocks: 1`, or write the count as a [summary](summaries.md) when no later step reads it |
 | a step that adds rows of trips (or of another table the blocks divide) and reads whole tables only, such as truck trips made from `zones`, or a model that makes the tours of firms | runs in every block, and each row stays in one of them: with the person, tour or household it links to, or in the first when it links to none. (A row of a person that the run does not hold, such as one left out by `sample:`, is in no block.) Make such rows in a step of their own: one that also reads persons gives every block's copy of a row of no household, and the run stops when it puts the blocks together |
 | a `then:` hook that writes a whole table or a measure | **refused** in the same way, as a block hands it only its own households' choices |
 | a step that reads a table the blocks divide and writes nothing | **refused**, for the same reason |
-| a step that writes columns of tours and reads from `log` the choices of a model that chose before the households were divided, such as a workplace with shadow prices | **refused**: a block's log holds only what the block chose. A step reads the models that its code or its `with:` names, and every model when it takes the log whole (`step.log.count()`, `step.log.choices()` with no filter on `model`) or puts a name together (`f"{purpose}_mode"`). Name the one it needs: `step.log.choices("tour_mode")` |
+| a step that reads the choices of earlier models from `log` | runs in every block. The log has every earlier choice of that block's households |
 | a step that reads only `log` and whole tables, and writes nothing | runs once, in the combine phase, on the whole log. In a [loop](https://cg.amarin.dev/stable/models/loops.html) it is refused |
 | a step or a `then:` hook that runs in every block and writes a file to `step.outputs`, or gives a loop's pass a number with `step.report` | **refused**: the run would keep one block's file or number, or none. Do that in a step of its own with `writes: []`, which runs once after the blocks |
 | a step or a `then:` hook that asks `step.world.new_keys` for the keys of new households, persons, tours or trips | **refused**: each block counts on from its own last key, so two would give the same one. Make a key [from the row it is for](steps.md#keys-of-new-rows) |
@@ -257,12 +268,12 @@ A file that a step writes anywhere else, with a path of its own, is written once
 
 ```text
 note: in a run in blocks, this code gets the number of its block's rows, not of all rows: packages/travel/steps.py:8
-(travel.relative_income) mean() over households. Work it out in the `python:` function of the input, which gets the whole
-table, or run with `--blocks 1` (docs/models/write-your-own-step.md, Blocks and chunks)
+(travel.relative_income) mean() over households. Give the step `blocks: 1`, so that it runs on every household together, or
+work it out in the `python:` function of the input, which gets the whole table (docs/models/write-your-own-step.md, Blocks and chunks)
 ```
 
 - It is a note: lint finds no problem and the run goes on. A number that is only a limit or a check may be fine as it is.
-- A column that a model of the run chose is in no input. Run such a step with `--blocks 1`, which needs the memory for every household.
+- The [`python:` function of an input](https://cg.amarin.dev/stable/models/inputs.html#adapters) gets the whole table too, which costs no step of its own. It has no column that a model of the run chose.
 - It looks for `mean`, `sum`, `median`, `quantile`, `rank`, `std`, `var`, `max`, `min`, `n_unique`, `qcut`, `cum_sum` and `pl.len()`, and leaves out what goes group
   by group (`.over("household")`, `group_by(...).agg(...)`), tables that every block holds whole (`zones`) and steps that run once for everybody.
 - It says only what the code shows. It does not see `households.height`, the first rows of a sorted table, SQL, or what another file or
