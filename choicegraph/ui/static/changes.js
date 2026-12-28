@@ -43,7 +43,7 @@ function askingWords({ items, older, made }) {
 }
 
 // the two ways back of the first of them: to what it was when the app started, and to what it was before any change
-const backTo = (words) => words === "not there" ? "Take it out again" : words.startsWith("as ") ? `Leave it ${words}` : `Back to ${words}`;
+const backTo = (words) => ({ "not there": "Take it out again", "switched off": "Switch it off again" })[words] || (words.startsWith("as ") ? `Leave it ${words}` : `Back to ${words}`);
 const back = ([c, ...more]) => more.length ? ["Revert only what changed since", `Revert all ${more.length + 1}`] :
   c.held_changed ? ["Put it back with them", "Put it back without them"] : [backTo(shown(c, c.held)), c.here ? backTo(shown(c, c.was)) : "Revert it"];
 

@@ -250,6 +250,24 @@ def many_numbers(camera: Camera) -> None:
     camera.shoot("ui-many-numbers")
 
 
+def term_lines(camera: Camera) -> None:
+    """A term that is open with a copy of it being written, and one that is switched off."""
+    page = camera.page
+    camera.go("activitysim.auto_ownership")
+    page.get_by_role("button", name="2 drivers", exact=True).click()
+    page.get_by_role("button", name="Switch off term 1").click()
+    page.get_by_role("button", name="Switch on: 2 drivers").wait_for()
+    page.get_by_role("button", name="3 drivers", exact=True).click()
+    page.get_by_role("button", name="Copy term 1").click()
+    page.get_by_text("Gets a number of its own").wait_for()
+    page.keyboard.type("5")
+    page.mouse.move(0, 0)
+    camera.shoot("ui-term-lines")
+    page.keyboard.press("Escape")
+    page.get_by_role("button", name="Revert all").click()
+    page.get_by_text("Everything is back as it was").wait_for()
+
+
 def started(project: Path, run: str, step: str, times: int) -> None:
     """Wait until a run has started a step this many times."""
     progress = project / "runs" / run / "progress.jsonl"
@@ -554,6 +572,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         models(camera)
         formulas(camera)
         many_numbers(camera)
+        term_lines(camera)
         edits(camera)
         settings(camera, project)
         only_what_changed(camera, project)

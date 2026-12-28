@@ -62,7 +62,7 @@ On a phone, a formula has a page of its own, with keys for `p.`, `hh.`, `×` and
 
 ![Nine numbers of auto_ownership with one frame around them, and the bar under the table: multiply by 0.9 gives 2.395 to 8.623, and the button Change all 9](https://cg.amarin.dev/stable/_images/ui-many-numbers.png)
 
-Drag over the numbers that you mean, as in a spreadsheet. The bar under the table says how many they are and from what to what, and what they would become.
+Drag over the numbers, as in a spreadsheet. The bar under the table says how many they are, from what to what, and what they would become.
 
 | To | Do |
 |---|---|
@@ -103,6 +103,31 @@ On a Mac, press ⌘ for Ctrl.
 On a phone, a number has keys of its own, with a ±. Tap the number of a row, or drag the round corner, to choose more.
 
 ![Three phone screens: a number with the keys under the table, a row that is chosen with ×0.9 typed, and the row after it](https://cg.amarin.dev/stable/_images/ui-many-numbers-phone.png)
+
+## Move, copy and switch off terms
+
+
+![The table of auto_ownership: the term 2 drivers switched off, in grey, the term 3 drivers open with its tools, and a copy of it being written for 5 drivers, which gets a number of its own](https://cg.amarin.dev/stable/_images/ui-term-lines.png)
+
+Click the name of a term to open it.
+
+| To | Do | Or press |
+|---|---|---|
+| move it | drag it by its name | Alt+↑ or Alt+↓ |
+| copy it, with a number of its own | **Copy** | Alt+Shift+↓ |
+| switch it off, and on again | **Switch off**, **Switch on** | Ctrl+/ |
+
+What does a term do? Switch it off, and run. It keeps its numbers, and stays in the file as a comment:
+
+```yaml
+utilities:
+  # - p.coef_drivers_2[alt] * (chooser.num_drivers == 2)   # 2 drivers
+  - p.coef_drivers_3[alt] * (chooser.num_drivers == 3)   # 3 drivers
+```
+
+- **A copy starts with the same numbers**, as numbers of its own. Change what it is about, such as 3 drivers to 5, and press Enter.
+- **Several terms** move or go off together: choose their rows by number.
+- **The order is for reading**, and changes no utility. **Undo** takes a move back.
 
 ## Options and nests
 

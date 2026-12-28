@@ -829,13 +829,17 @@ def number(page, name: str):
     return page.locator(f'.sheet .num[aria-label^="{name}"]')
 
 
-def drag(page, start, end) -> None:
+def drag_to(page, start, end) -> None:
     (x, y), (u, v) = (
         (b["x"] + b["width"] / 2, b["y"] + b["height"] / 2) for b in (start.bounding_box(), end.bounding_box())
     )
     page.mouse.move(x, y)
     page.mouse.down()
     page.mouse.move(u, v, steps=4)
+
+
+def drag(page, start, end) -> None:
+    drag_to(page, start, end)
     page.mouse.up()
 
 
@@ -1052,6 +1056,257 @@ def test_a_phone_has_number_keys_with_a_minus_and_a_way_to_the_next_number(app, 
     keys.wait_for(state="hidden")
     sees(page, "1 number changed", ".savebar")
     window.close()
+
+
+def lines_of(spec: Path) -> list[str]:
+    """The terms of a spec as its file has them, each by the first word that it reads: "# b_pass" for one that is a comment."""
+    text = spec.read_text(encoding="utf-8").partition("\nutilities:\n")[2].partition("\n\n")[0]
+    return [f"{off}{name}" for off, name in re.findall(r"^  (# )?- (?:>-\n(?:  #)? +)?p\.(\w+)", text, re.M)]
+
+
+def rows_of(page) -> list[str]:
+    """The rows of the table by what they are called, those that are switched off with a # in front."""
+    return page.locator(".sheet .row .tl").evaluate_all(
+        "(all) => all.map((e) => `${e.closest('.offr') ? '# ' : ''}${e.firstChild.data}`)"
+    )
+
+
+def has_rows(page, *rows: str) -> None:
+    assert once(page, lambda: rows_of(page), lambda got: got[: len(rows)] == [*rows])
+
+
+def holds_keyboard(page) -> str:
+    """The row that has the keyboard, and what of it: the name, a number or a button."""
+    return page.evaluate(
+        """() => { const at = document.activeElement, row = at.closest("[data-own], [data-off]");
+            return `${row.querySelector(".tl").firstChild.data}: ${at.matches(".tb") ? "name" : at.getAttribute("aria-label") || at.innerText}`; }"""
+    )
+
+
+def test_a_line_is_moved_with_keys_by_its_name_and_with_its_buttons(app, page, city):
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    was = spec.read_bytes()
+    order = lines_of(spec)
+    assert order == ["asc", "b_cost", "b_one_car", "b_pass", "b_walk_dist", "b_bike_dist"]
+    go(page, app, "travel.tour_mode")
+    car = page.get_by_role("button", name="B one car")
+    car.click()
+    page.keyboard.press("Alt+ArrowUp")
+    page.keyboard.press("Alt+ArrowUp")  # the second waits for the first
+    has_rows(page, "B one car", "Constant", "Several parts", "B pass")
+    once(page, lambda: lines_of(spec), lambda got: got == ["b_one_car", "asc", "b_cost", *order[3:]])
+    assert holds_keyboard(page) == "B one car: name"
+    assert car.get_attribute("aria-expanded") == "true"  # the open row is still open
+    assert page.get_by_role("button", name="Move up").is_disabled()
+    page.keyboard.press("Alt+ArrowUp")  # it is the first
+    page.get_by_role("button", name="Move down").click()
+    has_rows(page, "Constant", "B one car", "Several parts")
+    assert holds_keyboard(page) == "B one car: Move down"  # so that it can be pressed again
+    page.keyboard.press("Enter")
+    has_rows(page, "Constant", "Several parts", "B one car", "B pass")
+    once(page, spec.read_bytes, lambda got: got == was)
+    # with the mouse, by its name: Escape lets it go where it was
+    last = page.get_by_role("button", name="B pass")
+    for key in "Escape", None:
+        drag_to(page, last, page.get_by_role("button", name="Constant"))
+        assert page.locator(".drop:not(.after)").count() == 1 and page.locator(".dragging").count() == 1
+        if key:
+            page.keyboard.press(key)
+            last.hover()
+        page.mouse.up()
+        assert not page.locator(".drop, .dragging").count()
+    has_rows(page, "B pass", "Constant", "Several parts", "B one car")
+    assert lines_of(spec) == ["b_pass", *order[:3], *order[4:]]
+    assert not page.get_by_role("button", name="Edit term 1", exact=True).count()  # letting it go is no click
+    page.get_by_role("button", name="Undo", exact=True).click()
+    has_rows(page, "Constant", "Several parts", "B one car")
+    once(page, spec.read_bytes, lambda got: got == was)
+
+
+def test_a_number_and_several_rows_go_along_when_their_lines_move(app, page, city):
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    go(page, app, "travel.tour_mode")
+    number(page, "Constant, Bus").click()
+    page.keyboard.type("0.25")
+    page.keyboard.press("Alt+ArrowDown")  # what is typed is saved, and stays under the keyboard
+    has_rows(page, "Several parts", "Constant", "B one car")
+    assert once(page, lambda: holds_keyboard(page), lambda at: at.startswith("Constant: Constant, Bus, was 0.3"))
+    assert "asc,low,,,-1.5,0.1,0.25," in (city / CSV).read_text(encoding="utf-8")
+    page.locator('.row[data-term="1"] > .rn').click()
+    page.keyboard.press("Shift+ArrowDown")
+    sees(page, "Switch off 2 terms", ".rbar")
+    page.keyboard.press("Alt+ArrowDown")
+    has_rows(page, "Several parts", "B pass", "Constant", "B one car")
+    assert lines_of(spec) == ["b_cost", "b_pass", "asc", "b_one_car", "b_walk_dist", "b_bike_dist"]
+    once(page, lambda: page.locator(".tr[data-in]").count(), lambda n: n == 2)  # they are still chosen
+    page.get_by_role("button", name="Switch off 2 terms").click()
+    has_rows(page, "Several parts", "B pass", "# Constant", "# B one car")
+    assert lines_of(spec) == ["b_cost", "b_pass", "# asc", "# b_one_car", "b_walk_dist", "b_bike_dist"]
+    sees(page, "3 things changed", ".savebar")
+    page.keyboard.press("ControlOrMeta+Z")
+    has_rows(page, "Several parts", "B pass", "Constant", "B one car")
+
+
+@pytest.mark.parametrize(
+    ("row", "says", "file"),
+    [
+        ("Constant", "Constant, Bus", "asc,low,,,-1.5,0.1,12.75,"),
+        ("B one car", "B one car, Drive alone", "b_one_car,,,12.75,"),
+        ("Several parts", "Several parts, Wtp ivt, Bus", "wtp_ivt,,,,,0.20,12.75,0.12,"),
+    ],
+)
+def test_a_number_is_typed_to_its_end_while_the_answer_to_a_move_comes(app, page, city, row, says, file):
+    """In a row that stays where it is, in the one that moves up, and in the one that this moves down."""
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="B one car").click()
+    with held_back(page, "/api/edit"):
+        page.keyboard.press("Alt+ArrowUp")
+        number(page, says).click()
+        page.keyboard.type("1")
+    has_rows(page, "Constant", "B one car", "Several parts")
+    page.wait_for_timeout(100)  # a frame or two
+    assert holds_keyboard(page).startswith(f"{row}: {says}")
+    page.keyboard.type("2.75")
+    page.keyboard.press("Enter")
+    settled(page)
+    assert file in (city / CSV).read_text(encoding="utf-8")
+
+
+def test_a_number_is_typed_to_its_end_while_a_term_above_it_goes(app, page, city):
+    """Each row under it is drawn at another place then."""
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="Constant", exact=True).click()
+    with held_back(page, "/api/edit"):
+        page.get_by_role("button", name="Delete term 1").click()
+        number(page, "B pass").click()
+        page.keyboard.type("125")
+        page.keyboard.press("ArrowLeft")
+    has_rows(page, "Several parts", "B one car", "B pass")
+    page.wait_for_timeout(100)  # a frame or two
+    page.keyboard.type(".")  # where the caret was
+    page.keyboard.press("Enter")
+    settled(page)
+    assert "b_pass,,12.5" in (city / CSV).read_text(encoding="utf-8")
+
+
+def test_a_term_is_written_to_its_end_while_a_term_above_it_goes(app, page, city):
+    """What writes it is drawn at another place then, and the keyboard stays in the formula, or in the name."""
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="Constant", exact=True).click()
+    with held_back(page, "/api/edit"):
+        page.get_by_role("button", name="Delete term 1").click()
+        page.locator('.row[data-term="3"] .ft').click()
+        page.locator(".fline input:focus").wait_for()
+        page.keyboard.press("End")
+        page.keyboard.type(" * 1")
+    has_rows(page, "Several parts", "B one car")
+    page.keyboard.type("0")
+    page.keyboard.press("Enter")
+    once(page, lambda: "  - p.b_pass * transit_pass * 10\n" in spec.read_text(encoding="utf-8"))
+    page.locator(".sheet .row .tb").first.click()
+    with held_back(page, "/api/edit"):
+        page.get_by_role("button", name="Delete term 1").click()
+        page.locator('.row[data-term="2"] .ft').click()
+        page.get_by_label("Name of the term").fill("Has a ")
+    has_rows(page, "B one car")
+    page.keyboard.type("pass")
+    page.keyboard.press("Enter")
+    has_rows(page, "B one car", "Has a pass")
+    assert "  - p.b_pass * transit_pass * 10  # Has a pass\n" in spec.read_text(encoding="utf-8")
+
+
+def test_a_number_that_is_typed_is_saved_on_the_way_to_another_page(app, page, city):
+    go(page, app, "travel.accessibility")
+    sees(page, "accessibility", "h1")
+    page.locator(".step", has_text="tour_mode").first.click()
+    number(page, "B one car, Drive alone").click()
+    page.keyboard.type("12.75")
+    page.go_back()
+    sees(page, "accessibility", "h1")
+    settled(page)
+    once(page, lambda: "b_one_car,,,12.75," in (city / CSV).read_text(encoding="utf-8"))
+
+
+def test_a_term_that_is_switched_off_stays_in_the_file_as_a_comment(app, page, city):
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    was = spec.read_text(encoding="utf-8")
+    go(page, app, "travel.tour_mode")
+    page.locator(".sheet .row .tb").nth(1).click()  # the term of several lines
+    page.keyboard.press("ControlOrMeta+/")
+    has_rows(page, "Constant", "# Several parts", "B one car")
+    sees(page, "1 thing changed", ".savebar")
+    text = spec.read_text(encoding="utf-8")
+    assert "\n  # - >-\n  #   p.b_cost * (cost + p.wtp_auto_time * car_time" in text
+    assert len(text.splitlines()) == len(was.splitlines())
+    off = page.locator(".offr")
+    assert words(page, ".offr .still") == "5 numbers" and not off.locator("input").count()
+    assert words(page, '.sht[aria-current="true"]') == "Utility 5"
+    assert holds_keyboard(page) == "Several parts: Switch on: Several parts"
+    page.keyboard.press("ControlOrMeta+/")
+    has_rows(page, "Constant", "Several parts", "B one car")
+    assert holds_keyboard(page) == "Several parts: name"
+    once(page, lambda: spec.read_text(encoding="utf-8"), lambda got: got == was)
+    page.locator(".sheet .row .tb").nth(3).click()
+    page.get_by_role("button", name="Switch off term 4").click()
+    has_rows(page, "Constant", "Several parts", "B one car", "# B pass")
+    page.get_by_role("button", name="Show changes").click()
+    sees(page, "switched off", ".chlist")
+    page.get_by_role("button", name="Delete: B pass").click()
+    has_rows(page, "Constant", "Several parts", "B one car", "Several parts")
+    assert "b_pass" not in "".join(lines_of(spec))
+
+
+def test_a_copy_of_a_term_has_a_number_of_its_own(app, page, city):
+    spec, csv = city / "packages/travel/models/tour_mode.yaml", city / CSV
+    term = "  - p.b_one_car[alt] * (hh.cars == 1)"
+    spec.write_text(spec.read_text("utf-8").replace(f"{term}\n", f"{term}  # Cars: 1\n"), "utf-8")
+    was = spec.read_bytes(), csv.read_bytes()
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="Cars: 1").click()
+    page.keyboard.press("Alt+Shift+ArrowDown")
+    sees(page, "Gets a number of its own, cars one car, that starts as b one car is.", ".wsay")
+    page.get_by_role("button", name="Constant").click()  # nobody touched it: it goes away by itself
+    page.locator(".wr").wait_for(state="hidden")
+    page.get_by_role("button", name="Cars: 1").click()
+    page.get_by_role("button", name="Copy term 3").click()
+    page.keyboard.type("2")  # over the 1 that the cars are compared with, and its name says so too
+    page.keyboard.press("Enter")
+    has_rows(page, "Constant", "Several parts", "Cars: 1", "Cars: 2", "B pass")
+    assert holds_keyboard(page).startswith("Cars: 2: Cars: 2, Drive alone")
+    copied = "  - p.cars_two_cars[alt] * (hh.cars == 2)  # Cars: 2"
+    assert f"{term}  # Cars: 1\n{copied}\n" in spec.read_text("utf-8")
+    assert csv.read_text(encoding="utf-8").endswith("cars_two_cars,,,-0.4,,,,,,,\n")
+    # one with several numbers has a new name for each of them
+    page.locator(".sheet .row .tb").nth(5).focus()
+    page.keyboard.press("Alt+Shift+ArrowDown")
+    sees(
+        page,
+        "b walk dist 2, lambda walk 2 are new, and their numbers start as those of b walk dist, lambda walk.",
+        ".wsay",
+    )
+    page.keyboard.press("Enter")
+    page.locator(".wr").wait_for(state="hidden")
+    assert "p.b_walk_dist_2[alt] * boxcox(od.dist, p.lambda_walk_2)" in spec.read_text(encoding="utf-8")
+    assert csv.read_text(encoding="utf-8").endswith("b_walk_dist_2,,,,,,,,-1.6,,\nlambda_walk_2,,0.5,,,,,,,,\n")
+    page.keyboard.press("ControlOrMeta+Z")
+    page.keyboard.press("ControlOrMeta+Z")
+    once(page, lambda: (spec.read_bytes(), csv.read_bytes()), lambda got: got == was)
+
+
+def test_the_rows_of_a_schedule_stand_by_their_hour_and_go_to_its_end_when_they_are_switched_off(starter, page):
+    go(page, starter, "activitysim.mandatory_tour_scheduling_work")
+    name = page.locator(".sheet .row .tb").nth(1)
+    title = name.locator(".tl").inner_text()
+    name.click()
+    assert not page.get_by_role("button", name="Move down").count()
+    page.keyboard.press("ControlOrMeta+/")
+    end = page.locator("section", has=page.locator(".bt", has_text="Switched off"))
+    end.wait_for()
+    assert end.locator(".tl").evaluate_all("(all) => all.map((e) => e.firstChild.data)") == [title]
+    end.get_by_role("button", name="Switch on").click()
+    end.wait_for(state="hidden")
+    sees(page, "No changes", ".savebar")
 
 
 def test_a_comment_after_a_new_term_is_its_name(app, page, city):
@@ -1473,6 +1728,11 @@ def test_on_a_phone_a_term_is_written_on_a_page_of_its_own(app, browser, city):
     sheet.wait_for(state="hidden")
     text = (city / "packages/travel/models/tour_mode.yaml").read_text(encoding="utf-8")
     assert "  - p.b_pass * hh.cars * hh.income_k\n" in text
+    page.get_by_role("button", name="B bike dist").click()  # what can be done with it opens over the bar, not behind it
+    page.wait_for_function("""() => {
+        const [tools, bar] = [".det .tools", ".savebar"].map((css) => document.querySelector(css).getBoundingClientRect());
+        return tools.bottom <= bar.top;
+    }""")
     window.close()
 
 

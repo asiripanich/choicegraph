@@ -8,6 +8,9 @@ import { CTRL, fmt, keyOf, plural } from "./common.js";
 
 export const Chosen = createContext(null);  // the range of the table that a number stands in; null where there is none, as among the nests
 
+// What a box is for: the same while its cell is blank, and wherever an edit puts its row in the file, so that what is typed in it stays
+export const boxOf = (cells) => cells.map((c) => `${c.row.key} ${c.column}`).join();
+
 export const touch = matchMedia("(pointer: coarse)");
 const EDGE = 26;  // px from the edge of the table where it scrolls under the mouse
 const HOW = {  // what the bar does: its words, and what a number becomes
@@ -44,6 +47,8 @@ class Range {
   b = null;  // the place where it ends; null while one number has the keyboard and no more are chosen
   by = "";  // "rows" or "columns" where whole ones were chosen
   typed = null;  // what is typed in the number that has the keyboard
+  #num = null;  // that number while something is typed in it: {cells, box, live, save}, see Num
+  #heirs = new WeakMap();  // a box that went away while somebody typed in it -> the one that went on with it
   told = null;  // what the bar says of the last thing that was done: {text, bad}
   busy = 0;
   bars = () => {};  // draws the bar again
@@ -82,6 +87,7 @@ class Range {
       if (this.told && numbersIn(this.model) !== numbersIn(this.#seen)) this.told = null;
       this.#seen = this.model;
     }
+    if (this.#num && !this.#num.box.isConnected) this.typing(null);  // the number went away with its row
     if (then) { this.then = null; then(); return; }
     if (!this.a) return;
     const same = (l) => were[l] && this.lines[l] && were[l].names.join("\t") === this.lines[l].names.join("\t") && were[l].heads.length === this.lines[l].heads.length;
@@ -157,6 +163,15 @@ class Range {
     if (!this.root.contains(document.activeElement) || !document.activeElement.matches(".num")) this.keyboard();
   }
 
+  // what was chosen, {a, b, by}, went along with its rows, this many lines down (lines.js)
+  again({ a, b, by }, down) {
+    const at = (x) => x && { ...x, l: x.l + down };
+    if (!this.lines[at(a).l] || b && !this.lines[at(b).l]) return;
+    this.#choose(at(a), at(b), by);
+    this.keyboard();
+  }
+
+  first(term) { return this.lines.findIndex((x) => x.term === term); }
   // the lines of a term
   #term(l) {
     const { term } = this.lines[l];
@@ -280,7 +295,7 @@ class Range {
     if (to.kind === "columns") this.columns(to.l, this.a.h0, to.h);
     else if (to.kind === "rows") this.rows(this.a.l, to.l);
     else this.#extend(to.l, to.h0, to.h1, "");
-    this.#follow(to.kind, to.kind === "columns" ? { l: to.l, h0: this.a.h0 } : this.a);
+    this.#choosing(to.kind, to.kind === "columns" ? { l: to.l, h0: this.a.h0 } : this.a);
   }
 
   down(e) {
@@ -290,12 +305,12 @@ class Range {
     if (at.kind) {  // a row by its number, a column by its head
       e.preventDefault();
       if (at.kind === "rows") this.rows(at.l); else this.columns(at.l, at.h);
-      this.#follow(at.kind, { l: at.l, h0: at.h });
+      this.#choosing(at.kind, { l: at.l, h0: at.h });
     } else {
       const own = e.target.closest(".td").querySelector(".num");
       if (!own) this.#choose(at, null);  // a cell without a number: the first one that is chosen gets the keyboard
       else if (own !== e.target) { e.preventDefault(); own.focus(); }  // beside the number, in its cell
-      this.#follow("", at);
+      this.#choosing("", at);
     }
   }
 
@@ -308,50 +323,62 @@ class Range {
       return this.lines[l] ? { kind: "columns", l, h: [...head.parentElement.querySelectorAll(".hc")].indexOf(head) } : null;
     }
     if (number) {
-      const l = this.lines.findIndex((x) => x.term === Number(number.parentElement.dataset.term));
+      const l = this.first(Number(number.parentElement.dataset.term));
       return l < 0 ? null : { kind: "rows", l };
     }
     return this.placeOf(el);
   }
 
-  // chooses on as the mouse moves with its button down, or a finger, and scrolls at the edges
-  #follow(kind, from) {
-    this.#stop();
+  // chooses on as the mouse goes on
+  #choosing(kind, from) {
+    let last = "";
     this.moved = false;
-    let [x, y, frame, last] = [0, 0, 0, ""];
-    const step = () => {
+    this.follow((x, y) => {
       const to = this.#under(x, y);
-      if (!to || last === `${to.l}|${to.h}`) return;
-      if (!last && !kind && to.l === from.l && to.h >= from.h0 && to.h <= from.h1) return;  // still on the number that it began at
+      if (!to || last === `${to.l}|${to.h}`) return Boolean(last);
+      if (!last && !kind && to.l === from.l && to.h >= from.h0 && to.h <= from.h1) return false;  // still on the number that it began at
       last = `${to.l}|${to.h}`;
       this.moved = true;
       if (kind === "rows") this.rows(from.l, this.#reach(from.l, to.l));
       else if (kind === "columns") this.columns(from.l, from.h0, to.h);
       else this.#extend(to.l, ...this.#span(this.#reach(from.l, to.l), to.h), "");
-    };
+      return true;
+    }, [kind !== "rows", kind !== "columns"]);
+  }
+
+  // what scrolls up and down: the table, or the page around one that shows whole
+  scroller(sideways = 0) { return this.root.scrollHeight > this.root.clientHeight + 1 || sideways ? this.root : this.root.closest(".page") || this.root; }
+  // Calls step(x, y) as the mouse moves with its button down, or a finger. Once that is true it also scrolls at the edges, ways:
+  // whether sideways, and whether up and down. done(let_go): at the end, false when the browser broke it off
+  follow(step, ways, done = () => {}) {
+    this.stop();
+    let [x, y, frame, on] = [0, 0, 0, false];
     const scroll = () => {
       const see = this.sight, by = (at, low, high) => at < low + EDGE ? at - low - EDGE : at > high - EDGE ? at - high + EDGE : 0;
-      const [dx, dy] = [kind === "rows" ? 0 : by(x, see.left, see.right), kind === "columns" ? 0 : by(y, see.top, see.bottom)];
+      const [dx, dy] = [ways[0] ? by(x, see.left, see.right) : 0, ways[1] ? by(y, see.top, see.bottom) : 0];
       frame = dx || dy ? requestAnimationFrame(scroll) : 0;
       if (!frame) return;
-      const box = this.root.scrollHeight > this.root.clientHeight + 1 || dx ? this.root : this.root.closest(".page") || this.root;
-      box.scrollBy(dx / 3, dy / 3);
-      step();
+      this.scroller(dx).scrollBy(dx / 3, dy / 3);
+      step(x, y);
     };
     const move = (e) => {
-      if (!e.buttons) { this.#stop(); return; }
+      if (!e.buttons) { this.stop(); return; }
       [x, y] = [e.clientX, e.clientY];
-      step();
-      if (last && !frame) scroll();
+      on = step(x, y);
+      if (on && !frame) scroll();
     };
     // a finger that taps lifts before the page hears of a mouse, so it is the next touch that ends this: it swipes the table
-    const up = () => this.#stop();
-    const events = [["pointermove", move], ["pointerup", up], ["pointercancel", up], ["pointerdown", up]];
+    const events = [["pointermove", move], ["pointerup", () => this.stop(true)], ["pointercancel", () => this.stop()], ["pointerdown", () => this.stop()]];
     for (const [name, does] of events) addEventListener(name, does, true);
-    this.#drag = () => { for (const [name, does] of events) removeEventListener(name, does, true); cancelAnimationFrame(frame); };
+    this.#drag = (let_go) => { for (const [name, does] of events) removeEventListener(name, does, true); cancelAnimationFrame(frame); done(let_go); };
   }
-  #stop() { if (this.#drag) this.#drag(); this.#drag = null; }
-  grip(e) { e.preventDefault(); if (this.a) this.#follow("", this.a); }  // a finger drags the corner of what is chosen
+  stop(let_go = false) {  // whether there was something to end
+    const drag = this.#drag;
+    this.#drag = null;
+    if (drag) drag(let_go);
+    return Boolean(drag);
+  }
+  grip(e) { e.preventDefault(); if (this.a) this.#choosing("", this.a); }  // a finger drags the corner of what is chosen
 
   // ---------------------------------------------------------------- the keyboard
   focused(el) {
@@ -361,7 +388,21 @@ class Range {
     this.#choose(this.placeOf(el), null);
   }
   left(el) { if (el === this.own) { this.own = null; this.pads(); } }
-  typing(text) { if (text !== this.typed) { this.typed = text; this.hears(); } }
+  typing(text, num) {
+    this.#num = text === null ? null : num;
+    if (text !== this.typed) { this.typed = text; this.hears(); }
+  }
+  // for a box that was drawn just now: the one before it for the same cells, if that went away while somebody typed in it
+  goesOn(cells, box) {
+    const was = this.#num;
+    if (!was || was.box.isConnected || boxOf(was.cells) !== boxOf(cells)) return null;
+    this.#num = { ...was, box };
+    this.#heirs.set(was.box, box);
+    return was;
+  }
+  // whether the keyboard is still there, and not where somebody took it since
+  stays(at) { return [at, this.#heirs.get(at), document.body].includes(document.activeElement); }
+  ends() { if (this.#num) this.#num.save(); }  // the table goes away, as when one goes back to the page before
 
   // What a key does here; false for one that the number answers itself. num: {typed, whole, drop} of the number that has the keyboard:
   // what is typed in it, whether all of its text is marked, and what takes back the typing; null where the table itself has it
@@ -387,9 +428,9 @@ class Range {
   }
 
   #further(down, right, far) {
-    const from = this.b || this.a, end = this.lines[this.a.l].heads.length - 1;
+    const from = this.b || this.a, end = this.lines[this.a.l].heads.length - 1, whole = down && this.by === "rows";
     let { l, h0, h1 } = from;
-    if (down) l = this.#reach(this.a.l, far ? down > 0 ? this.lines.length - 1 : 0 : Math.max(0, l + down));
+    if (down) l = this.#reach(this.a.l, far ? down > 0 ? this.lines.length - 1 : 0 : Math.max(0, (whole ? this.#term(l)[down > 0 ? 1 : 0] : l) + down));
     else {
       const h = far ? right > 0 ? end : 0 : Math.min(end, Math.max(0, right > 0 ? h1 + 1 : h0 - 1));
       if (h >= h0 && h <= h1) return;
@@ -397,7 +438,7 @@ class Range {
     }
     if (l < 0) return;
     if (l === from.l && h0 === from.h0 && h1 === from.h1) return;
-    this.#extend(l, h0, h1, "");
+    if (whole) this.rows(this.a.l, l); else this.#extend(l, h0, h1, "");
     this.#show(l, right > 0 ? h1 : h0);
   }
 
@@ -493,6 +534,7 @@ export function useRange({ model, edit, showAll = null, keep = null, locked = fa
   Object.assign(range, { model, edit, showAll, keep, locked });
   range.begin();
   useLayoutEffect(() => range.drawn());
+  useLayoutEffect(() => () => range.ends(), []);
   return range;
 }
 
@@ -511,8 +553,9 @@ export const ranged = (range) => ({
 
 export const Grip = ({ range }) => touch.matches ? html`<span class="rgrip" hidden onPointerDown=${(e) => range.grip(e)}></span>` : null;
 
-// The bar under the table while several numbers are chosen: how many, from what to what, and what can be done with them
-export function RangeBar({ range }) {
+// The bar under the table while several numbers are chosen: how many, from what to what, and what can be done with them. rows(): what
+// can be done with whole ones
+export function RangeBar({ range, rows = null }) {
   const [, draw] = useState(0);
   const [how, setHow] = useState("×");
   const [by, setBy] = useState("");
@@ -536,6 +579,6 @@ export function RangeBar({ range }) {
         ${fills ? null : html`<input ref=${box} class="by" inputmode="text" aria-label=${HOW[how].says} placeholder=${HOW[how].like} value=${by} onInput=${(e) => setBy(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") { e.preventDefault(); go(); } }} />`}
         ${gives && gives.length && how !== "=" ? html`<span class="mut gives">gives ${span(gives)}</span>` : null}
         <button class="btn strong" disabled=${!ready} onClick=${go}>${busy ? "Saving…" : fills ? HOW[how].says : `Change ${(how === "=" ? cells : numbers).length === 1 ? "it" : `all ${(how === "=" ? cells : numbers).length || ""}`}`}</button></span>` : null}
-    <span class="right row-gap">${range.on ? html`<button class="link" title=${`${CTRL}C, then paste in a spreadsheet`} onClick=${() => range.copy()}>Copy</button>` : null}
+    <span class="right row-gap">${rows && range.on && range.by === "rows" && typed === null && !locked ? rows() : null}${range.on ? html`<button class="link" title=${`${CTRL}C, then paste in a spreadsheet`} onClick=${() => range.copy()}>Copy</button>` : null}
       <button class="link" aria-label="Choose nothing" title="Escape" onClick=${() => { range.told = null; if (range.on) range.alone(); else range.hears(); }}>Close</button></span></div>`;
 }

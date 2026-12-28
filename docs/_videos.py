@@ -373,6 +373,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "term-lines",
+        "Move, copy and switch off terms",
+        "1:02",
+        "ui-model",
+        "Drag a term by its name, copy it with a number of its own, or switch it off and see what it does.",
+        commit="0000000000000000000000000000000000000000",
+        section="#move-copy-and-switch-off-terms",
+        group="videos-app",
+    ),
+    Video(
         "project-settings",
         "Change the settings of your project",
         "0:58",

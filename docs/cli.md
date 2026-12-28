@@ -127,8 +127,8 @@ What it checks:
 - **The names**: entities, links, attributes, measures, and the columns that specs and Python steps read. It reads the source of
   a Python step and does not run it.
 - **Mistakes that look fine and quietly do nothing.** Steps that no flow runs are a problem. These are notes: a coefficient row
-  that no term reads, and, in a project that extends another, a spec or a CSV of coefficients that nothing reads and a folder of
-  `packages/` with nearly the name of a package that runs. So is a scheduling model with no
+  or a name under [`labels:`](models/spec.md#labels) that no term reads, and, in a project that extends another, a spec or a
+  CSV of coefficients that nothing reads and a folder of `packages/` with nearly the name of a package that runs. So is a scheduling model with no
   [`keep:`](models/group-and-scheduling.md) whose choosers have columns for the times it chooses.
 - **The files that are there.** Lint reads the header of each file under `inputs:` and the list of matrices of each
   [skim store](skims.md), and names the [columns](models/inputs.md#what-the-models-need-from-inputs), tables and skims that a step
