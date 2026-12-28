@@ -1,4 +1,4 @@
-"""What the Compare screen asks: runs beside a base, for everyone or for one part of the population.
+"""What the Results screen asks: runs beside a base, for everyone or for one part of the population.
 
 The numbers are core.dashboard's, as `choicegraph compare A,B --segment NAME` prints them: one `Board` for the server,
 which keeps the runs it has read, asked by one request at a time. What the screen adds is plain words for the names

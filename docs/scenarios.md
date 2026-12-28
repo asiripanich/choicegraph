@@ -222,7 +222,7 @@ any of the runs skipped are left out of all of them. A run that can't stand besi
 command then ends with 1.
 
 `--segment low_income` compares the runs for a [part of the population](segments.md). The
-[Compare screen](ui-results.md#compare) of the browser app draws the same numbers.
+[Results screen](ui-results.md#compare) of the browser app draws the same numbers.
 
 ## Is the change real, or chance?
 

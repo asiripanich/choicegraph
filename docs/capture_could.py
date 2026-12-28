@@ -26,7 +26,7 @@ def main(project: Path, run: str, out: Path, chromium: str | None = None) -> Non
         browser = playwright.chromium.launch(executable_path=chromium)
         page = browser.new_page(viewport={"width": 1360, "height": 1100}, device_scale_factor=1.5)
         for name, more in SHOTS.items():
-            page.goto(f"http://127.0.0.1:{server.port}/?token=pictures#compare?base={run}&show=could{more}")
+            page.goto(f"http://127.0.0.1:{server.port}/?token=pictures#results?base={run}&show=could{more}")
             table = page.get_by_role("article", name="tour_mode_choice")
             table.wait_for(timeout=120_000)
             page.wait_for_timeout(500)  # the shares have grown to their size

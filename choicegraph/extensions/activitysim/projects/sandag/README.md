@@ -121,5 +121,5 @@ adds nothing to the peak. ABM3 has no summarize step, so this is the whole resid
 
 ## Summaries
 
-`models/summaries.yaml` has the summaries of the MTC starter, for `choicegraph compare` and the Compare tab of `choicegraph ui`: trips by mode, purpose and
+`models/summaries.yaml` has the summaries of the MTC starter, for `choicegraph compare` and the Results tab of `choicegraph ui`: trips by mode, purpose and
 half hour, and the distance driven, in all, per person and by zone.

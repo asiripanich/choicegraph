@@ -1,4 +1,4 @@
-// What the Compare screen says of many runs: what each study takes as uncertain, side by side, and one row of an open panel
+// What the Results screen says of many runs: what each study takes as uncertain, side by side, and one row of an open panel
 // in every seed and every draw behind it, with the inputs that move it.
 import { html, useEffect, useState } from "./vendor/preact-htm.js";
 import { api, plural, soft } from "./common.js";
