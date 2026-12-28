@@ -6,6 +6,8 @@
 // what the people of one run (`of`; without it the base) could choose, beside what they chose (compare-could.js).
 // #results?base=base&runs=a&show=map&open=trip_mode_choice&pick=nest:["TRANSIT"]&at=households.home_zone_id&area=county&unit=percent
 // where a run (`of`; without it the first that is beside the base) differs from the base (compare-map.js). area=zones: every zone.
+// #results?base=base&runs=a&show=parts&of=a&open=trip_mode_choice&pick=nest:["TRANSIT"]
+// what each part of the scenario of a run (`of`; without it the first of a scenario) did to one number (compare-parts.js).
 // #results?base=base&runs=a&show=roads&of=a&what=transit&see=change&time=AM&pick=link:8112  (live=1: where the people on it live, by area=)
 // the network with what a run (`of`) carries, or how that differs from the base (compare-roads.js). time=all: the whole day.
 // #results?base=base&show=roads&see=who&who=income:1&time=AM
@@ -15,7 +17,7 @@ export const VIEWS = { change: "Change", values: "Values", table: "Table" };
 
 // what the screen shows of the runs that are ticked; the address names none till one is picked: then it is the report of a calibration
 // that is looked at alone, and else what they chose
-export const LOOKS = { calibration: "Calibration", chose: "What they chose", could: "What they could choose", map: "On a map", roads: "Roads and transit", how: "How it ran" };
+export const LOOKS = { calibration: "Calibration", chose: "What they chose", could: "What they could choose", map: "On a map", parts: "What did what", roads: "Roads and transit", how: "How it ran" };
 
 export function readHash(hash) {
   const p = new URLSearchParams(hash.replace(/^#results\??/, ""));
@@ -45,7 +47,7 @@ export function writeHash({ base = "", places = [], anyway = [], filters = {}, v
   if (open && row) p.set("row", row);
   if (none) p.set("none", "1");
   if (look) p.set("show", look);
-  const own = { could: { of, by, likely: likely ? "1" : "" }, map: { of, pick, at, area, unit }, roads: { of, what, see, who: see === "who" || live ? who : "", time, pick, live: pick ? live : "", area: live ? area : "" } }[look] || {};
+  const own = { could: { of, by, likely: likely ? "1" : "" }, map: { of, pick, at, area, unit }, parts: { of, pick }, roads: { of, what, see, who: see === "who" || live ? who : "", time, pick, live: pick ? live : "", area: live ? area : "" } }[look] || {};
   for (const [k, v] of Object.entries(own)) if (v) p.set(k, v);
   const said = p.toString().replace(/%2C/g, ",").replace(/%27/g, "'");
   return `#results${said ? `?${said}` : ""}`;
