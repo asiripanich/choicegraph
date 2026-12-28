@@ -137,7 +137,8 @@ def made(shown: Shown) -> dict | str:
     alternatives      the rows, at most MOST of them, and `more`, the number of the others
     groups            those of a model's nests
     biggest           column -> its biggest change: {key, label, change, clear, nest: whether it is one of `groups`}
-    by_zone, clock    what the rows are (core.dashboard.about)
+    by_zone           whether they are zones
+    clock             which of their columns hold a period of the day, and at what hour each begins (core.dashboard.about)
     one               whether it is one number"""
     panel, keys, base, columns = shown.panel, shown.keys, shown.base, shown.columns
     s, tables = panel.summary, shown.tables
@@ -177,7 +178,7 @@ def made(shown: Shown) -> dict | str:
         "more": len(rows) - len(first),
         "groups": [],
         "by_zone": shown.about.by_zone(panel, keys, rows),
-        "clock": shown.about.clocks(keys),
+        "clock": shown.about.clocks(keys, rows),
         "one": not keys and len(rows) == 1,
     }
     if nests is not None:

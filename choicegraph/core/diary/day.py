@@ -30,10 +30,11 @@ from dataclasses import dataclass, field, replace
 import polars as pl
 
 from ...data import key_text
+from ..dashboard.about import CLOCK, DEPART
 from ..packages.decl import HOUSEHOLDS
 from ..project import Project
 from .minutes import Leg, Placed, placed
-from .opened import CLOCK, DEPART, OpenRun
+from .opened import OpenRun
 
 OUTBOUND, NUMBER, MODE, PURPOSE = "outbound", "trip_num", "trip_mode", "purpose"
 MINUTES, USES_CAR = "minutes", "uses_car"

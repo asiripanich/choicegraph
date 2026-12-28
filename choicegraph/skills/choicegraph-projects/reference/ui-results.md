@@ -285,17 +285,22 @@ The page needs none of these, and says more with them:
 | --- | --- | --- |
 | `map:` in `project.yaml` | the [shapes of the zones](inputs.md#the-shapes-of-the-zones) | each zone is a dot, at its `x` and `y` or `lon` and `lat` in the zones table. With neither there is no map, and the page says what to add |
 | a column of text among the `attrs:` of the zones table | the name of each place; the first such column counts | *zone 614* |
+| `looks:` in a [`words.yaml`](ui.md#plain-names) | how a mode is drawn: `walk`, `bike`, `car`, `taxi` or `transit` | the page goes by its plain name, such as *Walk to bus*, and for a mode without one by the nest that it is in |
 | `asks:` in a [`words.yaml`](ui.md#plain-names) | what a step decides, such as *Where to go to school* | the [plain name](ui.md#plain-names) of the step |
 | `labels:` in a model | the [parts of its utility](https://cg.amarin.dev/stable/models/spec.html#labels), for the bars and the small maps | a part for each coefficient, with its plain name |
 | `minutes`, a derived column of the trips | how long each trip takes | every trip is drawn ten minutes long |
 | `uses_car`, a derived column of the trips | whether a trip takes a car of the household for certain | no row for the cars |
 | `clock`, a derived column of the trips | the hour at which a period begins, where the periods are not hours | no times and no timeline: the trips are a list |
 
-The steps of ActivitySim have their words already. For a step of your own, say what it decides in `packages/activitysim/words.yaml`:
+The steps and modes of ActivitySim have their words already. For a step or a mode of your own, write them in `packages/activitysim/words.yaml`:
 
 ```yaml
 asks:
   bike_parking: Where to leave the bike
+names:
+  WALK_BRT: Rapid line
+looks:
+  WALK_BRT: transit
 ```
 
 The three columns stand in `packages/activitysim/entities.yaml`, and no model reads them:
@@ -312,9 +317,10 @@ entities:
       clock: 3 + (depart - 1) / 2
 ```
 
-The MTC starter has `minutes` and `uses_car`, the SANDAG starter has `uses_car` and `clock`, and a project that extends one has them too.
+The MTC and SANDAG starters have the columns that they need, and so has a project that extends one or is
+[imported from ActivitySim](https://cg.amarin.dev/stable/import-activitysim.html#what-becomes-what).
 
-A change of `map:` or `asks:` shows at once, also for the runs that you have. The others are read from the run's own copy of the
+A change of `map:` or of `words.yaml` shows at once, also for the runs that you have. The others are read from the run's own copy of the
 project, so run it again after you change one.
 
 </details>

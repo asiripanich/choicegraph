@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from ..no_alternative import NoAlternative
 from .dashboard import plain_value
-from .day import id_of, look_of, number, sentence, took_in_words
+from .day import id_of, look, number, sentence, took_in_words
 from .words import Words, plain_name
 from .workspace import shorter
 
@@ -79,7 +79,11 @@ class ChoiceInWords:
             "says": said,
             "zone": [option.zone for option in found] if c.took.zone is not None else None,
             "hours": [option.hours for option in found] if c.took.hours is not None else None,
-            "look": [look_of(says) for says in said] if modes else None,
+            "look": [
+                look(self.words, self.r.options, option.value, says) for option, says in zip(found, said, strict=True)
+            ]
+            if modes
+            else None,
             "chance": _shorts(its.chance),
             "utility": _shorts(its.utility),
             "draw": None if its.draw is None else _shorts(its.draw),

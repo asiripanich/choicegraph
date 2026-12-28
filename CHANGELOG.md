@@ -32,6 +32,17 @@ can change between releases, and no compatibility shims are kept.
   a survey can be set there too ([Set one up](docs/ui-run.md#set-one-up)).
 - **A calibration is accepted in the browser app.** **Accept these numbers** on its report writes what `choicegraph calibrate NAME --accept` writes, and each number is then in the
   changes list, with Undo ([Accept its numbers](docs/ui-results.md#accept-its-numbers)).
+- **The browser app shows any ActivitySim region as it shows the Bay Area**, as the next five lines say. No model chooses otherwise.
+- **A project says how each mode is drawn**: `looks:` in its `words.yaml` has `walk`, `bike`, `car`, `taxi` or `transit` for a mode
+  ([What a project can tell the page](docs/ui-results.md#what-a-project-can-tell-the-page)). A mode without words goes by the nest that it is in, and the transit modes of
+  ARC and MWCOG have their names, so that a walk to a train is no longer drawn as a walk.
+- **A project imported from ActivitySim shows a household's day**: the import gives its trips the hour at which they leave, how long they take and whether they take a car of the
+  household (`clock`, `minutes`, `uses_car`), and its report says what they assume. Import a project again to have them.
+- **People have their names** (*Woman, 43*, *Full-time worker*) where the project has ActivitySim's codes and does not say what they mean.
+- **The Results tab shows half hours as times**, *7:30 am* where it had the number 10, in a project whose trips have a `clock`. The hours in which ARC's trips leave no longer have
+  the labels of how long a stop lasts.
+- **The SANDAG starter has the summaries of the MTC starter**, among them the distance driven per person, and its trips have their length. Its final tables
+  hold every column of the project, so they have new ones: 13 of trips, and one each of tours and persons.
 
 ### A range on every forecast
 
