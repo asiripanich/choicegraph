@@ -448,6 +448,8 @@ details.summary summary { cursor: pointer; }
 
 /* a calibration on the Run screen: what it will do, and how each pass went */
 .cpick { margin: 0 -8px 12px; max-width: 640px; }
+.cpick .picked button { background: var(--hover); }
+.cpick .picked .mono { font-weight: 700; }
 .cfile { background: var(--soft); border-radius: 8px; padding: 10px 12px; font-size: 12px; overflow: auto; }
 .cplan { margin: 4px 0 14px; }
 .cloop { list-style: none; display: flex; gap: 26px; margin: 0; padding: 0; max-width: 860px; }
@@ -455,7 +457,7 @@ details.summary summary { cursor: pointer; }
 .cloop li + li::before { content: "\2192"; content: "\2192" / ""; position: absolute; left: -21px; top: 50%; margin-top: -12px; font-size: 16px; color: var(--mut); }
 .cloop b { font-weight: 500; font-size: 12px; color: var(--mut); }
 .cloop strong { font-size: 17px; font-weight: 600; }
-.cloop .link { font-size: 12.5px; }
+.cloop .link { display: inline; padding: 0; font-size: 12.5px; text-align: left; }
 .cback { margin: 8px 0 12px; }
 .cback > span { color: #6d56b8; font-size: 16px; }
 .cplan details.summary { max-width: 860px; }

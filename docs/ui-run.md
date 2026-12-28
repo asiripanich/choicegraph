@@ -5,7 +5,7 @@ This page shows how to run the model or a scenario, read the graph of the model,
 [the browser app](ui.md).
 
 ```{raw} html
-:file: _generated/showcase/video-app-run.html
+:file: _generated/showcase/video-run-tab.html
 ```
 
 ## Start a run
@@ -83,7 +83,7 @@ The times stay on the graph, and the panel lists the steps that took the longest
 
 ## What feeds a step
 
-![the graph with tour_mode_choice picked: 16 steps that feed it in blue, 7 that it feeds in orange, and a wire from each](ui-graph.png)
+![the graph with tour_mode_choice picked: 16 steps that feed it in blue, 8 that it feeds in orange, and a wire from each](ui-graph.png)
 
 The colour before a step is the table that it writes.
 
@@ -129,7 +129,7 @@ The targets in these pictures are made up.
 
 ### Before it starts
 
-![the calibrations of a project, one picked, and what it will do: move 31 numbers of tour_mode_choice, run 31 of 45 steps, compare 27 target rows, again until every row is met](ui-calibrate-plan.png)
+![the calibrations of a project, one picked, and what it will do: move 31 numbers of tour_mode_choice, run 31 of 45 steps, compare 23 target rows, again until every row is met. The steps that run in each pass are marked in the graph](ui-calibrate-plan.png)
 
 Pick a calibration to see what it will do:
 
@@ -147,7 +147,7 @@ columns since, they are worked out as you pick the calibration.
 
 ### While it goes
 
-![a calibration while it runs: a bar for each pass, with 16, 24 and 25 of 27 target rows met, and pass 4 running](ui-calibrate.png)
+![a calibration while it runs: a bar for each pass, with 9, 20 and 20 of 23 target rows met, and pass 4 running, beside the graph with the times of the steps](ui-calibrate.png)
 
 Each pass has a bar with how many target rows it met, and the pass that is kept is marked. A calibration started from a shell shows here too.
 
@@ -157,11 +157,11 @@ result, with the command that the report shows. The result is also a run and a s
 
 ### When it stopped
 
-![a stopped calibration: its two passes, the last result put back, and a button that carries on from pass 2](ui-calibrate-stopped.png)
+![a stopped calibration: its three passes, the best of them named, and a button that carries on from pass 3](ui-calibrate-stopped.png)
 
 After **Stop** or a failure, the result you had before is back, and the passes made so far are kept:
 
-- **Carry on from pass 2** goes on from there ([`--resume`](calibration.md#carry-on-a-calibration-that-stopped)).
+- **Carry on from pass 3** goes on from there ([`--resume`](calibration.md#carry-on-a-calibration-that-stopped)).
 - A calibration that used up its passes can have more in the same way.
 - When its targets changed since, the box says so, and it starts over from the best numbers so far.
 
