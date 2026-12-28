@@ -135,8 +135,12 @@ Metrorail loses a little of its share of all tours. A `?` marks a change that ma
 27 of 29 models choose what ActivitySim chose; `stop_frequency` and 2 choices of `non_mandatory_tour_scheduling` differ by
 faults of ActivitySim's. [What is left in ActivitySim's examples](../import-check.md#what-is-left-in-activitysims-examples) says how.
 
+## With 100,000 households
+
+```{include} ../_generated/showcase/asim-model-mwcog-larger.md
+```
+
 ## What it is not
 
 A small cut of the region: 53 zones and 29,972 households, of which this page runs 2,000. Its numbers say nothing
-about Washington. Traffic times stay fixed, as nothing assigns the trips to roads. ActivitySim's full-size inputs are not part
-of its package.
+about Washington. Traffic times stay fixed, as nothing assigns the trips to roads.
