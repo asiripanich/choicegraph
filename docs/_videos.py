@@ -302,9 +302,10 @@ VIDEOS = (
     Video(
         "app-edit",
         "Change a model, and take it back",
-        "0:55",
+        "1:04",
         "ui",
         "Type a new number, add a term, and undo what you did not mean.",
+        commit="4ec216a4f3a0baeea0868cf91806d0a0ea92a66e",
         section="#editing-a-model",
         group="videos-app",
     ),
@@ -365,6 +366,15 @@ VIDEOS = (
         "ui-results",
         "Tick one run for its results, or two to put them side by side: who changed, what they could choose, and how long each step took.",
         commit="67833310cfe0c5c887303030cdfd08eb3f9b094e",
+        group="videos-app",
+    ),
+    Video(
+        "app-map",
+        "See where a scenario changes something",
+        "1:07",
+        "ui-map",
+        "Each suburb in the colour of its change, on the streets of the city: who gained tours by bike, where they go, and what could be chance.",
+        commit="cb4a94f15dc1fd2246b1b3cbaeb82a9ef7284e4f",
         group="videos-app",
     ),
     Video(

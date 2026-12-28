@@ -26,7 +26,7 @@ open http://127.0.0.1:52817/?token=...
 |---|---|
 | **Models** | [read](#reading-a-model) and [change](#editing-a-model) a model, its [settings and the run order](#settings-and-run-order) |
 | **Run** | the whole model as [a graph](ui-run.md#the-graph): [start a run or a calibration](ui-run.md), and see the time of each step on it |
-| **Results** | [one saved run, or several side by side](ui-results.md#results), [what people could choose](ui-results.md#what-people-could-choose), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
+| **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
 | **Households** | [the day of one household](ui-results.md#households), and why its people chose what they did |
 
 On other pages:
@@ -52,6 +52,8 @@ On other pages:
 (what-a-run-must-have)=
 
 <span id="compare"></span>**[Results and households](ui-results.md)**: read a saved run, put runs side by side, and follow one household.
+
+**[Where it changes, on a map](ui-map.md)**: see in which zones a scenario changes something.
 
 ## Reading a model
 
@@ -241,23 +243,25 @@ A starter's files are never written. Each edit changes only its own lines, and e
 
 | You change | In a file of your own | Of a starter that you extend |
 |---|---|---|
-| a number | its row of the CSV | a copy of the CSV in your package folder |
+| a number | its row of the CSV | a row of its own in `coefficients/<model>.csv`, which `coefficients:` in project.yaml names |
+| a blank cell | its row of the CSV | a copy of the CSV in your package folder |
 | a term, or **Match by** | the lines of the spec | a copy of the spec in your package folder |
 | a setting | `with:` in `models/<step>.yaml`, or in the step's entry in `package.yaml` | the smallest change under `steps:` in project.yaml |
 | how shadow prices are found | `steps:` in project.yaml | `steps:` in project.yaml |
 | the place of a step | the list in `package.yaml`, inside its stage | one line of `steps:` in project.yaml: `after:`, `first_in:`, or `null` to take it out |
 | [the limits of a loop](ui-run.md#the-limits-of-a-loop) | `run:` in project.yaml | a copy of `run:` in your project.yaml |
 
-- **A copy** is made by the first edit. The foot of the table then says **this project's own copy**, and the starter's later changes to that file
-  do not reach the project. The copy goes away when a revert leaves it the same as the starter's.
+- **The CSV in `coefficients/`** has only the numbers you changed, in rows such as `coef_drivers_2,1,5.2`. The starter's later changes to all others still
+  reach your project.
+- **A number that project.yaml gives already**, as after [`choicegraph calibrate NAME --accept`](calibration.md#5-keep-it), changes where it stands. The
+  foot of the table names each file.
+- **A copy** is made by the first edit, and the starter's later changes to that file do not reach it. It goes away when a revert leaves it the same as
+  the starter's.
   [`choicegraph copy STEP`](cli.md#copy) copies both files of a step from the command line.
 - **A line under `steps:`** copies nothing, so the starter's later changes still arrive
   ([changing one step](concepts/changing-a-project.md#changing-one-step)). A step moved back to the starter's place loses its line. A move that would need
   the line of another step is refused, and says which step to move instead.
 - **When `steps:` in project.yaml already moves steps** of a package of your own, the app writes further moves there too.
-
-After [`choicegraph calibrate NAME --accept`](calibration.md#5-keep-it), a model shows its calibrated numbers, but the app does not change the numbers of such a
-model yet, nor of one that `coefficients:` in project.yaml gives values itself. A line over the table says which file to edit.
 
 A run that is made again under its name shows what its households do now a few seconds after it has finished.
 
@@ -293,4 +297,5 @@ Then open the address it prints on your own machine.
 
 ui-run
 ui-results
+ui-map
 ```

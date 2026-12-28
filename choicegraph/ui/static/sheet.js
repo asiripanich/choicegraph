@@ -58,12 +58,13 @@ const timesAmounts = (amounts) => amounts.map((a) => `, times ${amountName(a)}`)
 export function useNumbers(model, changes) {
   return useMemo(() => {
     const width = model.columns.length;
-    const before = new Map();
-    const added = new Set();  // whole rows: every number in one is new
+    const before = new Map();  // `name|index|column` of a number, or `name|index` of a whole row that is new
     for (const g of changes.groups) for (const c of g.items) {
-      if (c.file !== model.coefficients_shown) continue;
-      if (c.kind === "number") before.set(c.cell.join("|"), c.was);
-      if (c.kind === "row" && c.was === null) added.add(`${c.cell[0]}|${c.cell[1] || ""}`);
+      if (c.table !== model.coefficients_shown) continue;
+      for (const [name, index, column, was] of c.cells) {
+        const at = [name, index, ...(column === null ? [] : [column])].join("|");
+        if (!before.has(at)) before.set(at, was);  // changed in two files: what it was in the starter's comes first
+      }
     }
     const at = (cell) => {
       const blank = cell < NO_CELL;
@@ -71,7 +72,7 @@ export function useNumbers(model, changes) {
       const row = model.rows[Math.floor(n / width)];
       const column = model.columns[n % width];
       const text = row.values[column];
-      return { cell: n, row, column, text, value: text.trim() === "" ? null : Number(text), was: added.has(`${row.name}|${row.index || ""}`) ? "" : before.get(`${row.name}|${row.index}|${column}`) };
+      return { cell: n, row, column, text, value: text.trim() === "" ? null : Number(text), was: before.get(`${row.name}|${row.index}|${column}`) ?? before.get(`${row.name}|${row.index}`) };
     };
     return { at, scale: scaleOf(model) };
   }, [model, changes]);
@@ -83,20 +84,20 @@ const boxOf = (cells) => cells.map((c) => c < NO_CELL ? -c - 2 : c).join();
 // One number that can be edited, in every cell it stands for. Enter saves it and goes to the number below. A number typed
 // while the one before is on its way to the file waits for the answer, and is then an edit of what the file holds. It is
 // sent wherever the keyboard is by then: only what is typed since it came back to the cell waits, or goes with Escape.
-export function Num({ cells, label, edit, locked: fixed, narrow, box, kind }) {
+export function Num({ cells, label, edit, narrow, box, kind }) {
   const [text, setText] = useState(null);  // what is typed and not confirmed yet; null when nothing is
   const [sent, setSent] = useState(null);  // what is confirmed and not in the file yet
   const [inside, setInside] = useState(false);
   const own = useRef(null);
   // the same for the code that waits for an answer. next: what is confirmed and waits for it. saw: the cells as they
   // were when the typing began: the server refuses if the file has moved on
-  const live = useRef({ text: null, next: null, saw: cells, inside: false, sending: false }).current;
-  const locked = useContext(Stopped) || fixed;
+  const live = useRef({ text: null, next: null, saw: cells, inside: false, clicked: false, sending: false }).current;
+  const locked = useContext(Stopped);
   const now = sent === null ? cells[0].text : sent;
   const changed = cells.some((c) => c.was !== undefined);
   const value = sent === null ? cells[0].value : sent === "" ? null : Number(sent);
   const put = (v) => { live.text = v; setText(v); };
-  const focused = (on) => { live.inside = on; setInside(on); };
+  const focused = (on) => { live.inside = on; live.clicked = false; setInside(on); };
   const type = (e) => { if (live.text === null) live.saw = cells; put(e.target.value); };
   const save = async () => {
     focused(false);
@@ -121,6 +122,15 @@ export function Num({ cells, label, edit, locked: fixed, narrow, box, kind }) {
   };
   // the cell got another number while the keyboard is in it and nothing is typed: the next key replaces all of it
   useLayoutEffect(() => { if (live.inside && live.text === null) own.current.select(); }, [now]);
+  // the first click takes the whole number, so that what is typed replaces it, also after Enter opened it; the next one puts
+  // the caret in it
+  const press = (e) => {
+    if (locked || document.activeElement === e.target && (live.clicked || live.text !== null)) return;
+    e.preventDefault();
+    e.target.focus();
+    e.target.select();
+    live.clicked = true;
+  };
   const below = (step) => {
     const all = [...document.querySelectorAll(".sheet input.num")];
     const x = own.current.getBoundingClientRect();
@@ -138,7 +148,7 @@ export function Num({ cells, label, edit, locked: fixed, narrow, box, kind }) {
   const title = `${label}${changed ? `, was ${was === "" ? "blank" : was}` : ""}${cells.length > 1 ? `, sets ${cells.length} numbers` : ""}`;
   return html`<input ref=${own} class=${`num${changed || sent !== null ? " edited" : ""}${value === 0 ? " zero" : ""}${narrow ? " nar" : ""}${box ? " box" : ""}${now === "" ? " blank" : ""} ${kind || ""}`}
     aria-label=${title} title=${title} spellcheck="false" inputmode="decimal" readonly=${locked} value=${text !== null ? text : inside ? now : plain}
-    onMouseDown=${(e) => { if (!locked && document.activeElement !== e.target) { e.preventDefault(); e.target.focus(); } }}
+    onMouseDown=${press}
     onFocus=${(e) => { if (locked) return; e.target.value = text === null ? now : text; focused(true); e.target.select(); }}
     onInput=${type} onBlur=${save} onKeyDown=${key} />`;
 }
@@ -157,7 +167,6 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   const model = step.model;
   const sheet = model.sheet;
   const numbers = useNumbers(model, changes);
-  const locked = !!model.coefficients_changed;
   const terms = model.terms;
   const here = `${step.id}|${model.file}`;
   const [row, setRow] = useKept(`${here}|row`, null);  // the open row: {index, text} of its first term
@@ -235,7 +244,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
 
   // ---- cells
   const cellsOf = (ref) => ref.cells[ref.picks.map((i) => picked[i] || 0).join(",")] || [];
-  const number = (ids, label, more) => html`<${Num} key=${boxOf(ids)} cells=${ids.map(numbers.at)} label=${label} edit=${edit} locked=${locked} ...${more || {}} />`;
+  const number = (ids, label, more) => html`<${Num} key=${boxOf(ids)} cells=${ids.map(numbers.at)} label=${label} edit=${edit} ...${more || {}} />`;
   // whether the term does anything for one of a head's options: what it is multiplied by may be 0 there
   const touches = (ref, h) => sheet.columns.slice(h.from, h.from + h.count).some((c) => !ref.off.includes(c.id));
   const td = (ids, h, ref, name, save = edit) => {
@@ -383,7 +392,6 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   const longest = hours ? Math.max(0, ...hours.parts.map((p) => p.hours.length)) : 0;
   const least = longest ? `${Math.max(1090, longest > 20 ? 274 + longest * 48 : 0)}px` : minWidth;
   return html`<div class="sheet" tabindex="-1"><div style=${`min-width: ${least}`}>
-    ${locked ? html`<${ChangedRows} files=${model.coefficients_changed} />` : null}
     ${model.shared_with.length ? html`<p class="note">${model.shared_with.map(labelOf).join(" and ")} ${model.shared_with.length === 1 ? "uses" : "use"} the same numbers, so an edit here changes ${model.shared_with.length === 1 ? "both" : "them all"}.</p>` : null}
     ${tables}
     ${isNew ? html`<div class="det new"><${TermEditor} key="new" model=${model} held=${editing} title="A new term" save=${addNew} close=${stop} /></div>` : null}
@@ -395,7 +403,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
       ${model.key && !isNew ? html`<button class="link addterm" onClick=${() => start(null)}>Add a term</button>` : null}
       ${unused.length ? html`<button class="link" aria-expanded=${extra ? "true" : "false"} onClick=${() => setExtra(!extra)}>${extra ? "Hide" : "Show"} ${plural(unused.length, "number")} no term uses</button>` : null}
     </div>
-    ${extra ? html`<${Unused} model=${model} rows=${unused.map((i) => model.rows[i])} edit=${edit} locked=${locked} />` : null}
+    ${extra ? html`<${Unused} model=${model} rows=${unused.map((i) => model.rows[i])} edit=${edit} />` : null}
     <${Files} model=${model} />
   </div></div>`;
 }
@@ -526,24 +534,22 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
     ${words && !some && !others.length ? html`<p class="mut none">Nothing matches.</p>` : null}`;
 }
 
-// the note over a table with rows that project.yaml's coefficients: changes, as `choicegraph calibrate --accept` leaves it
-function ChangedRows({ files }) {
-  return html`<p class="note">${files.map((f, i) => html`${i ? " and " : ""}${f.rows} number${f.rows === 1 ? "" : "s"} of this model ${f.rows === 1 ? "comes" : "come"} from <span class="mono">${f.file}</span>`)},
-    by <span class="mono">coefficients:</span> in project.yaml (a calibration you accept writes there too). The app shows the numbers a run uses, but does not change them yet: edit ${files.length === 1 ? "that file" : "those files"}.</p>`;
-}
-
-function Unused({ model, rows, edit, locked }) {
+function Unused({ model, rows, edit }) {
   return html`<div class="unused"><p class="mut sm">Rows of ${model.coefficients_shown} that no term of this spec names.</p>
     ${rows.map((r) => html`<div class="un" key=${r.key}><span class="mono">${r.name}${r.index ? ` / ${r.index}` : ""}</span>
       <span class="mut sm">${model.columns.filter((c) => r.values[c]).slice(0, 6).map((c) => `${c === "value" ? "" : `${c} `}${r.values[c]}`).join(", ") || "blank"}</span>
-      ${locked ? null : html`<button class="link sm" aria-label=${`Delete row ${r.key}`} onClick=${() => edit("delete_row", { line: r.line, expect: r.key })}>Delete</button>`}</div>`)}</div>`;
+      <button class="link sm" aria-label=${`Delete row ${r.key}`} onClick=${() => edit("delete_row", { line: r.line, expect: r.key })}>Delete</button></div>`)}</div>`;
 }
 
-// where the table is written, and whether an edit copies it into the project first
+// Where the table is written: the spec, its CSV, and the files that project.yaml's coefficients: gives numbers by, in place
+// of the CSV's. An edit of a starter's file copies it into the project first; a number of its CSV goes to a row of its own
 export function Files({ model }) {
-  const files = [[model.file, model.owned, model.overrides], [model.coefficients_shown, model.coefficients_owned, model.coefficients_overrides]].filter(([f]) => f);
-  return html`<div class="where">${files.map(([f, owned, stands]) => html`<p><span class="mono">${f}</span> <span>${owned ?
-    stands ? "this project's own copy" : "this project's file" : "from the starter: the first edit copies it into this project"}</span></p>`)}</div>`;
+  const { numbers_go_to: to, coefficients_changed: over } = model;
+  const from = (owned, stands) => owned ? stands ? "this project's own copy" : "this project's file" : "from the starter: the first edit copies it into this project";
+  const files = [[model.file, from(model.owned, model.overrides)]];
+  if (model.coefficients_shown) files.push([model.coefficients_shown, to ? html`from the starter, and stays as it is: a number you change goes to <span class="mono">${to}</span>` : from(model.coefficients_owned, model.coefficients_overrides)]);
+  for (const f of over || []) files.push([f.file, `gives ${f.rows} of these numbers`]);
+  return html`<div class="where">${files.map(([f, says]) => html`<p><span class="mono">${f}</span> <span>${says}</span></p>`)}</div>`;
 }
 
 // ---------------------------------------------------------------------- a household's joint choice
@@ -562,9 +568,8 @@ export function Together({ step, edit, find, changes }) {
   const [day, setDay] = useState(alternatives[0].id);
   const names = new Map(sheet.types.map((t) => [t.id, t.name]));
   const words = find.trim().toLowerCase();
-  const locked = !!model.coefficients_changed;
   const cell = (at, label) => at === undefined || at === NO_CELL ? html`<${Empty} />` : html`<span class="td" style=${`background: ${tint(numbers.at(at).value, numbers.scale)}`}>
-    <${Num} key=${boxOf([at])} cells=${[numbers.at(at)]} label=${label} edit=${edit} locked=${locked} /></span>`;
+    <${Num} key=${boxOf([at])} cells=${[numbers.at(at)]} label=${label} edit=${edit} /></span>`;
   const head = (title, heads, cols) => html`<div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><span class="bt">${title}</span>${heads.map((h) => html`<span class="hc">${h}</span>`)}</div>`;
   const row = (label, body, cols) => html`<div class="tr plain" key=${label} style=${`grid-template-columns: ${cols}`}><span></span><span class="tl pad">${label}</span>${body}</div>`;
   const pairs = new Map(sheet.sets.filter((s) => s.types.length === 2).map((s) => [s.types.join("|"), s.cells]));

@@ -25,7 +25,7 @@ Read a reference page when you need its rules, not all of them first:
 - `reference/estimation.md`: fit coefficients to a survey's choices with `choicegraph estimate` (experimental);
   `reference/estimation-models.md`: destinations, tour schedules, day patterns, joint tours, stops and vehicles.
 - `reference/explain.md`: ask why choosers chose what they chose, what would change it, and what cannot be explained.
-- `reference/ui.md`: the browser app, `choicegraph ui` (experimental), and what it writes; `reference/ui-run.md`, `reference/ui-results.md`: its tabs.
+- `reference/ui.md`: the browser app, `choicegraph ui` (experimental), and what it writes; `reference/ui-run.md`, `reference/ui-results.md`, `reference/ui-map.md`: its tabs, and a change on a map.
 
 ## Steps
 
@@ -94,7 +94,7 @@ Look first whether `project.yaml` says `extends:`. Suggest Git before the first 
 | to change | in a project with models of its own | in one that says `extends:` |
 |---|---|---|
 | a named number | `constants.yaml` | the one line in its `constants.yaml` |
-| a coefficient | the CSV beside the model in `packages/NAME/models/` | `coefficients:` in `project.yaml`, by step: a line for each value (`coef_ivt[work]: -0.02`), or a CSV of only the changed rows (`STEP: my_rows.csv`, with `name,index,value`) |
+| a coefficient | the CSV beside the model in `packages/NAME/models/` | `coefficients:` in `project.yaml`, by step: a line for each value (`coef_ivt[work]: -0.02`), or a CSV of only the changed rows (`STEP: my_rows.csv`, with `name,index,value`), as `calibrate --accept` and the browser app write in `coefficients/` |
 | a step's settings, or which steps run | `packages/NAME/models/STEP.yaml`, or the names in `packages/NAME/package.yaml` | `steps:` in `project.yaml` (below); never copy `package.yaml` |
 | a model's terms | `packages/NAME/models/STEP.yaml` (see the `choicegraph-specs` skill) | `choicegraph copy STEP`, then edit the copies; the parent's fixes to those files no longer arrive |
 
