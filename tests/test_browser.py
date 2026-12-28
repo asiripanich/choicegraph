@@ -238,6 +238,21 @@ def test_a_number_that_is_typed_is_in_the_file_until_it_is_undone(app, page, cit
     assert csv.read_bytes() == was
 
 
+def test_a_click_on_the_number_that_enter_opened_takes_the_whole_of_it(app, page):
+    go(page, app, "travel.tour_mode")
+    page.get_by_label(re.compile("^Constant, Shared ride")).click()
+    page.keyboard.press("Enter")
+    below = page.locator("input.num:focus")
+    assert below.input_value() != "-1.5"
+    below.click()
+    page.keyboard.type("5")
+    assert below.input_value() == "5"
+    below.click()  # and now a click puts the caret in what is typed
+    page.keyboard.type("1")
+    assert sorted(below.input_value()) == ["1", "5"]
+    page.keyboard.press("Escape")
+
+
 @pytest.fixture
 def changed(city, tmp_path):
     """A project that extends the test city, with one number changed as an accepted calibration leaves it."""

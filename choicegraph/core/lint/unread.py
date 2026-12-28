@@ -14,7 +14,7 @@ from ..._yaml import read_yaml, with_names
 from ...spec import ChoiceModel
 from ...spec_files import load_logsum_spec, load_sample_spec, load_via_spec
 from ..choices.entity_choice import EntityChoice
-from ..choices.models import ExtensionModel
+from ..choices.models import ExtensionModel, own_file
 from ..packages.decl import PackageDecl
 from ..settings.extends import Layer
 from ..steps.step_checks import BAD_SPEC
@@ -138,11 +138,11 @@ def _reads(model, seen: set[int]) -> Iterator[tuple[Path, set[str]]]:
     elif isinstance(model, ExtensionModel):  # its specs may read a coefficient from each other's files
         specs = [s for s in model.specs() if s is not None]
         names = set().union(*(s.parameter_names() for s in specs))
-        yield from ((Path(s.coefficients), names) for s in specs if s.coefficients)
+        yield from ((own_file(s), names) for s in specs if s.coefficients)
         subs = [s for s in [*model.parts(), *specs] if isinstance(s, ChoiceModel)]
     elif isinstance(model, ChoiceModel):
         if model.coefficients:
-            yield Path(model.coefficients), model.parameter_names()
+            yield own_file(model), model.parameter_names()
         try:
             subs = [load_logsum_spec(model, name) for name in model.logsums]
             subs += [load_sample_spec(model)] if model.sample else []
