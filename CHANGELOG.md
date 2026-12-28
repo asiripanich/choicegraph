@@ -25,6 +25,9 @@ can change between releases, and no compatibility shims are kept.
 - **A project's `entities.yaml` goes over its starter's key by key**: `age: {max: 130}` changes that limit and nothing else, `null` takes out what the starter says, and `level: none`
   ends a check. Two files that said different things of a column stopped the run, so a project could not change one
   ([Changing a project](docs/concepts/changing-a-project.md#package-files)).
+- **The browser app runs only what changed.** Its Run form carries on from a saved run that kept checkpoints, as `choicegraph run --from` does: it says what an edit changed, marks the
+  steps that run again on the graph and takes the others from the run. A run that failed is carried on from where it got to. The run.json of such a run says which one it
+  carries on from, under `carried_on` ([Run only what changed](docs/ui-run.md#run-only-what-changed)).
 - **`choicegraph schema` says in plain words what each key of a step and a model does**, for the editor that reads it.
 - **A step can be added in the browser app**: one that the starter has ready, one of another starter, whose files are copied into the project, or a new one. A new one is a yes or
   no, one of a list, one of the zones, shares from a table, or a Python function, and starts with a file that runs. The app says what of a ready one would not fit before it is

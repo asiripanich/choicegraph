@@ -23,6 +23,14 @@ export function StartAt({ runs, from, pick, keep, kept }) {
     ${runs.length || kept ? null : html`<p class="r-hint">Have the next run keep them, and after an edit only the steps that it changes run again. <button class="g-link" onClick=${keep}>Keep places in the next run</button></p>`}`;
 }
 
+// What was edited since the run, each edit once: a file is often read by many steps
+function Changed({ what }) {
+  const by = new Map();
+  for (const s of what.changed) by.set(s.reason, [...(by.get(s.reason) || []), s.step]);
+  return by.size ? html`<h4>Changed since <span class="mono">${what.run}</span> ran</h4><ul class="r-changed">${[...by].map(([reason, steps]) => html`<li key=${reason}>${reason}
+    <small title=${steps.map(said).join(", ")}>${steps.length > 2 ? `read by ${plural(steps.length, "step")}, first by ${said(steps[0])}` : `in ${steps.map(said).join(" and ")}`}</small></li>`)}</ul>` : null;
+}
+
 // what: what carrying on would do (api/carry), null while it is read; send(body, form): start it
 export function OnlyChanged({ runs, what, form, setForm, holds, reads, send, stopped }) {
   const [asking, setAsking] = useState(false);  // whether a second click replaces a saved run
@@ -41,12 +49,12 @@ export function OnlyChanged({ runs, what, form, setForm, holds, reads, send, sto
   return html`
     ${runs.length > 1 ? html`<label class="r-field"><span>Carry on from</span><select value=${from} onChange=${(e) => put({ from: e.target.value })}>${runs.map((r) => html`<option value=${r.name}>${r.name}</option>`)}</select></label>` : null}
     ${!what ? html`<p>Reading what changed…</p>` : html`
-      ${what.changed.length ? html`<h4>Changed since ${run(from)} ran</h4><ul>${what.changed.map((s) => html`<li key=${s.step}>${said(s.step)} <em>${s.reason}</em></li>`)}</ul>` : null}
       ${ready ? html`<div class="r-carry" role="status">${over ? html`<p>${run(from)} ${what.status === "failed" ? "failed" : "stopped"}${what.stopped ? ` at ${said(what.stopped)}` : ""}. What it had done till then is not lost.</p>` : null}
           <p><b>${plural(what.again.length, "step")} run${what.again.length === 1 ? "s" : ""} again</b>, from ${said(what.again[0])} on.</p>
           <p><b>${plural(what.keeps.length, "step")}</b> ${what.keeps.length === 1 ? "is" : "are"} taken from ${run(from)}, which stays as it is.</p></div>
+        <${Changed} what=${what} />
         <p>The households and the random seed are those of ${run(from)}${what.scenario ? html`, and so is its scenario ${run(what.scenario)}` : ""}. The input files and the skims are not checked: run everything when one of them changed.</p>` :
-        html`<div class=${`fit ${what.changed.length || what.status !== "finished" ? "bad" : "good"}`}>${what.why}</div>`}
+        html`<${Changed} what=${what} /><div class=${`fit ${what.changed.length || what.status !== "finished" ? "bad" : "good"}`}>${what.why}</div>`}
       ${what.unseen ? html`<p class="r-hint">Not checked: ${what.unseen}.</p>` : null}`}
     ${ready ? html`<label class="r-field"><span>Save it as</span><input class="mono" value=${form.name} placeholder=${to} onInput=${(e) => put({ name: e.target.value })} /></label>
       <button class="r-fold" aria-expanded=${form.more ? "true" : "false"} onClick=${() => put({ more: !form.more })}><i aria-hidden="true">${form.more ? "▾" : "▸"}</i> Cores, checkpoints</button>
