@@ -193,15 +193,20 @@ only trips that take a car of the household for certain, as when someone drives 
 **Find a household** takes a number, or a part of the name of the place they live in. The list has three orders: **Least likely** (the household with the least
 likely choice of each kind first), **Most trips** and **Number**.
 
+<details>
+<summary>What the least likely choices tell you</summary>
+
 **Rare means rare for its kind.** A choice is set beside all others that the same model made in the run. One in 100 is always among the least likely 1%, so a single
 one says little. When many of one kind look odd in the same way, look at that model.
 
+</details>
+
 ### One person
 
-![The girl's day: her way to school on the map, when and where she is, a line each for walking and transit, and her 13 choices in the order they were made](https://cg.amarin.dev/stable/_images/ui-household-person.png)
+![The girl's day: her way to school on the map, a line each for walking and transit, and her 13 choices in order](https://cg.amarin.dev/stable/_images/ui-household-person.png)
 
 The panel lists all choices of a person in the order the run made them, each with its chance. An orange diamond marks one in the least likely 1% of its kind. This girl
-goes to school in zone 18, the 15th likeliest of 25 zones. Click the choice to see why.
+goes to school in zone 18, the 15th likeliest of 25. Click the choice to see why.
 
 **How has a line for each mode**, so that a trip of a few minutes says how it was made. This girl takes transit to school and walks home. On a busy day:
 
