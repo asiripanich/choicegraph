@@ -88,11 +88,12 @@ table's own name for it, or when another `rename:` gives it. Otherwise `lint` sa
 all of them.
 `choicegraph config PROJECT` shows each entry as the run reads it, and which file gave which part.
 
+The browser app's [Data page](../ui-project.md#data) writes the entry.
+
 ### What the models need from inputs
 
-You don't list the columns a project needs. The graph already knows what every step reads and
-writes, so a column (or link) that some step reads before any step writes it must come from an
-input. Three places say which:
+The graph knows what every step reads and writes, so a column (or link) that some step reads
+before any step writes it must come from an input. Three places say which:
 
 - `choicegraph tables PROJECT` marks each of them in its table, with the step that reads it first,
   next to its type, unit and codes from `entities.yaml`.

@@ -491,12 +491,12 @@ only what differs from the entry below. The keys they do not name stay:</p>
 table's own name for it, or when another <code class="docutils literal notranslate"><span class="pre">rename:</span></code> gives it. Otherwise <code class="docutils literal notranslate"><span class="pre">lint</span></code> says so, with the closest column of the file or
 all of them.
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span> <span class="pre">PROJECT</span></code> shows each entry as the run reads it, and which file gave which part.</p>
+<p>The browser app's <a class="reference internal" href="../ui-project.html#data"><span class="std std-ref">Data page</span></a> writes the entry.</p>
 </section>
 <section id="what-the-models-need-from-inputs">
 <h3>What the models need from inputs<a class="headerlink" href="#what-the-models-need-from-inputs" title="Link to this heading">¶</a></h3>
-<p>You don't list the columns a project needs. The graph already knows what every step reads and
-writes, so a column (or link) that some step reads before any step writes it must come from an
-input. Three places say which:</p>
+<p>The graph knows what every step reads and writes, so a column (or link) that some step reads
+before any step writes it must come from an input. Three places say which:</p>
 <ul>
 <li><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">tables</span> <span class="pre">PROJECT</span></code> marks each of them in its table, with the step that reads it first,
 next to its type, unit and codes from <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>.</p></li>

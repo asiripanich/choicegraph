@@ -1,7 +1,7 @@
 # Project settings in the app
 
-**The Project tab has the settings that hold for every run: the constants of the formulas, how a choice is made, what a run keeps, and what this computer
-gives it.** Change one there, and it is saved in the file that has it. This page shows how to read a row, and what is on each page of the tab, in
+**The Project tab has the settings that hold for every run: the files of your data and what their columns are, the constants of the formulas, how a choice is made, what a
+run keeps, and what this computer gives it.** Change one there, and it is saved in the file that has it. This page shows how to read a row, and what is on each page of the tab, in
 [the browser app](ui.md).
 
 **Coming from ActivitySim:** the tab stands for `settings.yaml`, the `CONSTANTS:` of each model's YAML, and options such as `chunk_size`.
@@ -33,6 +33,35 @@ The bar at the bottom counts these changes together with [those of the models](u
 ```
 
 `choicegraph config` prints every value with the file that it came from.
+
+## Data
+
+**Bring your own files, whatever their columns are called.** Pick the file of a table, and the app puts each column that the models need beside the one of your file that
+looks like it.
+
+```{raw} html
+:file: _generated/showcase/video-your-own-data.html
+```
+
+![The Data page: households is my_households.csv, and six of the seven columns that the models need are matched with columns of the file, each with some of its values](ui-project-data.png)
+
+1. Put the file in the project's `inputs/` folder, a CSV or a Parquet file.
+2. Pick it beside its table. A file that needs matching opens at once.
+3. Press **Use the 6 that look right**, check them by the values beside them, and pick the rest from the list.
+
+Every column is matched when the row says so in green. The file itself never changes: `project.yaml` gets the name of the file, and
+[`rename:` and `links:`](models/inputs.md) for the columns that are called otherwise. Only the columns that some step of your run reads are listed.
+
+| Also on the page | What it does |
+|---|---|
+| **Before a run** | the files that are not there yet, each with [the command that brings it](models/inputs.md#say-where-the-files-come-from) to copy |
+| **More about this file** | Python that reads it, lines to pass over, and numbers for rows that have no ids |
+| **Skims** | the OMX files or the store, other skims over them, and [some read times a number](scenarios.md#scale-skims): `*_FAR` × 1.2 makes every fare a fifth dearer |
+| **Shapes of the zones and the network** | what [the maps](ui-map.md) draw. No run reads them |
+| **Data from Python** | a function that fills tables itself, for data that is in no file |
+| **Commands that bring files** | what the project shows to someone who opens it without its data |
+
+A skim that a step of the run writes, such as the car times of a road assignment, cannot be read times a number, and the row says which step writes it.
 
 ## Constants
 
