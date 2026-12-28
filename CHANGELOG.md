@@ -45,6 +45,8 @@ can change between releases, and no compatibility shims are kept.
   ([The order of the run](docs/ui-model.md#the-order-of-the-run)).
 - **ActivitySim's models of six regions as an example**, `examples/activitysim`: MTC, MTC extended, ARC, MWCOG, PSRC, SEMCOG and SANDAG. One command downloads a model and its
   data from the source and makes a project that runs with no edit ([ActivitySim's models](docs/activitysim-models.md), with a page and a scenario to try for each).
+  With `--larger`, `build.py` takes the data that ActivitySim publishes for more of the region, for all but SANDAG, and the docs give the time and memory of
+  [a run of 100,000 households](docs/activitysim-models.md#with-100000-households) of each.
 - **Every setting of a step has a control in the browser app**, with a sentence on what it does and where its value comes from: how many zones are sampled, how shadow prices
   are found, time windows, blocks and memory of its own, and what each kind of step takes. They were boxes of YAML for `with:` and `shadow_pricing:` alone. The bar of changes
   lists `blocks:`, `chunk_mb:` and the other keys of `steps:` too ([Settings of a step](docs/ui-model.md#settings-of-a-step)).
