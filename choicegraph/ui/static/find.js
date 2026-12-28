@@ -117,7 +117,8 @@ function Form({ start, form, setForm, go, reads }) {
   const table = start.tables.find((t) => t.name === form.table);
   const value = table ? table.values.includes(form.value) ? form.value : table.values[0] : "";
   const base = table ? baseOf(table, form.picked, value) : null, goal = table ? goalOf(form.is, base, value) : null;
-  const chosen = table && (!table.parts.length || form.picked.some((p) => p && p.length) || table.rows.length === 1 || !addsUp(value) === false && form.picked.length > 0);
+  // no row ticked is every row, which says something of a summary only: all the choices of a model are always as many
+  const chosen = table && (table.rows.length === 1 || form.picked.some((p) => p && p.length) || !table.model && value !== "share" && addsUp(value));
   const whole = form.what && table && chosen && form.is.trim() && form.low.trim() && form.high.trim();
   const ask = whole ? { find: { what: number ? number.id : form.what.trim(), low: form.low, high: form.high, until: patternOf(table, form.picked), value: value === table.values[0] ? "" : value,
     is: form.is.replace(/\s/g, ""), within: form.within, runs: form.runs, again: form.again } } : null;
