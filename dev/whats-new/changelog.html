@@ -601,6 +601,11 @@ roads needs it, and no run reads it. A column <code class="docutils literal notr
 network write both.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">skills</span> <span class="pre">install</span></code> and <code class="docutils literal notranslate"><span class="pre">skills</span> <span class="pre">list</span></code> find the project</strong> from a folder inside it, as the other commands do. They took the folder they were given in.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--scenario</span></code> takes a list of any length.</strong> Names of more than 255 letters in all stopped with <code class="docutils literal notranslate"><span class="pre">File</span> <span class="pre">name</span> <span class="pre">too</span> <span class="pre">long</span></code>.</p></li>
+<li><p><strong>A large run on a Mac no longer stops at its end with &quot;Concurrent access has been detected&quot;.</strong> Every run of the whole Bay Area that we made there did, once its results were written: the figures
+of its dashboard look skims up on several threads at once, in tables of over 200,000 rows, and Numba ended the process. The browser app could stop the same way. Such look-ups wait for each other now.
+Releases 0.3.0 to 0.4.0 have the fault.</p></li>
+<li><p><strong>Ctrl-C twice no longer leaves a calibration's last result half put back.</strong> A calibration that is stopped puts its last result back. A second Ctrl-C at that moment, or a second ask of the
+browser app, left <code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code> half deleted, with the last result in <code class="docutils literal notranslate"><span class="pre">runs/NAME.before</span></code>. It waits until the result is back now. The same holds for a run that stops before its first step.</p></li>
 </ul>
 <section id="a-range-on-every-forecast">
 <h3>A range on every forecast<a class="headerlink" href="#a-range-on-every-forecast" title="Link to this heading">¶</a></h3>
@@ -615,9 +620,6 @@ range. The range is in the Results tab of the browser app and in the CSVs too, a
 (<a class="reference internal" href="../studies.html#coefficients-that-you-estimated"><span class="std std-ref">more</span></a>). Its results have them as one input, <em>estimated coefficients</em>.</p></li>
 <li><p><strong>Brisbane has a study ready to run</strong>, <code class="docutils literal notranslate"><span class="pre">how_sure</span></code>: how sure is what faster transit changes, with the errors of every model that it fitted and travel times up to 10% off, which is our guess
 (<a class="reference internal" href="../how-sure.html#brisbane-a-forecast-with-its-range"><span class="std std-ref">its forecast with its range</span></a>).</p></li>
-<li><p><strong>A large run on a Mac no longer stops at its end with &quot;Concurrent access has been detected&quot;.</strong> Every run of the whole Bay Area that we made there did, once its results were written: the figures
-of its dashboard look skims up on several threads at once, in tables of over 200,000 rows, and Numba ended the process. The browser app could stop the same way. Such look-ups wait for each other now.
-Releases 0.3.0 to 0.4.0 have the fault.</p></li>
 </ul>
 </section>
 </section>
