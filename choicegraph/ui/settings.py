@@ -51,6 +51,7 @@ if TYPE_CHECKING:
     from .workspace import Workspace
 
 GONE = object()  # in place of a value: the key is taken out
+REPLACED = ("save", "skims")  # the mappings of project.yaml that a project writes whole, over its parent's
 TEXTS = (".yaml", ".csv")  # the files that the app writes whole
 _NUMBER = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?")
 
@@ -292,13 +293,15 @@ def with_note(text: str, path: Sequence, note: str) -> str:
 
 
 # ---------------------------------------------------------------------- what is typed
-def typed(text: str, takes: dict) -> object:
+def typed(text: str, takes: dict, like: object = GONE) -> object:
     """What was typed for a key, as a value that the key takes (takes: its schema): text for one that takes text, and
     else what it reads as in YAML. Digits are a decimal number (012 is 12, not YAML's 10), and nothing takes the key
-    out."""
+    out. like: the value that the key has; where it takes anything and has a text such as "05", it gets a text again."""
     words = text.strip()
     if not words:
         return GONE
+    if not takes and isinstance(like, str) and not isinstance(typed(like, {}), str):
+        return words
 
     def fits(value: object) -> bool:
         return not schema._problems(value, takes, ())
@@ -424,17 +427,24 @@ def set_key(ws: "Workspace", _step: str, file: str, args: dict) -> dict:
     have it goes too. was: what the page showed for the key in this file (null: nothing); the edit is refused when the
     file says something else by now. note: the comment beside the value; without a value, only that changes. The answer
     has the value that the file now holds."""
+    with ws._at_once():
+        return _set_key(ws, file, args)
+
+
+def _set_key(ws: "Workspace", file: str, args: dict) -> dict:
     from .settings_changed import parents
 
     path = tuple(k if isinstance(k, int) else str(k) for k in args.get("path") or ())
-    kind, given = kind_of(file), args.get("value")
+    kind, given, loaded = kind_of(file), args.get("value"), ws.state().loaded
     if not kind:
         raise EditError(f"{file or 'nothing'} is no settings file of the project")
+    below = loaded.below() if kind == "project" and loaded is not None else {}
     if isinstance(given, str):
-        value = typed(given, schema_at(kind, path))
+        holds = value_at({"options": loaded.decl.options}, path) if loaded is not None else GONE
+        value = typed(given, schema_at(kind, path), holds)
     else:
         value = GONE if given is None else _of_the_page(given)
-    if kind == "constants" and value is not GONE and (loaded := ws.state().loaded) is not None:
+    if kind == "constants" and value is not GONE and loaded is not None:
         value = GONE if value_at(parents(loaded), path) == value else value
 
     def edit(text: str) -> str:
@@ -444,6 +454,8 @@ def set_key(ws: "Workspace", _step: str, file: str, args: dict) -> dict:
             still_shown(".".join(map(str, path)), *said)
         if "value" not in args and now is GONE:
             raise EditError(f"{'.'.join(map(str, path))} is not in {file}; give it a value first")
+        if "value" in args and is_whole(below, path):
+            return _with_whole(text, path, value, below[path[0]])
         out = with_key(text, path, value) if value is not GONE else text
         if value is not GONE or "value" not in args:
             return with_note(out, path, str(args["note"])) if args.get("note") is not None else out
@@ -452,10 +464,23 @@ def set_key(ws: "Workspace", _step: str, file: str, args: dict) -> dict:
             out = with_key(out, (path[0] if len(path) > 1 else "constants",), {})
         return out
 
-    with ws._at_once():
-        change = change_of(ws, file, edit)
-        now = value_at(held(plain(change.after or "")), path)
-        return {**write(ws, [change], args.get("page")), "value": as_json(now)}
+    change = change_of(ws, file, edit)
+    now = value_at(held(plain(change.after or "")), path)
+    return {**write(ws, [change], args.get("page")), "value": as_json(now)}
+
+
+def is_whole(below: dict, path: Sequence) -> bool:
+    """Whether a key stands in a mapping of project.yaml that replaces its parent's whole (core.settings.extends), where
+    the parent, whose project.yaml reads as below, has one."""
+    return len(path) > 1 and path[0] in REPLACED and isinstance(below.get(path[0]), dict)
+
+
+def _with_whole(text: str, path: tuple, value: object, theirs: dict) -> str:
+    """project.yaml with a key of such a mapping set or taken out: the mapping holds what the parent's says of the other
+    keys too, and it goes once it says the same."""
+    raw = held(text)
+    new = changed(raw.get(path[0], theirs), path[1:], value)
+    return without_key(text, path[:1]) if new == theirs else with_key(text, path[:1], new)
 
 
 def set_text(ws: "Workspace", _step: str, file: str, args: dict) -> dict:

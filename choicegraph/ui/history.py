@@ -97,6 +97,7 @@ class Item:
     key: list | None = None  # the path in its file, of a setting that the app shows as a row
     group: str = ""  # the page of the app that it is listed under
     nothing: str = ""  # what is said where was, now or held is None
+    added: bool = False  # it is a key that its file, or the starter's, did not have before
     path: Path = field(repr=False, default=Path())
     of: str = field(repr=False, default="")  # its id among the changes of its file
     since: list[str] = field(repr=False, default_factory=list)  # the ids among those the app made since it started
@@ -226,7 +227,7 @@ def changes(ws: "Workspace") -> list[Item]:
                     was=c.was, now=c.now, file=shown, here=here, older=older or not here, path=path, of=c.id,
                     held=held if here and older else None, since=[p.id for p in part] if here else [],
                     table=shown if path.suffix == ".csv" else "", cells=_cells(c),
-                    key=list(c.at) if c.kind == "entry" else None,
+                    key=list(c.at) if c.kind == "entry" else None, added=c.kind == "entry" and c.was is None,
                 )
             )  # fmt: skip
     out += _number_items(ws, loaded)
@@ -314,7 +315,8 @@ def _setting_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
                 ", ".join(filter(None, [key if title else "", "the note beside it" if c.note else ""])),
                 was, now, rel, c.here, c.older,
                 held if c.here and c.older else None, key=list(c.at) or None, group=group,
-                nothing=settings_changed.said_of_none(kind, c.at), path=c.path, of=of,
+                nothing=settings_changed.said_of_none(kind, c.at), added=c.was is settings_changed.GONE,
+                path=c.path, of=of,
             )
         )  # fmt: skip
     return out
@@ -440,7 +442,7 @@ def _step_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
             out.append(
                 Item(
                     _id(PROJECT, sid, key, str(now)), [sid], kind, name, "", was, now, PROJECT, here, older,
-                    held, held_changed=here and older and not key, path=path, of=key, since=[key] if here else [], key=_row_at(sid, key),
+                    held, held_changed=here and older and not key, path=path, of=key, since=[key] if here else [], key=_row_at(sid, key), added=was is None,
                 )
             )  # fmt: skip
     for sid, theirs in old.items():
@@ -453,7 +455,7 @@ def _step_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
             out.append(
                 Item(
                     _id(PROJECT, sid, key, "gone"), [sid], kind, name, "", now, was, PROJECT, here, not here,
-                    path=path, of=key, since=[key] if here else [], key=_row_at(sid, key),
+                    path=path, of=key, since=[key] if here else [], key=_row_at(sid, key), added=was is None,
                 )
             )  # fmt: skip
     return out

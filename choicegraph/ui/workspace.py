@@ -248,11 +248,11 @@ class Workspace:
     def _at_once(self) -> Iterator[None]:
         """Inside the block, holding the lock, what an edit answers with may be from before lint's next check."""
         with self._lock:
-            self._answering = True
+            before, self._answering = self._answering, True  # one such block may stand in another
             try:
                 yield
             finally:
-                self._answering = False
+                self._answering = before
 
     @contextmanager
     def writing(self) -> Iterator[None]:

@@ -459,7 +459,7 @@ def _reasons(value: Any) -> dict:
         way, text, box = "all" if value in ("all", True) else "none", "", None
     choices = [
         ["run", "As the run", None], ["none", "None", "none"], ["all", "Everyone", "all"], ["share", "A share", "1%"],
-        ["these", "These", {"households": [1]}],
+        ["these", "These", None, {"kind": "yaml", "empty": "{households: [12, 15]}"}],
     ]  # fmt: skip
     return {
         "says": "Which people's reasons a run keeps, for the Households tab and explain. More take more room.",
@@ -692,8 +692,8 @@ def _column_of(s: _Step, now: Any) -> dict:
     label = s.step.label
     choices = [
         ["own", f"{label}", None],
-        ["name", "Another name", f"{label}_choice"],
-        ["flag", "Yes or no", {label: "yes"}],
+        ["name", "Another name", None, {"kind": "text", "empty": "a name"}],
+        ["flag", "Yes or no", None, {"kind": "yaml", "empty": "{column: option}"}],
     ]
     box = {"box": {"kind": "yaml" if way == "flag" else "text"}} if way != "own" else {}
     return {"kind": "ways", "way": way, "choices": choices, "text": text_of(now) if way != "own" else "", **box}  # fmt: skip
