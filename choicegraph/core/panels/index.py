@@ -616,7 +616,7 @@ class Index:
             every = counting.Asked(np.ones(self._made.heights[table], np.uint8), 1)
             out[table] = counting.counted([every], masks.get(table), None, self._lots(table))[0].rows
             out[table] = lots.beyond(out[table][:, None], self.homes)[:, 0]
-        return out
+        return {table: its.round(6) for table, its in out.items()}
 
     @cached_property
     def homes(self) -> np.ndarray:

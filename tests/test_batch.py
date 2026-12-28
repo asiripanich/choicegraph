@@ -207,7 +207,7 @@ def test_what_stands_is_told_without_holding_the_batch(city):
 
 
 def test_with_a_warm_start_changes_are_measured_from_the_project_once_more(city, monkeypatch, made):
-    monkeypatch.setattr(batch, "starts_warm", lambda decl: True)
+    monkeypatch.setattr(batch, "starts_warm", lambda decl, base: True)
     with Batch.open(city, kind="test", name="warm") as b:
         b.make([SHORT])
         assert b.start.name == "base_again"
