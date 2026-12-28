@@ -135,6 +135,10 @@ out of date. [More about the sheet](ui-scenarios.md).
 
 On the Results tab, tick the year and its policies, and each stands beside the one that it starts from. **Compared with** puts them all beside one instead:
 
+```{raw} html
+:file: _generated/showcase/video-policy-beside-its-year.html
+```
+
 ![Three runs, each beside the one it starts from. 2050 has other households than base, 65,000 instead of 50,000. Vehicle miles: 2,444,653 in base, 12.4% more in 2050; 2,747,142 in 2050, 7.7% fewer with dearer driving there and 1.0% fewer with fast transit](ui-future-results.png)
 
 ## When 2050 is what you work from
