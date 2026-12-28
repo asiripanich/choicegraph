@@ -1237,7 +1237,9 @@ def test_the_first_page_imports_a_project_and_opens_another(tmp_path, page, monk
     assert use.is_disabled()
     asim.get_by_role("button", name="configs ActivitySim configs").click()
     use.and_(page.locator(":enabled")).click()
-    assert asim.get_by_label("Configs folder", exact=True).input_value() == str(tmp_path / "asim" / "configs")
+    picked = asim.get_by_label("Configs folder", exact=True).input_value()
+    assert Path(picked).expanduser() == tmp_path / "asim" / "configs"
+    assert asim.get_by_role("alert").count() == 0  # a click on a folder sends nothing
     asim.get_by_label("Name").fill("ours")
     asim.get_by_role("button", name="Import it").click()
     made = page.get_by_role("region", name="ours is made")

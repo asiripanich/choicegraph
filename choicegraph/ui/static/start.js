@@ -55,7 +55,7 @@ function ago(when) {
 }
 
 // ---------------------------------------------------------------------- the folders that the server sees
-// at: where to begin; can(folder): whether it may be picked; act: what the button says; lacks: why a folder can't be
+// It may stand inside a form, so none of its buttons sends one. at: where to begin; can(folder): whether it may be picked; act: what the button says; lacks: why a folder can't be
 function Folders({ at, can, act, lacks, pick, busy }) {
   const [here, setHere] = useState(null), [typed, setTyped] = useState(at), [, why, ask] = useAsked(), list = useRef(null);
   const go = async (path) => {
@@ -67,13 +67,13 @@ function Folders({ at, can, act, lacks, pick, busy }) {
   };
   useEffect(() => { go(at); }, []);
   return html`<div class="st-folders">
-    <form onSubmit=${(e) => { e.preventDefault(); go(typed); }}><input class="txt" aria-label="Folder" value=${typed} onInput=${(e) => setTyped(e.target.value)} /><button class="btn">Go</button></form>
+    <div class="st-typed"><input class="txt" aria-label="Folder" value=${typed} onInput=${(e) => setTyped(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") { e.preventDefault(); go(typed); } }} /><button type="button" class="btn" onClick=${() => go(typed)}>Go</button></div>
     <${Why} text=${why} />
     ${here ? html`<ul ref=${list} aria-label=${`Folders in ${here.shown}`}>
-        ${here.up ? html`<li><button onClick=${() => go(here.up)}><span aria-hidden="true">↑</span> The folder above</button></li>` : null}
-        ${here.folders.map((f) => html`<li key=${f.path}><button onClick=${() => go(f.path)}><span class="mono">${f.name}</span>${f.project ? html`<span class="chip good">project</span>` : f.configs ? html`<span class="chip">ActivitySim configs</span>` : null}</button></li>`)}
+        ${here.up ? html`<li><button type="button" onClick=${() => go(here.up)}><span aria-hidden="true">↑</span> The folder above</button></li>` : null}
+        ${here.folders.map((f) => html`<li key=${f.path}><button type="button" onClick=${() => go(f.path)}><span class="mono">${f.name}</span>${f.project ? html`<span class="chip good">project</span>` : f.configs ? html`<span class="chip">ActivitySim configs</span>` : null}</button></li>`)}
         ${here.folders.length ? null : html`<li class="mut">No folders in it.</li>`}${here.more ? html`<li class="mut">And ${whole(here.more)} more: type the path.</li>` : null}</ul>
-      <div class="row-gap"><button class="btn strong" disabled=${busy || !can(here)} onClick=${() => pick(here.path, here)}>${act}</button>${can(here) ? null : html`<span class="mut sm">${lacks}</span>`}</div>` : null}
+      <div class="row-gap"><button type="button" class="btn strong" disabled=${busy || !can(here)} onClick=${() => pick(here.shown)}>${act}</button>${can(here) ? null : html`<span class="mut sm">${lacks}</span>`}</div>` : null}
   </div>`;
 }
 
