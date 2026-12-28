@@ -3,8 +3,8 @@
  "large_zones": 385,
  "households": 55269,
  "steps": 62,
- "seconds": 34.6,
- "peak_gb": 0.94,
+ "seconds": 33.8,
+ "peak_gb": 0.95,
  "trips": 12008,
  "modes": [
   {
