@@ -42,7 +42,6 @@ On other pages:
 
 (results)=
 (the-report-of-a-calibration)=
-(compare)=
 (how-sure-the-numbers-are)=
 (what-people-could-choose)=
 (households)=
@@ -53,7 +52,7 @@ On other pages:
 (what-a-project-can-tell-the-page)=
 (what-a-run-must-have)=
 
-**[Results and households](ui-results.md)**: read a saved run, put runs side by side, and follow one household.
+<span id="compare"></span>**[Results and households](ui-results.md)**: read a saved run, put runs side by side, and follow one household.
 
 ## Reading a model
 
