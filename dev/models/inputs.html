@@ -266,6 +266,7 @@
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../ui-project.html">Project settings in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-model.html">Build a model in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-run.html">Run and calibrate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and households</a></li>
@@ -584,20 +585,18 @@ draw.</p>
 <td><p>these two</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">mine.csv</span></code></p></td>
-<td><p>those whose ids the file lists, in a column named like the households' key (a blank row is left out)</p></td>
+<td><p>the ids that the file lists, in a column named like the households' key (blank rows left out)</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The draw depends on the project's <code class="docutils literal notranslate"><span class="pre">seed</span></code> and each household's id, so runs with the same
+<p>The draw depends on the project's <code class="docutils literal notranslate"><span class="pre">seed</span></code> and each household's id, so runs with one
 seed use the same households, whatever the file's order, and a bigger sample holds every
 household of a smaller one. <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> divides trips by the sampled share, so an
-assignment gets everyone's demand
-(<a class="reference internal" href="loops.html#od-matrices"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">expand:</span> <span class="pre">false</span></code></span></a> turns that off). Households picked by id are
-not scaled up.</p>
+assignment gets everyone's demand, but not with <a class="reference internal" href="loops.html#od-matrices"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">expand:</span> <span class="pre">false</span></code></span></a> and not for households picked by id.</p>
 <details>
 <summary>In a project whose <code>data:</code> function makes the households</summary>
-<p>It works the same. A function with an argument named <code class="docutils literal notranslate"><span class="pre">sample</span></code> gets the setting (for a file, the list of its ids) and draws by itself
+<p>A function with an argument named <code class="docutils literal notranslate"><span class="pre">sample</span></code> gets the setting (a list of ids for a file) and draws by itself
 (<code class="docutils literal notranslate"><span class="pre">world.sample(&quot;households&quot;,</span> <span class="pre">hh,</span> <span class="pre">sample)</span></code>, which saves loading the others). For any other the households are drawn once it has run.</p>
 </details>
 </section>
@@ -759,8 +758,8 @@ found only by <code class="docutils literal notranslate"><span class="pre">level
 </section>
 <section id="constants">
 <h2>Constants<a class="headerlink" href="#constants" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, at the project root beside <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, holds named numbers that aren't estimated.
-A spec or a formula reads one as <code class="docutils literal notranslate"><span class="pre">c.name</span></code>:</p>
+<p><code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, at the project root beside <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, holds named numbers that aren't estimated
+(<a class="reference internal" href="../ui-project.html#constants"><span class="std std-ref">in the browser app</span></a>). A spec or a formula reads one as <code class="docutils literal notranslate"><span class="pre">c.name</span></code>:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">costPerMile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">18.29</span><span class="w">                                                   </span><span class="c1"># cents per mile</span>
 <span class="nt">Taxi_waitTime_mean</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">1</span><span class="p">:</span><span class="w"> </span><span class="nv">5.5</span><span class="p p-Indicator">,</span><span class="nt"> 2</span><span class="p">:</span><span class="w"> </span><span class="nv">9.5</span><span class="p p-Indicator">,</span><span class="nt"> 3</span><span class="p">:</span><span class="w"> </span><span class="nv">13.3</span><span class="p p-Indicator">,</span><span class="nt"> 4</span><span class="p">:</span><span class="w"> </span><span class="nv">17.3</span><span class="p p-Indicator">,</span><span class="nt"> 5</span><span class="p">:</span><span class="w"> </span><span class="nv">26.5</span><span class="p p-Indicator">}</span><span class="w">      </span><span class="c1"># by area type</span>
 <span class="nt">fare_factor</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">WALK_LOC</span><span class="p">:</span><span class="w"> </span><span class="nv">1.0</span><span class="p p-Indicator">,</span><span class="nt"> WALK_HVY</span><span class="p">:</span><span class="w"> </span><span class="nv">1.0</span><span class="p p-Indicator">}</span><span class="w">                          </span><span class="c1"># by alternative</span>

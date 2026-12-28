@@ -266,6 +266,7 @@
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../ui-project.html">Project settings in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-model.html">Build a model in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-run.html">Run and calibrate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and households</a></li>
@@ -438,6 +439,10 @@ zones makes (a suburb, a county), in the colour of its change in one option of a
 start or end of a tour or trip. A change that could be chance is pale: the seeds say so, or with one run beside one the households that changed. It follows
 the filters and segments, needs shapes or coordinates of the zones, has the <strong>Streets</strong> button of the Households map, and shows a run's own numbers when nothing stands beside it
 (<a class="reference internal" href="../ui-map.html"><span class="std std-doc">Where it changes, on a map</span></a>).</p></li>
+<li><p><strong>The browser app has a Project tab, for the settings that hold for every run.</strong> Its four pages are the constants, with the models that read each one; how it runs (the method, the
+seed, the households, what happens to someone with no possible choice, and the options of the project's own code); what a run keeps; and this machine (its memory, its cores and its
+folders, in <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>). A row says whether the value is the starter's, the project's own or the standard one. A change is listed with those of the models, and goes back
+with Undo (<a class="reference internal" href="../ui-project.html"><span class="std std-doc">Project settings in the app</span></a>).</p></li>
 <li><p><strong>Every number of a model can be changed in the browser app, also after a calibration.</strong> A model with numbers that <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in project.yaml changes, as
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">--accept</span></code> leaves it, could only be read there. A number now changes where it stands: as a value in project.yaml, in the CSV of changed rows that it
 names, or in the project's own CSV.</p></li>

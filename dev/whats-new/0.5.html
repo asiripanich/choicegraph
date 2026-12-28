@@ -266,6 +266,7 @@
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../ui-project.html">Project settings in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-model.html">Build a model in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-run.html">Run and calibrate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and households</a></li>
@@ -399,9 +400,10 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-5">
 <span id="whats-new-in-05"></span><h1>What's new in 0.5<a class="headerlink" href="#what-s-new-in-0-5" title="Link to this heading">¶</a></h1>
-<p><strong>A forecast says how sure it is. The browser app changes the numbers, rules, nests and options of a model, sets a calibration up, and shows where the time of a run goes,
-one run or many side by side, where on the map a scenario changes something, what every road and transit line carries, and how every trip of a person's day was made, for any
-ActivitySim region.</strong> <strong>And Brisbane makes its own traffic.</strong> Version 0.5 is not released yet: what is on this page is on the main branch, and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else is on its way.</p>
+<p><strong>A forecast says how sure it is. The browser app changes the numbers, rules, nests and options of a model and the settings of the project, sets a calibration up, and shows
+where the time of a run goes, one run or many side by side, where on the map a scenario changes something, what every road and transit line carries, and how every trip of a
+person's day was made, for any ActivitySim region.</strong> <strong>And Brisbane makes its own traffic.</strong> Version 0.5 is not released yet: what is on this page is on the main branch, and the
+<a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else is on its way.</p>
 <section id="a-range-on-every-forecast">
 <h2>A range on every forecast<a class="headerlink" href="#a-range-on-every-forecast" title="Link to this heading">¶</a></h2>
 <p>Compare a scenario with its base, and every change shows how far chance could move it: in the terminal, in the files and in the browser app. One run of each
@@ -522,6 +524,19 @@ improvements still reach you.</p>
 </div>
 <p><img alt="The table of the car ownership model with three changed numbers, and under it the list of changes: what each number was, what it is, and Undo" src="../_images/ui-edit.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then open a model. <a class="reference internal" href="../ui.html#which-file-an-edit-goes-to"><span class="std std-ref">The browser app</span></a> says which file each edit goes to.</p>
+</section>
+<section id="the-settings-of-your-project-in-the-app">
+<h2>The settings of your project in the app<a class="headerlink" href="#the-settings-of-your-project-in-the-app" title="Link to this heading">¶</a></h2>
+<p>The cost of a mile, the random seed, how many households run, what a run keeps, the memory it may use: the new Project tab has them, a row for each. Grey is
+what the starter says. Type your own value, and the row says what it was, with Undo beside it. Each constant names the models that read it.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-project.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/15be613d6b03f4c8748fb01a30f608834a4ec18f/videos/project-settings.mp4" aria-label="Play the video: Change the settings of your project, 0:58">
+<img src="../_static/video/project-settings.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Change the settings of your project</strong> <span>0:58</span></figcaption></figure>
+</div>
+<p><img alt="The Constants page of the Project tab: costPerMile is 21, it was 18.29, and the models that read it are named beside it" src="../_images/ui-project.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Project</strong>. <a class="reference internal" href="../ui-project.html"><span class="std std-doc">Project settings in the app</span></a> says what is on each of its four pages.</p>
 </section>
 <section id="set-up-a-calibration-with-no-file-to-write">
 <h2>Set up a calibration with no file to write<a class="headerlink" href="#set-up-a-calibration-with-no-file-to-write" title="Link to this heading">¶</a></h2>
@@ -738,6 +753,7 @@ said in the travel survey, to about a minute, and no number was moved to make it
 <li><a class="reference internal" href="#the-roads-and-the-transit-lines-on-a-map">The roads and the transit lines on a map</a></li>
 <li><a class="reference internal" href="#the-model-and-its-times-on-one-page">The model and its times on one page</a></li>
 <li><a class="reference internal" href="#change-every-number-of-a-model">Change every number of a model</a></li>
+<li><a class="reference internal" href="#the-settings-of-your-project-in-the-app">The settings of your project in the app</a></li>
 <li><a class="reference internal" href="#set-up-a-calibration-with-no-file-to-write">Set up a calibration with no file to write</a></li>
 <li><a class="reference internal" href="#every-trip-s-mode">Every trip's mode</a></li>
 <li><a class="reference internal" href="#your-region-in-the-app">Your region in the app</a></li>
