@@ -1606,6 +1606,7 @@ def test_a_change_that_is_too_small_to_name_is_not_said_to_be_none(app, page):
             for row in [*panel["alternatives"], *panel["groups"], *panel["biggest"].values()]:
                 for change in row["changes"].values() if "changes" in row else [row]:
                     change["change"] = size * (change["change"] or 0)
+                    change["clear"] = change["change"] != 0  # as it is of so many rows
         asked.fulfill(response=got, json=its)
 
     page.route(re.compile(r"/api/dashboard\?"), tiny)

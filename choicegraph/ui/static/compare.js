@@ -226,12 +226,13 @@ function Decisions({ panels, columns, rank, order, current, open, faded }) {
   const changed = panels.filter((p) => rank.of.some((c) => (p.biggest[c.name] || {}).change));
   const unnamed = !changed.length ? "None of these changed." : changed.every((p) => p.few) ? "Only tables of fewer than 500 rows changed."
     : changed.every((p) => p.few || p.by_zone) ? "Only tables by zone, or of fewer than 500 rows, changed." : "No change is large enough to name.";
+  const unsure = changed.some((p) => !p.few && !p.by_zone && rank.of.some((c) => { const big = p.biggest[c.name] || {}; return big.change && !big.clear; }));
   const study = rank.of.length > 0 && rank.of.every((c) => c.kind === "study");
   const says = !columns.length ? "In run order. A click opens one."
     : rank.own ? `${says_}, each with the farthest that the study's inputs move it.`
     : !rank.ranged ? any ? `${says_}, each with its largest change. A hollow mark could be chance.` : `In run order. ${unnamed}`
     : study ? any ? `${says_}, each with its largest change that goes ${drawnWords(rank.of[0]).same}.` : "In run order. No change goes the same way in every draw."
-    : any ? `${says_}, each with its largest clear change.` : "In run order. No change is clear yet.";
+    : any ? `${says_}, each with its largest clear change.` : `In run order. ${unsure ? "No change is clear yet." : unnamed}`;
   const item = (p) => {
     const big = columns.length ? largest(p, rank) : null;
     return html`<button key=${p.name} class="step" aria-current=${p.name === current ? "true" : "false"} disabled=${!!p.cannot} title=${p.cannot ? `${p.name}: ${p.cannot}` : big ? `${big.column.label}: ${big.label}, ${big.text}` : null} onClick=${() => open(p.name)}>

@@ -425,7 +425,9 @@ class Index:
     def _under_none(self, panel: Panel) -> Table:
         frame, made = self._of_everyone(panel), self._made
         apart = made.apart.get(panel.name)
-        return Table(frame, made.counts.get(panel.name), lots=None if apart is None else self._arrays.get(apart))
+        return Table(
+            frame, made.counts.get(panel.name), lots=None if apart is None else np.array(self._arrays.get(apart))
+        )
 
     def _python_under(self, panel: Panel, under: Mapping[str, Table]) -> Table:
         """A Python summary under filters. under: the panels that are not Python."""
