@@ -124,10 +124,11 @@ def for_board(job: Job, board: Board) -> Job:
 
 
 @contextmanager
-def reporting(conn: Connection, job: Job, place: str, who: str | None) -> Iterator[None]:
+def reporting(conn: Connection, job: Job, place: str, who: str | None, blocks: int | None = None) -> Iterator[None]:
     """In a new process, around its work: its prints and steps go to the run's log, it tells the hub each step it
     starts, and its error goes to the hub, with what is known of where it was raised, in place of being raised.
-    who: what heads the lines this process prints of its steps (board.Lines); None: another process says them."""
+    who: what heads the lines this process prints of its steps (board.Lines); None: another process says them.
+    blocks: how many there are, in one of them."""
     said = who is not None and not job.request.quiet and not job.live
     lines = Lines(runlog.terminal(), str(who), job.steps, job.verbose) if said else None
     sent = runlog.Sent(lambda text: conn.send(("print", "", text)))
@@ -137,7 +138,11 @@ def reporting(conn: Connection, job: Job, place: str, who: str | None) -> Iterat
         conn.send(("at", "", at))
 
     try:
-        with sent if job.live else nullcontext(), runlog.logged(job.log), runlog.phase(place, job.log, tell, lines):
+        with (
+            sent if job.live else nullcontext(),
+            runlog.logged(job.log),
+            runlog.phase(place, job.log, tell, lines, blocks),
+        ):
             yield
     except BaseException as exc:  # reported to the hub, which raises it
         try:
@@ -392,7 +397,7 @@ def _left(took: list[float], waiting: int, running: list[float], at_once: int) -
 
 
 def _block_main(conn: Connection, rank: int, skipped, job: Job, work: Work) -> None:
-    with reporting(conn, job, f"{job.place}block {rank + 1}", f"b{rank + 1}"):
+    with reporting(conn, job, f"{job.place}block {rank + 1}", f"b{rank + 1}", job.blocks):
         _cut_threads(job.at_once)
         if job.specs is not None:
             take_kept(job.specs)

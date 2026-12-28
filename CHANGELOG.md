@@ -5,6 +5,12 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The Run tab of the browser app is the graph of the model, and each step on it has its time**, while a run goes and after it. A step that runs is yellow, one in a
+  run in blocks says how many of them have done it (`2/4`), and a failed one is red, with the reason beside it. Each pass of a loop has a button with its time and how much of the
+  demand it moved. Several runs at once have a button each, and any saved run can be picked, also from the Results tab. The Graph tab is part of it
+  ([Run in the app](docs/ui-run.md)).
+- **`progress.jsonl` has a line for each pass of a loop that ended**: its seconds, how much demand moved, and whether that settled the loop. The lines of a run in blocks say
+  how many blocks there are.
 - **One Results tab in the browser app for one run and for several.** Tick one saved run to see its results, or more to put them side by side; the name of a run shows that run
   only. How long each step took, its memory and its engine stand side by side too, a run of several seeds shows the average of its seeds, and a study stands beside its own run of
   the project ([Results and households](docs/ui-results.md)). The Compare tab is gone, and its addresses `#compare` with it: use `#results?base=NAME&runs=NAME,NAME`.

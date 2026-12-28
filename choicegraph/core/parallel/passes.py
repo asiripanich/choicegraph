@@ -35,7 +35,7 @@ import polars as pl
 
 from ..packages.phases import BLOCKS, ONCE, SHARED
 from ..reporting.colour import mark
-from ..reporting.progress import SCHEMA
+from ..reporting.progress import FILE as EVENTS, SCHEMA, passed, working
 from ..saved.resume import Made
 from ..steps.loop import LoopState
 from ..tables.matrices import OdMatrices
@@ -106,8 +106,10 @@ def run_passes(hub: Hub) -> Outcome:
         change, done = row["demand_change"], row["converged"]
         said = [] if change is None else [f"demand changed {change:.2%}"]
         said += ["the demand has settled"] if done else []
-        ended = mark("good", f"pass {k} done")
-        board.say(", ".join([f"{ended} in {round(time.perf_counter() - began, 1)} s", *said]))
+        ended, seconds = mark("good", f"pass {k} done"), time.perf_counter() - began
+        board.say(", ".join([f"{ended} in {round(seconds, 1)} s", *said]))
+        with working(None, events=None if hub.job.log is None else hub.job.log.parent / EVENTS):
+            passed(lp.name, row, seconds)
         board.loop_pass(f"pass {k}", ", ".join(said))
     looped.averages = last.state.averages()
     # blocks again, from the last pass's saves

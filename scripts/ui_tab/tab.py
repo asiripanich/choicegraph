@@ -164,7 +164,7 @@ class TabRunner(Runner):
                 f.write(said["text"])
         self.proc.returncode = said.get("code")
 
-    def stop(self) -> dict:
+    def stop(self, name: str | None = None) -> dict:
         if self.proc is None or self.proc.returncode is not None:
             raise SpecError("no run is going")
         self.told_to_stop = True
@@ -179,7 +179,7 @@ class TabRunner(Runner):
             about.write_text(json.dumps(said, indent=1), encoding="utf-8")
         return self.status()
 
-    def _going(self) -> None:
+    def _going(self, name: str | None = None) -> None:
         """Nobody else can start a run here."""
 
 

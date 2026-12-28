@@ -4,6 +4,7 @@ import io
 import re
 import time
 
+import polars as pl
 import pytest
 
 from blockdata import city_project
@@ -14,6 +15,7 @@ from choicegraph.core.reporting import board as boards, runlog
 from choicegraph.core.reporting.board import Board, Lines
 from choicegraph.core.reporting.progress import At
 from choicegraph.core.steps.steps import PythonStep
+from choicegraph.ui.runner import summarise
 from citydata import copy_loop
 
 STEPS = [PythonStep("p", f"steps.{n}") for n in ("a", "slow_one")]
@@ -102,6 +104,14 @@ def test_a_loop_in_blocks_prints_its_passes_and_its_log_has_the_rest(tmp_path, c
     for detail in ("block 1 of 2 started", "was set by"):
         assert detail in log and detail not in said
     assert not lines_of_steps(said) and boards.LONG == 10
+    went = summarise(
+        project / "runs" / "base" / "progress.jsonl", going=False
+    )  # what a program that follows it is told
+    keys = ("iteration", "demand_change", "converged")
+    loop = pl.read_parquet(project / "runs" / "base" / "outputs" / "loop.parquet").select(keys).to_dicts()
+    assert [{k: p[k] for k in keys} for p in went["passes"]] == loop and len(loop) > 1
+    mode = next(s for s in went["steps"] if s["name"] == "tour_mode" and s["iteration"] == 1)
+    assert [(p["block"], p["status"]) for p in mode["parts"]] == [(1, "done"), (2, "done")] and mode["blocks"] == 2
 
 
 @pytest.mark.slow

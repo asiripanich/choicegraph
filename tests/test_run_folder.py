@@ -78,6 +78,16 @@ def test_progress_jsonl_has_a_start_and_an_end_line_for_every_step_as_steps_csv(
     assert first["where"] is None and first["pid"] == os.getpid() and first["seconds"] >= 0 and "memory_gb" in first
 
 
+def test_progress_jsonl_has_a_line_for_every_pass_of_a_loop(tmp_path):
+    project = copy_loop(tmp_path / "loop", passes=2)
+    assert main(["run", str(project), *OPT]) == 0
+    folder = project / "runs" / "base"
+    passes = [line for line in progress_lines(folder) if line["event"] == "pass"]
+    loop = pl.read_parquet(folder / "outputs" / "loop.parquet")
+    assert [p["demand_change"] for p in passes] == loop["demand_change"].to_list() and len(passes) == 2
+    assert all(p["loop"] == loop["loop"][0] and "step" not in p and p["seconds"] > 0 for p in passes)
+
+
 def test_a_run_interrupted_as_a_step_starts_still_says_the_step_stopped(city, monkeypatch):
     def interrupt(*args):  # Ctrl-C lands after the start line is written and before the step does anything
         raise KeyboardInterrupt

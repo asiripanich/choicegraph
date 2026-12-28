@@ -9,6 +9,7 @@
   --g-table-1: light-dark(#257de0, #338ced); --g-table-2: light-dark(#f47230, #e76624); --g-table-3: light-dark(#00b894, #00a888);
   --g-table-4: light-dark(#f2a600, #d28e05); --g-table-5: light-dark(#ee7fac, #e24d8b); --g-table-6: light-dark(#008a17, #0aac23);
   --g-table-7: light-dark(#6a4ce2, #9887ef); --g-others: light-dark(#b9bac6, #5a5c69);
+  --g-heat: light-dark(#e4d9fa, #3b2d63); --g-now: light-dark(#fff1c9, #4a3a10); --g-now-heat: light-dark(#ffd976, #7d6118); --g-now-edge: light-dark(#c98a00, #d9a531);
   display: flex; flex-direction: column; min-height: 0; color: var(--g-ink); background: var(--g-page); font-size: 14px; line-height: 1.45;
 }
 .graph * { box-sizing: border-box; }
@@ -50,6 +51,24 @@
 .graph .g-row.g-picked { background: var(--g-ink); color: var(--g-page); font-weight: 600; }
 .graph .g-row.g-off { color: var(--g-off); }
 .g-off i { opacity: .4; }
+/* the times of a run, on the rows: a bar behind the name for its share of the longest step */
+.g-row[data-run], .g-row[data-run] > * { position: relative; }
+.g-row[data-run]::before { content: ""; position: absolute; left: 0; top: 1px; bottom: 1px; width: var(--g-share, 0%); border-radius: 5px; background: var(--g-heat); }
+.g-row[data-run]:hover::before { opacity: .6; }
+.g-row[data-run] .g-wrong { margin-left: 0; }
+.g-time { flex: none; margin-left: auto; min-width: 46px; text-align: right; font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.graph .g-row[data-run=now] { background: var(--g-now); box-shadow: inset 0 0 0 1.5px var(--g-now-edge); }
+.g-row[data-run=now]::before { background: var(--g-now-heat); }
+.g-row[data-run=now] .g-time { font-weight: 600; }
+.g-row[data-run=part]::before { background: var(--g-now); }
+.g-row[data-run=old]::before { background: var(--g-edge); }
+.g-row[data-run=old] .g-time, .graph .g-row[data-run=never] { color: var(--g-quiet); }
+.g-row[data-run=never] i { opacity: .35; }
+.graph .g-row[data-run=again] { background: var(--g-heat); }
+.graph .g-row[data-run=failed], .graph .g-row[data-run=stopped] { background: var(--g-bad); color: var(--g-page); font-weight: 600; }
+.g-row[data-run=failed]::before, .g-row[data-run=stopped]::before, .g-row.g-picked::before, .g-row.g-in::before, .g-row.g-out::before { display: none; }
+.g-row.g-off[data-run]::before { opacity: .45; }
+.graph .g-row.g-picked[data-run=now], .graph .g-row.g-picked[data-run=failed], .graph .g-row.g-picked[data-run=stopped] { background: var(--g-ink); color: var(--g-page); }
 .g-panel { width: 310px; flex: none; overflow: auto; border-left: 1px solid var(--g-edge); padding: 14px 16px 30px; font-size: 13px; }
 .g-panel h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .g-panel h4 { margin: 16px 0 2px; font-size: 13px; font-weight: 600; }
