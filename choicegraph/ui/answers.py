@@ -32,6 +32,8 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET progress?name=  how a saved run went, or goes: its steps with their times, the passes of its loops, its log (runner.py)
     GET run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py), and
                              the report of a calibration (calibration.py)
+    GET against         a comparison with an ActivitySim run: what the last one found, and the one that goes (against.py)
+    GET against/model?name=   why the first choices of one model that differ came out as they did
     GET dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Results screen
     GET dashboard/...   runs, reading, columns, values, rows, spread, could, map, beside: what else that screen asks (dashboard.py)
     GET households?run=&sort=&page=   the households of a saved run, a page of them, for the Explain screen (households.py)
@@ -54,6 +56,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
     POST summary        one edit of the project's summaries: {op, name, summary} (summary_edit.py)
     POST estimation     one edit of an estimation's files: {op, name, ...} (estimation_edit.py)
     POST estimate       start `choicegraph estimate` ({name}); {stop: true} stops it
+    POST against        start `choicegraph compare activitysim` ({output, base_seed, model}); {stop: true} stops it
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true}; open: {step, file}:
                              answers that step again too; {last: true, open}: the last edit of it, again: make that again
     POST run            start what the Run form asks for (commands.py): `choicegraph run` and `choicegraph study`, one after the
@@ -72,9 +75,10 @@ from collections.abc import Callable, Mapping
 from http import HTTPStatus
 from typing import Any
 
-from ..errors import ChoicegraphError, SpecError
+from ..errors import ChoicegraphError
 from . import (
     add_step,
+    against,
     calibration_edit,
     calibration_setup,
     carry,
@@ -92,6 +96,7 @@ from . import (
     summary_edit,
     vocabulary,
 )
+from .child import refuse_beside
 from .workspace import Workspace
 
 
@@ -167,6 +172,10 @@ class Answers:
                 return files_page.listing(ws)
             case "file":
                 return files_page.text_of(ws, name)
+            case "against":
+                return against.shown(ws)
+            case "against/model":
+                return against.model(ws, name)
             case "signature":
                 return {"signature": ws.signature()}
             case "changes":
@@ -210,13 +219,14 @@ class Answers:
                 return summary_edit.edit(ws, body)
             case "estimate":
                 return ws.estimating.stop() if body.get("stop") else ws.estimating.start(str(body.get("name") or ""))
+            case "against":
+                return ws.against.stop() if body.get("stop") else ws.against.start(body)
             case "undo":
                 return ws.undo(body)
             case "run":
                 if body.get("dry"):
                     return ws.runner.plan(body)
-                if ws.estimating.running():
-                    raise SpecError(f"the estimation {ws.estimating.name} is still going; stop it first")
+                refuse_beside(ws.beside)
                 return ws.runner.start(body)
             case "stop":
                 return ws.runner.stop(str(body.get("name") or "") or None)

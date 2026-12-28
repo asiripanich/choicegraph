@@ -23,12 +23,12 @@ ahead of a run (`choicegraph compile`).
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator
 
 import numpy as np
 
 from .logsum_plan import LogsumInputs, LogsumPlan
-from .plan import Value, example_legs
+from .plan import SkimTypes, Value, example_legs
 from .runtime import CompiledKernel
 from .source import CELL, TOP, ValueWriter
 
@@ -215,22 +215,22 @@ def source(plan: LogsumPlan) -> str:
 
 
 # ---------------------------------------------------------------- compiling
-def _example_arrays(plan: LogsumPlan, coding: Mapping[str, str] | None = None) -> tuple:
+def _example_arrays(plan: LogsumPlan, types: SkimTypes | None = None) -> tuple:
     """Arrays of the types a run gives the kernel of this plan (see `logsum_plan.inputs`):
-    skims as a store holds them, read-only (`coding` says which are coded, as `example_legs`)."""
+    skims as a store holds them, read-only (`types` says how, as `example_legs`)."""
     ints, floats = np.zeros(1, dtype=np.int64), np.zeros((1, 1))
     return (
-        ints, ints, ints, ints, ints, floats, floats, floats, ints, ints, floats, example_legs(plan, coding),
+        ints, ints, ints, ints, ints, floats, floats, floats, ints, ints, floats, example_legs(plan, types),
         np.zeros(1), floats, floats, np.zeros((1, 1), dtype=bool),
     )  # fmt: skip
 
 
-def warm(plan: LogsumPlan, coding: Mapping[str, str] | None = None, check: bool = False) -> tuple[float, bool]:
+def warm(plan: LogsumPlan, types: SkimTypes | None = None, check: bool = False) -> tuple[float, bool]:
     """Compile the plan's kernel for the skims of a store, or load it from the cache, as a
-    run would on its first call: (seconds, whether it was compiled). `coding` says which of
-    the store's skims are coded (`SkimStore.coding`); without it they are all float32.
+    run would on its first call: (seconds, whether it was compiled). `types` says how
+    the project keeps its skims; without it they are all float32 matrices.
     `check` only looks: (0, whether it would compile). `choicegraph compile`."""
-    return CompiledKernel(source(plan), "compute", plan.model).warm(_example_arrays(plan, coding), check)
+    return CompiledKernel(source(plan), "compute", plan.model).warm(_example_arrays(plan, types), check)
 
 
 _SORT_MIN = 4096  # pairs it pays to sort by origin

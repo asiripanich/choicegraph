@@ -5,6 +5,11 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **An example of a home that plans its day together**, `examples/brisbane/tasha`: the people of the Brisbane example, modelled the way of TASHA, the model of Toronto. They choose what to do, the
+  activities are put into the day one after another, the cars go to the tours for which the utility of the whole home is largest, and who has none may get a lift from someone who really
+  drives ([Brisbane, the TASHA way](docs/brisbane-tasha.md)).
+- **A calibration moves the coefficients of a model that only the code of another step runs** (`step.other_step`). It said that the run has no such model
+  ([All limitations](docs/calibration-file.md#all-limitations)).
 - **How much each change of a scenario did.** When a scenario changes several things at once, `choicegraph compare NAME --parts` and **What did what** on the Results tab of the browser app
   make the few runs that tell the changes apart, and give each its share of the result with the range that chance leaves it. `parts:` in the scenario's file names the changes and
   puts some together ([What did what?](docs/what-did-what.md)).
@@ -23,8 +28,12 @@ can change between releases, and no compatibility shims are kept.
 - **The Scenarios tab of the browser app draws the tree of scenarios over its columns**, and each value as a band, from the scenario that sets it over all that take it. After an edit it says which scenarios follow, and how many saved runs
   are out of date. A new scenario can take its data from a folder, such as `inputs/2050/`: each table gets the file of its name there. The rows of the input files say how many rows each has, and those of skim files how many matrices. A
   scenario can start from another one later on, be copied under another, and be deleted while others start from it: they keep their numbers, or go too ([Scenarios side by side](docs/ui-scenarios.md)).
+- **What is typed in a cell of the Scenarios tab is no longer cut short while a new scenario is being made.** The page moved the keyboard to the new scenario once it was there, so of 12.75 it could
+  save 1. The page now leaves the keyboard alone, on every tab, when somebody is in a box.
 - **A scenario's `skims: {times: ...}` goes over the project's own one skim at a time.** It took the place of all of it, so a scenario with faster transit lost what the project scales. A scenario that names its own skims still leaves the project's
   `times:` out.
+- **Models of a project with two zone levels run in compiled code.** Those that read skims, such as mode choice and the zones of trips, were computed with NumPy. With 10,000 of PSRC's households the zones of
+  trips take 4 s in place of 69, and every choice is the same. `choicegraph compile` makes the code for them ahead ([Two zone levels](docs/develop/skims.md#two-zone-levels)).
 - **`choicegraph status` no longer calls a run stale when a setting says the same in other words**: the patterns of `times:` or the keys of `rename:` in another order, or a skim times 1. A run
   saved before this is called stale once.
 - **`choicegraph lint` reads the file of every scenario**, also without `--scenario`, and reports one that can't be read or that starts from a scenario that is not there.
@@ -76,6 +85,10 @@ can change between releases, and no compatibility shims are kept.
 - **The browser app has a first page that opens and makes projects.** `choicegraph ui` in a folder without a project opens on it: it lists the projects opened on this computer, makes one
   from a starter or from a project of yours, and imports ActivitySim's configs, naming each row that is left to write by hand. **Projects**, at the top of an open project, leads
   there, and several projects can be open at once ([Open or make a project](docs/ui-start.md)). The command said `no project folder given` there before.
+- **The browser app says whether each model chooses what a finished ActivitySim run chose**, as `choicegraph compare activitysim` does. Press **Against ActivitySim** on the Results
+  tab and name the run's output folder. A model that differs opens on its first differing choices, with the utilities behind them term by term. The command also writes
+  `report.json`, which holds all that it prints, and says on stderr which step it is at
+  ([Check that it chooses the same](docs/import-check.md#in-the-browser-app)).
 - **What the members of a household gain by doing the same can be added in the browser app**, for two or three people of some types or for the whole household, and the choice that all
   of them make at once has its settings there ([What a household does together](docs/ui-model.md#what-a-household-does-together)). So does how many versions of the skims a loop
   keeps, and what the loop is for ([The limits of a loop](docs/ui-run.md#the-limits-of-a-loop)).

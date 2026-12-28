@@ -115,6 +115,7 @@ one in an early model does not spread to the models after it.
    rounding or a fault of ActivitySim's own that the report names. It ends with 1 when something is left: any other
    difference, a choice that others had to make, a model that the project lacks or that could not run, a step of its own
    that changes ActivitySim's columns or what a compared model reads, or steps in another order. It ends with 2 when the two cannot be compared (the message says why).
+   The app does it too (**Results**, **Against ActivitySim**), and for programs `compare-activitysim/report.json` holds all of it.
    The first lines say how many models were not compared: a 0 says nothing of those (point 7).
 4. **Clear "To look into" and "Run in another order" first**: give the project the step it lacks, move the step, or
    explain to the user why a step of its own changes ActivitySim's columns or what the models read.

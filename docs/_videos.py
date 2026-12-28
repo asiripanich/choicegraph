@@ -236,6 +236,15 @@ VIDEOS = (
         commit="57e32c20cb17498fc9b869b0ae952dfbd9ef7369",
     ),
     Video(
+        "brisbane-tasha",
+        "Brisbane, the TASHA way",
+        "6:42",
+        "brisbane-tasha",
+        "A home plans its day together: what they do, who has the car, and who drives whom. How it works, step by step, and how close it comes.",
+        "Made on a cloud machine with 4 cores and 16 GB, December 2026",
+        commit="fdaf21c6d8e5e2d53c3d2da03c64c48e5cbbb13d",
+    ),
+    Video(
         "how-sure-is-a-target",
         "How sure is a calibration target?",
         "1:41",
@@ -516,6 +525,15 @@ VIDEOS = (
         "Tick the project, two scenarios and a study. They run one after the other, and one click puts them side by side.",
         commit="0e693c02af3e911a481c8a0ae1c09f1da7fa02af",
         section="#start-a-run",
+        group="videos-app",
+    ),
+    Video(
+        "find-the-model-that-differs",
+        "Find the model that differs",
+        "1:13",
+        "import-check",
+        "Compare a project with a finished ActivitySim run in the app: which model differs, and which term is behind it.",
+        commit="cc5702a9143361b1be763833dc8c3d51768d8f59",
         group="videos-app",
     ),
     Video(

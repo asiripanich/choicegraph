@@ -1,0 +1,13 @@
+# How much people do by themselves in a day, besides work and school. After ../../targets.py:
+#   choicegraph calibrate day examples/brisbane/tasha --sample 20000
+# Lifts for others of the home are counted here (escort), and nothing moves them: the household decides them.
+description: what people do by themselves in a day, to the survey of 2025 and 2026
+targets:
+  trips_for: {file: trips_for.csv, value: trips, tolerance: 0.01}
+parameters:   # the same for people of every kind
+  - {name: business calls, rows: {own_activities: "business"}, link: {target: trips_for, where: {purpose: work}}}
+  - {name: errands, rows: {own_activities: "maint"}, link: {target: trips_for, where: {purpose: othmaint}}}
+  - {name: visits, rows: {own_activities: "social"}, link: {target: trips_for, where: {purpose: social}}}
+  - {name: recreation, rows: {own_activities: "discr"}, link: {target: trips_for, where: {purpose: othdiscr}}}
+  - {name: eating out, rows: {own_activities: "eatout"}, link: {target: trips_for, where: {purpose: eatout}}}
+  - {name: shopping, rows: {own_activities: "shopping"}, link: {target: trips_for, where: {purpose: shopping}}}

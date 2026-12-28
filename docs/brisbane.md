@@ -20,6 +20,9 @@ did at each step, so that you can do the same for your city.
 | **6. Calibrate** | `choicegraph calibrate` moves constants until a run does what the newest survey found. Then we test it on what it has not seen. | [Calibrate and test](brisbane-calibration.md) |
 | **7. Traffic** | The run's own cars, with trucks and cars from outside, fill the roads. Where they are full a trip takes longer, and everybody chooses again. | [Its own traffic](brisbane-roads.md) |
 
+**There is another way to model a day.** In [Brisbane, the TASHA way](brisbane-tasha.md) the same people plan their day at home together: what they do, who has the
+car, and who drives whom.
+
 **This model cannot forecast yet.** The number of jobs in each suburb is known only for the City of Brisbane, trucks and cars from outside the region
 are stand-ins, and no traffic count has tested it.
 
@@ -73,4 +76,5 @@ Run <brisbane-run>
 Calibration <brisbane-calibration>
 Traffic <brisbane-roads>
 Reproduce <brisbane-reproduce>
+The TASHA way <brisbane-tasha>
 ```

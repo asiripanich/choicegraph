@@ -2,11 +2,15 @@
 the census knows, and a build that says so when a publisher has replaced a file. The data are downloads, so the build itself is not
 run here (docs/brisbane-reproduce.md)."""
 
+import importlib
+import itertools
 import shutil
 import sys
 import zipfile
 from pathlib import Path
 
+import numba
+import numpy as np
 import polars as pl
 import pytest
 import yaml
@@ -17,7 +21,9 @@ from choicegraph.core.settings.drawn import Changes
 from choicegraph.core.settings.project_decl import ProjectDecl
 
 CITY = Path(__file__).resolve().parents[1] / "examples" / "brisbane"
-ESTIMATIONS = sorted(p.name for p in (CITY / "project/estimations").iterdir())
+ESTIMATIONS, TOGETHER = (
+    sorted(p.name for p in (CITY / name / "estimations").iterdir()) for name in ("project", "tasha")
+)
 
 
 @pytest.fixture
@@ -34,7 +40,7 @@ def scripts(monkeypatch):
 
 def _copy(folder: Path, *leave: str) -> Path:
     """The example without its data. The build makes two tables of shares that the specs name: here they are one row each."""
-    for name in ("project", "survey", "calibrated"):
+    for name in ("project", "survey", "calibrated", "tasha"):
         shutil.copytree(CITY / name, folder / name, ignore=shutil.ignore_patterns("inputs", "runs", *leave))
     for name in ("project", "calibrated"):
         (folder / name / "inputs").mkdir()
@@ -51,8 +57,9 @@ def _copy(folder: Path, *leave: str) -> Path:
 def unfitted(tmp_path_factory):
     """The example at its starting values: without the fitted ones, which take longer to check."""
     project = _copy(tmp_path_factory.mktemp("brisbane"), "coefficients")
-    settings = project / "project.yaml"
-    settings.write_text(settings.read_text(encoding="utf-8").split("\ncoefficients:")[0] + "\n", encoding="utf-8")
+    for name in ("project", "calibrated"):
+        settings = project.parent / name / "project.yaml"
+        settings.write_text(settings.read_text(encoding="utf-8").split("\ncoefficients:")[0] + "\n", encoding="utf-8")
     return project
 
 
@@ -60,6 +67,61 @@ def unfitted(tmp_path_factory):
 def test_an_estimation_has_no_problems(name, unfitted, capsys):
     assert main(["lint", str(unfitted), "--estimation", name]) == 0
     assert f"{name}: no problems" in capsys.readouterr().out
+
+
+def test_the_home_that_plans_together_has_no_problems(unfitted, capsys):
+    """tasha/: its own models, and the steps in Python that call them."""
+    assert main(["lint", str(unfitted.parent / "tasha")]) == 0
+    assert "tasha: no problems" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name", TOGETHER)
+def test_an_estimation_of_the_home_that_plans_together_has_no_problems(name, unfitted, capsys):
+    assert main(["lint", str(unfitted.parent / "tasha"), "--estimation", name]) == 0
+    assert f"{name}: no problems" in capsys.readouterr().out
+
+
+@pytest.fixture
+def planners(monkeypatch):
+    """The planners of tasha/ as plain Python, which is quicker for a few homes than to compile them."""
+    monkeypatch.setattr(numba.config, "DISABLE_JIT", True)
+    monkeypatch.syspath_prepend(str(CITY / "tasha/packages/tasha"))
+    names = ("cars", "day")
+    for name in names:
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    yield tuple(importlib.import_module(name) for name in names)
+    for name in names:
+        sys.modules.pop(name, None)
+
+
+def test_the_cars_of_a_home_go_where_they_are_worth_most(planners):
+    """Beside every way to share them, for homes of up to six tours and two cars."""
+    cars, rng = planners[0], np.random.default_rng(1)
+    for _ in range(150):
+        n, owned = int(rng.integers(1, 7)), int(rng.integers(1, 3))
+        leave = rng.integers(0, 20, n).astype(float)
+        back, gain = leave + rng.integers(1, 9, n), rng.normal(0.5, 1.0, (n, 1))
+        got, unsure = cars.share_cars(np.array([0, n]), np.array([owned]), leave, back, gain)
+        assert not unsure
+        for car in range(1, owned + 1):  # never in two places
+            out = np.flatnonzero(got == car)
+            assert all(back[a] <= leave[b] or back[b] <= leave[a] for a, b in itertools.combinations(out, 2))
+        ways = (np.flatnonzero(way) for way in itertools.product((0, 1), repeat=n))
+        can = (w for w in ways if all(((leave[w] <= t) & (t < back[w])).sum() <= owned for t in leave[w]))
+        assert gain[got > 0, 0].sum() == pytest.approx(max(gain[w, 0].sum() for w in can))
+
+
+def test_an_activity_goes_where_the_day_has_room_or_is_left_out(planners):
+    """Somebody works from 8 to 17, with half an hour to get there. An outing moves to the nearest gap, or loses up to half of its
+    time; on the way home there is room until the day ends."""
+    days = planners[1].Days(1)
+    days.add([0], leave=[450], back=[1050], begin=[480], end=[1020], first=[7], last=[7])
+    leave, back, lasts = (np.array(x, float) for x in ([600, 400, 600], [700, 500, 1700], [60, 60, 1080]))
+    move, less = days.room([0, 1, 2, 3], [0, 0, 0], leave, back, lasts, 180.0)
+    assert np.isnan(move[0]) and np.isnan(move[2])  # in the middle of work, and too long for any gap
+    assert (move[1], less[1]) == (-65, 0)  # home a quarter of an hour before work
+    left = days.stretch([0, 1], [0], [0], np.array([False]), np.array([90.0]), np.array([20.0]), np.array([10.0]), [9])
+    assert left[0] == 90 and days.back[0, 0] == 1020 + 10 + 90 + 20 and days.last[0, 0] == 9
 
 
 @pytest.mark.slow

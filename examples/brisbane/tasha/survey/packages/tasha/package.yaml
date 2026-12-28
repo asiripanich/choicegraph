@@ -1,0 +1,5 @@
+# What the models read and the survey does not have: how good the ways without a car are on each tour. It needs trip_way, fitted.
+package: tasha
+steps:
+  before: [sum_of_ways]
+  called: [trip_way]
