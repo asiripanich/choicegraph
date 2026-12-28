@@ -66,7 +66,7 @@ from .packages.depends import StepReads
 from .packages.runplan import PlanLoop, Ref, RunPlan, make_run_plan, step_id
 from .panels import kept as panels_kept
 from .reporting import runlog
-from .reporting.progress import Progress, saved_steps
+from .reporting.progress import Progress, passed, saved_steps
 from .saved import checkpoints, resume as saved_resume, runs, state as saved_state, warm
 from .saved.why import explain
 from .settings import coefficient_rows
@@ -831,6 +831,7 @@ class Project:
                 if k > 1:
                     self._restore(start)
                 state.begin(k)
+                began = time.perf_counter()
                 self.log._logged.clear()
                 out = []
                 with self.progress.iteration(loop, k) as notes:
@@ -844,6 +845,7 @@ class Project:
                     row = state.row()
                     if row["demand_change"] is not None:
                         notes.append(f"demand changed {row['demand_change']:.2%}")
+                    passed(loop.name, row, time.perf_counter() - began)
                 # a step with no choosers may log nothing: its earlier choices are not this iteration's
                 for model in sorted(logged - self.log._logged):
                     self.log._forget(self.run_id, model)
