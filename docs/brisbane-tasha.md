@@ -25,7 +25,7 @@ survey.
 | **2. Work and school** | when they begin and end. Some parents fit their hours to a child's | drawn from the survey |
 | **3. What else** | errands, sport, visits. The longer somebody works, the less they do besides | a model, `own_activities` |
 | **4. Into the day** | each activity finds its place: on the way to work, on the way back, or by itself. Where it happens is chosen in the same moment, between the place before and the one after | a planner in Python, and a model, `activity_place` |
-| **5. The cars** | they go to the tours that make the utility of the whole home largest | a model, `take`, and Python |
+| **5. The cars** | they go to the tours that make the utility of the whole home largest, by the rule of [Cars of a household](extensions/activitysim/household-cars.md) | a model, `take`, and Python |
 | **6. Lifts** | who has no car gets a lift from someone of the home who really drives, or finds another way for each trip | a model, `trip_way`, and Python |
 | **7. The clock** | a train takes longer than a car, so whoever takes it leaves earlier and gets home later | Python |
 

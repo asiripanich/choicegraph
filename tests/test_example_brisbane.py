@@ -3,7 +3,6 @@ the census knows, and a build that says so when a publisher has replaced a file.
 run here (docs/brisbane-reproduce.md)."""
 
 import importlib
-import itertools
 import shutil
 import sys
 import zipfile
@@ -82,39 +81,19 @@ def test_an_estimation_of_the_home_that_plans_together_has_no_problems(name, unf
 
 
 @pytest.fixture
-def planners(monkeypatch):
-    """The planners of tasha/ as plain Python, which is quicker for a few homes than to compile them."""
+def planner(monkeypatch):
+    """day.py of tasha/ as plain Python, which is quicker for a few people than to compile it."""
     monkeypatch.setattr(numba.config, "DISABLE_JIT", True)
     monkeypatch.syspath_prepend(str(CITY / "tasha/packages/tasha"))
-    names = ("cars", "day")
-    for name in names:
-        monkeypatch.delitem(sys.modules, name, raising=False)
-    yield tuple(importlib.import_module(name) for name in names)
-    for name in names:
-        sys.modules.pop(name, None)
+    monkeypatch.delitem(sys.modules, "day", raising=False)
+    yield importlib.import_module("day")
+    sys.modules.pop("day", None)
 
 
-def test_the_cars_of_a_home_go_where_they_are_worth_most(planners):
-    """Beside every way to share them, for homes of up to six tours and two cars."""
-    cars, rng = planners[0], np.random.default_rng(1)
-    for _ in range(150):
-        n, owned = int(rng.integers(1, 7)), int(rng.integers(1, 3))
-        leave = rng.integers(0, 20, n).astype(float)
-        back, gain = leave + rng.integers(1, 9, n), rng.normal(0.5, 1.0, (n, 1))
-        got, unsure = cars.share_cars(np.array([0, n]), np.array([owned]), leave, back, gain)
-        assert not unsure
-        for car in range(1, owned + 1):  # never in two places
-            out = np.flatnonzero(got == car)
-            assert all(back[a] <= leave[b] or back[b] <= leave[a] for a, b in itertools.combinations(out, 2))
-        ways = (np.flatnonzero(way) for way in itertools.product((0, 1), repeat=n))
-        can = (w for w in ways if all(((leave[w] <= t) & (t < back[w])).sum() <= owned for t in leave[w]))
-        assert gain[got > 0, 0].sum() == pytest.approx(max(gain[w, 0].sum() for w in can))
-
-
-def test_an_activity_goes_where_the_day_has_room_or_is_left_out(planners):
+def test_an_activity_goes_where_the_day_has_room_or_is_left_out(planner):
     """Somebody works from 8 to 17, with half an hour to get there. An outing moves to the nearest gap, or loses up to half of its
     time; on the way home there is room until the day ends."""
-    days = planners[1].Days(1)
+    days = planner.Days(1)
     days.add([0], leave=[450], back=[1050], begin=[480], end=[1020], first=[7], last=[7])
     leave, back, lasts = (np.array(x, float) for x in ([600, 400, 600], [700, 500, 1700], [60, 60, 1080]))
     move, less = days.room([0, 1, 2, 3], [0, 0, 0], leave, back, lasts, 180.0)

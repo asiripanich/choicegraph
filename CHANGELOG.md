@@ -5,6 +5,17 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **A household shares its cars, so that none is in two places at once.** `with: {cars: {modes: [...]}}` on the tour mode choice of the ActivitySim extension says which modes take a car. Every
+  tour first chooses as if one were there. Where a home has too few, the cars go to the tours that together gain the most by them, error terms included, and the others choose again without one.
+  `tours.car_available` and `tours.car` say who had which. It needs `method: eet`. `choicegraph estimate` works out whether a car was left for a tour, so the survey need not say it
+  ([Cars of a household](docs/extensions/activitysim/household-cars.md)).
+- **`choicegraph lint` names each model that reads the logsum of a later one, where that one reads a column that only its own step fills.** The run stopped at them one by one, as the column is blank until
+  then.
+- **The day of a household in the browser app draws a car once when one person hands it to another within the hour.** The minutes of a trip are the page's own, and they could put the car in two places.
+- **The browser app offers every setting inside `pnr:`** of a tour mode choice step, each with what holds without it. It showed only those that the step already gave.
+- **A package can take `atwork_subtour_mode_choice` without `tour_mode_choice`**, whose spec it shares, when that file has `with:` too. It did not load, as nothing read those settings.
+- **`Kind.fills` of an extension's kind** names the columns that its `on_survey` works out from what everybody took, and `on_survey` is given the columns that hold it, as a third argument
+  ([A kind](docs/develop/extensions.md#a-kind-kinds)).
 - **Ask from an AI chat, with `choicegraph mcp`.** The Claude desktop app, Claude Code or another program that speaks the Model Context Protocol can read a project on the same
   computer, write a scenario, with a constant, skims or coefficients changed, run it and read the results beside the project's own run. A program that supports MCP Apps shows them as a chart in
   the chat, and "open it in the app" opens the browser app on that run. The chat never changes the project itself, and its answers hold totals only: no household, no person, no zone. It needs `pip install "choicegraph[mcp]"`

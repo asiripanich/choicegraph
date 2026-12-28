@@ -12,6 +12,7 @@ derived column in entities.yaml:
     tours        tour_type      what the tour is for
                  tour_category  atwork for one made from the workplace, during another tour
                  tour_mode
+                 car            which of the household's cars it takes, from 1: it leaves again once it is back
     households   auto_ownership the cars it owns
 
 Some derived columns of `trips` say what no model of a project chooses, so a project adds them for this:
@@ -38,7 +39,7 @@ from .opened import OpenRun
 
 OUTBOUND, NUMBER, MODE, PURPOSE = "outbound", "trip_num", "trip_mode", "purpose"
 MINUTES, USES_CAR = "minutes", "uses_car"
-KIND, CATEGORY, TOUR_MODE = "tour_type", "tour_category", "tour_mode"
+KIND, CATEGORY, TOUR_MODE, CAR = "tour_type", "tour_category", "tour_mode", "car"
 CARS = "auto_ownership"
 HOME = "home"  # what a stay at home is for
 FIRST, MIDNIGHT = 4 * 60, 24 * 60  # a day is drawn from four in the morning, or from its first trip, to midnight
@@ -72,6 +73,7 @@ class Tour:
     mode: str | None
     zone: int | None  # where it goes
     parent: int | None  # the tour it is made from
+    car: int | None = None  # which of the household's cars it takes; None or 0: none, or the project does not say
 
 
 @dataclass(frozen=True)
@@ -112,7 +114,7 @@ def read(run: OpenRun, part: Project) -> Day:
     if t.trips is None:
         notes.append("this project has no trips from zone to zone, so there is no day to draw, only the choices")
     elif len(legs) == len(trips):
-        times = placed(legs, order.values())
+        times = placed(legs, [*order.values(), *_same_car(tours, trips)])
         trips = {k: replace(trip, at=times[k]) for k, trip in trips.items()}
         stays = {person: _stays(zone, [trips[k] for k in order[person]], tours) for person in people}
     elif trips:
@@ -142,7 +144,7 @@ def _tours(run: OpenRun, part: Project) -> list[Tour]:
     t = run.tables
     if t.tours is None:
         return []
-    rows = run.rows(part, t.tours, (KIND, CATEGORY, TOUR_MODE))
+    rows = run.rows(part, t.tours, (KIND, CATEGORY, TOUR_MODE, CAR))
     party: dict[int, list[int]] = {}
     if t.party is not None:
         pairs = part.world.snapshot().links(f"{t.tours}.{t.party}")
@@ -162,6 +164,7 @@ def _tours(run: OpenRun, part: Project) -> list[Tour]:
                 _text(row.get(TOUR_MODE)),
                 _int(row.get(zone or "")),
                 None if over == key else over,  # as some files say of a tour that has none
+                _int(row.get(CAR)),
             )
         )
     return out
@@ -234,17 +237,39 @@ def _in_order(person: int, tours: Sequence[Tour], trips: Mapping[int, Trip]) -> 
             subs.setdefault(tour.parent or 0, []).append(tour)
 
     def when(tour: Tour) -> tuple:
-        hours = [trip.hour for trip in of[tour.id] if trip.hour is not None]
-        return (min(hours, default=0), max(hours, default=0), tour.id)
+        return _hours(tour, of[tour.id])
 
     def halves(tour: Tour) -> list[int]:
-        legs = sorted(of[tour.id], key=lambda trip: (not trip.outbound, trip.number, trip.id))
+        legs = _legs(of[tour.id])
         during = [k for sub in sorted(subs.get(tour.id, ()), key=when) for k in halves(sub)]
         return [*(x.id for x in legs if x.outbound), *during, *(x.id for x in legs if not x.outbound)]
 
     main = sorted((tour for tour in ours if tour.parent not in of), key=when)
     loose = sorted(of.get(None, ()), key=lambda trip: (trip.hour or 0, trip.number, trip.id))  # under no tour
     return [*(k for tour in main for k in halves(tour)), *(trip.id for trip in loose)]
+
+
+def _same_car(tours: Sequence[Tour], trips: Mapping[int, Trip]) -> list[tuple[int, int]]:
+    """The trip that brings a car home and the one that takes it next, often another person's. The minutes have to know, or a
+    car that comes home and leaves again in one hour may be drawn in two places."""
+    of: dict[int, list[list[Trip]]] = {}
+    for tour in sorted(tours, key=lambda tour: _hours(tour, trips.values())):
+        its = _legs(trip for trip in trips.values() if trip.tour == tour.id)
+        if tour.car and its:
+            of.setdefault(tour.car, []).append(its)
+    turns = [turn for its in of.values() for turn in zip(its, its[1:])]
+    return [(back[-1].id, out[0].id) for back, out in turns if (back[-1].hour or 0) <= (out[0].hour or 0)]
+
+
+def _legs(trips: Iterable[Trip]) -> list[Trip]:
+    """The trips of a tour, the way out before the way back."""
+    return sorted(trips, key=lambda trip: (not trip.outbound, trip.number, trip.id))
+
+
+def _hours(tour: Tour, trips: Iterable[Trip]) -> tuple[int, int, int]:
+    """What the tours of a household go by, one after another."""
+    hours = [trip.hour for trip in trips if trip.tour == tour.id and trip.hour is not None]
+    return min(hours, default=0), max(hours, default=0), tour.id
 
 
 def _stays(home: int | None, trips: Iterable[Trip], tours: Sequence[Tour]) -> list[Stay]:

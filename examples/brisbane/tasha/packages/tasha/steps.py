@@ -8,8 +8,9 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from choicegraph.extensions.activitysim.cars import share_cars
+
 sys.path.append(str(Path(__file__).parent))  # for the other files of this folder
-import cars
 import day
 import household
 import plan
@@ -753,15 +754,11 @@ def travel(step) -> None:
     wants = pl.concat([
         tours.select(pl.col("h").cast(pl.Int64), start="leaves", end="returns", gain=pl.Series(gain), t=pl.col("t").cast(pl.Int64)),
         lift.select(pl.col("h").cast(pl.Int64), "start", "end", "gain", t=pl.lit(-1, pl.Int64)),
-    ]).sort("h", "t", maintain_order=True)  # fmt: skip
-    first = np.searchsorted(wants["h"].to_numpy(), np.arange(len(homes) + 1))
-    got, _ = cars.share_cars(
-        first, has, wants["start"].to_numpy(), wants["end"].to_numpy(), wants["gain"].to_numpy()[:, None]
-    )
-    got = got[wants["t"].to_numpy() >= 0]
-    way = np.where(
-        got == 0, household.NOTHING, np.where(with_car[:, 0] >= with_car[:, 1], household.CAR, household.STATION)
-    )
+    ]).sort("h", "start", "end", maintain_order=True)  # fmt: skip
+    of = wants["h"].to_numpy()
+    got = share_cars(of, has[of], *(wants[c].to_numpy() for c in ("start", "end", "gain")))
+    got = np.isin(tours["t"].to_numpy(), wants.filter(pl.Series(got))["t"].to_numpy())
+    way = np.where(got, np.where(with_car[:, 0] >= with_car[:, 1], household.CAR, household.STATION), household.NOTHING)
     drivers = can[tours["h"].to_numpy()] & who
     d.way[slot], d.driver[slot] = (
         way,

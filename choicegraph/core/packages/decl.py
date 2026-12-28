@@ -386,6 +386,7 @@ class Declarations:
     constants_read: set[str] = field(
         default_factory=set
     )  # names of the constants (c.name) the formulas read, after `check`
+    method: str = "eet"  # the project's: how choices are drawn, with explicit error terms or monte_carlo
 
     def add(self, pkg: PackageDecl) -> None:
         if pkg.name in self.packages:
