@@ -154,7 +154,7 @@ def split_watched(asked: str) -> tuple[str, str]:
 def usual_value(panel: Panel, numbers: Sequence[str]) -> str:
     """The value that a table is watched by when nobody says which: of shares how many there are, which add up over groups of
     another size, else what the Results screen shows."""
-    return COUNT if COUNT in numbers and SHARE in numbers else value_shown(numbers, panel.summary.stat)
+    return COUNT if COUNT in numbers and SHARE in numbers else value_shown(list(numbers), panel.summary.stat)
 
 
 def watched(panel: Panel, frame: pl.DataFrame, keys: Sequence[str], rows: str, value: str | None) -> Watched:

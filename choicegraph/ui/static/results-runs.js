@@ -70,9 +70,9 @@ export function Runs({ runs, saved, ticked, state, view, columns, gone, toggle, 
         <button class="btn" onClick=${() => { focusNow(boxOf(name)); anyway(name); }}>Compare anyway</button></div>` : null}
       ${on && why("cannot", name) ? html`<div class="ccannot" role="note"><p>${coded(sentence(why("cannot", name), [...known.keys()]))}</p></div>` : null}</div>`;
   };
-  // those that have numbers first, and then those that did not finish; the seeds of a run are listed under it when it is the one that is shown
+  // those that have numbers first, and then those that did not finish, without the test runs that a look asks for; the seeds of a run are listed under it when it is the one that is shown
   const alone = ticked.length === 1 ? ticked[0].split("/")[0] : null;
-  const names = [...runs.filter((r) => !r.study).map((r) => r.name), ...saved.filter((r) => !r.name.includes("/") && !known.has(r.name)).map((r) => r.name)]
+  const names = [...runs.filter((r) => !r.study).map((r) => r.name), ...saved.filter((r) => !r.name.includes("/") && !r.batch && !known.has(r.name)).map((r) => r.name)]
     .flatMap((name) => [name, ...(name === alone ? seeds(name) : [])]);
   const count = ticked.filter((n) => names.includes(n)).length;
   // the base is one of those that are ticked: of a study, its own run of the project as it is

@@ -1384,7 +1384,7 @@ def cmd_find(args) -> int:
 def add_react(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser(
         "react",
-        help="make small changes, such as driving 10%% dearer, and show how strongly results react, beside real life",
+        help="make small changes, such as dearer driving, and show how strongly results react, beside real life",
         description="Run each test of reactions.yaml beside a finished run, with its random draws: driving 10% dearer, "
         "fares 10% higher. Prints how strongly each result reacts (its elasticity), how far chance alone could move that, "
         "and the range known from real life that the test names. The runs are kept in runs/BASE-reactions/ and made once.",
