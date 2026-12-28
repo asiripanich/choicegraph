@@ -656,6 +656,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "download-this-project",
+        "Take your model home from the browser",
+        "0:50",
+        "in-your-browser",
+        "What you changed in the browser tab, as a zip that opens on your computer and makes the same choices.",
+        commit="58f8696d5efbaccc39f6a23d4d7d20ce27604795",
+        section="#download-this-project",
+        group="videos-app",
+    ),
+    Video(
         "zone-map",
         "Bring your own map",
         "1:00",
