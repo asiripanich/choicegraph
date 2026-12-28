@@ -1,6 +1,6 @@
 // Who and what the Results screen counts: a box for each level with the rows that are kept and its filters, the editor
 // that writes a filter, and the lines a named segment adds to segments.yaml.
-import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, soft } from "./common.js";
 import { between, chips, chipText, delta, joined, levelName, line, Mark, oneOf, rowsOf, sameFilters, whole, words } from "./compare-numbers.js";
 
@@ -56,9 +56,10 @@ export function Who({ run, made, levels, columns, filters, segments, fresh, wron
   };
   const close = () => { setEdit(null); if (back.current && back.current.isConnected) back.current.focus(); };
   const written = (table, list) => { const level = back.current && back.current.closest(".clevel"); if (level) addButton(level).focus(); set(table, list); };
-  useEffect(() => { if (edit && !levels.some((l) => l.table === edit.table)) setEdit(null); }, [levels]);
-  useEffect(() => { if (saving) setEdit(null); }, [saving]);
-  useEffect(() => setEdit(null), [JSON.stringify(filters)]);  // the back button too: the filter that is written was one of the old ones
+  // Before the page is painted: later, they would close an editor that a click has just opened.
+  useLayoutEffect(() => { if (edit && !levels.some((l) => l.table === edit.table)) setEdit(null); }, [levels]);
+  useLayoutEffect(() => { if (saving) setEdit(null); }, [saving]);
+  useLayoutEffect(() => setEdit(null), [JSON.stringify(filters)]);  // the back button too: the filter that is written was one of the old ones
   const folded = short && !unfolded && !Object.keys(wrong).length;
   const { main, others } = line(levels);
   const hidden = others.filter((l) => !filters[l.table]);
