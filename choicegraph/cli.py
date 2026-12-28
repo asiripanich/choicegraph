@@ -285,8 +285,9 @@ def cmd_compare(args) -> int:
     if args.benefits:
         from .core.compare_benefits import compare_benefits
 
-        show("\n".join(compare_benefits(board, names[base], asked, args.segment, args.by, args.anyway, own)))
-        return 0
+        told, cannot = compare_benefits(board, names[base], asked, args.segment, args.by, args.anyway, own)
+        show("\n".join(told))
+        return 1 if cannot else 0
     found = compare_many(board, names[base], asked, args.segment, args.anyway, own)
     write(found)
     show("\n".join(lines(found)))

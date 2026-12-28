@@ -18,7 +18,7 @@ import { both, rankOf, sameFilters } from "./compare-numbers.js";
 import { partsDecide, partsOpen, useParts, WhatDidWhat } from "./compare-parts.js";
 import { Tip } from "./compare-panels.js";
 import { OnRoads, useRoads } from "./compare-roads.js";
-import { against, alone, bases, beside, called, calledShort, eachItsOwn, groupsOf, LOOKS, put, readHash, start, take, tick, toTick, withSlots, writeHash } from "./compare-state.js";
+import { alone, bases, beside, called, calledShort, eachItsOwn, groupsOf, LOOKS, ownBases, put, readHash, start, take, tick, toTick, withSlots, writeHash } from "./compare-state.js";
 import { fmtSeconds } from "./runs.js";
 import { Facts, HowItRan, Since, useRunViews, Written } from "./results-how.js";
 import { boxOf, Runs, useSavedRuns } from "./results-runs.js";
@@ -70,7 +70,7 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
   const calibrated = ticked.filter((n) => (folder(n) || {}).calibration);
   const single = there && ticked.length === 1 ? state.base : "";
   // the runs that stand beside another than the base: that of the scenario that they start from
-  const own = there ? against(runs, state) : {}, baseOf = (name) => own[name] || state.base;
+  const own = there ? ownBases(runs, state) : {}, baseOf = (name) => own[name] || state.base;
 
   // the runs of scenarios that change several things, which can be taken apart
   const scenarios = here.filter((n) => (run(n) || {}).scenario && run(n).apart && run(n).kind === "run" && !run(n).study);
@@ -168,7 +168,7 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
     const places = take(state.places, to);  // the base goes where the new one was picked, so that the two change places
     const back = whole(state.base) && !(run(state.base) || {}).study;  // the own run of a study is among the study's
     const moved = { base: to, places: back ? put(places, state.base, taken) : places };
-    go({ ...moved, all: !!name && (to !== usual || Object.keys(against(runs, moved)).length > 0) });
+    go({ ...moved, all: !!name && (to !== usual || Object.keys(ownBases(runs, moved)).length > 0) });
   };
   // another decision is of other people, who may have no such groups
   const open = (name) => { setListed(false); go({ open: name, row: "", ...(could ? { by: "" } : map ? { pick: "", at: "" } : parts ? { pick: "" } : {}) }); };
@@ -197,7 +197,7 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
           <${Title} state=${state} on=${(look === "chose" || gains && !state.on) && (fresh || wait)} more=${gains ? ` --benefits${state.by && !state.on ? ` --by ${state.by}` : ""}` : ""} view=${told} fresh=${fresh} segment=${counts ? segment : null} columns=${columns} here=${here} own=${own} runs=${runs} some=${some} question=${key} base=${run(state.base)} wrong=${wrong.length > 0} askSave=${() => setSaving(true)}>
             ${single && calibrated.length ? html`<button class="btn" onClick=${() => calibrate(((views[single] || {}).calibration || {}).name || single)}>Calibrate again</button>` : null}<//>
           ${single ? html`<${Facts} row=${folder(single)} />` : null}
-          ${Object.entries(toTick(runs, state)).map(([name, its]) => html`<p class="mut sm" key=${name}>${and(its.map((n) => html`<span class="mono">${n}</span>`))} ${its.length === 1 ? "starts" : "start"} from <span class="mono">${name}</span>. <button class="link" onClick=${() => { focusNow(boxOf(name)); toggle(name); }}>Tick it too</button> to see what ${its.length === 1 ? "this one changes" : "they change"} there.</p>`)}
+          ${Object.entries(toTick(runs, state)).map(([name, its]) => html`<p class="rsince" key=${name}>${and(its.map((n) => html`<span class="mono">${n}</span>`))} ${its.length === 1 ? "starts" : "start"} from <span class="mono">${name}</span>. <button class="link" onClick=${() => { focusNow(boxOf(name)); toggle(name); }}>Tick it too</button> to see what ${its.length === 1 ? "this one changes" : "they change"} there.</p>`)}
           ${look === "how" ? null : html`<${Since} names=${ticked} views=${views} see=${() => go({ look: "how" })} />`}</div>
         <${Looks} look=${look} possible=${possible} go=${(to) => go({ look: to, row: "" })} />` : null}
       ${state.none ? html`<section class="ccard cstate"><h2>No run is ticked</h2><p class="mut">Tick a run in the list to see its results, or several to compare them.</p></section>`

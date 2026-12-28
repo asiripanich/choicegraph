@@ -254,7 +254,7 @@ def test_of_one_pages_waiting_questions_only_the_newest_is_worked_out():
         def __init__(self):
             self.asked, self.started, self.may = [], threading.Event(), threading.Event()
 
-        def view(self, base, runs, filters, anyway):
+        def view(self, base, runs, filters, anyway, bases):
             self.asked.append(runs)
             self.started.set()
             self.may.wait(5)

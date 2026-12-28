@@ -3,7 +3,7 @@
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, coded, focusNow, sentence, soft } from "./common.js";
 import { Mark } from "./compare-numbers.js";
-import { against, bases, called } from "./compare-state.js";
+import { bases, called, ownBases } from "./compare-state.js";
 import { chipOf, fmtSeconds } from "./runs.js";
 
 const nameIn = (runs, name) => runs.some((r) => r.name === name);
@@ -84,7 +84,7 @@ export function Runs({ runs, saved, ticked, state, each, view, columns, gone, to
   // the base is one of those that are ticked: of a study, its own run of the project as it is
   const choices = bases(runs.filter((r) => ticked.includes(r.name) || ticked.includes(r.study)));
   // whether some could stand beside another than the base that they would have
-  const can = each || choices.length > 2 && Object.keys(against(runs, { base: choices[0].name, places: ticked })).length > 0;
+  const can = each || choices.length > 2 && Object.keys(ownBases(runs, { base: choices[0].name, places: ticked })).length > 0;
   const hint = count > 1 ? "Click a name to see that run only." : !count ? "Tick a run to see its results." : known.has(ticked[0]) ? "Tick another run to compare it with this one." : "";
   return html`<section class="cruns" aria-label="Saved runs">
     <h2>Saved runs</h2>

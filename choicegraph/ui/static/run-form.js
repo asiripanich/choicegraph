@@ -88,6 +88,7 @@ function Runs({ data, form, setForm, flows, chosen, reads, send, toStudy, stoppe
   const put = (more) => { setAsking(null); setForm({ ...form, ...more }); };
   const set = (k) => (e) => put({ [k]: e.target.value });
   const way = would && sure && !wrong ? would.way : [], asks = way.length > 0 && asking === way.join(" ");
+  const lone = would && Object.keys(would.lone)[0];  // the run of a scenario whose own start has none
   const stale = would && ask ? studies.filter((t) => (would.studies[t.name] || {}).changed) : [];
   const start = async () => {
     if (way.length && !asks) { setAsking(way.join(" ")); return; }
@@ -109,7 +110,8 @@ function Runs({ data, form, setForm, flows, chosen, reads, send, toStudy, stoppe
   const run = (n) => `runs/${n}`, listed = way.map((n, i) => html`${i ? i === way.length - 1 ? " and " : ", " : ""}<span class="mono">${run(n)}</span>`);
   return html`
     ${data.things.length > 1 ? html`<h4>What to run</h4><ul class="r-ticks">${data.things.map(tick)}</ul>` : null}
-    ${would && ask && would.no_base ? html`<p class="r-hint">There is no run of the project as it is yet to compare with. Tick it too: it goes first, and the scenarios start from the road times that it ends on.</p>` : null}
+    ${!would || !ask ? null : lone ? html`<p class="r-hint"><span class="mono">${would.lone[lone]}</span> has no run yet. Tick it too: it goes first, and Results says what <span class="mono">${lone}</span> changes there.</p>`
+      : would.no_base ? html`<p class="r-hint">There is no run of the project as it is yet to compare with. Tick it too: it goes first, and the scenarios start from the road times that it ends on.</p>` : null}
     ${studies.map((t) => html`<${StudyDraws} key=${`${t.id} draws`} name=${t.name} alone=${things.length === 1} reads=${reads} change=${toStudy} />`)}
     ${stale.map((t) => html`<div class="fit bad" key=${t.id}>The runs saved in <span class="mono">${run(would.saves[t.id])}</span> are not what this study would make now: ${would.studies[t.name].changed}.
       <label class="r-again"><input type="checkbox" checked=${form.again} onChange=${(e) => put({ again: e.target.checked })} /> Make all its runs again</label></div>`)}

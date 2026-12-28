@@ -227,13 +227,13 @@ def test_a_scenario_waits_for_the_one_it_starts_from(tree, tmp_path, monkeypatch
     assert events[:3] == ["2050 starts", "dear starts", "rail starts"]
 
 
-def test_compare_puts_a_run_beside_the_nearest_one_that_all_of_them_share(ran, capsys):
+def test_compare_puts_each_run_beside_the_nearest_one_that_is_there(ran, capsys):
     def beside(names: str) -> str:
         code, (out, err) = main(["compare", names, str(ran)]), capsys.readouterr()
         return out.splitlines()[0] if code == 0 else err
 
     assert beside("rail") == "rail beside 2050"
-    assert beside("2050,rail") == "2050 and rail beside base"
+    assert beside("2050,rail") == "2050 beside base; rail beside 2050"
     delete(ran / "runs" / "2050")
     assert beside("rail") == "rail beside base"
     delete(ran / "runs" / "base")

@@ -81,7 +81,16 @@ class Shown:
 
     @property
     def tables(self) -> list[Table]:
-        return [*self.base, *(t for c in self.columns for pair in c.pairs for t in pair if t is not None)]
+        pairs = (t for c in self.columns for pair in c.pairs for t in pair if t is not None)
+        return [*self.base, *pairs, *(t for its in self.others.values() for t in its)]
+
+    def rows_in(self, run: str) -> int | None:
+        """How many rows are behind it in the base (BASE_SIDE), or in another run that a column stands beside; None: it can't tell."""
+        tables = self.base if run == BASE_SIDE else self.others.get(run)
+        if tables is None:
+            tables = [now for c in self.columns if c.name == run for _, now in c.pairs if now is not None]
+        counts = [t.rows for t in tables if t.rows is not None]
+        return round(sum(counts) / len(counts)) if counts else None
 
     def value(self, values: list[str]) -> str:
         """Which of the numbers of a row is shown."""

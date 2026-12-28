@@ -36,26 +36,26 @@ def compare_benefits(
     by: str | None = None,
     anyway: bool = False,
     bases: Mapping[str, str] | None = None,
-) -> list[str]:
-    """What each of the runs is worth to the base's people, in lines with marks, and written to each run's folder. by:
-    TABLE.COLUMN, what the groups are of. bases: run -> the run that it stands beside instead."""
+) -> tuple[list[str], list[str]]:
+    """What each of the runs is worth to the base's people, in lines with marks, and written to each run's folder; and the runs
+    of which that can't be told. by: TABLE.COLUMN, what the groups are of. bases: run -> the run that it stands beside instead."""
     asked = segments.one(extends.chain_of(board.root)[0], segment) if segment is not None else None
     out: list[str] = []
-    cannot: list[str] = []
+    cannot: dict[str, str] = {}
     for name in names:
         of, filters = _column(by) if by else None, asked.filters if asked else {}
         said = board.gains(base, names, filters, names if anyway else (), name, of, bases=bases)
         assert said is not None  # nobody gives it up here
         if said["why"]:
-            cannot.append(f"{name}: {said['why']}")
+            cannot[name] = said["why"]
             continue
         folder = board.folder(name) / FOLDER / (segment or "")
         folder.mkdir(parents=True, exist_ok=True)
         _table(said).write_csv(folder / FILE)
         out += [*([""] if out else []), *lines(said, segment), f"wrote {mark('next', str(_short(folder / FILE)))}"]
     if not out:
-        raise SpecError("\n".join(cannot))
-    return [*out, *([""] if cannot else []), *(note(f"not shown: {why}") for why in cannot)]
+        raise SpecError("\n".join(f"{name}: {why}" for name, why in cannot.items()))
+    return [*out, *([""] if cannot else []), *(note(f"not shown: {n}: {why}") for n, why in cannot.items())], [*cannot]
 
 
 def _column(by: str) -> tuple[str, str]:

@@ -2,7 +2,7 @@
 // click.
 //
 // #results?base=base&runs=a,,b&f.households=income < 50000&anyway=b&view=values&order=moved&open=tour_mode_choice&row=nest:["TRANSIT"]
-// Each run stands beside that of the scenario that it starts from, where that is ticked too, and else beside the base (`against`). all=1: all of
+// Each run stands beside that of the scenario that it starts from, where that is ticked too, and else beside the base (`ownBases`). all=1: all of
 // them beside the base, which a person picked for all.
 // #results?base=base&show=could&open=tour_mode_choice&by=households.cars&likely=1&of=a
 // what the people of one run (`of`; without it the base) could choose, beside what they chose (compare-could.js).
@@ -82,7 +82,7 @@ function above(run, among) {
 const isTicked = ({ base, places }) => (r) => r.name === base || places.includes(r.name);
 
 // what some of the ticked runs stand beside instead of the base, {run: that one}: the one that they start from, where that is ticked too
-export function against(runs, state) {
+export function ownBases(runs, state) {
   const out = {}, ticked = state.all ? [] : runs.filter(isTicked(state));
   for (const run of ticked) {
     const its = run.name === state.base ? null : above(run, ticked);
