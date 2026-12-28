@@ -333,7 +333,13 @@ skims:
   times:
     '*_TOTIVT': 0.8
 """
-PATIENT = """description: time on the way to work weighs less, as when people can work on the train
+DEARER_TOO = """description: and driving costs 25 cents a mile
+extends: faster_transit
+constants:
+  costPerMile: 25
+"""
+PATIENT = """description: and people can work on the train, so that a minute on it weighs less
+extends: faster_transit
 coefficients:
   tour_mode_choice:
     coef_ivt[work]: -0.01
@@ -341,23 +347,25 @@ coefficients:
 
 
 def scenarios(camera: Camera, project: Path) -> None:
-    """The Scenarios tab: three side by side, what a new row can be of, and the same on a phone."""
+    """The Scenarios tab: the tree of four, one of which was just changed, and what a new row can be of."""
     page = camera.page
     shutil.copytree(LOOP, project, ignore=shutil.ignore_patterns("runs", "studies", ".choicegraph"))
-    (project / "scenarios/faster_transit.yaml").write_text(FASTER, encoding="utf-8")
-    (project / "scenarios/work_on_the_train.yaml").write_text(PATIENT, encoding="utf-8")
+    for name, text in {"faster_transit": FASTER, "faster_and_dearer": DEARER_TOO, "work_on_the_train": PATIENT}.items():
+        (project / f"scenarios/{name}.yaml").write_text(text, encoding="utf-8")
     camera.serve(project)
     camera.go("scenarios", height=640)
-    type_number(page, "coef_ivt[work] in work_on_the_train", "-0.008")
-    page.get_by_role("button", name="Undo coef_ivt[work] in work_on_the_train").wait_for()
+    type_number(page, "*_TOTIVT in faster_transit", "0.75")
+    page.get_by_text("faster_and_dearer and work_on_the_train follow.").wait_for()
     page.get_by_role("heading", name="Scenarios").click()
+    page.wait_for_timeout(1700)  # the band that changed is no longer lit
     camera.shoot("ui-scenarios")
     page.get_by_role("button", name="Change something else").click()
     page.get_by_role("button", name="A coefficient").click()
     page.get_by_label("The model").select_option("tour_mode_choice")
     page.get_by_label("Find", exact=True).fill("ivt")
     page.get_by_role("button", name=re.compile("^coef_ivt")).click()
-    page.set_viewport_size({"width": 1360, "height": 860})
+    page.set_viewport_size({"width": 1360, "height": 880})
+    page.mouse.move(0, 0)
     camera.shoot("ui-scenarios-add")
 
 
