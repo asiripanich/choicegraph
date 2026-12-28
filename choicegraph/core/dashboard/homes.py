@@ -33,9 +33,9 @@ import polars as pl
 from ...errors import ChoicegraphError, SpecError
 from ...machine.files import insist
 from ...machine.spawn import python
-from ..diary.tables import Tables
 from ..packages.decl import HOUSEHOLDS, Declarations
 from ..packages.depends import to_load
+from ..panels.day_tables import Tables
 from ..project import Project
 from ..saved.results import Results
 from ..steps.step_context import StepContext
