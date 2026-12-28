@@ -67,7 +67,8 @@ def _short(path: Path) -> Path:
 
 # --------------------------------------------------------------------------- in words
 def lines(said: Mapping, segment: str | None = None) -> list[str]:
-    total, unit, money = said["total"], said["unit"], said["in_money"]
+    total, money = said["total"], said["in_money"]
+    unit = "people" if said["unit"] == "persons" else said["unit"]
     measure = "money" if money else "minutes"
     one, all_ = total[measure], total["rows"]
     prices = f", {said['prices']}" if money and said["prices"] else ""

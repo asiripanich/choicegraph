@@ -2,7 +2,7 @@
 // where they live. Orange for those who lose and blue for those who gain, as on the map. The numbers are the server's
 // (core.dashboard.gains); the filters above them hold here too, those of households and persons.
 import { html, useMemo } from "./vendor/preact-htm.js";
-import { first, plural } from "./common.js";
+import { first } from "./common.js";
 import { useAsked, Working } from "./compare-asked.js";
 import { Places, placesOf, ZONES } from "./compare-map.js";
 import { levelName, whole } from "./compare-numbers.js";
@@ -32,6 +32,7 @@ function amount(view, measure, x, plus = "") {
 }
 const between = (view, measure, { low, high }) => `${amount(view, measure, low, "+")} and ${amount(view, measure, high, "+")}`;
 const ofPeople = (share) => share < 0.0005 ? "none" : share < 0.005 ? "almost none" : share > 0.995 && share < 1 ? "almost all" : share === 1 ? "all" : `${Math.round(100 * share)}%`;
+const people = (view) => view.unit === "persons" ? "people" : view.unit;
 const ofIncome = (share) => share === null ? "" : `${share < 0 ? MINUS : "+"}${Math.abs(100 * share).toFixed(1)}%`;
 
 // ---------------------------------------------------------------------- the screen
@@ -65,7 +66,7 @@ function GroupBy({ view, pick }) {
 }
 
 function Card({ view, ground, go }) {
-  const { total, unit } = view, main = view.in_money ? "money" : "minutes", all = total[main];
+  const { total } = view, unit = people(view), main = view.in_money ? "money" : "minutes", all = total[main];
   const per = main === "money" ? "" : " minutes";
   const [least, most] = [all.low, all.high].map((x) => html`<span class="cgain-one">${amount(view, main, x, "+")}</span>`);
   const says = !/[1-9]/.test(amount(view, main, all.value)) ? `${first(unit)} neither gain nor lose` : `${first(unit)} ${all.value < 0 ? "lose" : "gain"} ${amount(view, main, Math.abs(all.value))}${per} a day on average`;
@@ -85,10 +86,10 @@ function Table({ view, main }) {
   const ends = groups.flatMap((g) => [g[main].value, g[main].low, g[main].high, 0]).filter((x) => x !== null);
   const low = Math.min(...ends), high = Math.max(...ends), at = (x) => high > low ? 100 * (x - low) / (high - low) : 0;
   return html`<div class="cgain-wide"><table class="cgain-table">
-    <thead><tr><th scope="col">${by.said}</th><th scope="col" class="cgain-bar">Change a day</th>${money ? html`<th scope="col">In ${view.currency === "$" ? "dollars" : view.currency}</th>` : null}<th scope="col">In minutes</th>${income ? html`<th scope="col">Of a day's income</th>` : null}</tr></thead>
+    <thead><tr><th scope="col">${first(by.said)}</th><th scope="col" class="cgain-bar">Change a day</th>${money ? html`<th scope="col">In ${view.currency === "$" ? "dollars" : view.currency}</th>` : null}<th scope="col">In minutes</th>${income ? html`<th scope="col">Of a day's income</th>` : null}</tr></thead>
     <tbody>${groups.map((g) => { const c = g[main], range = c.low === null ? "" : `between ${between(view, main, c)}`;
       return html`<tr key=${g.said} class=${c.clear ? "" : "cgain-pale"} title=${`${g.said}: ${range}${c.clear ? "" : ", which could be chance"}`}>
-        <th scope="row">${g.said}<small>${whole(g.rows)} ${view.unit}</small></th>
+        <th scope="row">${g.said}<small>${whole(g.rows)} ${people(view)}</small></th>
         <td class="cgain-bar"><span aria-hidden="true"><i class=${c.value < 0 ? "lose" : "gain"} style=${{ left: `${at(Math.min(0, c.value))}%`, width: `${Math.abs(at(c.value) - at(0))}%` }}></i><s style=${{ left: `${at(0)}%` }}></s>
           ${c.low === null ? null : html`<b style=${{ left: `${at(c.low)}%`, width: `${at(c.high) - at(c.low)}%` }}></b>`}</span></td>
         ${money ? html`<td>${amount(view, "money", g.money.value, "+")}</td>` : null}<td>${amount(view, "minutes", g.minutes.value, "+")}</td>${income ? html`<td><strong>${ofIncome(g.of_income)}</strong></td>` : null}</tr>`; })}</tbody>
@@ -104,7 +105,7 @@ function OnGround({ view, ground, main, go }) {
   }, [view, ground]);
   const plain = (e) => amount(view, main, e.x, "+"), range = (e) => e.lo === null ? "" : `${amount(view, main, e.lo, "+")} to ${amount(view, main, e.hi, "+")}`;
   const more = (e) => main === "money" ? `${amount(view, "minutes", where.minutes[e.k].value, "+")} minutes` : "";
-  const homes = (e) => plural(Math.round(e.rows), view.unit.replace(/s$/, "")).replace(/^\d+/, (n) => whole(Number(n)));
+  const homes = (e) => Math.round(e.rows) === 1 ? `1 ${view.unit.replace(/s$/, "")}` : `${whole(e.rows)} ${people(view)}`;
   const area = where.areas.find((a) => a.column === where.by), larger = where.areas.find((a) => a.n < (where.by ? where.ids.length : where.zones));
   const words = {
     alone: false, value: plain, range, less: "Lose", more: "Gain", number: (b) => `${main === "money" ? view.currency : ""}${b}`,
@@ -113,13 +114,13 @@ function OnGround({ view, ground, main, go }) {
     title: "The largest clear changes", none: ["No place has a clear change", "No place has a change"], nobody: "nobody of these lives here",
   };
   const unclear = entries.filter((e) => !e.clear).length;
-  return html`<${Places} key=${where.by} view=${where} ground=${ground} entries=${entries} words=${words} says=${`Map of what a day is worth to ${view.unit}, by where they live. The list beside it says the same.`} />
-    ${unclear > entries.length / 2 ? html`<p class="cwarn sm">In ${whole(unclear)} of the ${whole(entries.length)} ${area ? "areas" : "zones"} it could be chance: too few ${view.unit} live there.${larger ? html` Larger areas tell more: <button class="link" onClick=${() => go({ area: larger.column })}>show ${larger.said.toLowerCase()} (${larger.n})</button>.` : ""}</p>` : null}`;
+  return html`<${Places} key=${where.by} view=${where} ground=${ground} entries=${entries} words=${words} says=${`Map of what a day is worth to ${people(view)}, by where they live. The list beside it says the same.`} />
+    ${unclear > entries.length / 2 ? html`<p class="cwarn sm">In ${whole(unclear)} of the ${whole(entries.length)} ${area ? "areas" : "zones"} it could be chance: too few ${people(view)} live there.${larger ? html` Larger areas tell more: <button class="link" onClick=${() => go({ area: larger.column })}>show ${larger.said.toLowerCase()} (${larger.n})</button>.` : ""}</p>` : null}`;
 }
 
 // ---------------------------------------------------------------------- what to know of the numbers
 function Note({ view, main, per }) {
-  const { total, unit, homes, value_of_time: vot } = view, [asked, there] = homes, all = total[main].value;
+  const { total, homes, value_of_time: vot } = view, unit = people(view), [asked, there] = homes, all = total[main].value;
   // what they have of the trips that are made in both: the rest is from the trips that they changed
   const kept = all < 0 ? total.as_now.value : total.as_before.value, same = kept !== null && all && kept / all > 0 && kept / all < 1;
   return html`<div class="cgain-note">

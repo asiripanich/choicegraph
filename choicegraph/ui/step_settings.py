@@ -500,16 +500,17 @@ def _worth(s: _Step) -> _Group:
         return _Group("Who gains", "", [_of_spec(s, spec, (WORTH,), says=says, rare=True, control={"kind": "yaml", "empty": "not said"})])  # fmt: skip
     rows = []
     for key in spec.takes[WORTH]["properties"]:
-        for path in [(key, unit) for unit in UNITS] if key == "check" else [(key,)]:
-            row = _of_spec(s, spec, (WORTH, *path), rare=value_at(spec.raw, (WORTH, *path)) is GONE)
-            if key in UNITS or key == "check":
-                row.json["control"] = {"kind": "yaml"}
-            if key == "check":
+        for unit in UNITS if key == "check" else ("",):
+            path = (WORTH, key, unit) if unit else (WORTH, key)
+            row = _of_spec(s, spec, path, rare=value_at(spec.raw, path) is GONE)
+            if unit:
                 row.json |= {
-                    "name": f"Skims to check the {'dollar' if path[1] == 'money' else 'minute'} with",
-                    "says": f"How {'many dollars' if path[1] == 'money' else 'many minutes'} one of the skim is, such as "
-                    f"{'{TOLL: 0.01} for cents' if path[1] == 'money' else '{TIME: 1}'}.",
+                    "name": f"Skims to check the {'dollar' if unit == 'money' else 'minute'} with",
+                    "says": f"How {'many dollars' if unit == 'money' else 'many minutes'} one of the skim is, such as "
+                    f"{'{TOLL: 0.01} for cents' if unit == 'money' else '{TIME: 1}'}.",
                 }
+            if unit or key in UNITS:
+                row.json["control"] = {"kind": "yaml"}
             rows.append(row)
     return _Group("Who gains", "What a dollar and a minute are worth to a chooser. Results makes of it who gains from a scenario.", rows)  # fmt: skip
 

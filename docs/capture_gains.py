@@ -24,7 +24,10 @@ from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 
 RUN = "dearer_driving"
-PICTURES = {"ui-gains": (840, ""), "ui-gains-map": (1090, "&on=map&area=DISTRICT")}  # the height of the page, and what it is asked for
+PICTURES = {
+    "ui-gains": (840, ""),
+    "ui-gains-map": (1090, "&on=map&area=DISTRICT"),
+}  # the height of the page, and what it is asked for
 
 
 def main(project: Path, out: Path, chromium: str | None = None) -> None:
