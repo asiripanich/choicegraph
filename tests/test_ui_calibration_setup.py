@@ -16,7 +16,7 @@ from choicegraph.ui.workspace import Workspace
 
 @pytest.fixture(scope="module")
 def made(tmp_path_factory):
-    return calibration_city.reported(tmp_path_factory.mktemp("setup") / "city")
+    return calibration_city.reported(tmp_path_factory.mktemp("setup") / "city", run=("modes",))
 
 
 @pytest.fixture
