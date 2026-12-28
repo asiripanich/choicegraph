@@ -329,10 +329,18 @@ choices are the same.
 
 **Try it:** `choicegraph lint PROJECT --blocks` says what a run would pick, without running ([more](../workers-memory-chunks.md#what-a-run-picks)).
 
+## Six policies on the whole Bay Area
+
+Close a bridge, charge cars downtown, build a rail line, move jobs and homes: [what each one does](../bay-area-policies.md) to 2.9 million households, beside what
+a planner expected.
+
+```{clips} policies
+```
+
 ## Brisbane makes its own traffic
 
-The model of [Brisbane](../brisbane.md) now fills its own roads. Everybody chooses, their cars go on the roads, and everybody chooses again with the new travel times, until they agree.
-So a policy that takes cars off the road also makes the road faster.
+The model of [Brisbane](../brisbane.md) now fills its own roads. Everybody chooses, their cars go on the roads, and everybody chooses again with the new travel
+times, until they agree.
 
 ```{clips} own-traffic
 ```
@@ -340,6 +348,6 @@ So a policy that takes cars off the road also makes the road faster.
 ![A loop: everybody chooses, the roads get slower where they fill, and everybody chooses again, until under 1% of the car trips change](../_static/brisbane/own-roads.svg)
 
 **On the whole region, 3.78 million people, it takes 33 minutes and 4.0 GB of memory** on 4 cores. At every distance a car trip then takes about as long as people
-said in the travel survey, to about a minute, and no number was moved to make it so.
+said in the travel survey, to about a minute.
 
 **Try it:** [Its own traffic](../brisbane-roads.md) has the command, and says where each number comes from.

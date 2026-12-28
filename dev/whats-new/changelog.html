@@ -229,6 +229,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../bay-area-counts.html">Traffic counts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../bay-area-targets.html">Targets</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../bay-area-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-policies.html">Policies</a></li>
 </ul>
 </li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../brisbane.html">Build a model from open data (Brisbane)</a><input aria-label="Toggle navigation of Build a model from open data (Brisbane)" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -617,6 +618,9 @@ no run gets slower for it. An extension's own assignment can do the same (<code 
 roads needs it, and no run reads it. A column <code class="docutils literal notranslate"><span class="pre">name</span></code> in the files of the links and the transit lines says what the app calls them. The scripts of the Bay Area's
 network write both.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">skills</span> <span class="pre">install</span></code> and <code class="docutils literal notranslate"><span class="pre">skills</span> <span class="pre">list</span></code> find the project</strong> from a folder inside it, as the other commands do. They took the folder they were given in.</p></li>
+<li><p><strong>Seventeen projects and policies to try on the whole Bay Area</strong>: <code class="docutils literal notranslate"><span class="pre">examples/mtc_region/policies.py</span></code> writes them as scenarios (tolls, fares, a rail line, a closed bridge, more
+and fewer jobs), and <code class="docutils literal notranslate"><span class="pre">check_policies.py</span></code> sets each result beside what a planner would expect (<a class="reference internal" href="../bay-area.html#try-projects-and-policies-on-it"><span class="std std-ref">the cases</span></a>).
+A docs page shows what <a class="reference internal" href="../bay-area-policies.html"><span class="std std-doc">six of them do to all 2.9 million households</span></a>, on charts and maps.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--scenario</span></code> takes a list of any length.</strong> Names of more than 255 letters in all stopped with <code class="docutils literal notranslate"><span class="pre">File</span> <span class="pre">name</span> <span class="pre">too</span> <span class="pre">long</span></code>.</p></li>
 <li><p><strong>A large run on a Mac no longer stops at its end with &quot;Concurrent access has been detected&quot;.</strong> Every run of the whole Bay Area that we made there did, once its results were written: the figures
 of its dashboard look skims up on several threads at once, in tables of over 200,000 rows, and Numba ended the process. The browser app could stop the same way. Such look-ups wait for each other now.
