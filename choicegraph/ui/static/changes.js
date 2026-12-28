@@ -69,8 +69,9 @@ export function ChangeBar({ changes, step, saving, idle, undo }) {
     focusOn(() => [...document.querySelectorAll(".savebar button, .chlist button")].find((b) => nameOf(b) === from));
   };
   const go = (more) => { const a = asking; setAsking(null); undo({ ...a.what, ...more }); };
+  // "saving…" stands after the links, or in their place: before them it would move them when it goes, and a click would miss
   if (!total) return html`<div class="savebar"><span class="mut">${saving ? "Saving…" : changes.back ? "Everything is back as it was." : idle}</span>
-    ${changes.back ? html`<button class="link" onClick=${() => undo({ bring_back: true })}>Bring my changes back</button>` : null}</div>`;
+    ${changes.back && !saving ? html`<button class="link" onClick=${() => undo({ bring_back: true })}>Bring my changes back</button>` : null}</div>`;
   const open = groups.find((g) => g.step === step);
   return html`${show ? html`<div class="chlist" role="region" aria-label="Changes">${groups.map((g) => {
       const mine = all.filter((c) => c.steps.includes(g.step));
@@ -86,9 +87,10 @@ export function ChangeBar({ changes, step, saving, idle, undo }) {
     <span class="right row-gap">${asking.made ? html`<button class="btn" onClick=${() => go({ made_here: true })}>${back(asking.items)[0]}</button>` : null}
       <button class="btn strong" onClick=${() => go({})}>${back(asking.items)[1]}</button>
       <button class="btn" onClick=${keep}>${asking.items.length > 1 ? "Keep them" : "Keep it"}</button></span></div>` :
-  html`<div class="savebar dirty"><b>${plural(total, wordFor(all))} changed</b><span class="mut">${placesOf(groups)}${saving ? ", saving…" : ""}</span>
+  html`<div class="savebar dirty"><b>${plural(total, wordFor(all))} changed</b><span class="mut">${placesOf(groups)}</span>
     <button class="link" aria-expanded=${show ? "true" : "false"} onClick=${() => setShow(!show)}>${show ? "Hide changes" : "Show changes"}</button>
     ${changes.can_bring_back ? html`<button class="link" onClick=${() => undo({ bring_back: true })}>Undo the last revert</button>` : null}
+    ${saving ? html`<span class="mut">saving…</span>` : null}
     <span class="right row-gap">${here ? html`<button class="btn" onClick=${() => revert({ step }, all.filter((c) => c.steps.includes(step)))}>${revertWords(open ? open.kind : "model")}</button>` : null}
       <button class="btn" onClick=${() => revert({ all: true }, all)}>Revert all</button></span></div>`}`;
 }

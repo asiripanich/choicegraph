@@ -10,6 +10,7 @@ import shutil
 import struct
 import threading
 import zlib
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -397,6 +398,19 @@ def with_settings(city: Path, settings: str) -> Path:
     assert step in was
     package.write_text(was.replace(step, f"{step}    with: {settings}\n"), encoding="utf-8")
     return package
+
+
+@contextmanager
+def held_back(page, address: str):
+    """The answers of this address come after the block."""
+    url, waiting = re.compile(address), []
+    page.route(url, lambda route: waiting.append(route))  # Playwright takes no built-in function
+    yield
+    while not waiting:
+        page.wait_for_timeout(20)
+    for route in waiting:
+        route.continue_()
+    page.unroute(url)
 
 
 def edits_of(app, monkeypatch) -> SimpleNamespace:
@@ -993,7 +1007,7 @@ def test_on_a_phone_the_top_of_results_uses_the_whole_width(app, page):
     page.set_viewport_size({"width": 402, "height": 700})
     go(page, app, "results?base=base&runs=short_walks&show=chose")
     command = page.locator(".ccommand")
-    command.wait_for()
+    command.get_by_text("choicegraph compare").wait_for()
     title, save = page.locator(".ctitle"), page.get_by_role("button", name="Save these tables")
     at = {name: of.bounding_box() for name, of in (("title", title), ("command", command), ("save", save))}
     assert at["command"]["width"] == pytest.approx(at["title"]["width"], abs=1)
@@ -1124,21 +1138,23 @@ def test_a_study_alone_stands_beside_its_own_run_of_the_project(app, page, city)
 @pytest.mark.parametrize("look", ["chose", "could"])
 def test_the_results_keep_still_while_new_numbers_are_worked_out(app, page, look):
     """Else the answer moves what is under the mouse, and a click that it comes in the middle of is lost."""
-    go(page, app, f"results?base=base&runs=short_walks&show={look}")
+    tops = "(those) => [...document.querySelectorAll(those)].map((e) => e.getBoundingClientRect().top)"
+    with held_back(page, r"/api/dashboard\?"):
+        go(page, app, f"results?base=base&runs=short_walks&show={look}")
+        sees(page, "Working out")
+        before = page.evaluate(tops, ".rlooks")
     page.locator(".cresult").wait_for()
-    late: list = []
-    page.route(re.compile(r"/api/dashboard\?"), lambda route: late.append(route))
-    page.get_by_label("Saved segment").select_option("low_income")
+    assert page.evaluate(tops, ".rlooks") == before
     clear = page.get_by_role("button", name="Clear filters")
-    clear.hover()
-    tops = "[...document.querySelectorAll('.cwho, .cask, .cresult')].map((e) => e.getBoundingClientRect().top)"
-    before = page.evaluate(tops)
-    page.mouse.down()
-    sees(page, "Working out")
-    assert page.evaluate(tops) == before
-    late[0].continue_()
+    with held_back(page, r"/api/dashboard\?"):
+        page.get_by_label("Saved segment").select_option("low_income")
+        clear.hover()
+        before = page.evaluate(tops, ".cwho, .cask, .cresult")
+        page.mouse.down()
+        sees(page, "Working out")
+        assert page.evaluate(tops, ".cwho, .cask, .cresult") == before
     page.wait_for_function("!document.querySelector('.cresult.cdim')")
-    assert page.evaluate(tops) == before
+    assert page.evaluate(tops, ".cwho, .cask, .cresult") == before
     page.mouse.up()
     clear.wait_for(state="detached")
 
@@ -1754,6 +1770,25 @@ def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, 
     assert file.read_text(encoding="utf-8") == before and not (city / "local.yaml").exists()
 
 
+def test_the_links_of_the_bar_keep_still_while_an_edit_is_saved(app, page):
+    """Else a click on one is lost when the save ends in the middle of it."""
+    go(page, app, "project/run")
+    seed = page.get_by_role("textbox", name="Random seed")
+    seed.fill("7")
+    page.keyboard.press("Enter")
+    page.get_by_role("button", name="Undo Random seed").wait_for()
+    settled(page)
+    with held_back(page, "/api/edit"):
+        seed.fill("8")
+        page.keyboard.press("Enter")
+        sees(page, "saving…", ".savebar")
+        page.get_by_role("button", name="Show changes").hover()
+        page.mouse.down()
+    settled(page)
+    page.mouse.up()
+    page.get_by_role("region", name="Changes").wait_for()
+
+
 def test_a_file_shows_its_changed_lines_and_is_changed_as_text(app, page, city):
     file = city / "project.yaml"
     before = file.read_text(encoding="utf-8")
@@ -1980,16 +2015,10 @@ def test_an_answer_from_before_a_revert_does_not_bring_the_changes_back(app, pag
 
 
 def test_the_bar_of_changes_stays_in_its_place_while_a_step_is_read(app, page):
-    held: list | None = []
-    page.route(re.compile(r"/api/step\?"), lambda route: route.continue_() if held is None else held.append(route))
-    go(page, app, "travel.tour_mode")
-    sees(page, "Reading the step")
-    before = page.locator(".savebar").bounding_box()
-    while not held:
-        page.wait_for_timeout(50)
-    waiting, held = held, None
-    for route in waiting:
-        route.continue_()
+    with held_back(page, r"/api/step\?"):
+        go(page, app, "travel.tour_mode")
+        sees(page, "Reading the step")
+        before = page.locator(".savebar").bounding_box()
     sees(page, "Constant", ".sheet")
     assert page.locator(".savebar").bounding_box() == before
 
