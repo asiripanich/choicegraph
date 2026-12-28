@@ -1,13 +1,14 @@
 # Results, compare and households
 
 **Open a saved run on the Results tab, put it beside others on Compare, and see on Households why people chose what they did.**
-This page shows how to read these three tabs of [the browser app](ui.md).
+Three tabs of [the browser app](ui.md).
 
 | You want to know | Go to |
 |---|---|
 | what a run gave, and how long each step took | [Results](#results) |
 | whether a calibration met its targets | [The report of a calibration](#the-report-of-a-calibration) |
 | what a scenario changes, and for whom | [Compare](#compare) |
+| where it changes something | [On a map](ui-map.md) |
 | why few people take the bus | [What people could choose](#what-people-could-choose) |
 | why one person chose this | [Households](#households) |
 
@@ -91,7 +92,7 @@ A filter keeps the rows on its own level and what belongs to them on the levels 
   With a 95% range, about 1 change in 20 looks clear by chance.
 - **Faded** changes are of fewer than 500 rows.
 - **Values** draws the base and each run as bars, and **Table** gives the numbers.
-- **Open** shows one decision at full width, with all its options. Nests stand first.
+- **Open** shows one decision at full width, with all its options.
 
 Roads, transit, the trips in the matrices, time and memory are at the foot of the page, for everyone: no filter reaches them. A run of other households or
 another seed than the base is shown only after you press **Compare anyway**, with a warning.

@@ -5,6 +5,11 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **See where a scenario changes something, on a map.** Compare in the browser app has a third side, **On a map**: each zone, or each larger area that a column of the
+  zones makes (a suburb, a county), in the colour of its change in one option of a decision or in a summary that adds up. The zone is that of the home, the workplace, or the
+  start or end of a tour or trip. A change that could be chance is pale: the seeds say so, or with one run beside one the households that changed. It follows
+  the filters and segments, needs shapes or coordinates of the zones, and shows a run's own numbers when nothing stands beside it
+  ([Where it changes, on a map](docs/ui-map.md)).
 - **A step can run in blocks of its own, or on every household together.** `blocks:` on a step, in its file or under `steps:` in `project.yaml`, says how many
   blocks of households it runs in when the run is in blocks: `activitysim.tour_mode_choice: {blocks: 1}` has every household together, `{blocks: 4}` four blocks, and the steps
   without it run in the run's number. The choices are those of a run in one piece

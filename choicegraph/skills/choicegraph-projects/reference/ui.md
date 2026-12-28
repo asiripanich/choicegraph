@@ -27,7 +27,7 @@ open http://127.0.0.1:52817/?token=...
 | **Graph** | [the whole model as a drawing](#the-graph) |
 | **Run** | [start a run or a calibration](ui-run.md) and follow it |
 | **Results** | [one saved run](ui-results.md#results), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
-| **Compare** | [runs side by side](ui-results.md#compare), and [what people could choose](ui-results.md#what-people-could-choose) |
+| **Compare** | [runs side by side](ui-results.md#compare), [where they differ](ui-map.md), and [what people could choose](ui-results.md#what-people-could-choose) |
 | **Households** | [the day of one household](ui-results.md#households), and why its people chose what they did |
 
 On other pages:
@@ -37,6 +37,8 @@ On other pages:
 
 
 **[Results, compare and households](ui-results.md)**: read a saved run, put runs side by side, and follow one household.
+
+**[Where it changes, on a map](ui-map.md)**: see in which zones a scenario changes something.
 
 ## Reading a model
 
