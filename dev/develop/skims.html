@@ -461,8 +461,16 @@ that of the store's manifest.</p></li>
 zones into positions of large ones, reads the store, and lays the pairs over the answer.
 Pairs are rows sorted by origin and destination: where each origin starts, the
 destinations, and one array per skim. A lookup is a binary search in one origin's row.</p>
-<p>The NumPy engine calls <code class="docutils literal notranslate"><span class="pre">lookup()</span></code>, and a step that reads whole rows of zones calls <code class="docutils literal notranslate"><span class="pre">block()</span></code>. The compiled kernels read
-whole matrices only, so NumPy computes the models of a two-zone project that read skims.</p>
+<p>The NumPy engine calls <code class="docutils literal notranslate"><span class="pre">lookup()</span></code>, and a step that reads whole rows of zones calls <code class="docutils literal notranslate"><span class="pre">block()</span></code>. The compiled kernels do the
+same inside their loops: a leg of the skims comes to them as the large-zone matrix and each zone's position in it, with the arrays
+of the pairs where the skim has any.</p>
+<ul class="simple">
+<li><p>A kernel that reads one cell searches the origin's pairs first, then reads the matrix.</p></li>
+<li><p>The kernel that draws a sample computes utilities for every small zone of one chooser, so it lays out the row of that chooser's
+zone once: the large-zone values, with the pairs written over them.</p></li>
+<li><p>A leg read by column, every zone to one destination, needs the pairs in order of the destination. The first one to ask makes
+them as a file beside the pairs, in <code class="docutils literal notranslate"><span class="pre">transposed/&lt;digest&gt;</span></code>, under the rules of <a class="reference internal" href="#a-matrix-read-by-column">a transposed matrix</a>.</p></li>
+</ul>
 <section id="sampling-among-small-zones">
 <h3>Sampling among small zones<a class="headerlink" href="#sampling-among-small-zones" title="Link to this heading">¶</a></h3>
 <p>Drawing a sample computes utilities for every alternative for every chooser. Among 25,000 small zones that
@@ -491,7 +499,7 @@ what is left of it picks the small zone.</p>
 <p>The main model then computes utilities for only the zones drawn: 30 numbers a chooser and term, not 25,000.</p>
 <p>A sample model that doesn't split this way (a pair skim, or a term that multiplies a
 destination column by a skim) has its utilities computed in full, as with one zone level, and says so in a
-warning. At a region's size that is too slow, so the spec should be changed.</p>
+warning. With SEMCOG's 28,637 small zones that is about ten times the work of the split.</p>
 <p>Where each large zone's small zones are next to each other in the zones table, the draws are
 also the same ones, number for number, as computing utilities for every small zone gives. Otherwise each zone
 is drawn as often, by other random numbers.</p>

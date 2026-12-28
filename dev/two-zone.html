@@ -561,13 +561,13 @@ million walk pairs and 4.9 million bike pairs, so two skims each take about 0.18
 utilities for 25,000 small zones for every chooser. Each zone is drawn with exactly the probability that the sample model gives it.</p>
 <p>This works when every term of the sample model reads either skims between large zones or columns of the destination, never both. A model
 that doesn't split this way (a pair skim, or a term that multiplies a destination column by a skim) computes utilities for every small zone and says so
-in a warning. At a region's size that is too slow, so change the spec (<a class="reference internal" href="develop/skims.html#sampling-among-small-zones"><span class="std std-ref">the maths</span></a>).</p>
+in a warning. That is as many times the work as a large zone has small ones, so split the terms where you can
+(<a class="reference internal" href="develop/skims.html#sampling-among-small-zones"><span class="std std-ref">the maths</span></a>).</p>
 </section>
 <section id="not-covered-yet">
 <h2>Not covered yet<a class="headerlink" href="#not-covered-yet" title="Link to this heading">¶</a></h2>
 <ul class="simple">
 <li><p>Destination models without <code class="docutils literal notranslate"><span class="pre">sample:</span></code>, and fractional runs, still compute utilities for every small zone.</p></li>
-<li><p>Utilities and logsums that read the skims are computed with NumPy, not by a compiled kernel.</p></li>
 <li><p>A Poisson sample (<code class="docutils literal notranslate"><span class="pre">sample:</span> <span class="pre">{method:</span> <span class="pre">poisson}</span></code>, the default with explicit error terms)
 draws each zone on its own, so it computes utilities for every small zone, and says so in a warning.</p></li>
 <li><p>The park and ride origin-destination kind (<code class="docutils literal notranslate"><span class="pre">activitysim.od</span></code>) draws its own sample and
