@@ -8,7 +8,7 @@ own, see [Check that it chooses the same](import-check.md#check-that-it-chooses-
 | --- | --- |
 | **Same random draws**, 10,000 households, every step | 20 of 24 steps give exactly ActivitySim's choices. The other 4 differ in a few choices (7 to 55), all because of ActivitySim. The check also found two small choicegraph bugs, now fixed |
 | **Whole region**, 2.9 million households, 10 choicegraph runs against 1 ActivitySim run | About 3,780 figures compared. Four causes explain every gap; with them removed, the gaps are no bigger than chance |
-| **40 seeds a side**, 5,000 households | 336 of 377 summaries within two standard errors; the gaps beyond that are small |
+| **40 seeds a side**, 5,000 households | 342 of 377 summaries within two standard errors, 5 over three: 3 from a fault of ActivitySim's, 2 by chance |
 
 ## Same random draws, every step
 
@@ -19,7 +19,7 @@ chooser, and compared each choice. If the specs and the code agree, every choice
 They are the same in 20 of the 24 steps, including all the location,
 scheduling, tour mode and trip mode choices (logsums within 1e-6).
 [`choicegraph compare activitysim`](import-check.md#check-that-it-chooses-the-same) makes the same check on your own
-project. With it the MTC starter and six imported examples were checked again on 25 December, and everything that differs but one
+project. With it the MTC starter and six imported examples were checked again on 28 December, and everything that differs but one
 logsum is again a fault of ActivitySim's ([the results](import-check.md#what-is-left-in-activitysims-examples)).
 
 The check found two real bugs in choicegraph's MTC starter, fixed in
@@ -108,34 +108,31 @@ gives 377 summaries (zone shares, shares by alternative, means and counts per
 household), each compared as the difference of the two means in standard errors.
 
 ```{image} _static/performance/parity.svg
-:alt: Summaries in each model by how many standard errors apart the two engines are. Of 377, 336 are within 2, 34 between 2 and 3, and 7 over 3.
+:alt: Summaries in each model by how many standard errors apart the two engines are. Of 377, 342 are within 2, 30 between 2 and 3, and 5 over 3.
 :width: 100%
 ```
 
-41 summaries are over 2 standard errors apart and 7 over 3, where chance alone would
-give about 18 and 1. So there is more difference than noise explains, though every
-remaining gap over 3 is small in absolute terms:
+35 summaries are over 2 standard errors apart and 5 over 3, where chance alone would
+give about 18 and 1. The five over 3, and where each comes from:
 
-| over 3 standard errors | ActivitySim | choicegraph |
-| --- | --- | --- |
-| grade school students at school in zone 9 | 0.174 | 0.178 |
-| non-mandatory tours by shared ride 3+, no toll | 0.048 | 0.051 |
-| non-mandatory tours with no stops | 0.787 | 0.793 |
-| eating out stops on school tours | 0.081 | 0.096 |
-| trips by shared ride 3+ | 0.0045 | 0.0048 |
-| trips by TNC alone | 0.0128 | 0.0135 |
-| trips by walking | 0.660 | 0.658 |
+| over 3 standard errors | ActivitySim | choicegraph | Why |
+| --- | --- | --- | --- |
+| trips by walking | 0.660 | 0.657 | ActivitySim copies escort trip modes the wrong way (the second cause above) |
+| trips by shared ride 3+ | 0.0045 | 0.0049 | the same |
+| trips by TNC alone | 0.0129 | 0.0136 | the same |
+| grade school students at school in zone 2 | 0.0055 | 0.0040 | chance |
+| grade school students at school in zone 7 | 0.071 | 0.073 | chance |
 
-The one large gap found earlier, mean distance to school for high school students
-(0.962 miles against ActivitySim's 0.934), came from how many zones each student's
-sample drew. With that matched, the 40-seed runs gave 0.942 against 0.934, and 240
-seeds of school location gave 0.9385 against 0.9386, so what was left was chance.
+- **Trip modes.** Leave out the half tours that take children to or from school, and no trip mode is more than
+  2 standard errors apart: walking is 0.655 on both sides.
+- **School zones.** 200 more seeds of school location on each side close both gaps: of 820 pupils, 3.77 in ActivitySim and
+  3.75 here go to zone 2, and 59.2 and 59.6 to zone 7. The mean distance to high school is 0.939 miles on both sides.
 
 Two output steps were checked a different way, by applying ActivitySim's own
 expressions to the trips of one choicegraph run: the 24 `summarize` outputs agree to
 within 6e-7, and all 115 trip matrices agree exactly.
 
-The 40-seed comparison was last run at commit `ff0beb2`. The numbers are in
+The 40 seeds were last run at commit `fd82262`, on 28 December 2026. The numbers are in
 [`mtc_full_parity.json`](https://github.com/asiripanich/choicegraph/blob/main/benchmarks/activitysim/results/mtc_full_parity.json),
 and the
 [starter project's README](https://github.com/asiripanich/choicegraph/tree/main/choicegraph/extensions/activitysim/projects/mtc)
