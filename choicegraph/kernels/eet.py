@@ -19,6 +19,8 @@ import math
 import numba
 import numpy as np
 
+from .every_core import every_core
+
 _GOLDEN = np.uint64(0x9E3779B97F4A7C15)
 _M1 = np.uint64(0xBF58476D1CE4E5B9)
 _M2 = np.uint64(0x94D049BB133111EB)
@@ -40,7 +42,7 @@ def unit(row_key, alt_key):
     return min((np.float64(_mix(row_key + alt_key * _M1) >> np.uint64(11)) + 0.5) * _INV53, _BELOW_ONE)
 
 
-@numba.njit(parallel=True, cache=True, nogil=True)
+@every_core
 def argmax_with_errors(U, ids, keys, step_key, out, margin):
     n, J = U.shape
     for i in numba.prange(n):
@@ -73,7 +75,7 @@ def log_stable(alpha, a, b):
     )
 
 
-@numba.njit(parallel=True, cache=True, nogil=True)
+@every_core
 def argmax_with_nested_errors(U, ids, keys, step_key, nest_parent, nest_mu, nest_keys, leaf_nest, out, margin):
     """Nests are numbered parents first: nest_parent[k] is -1 for a nest at the root.
     nest_mu[i, k] is chooser i's scale of nest k, leaf_nest[j] the nest holding column j
@@ -109,7 +111,7 @@ def argmax_with_nested_errors(U, ids, keys, step_key, nest_parent, nest_mu, nest
         margin[i] = best - second
 
 
-@numba.njit(parallel=True, cache=True, nogil=True)
+@every_core
 def poisson_take(Q, k, ids, keys, step_key, take, q, empty):
     """Poisson sample of alternatives (zonesample) for large problems.
     q[i, j] = 1 - (1 - Q[i, j]) ** k[i] is the chance that alternative j is in chooser

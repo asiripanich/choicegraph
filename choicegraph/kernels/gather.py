@@ -5,22 +5,24 @@ Numba, and so that `choicegraph compile` finds them."""
 import numba
 import numpy as np
 
+from .every_core import every_core
 
-@numba.njit(parallel=True, cache=True, nogil=True)
+
+@every_core
 def gather(m, o, d, rows, out):
     for i in numba.prange(rows.size):
         r = rows[i]
         out[r] = m[o[r], d[r]]
 
 
-@numba.njit(parallel=True, cache=True, nogil=True)
+@every_core
 def gather_coded(codes, values, o, d, rows, out):
     for i in numba.prange(rows.size):
         r = rows[i]
         out[r] = values[codes[o[r], d[r]]]
 
 
-@numba.njit(parallel=True, cache=True, nogil=True)
+@every_core
 def overlay(start, dest, values, o, d, out):
     for i in numba.prange(o.size):
         lo, end = start[o[i]], start[o[i] + 1]

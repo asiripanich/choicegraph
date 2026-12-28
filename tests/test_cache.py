@@ -89,7 +89,9 @@ def _cached_kernels(tree: ast.Module):
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef):
             for decorator in node.decorator_list:
-                if isinstance(decorator, ast.Call) and any(
+                if isinstance(decorator, ast.Name) and decorator.id == "every_core":
+                    yield node
+                elif isinstance(decorator, ast.Call) and any(
                     k.arg == "cache" and getattr(k.value, "value", None) is True for k in decorator.keywords
                 ):
                     yield node
@@ -111,7 +113,7 @@ def test_a_cached_kernel_calls_nothing_of_choicegraphs():
                 ours |= {(a.asname or a.name).split(".")[0] for a in node.names if a.name.startswith("choicegraph")}
         for kernel in _cached_kernels(tree):
             found += 1
-            used = {n.id for n in ast.walk(kernel) if isinstance(n, ast.Name)}
+            used = {n.id for line in kernel.body for n in ast.walk(line) if isinstance(n, ast.Name)}
             assert not used & ours, f"{path.name}:{kernel.name} uses {sorted(used & ours)} from the package"
     assert found >= 6  # pick, gather, eet and twozone, so the walk finds what it should
 
