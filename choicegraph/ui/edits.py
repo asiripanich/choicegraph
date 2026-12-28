@@ -363,9 +363,7 @@ def edit_terms(
             comment = comment or item_comment(lines[first - 1 : last], items[index])
         body = [s + "\n" for s in _item(_indent(lines[first - 1]), words, comment)]
         head = _BLOCK.match(lines[first - 1])
-        if head and words == one_line(
-            items[index]
-        ):  # only what it is called: the lines of the formula stay as they are
+        if head and words == one_line(items[index]):  # only what it is called: the lines of the formula stay
             body = [f"{head[1]}{comment}\n", *lines[first:last]]
         lines[first - 1 : last] = body
         want[index] = words
