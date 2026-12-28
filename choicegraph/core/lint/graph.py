@@ -512,9 +512,8 @@ def _check_logsums(g: SystemGraph, pdecl: ProjectDecl, checks: dict[str, StepChe
     for k, t in enumerate(g.touched):
         for file, table, column in sorted(t.by_logsum):
             by = fills.get((table, column), [])
-            if (
-                not by or by[0] <= k or any(specs[b] != file for b in by)
-            ):  # nothing fills it, or an earlier or other step
+            # nothing fills it, or a step before this one does, or one with another spec
+            if not by or by[0] <= k or any(specs[b] != file for b in by):
                 continue
             if not t.in_plan or pdecl.data or table in pdecl.inputs:
                 continue
