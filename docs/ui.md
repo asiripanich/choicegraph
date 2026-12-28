@@ -24,7 +24,7 @@ open http://127.0.0.1:52817/?token=...
 |---|---|
 | **Project** | [the settings that hold for every run](ui-project.md): your data files, the constants, how it runs, what a run keeps, this computer, and the files themselves |
 | **Models** | [read](#reading-a-model) and [change](#editing-a-model) a model, its [settings and the run order](#settings-and-run-order) |
-| **Scenarios** | [ask what if](ui-what-if.md), and see [every scenario side by side](ui-scenarios.md) in a sheet that you type in |
+| **Scenarios** | [ask what if](ui-what-if.md), and see [every scenario](ui-scenarios.md) and [study](ui-studies.md) side by side in one sheet |
 | **Run** | the whole model as [a graph](ui-run.md#the-graph): [start runs or a calibration](ui-run.md), [fit a model to a survey](ui-estimate.md), and see the time of each step on it |
 | **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), [summaries of your own](ui-summaries.md), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
 | **Explain** | [the day of one household](ui-results.md#explain), and why its people chose what they did |
@@ -37,7 +37,7 @@ On other pages:
 (a-calibration)=
 (the-limits-of-a-loop)=
 
-**Set up and run**: [project settings](ui-project.md), [what if](ui-what-if.md), [scenarios side by side](ui-scenarios.md), [a run or a calibration](ui-run.md), [an estimation](ui-estimate.md).
+**Set up and run**: [project settings](ui-project.md), [what if](ui-what-if.md), [scenarios side by side](ui-scenarios.md), [studies](ui-studies.md), [a run or a calibration](ui-run.md), [an estimation](ui-estimate.md).
 
 (results)=
 (the-report-of-a-calibration)=
@@ -303,6 +303,7 @@ ui-project
 ui-model
 ui-what-if
 ui-scenarios
+ui-studies
 ui-run
 ui-estimate
 ui-results

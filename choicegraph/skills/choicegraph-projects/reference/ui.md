@@ -23,7 +23,7 @@ open http://127.0.0.1:52817/?token=...
 |---|---|
 | **Project** | [the settings that hold for every run](ui-project.md): your data files, the constants, how it runs, what a run keeps, this computer, and the files themselves |
 | **Models** | [read](#reading-a-model) and [change](#editing-a-model) a model, its [settings and the run order](#settings-and-run-order) |
-| **Scenarios** | [ask what if](https://cg.amarin.dev/stable/ui-what-if.html), and see [every scenario side by side](https://cg.amarin.dev/stable/ui-scenarios.html) in a sheet that you type in |
+| **Scenarios** | [ask what if](https://cg.amarin.dev/stable/ui-what-if.html), and see [every scenario](https://cg.amarin.dev/stable/ui-scenarios.html) and [study](ui-studies.md) side by side in one sheet |
 | **Run** | the whole model as [a graph](ui-run.md#the-graph): [start runs or a calibration](ui-run.md), [fit a model to a survey](ui-estimate.md), and see the time of each step on it |
 | **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), [summaries of your own](ui-summaries.md), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
 | **Explain** | [the day of one household](ui-results.md#explain), and why its people chose what they did |
@@ -31,7 +31,7 @@ open http://127.0.0.1:52817/?token=...
 On other pages:
 
 
-**Set up and run**: [project settings](ui-project.md), [what if](https://cg.amarin.dev/stable/ui-what-if.html), [scenarios side by side](https://cg.amarin.dev/stable/ui-scenarios.html), [a run or a calibration](ui-run.md), [an estimation](ui-estimate.md).
+**Set up and run**: [project settings](ui-project.md), [what if](https://cg.amarin.dev/stable/ui-what-if.html), [scenarios side by side](https://cg.amarin.dev/stable/ui-scenarios.html), [studies](ui-studies.md), [a run or a calibration](ui-run.md), [an estimation](ui-estimate.md).
 
 
 <span id="compare"></span>**Read the results**: [runs and households](ui-results.md), [where a scenario changes something, on a map](ui-map.md),

@@ -1,4 +1,4 @@
-"""Take the pictures of the browser app that docs/ui.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-what-if.md, docs/ui-run.md and docs/ui-results.md show (docs/ui*.png but those of the
+"""Take the pictures of the browser app that docs/ui.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-what-if.md, docs/ui-studies.md, docs/ui-run.md and docs/ui-results.md show (docs/ui*.png but those of the
 Results tab: docs/capture_compare.py takes most of them).
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]
@@ -6,7 +6,8 @@ Results tab: docs/capture_compare.py takes most of them).
 DATA is the folder of ActivitySim's prototype_mtc data (land_use.csv, households.csv, persons.csv, skims.omx), and CHROMIUM a
 browser to use instead of Playwright's own. It makes a project `my_region` that extends the MTC starter, opens it in the app and
 clicks to each screen, so the pictures can be made again when the app changes. The runs of the Run tab are those of a copy of
-examples/mtc_small, whose inputs must be there (its README): four runs, about 6 minutes on 4 cores.
+examples/mtc_small, whose inputs must be there (its README): four runs, about 6 minutes on 4 cores. The study is of `my_region`: 43
+runs, about 3 minutes.
 """
 
 import json
@@ -134,6 +135,17 @@ def edits(camera: Camera) -> None:
     camera.shoot("ui-step-settings")
     page.get_by_role("button", name="Revert all").click()
     page.get_by_text("Everything is back as it was").wait_for()
+    camera.go("activitysim.cdap", height=760)
+    page.get_by_role("button", name=re.compile("^Together")).click()
+    page.get_by_role("button", name="Add a number").click()
+    new = page.get_by_role("group", name="A new number")
+    new.get_by_label("All of them choose").select_option("H")
+    for n, who in enumerate(("1", "7", "8"), start=1):  # a worker, a school child and a preschool child
+        new.get_by_label(f"Person {n}").select_option(who)
+    new.get_by_label("Adds to the utility").fill("0.6")
+    new.scroll_into_view_if_needed()
+    camera.shoot("ui-together")
+    new.get_by_role("button", name="Cancel").click()
     camera.go("project/tables/persons", height=760)
     page.get_by_role("button", name="age", exact=True).click()
     limit = page.get_by_role("group", name="Settings of age").locator(".srow", has_text="At most")
@@ -294,8 +306,9 @@ skims:
   times:
     '*_TOTIVT': 0.8
 """
-DEARER = """description: driving costs 25 cents a mile instead of 18.29
-constants: {costPerMile: 25}
+DEARER = """description: driving costs 25 cents a mile
+constants:
+  costPerMile: 25
 """
 FREE_BUSES = """# Asked: What if buses were free?
 description: "Fares of local buses and fares of express buses: zero"
@@ -386,6 +399,44 @@ def what_if(camera: Camera, project: Path) -> None:
     camera.shoot("ui-ask-answer")
 
 
+def study(camera: Camera, project: Path) -> None:
+    """A study from its first range to its results: in the sheet, on the Run tab before and while it goes, and read."""
+    page = camera.page
+    for name, text in {"dearer_driving": DEARER, "faster_transit": FASTER}.items():
+        (project / f"scenarios/{name}.yaml").parent.mkdir(exist_ok=True)
+        (project / f"scenarios/{name}.yaml").write_text(text, encoding="utf-8")
+    of_all = (project / "project.yaml").read_text(encoding="utf-8").replace("sample: 200\n", "")
+    (project / "project.yaml").write_text(of_all, encoding="utf-8")
+    camera.serve(project)
+    camera.go("scenarios", height=900)
+    page.get_by_role("button", name="New study").click()
+    page.get_by_label("Name of the study").fill("fuel_and_time")
+    page.get_by_role("button", name="Make it").click()
+    type_number(page, "costPerMile in fuel_and_time", "-20% to +50% called fuel")
+    page.get_by_text("called fuel").wait_for()
+    type_number(page, "*_TOTIVT in fuel_and_time", "sd 10%")
+    page.get_by_label("What fuel_and_time is", exact=True).fill("how sure are we of transit demand?")
+    page.keyboard.press("Enter")
+    type_number(page, "Runs of fuel_and_time", "20")
+    page.get_by_role("button", name="What fuel_and_time runs").click()
+    page.get_by_label("Add to Scenarios", exact=True).select_option("dearer_driving")
+    page.get_by_role("button", name="Take out dearer_driving").wait_for()
+    page.get_by_role("heading", name="Scenarios", exact=True).click()
+    camera.shoot("ui-study-sheet")
+    page.get_by_role("button", name="Run fuel_and_time").click()
+    page.get_by_role("button", name="Start 43 runs").wait_for()
+    camera.shoot("ui-study-form")
+    page.get_by_role("button", name="Start 43 runs").click()
+    page.locator(".rs-count", has_text=re.compile(r"^2\d of 43")).wait_for(timeout=300_000)
+    page.locator("[data-run=now]").first.wait_for(timeout=60_000)
+    camera.shoot("ui-study-going")
+    page.get_by_role("heading", name="fuel_and_time finished").wait_for(timeout=300_000)
+    page.locator(".r-home").get_by_role("button", name="See the results").click()
+    page.get_by_text("What is uncertain").wait_for()
+    page.set_viewport_size({"width": 1360, "height": 960})
+    camera.shoot("ui-study-results")
+
+
 def main(data: Path, out: Path, chromium: str | None = None) -> None:
     folder = Path(tempfile.mkdtemp())
     with sync_playwright() as p:
@@ -408,6 +459,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         scenarios(camera, new(folder, "bay_area", data))
         what_if(camera, new(folder, "my_city", data))
         runs(camera, folder / "mtc_small")
+        study(camera, project)
         browser.close()
 
 

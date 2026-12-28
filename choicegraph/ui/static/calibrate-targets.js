@@ -1,7 +1,7 @@
 // The targets of a calibration (calibrate-setup.js): the list to pick one from, and the card of one, a row for each value with
 // what the model gives now beside the box for what it should give.
 import { html, useRef, useState } from "./vendor/preact-htm.js";
-import { Box, first, plural, soft } from "./common.js";
+import { Box, first, Pick, plural, soft, Tick } from "./common.js";
 
 const neat = (x, digits = 12) => String(Number(Number(x).toPrecision(digits)));
 export const numberIn = (text) => { const t = String(text ?? "").replace(/[%,\s]/g, ""); return t === "" || Number.isNaN(Number(t)) ? null : Number(t); };
@@ -135,9 +135,9 @@ export function TargetCard({ t, run, ops, draft, only }) {
     ${more ? html`<div class="cs-rows">
       <label><span>Where the numbers come from</span><${Box} class="cbox wide" placeholder="household travel survey, 2023" value=${settings.source || ""} save=${key("source")} /></label>
       <label><span>Counts for<small>Its weight beside the other targets.</small></span><${Box} class="cbox" placeholder="1" value=${t.weight === 1 && !(t.written || {}).weight ? "" : String((t.written || {}).weight ?? t.weight ?? "")} save=${(v) => ops.key(t, "weight", numberIn(v))} /></label>
-      <label><span>How a gap counts</span><select value=${settings.loss || t.loss || "squared"} onChange=${(e) => ops.key(t, "loss", e.target.value === "squared" ? null : e.target.value)}><option value="squared">squared: large gaps first</option><option value="absolute">as it is</option></select></label>
-      <label><span>Only report it<small>Shown before and after, and not aimed at.</small></span><input type="checkbox" checked=${t.objective === false || (t.written || {}).objective === false} onChange=${(e) => ops.key(t, "objective", e.target.checked ? false : null)} /></label>
-      ${draft || t.here ? html`<label><span>Hold a small sample to its own error<small>A row with a sample is held no tighter than twice its sampling error.</small></span><input type="checkbox" checked=${settings.widen !== false} onChange=${(e) => ops.key(t, "widen", e.target.checked ? null : false)} /></label>` : null}
+      <label><span>How a gap counts</span><${Pick} value=${settings.loss || t.loss || "squared"} save=${(v) => ops.key(t, "loss", v === "squared" ? null : v)}><option value="squared">squared: large gaps first</option><option value="absolute">as it is</option></${Pick}></label>
+      <label><span>Only report it<small>Shown before and after, and not aimed at.</small></span><${Tick} value=${t.objective === false || (t.written || {}).objective === false} save=${(on) => ops.key(t, "objective", on ? false : null)} /></label>
+      ${draft || t.here ? html`<label><span>Hold a small sample to its own error<small>A row with a sample is held no tighter than twice its sampling error.</small></span><${Tick} value=${settings.widen !== false} save=${(on) => ops.key(t, "widen", on ? null : false)} /></label>` : null}
     </div>` : null}
   </div>`;
 }
@@ -146,7 +146,7 @@ const tolSaid = (v, share) => v === undefined || v === null ? "" : String(v).inc
 
 function Tolerance({ value, share, save }) {
   const relative = String(value ?? "").includes("%"), shown = relative ? String(value).replace("%", "") : boxed(value, share);
-  const put = (text, rel) => { const v = numberIn(text); if (v !== null) save(rel ? `${neat(v)}%` : Number(share ? neat(v / 100) : neat(v))); };
+  const put = (text, rel) => { const v = numberIn(text); return v === null ? null : save(rel ? `${neat(v)}%` : Number(share ? neat(v / 100) : neat(v))); };
   return html`<span class="cs-tol">Close enough within <${Box} class="cbox" inputmode="decimal" aria-label="Close enough within" value=${shown} save=${async (v) => put(v, relative)} />
-    <select aria-label="Of what" value=${relative ? "rel" : "abs"} onChange=${(e) => put(shown || "5", e.target.value === "rel")}><option value="abs">${share ? "percentage points" : "in its own unit"}</option><option value="rel">% of the target</option></select></span>`;
+    <${Pick} aria-label="Of what" value=${relative ? "rel" : "abs"} save=${(v) => put(shown || "5", v === "rel")}><option value="abs">${share ? "percentage points" : "in its own unit"}</option><option value="rel">% of the target</option></${Pick}></span>`;
 }

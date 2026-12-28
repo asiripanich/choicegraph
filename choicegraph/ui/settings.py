@@ -677,6 +677,13 @@ def _reads(why: str | None) -> None:
         raise SpecError(why)
 
 
+def _study(ws: "Workspace", path: Path) -> None:
+    """Read a study, and find what each of its entries stands for in the project and in its scenarios."""
+    from .study_cells import check
+
+    check(ws, path.stem)
+
+
 # a kind -> what raises where a file of it does not read
 READERS: dict[str, Callable[["Workspace", Path], None]] = {
     "scenario": _scenario,
@@ -684,6 +691,7 @@ READERS: dict[str, Callable[["Workspace", Path], None]] = {
     "local": _sample,
     "calibration": _calibration,
     "estimation": _estimation,
+    "study": _study,
 }
 
 
