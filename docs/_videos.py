@@ -334,7 +334,7 @@ VIDEOS = (
         "ui-run",
         "Type what the model should match, pick what may move, run it, and accept the new numbers.",
         "Recorded with the development version, December 2026, with made-up targets",
-        commit="COMMIT_A",
+        commit="729ed07a8226fb685c5a918f17c7390cca2f926b",
         section="#set-one-up",
         group="videos-app",
     ),
