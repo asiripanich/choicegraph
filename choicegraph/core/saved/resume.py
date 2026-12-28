@@ -67,7 +67,7 @@ from ..reporting.words import and_
 from ..settings.options import KERNELS_OPTION, MARGIN_OPTION, REASONS_OPTION, STATE_OPTION
 from ..steps.steps import ModelStep, models_run
 from ..tables import expr as cexpr
-from ..world.catalog import INPUTS_OPTION, SKIMS_OPTION
+from ..world.catalog import INPUTS_OPTION, SKIMS_OPTION, held_skims, store_folders
 from ..world.model_files import model_files, read_model_files
 
 if TYPE_CHECKING:
@@ -134,13 +134,34 @@ def settings_of(decl: ProjectDecl, given: Collection[str] = ()) -> dict[str, str
     out[SKIP_OPTION] = str(decl.skip_failed_households)
     out |= {k: str(v) for k, v in decl.options.items() if k not in machine}
     out |= {k: None for k in given if k not in machine}
-    out |= {f"inputs: {table}": _hash(str(asdict(entry)).encode()) for table, entry in decl.inputs.items()}
+    out |= {f"inputs: {table}": _hash(str(_in_order(asdict(entry))).encode()) for table, entry in decl.inputs.items()}
     for code in filter(None, (decl.data, *(entry.python for entry in decl.inputs.values()))):
         path = decl.adapter_root(code) / code.partition(":")[0]
         if path.is_file():
             out[path.name] = f"{HASH}{sha256_of(path)}"
-    out |= {"skims: times:": str(decl.scaling)} if decl.scaling is not None else {}
-    return {**out, "skims:": _hash(str(decl.skims).encode())}
+    return {**out, **times_of(decl, decl.options), "skims:": _hash(str(decl.skims).encode())}
+
+
+TIMES = "skims: times:"
+
+
+def times_of(decl: ProjectDecl, options: dict) -> dict[str, str | None]:
+    """The setting that says what the run's skims are read times, by the skims' names and not by the patterns that a file
+    has for them: two files may say the same in other words. None while their store is not made, as nobody can say then."""
+    if decl.scaling is None:
+        return {}
+    folders = store_folders(decl.skims, decl.root, options)
+    if not all((folder / "manifest.json").is_file() for folder in folders):
+        return {TIMES: None}
+    said = decl.scaling.said(held_skims(folders))
+    return {TIMES: said} if said else {}
+
+
+def _in_order(value: object) -> object:
+    """A setting with the keys of its mappings in one order, whichever a file has them in."""
+    if isinstance(value, dict):
+        return {k: _in_order(value[k]) for k in sorted(value, key=str)}
+    return [_in_order(v) for v in value] if isinstance(value, list) else value
 
 
 def _hash(content: bytes) -> str:
@@ -155,10 +176,9 @@ def settings_changed(saved: dict[str, str | None] | None, decl: ProjectDecl) -> 
     now = settings_of(decl)
     out = []
     for k in {**saved, **now}:
-        was = saved.get(k, NOT_SET)
-        if was is not None and was != now.get(k, NOT_SET):  # None: the command gave it
-            hashed = HASH in f"{was}{now.get(k)}"
-            out.append(k if hashed else f"{k} {was}, now {now.get(k, NOT_SET)}")
+        was, is_ = saved.get(k, NOT_SET), now.get(k, NOT_SET)
+        if was is not None and is_ is not None and was != is_:  # None: the command gave it, or nobody can say
+            out.append(k if HASH in f"{was}{is_}" else f"{k} {was}, now {is_}")
     return out
 
 
@@ -376,7 +396,7 @@ def record(project: Project) -> dict:
     return {
         "reads": {key: m.reads for key, m in made.items()},
         "settings": {key: m.settings for key, m in made.items()},
-        "project": project.settings,
+        "project": _settings(project),
         "constants": {"steps": {key: m.constants for key, m in made.items()}, "declared": constants},
         "tables": {key: m.tables for key, m in made.items() if not m.early},
         "writes": {key: m.writes for key, m in made.items() if not m.early},
@@ -387,6 +407,14 @@ def record(project: Project) -> dict:
         "changed": _changed_by_scenario(project),
         "summaries": summaries_digest(project.declarations.packages.values()),
     }
+
+
+def _settings(project: Project) -> dict[str, str | None]:
+    """The settings that decided the run, with what the skims were read times: their store may be made during the run."""
+    times = times_of(project.decl, project.options)
+    if times.get(TIMES, "") is None:  # the store is gone since: as it was
+        return project.settings
+    return {**{k: v for k, v in project.settings.items() if k != TIMES}, **times}
 
 
 def _changed_by_scenario(project: Project) -> list[str]:

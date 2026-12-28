@@ -946,6 +946,29 @@ def test_the_form_of_a_run_says_what_it_would_do_before_it_does(app, page, city)
     sees(page, "choicegraph run . --sample 25% --seeds 3 --checkpoint all", ".r-cmd")
 
 
+def test_a_click_on_start_waits_while_an_edit_is_looked_at(app, page, city):
+    """After an edit the server is asked again what a run would do. That is held here, as long as a click takes."""
+    go(page, app, "run")
+    sees(page, "choicegraph run . --name run-2", ".r-cmd")
+    page.evaluate("""() => { const f = fetch; window.held = []; window.fetch = async (u, o) => {
+        if (o && o.body && JSON.parse(o.body).dry) await new Promise((go) => held.push(go));
+        return f(u, o); }; }""")
+    edit = city / "packages/travel/models/tour_mode.csv"
+    first, start = edit.read_text(encoding="utf-8"), page.get_by_role("button", name="Start the run")
+    for cost in ("-0.8", "-0.9"):
+        edit.write_text(first.replace("b_cost,,-0.35", f"b_cost,,{cost}"), encoding="utf-8")
+        page.wait_for_function("held.length === 1")
+        start.click(force=True)  # else Playwright itself would wait for the button
+        if cost == "-0.8":  # the form is changed after the click: nothing starts by itself
+            page.get_by_label("Households").fill("300")
+            page.wait_for_function("held.length === 2")
+        page.evaluate("held.splice(0).forEach((go) => go())")
+        if cost == "-0.8":
+            sees(page, "--sample 300", ".r-cmd")
+            assert not (city / "runs/run-2").exists()
+    page.get_by_role("heading", name="run-2 finished").wait_for(timeout=90 * SECONDS)
+
+
 def test_after_an_edit_only_what_changed_runs_again_and_stands_beside_the_run_it_came_from(app, page, city):
     go(page, app, "run")
     changed = page.get_by_role("radio", name=re.compile("^Only what changed"))
@@ -1886,6 +1909,25 @@ def test_a_scenario_is_copied_renamed_and_deleted_from_its_menu(app, page, city)
     page.get_by_role("button", name="Revert all").click()
     page.get_by_role("button", name="What to do with short_walks").wait_for()
     assert [p.name for p in folder.iterdir()] == ["short_walks.yaml"]
+
+
+def test_a_scenario_that_starts_from_another_has_its_numbers_in_grey(app, page, city):
+    file = city / "scenarios/shorter.yaml"
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="What to do with short_walks").click()
+    page.get_by_role("menuitem", name="New scenario from it").click()
+    page.get_by_label("Name of the scenario").fill("shorter")
+    page.get_by_role("button", name="Make it").click()
+    sees(page, "from short_walks", ".scn-cell.theirs")
+    box = cell(page, "walk_limit", "shorter")
+    assert file.read_text(encoding="utf-8") == "extends: short_walks\n"
+    assert box.get_attribute("placeholder") == "0.5" and box.input_value() == ""
+    page.get_by_role("button", name="What to do with short_walks").click()
+    assert page.get_by_role("menuitem", name="Delete it").is_disabled()  # another starts from it
+    page.keyboard.press("Escape")
+    page.get_by_label("What shorter starts from").select_option("")
+    page.locator(".scn-cell.theirs").wait_for(state="detached")
+    assert file.read_text(encoding="utf-8") == "constants: {}\n"
 
 
 def test_a_study_is_made_in_the_sheet_run_and_read_with_no_file_opened(app, page, city):

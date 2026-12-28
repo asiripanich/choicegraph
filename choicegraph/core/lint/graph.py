@@ -382,7 +382,8 @@ def _load(g: SystemGraph, pdecl: ProjectDecl, names: list[str]) -> tuple[Declara
     if set(decl.packages) == set(pdecl.packages):
         g.report(*pdecl.unknown_rows(decl.packages))
     wrong = _schema_problems(pdecl.folders, decl, names)
-    wrong += check(pdecl.scenario.file, "scenario") if pdecl.scenario is not None else []
+    for layer in pdecl.scenario.layers if pdecl.scenario is not None else ():
+        wrong += check(layer.file, "scenario")
     for name, why in failed.items():  # the schema and the loader find the same slip: keep the one that says more
         file = Problem(why).located().file
         same = [p for p in wrong if file and p.startswith(f"{file}:")]

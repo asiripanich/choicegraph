@@ -13,6 +13,8 @@ from choicegraph.core.batch import Batch, asked, board_of, standing
 from choicegraph.core.dashboard.board import Board
 from choicegraph.core.launch import NotRun
 from choicegraph.core.saved import batches, runs
+from choicegraph.core.settings import scenarios
+from choicegraph.core.settings.extends import Layer
 from choicegraph.errors import SpecError
 from dashboard_city import make
 
@@ -112,6 +114,22 @@ def test_nothing_is_made_twice(city, made):
         b.make([SHORT])
     assert made == ["short", "short"]
     assert runs.read(batches.run_folder(city / "runs" / "again", "short"))["status"] == "finished"
+
+
+def test_a_scenario_that_starts_from_another_is_known_by_what_both_change(tmp_path):
+    def said(text: str) -> str:
+        (tmp_path / "scenarios/it.yaml").write_text(text, encoding="utf-8")
+        return batch._said(scenarios.read([Layer(tmp_path)], "it"))
+
+    (tmp_path / "scenarios").mkdir()
+    for below, own in (
+        ("inputs: {homes: 2050/homes}", "inputs: {homes: {columns: {size: hhsize}}}"),
+        ("skims: {times: {RAIL: 0.9}}", "skims: {times: {CAR: 1.2}}"),
+    ):
+        (tmp_path / "scenarios/2050.yaml").write_text(below, encoding="utf-8")
+        assert said(f"extends: 2050\n{own}") != said(own)
+    (tmp_path / "scenarios/2050.yaml").write_text("constants: {fuel: 2}", encoding="utf-8")
+    assert said("extends: 2050\nconstants: {toll: 3}") == said("constants: {toll: 3.0, fuel: 2}")
 
 
 def test_a_run_that_fails_says_why_and_the_others_stay(city, monkeypatch):
