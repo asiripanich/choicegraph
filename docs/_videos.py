@@ -366,7 +366,7 @@ VIDEOS = (
         "1:25",
         "ui-results",
         "Two studies side by side: what each takes as uncertain, the range of a result, and every run behind it.",
-        commit="8da7f47e26dc631c1f09a803b7f7bf6153754966",
+        commit="a9d6213a5c566d84b32ca0c6fd86287dcc722ace",
         section="#how-sure-the-numbers-are",
         group="videos-app",
     ),
