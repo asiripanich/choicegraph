@@ -77,8 +77,8 @@ def page(browser):
 
 
 def served(project: Path):
-    """The app of a project while a fixture is in use, as `choicegraph ui` serves it."""
-    server = App(Workspace(project), 0, token="t0ken")
+    """The app of a project while a fixture is in use, as `choicegraph ui` serves it. In a folder without one: its first page."""
+    server = App(Workspace(project) if (project / "project.yaml").exists() else project, 0, token="t0ken")
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield server
     server.shutdown()
@@ -1279,7 +1279,7 @@ def test_how_two_runs_went_stands_side_by_side(app, page, city):
 
 
 def test_a_study_alone_stands_beside_its_own_run_of_the_project(app, page, city):
-    dashboard_city.drawn(city)
+    dashboard_city.drawn(city, draws=2)
     go(page, app, "results?base=limits")
     page.wait_for_function("document.querySelector('.ctitle h1')?.innerText === 'limits'")
     page.get_by_role("heading", name="What is uncertain").wait_for()
@@ -1370,13 +1370,17 @@ def test_a_whole_model_says_who_took_an_option_and_what_a_part_that_counts_for_m
     sees(page, f"{tours.filter(pl.col('cars') == 0).height} tours kept")
 
 
-def test_the_first_page_imports_a_project_and_opens_another(tmp_path, page, monkeypatch):
+@pytest.fixture
+def first_page(tmp_path, monkeypatch):
+    """The app in a folder that holds a project and ActivitySim's configs, and is no project itself."""
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     copy_city(tmp_path / "city")
     make_configs(tmp_path / "asim" / "configs")
-    server = App(tmp_path, 0, token="t0ken")
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    page.goto(server.url)
+    yield from served(tmp_path)
+
+
+def test_the_first_page_imports_a_project_and_opens_another(tmp_path, first_page, page):
+    page.goto(first_page.url)
     page.get_by_text("Projects that you open are listed here").wait_for()
     asim = page.get_by_role("form", name="From ActivitySim")
     asim.get_by_role("button", name="Browse: Configs folder").click()
@@ -1418,8 +1422,6 @@ def test_the_first_page_imports_a_project_and_opens_another(tmp_path, page, monk
     mine.get_by_role("button", name="Make it").click()
     page.get_by_text("extends ../city").wait_for()
     assert "extends: ../city" in (tmp_path / "tram_city/project.yaml").read_text()
-    server.shutdown()
-    server.server_close()
 
 
 def test_what_people_could_choose_beside_what_they_chose(app, page, city):
@@ -1785,6 +1787,7 @@ def test_a_row_of_a_study_opens_on_every_run_behind_it(app, page, city):
     dashboard_city.drawn(city)
     go(page, app, "results?base=base&runs=limits")
     card = page.locator("details", has=page.get_by_role("heading", name="What is uncertain"))
+    card.wait_for(timeout=60 * SECONDS)  # each of its 16 runs is compared first, over 10 s on a slow machine
     limit = card.get_by_role("row", name=re.compile("^walk_limit"))
     assert "9, from 4 to 12" in limit.inner_text()
     page.get_by_role("button", name="Open tour_mode").click()
@@ -1812,7 +1815,7 @@ def test_a_row_of_a_study_opens_on_every_run_behind_it(app, page, city):
 
 def test_the_page_keeps_still_while_a_study_is_read(app, page, city):
     """It takes seconds, and a click on what is below it would miss, or tick another run."""
-    dashboard_city.drawn(city)
+    dashboard_city.drawn(city, draws=2)
     go(page, app, "results?base=base")
     page.locator(".cresult").wait_for()
     tops = """() => ["[aria-label='Tick short_walks']", ".rlooks", ".cwho"]
@@ -3647,7 +3650,7 @@ def test_going_back_closes_the_filter_editor(app, page):
 
 def test_every_run_of_a_row_waits_for_a_run_made_again(app, page, city):
     """The dots of the run as it was are not shown under the numbers of the run as it is."""
-    dashboard_city.drawn(city)
+    dashboard_city.drawn(city, draws=2)
     asked: list = []
     go(page, app, "results?base=base&runs=limits")
     page.get_by_role("button", name="Open tour_mode").click()
