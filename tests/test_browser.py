@@ -5,14 +5,11 @@ the browser of `--browser NAME` only (tests/conftest.py)."""
 import json
 import re
 import shutil
-import sys
 import threading
-from contextlib import contextmanager
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
+from urllib.request import Request, urlopen
 
 import polars as pl
 import pytest
@@ -28,9 +25,6 @@ from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_loop
 from projects import write_project
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ui_demo"))
-import record  # the demo of the docs site; found on the path set above
 
 pytestmark = pytest.mark.browser
 
@@ -790,223 +784,6 @@ def test_a_calibration_stopped_past_the_passes_of_its_file_carries_on_with_more(
     page.get_by_text("calibrate modes --resume --passes 4").first.wait_for()  # without --passes no pass would follow
 
 
-# ------------------------------------------------------------------ the demo of the docs site (scripts/ui_demo)
-TRY = {
-    "step": "travel.tour_mode",
-    "row": "Constant",
-    "option": "Shared ride",
-    "name": "asc",
-    "index": "low",
-    "column": "shared_ride",
-    "value": "2.5",
-}
-
-
-class Quiet(SimpleHTTPRequestHandler):
-    protocol_version = "HTTP/1.1"  # as the app's server: a page keeps its connections
-
-    def log_message(self, format, *args):
-        pass
-
-
-@pytest.fixture(scope="module")
-def recorded(tmp_path_factory):
-    """The test city with the runs of a demo, and the address that serves the demo that was recorded of it."""
-    folder = tmp_path_factory.mktemp("demo")
-    city = dashboard_city.make(folder / "city")
-    shutil.rmtree(city / "runs")
-    project = city / "project.yaml"
-    project.write_text(project.read_text().replace("households: 3000", "households: 60"))
-    runs = [
-        record.Run("base", saved=True),
-        record.Run("short_walks", "short_walks", saved=True),
-        record.Run("demo-again"),
-        record.Run("demo-changed", changed=True),
-    ]
-    record.record(folder / "site" / "demo", city, runs, TRY, homes={"rare": 2, "trips": 1})
-    site = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(folder / "site")))
-    threading.Thread(target=site.serve_forever, daemon=True).start()
-    yield city, f"http://127.0.0.1:{site.server_address[1]}/demo/"
-    site.shutdown()
-    site.server_close()
-
-
-def asks(page):
-    """Ask the demo as its page does: (question, body) -> the answer."""
-
-    def ask(question: str, body: dict | None = None) -> dict:
-        return page.evaluate(
-            """async ([question, body]) => {
-                const init = body ? { method: "POST", body: JSON.stringify(body) } : {};
-                return (await fetch(`/api/${question}`, init)).json();
-            }""",
-            [question, body],
-        )
-
-    return ask
-
-
-def test_the_demo_answers_as_the_app_does(recorded, page, tmp_path):
-    """The demo has no server: demo.js says what the app says, of numbers that are changed and put back, of the steps that
-    are then out of date, and of some of the runs beside each other."""
-    city, address = recorded
-    copy = shutil.copytree(city, tmp_path / "city")
-    page.goto(address)
-    page.locator("main h1").wait_for()
-
-    def same(question: str, body: dict | None = None, but: tuple[str, ...] = ()) -> dict:
-        said = demo(question, body)
-        now = real.get(question) if body is None else real.post(question, body)
-        text = record.without_folders(json.dumps(now, ensure_ascii=False), copy)
-        assert record.differences(plain(json.loads(text), but), plain(said, but)) == [], question
-        return said
-
-    with contextmanager(served)(copy) as app:
-        demo, real = asks(page), record.Client(app.port, app.token)
-        step = "step?id=travel.tour_mode"
-        rows = {row["key"]: row for row in same(step)["model"]["rows"]}
-
-        def number(key: str, column: str, value: str) -> dict:
-            cell = {"line": rows[key]["line"], "expect": key, "column": column, "value": value}
-            return {"step": "travel.tour_mode", "file": None, "op": "set_cells", "cells": [cell]}
-
-        same("edit", number("asc/low", "shared_ride", "-1.25"))
-        same("edit", number("b_pass", "value", ".9"))
-        same("edit", number("asc/low", "shared_ride", "-1.0"))
-        assert same("changes")["changes"]["total"] == 2
-        assert same("run?name=base", but=("meta",))["stale"]
-        same(step)
-        opened = {"open": {"step": "travel.tour_mode", "file": None}}
-        backs = [asked("changes")["changes"]["groups"][0]["items"][0]["id"] for asked in (demo, real.get)]
-        said, now = demo("undo", {"items": backs[:1], **opened}), real.post("undo", {"items": backs[1:], **opened})
-        assert said["changes"]["total"] == now["changes"]["total"] == 1
-        same(step)
-        for back in ({"bring_back": True}, {"step": "travel.tour_mode"}, {"bring_back": True}, {"all": True}):
-            same("undo", {**back, **opened})
-        assert same("run?name=base", but=("meta",))["stale"] == []
-        same("graph")
-        same("edit", number("b_pass", "value", "1e-1"))
-        same("edit", number("b_pass", "value", "0.8"))
-        for filters in ({}, {"households": "income < 60000"}):
-            question = record.ask("dashboard", base="base", runs="short_walks", filters=json.dumps(filters))
-            same(question)
-            these = {"run": "short_walks", "filters": json.dumps(filters)}
-            by = same(record.ask("dashboard/could", **these))["by"]
-            groups = f"{by['table']}.{by['column']}"
-            same(record.ask("dashboard/could", **these, panel="tour_mode", likely="1", by=groups))
-        # nothing that it has no answer for is answered as if it had
-        for question, body in (
-            ("edit", {**number("b_pass", "value", "1"), "op": "delete_term"}),
-            ("edit", number("b_pass", "value", "much")),
-            ("dashboard?base=base&runs=short_walks&filters=" + '{"persons":"age > 50"}', None),
-            ('dashboard/could?run=base&filters={"persons":"age > 50"}', None),
-            ("dashboard/could?run=base&by=households.income", None),
-            ("dashboard/could?run=base&panel=workplace", None),
-            ("dashboard/save", {"base": "base", "runs": ["short_walks"]}),
-            ("run", {"name": "mine", "scenario": "short_walks"}),
-        ):
-            assert demo(question, body)["error"], question
-
-
-def test_the_demo_has_a_few_households_and_says_of_them_what_the_app_says(recorded, page):
-    """The same ones in every run, also in one that the visitor made under a name of their own."""
-    city, address = recorded
-    page.goto(address)
-    page.locator("main h1").wait_for()
-    demo = asks(page)
-    rows = {row["key"]: row for row in demo(f"step?id={TRY['step']}")["model"]["rows"]}
-    at = {"line": rows["asc/low"]["line"], "column": TRY["column"], "value": TRY["value"]}
-    demo("edit", {"step": TRY["step"], "file": None, "op": "set_cells", "cells": [at]})
-    demo("run", {"name": "mine"})
-    while demo("runs")["active"]["running"]:
-        page.wait_for_timeout(100)
-    few = [row["id"] for row in demo("households")["rows"]]
-    assert len(few) == 3
-
-    with contextmanager(served)(city) as app:
-        real = record.Client(app.port, app.token)
-
-        def same(route: str, run: str, its: str, **query: object) -> dict:
-            """run: as the demo calls it, its: as the app does."""
-            query = {k: str(v) for k, v in query.items()}
-            said, now = demo(record.ask(route, run=run, **query)), real.get(record.ask(route, run=its, **query))
-            leave = lambda answer: {k: v for k, v in answer.items() if k not in ("run", "runs")}
-            assert record.differences(leave(now), leave(said)) == [], (route, run, query)
-            assert said.get("run") == (run if "run" in now else None)
-            return said
-
-        def every(run: str, sort: str) -> list[dict]:
-            turned = lambda to: real.get(record.ask("households", run=run, sort=sort, page=str(to)))
-            return [row for k in range(turned(0)["pages"]) for row in turned(k)["rows"]]
-
-        for run, its in (("base", "base"), ("short_walks", "short_walks"), ("mine", "demo-changed")):
-            for sort in ("rare", "trips", "id"):
-                listed = [row for row in every(its, sort) if row["id"] in few]
-                said = demo(record.ask("households", run=run, sort=sort))
-                assert (said["of"], said["pages"], len(said["rows"])) == (3, 1, 3)
-                assert said["rows"][: len(listed)] == listed, (run, sort)
-                for key in few:
-                    same("households", run, its, sort=sort, find=key)
-            for key in few:
-                for choice in same("household", run, its, id=key)["choices"]:
-                    same("choice", run, its, id=key, choice=choice["id"])
-            same("map", run, its)
-        known = {run["name"]: run for run in real.get("households")["runs"]}
-        there = demo("households")["runs"]
-        assert [run["name"] for run in there] == ["mine", "short_walks", "base"]
-        assert there[1:] == [known["short_walks"], known["base"]]
-    for question in (
-        "households?find=999999",
-        "households?find=zone",
-        "households?page=1",
-        "household?run=base&id=999999",
-        f"household?run=demo-changed&id={few[0]}",
-        f"choice?run=base&id={few[0]}&choice=tour_mode:999999",
-    ):
-        assert demo(question)["error"], question
-
-
-def plain(answer: object, but: tuple[str, ...] = ()) -> object:
-    """An answer without what differs from one start of the app to the next."""
-    if isinstance(answer, dict):
-        skip = ("signature", "since", "id", "checked", *but)
-        return {k: plain(v, but) for k, v in answer.items() if k not in skip}
-    return [plain(v, but) for v in answer] if isinstance(answer, list) else answer
-
-
-def test_the_demo_has_no_calibration_and_says_what_one_is(recorded, page):
-    _, address = recorded
-    page.goto(f"{address}#run/calibrate")
-    sees(page, "This project has no calibration yet")
-
-
-def test_the_demo_leads_from_a_number_to_a_run_to_what_it_did(recorded, page):
-    _, address = recorded
-    page.goto(address)
-    page.get_by_role("button", name="Show me the number").click()
-    page.wait_for_function("document.activeElement.matches('.sheet input.num')")
-    page.keyboard.type(TRY["value"])
-    page.keyboard.press("Enter")
-    page.get_by_role("button", name="Go to Run").click()
-    page.get_by_label("Name").fill("mine")
-    page.get_by_role("button", name="Start the run").click()
-    page.get_by_role("button", name="See the results").click(timeout=60 * SECONDS)
-    page.get_by_role("heading", name="runs/mine").wait_for()
-    page.get_by_role("button", name="Compare the two").click()
-    page.get_by_role("heading", name="mine beside base").wait_for()
-    sees(page, "That was a model changed, run and compared")
-    page.get_by_role("button", name="See one household's day").click()
-    sees(page, "What your change did to one household")
-    assert "/mine/" in page.url
-    page.get_by_label("The run").select_option("base")
-    sees(page, "The demo has 3 of the 60 households")
-    page.get_by_role("button", name="The next household").click()
-    page.get_by_role("button", name="Graph", exact=True).click()
-    page.get_by_role("button", name=re.compile("^tour mode,")).click()
-    page.get_by_role("button", name="Open the step").click()
-    page.get_by_role("heading", name="tour_mode", exact=True).wait_for()
-
-
 @pytest.fixture
 def looped(tmp_path):
     """The test city with its travel steps in a demand and supply loop."""
@@ -1117,7 +894,9 @@ def shaped(lived, tmp_path_factory):
 
 def told(app, route: str, run: str = "base", **query: object) -> dict:
     """What the app answers when its page asks this of a run."""
-    return record.about(record.Client(app.port, app.token), route, run, **query)
+    asked = urlencode({"run": run, **query})
+    with urlopen(Request(f"http://127.0.0.1:{app.port}/api/{route}?{asked}", headers={"X-Token": app.token})) as answer:
+        return json.load(answer)
 
 
 def percent(chance: float) -> str:

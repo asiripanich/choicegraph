@@ -94,9 +94,9 @@ people search and don't read through, are named in the test. **An address never 
 (a `clips` block with the video's name in `docs/_videos.py`), and ends with how to try it. The build stops when a video is
 in that table and on no page of What's new. A new release's page goes first in the menu list at the end of `docs/whats-new/index.md`.
 
-The [demo of the browser app](../demo.md) is recorded by `uv run python scripts/ui_demo/record.py` into `docs/_generated/demo`, which the site
-serves at `demo/`. `docs.yml` does that before it builds the site; a build without it is complete but for the demo, whose links then lead nowhere.
-It takes about four minutes and downloads ActivitySim's example data (18 MB) and the shapes of its zones (7 MB). `tests/test_browser.py` holds the demo to the app.
+The page that [runs a model in your browser](../in-your-browser.md) is made by `uv run python scripts/ui_tab/build.py` in `docs/_generated/in-your-browser`,
+and the site serves it at `in-your-browser/`. `docs.yml` does that before it builds the site; a build without it is complete but for that page, whose links
+then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shapes of its zones (7 MB).
 
 </details>
 

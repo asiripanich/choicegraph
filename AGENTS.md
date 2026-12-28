@@ -55,7 +55,6 @@ merge and record the results in the PR.
 `.github/workflows/tests.yml` and `docs-check.yml` run on GitHub's own runners (`ubuntu-latest`, and `windows-latest` and `macos-latest` for the tests), never on a
 self-hosted one, because a PR from a fork runs them. The kernel cache comes from `actions/cache`.
 `browser.yml` clicks through `choicegraph ui` in real browsers (`tests/test_browser.py`, marker `browser`): change a label or a screen of the app and run it with `--browser chrome`.
-Its demo tests hold the docs' demo of the app (`scripts/ui_demo/`: `record.py` records what the app answers, `demo.js` answers the page from that) to the app: a new question the page asks goes in both.
 `scripts/ui_tab/` runs the app inside a browser tab with no server, on Pyodide: `tab.py` has the app and a run in a worker each (on a phone one worker does both, for its memory), `lacks.py` what stands in for what
 Python lacks there (threads, Parquet), `page.js` and `worker.js` join them, and `build.py` makes the page of the docs. `tests/test_ui_tab.py` tests it without a browser and
 `tests/test_browser_tab.py` in one (it downloads Python, or takes it from the folder in `PYODIDE`). A new option of `write_parquet` or `read_parquet` in the core goes in `lacks.py` too. Python is 32-bit in a tab, so a whole-number NumPy array that meets an Int64 column needs `dtype=np.int64`.
@@ -181,7 +180,7 @@ examples/mtc_region/                                 # mtc_small for all 1,454 z
 examples/mtc_small/                                  # prototype_mtc's 5,000 households with an AequilibraE road assignment loop: the small version, and the project mtc_region extends (needs data and a download)
 examples/own_code/                                   # the MTC starter with a project Python step (cars_per_worker), summaries and the pip extension cg_av (kind av.target_share, AV ownership); its README has the commands (needs data)
 scripts/                                             # repository tooling, such as update_agents_md.py
-scripts/ui_demo/project/                             # the project of the docs' demo of `choicegraph ui`: the MTC starter with two scenarios, three segments and the shapes of the zones; record.py beside it records what the app answers
+scripts/ui_tab/project/                              # the project of the docs' page that runs `choicegraph ui` in a browser tab: the MTC starter with two scenarios, three segments and the shapes of the zones
 tests/                                               # pytest suite; tiers and markers in tests/conftest.py; data/ and toy_data.py hold what tests read
 tests/data/asim_configs/                             # ActivitySim 1.6.0's example configs (prototype_mtc, _extended, _arc, _mwcog, production_semcog), for the importer's tests
 tests/data/city/                                     # the one-year test city: travel, land use and housing on synthetic data; tests copy it
