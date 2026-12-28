@@ -1,33 +1,32 @@
 // The choicegraph ui page. Everything it shows comes from the server's JSON; it keeps no model of the project.
 // Left: every step in the order it runs (rail.js). Right: the open step (step.js), as one table, or the open loop
-// (loop.js), with the bar of what the project changes under it (changes.js). The Graph screen is in graph-screen.js, the Run and Results screens are in
-// runs.js, the Compare screen in compare.js, the Households screen in households.js. The address says which screen is open and
+// (loop.js), with the bar of what the project changes under it (changes.js). The Graph screen is in graph-screen.js, the Run screen in
+// runs.js, the Results screen in results.js, the Households screen in households.js. The address says which screen is open and
 // what is picked on it, so that Back, Forward and a reload work.
 import { html, render, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { ChangeBar } from "./changes.js";
 import { api, focusOn, GONE, labelOf, leave, plural, Stopped } from "./common.js";
-import { CompareScreen } from "./compare.js";
 import { GraphScreen } from "./graph-screen.js";
 import { HouseholdsScreen } from "./households.js";
 import { isLoop, LoopPage } from "./loop.js";
 import { ProblemCount } from "./problems.js";
 import { RunOrder } from "./rail.js";
-import { ResultsScreen, RunScreen } from "./runs.js";
+import { ResultsScreen } from "./results.js";
+import { RunScreen } from "./runs.js";
 import { StepPage } from "./step.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
 
-// #graph, #graph/STEP, #run, #run/calibrate/NAME, #results, #results/RUN, #results/RUN/steps (of a calibration: the run itself), #compare?... (compare-state.js),
+// #graph, #graph/STEP, #run, #run/calibrate/NAME, #results?... (compare-state.js),
 // #households/RUN/HOUSEHOLD/N/CHOICE (households.js: N is a person's number, 0 for everyone; each part may be left out with those after it),
 // or a step: #package.step or #package.step|its file
 function placeFromHash() {
-  if (/^#compare(\?|$)/.test(location.hash)) return { screen: "compare", hash: location.hash };
+  if (/^#results(\?|$)/.test(location.hash)) return { screen: "results", hash: location.hash };
   let parts;
   try { parts = location.hash.slice(1).split("/").map(decodeURIComponent); } catch (e) { parts = [""]; }  // cut short
   const [head, run, part, n, choice] = parts;
   if (head === "graph") return { screen: "graph", picked: run || null };
   if (head === "run") return { screen: "run", calibrates: run === "calibrate", picked: part || "" };
-  if (head === "results") return { screen: "results", picked: run || "", part: part || "" };
   if (head === "households") return { screen: "households", run: run || "", id: part || "", n: Number(n) || 0, choice: choice || "" };
   const [id, file] = parts.join("/").split("|");
   return { screen: "models", id: id || null, file: file || null };
@@ -35,7 +34,7 @@ function placeFromHash() {
 const stepAddress = (id, file) => encodeURIComponent(file ? `${id}|${file}` : id);
 const graphAddress = (step) => ["graph", step].filter(Boolean).map(encodeURIComponent).join("/");
 const calibrateAddress = (name) => ["run", "calibrate", name].filter(Boolean).map(encodeURIComponent).join("/");
-const resultsAddress = (run, part) => ["results", run, part].filter(Boolean).map(encodeURIComponent).join("/");
+const resultsAddress = (run) => `results?base=${encodeURIComponent(run)}`;  // that run alone
 const householdsAddress = ({ run, id, n, choice }) => ["households", run, id, n || choice && "0", choice].filter(Boolean).map(encodeURIComponent).join("/");
 
 // what the bar says when nothing is changed: what can be edited in the open tab
@@ -79,7 +78,7 @@ function App() {
   };
 
   // ---- the address
-  const last = useRef({ models: "", graph: "graph", run: "run", results: "results", compare: "compare", households: "households" });  // where each screen was
+  const last = useRef({ models: "", graph: "graph", run: "run", results: "results", households: "households" });  // where each screen was
   const entry = useRef(history.state ? history.state.n : 0);  // the browser's entries are numbered, so that a Back can be refused
   const arrive = () => {
     const p = placeFromHash();
@@ -246,9 +245,8 @@ function App() {
     ${stopped ? html`<div class="notice" role="alert"><span>${GONE}</span></div>` : null}
     ${body}</div><//>`;
   if (place.screen === "graph") return frame(html`<${GraphScreen} picked=${place.picked} pick=${(step) => visit(graphAddress(step))} open=${open} reads=${reads} />`);
-  if (place.screen === "results") return frame(html`<${ResultsScreen} signature=${signature} open=${open} picked=${place.picked} part=${place.part}
-    setPicked=${(run, part) => visit(resultsAddress(run, part))} compare=${(to) => visit(to.slice(1))} calibrate=${(name) => visit(calibrateAddress(name))} />`);
-  if (place.screen === "compare") return frame(html`<${CompareScreen} hash=${place.hash} visit=${(to, replace) => visit(to.slice(1), replace)} signature=${signature} />`);
+  if (place.screen === "results") return frame(html`<${ResultsScreen} hash=${place.hash} visit=${(to, replace) => visit(to.slice(1), replace)} signature=${signature}
+    openStep=${open} calibrate=${(name) => visit(calibrateAddress(name))} toRun=${() => visit("run")} />`);
   if (place.screen === "households") return frame(html`<${HouseholdsScreen} place=${place} visit=${(to, replace) => visit(householdsAddress(to), replace)} toRun=${() => visit("run")} signature=${signature} />`);
   if (place.screen === "run") return frame(html`<${RunScreen} project=${project} order=${order} open=${open} form=${form} setForm=${setForm}
     seeResults=${(run) => visit(resultsAddress(run))} calibrates=${place.calibrates} picked=${place.picked} calibrate=${(name) => visit(name === null ? "run" : calibrateAddress(name))} />`);
@@ -275,7 +273,7 @@ function Top({ project, problems, screen, setScreen, open, stopped }) {
   return html`<header class="top">
     <span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span>
     <span class="proj">${project.name}</span>${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}
-    <nav class="tabs" aria-label="Screens">${tab("models", "Models")}${tab("graph", "Graph")}${tab("run", "Run")}${tab("results", "Results")}${tab("compare", "Compare")}${tab("households", "Households")}</nav>
+    <nav class="tabs" aria-label="Screens">${tab("models", "Models")}${tab("graph", "Graph")}${tab("run", "Run")}${tab("results", "Results")}${tab("households", "Households")}</nav>
     <span class="right">${stopped ? null : project.error ? html`<span class="nofit">A file does not read</span>` :
       problems.length ? html`<${ProblemCount} problems=${problems} open=${open} />` : html`<span class="fits">✓ Every step fits</span>`}</span>
   </header>`;

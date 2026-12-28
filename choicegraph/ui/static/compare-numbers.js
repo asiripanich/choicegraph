@@ -1,4 +1,4 @@
-// What the Compare screen draws and says of its numbers: the mark of each run, a change with its range, an axis, and a
+// What the Results screen draws and says of its numbers: the mark of each run, a change with its range, an axis, and a
 // filter's expression taken apart and put together again. Nothing here touches the page or the server.
 import { html } from "./vendor/preact-htm.js";
 import { first } from "./common.js";

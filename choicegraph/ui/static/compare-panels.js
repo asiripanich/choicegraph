@@ -1,4 +1,4 @@
-// The numbers of the Compare screen: the headline figures, and a panel for each decision and summary as changes, values or
+// The numbers of the Results screen: the headline figures, and a panel for each decision and summary as changes, values or
 // a table. A panel is always a table to a screen reader: the dots and bars are drawn beside numbers it reads as text.
 import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { soft } from "./common.js";
@@ -278,12 +278,13 @@ const DOT = html`<svg width="28" height="10" aria-hidden="true"><path d="M1 5h26
 const RING = html`<svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="#fff" stroke=${BASE} stroke-width="2" /></svg>`;
 
 // what the marks mean, said once for all panels
-export function Legend({ columns, base, view, open }) {
+// own: whether the base has ranges of its own
+export function Legend({ columns, base, view, open, own }) {
   const studies = columns.filter((c) => c.kind === "study" && c.range);
   const runs = columns.filter((c) => c.kind !== "study" && c.range);
   const alone = columns.some((c) => !c.range);
   const both = runs.length > 0 && studies.length > 0;
-  const chance = runs.length ? "other random numbers, and other households like these, would leave it there 95 times in 100" : "";
+  const chance = runs.length || own ? "other random numbers, and other households like these, would leave it there 95 times in 100" : "";
   const held = [...new Map(studies.map((c) => [c.run, `${c.range.replace(/^9 in 10 of its/, "9 in 10 of the")}${studies.some((x) => x.run !== c.run) ? ` of ${c.run}` : ""}`])).values()];
   return html`<div class="clegend">
     <span><${Mark} slot=${-1} /><span class="mono">${base}</span></span>${columns.map((c) => html`<span key=${c.name}><${Mark} slot=${c.slot} /><span class="mono">${c.label}</span></span>`)}
@@ -292,8 +293,8 @@ export function Legend({ columns, base, view, open }) {
       ${studies.length ? html`<span class="mut">${DOT}${both ? "a study: " : ""}${drawnWords(studies[0]).same}</span><span class="mut">${RING}${drawnWords(studies[0]).both}</span>` : null}
       ${runs.length || alone ? html`<span class="mut">${RING}${both ? "runs: " : ""}${alone && !runs.length ? "a change without a range, which could be chance" : "could be chance"}</span>` : null}
       <span class="mut cnote">${runs.length ? html`The line of a run is chance alone: ${chance}. About 1 change in 20 looks clear all the same. How sure the coefficients and the inputs are is not in it: <span class="mono">choicegraph study</span> makes that range. ` : null}
-        ${studies.length ? html`The line holds ${held.join(", and ")}. They all have the same households and the same random draws, so it shows how far the inputs move a number, and nothing of chance.${open ? " Under its numbers stands the input that moves a row most." : ""} ` : null}
+        ${studies.length ? html`The line ${both ? "of a study " : ""}holds ${held.join(", and ")}. They all have the same households and the same random draws, so it shows how far the inputs move a number, and nothing of chance.${open ? " Under its numbers stands the input that moves a row most." : ""} ` : null}
         ${runs.length || studies.length ? "" : html`Run the base and the others with <span class="mono">--seeds 4</span> to see which changes are clear.`}</span>` : null}
-    ${view === "values" && (runs.length || studies.length) ? html`<span class="mut cnote">The dark line at the end of a bar ${studies.length ? `holds ${held.join(", and ")}` : ""}${both ? "; of a run it " : ""}${runs.length ? `is chance alone: ${chance}` : ""}.</span>` : null}
+    ${view === "values" && (runs.length || studies.length || own) ? html`<span class="mut cnote">The dark line at the end of a bar ${studies.length ? `holds ${held.join(", and ")}` : ""}${both ? "; of a run it " : ""}${runs.length || own && !studies.length ? `is chance alone: ${chance}` : ""}.</span>` : null}
   </div>`;
 }

@@ -68,7 +68,7 @@ class Comparison:
     only_one: list[str] = field(default_factory=list)  # summaries that only one run wrote
     told: list[str] = field(default_factory=list)  # what the two runs were told differently, one line each
     models: dict[str, pl.DataFrame] = field(default_factory=dict)  # model -> its shares (core.compare_many)
-    range: str | None = None  # what its ranges are worked out from, as the Compare screen says it; None: it has none
+    range: str | None = None  # what its ranges are worked out from, as the Results screen says it; None: it has none
     segment: dict | None = None  # the part of the population it is of, for compare.json (core.compare_many)
 
     def write(self, folder: Path) -> Path:

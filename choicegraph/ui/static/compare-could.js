@@ -1,4 +1,4 @@
-// The other side of the Compare screen: what the people of one run could choose, beside what they chose. A row for each option of a
+// The other side of the Results screen's numbers: what the people of one run could choose, beside what they chose. A row for each option of a
 // decision and a column for each group of its choosers; in each cell the light bar is how many the option was available to, and
 // the dark one on it how many chose it. The filters above it hold here too.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
@@ -10,13 +10,6 @@ const SHARE = "5% chance or more";
 let asked = 0;
 
 const share = (x) => x === null || x === undefined ? "–" : x === 0 ? "0%" : x < 0.0005 ? "<0.1%" : percent(x);
-
-// the switch at the top of the screen
-export function Which({ could, go }) {
-  return html`<div class="cviews" role="group" aria-label="What the screen shows">
-    <button aria-pressed=${!could} onClick=${() => go({ could: false })}>What they chose</button>
-    <button aria-pressed=${could} onClick=${() => go({ could: true, row: "" })}>What they could choose</button></div>`;
-}
 
 // What the server says of these people's choices: {key, view} of the last answer, and an error. key: the question, with when the
 // run was made; null while there is nothing to ask
