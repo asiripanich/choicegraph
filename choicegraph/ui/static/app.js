@@ -48,8 +48,10 @@ function idleWords(step, tab, loop) {
   const sheet = model && model.sheet;
   if (!step || step.error) return "No changes.";
   if (!model || tab === "settings") return step.settings && step.settings.groups.length ? "No changes. Click any setting to edit it." : "No changes.";
-  if (tab !== "table" && tab !== "nests" || sheet && sheet.shape === "fixed") return `No changes. This part is read only here: it is written in ${model.file}.`;
-  if (tab === "nests") return "No changes. Click any scale to edit it.";
+  if (tab === "alternatives") return "No changes. Take an option out here, or add one.";
+  if (tab !== "table" && tab !== "nests") return "No changes. Press Edit beside a formula to change it.";
+  if (sheet && sheet.shape === "fixed") return `No changes. This part is read only here: it is written in ${model.file}.`;
+  if (tab === "nests") return "No changes. Click a scale to edit it, or a nest to move it.";
   return sheet && sheet.shape === "shares" ? "No changes. Click a Match by item to change it." : "No changes. Click any number to edit it.";
 }
 

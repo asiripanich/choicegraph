@@ -320,6 +320,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "app-model",
+        "Change the rules, nests and options of a model",
+        "0:53",
+        "ui-model",
+        "Change when an option can be chosen, make a nest, and add an option that starts from another one.",
+        commit="e1760ade33723c415fc78953a6e298a7f1e0913a",
+        group="videos-app",
+    ),
+    Video(
         "app-steps",
         "Settings and run order",
         "0:50",
@@ -385,6 +394,15 @@ VIDEOS = (
         "ui-map",
         "Each suburb in the colour of its change, on the streets of the city: who gained tours by bike, where they go, and what could be chance.",
         commit="cb4a94f15dc1fd2246b1b3cbaeb82a9ef7284e4f",
+        group="videos-app",
+    ),
+    Video(
+        "app-roads",
+        "See what the roads and transit lines carry",
+        "1:13",
+        "ui-roads",
+        "Every road of the Bay Area as wide as its traffic and as dark as it is full, every transit line by its riders, and what a scenario changes on them.",
+        commit="862067098652d5640fe7bd7c4c6a5250099a9e18",
         group="videos-app",
     ),
     Video(

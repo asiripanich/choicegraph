@@ -23,6 +23,7 @@ import pytest
 import calibration_city
 import dashboard_city
 import day_project
+import network_runs
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
 from choicegraph.core.lint.graph import describe
@@ -299,6 +300,76 @@ def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(app, page, cit
     page.get_by_role("button", name="Revert all").click()
     sees(page, "Every step fits", "header")
     assert spec.read_bytes() == was
+
+
+def test_formulas_are_edited_added_and_taken_out_with_the_names_that_fit(app, page, city):
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    was = spec.read_text(encoding="utf-8")
+    go(page, app, "travel.tour_mode")
+    parts = page.get_by_role("navigation", name="Parts of the model")
+    parts.get_by_role("button", name="Availability").click()
+    page.get_by_role("button", name="Edit: When Walk is on offer").click()
+    box = page.locator(".sheet textarea")
+    box.fill("od.dist <= 2 and person.lic")
+    page.get_by_role("button", name="person.licensed_adult", exact=True).click()
+    assert box.input_value() == "od.dist <= 2 and person.licensed_adult"
+    page.get_by_role("button", name="Save", exact=True).click()
+    sees(page, "1 thing changed", ".savebar")
+    assert "  walk: od.dist <= 2 and person.licensed_adult\n" in spec.read_text(encoding="utf-8")
+
+    parts.get_by_role("button", name="Attributes").click()
+    page.get_by_role("button", name="Add an attribute").click()
+    page.get_by_label("Name").fill("late")
+    page.get_by_label("Holds for").select_option(label="Train (train)")
+    page.get_by_label("Formula").fill("distance + 1")
+    page.get_by_role("button", name="Add", exact=True).click()
+    sees(page, "nothing was written", "main .notice")  # and what was typed is still there to be mended
+    page.get_by_label("Formula").fill("od.dist + 1  # A long way")
+    page.keyboard.press("Control+Enter")
+    sees(page, "2 things changed", ".savebar")
+    sees(page, "A long way", ".parts")
+    assert "  train:\n    late: od.dist + 1  # A long way\n" in spec.read_text(encoding="utf-8")
+    page.get_by_role("button", name="Edit: late, Train").click()
+    page.get_by_role("button", name="Delete", exact=True).click()
+    sees(page, "1 thing changed", ".savebar")
+    page.get_by_role("button", name="Revert all").click()
+    sees(page, "Everything is back as it was", ".savebar")
+    assert spec.read_text(encoding="utf-8") == was
+
+
+def test_options_and_nests_are_moved_added_and_taken_out(app, page, city):
+    spec, csv = (city / f"packages/travel/models/tour_mode.{ext}" for ext in ("yaml", "csv"))
+    go(page, app, "travel.tour_mode")
+    parts = page.get_by_role("navigation", name="Parts of the model")
+    parts.get_by_role("button", name="Nests").click()
+    page.locator(".lf", has_text="Ferry").drag_to(page.locator('[data-nest="auto"]'))
+    sees(page, "2 things changed", ".savebar")  # the two nests, which were the names of groups
+    text = spec.read_text(encoding="utf-8")
+    assert "  auto: [drive_alone, shared_ride, ferry]\n" in text and "  pt: [train, bus]\n" in text
+    for name in ("Walk", "Bike"):
+        page.locator(".lf", has_text=name).click()
+    page.get_by_label("New nest").fill("active")
+    page.get_by_role("button", name="Make a nest of them").click()
+    page.get_by_label("active, nest scale").wait_for()
+    assert "mu,active,1," in csv.read_text(encoding="utf-8")
+    page.locator(".lf", has_text="Ferry").click()
+    page.get_by_label("Move to").select_option("pt")
+    page.locator('[data-nest="active"] .nn').click()
+    page.get_by_role("button", name="Take out the nest").click()
+    page.locator('[data-nest="active"]').wait_for(state="detached")
+    assert "mu,active" not in csv.read_text(encoding="utf-8")
+
+    parts.get_by_role("button", name="Alternatives").click()
+    page.get_by_role("button", name="Add an option").click()
+    page.locator("input:focus").wait_for()  # the form opens ready to be typed in
+    page.keyboard.type("e_bike")
+    page.get_by_label("Start from").select_option("bike")
+    page.get_by_role("button", name="Add", exact=True).click()
+    page.get_by_role("button", name="Take out E bike").wait_for()
+    assert "  e_bike: od.dist <= 12\n" in spec.read_text(encoding="utf-8")
+    page.get_by_role("button", name="Take out Ferry").click()
+    page.get_by_role("button", name="Take out Ferry").wait_for(state="detached")
+    sees(page, "Every step fits", "header")
 
 
 def with_settings(city: Path, settings: str) -> Path:
@@ -915,6 +986,62 @@ def test_zones_put_together_have_one_outline_and_the_point_of_the_zone_in_their_
     corners = {tuple(outline[i : i + 2]) for i in range(0, len(outline), 2)}
     assert corners == {(0, 0), (10, 0), (20, 0), (20, 10), (10, 10), (0, 10)} and len(outline) == 12
     assert dots["shapes"] is None and dots["points"] == {"x": [15], "y": [6]}
+
+
+def test_what_the_roads_and_the_lines_carry(app, page, city):
+    """The numbers are those of network_runs.py; the second run has twice as many."""
+    go(page, app, "results?base=base&runs=short_walks")
+    page.get_by_role("heading", name="short_walks beside base").wait_for()
+    look = page.get_by_role("button", name="Roads and transit")
+    assert not look.count()  # no run put its trips on a network
+    for run, scale in {"base": 1, "short_walks": 2}.items():
+        network_runs.assigned(city / "runs" / run, scale)
+    network_runs.places(city)
+    page.reload()
+    look.click()
+    side, table = page.locator(".cnet-side"), page.locator(".cnet-table")
+    side.get_by_text("1.1 km of road at least 90% full in AM").wait_for()  # link 1; PM has no more
+    page.get_by_role("button", name="PM", exact=True).click()
+    side.get_by_role("button", name="Road 2").click()  # 800 vehicles then
+    rows = lambda: [" ".join(row.split()) for row in table.locator("tbody tr").all_inner_texts()]
+    side.get_by_role("heading", name="Road 2").wait_for()
+    assert rows() == [
+        "AM 200 20% full 400 40% full +100%",
+        "PM 800 110% full 1,600 220% full +100%",
+        "Whole day 1,000 110% full 2,000 220% full +100%",
+    ]
+    page.reload()
+    side.get_by_role("heading", name="Road 2").wait_for()  # the address has it all
+    side.get_by_text("It takes 3.0 minutes in PM in both runs.").wait_for()
+    page.get_by_role("button", name="Change from base").click()
+    side.get_by_role("button", name="Close").click()
+    side.get_by_text("+100% distance driven in PM").wait_for()
+    page.get_by_role("button", name="Transit", exact=True).click()
+    page.get_by_role("button", name="Whole day").click()
+    side.get_by_text("+100% boardings over the whole day").wait_for()
+    side.get_by_role("button", name="b1").click()
+    side.get_by_role("heading", name="b1").wait_for()
+    assert rows() == ["AM 40 80 +100%", "PM 20 40 +100%", "Whole day 60 120 +100%"]
+    side.get_by_role("img", name="base: at most 45 riders; short_walks: at most 90 riders").wait_for()
+
+
+def test_the_two_ways_of_a_street_lie_side_by_side_and_the_pointer_finds_each(app, page):
+    """Two links between the points 0, 0 and 100, 0, in a window of 200 by 100 pixels around their middle."""
+    go(page, app, "results")
+    got = page.evaluate(
+        """async () => {
+          const { drawing, network } = await import("/static/network-map.js"), went = [];
+          const its = network({ x: [0, 100, 50], y: [0, 0, 40] }, [0, 1, 0], [1, 0, 2]), v = { x: 50, y: 0, k: 1, w: 200, h: 100 };
+          const look = (i) => i === 2 ? null : { size: 1, colour: "#000", over: 0 };
+          const lines = drawing(its, { look, says: (i) => `link ${i}`, go: (i) => went.push(i) });
+          const at = (x, y, slack = 0) => { const it = lines.at(v, x, y, slack); if (it) it.go(); return it && it.says; };
+          return [its.box, [...its.long], at(100, 54), at(100, 46), at(100, 90), at(75, 25), at(100, 65, 8), went];
+        }"""
+    )
+    box, long, right, left, far, hidden, finger, went = got
+    assert box == [0, 0, 100, 40] and long[:2] == [100, 100]
+    assert (right, left) == ("link 0", "link 1")  # to the east on the south side, and to the west on the north side
+    assert far is None and hidden is None and finger == "link 0" and went == [0, 1, 0]
 
 
 def test_a_run_made_again_under_its_name_is_compared_again(app, page, city):

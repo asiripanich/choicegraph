@@ -14,6 +14,7 @@ is a face on it, and nothing can be done only in the app.
     page.py       a step's sentence, what it reads and writes, its settings
     words.py      plain words for names: words.yaml of an extension, else made from the name
     edits.py      the edits to a spec's terms and a CSV's rows, the copy of a starter's file, what the app wrote
+    formulas.py   the edits to the rest of a spec: its formulas, its options and the groups of them, its nests
     numbers.py    which file a changed number goes to: where it stands, or a row of its own over a starter's
     given.py      the numbers that coefficients: of project.yaml gives, as values and in CSVs of changed rows, and writing them
     step_edits.py a step's settings and place: a line of steps: in project.yaml, or its own package.yaml in place
@@ -28,5 +29,6 @@ is a face on it, and nothing can be done only in the app.
     calibrations.py the calibrations the project can run, and what each would do
     dashboard.py  runs beside a base under filters: the numbers of core.dashboard, and the segments it saves
     households.py one household of a run: its people's day and every choice behind it, in plain words (core.diary)
+    network.py    what the roads and the transit lines carry, on the map of the zones
     static/       the page: plain ES modules and vendored Preact + htm, no build step
 """

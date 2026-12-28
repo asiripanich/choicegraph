@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 ATTRIBUTES, AVAILABILITY, PREPARE, NESTS = "attributes", "availability", "prepare", "nests"
 SETTINGS = "settings"  # every other key of the spec
 FORMULAS = frozenset({"filter", "keys", "od", "shadow_pricing", "sequence", "logsum_inputs", "group_option"})
+SINGLE = ("filter", "available", "od", "keys")  # those whose entries are a formula each
 _FOR = re.compile(r"for\s+(\w+)\s+in\s+(\w+)")
 _TYPES = {"int": "whole number", "float": "number", "bool": "yes or no", "str": "text"}
 _TIMETABLE = frozenset({"tt.fits", "tt.ends_at_start", "tt.begins_at_end"})  # its values that are a yes or no
@@ -57,6 +58,7 @@ class Part:
     line: int
     alternatives: list[str]  # the alternatives it holds for, when it sits under some
     tokens: list["Token"] = field(default_factory=list)
+    comment: str = ""  # what a comment at its end says
 
 
 @dataclass
@@ -103,16 +105,26 @@ def choosers(raw: dict) -> str | None:
 
 def read_parts(text: str, raw: dict, terms_key: str | None, tokens: Callable[[str], list["Token"]]) -> list[Part]:
     """Every entry of the spec but its terms and its nests, in the order of the file."""
+    from .step_edits import _comments  # here, as it reads specs too
+
     root = compose(text)
     if not isinstance(root, yaml.MappingNode):
         return []
     alternatives, sets = alternatives_of(raw), sets_of(raw)
+    comments, lines = _comments(text) if "#" in text else {}, text.splitlines()
     out: list[Part] = []
+
+    def said(line: int, node: yaml.Node) -> str:
+        """The comment after an entry: at the end of its one line, or on the first line of a block."""
+        block = re.search(r":\s+[>|][-+0-9]*\s+#(.*)", lines[line - 1])
+        last = comments.get(line - 1) if node.end_mark.line == line - 1 else None
+        return (block[1] if block else last[1] if last else "").strip().lstrip("# ")
 
     def add(section: str, name: str, under: str, node: yaml.Node, line: int, expression: bool) -> None:
         words = _written(text, node)
         toks = tokens(words) if expression else []
-        out.append(Part(len(out), section, name, under, words, line, covers(under, alternatives, sets), toks))
+        why = said(line, node) if expression else ""
+        out.append(Part(len(out), section, name, under, words, line, covers(under, alternatives, sets), toks, why))
 
     for key, node in root.value:
         top, line = str(key.value), key.start_mark.line + 1
@@ -145,7 +157,7 @@ def read_parts(text: str, raw: dict, terms_key: str | None, tokens: Callable[[st
 
 def _leaves(node: yaml.Node, name: str, line: int) -> Iterator[tuple[str, yaml.Node, int]]:
     """The entries under a key: a mapping or list written over several lines gives one for each item."""
-    if isinstance(node, yaml.MappingNode) and not node.flow_style:
+    if isinstance(node, yaml.MappingNode) and (not node.flow_style or name.split(".")[0] in SINGLE):
         for k, v in node.value:
             yield from _leaves(v, f"{name}.{k.value}", k.start_mark.line + 1)
     elif isinstance(node, yaml.SequenceNode) and not node.flow_style:
