@@ -252,11 +252,11 @@ def dressed(text: str, path: tuple[str, ...], words: str, comment: str | None) -
     if "{" in lines[first - 1].partition(":")[0] or first != last and comment is None:
         return text
     if first != last:  # written over several lines, which stay when they are a block: the comment goes beside the key
-        ind, key = _indent(lines[first - 1]), lines[first - 1].partition(":")[0].strip()
+        ind, name = _indent(lines[first - 1]), lines[first - 1].partition(":")[0].strip()
         if head := _BLOCK.match(lines[first - 1]):
             lines[first - 1] = f"{head[1]}{comment}\n"
         else:
-            lines[first - 1 : last] = [f"{ind}{key}: >-{comment}\n", f"{ind}  {words}\n"]
+            lines[first - 1 : last] = [f"{ind}{name}: >-{comment}\n", f"{ind}  {words}\n"]
         out = "".join(lines)
         return out if load_yaml(out) == load_yaml(text) else text
     held = _comments(text).get(first - 1)

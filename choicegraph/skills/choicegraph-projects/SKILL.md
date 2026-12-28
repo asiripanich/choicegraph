@@ -243,10 +243,10 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
 ## The browser app
 
 `choicegraph ui PROJECT` opens the project in a local browser app (experimental; `reference/ui.md`). Offer it when the user wants to see or change
-things: a model as a table, constants and settings, the run order, starting and watching a run or a calibration, and saved runs side by side. Its
-Explain tab shows one household's day on a map with the reasons for each choice: offer it when the user asks whether a run's days make sense.
-**A whole model** there says why many or few took an option, with a slider for what if a cost or a time counted for less. Its Results tab shows how
-many could take each option beside how many did: offer it when a share looks wrong. After an edit, its Run tab runs only what changed, from a run
+things: a model as a table with formulas in plain words, constants and settings, the run order, starting and watching a run or a calibration, and saved
+runs side by side. Its Explain tab shows one household's day on a map with the reasons for each choice: offer it when the user asks whether a run's days
+make sense. **A whole model** says why many or few took an option, with a slider for what if a cost or a time counted for less. Its Results tab shows
+how many could take each option beside how many did: offer it when a share looks wrong. After an edit, its Run tab runs only what changed, from a run
 that kept checkpoints. It works on the project's own files. For your own work, `lint`, `spec show`, `compare` and `explain` say the same.
 
 The command serves until it is stopped, so run it in the background, with `--no-open` if the user's browser is not on

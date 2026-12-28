@@ -10,6 +10,10 @@ This page is about the models of [the browser app](ui.md), whose first page show
 (formulas)=
 ## Write a formula
 
+```{raw} html
+:file: _generated/showcase/video-write-a-formula.html
+```
+
 ![A term of auto_ownership open in its row, with p. typed: the numbers of the model in a list, each with a colour for every option, and beside it the values of the first](ui-formula.png)
 
 Click a formula and type. A list shows what fits, with what each name is and the values it can have, and a name that is done turns into a pill. Terms, rules of

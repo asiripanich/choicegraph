@@ -326,6 +326,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "write-a-formula",
+        "Write a formula in the app",
+        "1:12",
+        "ui-model",
+        "Every name is a pill in plain words, and a list shows what fits as you type.",
+        commit="88c0a7c2e845b94c12ebd80956197511bf883579",
+        section="#write-a-formula",
+        group="videos-app",
+    ),
+    Video(
         "project-settings",
         "Change the settings of your project",
         "0:58",
