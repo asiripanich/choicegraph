@@ -782,7 +782,10 @@ def test_a_name_typed_before_the_list_of_names_is_there_waits_for_it(app, page, 
     page.keyboard.press("Enter")
     sees(page, "Saving", ".wfoot")
     assert "0.02" not in spec.read_text(encoding="utf-8")
-    asked[0].continue_()
+    # A page that opens reads its step twice, and the names with it: what it asks for from here on goes through as well
+    page.route("**/names?*", lambda route: route.continue_())
+    for route in asked:
+        route.continue_()
     sees(page, "1 thing changed", ".savebar")
     assert "  - 0.02 * person.age * (hh.cars == 1)\n" in spec.read_text(encoding="utf-8")
 
