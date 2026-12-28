@@ -28,6 +28,9 @@ can change between releases, and no compatibility shims are kept.
 - **The browser app runs only what changed.** Its Run form carries on from a saved run that kept checkpoints, as `choicegraph run --from` does: it says what an edit changed, marks the
   steps that run again on the graph and takes the others from the run. A run that failed is carried on from where it got to. The run.json of such a run says which one it
   carries on from, under `carried_on` ([Run only what changed](docs/ui-run.md#run-only-what-changed)).
+- **The Explain tab of the browser app explains a whole model**, as `choicegraph explain` does: what sets those who took an option apart from those who could have and did not, and
+  how many would switch if a part of the utility, such as parking or a fare, counted for more or less, with a slider. Filters keep one group of people. A choice of one person and
+  an option under What people could choose link to it ([Explain a whole model](docs/ui-whole-model.md)).
 - **`choicegraph schema` says in plain words what each key of a step and a model does**, for the editor that reads it.
 - **A step can be added in the browser app**: one that the starter has ready, one of another starter, whose files are copied into the project, or a new one. A new one is a yes or
   no, one of a list, one of the zones, shares from a table, or a Python function, and starts with a file that runs. The app says what of a ready one would not fit before it is
