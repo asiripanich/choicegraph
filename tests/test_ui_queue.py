@@ -196,6 +196,27 @@ def test_a_saved_run_is_replaced_only_when_the_request_names_it(queue):
     assert now["status"] == "failed" and now["put_back"] and queue.states() == {"base": "failed", "a": "left"}
 
 
+@pytest.mark.parametrize("end", ["\n", "\r\n"], ids=["", "windows"])
+def test_a_scenario_that_never_began_says_why_from_what_was_printed(queue, end):
+    queue.runner.start({"things": ["scenario/a", "scenario/b"]})
+    said = [
+        "== run 1 of 2: scenario a",
+        "== run 2 of 2: scenario b",
+        "   scenario b: failed (exit code 2) after 2 s; the end of its console:",
+        "     choicegraph run: lint found problems, so nothing was run:",
+        "       - scenarios/b.yaml:1: no such option",
+        "   scenario a: finished in 2 s, 0.1 GB",
+    ]
+    queue.runner.job.output.write_bytes("".join(line + end for line in said).encode())
+    queue.says("a", "finished")
+    queue.end(0, 1)
+    assert queue.runner.of("b")["message"].split("\n") == [
+        "lint found problems, so nothing was run:",
+        "  - scenarios/b.yaml:1: no such option",
+    ]
+    assert queue.runner.status()["console"] == said
+
+
 @pytest.mark.slow
 def test_the_project_as_it_is_and_its_scenarios_are_made_in_one_go(tmp_path):
     root = copy_city(tmp_path / "city")
