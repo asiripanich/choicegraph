@@ -1,0 +1,10 @@
+with:
+  columns:
+    auto_distance:                 # a shared taxi or TNC is a shared ride; the drive to a station is not in the skims
+      DRIVEALONE: SOV_TR_M_DIST
+      SHARED2: HOV2_M_DIST
+      SHARED3: HOV3_M_DIST
+      TAXI: HOV2_M_DIST
+      TNC_SINGLE: HOV2_M_DIST
+      TNC_SHARED: HOV3_M_DIST
+    nonmotorized_distance: {WALK: DISTWALK, BIKE: DIST, EBIKE: DIST, ESCOOTER: DIST}

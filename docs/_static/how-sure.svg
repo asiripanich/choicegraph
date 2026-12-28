@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 232" width="720" height="232" role="img" aria-label="Three doubts of a forecast. Chance: other random numbers, and other households like these. Every comparison shows its range by itself. The coefficients and the inputs: the errors of the survey, travel times, prices. A study makes the range. The model itself: its form, and what it leaves out. No range covers it: test the model on what it has not seen." font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <rect width="720" height="232" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <text class="cg-title" x="14" y="26" font-weight="600" font-size="15" fill="var(--cg-ink, #17141f)">Three doubts, and where you see them</text>
+  <rect x="14" y="44" width="220" height="98" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="124.0" y="68" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Chance</text>
+  <text x="124.0" y="90" text-anchor="middle">Other random numbers, or other</text>
+  <text x="124.0" y="107" text-anchor="middle">households like these, would</text>
+  <text x="124.0" y="124" text-anchor="middle">give another answer.</text>
+  <path d="M124.0 142V160" stroke="var(--cg-mid, #5e596b)"/>
+  <rect x="14" y="160" width="220" height="58" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="124.0" y="184" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Shown by itself</text>
+  <text x="124.0" y="204" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12">choicegraph compare</text>
+  <rect x="250" y="44" width="220" height="98" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="360.0" y="68" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Coefficients and inputs</text>
+  <text x="360.0" y="90" text-anchor="middle">The survey asked some people and</text>
+  <text x="360.0" y="107" text-anchor="middle">not all. Travel times and prices</text>
+  <text x="360.0" y="124" text-anchor="middle">are not known exactly.</text>
+  <path d="M360.0 142V160" stroke="var(--cg-mid, #5e596b)"/>
+  <rect x="250" y="160" width="220" height="58" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="360.0" y="184" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Made when you ask</text>
+  <text x="360.0" y="204" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12">choicegraph study</text>
+  <rect x="486" y="44" width="220" height="98" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="596.0" y="68" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">The model itself</text>
+  <text x="596.0" y="90" text-anchor="middle">What it leaves out, and how it</text>
+  <text x="596.0" y="107" text-anchor="middle">puts together what it has.</text>
+  <path d="M596.0 142V160" stroke="var(--cg-mid, #5e596b)"/>
+  <rect x="486" y="160" width="220" height="58" rx="6" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-rest, #9a96a6)" stroke-dasharray="4 4"/>
+  <text x="596.0" y="184" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">In no range</text>
+  <text x="596.0" y="204" text-anchor="middle">test it on what it has not seen</text>
+</svg>

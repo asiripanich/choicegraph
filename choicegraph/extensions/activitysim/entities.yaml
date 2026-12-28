@@ -77,7 +77,7 @@ entities:
       tour_count:               {description: how many tours the person makes}
       tour_type_num:            {description: "1, 2, ... among the person's tours of the type"}
       tour_type_count:          {description: how many tours of the type the person makes}
-      start:                    {description: the hour it leaves}
+      start:                    {description: when it leaves}
       end:                      {description: the hour it is back}
       duration:                 {unit: hours, description: end less start}
       composition:              {description: "a joint tour's party: adults, children or mixed"}
@@ -111,7 +111,7 @@ entities:
       trip_count:          {description: how many trips the way out (or back) has}
       purpose:             {description: "what the trip is for: its destination's purpose, or home"}
       failed:              {description: true when trip_destination found no zone for it}
-      depart:              {description: the hour it leaves}
+      depart:              {description: when it leaves}
       trip_mode:           {description: "the mode, as trip_mode_choice picked it"}
       school_escort:       {description: true on a trip that activitysim.school_escort_trips made}
       escort_participants: {description: "the children in the car, by person id joined with _, empty for none"}

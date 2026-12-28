@@ -18,6 +18,7 @@ from choicegraph.core.tables.summaries import Summary, parse_summaries
 from choicegraph.extensions.activitysim import projects as starters
 from choicegraph.spec import ChoiceModel, parse_spec
 from citydata import CITY, copy_with_destination
+from projects import write_project
 
 STARTERS = Path(starters.__path__[0])
 EVERY = [STARTERS / name for name in ("mtc", "sandag")] + [CITY]
@@ -133,6 +134,18 @@ def test_a_number_that_names_a_row_of_a_file_has_the_text_of_the_row():
     assert shown["tour_mode_choice"].text == {}  # the name of an alternative says it
     composed = of(STARTERS / "sandag")[1].shown["joint_tour_frequency_composition"].text
     assert composed[1] == "purpose1 5, party1 1"
+
+
+@pytest.mark.parametrize("column, text", [("depart", {}), ("wait", {0: "none", 1: "hours 1", 2: "hours 2"})])
+def test_a_period_has_no_text_of_the_lengths_that_its_model_chooses_among(tmp_path, column, text):
+    """ARC's trip_departure_choice chooses how long a stop lasts, and its trips hold when they leave."""
+    entities = f"entities:\n  trips:\n    key: trip_id\n    attrs: {{{column}: {{}}}}\n"
+    stop = f"as: {column}\nunit: trips\nalternatives_from: {{grid: {{hours: 0..2}}}}\nalternatives: [stop]\n"
+    stop += "coefficients: stop.csv\nutilities: [p.long * alt.hours]\n"
+    models = {"stop.yaml": stop, "stop.csv": "name,index,value,note\nlong,*,-1,\n"}
+    root = write_project(tmp_path, "", entities, "  - stop\n", models)
+    decl = ProjectDecl.load(root).declarations()
+    assert Meanings(decl, list(decl.packages)).of("trips", column) == text
 
 
 def test_a_column_has_its_text_at_the_end_of_a_link_path_too():

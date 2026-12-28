@@ -60,22 +60,24 @@ A filter keeps the rows on its own level and what belongs to them on the levels 
 
 ### The panels
 
-![the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range over seeds or over the runs of a study](https://cg.amarin.dev/stable/_images/ui-compare-panels.png)
+![the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range](https://cg.amarin.dev/stable/_images/ui-compare-panels.png)
 
-- **Change** draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. One run alone has no change to show.
-- **A filled dot** is a change whose range over the seeds leaves out zero. **A hollow dot** could be chance, as every change of a single run could.
-  With a 95% range, about 1 change in 20 looks clear by chance.
+- **Change** draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. The line is its
+  [range](how-sure.md#chance-shown-by-itself). One run alone has no change to show.
+- **A filled dot** is a change whose range leaves out zero. **A hollow dot** could be chance.
+  About 1 change in 20 looks clear by chance.
 - **Faded** changes are of fewer than 500 rows.
 - **Values** draws the base and each run as bars, and **Table** gives the numbers.
 - **Open** shows one decision at full width, with all its options. Nests stand first.
 
-At the foot of the page are the roads, transit and the trips in the matrices, and the summary tables with every column, as each run wrote them. They are for
-everyone: no filter reaches them. A run of other households or another seed than the base is shown only after you press **Compare anyway**, with a warning.
+At the foot of the page are the roads, transit and the trips in the matrices, and the summary tables with every column. They are for
+everyone: no filter reaches them. Only [several seeds](how-sure.md#when-to-run-several-seeds) give the first three a range. A run of other households or another seed than the
+base is shown only after you press **Compare anyway**, with a warning.
 
 ### How sure the numbers are
 
 
-Tick a [study](studies.md), or several. Read **What is uncertain** before the ranges: it says what each study takes as unsure, and how far its runs went from the
+For how far the coefficients and the inputs could move a result, tick a [study](studies.md), or several. Read **What is uncertain** before the ranges: it says what each study takes as unsure, and how far its runs went from the
 project's own value. A study that varies less has narrower ranges, and is no surer for it.
 
 ![two studies side by side: one varies the cost of driving, the fares and the weight of travel time, the other only the cost of driving](https://cg.amarin.dev/stable/_images/ui-compare-uncertain.png)
@@ -267,17 +269,22 @@ The page needs none of these, and says more with them:
 | --- | --- | --- |
 | `map:` in `project.yaml` | the [shapes of the zones](inputs.md#the-shapes-of-the-zones) | each zone is a dot, at its `x` and `y` or `lon` and `lat` in the zones table. With neither there is no map, and the page says what to add |
 | a column of text among the `attrs:` of the zones table | the name of each place; the first such column counts | *zone 614* |
+| `looks:` in a [`words.yaml`](ui.md#plain-names) | how a mode is drawn: `walk`, `bike`, `car`, `taxi` or `transit` | the page goes by its plain name, such as *Walk to bus*, and for a mode without one by the nest that it is in |
 | `asks:` in a [`words.yaml`](ui.md#plain-names) | what a step decides, such as *Where to go to school* | the [plain name](ui.md#plain-names) of the step |
 | `labels:` in a model | the [parts of its utility](https://cg.amarin.dev/stable/models/spec.html#labels), for the bars and the small maps | a part for each coefficient, with its plain name |
 | `minutes`, a derived column of the trips | how long each trip takes | every trip is drawn ten minutes long |
 | `uses_car`, a derived column of the trips | whether a trip takes a car of the household for certain | no row for the cars |
 | `clock`, a derived column of the trips | the hour at which a period begins, where the periods are not hours | no times and no timeline: the trips are a list |
 
-The steps of ActivitySim have their words already. For a step of your own, say what it decides in `packages/activitysim/words.yaml`:
+The steps and modes of ActivitySim have their words already. For a step or a mode of your own, write them in `packages/activitysim/words.yaml`:
 
 ```yaml
 asks:
   bike_parking: Where to leave the bike
+names:
+  WALK_BRT: Rapid line
+looks:
+  WALK_BRT: transit
 ```
 
 The three columns stand in `packages/activitysim/entities.yaml`, and no model reads them:
@@ -294,9 +301,10 @@ entities:
       clock: 3 + (depart - 1) / 2
 ```
 
-The MTC starter has `minutes` and `uses_car`, the SANDAG starter has `uses_car` and `clock`, and a project that extends one has them too.
+The MTC and SANDAG starters have the columns that they need, and so has a project that extends one or is
+[imported from ActivitySim](https://cg.amarin.dev/stable/import-activitysim.html#what-becomes-what).
 
-A change of `map:` or `asks:` shows at once, also for the runs that you have. The others are read from the run's own copy of the
+A change of `map:` or of `words.yaml` shows at once, also for the runs that you have. The others are read from the run's own copy of the
 project, so run it again after you change one.
 
 </details>

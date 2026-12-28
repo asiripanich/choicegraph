@@ -36,7 +36,7 @@ A coefficient by itself says little. Divided by the one of a minute on board, it
 | transit since Covid, to someone who walks to the stop | 28 minutes **more** | 20 and 39 |
 | fares of 50 cents, since August 2024 | 16 minutes **less** | 3 and 30 |
 
-- **Some of these are uncertain.** The 50-cent fare has been there for the last five months of the years we fitted on, so its range is wide. The base
+- **Some of these are uncertain.** [What that does to a forecast](how-sure.md#brisbane-a-forecast-with-its-range) is worked out too. The 50-cent fare has been there for the last five months of the years we fitted on, so its range is wide. The base
   year, which [the calibration](brisbane-calibration.md) uses, will tell more.
 - **Working from home** depends most on the industry: common in IT and finance, rare in transport, hotels and restaurants.
 

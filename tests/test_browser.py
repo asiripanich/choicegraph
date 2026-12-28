@@ -37,6 +37,8 @@ pytestmark = pytest.mark.browser
 
 OURS = ("http://127.0.0.1:", "file:")  # what a page may ask for
 SECONDS = 1000  # Playwright counts in milliseconds
+# what WebKit says of a question to our own server that a reload cuts off
+CUT_OFF = re.compile(r"/127\.0\.0\.1:\d+/api/\S+ due to access control checks\.$")
 CSV = "packages/travel/models/tour_mode.csv"
 CHANGED = "coefficients/tour_mode.csv"
 
@@ -49,15 +51,13 @@ def page(browser):
     page = window.new_page()
     page.set_default_timeout(10 * SECONDS)
     wrong: list[str] = []
-    # what WebKit says of a question to our own server that a reload cuts off; one to another machine is seen below
-    cut_off = re.compile(r"/127\.0\.0\.1:\d+/api/\S+ due to access control checks\.$")
 
     def heard(message) -> None:
         # with 409 the app says no, as to a run that it can't read: the page shows why, and the browser writes a line by itself
         if message.type == "error" and "status of 409" not in message.text:
             wrong.append(f"console: {message.text} {message.location}")
 
-    page.on("pageerror", lambda e: None if cut_off.search(str(e)) else wrong.append(f"error: {e}"))
+    page.on("pageerror", lambda e: None if CUT_OFF.search(str(e)) else wrong.append(f"error: {e}"))
     page.on("console", heard)
     page.on("request", lambda r: wrong.append(f"asked {r.url}") if not r.url.startswith(OURS) else None)
     yield page
@@ -943,6 +943,11 @@ def test_a_run_made_again_under_its_name_is_compared_again(app, page, city):
     walk = page.locator("#panel-tour_mode").get_by_role("row", name=re.compile("^Walk"))
     was = change()
     walk.get_by_text(was).first.wait_for()
+    page.get_by_text("The line of a run is chance alone").wait_for()
+    go(page, app, "results?base=base")  # a run alone says what the ranges of its own numbers are
+    page.get_by_text("The dark line at the end of a bar is chance alone").wait_for()
+    go(page, app, "results?base=base&runs=short_walks")
+    walk.get_by_text(was).first.wait_for()
     page.get_by_text("Roads, transit and the trips in the matrices").click()
     page.get_by_text("These runs have none of these.").wait_for()
     (city / "scenarios/short_walks.yaml").write_text("constants: {walk_limit: 4}\n")
@@ -1595,7 +1600,7 @@ def test_the_streets_lie_where_the_zones_are_once_they_are_turned_on(shaped, bro
     window.route("https://tile.openstreetmap.org/**", answer)
     page = window.new_page()
     page.set_default_timeout(10 * SECONDS)
-    page.on("pageerror", lambda e: wrong.append(e))
+    page.on("pageerror", lambda e: None if CUT_OFF.search(str(e)) else wrong.append(e))
     go(page, shaped, address("base", WORKERS, 1, workplace(shaped)["id"]))
     button, credit = (
         page.get_by_role("button", name="Streets"),
@@ -2018,6 +2023,7 @@ def test_a_change_that_is_too_small_to_name_is_not_said_to_be_none(app, page):
             for row in [*panel["alternatives"], *panel["groups"], *panel["biggest"].values()]:
                 for change in row["changes"].values() if "changes" in row else [row]:
                     change["change"] = size * (change["change"] or 0)
+                    change["clear"] = change["change"] != 0  # as it is of so many rows
         asked.fulfill(response=got, json=its)
 
     page.route(re.compile(r"/api/dashboard\?"), tiny)

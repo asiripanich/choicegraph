@@ -1,0 +1,82 @@
+$ choicegraph compare dearer_driving
+[1mdearer_driving beside base[0m
+
+[2m                              base  dearer_driving           change               range[0m
+seconds                       20.4            22.9    +2.5 (+12.3%)                   [2m-  [0m
+peak memory (GB)             0.485           0.479   -0.006 (-1.2%)                   [2m-  [0m
+trips in the matrices       35,716          35,754    [32m+37.8 (+0.1%)[0m                   [2m- *[0m
+tours                       18,868          18,855      [2m-13 (-0.1%)[0m      [2m-0.2% to +0.1% ?[0m
+trips                       47,279          47,192      [31m-87 (-0.2%)[0m     [2m-0.3% to -0.04%  [0m
+person_tours                19,362          19,352      [2m-10 (-0.1%)[0m      [2m-0.2% to +0.1% ?[0m
+person_trips                48,551          48,467      [31m-84 (-0.2%)[0m     [2m-0.3% to -0.03%  [0m
+total_vmt                  244,186         225,189  [31m-18,997 (-7.8%)[0m      [2m-8.7% to -6.9%  [0m
+vmt_per_capita                18.7            17.2    [31m-1.45 (-7.8%)[0m      [2m-8.7% to -6.9%  [0m
+tours_per_household_count     3.87            3.87   [2m-0.002 (-0.1%)[0m      [2m-0.2% to +0.1% ?[0m
+trips_per_household_count     9.71            9.69  [31m-0.0168 (-0.2%)[0m     [2m-0.3% to -0.03%  [0m
+
+[1mtrips_by_mode_count (sum)[0m
+  BIKE                         639             698      [2m+59 (+9.2%)[0m     [2m-1.2% to +19.7% ?[0m
+  DRIVEALONEFREE            18,852          18,433     [31m-419 (-2.2%)[0m      [2m-2.7% to -1.7%  [0m
+  SHARED2FREE                8,881           8,595     [31m-286 (-3.2%)[0m      [2m-4.3% to -2.2%  [0m
+  SHARED3FREE                7,803           7,591     [31m-212 (-2.7%)[0m      [2m-4.2% to -1.2%  [0m
+  TNC_SHARED                   801             874      [32m+73 (+9.1%)[0m     [2m+5.1% to +13.1%  [0m
+  TNC_SINGLE                 1,850           1,933      [32m+83 (+4.5%)[0m      [2m+1.2% to +7.8%  [0m
+  WALK                       5,321           5,593     [32m+272 (+5.1%)[0m      [2m+3.5% to +6.7%  [0m
+  WALK_LOC                   1,914           2,050     [32m+136 (+7.1%)[0m     [2m+3.9% to +10.3%  [0m
+[2m  and 12 rows that changed less[0m
+
+[1mschool_tours_tod_count (count)[0m
+  6                            136             136                [2m0[0m    [2m-13.3% to +13.3% ?[0m
+  7                            977             975       [2m-2 (-0.2%)[0m      [2m-0.9% to +0.4% ?[0m
+  9                            106             106                [2m0[0m      [2m-6.4% to +6.4% ?[0m
+  10                            54              56       [2m+2 (+3.7%)[0m     [2m-8.0% to +15.4% ?[0m
+  12                            45              45                [2m0[0m    [2m-15.2% to +15.2% ?[0m
+  13                            36              36                [2m0[0m    [2m-50.2% to +50.2% ?[0m
+  15                            42              38       [2m-4 (-9.5%)[0m     [2m-24.5% to +5.4% ?[0m
+  16                            69              72       [2m+3 (+4.3%)[0m     [2m-6.3% to +15.0% ?[0m
+[2m  and 9 rows that changed less[0m
+
+[1mwork_tours_tod_count (count)[0m
+  5                            458             447      [31m-11 (-2.4%)[0m      [2m-4.4% to -0.4%  [0m
+  8                          1,325           1,341      [32m+16 (+1.2%)[0m      [2m+0.1% to +2.3%  [0m
+  9                            406             406                [2m0[0m      [2m-3.0% to +3.0% ?[0m
+  11                           145             145                [2m0[0m      [2m-5.3% to +5.3% ?[0m
+  12                           109             100       [31m-9 (-8.3%)[0m     [2m-16.1% to -0.4%  [0m
+  14                            80              85       [2m+5 (+6.2%)[0m     [2m-5.2% to +17.7% ?[0m
+  19                            18              18                [2m0[0m    [2m-38.0% to +38.0% ?[0m
+  21                             7               7                [2m0[0m  [2m-258.0% to +258.0% ?[0m
+[2m  and 10 rows that changed less[0m
+
+[1mnon_mandatory_tours_tod_count (count)[0m
+  7                            662             656       [2m-6 (-0.9%)[0m      [2m-2.7% to +0.9% ?[0m
+  10                           595             583      [31m-12 (-2.0%)[0m      [2m-3.8% to -0.2%  [0m
+  11                           568             578      [2m+10 (+1.8%)[0m      [2m-0.8% to +4.3% ?[0m
+  13                           527             532       [2m+5 (+0.9%)[0m      [2m-1.2% to +3.1% ?[0m
+  14                           621             628       [2m+7 (+1.1%)[0m      [2m-1.1% to +3.4% ?[0m
+  15                           791             798       [2m+7 (+0.9%)[0m      [2m-1.4% to +3.2% ?[0m
+  18                           946             937       [2m-9 (-1.0%)[0m      [2m-3.3% to +1.3% ?[0m
+  21                           259             249      [31m-10 (-3.9%)[0m      [2m-7.7% to -0.1%  [0m
+[2m  and 11 rows that changed less[0m
+
+[1mtrips_by_purpose_count (sum)[0m
+  atwork                     3,387           3,373      [2m-14 (-0.4%)[0m      [2m-1.5% to +0.6% ?[0m
+  eatout                     1,910           1,892      [2m-18 (-0.9%)[0m      [2m-2.0% to +0.2% ?[0m
+  escort                     7,048           7,036      [2m-12 (-0.2%)[0m      [2m-0.7% to +0.4% ?[0m
+  othmaint                   3,168           3,154      [2m-14 (-0.4%)[0m      [2m-1.6% to +0.7% ?[0m
+  school                     4,927           4,917      [2m-10 (-0.2%)[0m      [2m-0.6% to +0.2% ?[0m
+  shopping                   5,676           5,715      [2m+39 (+0.7%)[0m      [2m-0.5% to +1.9% ?[0m
+  social                     1,458           1,452       [2m-6 (-0.4%)[0m      [2m-3.5% to +2.7% ?[0m
+  work                      15,171          15,132      [2m-39 (-0.3%)[0m     [2m-0.5% to +0.00% ?[0m
+[2m  and 2 rows that changed less[0m
+
+[2mchanges are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts[0m
+[2m? marks a change that may be chance: other random numbers, and other households like these, would[0m
+[2m  leave it in a range that has 0 in it (95 times in 100, worked out from how differently these[0m
+[2m  households changed)[0m
+[2m* has no range, as the households alone can't tell it: running both with --seeds 4 gives it one[0m
+[2mchance is all that these ranges hold, and not how sure the coefficients and the inputs are:[0m
+[2m  choicegraph study makes the range of those[0m
+[2m10 more tables changed, and 4 did not[0m
+[2mevery table is in runs/dearer_driving/compare[0m
+
+[2mwhat every model chose too: add[0m [36m--models[0m

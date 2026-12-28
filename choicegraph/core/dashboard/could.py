@@ -13,7 +13,7 @@ groups             everyone, then each group: its choosers (`rows`), and what it
 options, nests     each option, and each nest of a nested logit: its `value` and `label`, and for each group the shares of its
                    choosers for whom it was `available`, who had `chosen` it, and `took`, those who chose it of those for whom
                    it was available (None: nobody). `holds` of a nest: the places of its options
-clock              whether the options are hours of the day
+clock              each option that is a period of the day -> the hour at which it begins
 """
 
 from __future__ import annotations
@@ -87,7 +87,7 @@ def _said(index: Index, about: About, found: CouldChoose) -> dict:
         "groups": groups,
         "options": options,
         "nests": nests,
-        "clock": bool(about.clocks([column])),
+        "clock": about.clocks([column], [(v,) for v in sets.lines]).get(0, {}),
     }
 
 

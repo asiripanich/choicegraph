@@ -9,10 +9,11 @@ A row is an alternative of a model, a bin, or a group of one of the project's su
 each of these too (`groups`). Its parts are what the columns that name it hold, and its label is these in one. Its value is
 the panel's one value to show (core.saved.results.value_shown: a share where there is one), its change that value less the
 base's. Runs of several seeds are paired seed by seed: the change is the mean of the pairs' changes, and low and high the
-range it lies in 95 times in 100 (core.saved.seeds). Beside a study they are the range of its draws. A change is clear when
+range it lies in 95 times in 100 (core.saved.seeds). With fewer than 3 seeds that range is worked out from how differently the
+lots of households changed (core.panels.lots), where the table can tell. Beside a study they are the range of its draws. A change is clear when
 its range leaves out zero and it is not zero itself. The range of a value (`spans`) is the same of the value itself: 95 in
-100 for the mean over the seeds, also of a base of several, and the range of a study's draws. The biggest change of a column is its largest clear one, of a nest or of
-an alternative, and where none is clear the largest of any.
+100 for the mean over the seeds, also of a base of several, and the range of a study's draws. The biggest change of a column
+is its largest clear one, of a nest or of an alternative, and where none is clear the largest of any.
 
 As in `choicegraph compare`, a row that a run lacks counts 0 where the value is a count, a sum or a share, and has no value
 where it is a mean or a Python summary's. A share of nobody has no value either: a filter may keep nobody, and a `within:`
@@ -136,7 +137,8 @@ def made(shown: Shown) -> dict | str:
     alternatives      the rows, at most MOST of them, and `more`, the number of the others
     groups            those of a model's nests
     biggest           column -> its biggest change: {key, label, change, clear, nest: whether it is one of `groups`}
-    by_zone, clock    what the rows are (core.dashboard.about)
+    by_zone           whether they are zones
+    clock             which of their columns hold a period of the day, and at what hour each begins (core.dashboard.about)
     one               whether it is one number"""
     panel, keys, base, columns = shown.panel, shown.keys, shown.base, shown.columns
     s, tables = panel.summary, shown.tables
@@ -153,8 +155,12 @@ def made(shown: Shown) -> dict | str:
     def parts(at: tuple) -> list[str]:
         return _parts(named, keys, s.kind == "bins", at)
 
-    own = _several(BASE_SIDE, grid.lines(base)) if base else _Numbers(BASE_SIDE, np.full(len(rows), np.nan))
-    each = [_numbers(c, grid, keys) for c in columns]
+    own = (
+        _several(BASE_SIDE, grid.lines(base), grid.lots(base))
+        if base
+        else _Numbers(BASE_SIDE, np.full(len(rows), np.nan))
+    )
+    own, *each = (_possible(n, value) for n in (own, *(_numbers(c, grid, keys) for c in columns)))
     first = _first(own.value, each)
     if s.kind == "bins":
         first.sort()  # a gap in them is easier to read than bins out of order
@@ -172,13 +178,35 @@ def made(shown: Shown) -> dict | str:
         "more": len(rows) - len(first),
         "groups": [],
         "by_zone": shown.about.by_zone(panel, keys, rows),
-        "clock": shown.about.clocks(keys),
+        "clock": shown.about.clocks(keys, rows),
         "one": not keys and len(rows) == 1,
     }
     if nests is not None:
         out["groups"] = _groups(panel, {at: parts(at) for at in rows}, nests, grid, base, columns)
     out["biggest"] = {n.name: big for n in each if (big := _biggest_of(out["groups"], out["alternatives"], n.name))}
     return out
+
+
+def ranges_of(shown: Shown, column: Column) -> pl.DataFrame:
+    """The panel's key columns, then low and high: the range of the column's change in every row, also those that `made`
+    leaves to `more`. Empty ones where it has none."""
+    frames = shown.tables
+    values = [c for c in frames[0].frame.columns if c not in shown.keys and frames[0].frame[c].dtype.is_numeric()]
+    s = shown.panel.summary
+    grid = _Grid(shown.keys, value_shown(values, s.stat), s)
+    for t in frames:
+        grid.add(t)
+    rows = grid.sorted()
+    found = _numbers(column, grid, shown.keys)
+    ends = {name: end for name, end in (("low", found.low), ("high", found.high)) if end is not None}
+    schema = {k: t for k, t in frames[0].frame.schema.items() if k in shown.keys}
+    keys = pl.DataFrame(rows, schema=schema, orient="row") if shown.keys else pl.DataFrame({"row": range(len(rows))})
+    return keys.with_columns(
+        (pl.Series(ends[name]) if name in ends else pl.Series([None] * len(rows), dtype=pl.Float64))
+        .fill_nan(None)
+        .alias(name)
+        for name in ("low", "high")
+    )
 
 
 def _biggest_of(nests: Sequence[dict], rows: Sequence[dict], column: str) -> dict | None:
@@ -242,6 +270,18 @@ class _Grid:
             out = zero_where_missing(out.T, np.full(len(whole), self.value == "share"), whole, lacks.T).T
         return out
 
+    def lots(self, tables: Sequence[Table | None]) -> list[np.ndarray | None]:
+        """What each lot of households adds to each row of each table (core.panels.lots), None where a table does not say."""
+        out: list[np.ndarray | None] = []
+        for table in tables:
+            if table is None or table.lots is None:
+                out.append(None)
+                continue
+            its = np.zeros((len(table.lots), len(self._at)))
+            its[:, [self._at[row] for row in self._read[id(table)][0]]] = table.lots
+            out.append(its)
+        return out
+
     def at(self, key: tuple) -> int | None:
         return self._at.get(key)
 
@@ -249,22 +289,45 @@ class _Grid:
 def _numbers(c: Column, grid: _Grid, keys: list[str]) -> _Numbers:
     """A column's numbers from its tables, and from a study's ranges."""
     was, now = grid.lines([a for a, _ in c.pairs]), grid.lines([b for _, b in c.pairs])
+    before, after = grid.lots([a for a, _ in c.pairs]), grid.lots([b for _, b in c.pairs])
 
     def placed(ranges: pl.DataFrame | None) -> dict[int | None, Range]:
         return {grid.at(at): r for at, r in _ranges(ranges, keys).items()} if ranges is not None else {}
 
     of_value = placed(c.of_value if c.of_change else c.ranges)
     if all(a is None for a, _ in c.pairs):
-        return _spanned(_several(c.name, now), of_value)
-    found = _beside(c.name, was, now)
+        return _spanned(_several(c.name, now, after), of_value)
+    found = _beside(c.name, was, now, before, after)
     if c.ranges is None:
         return found
     return _spanned(_within(found, _mean(was), placed(c.ranges), c.of_change), of_value)
 
 
-def _several(name: str, lines: np.ndarray) -> _Numbers:
+Lots = Sequence["np.ndarray | None"]  # of each table, what each lot of households adds to each row; None: it can't tell
+
+
+def _several(name: str, lines: np.ndarray, lots: Lots = ()) -> _Numbers:
     """The mean of a run's seeds, and its range."""
-    return _Numbers(name, _mean(lines), span=seeds.spread(lines))
+    return _Numbers(name, _mean(lines), span=_range(lines, lots))
+
+
+def _range(lines: np.ndarray, lots: Lots) -> tuple[np.ndarray, np.ndarray] | None:
+    """The range of the mean of the lines (a line for each seed): from how the seeds differ or, of fewer than seeds.FEWEST,
+    from how the lots of households do. None where neither can tell."""
+    if len(lines) >= seeds.FEWEST:
+        return seeds.spread(lines)
+    there = [a for a in lots if a is not None]
+    if not there or len(there) < len(lines):
+        return None
+    return seeds.from_lots(_mean(lines), np.mean(there, axis=0))
+
+
+def _possible(found: _Numbers, value: str) -> _Numbers:
+    """The numbers with the ranges of their values cut at what a count or a share can be."""
+    if found.span is None or value not in ("count", "share"):
+        return found
+    low, high = (np.clip(end, 0.0, 1.0 if value == "share" else None) for end in found.span)
+    return replace(found, span=(low, high))
 
 
 def _spanned(found: _Numbers, ranges: Mapping[int | None, Range]) -> _Numbers:
@@ -303,22 +366,30 @@ def _within(found: _Numbers, was: np.ndarray, ranges: Mapping[int | None, Range]
     return _Numbers(found.name, found.value, found.change, low, high, moved)
 
 
-def _beside(name: str, was: np.ndarray, now: np.ndarray) -> _Numbers:
-    """The mean of the pairs' values and changes, and the range of the change."""
+def _beside(name: str, was: np.ndarray, now: np.ndarray, before: Lots = (), after: Lots = ()) -> _Numbers:
+    """The mean of the pairs' values and changes, and the range of the change. before, after: the lots of either side."""
     change = now - was
     change[np.abs(change) <= SAME * np.maximum(np.abs(now), np.abs(was))] = 0.0
-    low, high = seeds.spread(change)
-    return _Numbers(name, _mean(now), _mean(change), low, high, span=seeds.spread(now))
+    changed = [None if a is None or b is None else b - a for a, b in zip(before, after, strict=True)]
+    low, high = _range(change, changed) or (None, None)
+    return _Numbers(name, _mean(now), _mean(change), low, high, span=_range(now, after))
 
 
-def one_row(own: Sequence[Number], each: Mapping[str, Sequence[Pair]]) -> dict:
+def one_row(
+    own: Sequence[Number],
+    each: Mapping[str, Sequence[Pair]],
+    lots: Mapping[str, Sequence[tuple[np.ndarray, np.ndarray]]],
+) -> dict:
     """One number of a run, such as how many rows are kept, as {values, changes} of a panel's row are. own: in each of the
-    base's runs; each: column -> in the base's run and its own, pair by pair."""
+    base's runs; each: column -> in the base's run and its own, pair by pair, and `lots` the same of each lot of households."""
 
     def line(numbers: Sequence[Number]) -> np.ndarray:
         return np.array([[math.nan if n is None else n] for n in numbers], dtype=float)
 
-    columns = [_beside(name, line([a for a, _ in p]), line([b for _, b in p])) for name, p in each.items()]
+    columns = []
+    for name, p in each.items():
+        before, after = ([side[:, None] for side in sides] for sides in zip(*lots[name], strict=True))
+        columns.append(_beside(name, line([a for a, _ in p]), line([b for _, b in p]), before, after))
     row = _row(0, (), [], _Numbers(BASE_SIDE, _mean(line(own))), columns)
     return {"values": row["values"], "changes": row["changes"]}
 
@@ -402,11 +473,14 @@ def _groups(
     def added(tables: Sequence[Table | None]) -> np.ndarray:
         return grid.lines(tables) @ inside
 
-    own = _several(BASE_SIDE, added(base)) if base else _Numbers(BASE_SIDE, np.full(len(groups), math.nan))
+    def lots(tables: Sequence[Table | None]) -> Lots:
+        return [None if a is None else a @ inside for a in grid.lots(tables)]
+
+    own = _several(BASE_SIDE, added(base), lots(base)) if base else _Numbers(BASE_SIDE, np.full(len(groups), math.nan))
     each = []
     for c in columns:
         was, now = [a for a, _ in c.pairs], [b for _, b in c.pairs]
-        found = _beside(c.name, added(was), added(now))
+        found = _beside(c.name, added(was), added(now), lots(was), lots(now))
 
         def placed(ranges: pl.DataFrame | None, nests: pl.DataFrame | None) -> dict[int | None, Range]:
             """The ranges of the alternatives in no nest and of the nests, by the place of the group."""
@@ -420,6 +494,7 @@ def _groups(
             found = _within(found, _mean(added(was)), placed(c.ranges, c.nests), c.of_change)
         of_nests = placed(c.of_value if c.of_change else c.ranges, c.nests_of_value if c.of_change else c.nests)
         each.append(_spanned(found, of_nests))
+    own, *each = (_possible(n, grid.value) for n in (own, *each))
     return [_row(k, g, alone.get(g) or [_text(x) for x in g], own, each) for k, g in enumerate(groups)]
 
 
