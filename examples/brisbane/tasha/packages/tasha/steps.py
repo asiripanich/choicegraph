@@ -125,93 +125,120 @@ def siblings(step) -> None:
     step.world.link("persons.school_zone_id", people["person_id"], people["school_zone_id"].gather(lead))
 
 
+def school_runs(step, tours: pl.DataFrame, who: pl.DataFrame) -> pl.DataFrame:
+    """Which of those who drive, go to work and have a child who goes to school leave for work together with a child (`there`), and which
+    are back together with one (`back`), by the survey's shares: a tour to work or school each. The mother comes first, and it matters
+    for the next one whether one before them does (`after`)."""
+    busy = tours.select("person")
+    idle = (
+        who.filter("licence").join(busy, on="person", how="anti").select("household", idle=pl.lit(1, pl.Int64)).unique()
+    )
+    drives = pl.col("licence") & pl.col("car") & ~pl.col("child") & (pl.col("tour_type") == "work")
+    parents = tours.filter(drives).select("household", "person", pl.col("mother").cast(pl.Int64)).unique()
+    parents = parents.join(tours.filter("child"), on="household", how="semi").join(idle, on="household", how="left")
+    parents = parents.sort("household", "mother", "person", descending=[False, True, False]).with_columns(
+        pl.col("idle").fill_null(0), turn=pl.int_range(pl.len()).over("household"), home=pl.col("household").rank("dense").cast(pl.Int64) - 1
+    )  # fmt: skip
+    one_does, there = (
+        np.zeros(len(parents), bool),
+        np.zeros(len(parents), np.int64),
+    )  # of a home, by its place among them
+    u, home = draws(step, "school_runs", parents["person"].to_numpy(), 2), parents["home"].to_numpy()
+    for turn in range((parents["turn"].max() or 0) + 1):
+        at = np.flatnonzero(parents["turn"].to_numpy() == turn)
+        after = np.where(turn == 0, 0, np.where(one_does[home[at]], 1, 2))
+        there[at] = shares(step, "school_run_there").draw(parents[at].with_columns(after=pl.Series(after)), u[at, 0])
+        one_does[home[at]] |= there[at] == 1
+    parents = parents.with_columns(there=pl.Series(there))
+    back = shares(step, "school_run_back").draw(parents, u[:, 1])
+    return parents.select("person", "there", back=pl.Series(back).cast(pl.Int64))
+
+
+def near(
+    table: day.Shares, rows: pl.DataFrame, i: np.ndarray, time: np.ndarray, u: np.ndarray, out: np.ndarray
+) -> None:
+    """Draws for tours of parents a number no more than CLOSE minutes from what suits a child. i, time: the row of the parent's tour and
+    that number, for each of the children. Of several it is the one that suits the parent best. A tour that none suits keeps its own."""
+    low, high = (table.below(rows[i], time + by) for by in (-household.CLOSE, household.CLOSE))
+    order = np.lexsort((high - low, i))
+    best = order[np.flatnonzero(np.diff(i[order], append=-1))]
+    best = best[high[best] > low[best]]
+    out[i[best]] = table.draw(rows[i[best]], low[best] + u[i[best]] * (high - low)[best])
+
+
 def work_and_school(step) -> None:
-    """When each tour to work or school leaves and is back. When it begins and how long it lasts are drawn from the survey's shares for
-    people of that kind (plan.SPELLS). Whoever goes twice has time to be at home between. Parents draw again as long as nobody of the
-    home could take the children to school and fetch them."""
+    """When each tour to work or school leaves and is back. When it begins, and when it ends after that, are drawn from the survey's
+    shares for people of that kind (plan.SPELLS). Whoever goes twice has time to be at home between. For parents who leave together with a child, or
+    are back together with one (school_runs), only the times that agree with the child's count, and for the others only those that don't."""
     people = People(step, planned=False)
     who = people.table.select(
-        "household", "age", "licence", "pemploy", "industry", "school_segment", "mother", person="person_id"
+        "household", "car", "age", "licence", "pemploy", "industry", "school_segment", "mother", person="person_id"
     )
     of = pl.col("tour_type")
     tours = (
         step.table("tours").filter(pl.col("tour_category") == "mandatory").join(who, on="person", maintain_order="left")
     )
     tours = tours.sort("household", "person", of != "school", "tour_num").with_columns(
-        kind=of,
-        nth=pl.int_range(1, pl.len() + 1).over("person", of),
-        many=pl.len().over("person", of),
-        both=(of.n_unique() > 1).over("person"),
-    )
+        kind=of, nth=pl.int_range(1, pl.len() + 1).over("person", of), many=pl.len().over("person", of), both=(of.n_unique() > 1).over("person"),
+        luck=pl.col("tour_id"), child=(of == "school") & (pl.col("age") < 18),
+    )  # fmt: skip
+    tours = tours.with_columns(spell=plan.spell())
     # children of a home who go to the same place begin and end together: they draw the same numbers from the same shares
-    tours = tours.with_columns(
-        spell=plan.spell(), luck=pl.col("tour_id"), child=(of == "school") & (pl.col("age") < 18)
-    )
     first = pl.col("luck", "spell").sort_by("school_segment", "tour_id", descending=[True, False]).first()
-    tours = tours.with_columns(
-        pl.when("child").then(first.over("household", "destination", "nth", "child")).otherwise(pl.col("luck", "spell"))
-    )
-    begins, lasts = shares(step, "bound_begins", QUARTERS), shares(step, "bound_lasts", np.arange(plan.HALVES + 1) * 30)
+    first = first.over("household", "destination", "nth", "child")
+    tours = tours.with_columns(pl.when("child").then(first).otherwise(pl.col("luck", "spell")))
+    tours = tours.join(school_runs(step, tours, who), on="person", how="left", maintain_order="left")
+    tours = tours.with_columns(plan.with_child(of == "work"))
+    begins, ends = shares(step, "bound_begins", QUARTERS), shares(step, "bound_ends", QUARTERS)
     keys, person, luck = tours["tour_id"].to_numpy(), people.at(tours["person"]), tours["luck"].to_numpy()
     home, place, car = people.home[person], tours["destination"].to_numpy(), people.car[person]
-    first = begins.draw(tours, draws(step, "work_and_school", luck))
-    there, back = minutes(step, home, place, first, car), minutes(step, place, home, first + 480, car)
+    guess = begins.draw(tours, draws(step, "work_and_school", luck))
+    there, back = minutes(step, home, place, guess, car), minutes(step, place, home, guess + 480, car)
     second = np.flatnonzero(np.diff(person, prepend=-1) == 0)  # of the one or two of a person's day
-    # who has a car and a licence, and is not at work or school that day, can take the children. Yet some homes want one who goes to work
-    idle = who.filter("licence").join(tours, on="person", how="anti").select("household", idle=pl.lit(True)).unique()
-    homes = np.r_[starts(tours["household"]), len(tours)]
-    idle = (
-        tours[homes[:-1]]
-        .join(idle, on="household", how="left", maintain_order="left")["idle"]
-        .fill_null(False)
-        .to_numpy()
+    homes, child = np.r_[starts(tours["household"]), len(tours)], tours["child"].to_numpy()
+    at = tours.select("household", "child", "goes", "comes").with_row_index("i")
+    pairs = at.filter((pl.col("goes") == 2) | (pl.col("comes") == 2)).join(
+        at.filter("child").select("household", c="i"), on="household"
     )
-    passing = (
-        draws(step, "work_and_school.passing", tours["household"].to_numpy()[homes[:-1]], 2)
-        < step.options["on_the_way"]
-    )
-    drives = tours["licence"].to_numpy() & ~tours["child"].to_numpy() & car
-    left = np.ones(len(tours), bool)
-    begin, last = np.zeros(len(tours)), np.zeros(len(tours))
+    i, c = pairs["i"].to_numpy(), pairs["c"].to_numpy()  # of each parent, all the children
+    goes = tours.select(pl.when(pl.col("nth") == 1).then("goes").otherwise(0)).to_series().to_numpy()
+    comes = tours.select(pl.when(pl.col("nth") == pl.col("many")).then("comes").otherwise(0)).to_series().to_numpy()
+    begin, end = np.zeros(len(tours)), np.zeros(len(tours))
+    when, until = (
+        np.ones(len(tours), bool),
+        np.ones(len(tours), bool),
+    )  # whose begin is still to be drawn, and whose end
     for k in range(step.options["tries"]):
-        some, u = tours.filter(pl.Series(left)), draws(step, f"work_and_school.{k}", luck[left], 2)
-        begin[left] = begins.draw(some, u[:, 0])
-        last[left] = lasts.draw(some.with_columns(early=plan.band(pl.lit(pl.Series(begin[left])), plan.EARLY)), u[:, 1])
-        last = np.minimum(last, day.END - back - begin)
-        left = (begin - there < day.START) | (last < 0)
-        left[second] |= begin[second] - there[second] < (begin + last + back)[second - 1] + day.AT_HOME
-        nobody = ~household.could_take(
-            homes,
-            person,
-            tours["child"].to_numpy(),
-            drives,
-            begin - there,
-            begin + last,
-            begin + last + back,
-            idle,
-            passing,
-        )
-        left |= drives & np.repeat(nobody, np.diff(homes))
-        left[second - 1] |= left[second]  # both are drawn again
-        left[second] |= left[second - 1]
-        if not left.any():
+        u = draws(step, f"work_and_school.{k}", luck, 2)
+        begin[when] = begins.draw(tours.filter(pl.Series(when)), u[when, 0])
+        at = (when & (goes == 2))[i]
+        near(begins, tours, i[at], (begin - there)[c[at]] + there[i[at]], u[:, 0], begin)
+        timed = tours.with_columns(early=plan.band(pl.lit(pl.Series(begin)), plan.EARLY))
+        past = ends.below(timed, begin + day.AT_LEAST)  # it ends after it began
+        end[until] = ends.draw(timed.filter(pl.Series(until)), (past + u[:, 1] * (1 - past))[until])
+        at = (until & (comes == 2))[i]
+        near(ends, timed, i[at], (end + back)[c[at]] - back[i[at]], u[:, 1], end)
+        end = np.minimum(end, day.END - back)
+        leaves, returns = begin - there, end + back
+        along = household.with_a_child(homes, child, leaves, returns)
+        when = (leaves < day.START) | (end < begin) | ((goes > 0) & (along[:, 0] != (goes == 2)))
+        when[second] |= leaves[second] < returns[second - 1] + day.AT_HOME
+        when[second - 1] |= when[second]  # both are drawn again
+        when[second] |= when[second - 1]
+        until = when | ((comes > 0) & (along[:, 1] != (comes == 2)))
+        if not until.any():
             break
     begin = np.maximum(begin, day.START + there)
-    soonest = (
-        (begin + last + back)[second - 1] + day.AT_HOME + there[second]
-    )  # the few that never fit: right after the first
+    soonest = (end + back)[second - 1] + day.AT_HOME + there[second]  # the few that never fit: right after the first
     begin[second] = np.maximum(begin[second], soonest)
-    last = np.clip(day.END - back - begin, 0, last)
+    end = np.maximum(np.minimum(end, day.END - back), begin)
     out = tours.select(
-        "tour_id",
-        leaves=pl.Series(begin - there),
-        returns=pl.Series(begin + last + back),
-        homeward=pl.Series(begin + last),
+        "tour_id", leaves=pl.Series(begin - there), returns=pl.Series(end + back), homeward=pl.Series(end)
     )
     step.world.update("tours", out.select("tour_id", "leaves", "returns", **hours()))
     acts = tours.select("person", activity_type="tour_type", tour="tour_id", zone="destination", together=pl.lit(False))
     acts = acts.with_columns(
-        activity_id=pl.Series(step.new_keys("activities", keys)), begins=pl.Series(begin), lasts=pl.Series(last)
+        activity_id=pl.Series(step.new_keys("activities", keys)), begins=pl.Series(begin), lasts=pl.Series(end - begin)
     )
     add_activities(step, acts)
 
@@ -224,11 +251,19 @@ def groups(first: np.ndarray, some: np.ndarray, *of: np.ndarray) -> tuple[np.nda
 
 
 def outings(
-    step, people: People, rows: pl.DataFrame, first, who, name: str, begins: day.Shares, lasts: day.Shares
+    step,
+    people: People,
+    rows: pl.DataFrame,
+    first,
+    who,
+    name: str,
+    begins: day.Shares,
+    lasts: day.Shares,
+    runs: pl.DataFrame | None = None,
 ) -> pl.DataFrame:
     """Puts an outing with one activity into the day of each group of people. It draws when the activity begins and how long it takes,
-    until there is room. rows: what activity_place reads, and the keys of the two tables of shares. Gives `begins`, `lasts` and `zone`,
-    empty where there was no room, and the `slot` of the outing in the day of the first of them."""
+    until there is room. rows: what activity_place reads, and the keys of the two tables of shares. runs: as errand_runs() gives them.
+    Gives `begins`, `lasts` and `zone`, empty where there was no room, and the `slot` of the outing in the day of the first of them."""
     keys, person = rows["activity_id"].to_numpy(), who[first[:-1]]
     home, car = people.home[person], people.car[person]
     at = begins.draw(rows, draws(step, f"{name}.0", keys, 2)[:, 0])
@@ -240,6 +275,11 @@ def outings(
         some, u = rows[left], draws(step, f"{name}.{k}", keys[left], 2)
         b = begins.draw(some, u[:, 0])
         l = lasts.draw(some.with_columns(part=plan.band(pl.lit(pl.Series(b)), plan.PARTS)), u[:, 1])
+        if runs is not None:
+            its = pl.DataFrame({"i": left}).with_row_index("at").join(runs, on="i")
+            i, on = its["at"].to_numpy(), left[its["at"]]
+            suits = np.where(its["run"] == 1, its["leaves"] + there[on], its["returns"] - back[on] - l[i])
+            near(begins, some, i, suits, u[:, 0], b)
         far = step.options["move"] if k + 1 < step.options["tries"] else day.END  # the last time it may go anywhere
         move, less = people.days.room(*groups(first, left, who), b - there[left], b + l + back[left], l, far)
         fits = ~np.isnan(move)
@@ -377,10 +417,40 @@ def write_times(step, people: People, tours: pl.Series) -> None:
     step.world.update("tours", found.select("tour_id", "leaves", "returns", **hours()))
 
 
+def errand_runs(step, rows: pl.DataFrame, tours: pl.DataFrame, name: str) -> pl.DataFrame:
+    """Which outings of those who drive and have the day free (`free`) leave together with a child of the home who goes to school (`run`
+    is 1), and which are back together with one (2), by the survey's shares: the row `i` of each, and when the child `leaves` and
+    `returns`. One row for each child."""
+    run = shares(step, "errand_run").draw(rows, draws(step, f"{name}.run", rows["activity_id"].to_numpy()))
+    rows = (
+        rows.select("household", "free", run=pl.Series(run).cast(pl.Int64))
+        .with_row_index("i")
+        .filter(pl.col("free") & (pl.col("run") > 0))
+    )
+    return rows.join(tours, on="household").select(pl.col("i").cast(pl.Int64), "run", "leaves", "returns")
+
+
+def with_children(people: People, tours: pl.DataFrame) -> np.ndarray:
+    """Of each person, whether the first of these tours leaves together with a child of the home who goes to school, and whether the last
+    is back together with one."""
+    of = people.table.select("household", "age", person="person_id")
+    tours = tours.join(of, on="person").sort("household", "person", "leaves")
+    child = ((pl.col("tour_type") == "school") & (pl.col("age") < 18)).alias("child")
+    homes = np.r_[starts(tours["household"]), len(tours)]
+    along = household.with_a_child(
+        homes, *(tours.select(c).to_series().to_numpy() for c in (child, "leaves", "returns"))
+    )
+    found, who = np.zeros((len(people.table), 2), bool), people.at(tours["person"])
+    found[who[::-1], 0], found[who, 1] = along[::-1, 0], along[:, 1]
+    return found
+
+
 def alone(step) -> None:
     """Puts what each person does alone into their day, one activity after another in the order of plan.OWN: on the way to or from work or
     school, joined to an outing of their own, or as an outing by itself. Which of these, when and how long is drawn from the survey's
-    shares. One that finds no room is tried in other places, and then left out."""
+    shares. Whoever leaves for work together with a child, or is back together with one, stops nowhere else on that way. Some of those who
+    have the day free go out right with a child who leaves for school, or come home with one. One that finds no room is tried in other
+    places, and then left out."""
     people = People(step)
     kinds = step.table("own_alts").select(own_activities="alt", kinds=pl.concat_list(pl.col(k) for k in plan.OWN))
     did = people.table.filter(pl.col("own_activities") > 0).select("person_id", "age", pl.col("own_activities").cast(pl.Int64)).join(
@@ -392,7 +462,7 @@ def alone(step) -> None:
         .explode("activity_type")
         .drop_nulls()
     )
-    tours = step.table("tours", {"tour_type", "tour_category"}).filter(pl.col("tour_category") == "mandatory")
+    tours = step.table("tours").filter(pl.col("tour_category") == "mandatory")
     kinds = tours.group_by(person_id="person").agg(day=busy_with())
     acts = acts.join(kinds, on="person_id", how="left", maintain_order="left").with_columns(
         pl.col("day").fill_null("none"), person="person_id", purpose="activity_type", together=pl.lit(False), child=pl.col("age") < 18,
@@ -400,6 +470,19 @@ def alone(step) -> None:
     )  # fmt: skip
     acts = acts.with_columns(
         activity_id=pl.Series(step.new_keys("activities", acts["person_id"], acts["turn"].to_numpy() + 1))
+    )
+    parent = people.table.select(
+        "person_id",
+        "household",
+        pl.col("mother").cast(pl.Int64),
+        drives=pl.col("licence") & pl.col("car") & (pl.col("age") >= 18),
+    )
+    acts = acts.join(parent, on="person_id", maintain_order="left").with_columns(
+        free=pl.col("drives") & (pl.col("day") == "none")
+    )
+    pupils = people.table.filter(pl.col("age") < 18).select("household", person="person_id")
+    pupils = (
+        tours.filter(pl.col("tour_type") == "school").join(pupils, on="person").select("household", "leaves", "returns")
     )
     begins, lasts, where = (
         shares(step, "own_begins", QUARTERS),
@@ -413,7 +496,7 @@ def alone(step) -> None:
         np.where(bound, is_bound.argmax(axis=1), -1),
         np.where(bound, day.SLOTS - 1 - is_bound[:, ::-1].argmax(axis=1), -1),
     )
-    own = np.full(len(people.home), -1)
+    own, held = np.full(len(people.home), -1), with_children(people, tours)
     done = []
     for turn in range(4):
         rows = acts.filter(pl.col("turn") == turn)
@@ -424,6 +507,8 @@ def alone(step) -> None:
             rows = rows.with_columns(already=pl.Series(own[who] >= 0))
             u = draws(step, f"{name}.where", rows["activity_id"].to_numpy())
             at = np.array(plan.WHERE)[where.draw(rows, u).astype(int)]
+            at = np.where((at == "there") & held[who, 0], "back", at)
+            at = np.where((at == "back") & held[who, 1], np.where(held[who, 0], "alone", "there"), at)
             slot = np.select([at == "there", at == "back", at != "alone"], [to_work[who], from_work[who], own[who]], -1)
             before, joined = (at == "there") | (at == "before"), slot >= 0
             found = []
@@ -434,7 +519,8 @@ def alone(step) -> None:
                 if part:
                     got = on_the_way(step, people, its, one, them, slot[some], before[some], f"{name}.way", lasts)
                 else:
-                    got = outings(step, people, its, one, them, f"{name}.out", begins, lasts)
+                    runs = errand_runs(step, its, pupils, name)
+                    got = outings(step, people, its, one, them, f"{name}.out", begins, lasts, runs)
                     new = got["slot"].to_numpy()
                     fits = new >= 0
                     people.tour[them[fits], new[fits]] = step.new_keys(
@@ -465,43 +551,55 @@ def alone(step) -> None:
 
 def without_a_car(step, trips: pl.DataFrame) -> tuple[pl.DataFrame, float, float]:
     """How each trip can be made without the home's car, by the model trip_way: how good all ways but a lift are together (`ways`), the
-    one that is best for this person (`best`) and its utility (`other`), and the utility of a lift that costs the driver nothing (`lift`,
-    and with the person's error `for_me`). And what each minute of the driver's, and the log of 1 + minutes, add to that of a lift.
-    The errors are drawn by the trips' `luck`, the same for those who go together."""
+    one that is best for this person (`best`) and its utility (`other`), the utility of a lift that costs the driver nothing (`lift`,
+    and with the person's error `for_me`), and what it adds when the driver leaves home only for it (`special`; `dear` is as in
+    household.seek). And what each minute of the driver's, and the log of 1 + minutes, add to that of a lift.
+    The errors are drawn by the trips' `luck`, the same for those who go together, and `own_luck` of each is the trip's own: the rest
+    is what it shares with the other trips of the outing, by `outing_luck`."""
     called, model, compiled = step.other_step("trip_way")
-    stream, parts = called.streams.step("trip_way"), []
-    trips = trips.with_columns(extra=pl.lit(0.0))
+    stream, shared, parts = called.streams.step("trip_way"), called.streams.step("tasha.outing_luck"), []
+    trips = trips.with_columns(extra=pl.lit(0.0), special=pl.lit(False))
     for bound in called.model_chunks(compiled, model, trips, variants=[{"may_drive": False}]):
-        names = np.asarray(bound.alt_names)
-        lift, u, errors = (
-            names == "LIFT",
-            bound.utilities(),
-            stream.gumbel(bound.choosers["luck"].to_numpy(), len(names)),
-        )
+        names, who = np.asarray(bound.alt_names), bound.choosers
+        lift, u, own = names == "LIFT", bound.utilities(), who["own_luck"].to_numpy()[:, None]
+        luck = plan.shared_luck(shared.uniform(who["outing_luck"].to_numpy(), 2 * len(names)), own)
+        errors = own * (luck + stream.gumbel(who["luck"].to_numpy(), len(names)))
         ways, mine = u[:, ~lift], (u + errors)[:, ~lift]
         best = mine.argmax(axis=1)
         parts.append(pl.DataFrame({
             "trip_id": bound.ids, "ways": np.logaddexp.reduce(ways, axis=1), "best": names[~lift][best], "other": mine.max(axis=1),
-            "lift": u[:, lift][:, 0], "for_me": (u + errors)[:, lift][:, 0],
+            "lift": u[:, lift][:, 0], "for_me": (u + errors)[:, lift][:, 0], "study": who["purpose"].is_in(plan.STUDY),
         }))  # fmt: skip
-    found = trips.select("trip_id").join(pl.concat(parts), on="trip_id", how="left", maintain_order="left")
+    found = trips.select("trip_id").join(pl.concat(parts), on="trip_id", how="left", maintain_order="left").with_columns(
+        special=compiled.parameter("special") + pl.col("study") * compiled.parameter("special_for_study"),
+        dear=pl.when("study").then(plan.DEAR[True]).otherwise(plan.DEAR[False]),
+    )  # fmt: skip
     return found, compiled.parameter("extra"), compiled.parameter("log_extra")
 
 
-def with_a_lift(ways: pl.DataFrame, extra: np.ndarray, per_minute: float, per_log: float) -> np.ndarray:
-    """How good the ways of a trip without the home's car are with a lift among them that costs the driver `extra` minutes, inf for none."""
+def with_a_lift(
+    ways: pl.DataFrame, extra: np.ndarray, special: np.ndarray, per_minute: float, per_log: float
+) -> np.ndarray:
+    """How good the ways of a trip without the home's car are with a lift among them that costs the driver `extra` minutes, inf for none.
+    special: whether the driver would leave home only for it."""
     some = np.isfinite(extra)
     minutes = np.where(some, extra, 0.0)
-    lift = ways["lift"].to_numpy() + per_minute * minutes + per_log * np.log1p(minutes)
+    lift = (
+        ways["lift"].to_numpy()
+        + special * ways["special"].to_numpy()
+        + per_minute * minutes
+        + per_log * np.log1p(minutes)
+    )
     return np.logaddexp(ways["ways"].to_numpy(), np.where(some, lift, -np.inf))
 
 
 def sum_of_ways(step) -> None:
     """For the survey: how good the ways without a car are over all trips of a tour, without and with a lift."""
     trips = step.table("trips")
-    found, *worth = without_a_car(step, trips.with_columns(luck="trip_id"))
+    found, *worth = without_a_car(step, trips.with_columns(luck="trip_id", outing_luck="tour", own_luck=pl.lit(1.0)))
     extra = trips["extra"].cast(pl.Float64).fill_null(np.inf).to_numpy()
-    sums = trips.select(tour_id="tour", ways=found["ways"], ways_lift=pl.Series(with_a_lift(found, extra, *worth)))
+    helped = with_a_lift(found, extra, trips["special"].to_numpy(), *worth)
+    sums = trips.select(tour_id="tour", ways=found["ways"], ways_lift=pl.Series(helped))
     step.attach("tours", sums.group_by("tour_id").agg(pl.col("ways", "ways_lift").sum()))
 
 
@@ -520,8 +618,18 @@ def what_to_take(step, tours: pl.DataFrame) -> tuple[pl.DataFrame, float]:
 def planned(step) -> tuple[pl.DataFrame, ...]:
     """The members, the homes, their tours, what is done on these, and the trips that this takes: one to each activity, and one home.
     All in order, so that a home's tours are rows next to each other, and so are a tour's activities and its trips."""
+    # those who have neither work nor school that day are the first who are asked to drive someone
+    busy = (
+        step.table("tours")
+        .filter(pl.col("tour_category") == "mandatory")
+        .select(person_id="person", busy=pl.lit(True))
+        .unique()
+    )
+    members = (
+        step.table("persons").join(busy, on="person_id", how="left").sort(pl.col("busy").fill_null(False), "person_id")
+    )
     bit = pl.lit(2).pow(pl.int_range(pl.len()).over("household")).cast(pl.Int64)
-    members = step.table("persons").select("household", "licence", bit=bit, person="person_id")
+    members = members.select("household", "licence", bit=bit, person="person_id")
     homes = (
         step.table("households")
         .select("household_id", home="home_zone_id", cars=pl.col("auto_ownership").cast(pl.Int64))
@@ -575,6 +683,7 @@ def planned(step) -> tuple[pl.DataFrame, ...]:
     nth = np.arange(len(trips)) - np.repeat(starts(trips["t"]), np.diff(np.r_[starts(trips["t"]), len(trips)])) + 1
     trips = trips.with_columns(trip_id=pl.Series(step.new_keys("trips", trips["tour"], nth)))
     trips = trips.with_columns(luck=same("trip_id", "origin", "destination", "leaves"))
+    trips = trips.with_columns(outing_luck=pl.col("luck").min().over("t"))
     period = np.asarray(household.PERIODS)[np.searchsorted(household.STARTS, trips["leaves"].to_numpy(), side="right")]
     look = lambda name: pl.Series(
         step.skims.lookup(name, trips["origin"].to_numpy(), trips["destination"].to_numpy(), period)
@@ -600,9 +709,9 @@ def travel(step) -> None:
     the home can give it at that time: they make the stop for it, and get where they were going later."""
     members, homes, tours, acts, trips = planned(step)
     step.world.update("tours", tours.select("tour_id", "may_drive"))
-    ways, *worth = without_a_car(
-        step, trips.select("trip_id", "luck", "tour", "person", "origin", "destination", "leaves")
-    )
+    own = tours.select("t", own_luck=plan.kind().replace_strict(step.options["own_luck"], return_dtype=pl.Float64))
+    columns = ["trip_id", "luck", "outing_luck", "own_luck", "tour", "person", "origin", "destination", "leaves"]
+    ways, *worth = without_a_car(step, trips.join(own, on="t", maintain_order="left").select(columns))
     first_trip = np.r_[starts(trips["t"]), len(trips)]
     of_tour = lambda x: np.add.reduceat(x, first_trip[:-1])
     alone = of_tour(ways["ways"].to_numpy())
@@ -662,8 +771,9 @@ def travel(step) -> None:
 
     # those who can't have a car count on lifts when they choose between a bicycle and nothing
     without = (way == household.NOTHING) & ~(tours["may_drive"].to_numpy() & (gain <= 0))
-    extra, _ = household.offers(d, minutes, put(of_trip(without)))
-    helped = of_tour(with_a_lift(ways, extra[trip], *worth))
+    dear = put(ways["dear"].to_numpy())
+    extra, _, special = household.offers(d, minutes, put(of_trip(without)), dear)
+    helped = of_tour(with_a_lift(ways, extra[trip], special[trip], *worth))
     nothing = np.where(without, nothing + count * (helped - alone), nothing)
     d.way[slot[(way == household.NOTHING) & (bike > nothing)]] = household.BIKE
 
@@ -676,17 +786,54 @@ def travel(step) -> None:
         minutes,
         np.searchsorted(of[ask], np.arange(len(homes) + 1)),
         ask,
+        dear,
         put(ways["other"].to_numpy()),
         put(ways["for_me"].to_numpy()),
+        put(ways["special"].to_numpy()),
         *worth,
     )
-    write_travel(step, d, members, homes, tours, acts, ways["best"].to_numpy(), cost)
+    way = ways["best"].to_numpy().astype(object)
+    takes = d.way[d.tour[trip]]
+    way[(takes == household.STATION) & ((d.before[trip] < 0) | (d.next[trip] < 0))] = "PARK_RIDE"
+    way[takes == household.BIKE], way[takes == household.CAR], way[d.on[trip] >= 0] = "BIKE", "CAR", "LIFT"
+    household.on_time(d, put(door_to_door(step, trips, way)))
+    write_travel(step, d, members, homes, tours, acts, way, cost)
+
+
+def door_to_door(step, trips: pl.DataFrame, way: np.ndarray) -> np.ndarray:
+    """The minutes that each trip takes the way it is made, nan for one in a car of the home."""
+    a, b, at = (trips[c].to_numpy() for c in ("origin", "destination", "leaves"))
+    period = np.asarray(household.PERIODS)[np.searchsorted(household.STARTS, at, side="right")]
+    speed, out = (
+        step.declarations.constants.values,
+        trips["t"].ne_missing(trips["t"].shift(1)).to_numpy(),
+    )  # the first of its tour
+    skim = lambda name, some: step.skims.lookup(name, a[some], b[some], period[some])
+    found = np.full(len(trips), np.nan)
+    for which, times in {
+        "WALK": lambda s: skim("WALK_DIST", s) * 60 / speed["walk_kmh"], "BIKE": lambda s: skim("WALK_DIST", s) * 60 / speed["bike_kmh"],
+        "WALK_TRANSIT": lambda s: sum(skim(f"TRANSIT_{part}", s) for part in ("RIDE", "WAIT", "WALK")),
+        "SCHOOL_BUS": lambda s: skim("CAR_TIME", s) * step.options["school_bus"], "RIDE": lambda s: skim("CAR_TIME", s), "RIDEHAIL": lambda s: skim("CAR_TIME", s),
+    }.items():  # fmt: skip
+        some = np.flatnonzero(way == which)
+        found[some] = times(some)
+    for end, some in (("OUT", out), ("BACK", ~out)):  # to and from a station where a car stops
+        some = np.flatnonzero(np.isin(way, ["PARK_RIDE", "KISS_RIDE"]) & some)
+        found[some] = sum(skim(f"PARK_{end}_{part}", some) for part in ("DRIVE", "RIDE", "WAIT", "WALK"))
+    return found
 
 
 def lift_gain(ways: pl.DataFrame, extra: np.ndarray, per_minute: float, per_log: float) -> np.ndarray:
-    """How much better a lift that costs the driver `extra` minutes is than the best other way, for the person of each trip. inf: no lift."""
+    """How much better a lift by someone who leaves home for it, and is away for `extra` minutes, is than the best other way, for the
+    person of each trip. inf: no lift."""
     minutes = np.where(np.isfinite(extra), extra, 0.0)
-    better = ways["for_me"].to_numpy() + per_minute * minutes + per_log * np.log1p(minutes) - ways["other"].to_numpy()
+    better = (
+        ways["for_me"].to_numpy()
+        + ways["special"].to_numpy()
+        + per_minute * minutes
+        + per_log * np.log1p(minutes)
+        - ways["other"].to_numpy()
+    )
     return np.where(np.isfinite(extra), np.maximum(better, 0.0), 0.0)
 
 
@@ -696,8 +843,9 @@ def spread(x: np.ndarray, at: np.ndarray, size: int) -> np.ndarray:
     return out
 
 
-def write_travel(step, d, members, homes, tours, acts, best, cost) -> None:
-    """The trips, the tours that members make only to give a lift, and what lifts changed: when tours and activities begin and end."""
+def write_travel(step, d, members, homes, tours, acts, ways, cost) -> None:
+    """The trips, the tours that members make only to give a lift, and what lifts changed: when tours and activities begin and end. ways:
+    how each of the trips that were planned is made."""
     q = household.in_order(d)
     s, aim, row = d.tour[q], d.aim[q], d.trip_row[q]
     first = starts(s)
@@ -717,15 +865,7 @@ def write_travel(step, d, members, homes, tours, acts, best, cost) -> None:
     person[d.tour_row[s[first]] >= 0] = tours["person"].to_numpy()
     person[added] = new["person"].to_numpy()
 
-    takes = d.way[s]
-    way = np.where(row >= 0, best[np.maximum(row, 0)], "").astype(object)
-    ends = (nth == 0) | (nth == np.repeat(many, many) - 1)
-    way[(takes == household.STATION) & ends], way[takes == household.BIKE], way[takes == household.CAR] = (
-        "PARK_RIDE",
-        "BIKE",
-        "CAR",
-    )
-    way[d.on[q] >= 0] = "LIFT"
+    way = np.where(row >= 0, ways[np.maximum(row, 0)], "CAR").astype(object)
     at = np.empty(d.go.size, np.int64)
     at[q] = np.arange(len(q))
     car = np.where(

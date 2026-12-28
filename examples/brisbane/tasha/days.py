@@ -30,9 +30,11 @@ import plan
 import survey
 import targets
 
-RECENT = 2022  # the shares are of days from this year on: people went out at other hours, and less for work, during the pandemic
 NEAR = 5  # minutes: two people who leave or arrive this close to each other went together
 ENOUGH = 100  # answers that a row of shares needs; with fewer, a wider group's shares are taken
+# what a run may ask for, also where the survey has no answer
+VALUES = {"purpose": plan.OWN, "day": plan.DAYS, "spell": plan.SPELLS, "goes": range(3), "comes": range(3), "early": range(len(plan.EARLY) + 1),
+          "part": range(len(plan.PARTS) + 1)} | dict.fromkeys(["child", "already", "joined"], [False, True])  # fmt: skip
 VEHICLES = {"CAR": household.CAR, "PARK_RIDE": household.STATION, "BIKE": household.BIKE}
 TOUR = ["person_id", "tour"]
 
@@ -148,8 +150,10 @@ def way(trips: pl.DataFrame) -> pl.Series:
 def in_the_car(trips: pl.DataFrame, legs: pl.DataFrame) -> pl.DataFrame:
     """Of each trip by car on a tour from home, how many of the driver's home were in it (`own`, 3 for more, and 0 where nobody of the
     home drove), and how many people in all: the place in plan.IN_CAR. `kind` is what the tour was for, `lift` where that was to take
-    someone of the home."""
-    along = with_driver(trips).group_by(trip="by").agg(own=pl.col("person_id").n_unique().cast(pl.Int64) + 1)
+    someone of the home. A small child who only comes along is not one of `own`: nothing in a day's plan says that it does."""
+    comes_along = legs.filter(pl.col("main_purpose") == "escort").select("trip")
+    along = with_driver(trips).join(comes_along, on="trip", how="anti")
+    along = along.group_by(trip="by").agg(own=pl.col("person_id").n_unique().cast(pl.Int64) + 1)
     rows = legs.join(along, on="trip", how="left").with_columns(pl.col("own").fill_null(1).clip(1, 3))
     kind = (
         pl.when((pl.col("main_purpose") == "escort") & (pl.col("own").max().over(TOUR) > 1))
@@ -261,20 +265,19 @@ def planned(visits: pl.DataFrame, party: pl.DataFrame, homes: pl.DataFrame) -> p
 
 
 def shares(rows: pl.DataFrame, levels: list[list[str]], bins: int, of: str = "band") -> pl.DataFrame:
-    """The share of each band, for every combination of the keys in the first of `levels`. One with fewer than ENOUGH answers has the
-    shares of the next level, which has fewer keys. Where nobody answered, all bands are as likely."""
-    keys = levels[0]
-    grid = rows.select(keys[0]).unique()
-    for k in keys[1:]:
-        grid = grid.join(rows.select(k).unique(), how="cross")
-    grid = grid.join(pl.DataFrame({of: range(bins)}, schema={of: pl.Int64}), how="cross")
+    """The share of each band, by the `weight` of the answers, for every combination of the keys in the first of `levels`. One with fewer
+    than ENOUGH answers has the shares of the next level, which has fewer keys. Where nobody answered, all bands are as likely."""
+    keys, grid = levels[0], pl.DataFrame({of: range(bins)}, schema={of: pl.Int64})
+    for k in keys:
+        asked = pl.Series(k, list(VALUES.get(k, [])), dtype=rows.schema[k])
+        grid = grid.join(pl.concat([rows[k].drop_nulls(), asked]).unique().to_frame(), how="cross")
     found = []
     for i, level in enumerate(levels):
-        n = rows.group_by(*level, of).agg(n=pl.len())
-        part = grid.join(n, on=[*level, of], how="left").with_columns(pl.col("n").fill_null(0))
+        n = rows.group_by(*level, of).agg(n=pl.len(), w=pl.col("weight").sum())
+        part = grid.join(n, on=[*level, of], how="left").with_columns(pl.col("n", "w").fill_null(0))
         grid = grid.with_columns(
             part.select(
-                pl.col("n").sum().over(keys).alias(f"n{i}"), (pl.col("n") / pl.col("n").sum().over(keys)).alias(f"s{i}")
+                pl.col("n").sum().over(keys).alias(f"n{i}"), (pl.col("w") / pl.col("w").sum().over(keys)).alias(f"s{i}")
             )
         )
         found.append(i)
@@ -297,25 +300,82 @@ def siblings(bound: pl.DataFrame) -> pl.DataFrame:
     first = first.sort("HHID", "age", "person_id", descending=[False, True, False]).with_columns(
         elder=pl.col("school_segment").shift(1).over("HHID"), same=(pl.col("zone") == pl.col("zone").shift(1)).over("HHID").cast(pl.Int64)
     )  # fmt: skip
-    return first.drop_nulls("elder").select("HHID", "elder", "school_segment", "same")
+    return first.drop_nulls("elder").select("HHID", "weight", "elder", "school_segment", "same")
+
+
+def beside_children(seen: dict[str, pl.DataFrame]) -> pl.DataFrame:
+    """The tours from home where there is a car, home after home: whether each leaves together with one of the home's children who go to
+    school that day (`there`), and whether it is back together with one (`back`). `child`: it is a child's own, to school."""
+    who = seen["people"].select("person_id", "age", "mother", pl.col("licence").fill_null(False))
+    homes = seen["homes"].filter(pl.col("auto_ownership") > 0).select(HHID="household_id")
+    tours = seen["legs"].sort("HHID", *TOUR, "n").group_by("HHID", *TOUR, maintain_order=True).agg(
+        pl.col("main_purpose").first().replace("business", "work"), leaves=pl.col("leave").first(), returns=pl.col("arrive").last()
+    )  # fmt: skip
+    tours = tours.join(homes, on="HHID", how="semi").join(who, on="person_id", maintain_order="left")
+    tours = tours.with_columns(child=(pl.col("main_purpose") == "school") & (pl.col("age") < 18))
+    first = np.r_[np.flatnonzero(np.diff(tours["HHID"].to_numpy(), prepend=-1)), len(tours)]
+    along = household.with_a_child(first, *(tours[c].to_numpy() for c in ("child", "leaves", "returns")))
+    return tours.with_columns(there=pl.Series(along[:, 0]), back=pl.Series(along[:, 1]))
+
+
+def school_runs(seen: dict[str, pl.DataFrame]) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Of everyone who drives, goes to work, and has a child at home who goes to school that day: whether they leave for work together
+    with a child (`there`), and are back from it together with one (`back`). `idle`: someone else at home drives, and has neither work
+    nor school that day. `after`: 0 for the first of the parents, for the next 1 if one before them leaves with a child, 2 if none does.
+    And the outings alone of those who drive and have the day free: whether they leave together with a child (1), are back together with
+    one (2), or neither (0)."""
+    tours = beside_children(seen)
+    kids = tours.filter("child").select("HHID").unique()
+    busy = tours.filter(pl.col("main_purpose").is_in(["work", "school"]))
+    free = seen["known"].select("person_id", HHID="household_id").join(
+        seen["people"].select("person_id", pl.col("licence").fill_null(False)).filter("licence"), on="person_id"
+    )  # fmt: skip
+    free = free.join(busy, on="person_id", how="anti")
+    work = tours.filter(pl.col("licence") & (pl.col("main_purpose") == "work")).join(
+        kids, on="HHID", how="semi", maintain_order="left"
+    )
+    work = work.group_by("HHID", "person_id", maintain_order=True).agg(
+        pl.col("mother", "there").first(), pl.col("back").last()
+    )
+    idle = free.select("HHID", idle=pl.lit(1)).unique()
+    work = work.sort("HHID", "mother", "person_id", descending=[False, True, False]).join(
+        idle, on="HHID", how="left", maintain_order="left"
+    )
+    before = pl.col("there").cast(pl.Int64).cum_max().shift(1).over("HHID")
+    work = work.with_columns(
+        pl.col("idle").fill_null(0).cast(pl.Int64), pl.col("mother", "there", "back").cast(pl.Int64), after=pl.when(before == 1).then(1).when(before == 0).then(2).otherwise(0)
+    )  # fmt: skip
+    out = (
+        tours.filter(pl.col("main_purpose") != "escort")
+        .join(free, on="person_id", how="semi")
+        .join(kids, on="HHID", how="semi")
+    )
+    out = out.join(seen["party"], on=TOUR, how="anti")
+    run = pl.when("there").then(1).when("back").then(2).otherwise(0)
+    return work, out.select("HHID", pl.col("mother").cast(pl.Int64), run=run.cast(pl.Int64))
 
 
 def write_shares(acts: pl.DataFrame, seen: dict[str, pl.DataFrame], folder: Path) -> None:
-    """The tables of `inputs/`. Work and school: when they begin (by quarter of an hour) and how long they last (by half hour). The
+    """The tables of `inputs/`. Work and school: when they begin, and when they end by when they began, in quarters of an hour. The
     activities of one person or of several: what they are joined to, when they begin when they are an outing of their own, and how
-    long they take. How many are in a car, by what the tour is for and how many of the home are in it. And whether siblings go to the
-    same school."""
+    long they take. How many are in a car, by what the tour is for and how many of the home are in it. Whether siblings go to the same
+    school, and whether parents leave for work or an errand, and are back, together with a child. All are of the days that the survey gives a weight
+    to: since July 2023, which leaves out the pandemic, when people went out at other hours and less for work."""
     people, homes = seen["people"], seen["homes"]
-    recent = homes.filter(pl.col("day").dt.year() >= RECENT).select(HHID="household_id")
+    recent = homes.drop_nulls("weight").select("weight", HHID="household_id")
     who = people.select("person_id", "age", "pemploy", "industry", "mother", "school_segment")
-    acts = acts.join(recent, on="HHID", how="semi").join(who, on="person_id", how="left")
-    quarter = ((pl.col("begins") - plan.FOUR) // 15).clip(0, plan.QUARTERS - 1)
-    acts = acts.with_columns(quarter=quarter, half=(pl.col("minutes") // 30).clip(0, plan.HALVES - 1))
+    acts = acts.join(recent, on="HHID").join(who, on="person_id", how="left")
+    quarter = lambda of: ((of - plan.FOUR) // 15).clip(0, plan.QUARTERS - 1)
+    acts = acts.with_columns(quarter=quarter(pl.col("begins")), end=quarter(pl.col("begins") + pl.col("minutes")))
     bound = acts.filter("bound").with_columns(kind="purpose").sort("person_id", "begins").with_columns(
         nth=pl.int_range(1, pl.len() + 1).over("person_id", "purpose"), many=pl.len().over("person_id", "purpose"),
         both=pl.col("purpose").n_unique().over("person_id") > 1,
     )  # fmt: skip
-    bound = bound.with_columns(spell=plan.spell(), early=plan.band("begins", plan.EARLY))
+    runs, errands = (df.join(recent, on="HHID") for df in school_runs(seen))
+    bound = bound.with_columns(spell=plan.spell(), early=plan.band("begins", plan.EARLY)).join(
+        runs.select("person_id", "there", "back"), on="person_id", how="left", maintain_order="left"
+    )
+    bound = bound.with_columns(plan.with_child(pl.col("purpose") == "work"))
     day = bound.group_by("person_id").agg(
         day=pl.when((pl.col("purpose") == "work").any()).then(pl.lit("work")).otherwise(pl.lit("school"))
     )
@@ -326,7 +386,7 @@ def write_shares(acts: pl.DataFrame, seen: dict[str, pl.DataFrame], folder: Path
     )  # fmt: skip
     own, joint = acts.filter(pl.col("kind") == "own"), acts.filter(pl.col("kind") == "joint")
     first = joint.filter("main")
-    more = joint.group_by("joint").agg(more=(pl.len() - 1).clip(0, 3))
+    more = joint.group_by("joint").agg(pl.col("weight").first(), more=(pl.len() - 1).clip(0, 3))
     more = more.join(first.select("joint", "purpose"), on="joint")
     what = joint.filter(~pl.col("main")).join(first.select("joint", main_purpose="purpose"), on="joint")
     what = what.with_columns(
@@ -334,18 +394,21 @@ def write_shares(acts: pl.DataFrame, seen: dict[str, pl.DataFrame], folder: Path
         front=(pl.col("where") == "before").cast(pl.Int64),
     )  # fmt: skip
     tables = {
-        "bound_begins": shares(bound, [["spell"]], plan.QUARTERS, "quarter"),
-        "bound_lasts": shares(bound, [["spell", "early"], ["spell"]], plan.HALVES, "half"),
-        "own_where": shares(own, [["purpose", "day", "already"], ["purpose", "day"], ["purpose"]], len(plan.WHERE), "place"),
-        "own_begins": shares(own.filter(~pl.col("joined")), [["purpose", "day", "child"], ["purpose", "day"], ["purpose"]], plan.QUARTERS, "quarter"),
-        "own_lasts": shares(own, [["purpose", "joined", "part"], ["purpose", "joined"], ["purpose"]], len(plan.LENGTHS) - 1),
-        "joint_begins": shares(first, [["purpose", "day"], ["purpose"]], plan.QUARTERS, "quarter"),
-        "joint_lasts": shares(joint, [["purpose", "part"], ["purpose"]], len(plan.LENGTHS) - 1),
+        "bound_begins": shares(bound, [["spell", "goes"], ["spell"]], plan.QUARTERS, "quarter"),
+        "bound_ends": shares(bound, [["spell", "early", "comes"], ["spell", "early"], ["spell"]], plan.QUARTERS, "end"),
+        "school_run_there": shares(runs, [["idle", "mother", "after"], ["idle", "mother"]], 2, "there"),
+        "school_run_back": shares(runs, [["idle", "mother", "there"], ["idle", "there"]], 2, "back"),
+        "errand_run": shares(errands, [["mother"]], 3, "run"),
+        "own_where": shares(own, [["purpose", "day", "already"], ["purpose", "day"], ["purpose"], []], len(plan.WHERE), "place"),
+        "own_begins": shares(own.filter(~pl.col("joined")), [["purpose", "day", "child"], ["purpose", "day"], ["purpose"], []], plan.QUARTERS, "quarter"),
+        "own_lasts": shares(own, [["purpose", "joined", "part"], ["purpose", "joined"], ["purpose"], []], len(plan.LENGTHS) - 1),
+        "joint_begins": shares(first, [["purpose", "day"], ["purpose"], []], plan.QUARTERS, "quarter"),
+        "joint_lasts": shares(joint, [["purpose", "part"], ["purpose"], []], len(plan.LENGTHS) - 1),
         "joint_more": shares(more, [["purpose"]], 4, "more"),
         "joint_what": shares(what, [["main_purpose"]], len(plan.JOINT), "which"),
         "joint_front": shares(what, [["main_purpose"]], 2, "front"),
         "siblings": shares(siblings(bound), [["elder", "school_segment"]], 2, "same"),
-        "in_the_car": shares(in_the_car(seen["trips"], seen["legs"]).join(recent, on="HHID", how="semi"), [["kind", "own"], ["own"]], len(plan.IN_CAR), "people"),
+        "in_the_car": shares(in_the_car(seen["trips"], seen["legs"]).join(recent, on="HHID"), [["kind", "own"], ["own"]], len(plan.IN_CAR), "people"),
     }  # fmt: skip
     folder.mkdir(exist_ok=True)
     for name, table in tables.items():
@@ -469,13 +532,21 @@ def home_offers(
         zone, cars, can, first_tour, who, driver, way, leave, back, first_trip, positions(trips["origin"]), positions(trips["destination"]),
         *(trips[c].to_numpy().astype(np.float64) for c in ("leaves", "arrives")), np.where(last, household.HOME, 0), np.zeros(len(homes), np.int64),
     )  # fmt: skip
-    extra, _ = household.offers(days, tuple(minutes), np.ones(len(trips), bool))
+    study = (
+        trips.join(tours.select("t", "tour_type"), on="t", maintain_order="left")["tour_type"]
+        .is_in(plan.STUDY)
+        .to_numpy()
+    )
+    dear = np.where(study, plan.DEAR[True], plan.DEAR[False])
+    extra, _, special = household.offers(days, tuple(minutes), np.ones(len(trips), bool), dear)
     free = household.car_free(days)
     h = at["h"].to_numpy()
     tours = tours.with_columns(
         car_free=pl.Series(free), may_drive=pl.Series((can[h] & who) != 0) & pl.Series(cars[h] > 0)
     )
-    trips = trips.with_columns(extra=pl.Series(np.where(np.isfinite(extra), extra, np.nan), nan_to_null=True))
+    trips = trips.with_columns(
+        extra=pl.Series(np.where(np.isfinite(extra), extra, np.nan), nan_to_null=True), special=pl.Series(special)
+    )
     return tours, trips
 
 
@@ -511,7 +582,7 @@ def write_answers(
     ).write_parquet(folder / "tours.parquet")  # fmt: skip
     trips.select(
         trip_id=pl.col("tour_id") * 100 + pl.int_range(1, pl.len() + 1).over("tour_id"), tour_id="tour_id", person_id="person_id", origin="origin",
-        destination="destination", leaves=pl.col("leaves").cast(pl.Float64), extra="extra",
+        destination="destination", leaves=pl.col("leaves").cast(pl.Float64), extra="extra", special="special",
         way_seen=pl.when(~pl.col("rough") & ~pl.col("way").is_in(["BIKE", "PARK_RIDE"])).then("way"),
     ).write_parquet(folder / "trips.parquet")  # fmt: skip
 

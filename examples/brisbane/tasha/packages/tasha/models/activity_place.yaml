@@ -19,6 +19,7 @@ prepare:
     lift: not person.household.no_cars and not together and person.household.num_drivers > person.licence * 1
     asked: "False"
     extra: "0"
+    special: "True"
     age: person.age
     female: person.female
     no_cars: person.household.no_cars

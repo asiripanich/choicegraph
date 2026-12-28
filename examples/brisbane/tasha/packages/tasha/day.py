@@ -16,6 +16,7 @@ from numba import njit
 SLOTS = 8  # outings that a day has room for: two to work or school, two together, four alone
 AT_HOME = 15  # minutes between two outings, at least: with less, one would not go home
 LEAST = 0.5  # of the time it was to take, what is left of an activity at least
+AT_LEAST = 15  # minutes that work or school takes
 START, END = 240.0, 1680.0
 
 
@@ -23,7 +24,7 @@ class Shares:
     """A table of inputs/: for each combination of its keys, the share of each band of something."""
 
     def __init__(self, path, edges: list[float] | None = None):
-        table = pl.read_csv(path)
+        table, self.name = pl.read_csv(path), path
         *self.keys, of = table.columns[:-2]
         self.rows = table.filter(pl.col(of) == 0).select(self.keys).with_row_index("row")
         self.cum = table["share"].to_numpy().reshape(len(self.rows), -1).cumsum(axis=1)
@@ -31,12 +32,28 @@ class Shares:
 
     def draw(self, of: pl.DataFrame, u: np.ndarray) -> np.ndarray:
         """For each row of `of`, which has the keys: a number between the edges, or the band where the table has none."""
-        at = of.select(self.keys).join(self.rows, on=self.keys, how="left", maintain_order="left")["row"]
-        found = np.empty(len(at))
-        _drawn(
-            self.cum, self.edges if self.edges is not None else np.empty(0), at.to_numpy().astype(np.int64), u, found
-        )
+        found = np.empty(len(of))
+        _drawn(self.cum, self.edges if self.edges is not None else np.empty(0), self._at(of), u, found)
         return found
+
+    def below(self, of: pl.DataFrame, x: np.ndarray) -> np.ndarray:
+        """For each row of `of`, the share that lies below this number."""
+        cum = np.c_[np.zeros(len(self.cum)), self.cum]
+        k = np.clip(np.searchsorted(self.edges, x, side="right"), 1, len(self.edges) - 1)
+        low, high, part = (
+            cum[self._at(of), k - 1],
+            cum[self._at(of), k],
+            (x - self.edges[k - 1]) / np.diff(self.edges)[k - 1],
+        )
+        return (low + (high - low) * np.clip(part, 0, 1)) / cum[self._at(of), -1]
+
+    def _at(self, of: pl.DataFrame) -> np.ndarray:
+        found = of.select(self.keys).join(self.rows, on=self.keys, how="left", maintain_order="left")
+        if found["row"].null_count():
+            raise ValueError(
+                f"{self.name} has no shares for {found.filter(pl.col('row').is_null()).row(0, named=True)}"
+            )
+        return found["row"].to_numpy().astype(np.int64)
 
 
 @njit(cache=True, nogil=True)

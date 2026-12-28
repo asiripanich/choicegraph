@@ -30,7 +30,7 @@ attributes:
   for_study: chooser.purpose == 'school' or chooser.purpose == 'univ'
   for alt in in_car: {ride: od.CAR_TIME}
   CAR: {km: od.CAR_DIST}
-  LIFT: {extra: "where(chooser.asked, chooser.extra, 2 * od.CAR_TIME)"}   # before anyone was asked: someone drives there and back
+  LIFT: {extra: "where(chooser.asked, chooser.extra, 2 * od.CAR_TIME)", special: chooser.special}   # before anyone was asked: someone drives there and back
   WALK: {walk: od.WALK_DIST * 60 / c.walk_kmh}
   WALK_TRANSIT: {ride: od.TRANSIT_RIDE, outside: od.TRANSIT_WAIT + od.TRANSIT_WALK}
   KISS_RIDE:
@@ -44,6 +44,8 @@ utilities:
 - p.ride * ride
 - p.extra * extra                      # the driver's minutes
 - p.log_extra * log(1 + extra)
+- p.special * special                  # the driver leaves home only for this
+- p.special_for_study * (special * for_study)
 - p.km * km
 - p.hired_km * hired_km
 - p.walk * walk

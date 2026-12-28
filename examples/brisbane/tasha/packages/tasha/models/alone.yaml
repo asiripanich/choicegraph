@@ -5,6 +5,8 @@ reads:
 - households.auto_ownership
 - persons.home_zone_id
 - persons.age
+- persons.licence
+- persons.mother
 - persons.own_activities
 - joint_tour_participants
 - tours.leaves

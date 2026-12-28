@@ -32,6 +32,7 @@ entities:
       arrives: {type: float, unit: minutes, missing: ok, description: from midnight}
       way:     {description: "CAR (someone on the tour drives), LIFT (from a member of the home), RIDE (with someone else), PARK_RIDE, KISS_RIDE, WALK_TRANSIT, SCHOOL_BUS, RIDEHAIL, BIKE or WALK"}
       extra:  {type: float, unit: minutes, missing: ok, description: "what a lift would cost the member of the home whom it costs least; empty when nobody could"}
+      special: {type: bool, missing: ok, description: "whether that member would leave home only for it"}
     links:
       driver_trip: {to: trips, missing: ok}    # of a lift: the trip of the member who drives
   activities:                      # what people do away from home, besides the stops to drop or pick up someone of the home

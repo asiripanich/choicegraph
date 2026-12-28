@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 import polars as pl
 
 OWN = ["business", "escort", "othmaint", "social", "othdiscr", "eatout", "shopping"]  # in the order they are planned
@@ -9,7 +10,11 @@ JOINT = ["shopping", "othmaint", "eatout", "social", "othdiscr"]
 FOUR = 240  # the day begins at four in the morning, in minutes from midnight
 DAY = 420, 1260  # the part of it that the time left for other things is counted in: seven to nine at night
 QUARTERS = 96  # of an hour, from four to four
-HALVES = 32  # half hours that work and school last: up to 16 hours
+STUDY = ["school", "univ"]
+DEAR = {
+    True: 1.1,
+    False: 3.0,
+}  # how many times the minutes of a driver count who leaves home only for a lift: to study, to other places
 LENGTHS = [
     0,
     3,
@@ -28,7 +33,7 @@ LENGTHS = [
     600,
     900,
 ]  # minutes that anything else takes, in bands
-EARLY = [390, 450, 495, 540, 600, 780]  # when work or school begins, in bands: how long it takes depends on it
+EARLY = [390, 450, 495, 540, 600, 780]  # when work or school begins, in bands: when it ends depends on it
 PARTS = [540, 720, 900, 1080]  # and of anything else: before nine, to noon, to three, to six, later
 DAYS = ["work", "school", "none"]  # what else a person has that day
 WHERE = [
@@ -86,6 +91,33 @@ def spell() -> pl.Expr:
         .then(pl.lit("school 2 of 2"))
         .otherwise(names)
     )
+
+
+def with_child(work: pl.Expr) -> list[pl.Expr]:
+    """How a tour to work lies to the children's to school, by `there` and `back` of the parent (empty for all others): 2 if it leaves
+    (`goes`), or is back (`comes`), together with a child, 1 if not, 0 for who has no child to take. Reads `nth` and `many` too."""
+    code = lambda of, when: (
+        pl.when(work & pl.col(of).is_not_null()).then(1 + ((pl.col(of) == 1) & when).cast(pl.Int64)).otherwise(0)
+    )
+    return [
+        code("there", pl.col("nth") == 1).alias("goes"),
+        code("back", pl.col("nth") == pl.col("many")).alias("comes"),
+    ]
+
+
+def kind() -> pl.Expr:
+    """What a tour is for, in the four kinds that share their luck differently: work, study, together, other."""
+    own = pl.col("tour_type").replace_strict({"work": "work"} | dict.fromkeys(STUDY, "study"), default="other")
+    return pl.when(pl.col("tour_category") == "joint").then(pl.lit("together")).otherwise(own)
+
+
+def shared_luck(uniform: np.ndarray, own: float | np.ndarray) -> np.ndarray:
+    """The part of its luck that a way has on all trips of an outing (see ../../same_way.py): the log of a positive stable number with
+    index `own`, made from two uniform numbers each. uniform: (outings, 2 * ways)."""
+    k = uniform.shape[1] // 2
+    angle, rate = np.pi * uniform[:, :k], -np.log(uniform[:, k:])
+    rest = np.log(np.sin((1 - own) * angle)) - np.log(rate) if np.any(np.asarray(own) < 1) else 0.0
+    return np.log(np.sin(own * angle)) - np.log(np.sin(angle)) / own + (1 - own) / own * rest
 
 
 def band(of: str | pl.Expr, edges: list[int]) -> pl.Expr:

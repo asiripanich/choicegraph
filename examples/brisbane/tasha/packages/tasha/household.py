@@ -19,6 +19,7 @@ NOTHING, CAR, STATION, BIKE = range(4)  # what a tour takes from home; to a stat
 PERIODS = ("EA", "AM", "MD", "PM", "EV")
 STARTS = (360, 540, 900, 1140)  # when the second to the last of them begin
 WAIT = 45  # minutes: how far a driver's and a passenger's plans may be apart for them to go together
+CLOSE = 15  # and how close two tours leave, or are back, that go together from the start
 SEATS = 5
 LEAST = 0.5  # of the time a stay was to take, what is left of it at least
 HOME, LIFT = -1, -2  # what a trip leads to, besides the rows of activities: home, or a stop to let someone in or out
@@ -214,9 +215,10 @@ def beside(d, k: int, q: int):
 
 
 @njit(cache=True, nogil=True)
-def seek(d, minutes, h: int, k: int):
+def seek(d, minutes, h: int, k: int, dear: float):
     """The lift for trip k that costs whoever gives it the fewest minutes: how many, who it is, the trip that they give it on (-1:
-    they leave home for it and come back), and when they meet. `inf` and -1 when nobody can."""
+    they leave home for it and come back), and when they meet. `inf` and -1 when nobody can. dear: how many times the minutes count of
+    someone who would leave home only for this, beside those of someone who is on the road."""
     t, o, e, go = d.tour[k], d.start[k], d.end[k], float(d.go[k])
     least, member, trip, when = np.inf, -1, -1, go
     if d.cars[h] == 0 or o < 0 or e < 0:
@@ -248,7 +250,7 @@ def seek(d, minutes, h: int, k: int):
             q = d.next[q]
     there = 0.0 if d.before[k] < 0 else tau[d.zone[h], o]
     back = 0.0 if d.next[k] < 0 else tau[e, d.zone[h]]
-    if there + ride + back < least:
+    if dear * (1 + there + ride + back) < 1 + least:
         m, meet = from_home(d, h, k, go, there, ride, back)
         if m >= 0:
             return there + ride + back, m, -1, meet
@@ -279,38 +281,30 @@ def from_home(d, h: int, k: int, go: float, there: float, ride: float, back: flo
 
 
 @njit(cache=True, nogil=True)
-def offers(d, minutes, ask):
-    """For each trip that `ask` is true of, the minutes that a lift would cost the member who can give it for the fewest, and who that
-    is."""
-    extra, member = np.full(d.go.size, np.inf), np.full(d.go.size, -1, np.int8)
+def offers(d, minutes, ask, dear):
+    """For each trip that `ask` is true of, the minutes that a lift would cost the member who can give it for the fewest, who that is, and
+    whether they would leave home only for it. dear: by trip, as in seek()."""
+    extra, member, special = np.full(d.go.size, np.inf), np.full(d.go.size, -1, np.int8), np.zeros(d.go.size, np.bool_)
     for h in range(d.cars.size):
         for k in range(d.trips_from[h], d.trips_to[h]):
             if ask[k]:
-                extra[k], member[k], _, _ = seek(d, minutes, h, k)
-    return extra, member
+                extra[k], member[k], trip, _ = seek(d, minutes, h, k, dear[k])
+                special[k] = member[k] >= 0 and trip < 0
+    return extra, member, special
 
 
 @njit(cache=True, nogil=True)
-def could_take(first, person, child, drives, leaves, homeward, returns, idle, passing) -> np.ndarray:
-    """For each home, by its tours to work and school (from first[h] to first[h + 1], a person's next to each other), whether each child
-    could be taken there and fetched by someone who `drives`: one who is at home then, or passes by within WAIT minutes. idle: whether
-    the home has someone who drives and has no such tour. passing: whether it has to be one who passes by, there and back."""
-    could = np.ones(first.size - 1, np.bool_)
+def with_a_child(first, child, leaves, returns) -> np.ndarray:
+    """For each tour, by the tours of each home (from first[h] to first[h + 1]): whether it leaves together with one of the home's children
+    who go to school (`child`), and whether it is back together with one, both within CLOSE minutes."""
+    found = np.zeros((child.size, 2), np.bool_)
     for h in range(first.size - 1):
-        for c in range(first[h], first[h + 1]):
-            for way in range(2 if child[c] else 0):
-                time, someone, free = homeward[c] if way else leaves[c], idle[h] and not passing[h, way], False
-                for i in range(first[h], first[h + 1]):
-                    if passing[h, way]:
-                        someone = someone or (drives[i] and abs((returns[i] if way else leaves[i]) - time) <= WAIT)
-                        continue
-                    if i == first[h] or person[i] != person[i - 1]:
-                        free = drives[i]
-                    free = free and (time <= leaves[i] + WAIT or time >= returns[i] - WAIT)
-                    if i + 1 == first[h + 1] or person[i + 1] != person[i]:
-                        someone = someone or free
-                could[h] = could[h] and someone
-    return could
+        for i in range(first[h], first[h + 1]):
+            for c in range(first[h], first[h + 1]):
+                if child[c] and not child[i]:
+                    found[i, 0] |= abs(leaves[i] - leaves[c]) <= CLOSE
+                    found[i, 1] |= abs(returns[i] - returns[c]) <= CLOSE
+    return found
 
 
 @njit(cache=True, nogil=True)
@@ -385,17 +379,67 @@ def give(d, minutes, h: int, k: int, m: int, q: int, meet: float) -> None:
 
 
 @njit(cache=True, nogil=True)
-def give_lifts(d, minutes, first, ask, other, lift, per_minute: float, per_log: float) -> np.ndarray:
+def give_lifts(d, minutes, first, ask, dear, other, lift, special, per_minute: float, per_log: float) -> np.ndarray:
     """The trips `ask` of each home (from first[h] to first[h + 1]), one after another: each takes the lift that costs the driver the
-    fewest minutes, if that is worth more than the best other way. other: the utility of that way, by trip. lift: of a lift that costs
-    nothing; per_minute and per_log (of 1 + minutes): what the driver's minutes add to it. Gives those minutes, inf where nobody could."""
+    fewest minutes (`dear` is as in seek), if that is worth more than the best other way. By trip, other: the utility of that way. lift: of
+    a lift that costs nothing, and special: what it adds when the driver leaves home only for it. per_minute and per_log (of 1 + minutes):
+    what the driver's minutes add. Gives those minutes, inf where nobody could."""
     cost = np.full(d.go.size, np.inf)
     for h in range(first.size - 1):
         for k in ask[first[h] : first[h + 1]]:
-            cost[k], m, q, meet = seek(d, minutes, h, k)
-            if m >= 0 and lift[k] + per_minute * cost[k] + per_log * np.log(1 + cost[k]) > other[k]:
+            cost[k], m, q, meet = seek(d, minutes, h, k, dear[k])
+            worth = lift[k] + (special[k] if q < 0 else 0.0) + per_minute * cost[k] + per_log * np.log(1 + cost[k])
+            if m >= 0 and worth > other[k]:
                 give(d, minutes, h, k, m, q, meet)
     return cost
+
+
+@njit(cache=True, nogil=True)
+def on_time(d, takes) -> None:
+    """The days were planned with the times by car. takes: how many minutes each trip really takes, nan for one in a car of the home. The
+    first trip of an outing leaves early enough to be there when planned, and the others leave when planned and get there later, which
+    makes the stay shorter, down to half. Nobody leaves before they are back from what they did before, and a car is not out for longer
+    than it is free."""
+    for h in range(d.cars.size):
+        for s in range(d.tours_from[h], d.tours_to[h]):
+            if d.way[s] == CAR:
+                continue
+            soonest, latest, q = 240.0, 1680.0, d.first[s]
+            for o in range(d.tours_from[h], d.tours_to[h]):  # up to half way to the other outings of anyone on it
+                if o != s and d.who[o] & d.who[s]:
+                    if d.returns[o] <= d.leaves[s]:
+                        soonest = max(soonest, (d.returns[o] + d.leaves[s]) / 2)
+                    else:
+                        latest = min(latest, (d.returns[s] + d.leaves[o]) / 2)
+            if not np.isnan(takes[q]):
+                go = max(d.come[q] - takes[q], soonest)
+                if d.way[s] == STATION and go < d.go[q] and cars_out(d, h, go, d.go[q], s) >= d.cars[h]:
+                    go = d.go[q]
+                moves(d, q, go, d.come[q])
+            while q >= 0:
+                then = d.next[q]
+                if not np.isnan(takes[q]):
+                    come = d.go[q] + takes[q]
+                    if (
+                        then >= 0
+                    ):  # with too short a stay, they go on later, but not so late that a lift would wait for them
+                        until, rest, k = latest, 0.0, then
+                        while k >= 0:
+                            if np.isnan(takes[k]):
+                                until = d.go[k]
+                                break
+                            rest, k = rest + takes[k], d.next[k]
+                        d.go[then] = max(d.go[then], min(come + d.least[q], until - rest))
+                    come = min(come, latest if then < 0 else d.go[then])
+                    if (
+                        d.way[s] == STATION
+                        and then < 0
+                        and come > d.come[q]
+                        and cars_out(d, h, d.come[q], come, s) >= d.cars[h]
+                    ):
+                        come = d.come[q]
+                    moves(d, q, d.go[q], come)
+                q = then
 
 
 @njit(cache=True, nogil=True)
