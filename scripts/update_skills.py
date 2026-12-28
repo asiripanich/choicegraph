@@ -79,6 +79,7 @@ PAGES: dict[str, dict[str, str]] = {
         "ui-project.md": "ui-project.md",
         "ui-model.md": "ui-model.md",
         "ui-run.md": "ui-run.md",
+        "ui-estimate.md": "ui-estimate.md",
         "ui-results.md": "ui-results.md",
         "ui-map.md": "ui-map.md",
         "ui-roads.md": "ui-roads.md",

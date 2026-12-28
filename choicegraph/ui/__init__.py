@@ -38,6 +38,10 @@ is a face on it, and nothing can be done only in the app.
     calibrations.py the calibrations the project can run, and what each would do
     calibration_setup.py  setting one up: the model's own shares beside the targets, which numbers may move, what a goal needs
     calibration_edit.py   every edit of a calibration's files, and accepting what one found
+    estimation_setup.py   setting one up: the surveys beside the project, the models a survey can tell of, what a fit found
+    estimation_edit.py    every edit of an estimation's file, and accepting what one found
+    estimating.py         starting, watching and stopping `choicegraph estimate` from the app
+    own_folders.py  what the edits of a calibration and of an estimation share: a folder of the project's own, copied when it is inherited
     target_rows.py  the CSV of a target, with a row changed, added or taken out
     entries.py    an entry of a list or a block in a YAML file, put in or taken out, with the comments around it kept
     dashboard.py  runs beside a base under filters: the numbers of core.dashboard, and the segments it saves
