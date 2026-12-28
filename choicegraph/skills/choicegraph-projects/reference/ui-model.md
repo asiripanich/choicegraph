@@ -2,7 +2,7 @@
 
 # Build a model in the app
 
-**Change when an option can be chosen, what a term reads, how the options are nested and what runs when, without opening a file.**
+**Change when an option can be chosen, what a term reads, how the options are nested and what runs when, and add steps, without opening a file.**
 This page is about the models of [the browser app](ui.md), whose first page shows how to read one, and change its numbers and terms.
 
 
@@ -27,6 +27,30 @@ constants and functions that fit show as you type.
 - **Take out the nest** leaves its options in the nest around it.
 - **Add an option**, on **Alternatives**: give it a name, and an option to **start from**. The new one then has the same coefficients, rules, attributes and
   nest, and you change what differs. **Take out** removes an option from all of them.
+
+## Add a step
+
+
+![The page Add a step with the form of a new yes or no model open: its name, what it decides, who chooses and the step it runs after](https://cg.amarin.dev/stable/_images/ui-add-step.png)
+
+**Add a step**, over the run order on the **Models** tab, puts a model or a calculation into the run, after the step that you pick. There are three places to take one from.
+
+- **A new one.** Pick its kind and give it a name. The app writes its files with one term or an even share in them, and opens its page for you to fill in.
+- **Ready, and not in the run.** The starter has it, or it is a file of your own `models/` folder. One that you took out is here too.
+- **From another starter.** Its files are copied into your project.
+
+| A new one | What each row gets | It starts with |
+|---|---|---|
+| Yes or no | true or false | one constant, 0 |
+| One of a list | one of the options you name | a constant for each option, 0 |
+| One of the zones | a zone, or a row of another table | the size of each zone, by the column you pick |
+| Shares from a table | one of the options you name | the same share for each, or a row of shares for each code of a column |
+| Python code of your own | a column | [a function](https://cg.amarin.dev/stable/models/write-your-own-step.html) that you fill in, in `packages/<package>/<name>.py` |
+
+Before you add a step that is ready, the app says what would not fit, such as a column that your households do not have. You can add it all the same and put that right
+after: until then it has a mark in the run order. **Undo** takes the step out again, with the files that the app made for it.
+
+A step runs in the stage of the one it comes after. So one that is put after a step in a loop runs in each pass of the loop.
 
 ## The order of the run
 

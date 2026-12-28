@@ -19,6 +19,7 @@ is a face on it, and nothing can be done only in the app.
     given.py      the numbers that coefficients: of project.yaml gives, as values and in CSVs of changed rows, and writing them
     step_edits.py a step's settings and place: a line of steps: in project.yaml, or its own package.yaml in place
     loops.py      a loop's most passes and the share of demand it stops under, in run: of project.yaml
+    add_step.py   a step that the project does not run yet, put in the run: a ready one, a copy, or a new one
     arrange.py    the order of the run, what its loops repeat, and its flows: run: of project.yaml
     entries.py    an entry put into a list of a settings file, or taken out, every other line as it is
     settings.py   the settings files of a project: one key set, or a whole file, and a setting as a row of the page

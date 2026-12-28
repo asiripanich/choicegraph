@@ -69,6 +69,21 @@ def test_each_chooser_draws_from_its_row(tmp_path):
     assert np.allclose(probs[:4], 1) and np.allclose(probs[4:], 0.5)
 
 
+@pytest.mark.parametrize(
+    ("columns", "between"), [("", ""), ("age_from,age_to,", "  between: {age: [age_from, age_to]}\n")]
+)
+def test_the_shares_may_be_the_same_for_all(tmp_path, columns, between):
+    rows = ["0,49,1,0", "50,120,0,1"] if between else ["1,1"]
+    model = f"model: purpose\nunit: persons\nprobabilities:\n  table: purpose.csv\n  match: []\n{between}"
+    cg = choicegraph.open(make(tmp_path, model, "\n".join([f"{columns}work,shop", *rows, ""])))
+    cg.simulate()
+    drawn = cg.view("persons").sort("person_id")["purpose"]
+    if between:
+        assert drawn[:3].to_list() == ["work"] * 3 and set(drawn[3:]) == {"shop"}
+    else:
+        assert abs((drawn == "work").mean() - 0.5) < 0.05
+
+
 def test_fractional_mode_splits_by_the_table(tmp_path):
     cg = choicegraph.open(make(tmp_path, step="  - model: models/purpose.yaml\n"))
     cg.run_package("travel", mode="fractional")
