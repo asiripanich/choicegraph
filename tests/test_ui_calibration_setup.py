@@ -81,7 +81,7 @@ def test_a_new_one_starts_from_the_decisions_and_summaries_of_a_run(app):
 
 def test_a_target_has_a_row_for_each_value_with_the_models_own_and_what_moves_it(app, city):
     t = app.ask("target", summary=SHARES, run="modes")
-    tours = pl.read_parquet(city / "runs/modes/state/world/entity/tours.parquet")
+    tours = pl.read_parquet(city / "runs/modes/state/extra/tours.parquet")
     share = tours["tour_mode"].value_counts(normalize=True)
     # one that nobody chose has a row too: a target may ask for some
     assert {r["key"][0]: r["model"] for r in t["rows"]} == pytest.approx({"ferry": 0, **dict(share.iter_rows())})
