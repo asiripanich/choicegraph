@@ -7,7 +7,7 @@ together, put the first one's full id in the table, and never rewrite the branch
 The pictures shown before a video plays are in docs/_static/video/.
 
 Every video also plays under "What's new", beside the feature it explains: `{clips} NAME NAME` on a page of docs/whats-new/.
-The build stops when one is on none of those pages.
+The build stops when one is on none of those pages, is not played on its own page, or has no picture.
 """
 
 from __future__ import annotations
@@ -335,6 +335,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "your-own-data",
+        "Bring your own data",
+        "0:44",
+        "ui-project",
+        "Pick a household file whose columns have other names, match them, and run it.",
+        commit="bdcdc2aad5e85f3ea2fc5043889d98353e8a91f6",
+        section="#data",
+        group="videos-app",
+    ),
+    Video(
         "app-model",
         "Change the rules, nests and options of a model",
         "0:53",
@@ -559,8 +569,14 @@ def clips(names: list[str], up: str) -> str:
     return f'<div class="cg-clips">\n{"".join(drawn)}</div>\n'
 
 
-def check_new(pages: Path) -> None:
-    """Raise when a video is on no page of "What's new"."""
+def check(docs: Path) -> None:
+    """Raise when a video has no picture to show before it plays, is not played on its page, or is on no page of "What's new"."""
+    if missing := [v.name for v in VIDEOS if not (docs / "_static" / "video" / f"{v.name}.jpg").exists()]:
+        raise RuntimeError(f"docs/_static/video/ has no picture for {', '.join(missing)}: add NAME.jpg")
+    for v in VIDEOS:
+        if f"video-{v.name}.html" not in (docs / f"{v.page}.md").read_text(encoding="utf-8"):
+            raise RuntimeError(f"docs/{v.page}.md does not play {v.name}: add _generated/showcase/video-{v.name}.html")
+    pages = docs / "whats-new"
     text = "\n".join(p.read_text(encoding="utf-8") for p in sorted(pages.glob("*.md")))
     shown = {name for line in re.findall(r"^```\{clips\} (.+)$", text, re.M) for name in line.split()}
     if missing := [v.name for v in VIDEOS if v.name not in shown]:

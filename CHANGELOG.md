@@ -42,6 +42,11 @@ can change between releases, and no compatibility shims are kept.
   seed, the households, what happens to someone with no possible choice, and the options of the project's own code); what a run keeps; and this machine (its memory, its cores and its
   folders, in `local.yaml`). A row says whether the value is the starter's, the project's own or the standard one. A change is listed with those of the models, and goes back
   with Undo ([Project settings in the app](docs/ui-project.md)).
+- **Bring your own data files in the browser app.** The Project tab opens on a new page, **Data**: the file of each table, and beside each column that the models need the column
+  of the file that fills it, with some of its values. Those that look right are taken with one button, and `project.yaml` gets the file with its `rename:` and `links:`. The page also names what is not
+  there yet with the command that brings it, and sets the skims (files, stores over one another, `times:`), the files of the maps, a `data:` function and the commands of `fetch:`
+  ([Data](docs/ui-project.md#data)).
+- **A file over another project's inputs may name the column of a link under `links:` alone.** `lint` and the run asked to take the `rename:` of the project below for that link out first.
 - **Every number of a model can be changed in the browser app, also after a calibration.** A model with numbers that `coefficients:` in project.yaml changes, as
   `choicegraph calibrate --accept` leaves it, could only be read there. A number now changes where it stands: as a value in project.yaml, in the CSV of changed rows that it
   names, or in the project's own CSV.

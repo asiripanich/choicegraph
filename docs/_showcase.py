@@ -71,7 +71,7 @@ def build(docs: Path, root: Path) -> None:
     _fractional_figures.draw(docs / "fractional_output", out)
     _calibration_figures.draw(docs / "calibration_output", out)
     _videos.build(out)
-    _videos.check_new(docs / "whats-new")
+    _videos.check(docs)
     for diagram in (
         "workflow",
         "loop",
