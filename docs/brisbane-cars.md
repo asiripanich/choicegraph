@@ -3,6 +3,10 @@
 **A home with one car and two drivers has to share it.** So this model knows who drives and who rides along, brings every car home again,
 and never has more cars out than the home owns.
 
+```{raw} html
+:file: _generated/showcase/video-brisbane-cars.html
+```
+
 ![The day of a home of the run with one car and two drivers: who is out at each hour, by what, and where the car is](_static/brisbane/one-car.svg)
 
 At 8:00 Ann and Ben both want the car. The home gains more when Ann has it, so Ben walks. At 16:00 she is back at the station, brings the car home, and he

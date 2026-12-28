@@ -242,7 +242,7 @@ VIDEOS = (
         "brisbane-tasha",
         "A home plans its day together: what they do, who has the car, and who drives whom. How it works, step by step, and how close it comes.",
         "Made on a cloud machine with 4 cores and 16 GB, December 2026",
-        commit="fdaf21c6d8e5e2d53c3d2da03c64c48e5cbbb13d",
+        commit="7d01e70e854c7757123cbb0187a65de2e7dc6b75",
     ),
     Video(
         "how-sure-is-a-target",
@@ -322,6 +322,14 @@ VIDEOS = (
         "extensions/activitysim/household-cars",
         "One car, two adults: who gets it, what the other one does, and a home from Brisbane in the browser app.",
         commit="94b859c02a663f1985fc70653a1eb4c6d3150263",
+    ),
+    Video(
+        "brisbane-cars",
+        "Whose car is it?",
+        "1:06",
+        "brisbane-cars",
+        "A home near Brisbane with two drivers and one car: who takes it, how it comes home, and what the survey says.",
+        commit="7d01e70e854c7757123cbb0187a65de2e7dc6b75",
     ),
     Video(
         "estimate-day",
