@@ -116,7 +116,7 @@ gave a real chance:
 
 **Group by** splits the choosers by any column of their own, or of their person or household. The filters work here too, and buttons above the table pick the run.
 
-The app works the options out again from the run's tables, skims and coefficients, which takes a few seconds for each decision.
+Working the options out takes a few seconds for each decision.
 
 <details>
 <summary>Its limits</summary>
