@@ -68,7 +68,7 @@ def test_a_run_is_saved_to_runs_base_and_says_what_it_is(ran):
     m = meta(folder)
     assert m["status"] == "finished" and m["name"] == "base" and m["project"] == "../.."
     assert "seed" in m and m["seconds"] >= 0 and m["started"] < m["ended"] + "~" and "pid" not in m
-    assert (folder / "state" / "world").exists() and "<html" in (folder / "graph.html").read_text(encoding="utf-8")
+    assert (folder / "state" / "world").exists()
     log = (folder / "run.log").read_text()
     assert "saved" in log and "  accessibility " in log  # the steps too, though -q prints none
     assert choicegraph.load(folder).log.count() > 0
@@ -384,7 +384,6 @@ def test_a_run_keeps_what_you_open_in_outputs_and_what_choicegraph_reads_in_stat
     folder = loop_run
     assert tree(folder) == [
         "config",
-        "graph.html",
         "outputs",
         "progress.jsonl",
         "run.json",
