@@ -69,6 +69,21 @@ A comparison takes far less than the ActivitySim run it reads. With 10,000 house
 MTC starter's 28 models took under a minute and 3.5 GB on four cores, against ActivitySim's 5.9 minutes and 8.4 GB. The first
 comparison also compiles the project's kernels and converts its skims.
 
+### In the browser app
+
+
+The [app](https://cg.amarin.dev/stable/ui.html) does the same: on the **Results** tab, press **Against ActivitySim**. Name the output folder and press **Check**.
+Here one coefficient of the car ownership model was typed with two digits swapped, and that model alone is marked:
+
+![Against ActivitySim: 23 of 25 models choose what ActivitySim chose, and auto_ownership_simulate differs in 30 of its 200 choices](https://cg.amarin.dev/stable/_images/ui-against.png)
+
+Click a model for its first choices that differ. **See why the first ones differ** shows the utilities behind them, term by term,
+and **Open the model** leads to the numbers to correct:
+
+![A household that has no car in ActivitySim and one here, with each term of the two utilities](https://cg.amarin.dev/stable/_images/ui-against-model.png)
+
+A comparison that you started from a terminal in the project's folder shows there too.
+
 ## Read the report
 
 The first lines are the answer: how many models make all of ActivitySim's choices, how many were not compared, how many columns
@@ -88,12 +103,13 @@ with 41 choices often makes all of them right with a wrong sign in its spec. The
 choices, usually the joint tours. Run ActivitySim on more households, all of them if need be, before you rely on those. In the
 same way, a wrong column that your project alone has shows only once it changes a choice.
 
-Two files in `compare-activitysim/` have the details, with ActivitySim's own fault where the command recognises one:
+Three files in `compare-activitysim/` have the details, with ActivitySim's own fault where the command recognises one:
 
 | File | A row for | Holds |
 | --- | --- | --- |
 | `differences.csv` | each choice that differs | both choices, the probability your project gives each, the random number, and how far it lies from the edge of ActivitySim's choice: a small distance is a small difference in a utility. A choice that one side alone made has nothing on the other side |
 | `columns.csv` | each value that differs in a column | both values |
+| `report.json` | | what the command prints, for the app and for programs of your own |
 
 ## Find the cause of a difference
 
@@ -129,11 +145,16 @@ Two files in `compare-activitysim/` have the details, with ActivitySim's own fau
 ActivitySim keeps some numbers in fewer bits than choicegraph, which works with 64, so the two can choose differently where the
 project's spec is right:
 
+<details>
+<summary>Which numbers, and what they do</summary>
+
 | In ActivitySim | What it does to the choices |
 | --- | --- |
 | the hours of a tour in 8 bits, which hold -128 to 127 | `(df.duration ** 2) / 100` in a tour scheduling spec is wrong there from 12 hours on. The import's report names a row that asks for 8 bits itself (`.astype(np.int8) * 5`) |
 | the logarithm of a column of small whole numbers in 16 bits, such as ARC's `np.log1p(time_window_overlap_adult)`: 2.83398 for the logarithm of 17, which is 2.83321 | a choice differs now and then, where the random number is within a thousandth of the edge |
 | sums of skims in 32 bits | a choice differs now and then, where a sum comes out exactly at a limit of the row (a detour of 2.00 miles, and `< 2`) |
+
+</details>
 
 ## What it does not compare
 

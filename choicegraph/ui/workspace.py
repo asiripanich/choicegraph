@@ -43,6 +43,7 @@ if TYPE_CHECKING:
     from ..core.packages.step_changes import Names
     from ..core.settings.project_decl import ProjectDecl
     from . import parts
+    from .child import Child
     from .given import Given
     from .model import ModelView
     from .parts import Meaning, Part
@@ -188,11 +189,14 @@ class Workspace:
         self._checking = threading.Lock()  # held while lint checks the project after an edit; never inside _lock
         self.session = Session()  # what the app has written, to show as lines and to undo
         self.turned: Turned | None = None  # a scenario that the app made the project, until it is another's turn
+        from .against import Against
         from .estimating import Estimating
         from .runner import Runner
 
         self.runner = Runner(self.root)  # the run the app started, if any
-        self.estimating = Estimating(self.root, self.runner)  # and the estimation
+        self.beside: list[Child] = []  # what the app starts that is no run, one of them at a time
+        self.estimating = Estimating(self.root, self.runner, self.beside)
+        self.against = Against(self.root, self.runner, self.beside)  # the comparison with an ActivitySim run
 
     # ------------------------------------------------------------------ reading
     def signature(self) -> str:
@@ -210,6 +214,14 @@ class Workspace:
                 continue
             h.update(f"{p}\0{st.st_mtime_ns}\0{st.st_size}\n".encode())
         return h.hexdigest()
+
+    def changed_since(self, when: float) -> bool:
+        """Whether a config file of the project, or of one it extends, was written after `when`."""
+        for p in self._watched():
+            with suppress(OSError):
+                if p.stat().st_mtime > when:
+                    return True
+        return False
 
     @staticmethod
     def _lacks(loaded: _Loaded | None) -> "list[ToGet]":

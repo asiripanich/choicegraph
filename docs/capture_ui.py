@@ -1,5 +1,5 @@
-"""Take the pictures of the browser app that docs/ui.md, docs/ui-start.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-studies.md, docs/ui-run.md, docs/ui-results.md and
-docs/ui-whole-model.md show (docs/ui*.png but those of the Results tab: docs/capture_compare.py takes most of them).
+"""Take the pictures of the browser app that docs/ui.md, docs/ui-start.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-studies.md, docs/ui-run.md, docs/ui-results.md,
+docs/ui-whole-model.md and docs/import-check.md show (docs/ui*.png but those of the Results tab: docs/capture_compare.py takes most of them).
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]
 
@@ -34,6 +34,7 @@ from choicegraph.ui.workspace import Workspace
 LOOP = Path(__file__).parent.parent / "examples" / "mtc_small"
 MODELS = LOOP.parent.parent / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models"
 CONFIGS = LOOP.parent.parent / "tests/data/asim_configs/prototype_mtc"
+SLICE = LOOP.parent.parent / "tests/data/mtc"
 SPEC = MODELS / "atwork_subtour_destination.yaml"
 TO_THE_TOP = "e => { e.style.scrollMarginTop = '52px'; e.scrollIntoView({block: 'start'}); }"  # under the table's head
 
@@ -392,6 +393,31 @@ def first_page(camera: Camera, home: Path) -> None:
             os.environ.pop(name) if value is None else os.environ.update({name: value})
 
 
+def against_activitysim(camera: Camera, folder: Path) -> None:
+    """The import of prototype_mtc against ActivitySim's run on the test data, with two digits of one coefficient swapped."""
+    page, project = camera.page, folder / "our_region"
+    folder.mkdir()
+    shutil.copytree(SLICE / "activitysim_run", folder / "activitysim_output")
+    command(folder, "import", "activitysim", str(CONFIGS), str(project)).wait()
+    (project / "inputs").mkdir()
+    for file in ("land_use.csv", "households.csv", "persons.csv", "skims.omx"):
+        shutil.copy(SLICE / file, project / "inputs" / file)
+    cars = project / "packages/activitysim/models/auto_ownership.csv"
+    cars.write_text(cars.read_text(encoding="utf-8").replace("1.1865", "1.8165"), encoding="utf-8")
+    camera.serve(project)
+    camera.go("against", height=760)
+    page.get_by_role("textbox", name="Output folder").fill("../activitysim_output")
+    page.get_by_role("button", name="Check", exact=True).click()
+    page.get_by_role("button", name="Check again").wait_for(timeout=120_000)
+    camera.shoot("ui-against")
+    page.get_by_role("button", name="auto_ownership_simulate").first.click()
+    page.get_by_role("button", name="See why the first ones differ").click()
+    why = page.get_by_role("group").first
+    why.wait_for(timeout=120_000)
+    page.wait_for_timeout(500)
+    why.screenshot(path=camera.out / "ui-against-model.png")
+
+
 def whole_model(camera: Camera, project: Path) -> None:
     """The Explain tab on a whole model: who drives alone and who does not, and what it takes for more of them to."""
     page = camera.page
@@ -495,6 +521,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
 
         (folder / "you").mkdir()
         first_page(camera, folder / "you")
+        against_activitysim(camera, folder / "import")
         project = new(folder, "my_region", data)
         kept = (project / "inputs").rename(folder / "kept")
         camera.serve(project)

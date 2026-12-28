@@ -1,7 +1,7 @@
 """The first page of the app: the projects that were opened on this computer, another folder, a new project and an import.
 
     GET start                  the projects opened before, the starters, and the folder that new ones go in
-    GET start/folder?path=     one folder: those in it, and which of them hold a project or ActivitySim's configs
+    GET start/folder?path=     one folder: those in it, and which of them hold a project, ActivitySim's configs or its run
     POST start/open            {folder}: opens the project there; answers the address of its page
     POST start/forget          {folder}: takes it off the list, and leaves the folder as it is
     POST start/new             {name, folder, source, extend}: makes a project, as `choicegraph new` does
@@ -28,6 +28,7 @@ from .._yaml import load_yaml
 from ..errors import SpecError
 
 PROJECT, CONFIGS = "project.yaml", "settings.yaml"  # the file that a project has, and a folder of ActivitySim's configs
+PIPELINE, TABLES = "pipeline.parquetpipeline", "checkpoints.parquet"  # what a finished ActivitySim run keeps
 KEPT = 12  # projects on the list
 SHOWN = 500  # folders in one, which is more than anybody reads
 
@@ -208,7 +209,8 @@ def _is_folder(entry: os.DirEntry) -> bool:
 
 
 def _holds(folder: Path) -> dict:
-    return {"project": _has(folder / PROJECT), "configs": _has(folder / CONFIGS)}
+    run = _has(folder / TABLES) or _has(folder / PIPELINE / TABLES)
+    return {"project": _has(folder / PROJECT), "configs": _has(folder / CONFIGS), "run": run}
 
 
 def _has(file: Path) -> bool:

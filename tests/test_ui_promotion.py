@@ -150,6 +150,10 @@ def test_nothing_is_turned_while_a_run_goes(app, monkeypatch):
     monkeypatch.setattr(app.answers.workspace.runner, "running", lambda: ["2050"])
     assert "a run is still going" in app.no("promote", name="2050", keep="today", others="keep")
     monkeypatch.undo()
+    monkeypatch.setattr(app.answers.workspace.against, "running", lambda: True)
+    why = "the comparison with ActivitySim is still going; stop it first"
+    assert app.no("promote", name="2050", keep="today", others="keep") == why
+    monkeypatch.undo()
     app.do("promote", name="2050", keep="today", others="keep")
     monkeypatch.setattr(app.answers.workspace.runner, "running", lambda: ["2050"])
     assert "a run is still going" in app.no("undo", turned=True)

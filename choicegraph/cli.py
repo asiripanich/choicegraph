@@ -380,11 +380,18 @@ def cmd_compare_activitysim(args) -> int:
     # here and not at the top, as in cmd_import
     from .extensions.activitysim.compare import comparison, report
 
+    began = time.time()
     found = comparison.compare(
-        args.output, args.project, args.model, base_seed=args.base_seed, options=option_pairs(args.option, "--option")
+        args.output,
+        args.project,
+        args.model,
+        base_seed=args.base_seed,
+        options=option_pairs(args.option, "--option"),
+        told=lambda line: show(mark("quiet", line), sys.stderr),
     )
     folder = Path(args.out or report.FOLDER)
-    report.write(found, folder)
+    asked = {"output": str(Path(args.output).resolve()), "asked_for": args.model}
+    report.write(found, folder, {**asked, "began": began, "seconds": round(time.time() - began, 1)})
     show("\n".join(report.lines(found, folder)))
     return int(found.unexplained)
 

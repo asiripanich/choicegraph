@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 
 from ..core.saved import runs
 from . import promote, promote_runs, scenario_sheet as sheet
+from .child import refuse_beside
 from .edits import EditError, Session
 from .promote import Promoted, Turn
 from .swapped import columns_of
@@ -121,8 +122,9 @@ def said(ws: "Workspace") -> dict | None:
 
 
 def _nothing_goes(ws: "Workspace") -> None:
-    if ws.runner.running() or ws.estimating.running():
+    if ws.runner.running():
         raise EditError("a run is still going, or waits for its turn: wait until it ends, or stop it")
+    refuse_beside(ws.beside)
 
 
 def _stamp(ws: "Workspace") -> str:
