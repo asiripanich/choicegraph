@@ -1013,6 +1013,15 @@ SCENARIO = obj(
             "title": "Skims",
         },
         "options": described(ANY_MAP, "options of the project", "Options"),
+        "parts": described(
+            {
+                "type": "object",
+                "additionalProperties": {"anyOf": [STR, {"type": "array", "items": STR, "minItems": 1}]},
+            },
+            "names for what the scenario changes, for compare --parts: a name, and the change it stands for or a list of those "
+            "that belong together, such as {dearer driving: costPerMile}",
+            "Parts",
+        ),
     }
 )
 

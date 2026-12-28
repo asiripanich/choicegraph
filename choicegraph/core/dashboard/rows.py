@@ -61,6 +61,9 @@ class Column:
     of_change: bool = False  # whether the ranges are of the change, or of the value
     of_value: pl.DataFrame | None = None  # the ranges of the value, where the others are of the change
     nests_of_value: pl.DataFrame | None = None
+    weights: Sequence[float] | None = (
+        None  # its change is that of the pairs, each times its number, added up; None: their mean
+    )
 
 
 @dataclass(frozen=True)
@@ -297,7 +300,7 @@ def _numbers(c: Column, grid: _Grid, keys: list[str]) -> _Numbers:
     of_value = placed(c.of_value if c.of_change else c.ranges)
     if all(a is None for a, _ in c.pairs):
         return _spanned(_several(c.name, now, after), of_value)
-    found = _beside(c.name, was, now, before, after)
+    found = _beside(c.name, was, now, before, after, c.weights)
     if c.ranges is None:
         return found
     return _spanned(_within(found, _mean(was), placed(c.ranges), c.of_change), of_value)
@@ -366,22 +369,43 @@ def _within(found: _Numbers, was: np.ndarray, ranges: Mapping[int | None, Range]
     return _Numbers(found.name, found.value, found.change, low, high, moved)
 
 
-def _beside(name: str, was: np.ndarray, now: np.ndarray, before: Lots = (), after: Lots = ()) -> _Numbers:
-    """The mean of the pairs' values and changes, and the range of the change. before, after: the lots of either side."""
+def _beside(
+    name: str,
+    was: np.ndarray,
+    now: np.ndarray,
+    before: Lots = (),
+    after: Lots = (),
+    weights: Sequence[float] | None = None,
+) -> _Numbers:
+    """The mean of the pairs' values and changes, and the range of the change. before, after: the lots of either side. weights: as
+    a Column has them; the value is then what the base would have with that change alone."""
     change = now - was
     change[np.abs(change) <= SAME * np.maximum(np.abs(now), np.abs(was))] = 0.0
     changed = [None if a is None or b is None else b - a for a, b in zip(before, after, strict=True)]
+    if weights is not None:
+        return _added(name, _mean(was), change, changed, np.asarray(weights))
     low, high = _range(change, changed) or (None, None)
     return _Numbers(name, _mean(now), _mean(change), low, high, span=_range(now, after))
+
+
+def _added(name: str, was: np.ndarray, change: np.ndarray, changed: Lots, weights: np.ndarray) -> _Numbers:
+    """The pairs' changes, each times its number, added up."""
+    whole = weights @ change
+    whole[np.abs(whole) <= SAME * np.maximum(np.abs(was), np.abs(change).max(axis=0))] = 0.0
+    lots = [w * a for w, a in zip(weights, changed, strict=True) if a is not None]
+    low, high = seeds.from_lots(whole, np.sum(lots, axis=0)) if len(lots) == len(weights) else (None, None)
+    return _Numbers(name, was + whole, whole, low, high)
 
 
 def one_row(
     own: Sequence[Number],
     each: Mapping[str, Sequence[Pair]],
     lots: Mapping[str, Sequence[tuple[np.ndarray, np.ndarray]]],
+    weights: Mapping[str, Sequence[float] | None] | None = None,
 ) -> dict:
     """One number of a run, such as how many rows are kept, as {values, changes} of a panel's row are. own: in each of the
-    base's runs; each: column -> in the base's run and its own, pair by pair, and `lots` the same of each lot of households."""
+    base's runs; each: column -> in the base's run and its own, pair by pair, `lots` the same of each lot of households, and
+    `weights` as a Column has them."""
 
     def line(numbers: Sequence[Number]) -> np.ndarray:
         return np.array([[math.nan if n is None else n] for n in numbers], dtype=float)
@@ -389,7 +413,9 @@ def one_row(
     columns = []
     for name, p in each.items():
         before, after = ([side[:, None] for side in sides] for sides in zip(*lots[name], strict=True))
-        columns.append(_beside(name, line([a for a, _ in p]), line([b for _, b in p]), before, after))
+        columns.append(
+            _beside(name, line([a for a, _ in p]), line([b for _, b in p]), before, after, (weights or {}).get(name))
+        )
     row = _row(0, (), [], _Numbers(BASE_SIDE, _mean(line(own))), columns)
     return {"values": row["values"], "changes": row["changes"]}
 
@@ -480,7 +506,7 @@ def _groups(
     each = []
     for c in columns:
         was, now = [a for a, _ in c.pairs], [b for _, b in c.pairs]
-        found = _beside(c.name, added(was), added(now), lots(was), lots(now))
+        found = _beside(c.name, added(was), added(now), lots(was), lots(now), c.weights)
 
         def placed(ranges: pl.DataFrame | None, nests: pl.DataFrame | None) -> dict[int | None, Range]:
             """The ranges of the alternatives in no nest and of the nests, by the place of the group."""

@@ -14,6 +14,8 @@
     # skims: {times: {"*_FAR": 1.2}}        # some of them read times a number (core.world.catalog.Scaling)
     options:
       parking_cost: high                         # a data option
+    parts:                                       # names for what it changes, to tell what did what (core.settings.parts)
+      dearer driving: costPerMile
 
 `choicegraph run . --scenario dearer_driving` runs the base project with these changes and saves the run
 to `runs/dearer_driving/`. A scenario holds only what changes; everything else is the base project's.
@@ -43,7 +45,7 @@ from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...yaml_lines import key_lines
 from ..world.catalog import Scaling, take_scaling
-from . import coefficient_rows, extends
+from . import coefficient_rows, extends, parts
 from .options import refuse_settings
 
 if TYPE_CHECKING:
@@ -52,7 +54,7 @@ if TYPE_CHECKING:
 
 FOLDER = "scenarios"
 SUFFIX = ".yaml"
-KEYS = ("description", "constants", "coefficients", "inputs", "skims", "options")
+KEYS = ("description", "constants", "coefficients", "inputs", "skims", "options", "parts")
 _NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
 _STRUCTURE = "a change of structure is a project of its own that extends: this one"
 # keys of project.yaml a scenario may not hold, and why
@@ -83,6 +85,7 @@ class Scenario:
     skims: object = None  # the skims: block but its times:, replacing the base's whole (None: the base's)
     scaling: Scaling | None = None  # times: of skims:, which goes with its store, or alone with the base's
     options: dict = field(default_factory=dict)
+    parts: dict[str, tuple[str, ...]] = field(default_factory=dict)  # a name -> the changes that it stands for
 
     @property
     def label(self) -> str:
@@ -150,7 +153,7 @@ def read(chain: list[Layer], scenario: str | Path) -> Scenario:
     where, name = shown(given), path.stem
     raw = read_yaml(path, kind="scenario")
     if not isinstance(raw, dict) or not raw:
-        raise SpecError(f"{where}: a scenario is a mapping of what it changes: {', '.join(KEYS[1:])}")
+        raise SpecError(f"{where}: a scenario is a mapping of what it changes: {', '.join(KEYS[1:-1])}")
     for key in raw:
         if key in FIXED:
             raise SpecError(f"{where}: {key}: cannot change in a scenario: {FIXED[key]}")
@@ -188,6 +191,7 @@ def read(chain: list[Layer], scenario: str | Path) -> Scenario:
         skims,
         scaling,
         dict(raw.get("options") or {}),
+        parts.parse(raw.get(parts.KEY), where),
     )
 
 
