@@ -9,6 +9,7 @@ finding.py   the households of the run, sorted by what is worth a look
 places.py    where the zones are, and what they are called
 shapes.py    their shapes, from the file that `map:` of project.yaml names, as simple as a map can draw them
 nodes.py     where the nodes of the roads are, from the file that `map: nodes:` names
+quiet.py     a map of the region to lie under them: cut out of Overture Maps once, and kept with the project
 choices.py   every choice of the household, and those behind each trip
 space.py     what one choice was made from: the model called again on the household's own rows
 """

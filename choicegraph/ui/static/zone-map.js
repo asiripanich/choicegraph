@@ -7,7 +7,8 @@
 // `lines` is a network that lies on the ground, {draw(c, v, r), at(v, x, y, slack)} (network-map.js): it is drawn over the zones, which then
 // have no lines between them, and `at` answers what is at a pixel as an item does, {says, go}, or null. Another object is another drawing.
 //
-// Under them all lie the streets of OpenStreetMap, once somebody turns them on: streets.js, by the `globe` of the zones.
+// Under them all lies the map that somebody picked, if any: ground.js, by the `globe` of the zones. On a dark one the zones and the lines
+// have their colours turned round (ground.js, `turned`), and so has a key that lies over the map or beside it (zone-map.css).
 //
 // A zone with a shape is an area. One without is a circle in its colour, or only a dot while it has none. Where no zone has a place,
 // `zones.box` is what there is to see: [left, bottom, right, top].
@@ -25,18 +26,27 @@
 //     home    {at}                       the round marker with a house
 //     person  {at, n, colour, says, go}  a numbered disc, on the way of its own path (the one with its number, or its colour) while it is on it
 //     label   {at, text, more, main, must, edge, gap, says, go}      left out where there is no room, unless it must be there
-import { drawStreets, fetchTiles, CREDIT, useStreets } from "./streets.js";
-import { html, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { drawGround, fetchSquares, NONE, OWN, ownMap, STREET_MAP, STREETS, turned, useGround, wrong } from "./ground.js";
+import { GroundPicker } from "./ground-picker.js";
+import { useQuiet } from "./quiet.js";
+import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 
 // the classes of a chance, from none to the most
 export const VIOLET = ["#ffffff", "#e6dcfd", "#c4aef8", "#9a6cf0", "#5b21c9"];
 
 // the colours of :root in app.css, which a canvas cannot read by their names, and those of the ground
 const INK = "#17171c", QUIET = "#5d5f6b", EDGE = "#cfd0d9", EDGE_STRONG = "#8d8f9d", WHITE = "#ffffff";
-const AWAY = "#eef0f3", LAND = "#fcfcfd", BORDER = "#dcdde5";  // with shapes: what is no zone, a zone, and the line between two
-const BORDER_ON_STREETS = "rgba(93, 95, 107, .45)";
-const PLAIN = "#f9f9fb", SPOT = "#d3d4dd", RIM = "#cfd0d9";  // without: the ground, a zone that has no colour, and the line round a white one
-const NAME = "#686a77", NAME_ON_SHADE = "#33343f";
+// away, land, border: with shapes, what is no zone, a zone, and the line between two; seam: between two of a colour; over: the border over a map
+// plain, spot, rim: without shapes, the ground, a zone that has no colour, and the line round a white one
+// name, halo: of a place, and on zones with colours
+const LIGHT = {
+  away: "#eef0f3", land: "#fcfcfd", border: "#dcdde5", seam: "rgba(255,255,255,.8)", over: "rgba(93, 95, 107, .45)", plain: "#f9f9fb", spot: "#d3d4dd", rim: "#cfd0d9",
+  name: ["#686a77", "#33343f"], halo: ["rgba(255,255,255,.85)", "rgba(255,255,255,.93)"], of: (colour) => colour,
+};
+const NIGHT = {
+  away: "#000000", land: "#000000", border: "#2c2e38", seam: "rgba(0,0,0,.6)", over: "rgba(150, 153, 168, .4)", plain: "#000000", spot: "#4a4c58", rim: "#5a5c69",
+  name: ["#a9acba", "#e8e9ef"], halo: ["rgba(20,22,28,.85)", "rgba(20,22,28,.9)"], of: turned,
+};
 const SANS = 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
 const NAME_FONT = `500 11px ${SANS}`, PLAIN_FONT = `400 12px ${SANS}`, BOLD_FONT = `600 12px ${SANS}`, MAIN_FONT = `600 13px ${SANS}`;
 const PAD = { left: 60, top: 60, right: 60, bottom: 60 };
@@ -167,6 +177,9 @@ function places(here, x, y, names) {
   return [...found.values()].map((p) => ({ ...p, x: p.x / p.n, y: p.y / p.n })).sort((a, b) => b.n - a.n || (a.name < b.name ? -1 : 1));
 }
 
+// the names of places that a map on the earth has, where the zones are: the most prominent first
+const placed = (names, { lon, lat, east, north }) => names.map((p) => ({ name: p.name, x: (p.lon - lon) * east, y: (p.lat - lat) * north }));
+
 // ---------------------------------------------------------------------- the view: {x, y (its middle), k (pixels in a unit), w, h}
 const viewOf = (v) => [v.x, v.y, v.k, v.w, v.h].join();  // to tell one from another
 const px = (v, x) => (x - v.x) * v.k + v.w / 2;
@@ -231,68 +244,73 @@ function zoneAt(g, v, atX, atY) {
 
 // ---------------------------------------------------------------------- the ground
 // small: the small map, which has room for the colours alone; plain: the land alone, under a network
-function drawZones(c, g, v, r, shade, small, plain) {
+// look: LIGHT or NIGHT
+function drawZones(c, g, v, r, shade, look, small, plain) {
   const seen = inSight(g, v).map((i) => ({ i, fill: (shade && shade(i)) || null }));
   flat(c, r);
-  c.fillStyle = g.areas ? AWAY : PLAIN;
+  c.fillStyle = g.areas ? look.away : look.plain;
   c.fillRect(0, 0, v.w + 1, v.h + 1);
-  if (g.areas) drawAreas(c, g, v, r, seen.filter(({ i }) => isArea(g, i)), small, plain);
+  if (g.areas) drawAreas(c, g, v, r, seen.filter(({ i }) => isArea(g, i)), look, small, plain);
   if (plain) return;
-  drawCircles(c, g, v, r, seen.filter(({ i }) => !isArea(g, i)), small);
+  drawCircles(c, g, v, r, seen.filter(({ i }) => !isArea(g, i)), look, small);
 }
 
-function drawAreas(c, g, v, r, seen, small, plain) {
+function drawAreas(c, g, v, r, seen, look, small, plain) {
   const count = new Map();
   for (const { fill } of seen) count.set(fill, (count.get(fill) || 0) + 1);
   const common = [...count].reduce((a, b) => b[1] > a[1] ? b : a, [null, 0])[0];
   inUnits(c, v, r);
   c.lineJoin = "bevel";
   c.lineWidth = 1 / (v.k * r);  // one pixel of the screen, which is drawn many times as fast as a wider line
-  c.fillStyle = common || LAND;
+  c.fillStyle = look.of(common) || look.land;
   c.fill(g.land, "evenodd");
   for (const { i, fill } of seen) {
     if (fill === common) continue;
-    c.fillStyle = c.strokeStyle = fill || LAND;
+    c.fillStyle = c.strokeStyle = look.of(fill) || look.land;
     c.fill(g.areas[i].area, "evenodd");
     if (small) c.stroke(g.areas[i].area);  // no line of the land between two zones of one colour
   }
   for (const { i, fill } of small || plain ? [] : seen) {
-    c.strokeStyle = !fill || fill === WHITE ? BORDER : "rgba(255,255,255,.8)";
+    c.strokeStyle = !fill || fill === WHITE ? look.border : look.seam;
     c.stroke(g.areas[i].borders);
   }
   flat(c, r);
 }
 
-// the lines between the zones once more, over streets that hide the pale ones
-function drawBorders(c, g, v, r) {
+// the lines between the zones once more, over a map that hides the pale ones
+function drawBorders(c, g, v, r, look) {
   inUnits(c, v, r);
   c.lineWidth = Math.max(1, r) / (v.k * r);
-  c.strokeStyle = BORDER_ON_STREETS;
+  c.strokeStyle = look.over;
   for (const i of inSight(g, v)) if (isArea(g, i)) c.stroke(g.areas[i].borders);
   flat(c, r);
 }
 
-// The streets once more in the zones of a dark colour, where their lines and names would be too dark to read: there they are light. With the
-// colours of a zone turned into their opposites and back, what the streets darken in between becomes lighter
-function drawStreetsOnDark(c, g, v, r, shade, globe) {
+// The map once more in the zones of a dark colour, where its lines and names would be too dark to read: there they are light. With the
+// colours of a zone turned into their opposites and back, what the map darkens in between becomes lighter. On a dark map these zones shine,
+// and what its lines add in between makes them dark: there its land is taken off again, so that the zone keeps the colour of the key
+function drawGroundOnDark(c, g, v, r, shade, look, globe, ground) {
   const dark = inSight(g, v).filter((i) => isArea(g, i) && isDark(shade(i))), all = new Path2D();
   if (!dark.length) return;
   for (const i of dark) all.addPath(g.areas[i].area);
-  const opposite = () => { flat(c, r); c.globalCompositeOperation = "difference"; c.fillStyle = "#fff"; c.fillRect(0, 0, v.w + 1, v.h + 1); };
+  const without = (colour) => { flat(c, r); c.globalCompositeOperation = "difference"; c.fillStyle = colour; c.fillRect(0, 0, v.w + 1, v.h + 1); };
   c.save();
   inUnits(c, v, r);
   c.clip(all, "evenodd");
   for (const i of dark) {
-    c.fillStyle = shade(i);
+    c.fillStyle = look.of(shade(i));
     c.fill(g.areas[i].area, "evenodd");
   }
-  opposite();
-  for (let twice = 0; twice < 2; twice++) drawStreets(c, v, r, globe);  // they are pale, for the light zones
-  opposite();
+  without("#fff");
+  for (let twice = 0; twice < 2; twice++) {  // as it is pale, for the light zones
+    drawGround(c, v, r, globe, ground, ground.dark ? "lighter" : "multiply");
+    if (ground.dark) without(ground.land);
+  }
+  without("#fff");
   c.restore();
   inUnits(c, v, r);
   c.lineWidth = 1 / (v.k * r);
-  c.strokeStyle = "rgba(255,255,255,.8)";
+  c.strokeStyle = look.seam;
   for (const i of dark) c.stroke(g.areas[i].borders);
   flat(c, r);
 }
@@ -304,22 +322,22 @@ function isDark(colour) {
   return 0.21 * red + 0.72 * green + 0.07 * blue < 0.18;
 }
 
-function drawCircles(c, g, v, r, seen, small) {
+function drawCircles(c, g, v, r, seen, look, small) {
   c.lineWidth = 1 / r;
-  c.strokeStyle = RIM;
+  c.strokeStyle = look.rim;
   for (const { i, fill } of seen) {  // one by one, which is faster than all of a colour at once
-    circle(c, px(v, g.x[i]), py(v, g.y[i]), fill ? size(g, v, i) : Math.min(small ? SPECK : DOT, size(g, v, i)), fill || SPOT);
+    circle(c, px(v, g.x[i]), py(v, g.y[i]), fill ? size(g, v, i) : Math.min(small ? SPECK : DOT, size(g, v, i)), look.of(fill) || look.spot);
     if (fill === WHITE && !small) c.stroke();
   }
 }
 
-function drawNames(c, names, shaded) {
+function drawNames(c, names, shaded, look) {
   c.font = NAME_FONT;
   c.textAlign = "center";
   c.lineJoin = "round";
   c.lineWidth = shaded ? 4 : 3;
-  c.strokeStyle = shaded ? "rgba(255,255,255,.93)" : "rgba(255,255,255,.85)";
-  c.fillStyle = shaded ? NAME_ON_SHADE : NAME;
+  c.strokeStyle = look.halo[+shaded];
+  c.fillStyle = look.name[+shaded];
   for (const { name, x, y } of names) c.strokeText(name, x, y);
   for (const { name, x, y } of names) c.fillText(name, x, y);
 }
@@ -916,8 +934,9 @@ function start(box) {
   let due = 0, whole = false;  // the frame that was asked for, and whether the ground is drawn too
   let flight = null, free = false;  // free: somebody moved the map by hand
   let planned = null, last = null, written = "", kept = null, hits = null;
+  let named = null;  // the names of places that the ground brings, in place of those of the zones
   let pointer = null, shown = "", dragged = false, unclock = null;
-  let asking = 0;  // the timer that asks for streets once the map rests
+  let asking = 0;  // the timer that asks for the map under the zones once the view rests
 
   // ---------------- drawing
   function ask(ground) {
@@ -946,10 +965,11 @@ function start(box) {
     const words = planned.names.map((n) => Object.values(n).join()).join("|");
     if (whole || words !== written) {
       const c = ground.getContext("2d", { alpha: false });
-      drawZones(c, g, v, r, props.shade, false, !!props.lines);
-      const named = streets();  // the streets have names of their own
-      if (props.lines) props.lines.draw(c, v, r);
-      if (!named) drawNames(c, planned.names, !!props.shade || !!props.lines);
+      const night = props.ground && props.ground.dark && props.zones.globe ? NIGHT : LIGHT;
+      drawZones(c, g, v, r, props.shade, night, false, !!props.lines);
+      const named = under(night) && !props.ground.names;  // a map of pictures has names of its own
+      if (props.lines) props.lines.draw(c, v, r, night.of);
+      if (!named) drawNames(c, planned.names, !!props.shade || !!props.lines, night);
       drawScale();
       [whole, written] = [false, words];
     }
@@ -958,20 +978,21 @@ function start(box) {
     if (flight) ask(true);
   }
 
-  // whether there are streets on the map now
-  function streets() {
+  // lay the map that was picked under the zones; whether there is any of it now
+  function under(look) {
     clearTimeout(asking);
-    if (!props.streets || !props.zones.globe) return false;
-    const c = ground.getContext("2d", { alpha: false }), { some, missing } = drawStreets(c, v, r, props.zones.globe);
-    if (missing.length) asking = setTimeout(() => fetchTiles(missing, came), 120);
-    if (some && !props.shade && !props.lines) drawBorders(c, g, v, r);
-    if (some && props.shade) drawStreetsOnDark(c, g, v, r, props.shade, props.zones.globe);
+    const { ground: its, zones: { globe } } = props;
+    if (!its || !globe) return false;
+    const c = ground.getContext("2d", { alpha: false }), { some, missing } = drawGround(c, v, r, globe, its);
+    if (missing.length) asking = setTimeout(() => fetchSquares(its, missing, (there) => came(its, there)), its.large ? 0 : 120);
+    if (some && !props.shade && !props.lines) drawBorders(c, g, v, r, look);
+    if (some && props.shade) drawGroundOnDark(c, g, v, r, props.shade, look, globe, its);
     return some;
   }
 
-  function came(there) {
-    if (!g) return;  // the map is gone
-    props.onStreets(there);
+  function came(its, there) {
+    if (!g || props.ground !== its) return;  // the map is gone, or another was picked since
+    props.onGround(there);
     if (there) ask(true);
   }
 
@@ -1183,8 +1204,12 @@ function start(box) {
   function show(next) {
     const was = props || {};
     [props, kept] = [next, null];
+    const names = props.ground && props.zones.globe ? props.ground.names : null;
+    if (was.zones !== props.zones || names !== named) {
+      g = names ? { ...geometry(props.zones), places: placed(names, props.zones.globe) } : geometry(props.zones);
+      [named, planned] = [names, null];
+    }
     if (was.zones !== props.zones) {
-      g = geometry(props.zones);
       [free, last, planned] = [false, null, null];
       if (v.w) land(goal());
     } else if (was.frameKey !== props.frameKey) all();
@@ -1192,7 +1217,7 @@ function start(box) {
       if (unclock) unclock();
       unclock = props.clock ? props.clock.on(() => ask(false)) : null;
     }
-    ask(was.zones !== props.zones || was.streets !== props.streets || was.shadeKey !== props.shadeKey || was.lines !== props.lines || !was.shade !== !props.shade);
+    ask(was.zones !== props.zones || was.ground !== props.ground || was.shadeKey !== props.shadeKey || was.lines !== props.lines || !was.shade !== !props.shade);
   }
 
   function stop() {
@@ -1219,19 +1244,24 @@ const icon = (d) => html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d=${d
 
 export function ZoneMap(props) {
   const box = useRef(null), map = useRef(null), { credit, unit, why, globe, unplaced } = props.zones;
-  const [streets, turn] = useStreets(), [lost, setLost] = useState(false);  // lost: the last picture of the streets did not come
-  const noStreets = !streets ? "" : !globe ? `no streets: ${unplaced || "the zones do not say where on the earth they are"}` :
-    lost ? "no streets: OpenStreetMap does not answer. Is there a connection to the internet?" : "";
-  // whose shapes they are, which are missing, and whose streets
-  const foot = [credit, ...[why, noStreets].map((line) => line && line[0].toUpperCase() + line.slice(1))].filter(Boolean);
-  if (streets && globe) foot.unshift(html`Streets: <a href=${CREDIT.href} target="_blank" rel="noreferrer">${CREDIT.text}</a>`);
+  const [choice, choose] = useGround(), [lost, setLost] = useState(false);  // lost: the last picture of a map did not come
+  const { kind } = choice, quiet = useQuiet(kind, useMemo(() => globe ? regionOf(props.zones) : "", [props.zones]));
+  const own = useMemo(() => wrong(choice.address) ? null : ownMap(choice), [choice.address, choice.credit, choice.pale]);
+  const ground = kind === STREETS ? STREET_MAP : kind === OWN ? own : quiet.ground;
+  useEffect(() => setLost(false), [ground]);
+  const without = kind === NONE ? "" : !globe ? `no map under the zones: ${unplaced || "they do not say where on the earth they are"}` :
+    lost ? `no map under the zones: ${kind === STREETS ? "OpenStreetMap" : "its address"} does not answer. Is there a connection to the internet?` :
+    kind === STREETS || kind === OWN || quiet.asking || quiet.here ? "" : quiet.going ? "getting the quiet map of this region…" : "the quiet map of this region is not here yet: Base map gets it";
+  // whose shapes they are, which are missing, and whose map lies under them
+  const foot = [credit, ...[why, without].map((line) => line && line[0].toUpperCase() + line.slice(1))].filter(Boolean);
+  if (ground && globe && ground.credit.text) foot.unshift(html`Map: ${ground.credit.href ? html`<a href=${ground.credit.href} target="_blank" rel="noreferrer">${ground.credit.text}</a>` : ground.credit.text}`);
   useLayoutEffect(() => {
     map.current = start(box.current);
     return () => map.current.stop();
   }, []);
-  useLayoutEffect(() => { map.current.show({ ...props, streets, onStreets: (came) => setLost(!came) }); });
+  useLayoutEffect(() => { map.current.show({ ...props, ground, onGround: (came) => setLost(!came) }); });
   const button = (name, d, act) => html`<button type="button" aria-label=${name} title=${name} onClick=${act}>${icon(d)}</button>`;
-  return html`<div class="zm" ref=${box}>
+  return html`<div class=${`zm${ground && ground.dark && globe ? " zm-dark" : ""}`} ref=${box}>
     <canvas class="zm-ground" aria-hidden="true"></canvas>
     <canvas class="zm-items" tabindex="0" role="application" aria-roledescription="map" aria-label=${props.says}></canvas>
     <div class="zm-over">${props.children}</div>
@@ -1241,7 +1271,7 @@ export function ZoneMap(props) {
       ${button("Zoom out", "M3 8h10", () => map.current.zoom(1 / 1.5))}
       ${button("Show it all", "M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3", () => map.current.all())}
     </div>
-    <button type="button" class="zm-streets" aria-pressed=${streets} title="Streets under the zones, from openstreetmap.org" onClick=${turn}>Streets</button>
+    <${GroundPicker} choice=${choice} choose=${choose} quiet=${quiet} globe=${globe} />
     </div>
     <div class="zm-foot">
       ${foot.length ? html`<div class="zm-credit">${foot.map((line) => html`<div>${line}</div>`)}</div>` : null}
@@ -1249,6 +1279,12 @@ export function ZoneMap(props) {
     </div>
     <div class="zm-tip" aria-hidden="true" hidden></div>
   </div>`;
+}
+
+// where the zones are on the earth: "west,south,east,north"
+function regionOf(zones) {
+  const { globe: { lon, lat, east, north } } = zones, [x0, y0, x1, y1] = geometry(zones).box;
+  return [lon + x0 / east, lat + y0 / north, lon + x1 / east, lat + y1 / north].map((side) => side.toFixed(4)).join();
 }
 
 // A small still map with the same zones and colours, and a ring at one of them
@@ -1263,7 +1299,7 @@ export function MiniMap({ zones, shade, frame, ring, width = 116, height = 74 })
     canvas.width = Math.round(width * r);
     canvas.height = Math.round(height * r);
     const c = canvas.getContext("2d", { alpha: false });
-    drawZones(c, g, v, r, shade, true);
+    drawZones(c, g, v, r, shade, LIGHT, true);
     if (ring === undefined || ring === null || !isPoint([g.x[ring], g.y[ring]])) return;
     for (const [w, stroke] of [[3.4, WHITE], [1.8, INK]]) {
       c.beginPath();

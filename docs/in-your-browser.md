@@ -1,7 +1,7 @@
 # Run a model in your browser
 
 Open one page, change a number and run a real model, without installing anything. Python itself runs in the page, so there is no server and
-nothing you do is sent anywhere. (**Streets**, a button on the map of a household, asks openstreetmap.org for pictures of that place once you turn it on.)
+nothing you do is sent anywhere. (**Base map**, a button on the map of a household, asks openstreetmap.org for pictures of that place once you pick its map.)
 
 <p><a class="reference external" href="in-your-browser/index.html"><b>Open choicegraph in your browser</b></a> (it downloads about 40 MB and starts in some
 10 seconds)</p>
