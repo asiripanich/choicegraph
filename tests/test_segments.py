@@ -3,6 +3,7 @@
 import json
 import shutil
 from pathlib import Path
+from types import SimpleNamespace
 
 import polars as pl
 import pytest
@@ -14,6 +15,7 @@ from choicegraph.core.settings import extends, segments
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.settings.segments import Segment
 from choicegraph.errors import SpecError
+from choicegraph.machine import files
 from dashboard_city import make, seeds_of, shares, tours
 
 
@@ -365,3 +367,23 @@ def test_a_segment_over_seeds_has_the_range_of_each_change(city, capsys):
         43,
         44,
     ]
+
+
+@pytest.mark.parametrize("what", ["is taken away", "is replaced"])
+def test_a_file_that_changes_while_it_is_read_is_no_error(tmp_path, monkeypatch, what):
+    """The app reads it for the Results screen while it writes it, or takes it out with its last segment."""
+    file = tmp_path / segments.FILE
+    file.write_text("poor:\n  households: income < 60000\n", encoding="utf-8")
+    real, asked = Path.read_text, []
+
+    def read_text(self, *args, **more):
+        asked.append(self)
+        if len(asked) == 1 and what == "is replaced":
+            raise PermissionError(13, "Permission denied", str(self))  # Windows, in the instant of an os.replace
+        if len(asked) == 1:
+            file.unlink()
+        return real(self, *args, **more)
+
+    monkeypatch.setattr(files, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(Path, "read_text", read_text)
+    assert [name for name, _, _ in segments._entries(file)] == ([] if what == "is taken away" else ["poor"])
