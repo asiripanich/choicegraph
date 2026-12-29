@@ -93,8 +93,8 @@ def opened(browser, site):
     page.on("pageerror", lambda e: wrong.append(f"error: {e}"))
     page.on("console", lambda m: wrong.append(f"console: {m.text}") if m.type == "error" else None)
 
-    def go(project: Path):
-        build.build(folder / "app", project, pyodide=pyodide)
+    def go(*projects: Path):
+        build.build(folder / "app", *projects, pyodide=pyodide)
         page.goto(f"{address}/app/index.html")
         page.wait_for_selector(".in-tab:has-text('Everything runs in this tab'), .in-tab.wrong", timeout=120 * SECONDS)
         assert "Everything runs in this tab" in page.inner_text(".in-tab")
@@ -182,6 +182,31 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
     card = page.get_by_role("article", name="Map")
     card.get_by_role("listitem").first.wait_for()  # where it did, counted zone by zone
     assert card.locator("canvas").count()
+
+
+def test_another_example_is_a_page_of_its_own_with_its_own_data(opened, tmp_path):
+    asked = []
+    opened.page.on("request", lambda r: asked.append(r.url.rpartition("/")[2]))
+    page = opened(*(day_project.make(tmp_path / name) for name in ("myregion", "brisbane")))
+    bar, chosen = page.locator(".in-tab"), page.get_by_label("Example")
+    assert chosen.locator("option").all_inner_texts() == ["San Francisco Bay Area", "Brisbane"]
+    assert "small Brisbane" not in bar.inner_text() and "brisbane.tar.gz" not in asked
+
+    page.evaluate("location.hash = 'travel.trip_mode_choice'")
+    cell = page.locator(".sheet input.num").first
+    cell.fill("-3")
+    cell.press("Enter")
+    page.wait_for_selector("text=/1 change/")
+    page.once("dialog", lambda d: d.dismiss())  # it asks before the change is forgotten
+    chosen.select_option("Brisbane")
+    assert chosen.input_value() == "myregion" and "?example" not in page.url
+
+    page.once("dialog", lambda d: d.accept())
+    chosen.select_option("Brisbane")
+    page.wait_for_url("**?example=brisbane")
+    page.wait_for_selector(".in-tab:has-text('small Brisbane')", timeout=120 * SECONDS)
+    assert chosen.input_value() == "brisbane" and "brisbane.tar.gz" in asked
+    page.wait_for_selector(".proj:text-is('brisbane')")
 
 
 def test_a_page_that_gets_no_python_says_what_went_wrong_first(browser, site, tmp_path):

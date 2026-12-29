@@ -6,6 +6,7 @@ import importlib
 import io
 import shutil
 import sys
+import tarfile
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,6 +18,7 @@ import pytest
 import yaml
 
 from choicegraph.cli import main
+from choicegraph.core.estimation import estimation
 from choicegraph.core.settings import studies
 from choicegraph.core.settings.drawn import Changes
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -84,6 +86,29 @@ def test_an_estimation_of_the_home_that_plans_together_has_no_problems(name, unf
     assert f"{name}: no problems" in capsys.readouterr().out
 
 
+def test_the_small_one_of_the_browser_tab_has_no_problems(tmp_path, monkeypatch, capsys):
+    """scripts/ui_tab/build.py makes it of calibrated/, so a change of the models here is one there."""
+    monkeypatch.syspath_prepend(str(CITY.parents[1] / "scripts" / "ui_tab"))
+    import build as page
+
+    monkeypatch.setattr(page.subprocess, "run", lambda words, **_: main(words[3:]))
+    small = _copy(tmp_path / "whole") / "inputs"
+    (small / "README.md").write_text("whose data these are", encoding="utf-8")
+    with tarfile.open(tmp_path / "data.tar.gz", "w:gz") as tar:
+        tar.add(small / "README.md", "README.md")
+        for name in ("siblings", "bell", "stop_purposes", "stop_hours"):
+            tar.add(small / f"{name}.csv", f"inputs/{name}.csv")
+        tar.add(small / "bell.csv", "survey/trips.csv")
+    made = tmp_path / "brisbane"
+    page.make_brisbane(made, tmp_path / "data.tar.gz")
+    assert (made / "inputs/README.md").is_file() and (made / "survey/inputs/trips.csv").is_file()
+    assert main(["lint", str(made)]) == 0
+    assert "brisbane: no problems" in capsys.readouterr().out
+    for name, says in page.ESTIMATIONS.items():
+        its = estimation.read(ProjectDecl.load(made).chain, name)
+        assert its.description == says and its.survey == made / "survey"
+
+
 def test_what_is_available_never_asks_where_someone_works_or_studies():
     """The survey knows a workplace or school only of those who went there that day. A model that asks for it learns that
     everyone who studies goes to class."""
@@ -140,6 +165,27 @@ def test_a_policy_for_schools_sets_a_number_that_is_0_without_it(tmp_path, polic
     calibrated = _copy(tmp_path).parent / "calibrated"
     assert ProjectDecl.load(calibrated).constants.values[constant] == 0
     assert ProjectDecl.load(calibrated, scenario=policy).constants.values[constant] == value
+
+
+def test_the_zones_of_a_suburb_become_one(scripts):
+    """small.py, for the browser tab: nobody and no job is lost, a walk is mostly that of the near pairs, and a station keeps its place."""
+    small = importlib.import_module("small")
+    zone = pl.DataFrame({"zone_id": [1, 2, 3], "sa2": [30, 20, 30], "suburb": ["B", "A", "B"], "council": ["C"] * 3})
+    counts = {name: [1.0, 2.0, 4.0] for name in small.COUNTED}
+    joined = small.Joined(
+        zone.with_columns(
+            **{k: pl.Series(v) for k, v in counts.items()}, x=pl.Series([0.0, 9.0, 1.0]), y=pl.Series([0.0, 9.0, 1.0])
+        )
+    )
+    assert joined.of.tolist() == [2, 1, 2]
+    assert joined.zones().select("zone_id", "sa2", "suburb", "jobs").rows() == [(1, 20, "A", 2.0), (2, 30, "B", 5.0)]
+    apart = np.array([[1.0, 5, 9], [5, 1, 5], [9, 5, 1]])
+    mean, walk = joined.times("CAR_TIME__AM", apart), joined.times("WALK_DIST", apart)
+    assert mean[0].tolist() == pytest.approx([1, 5]) and 4 < mean[1, 1] < 6
+    assert walk[0].tolist() == pytest.approx([1, 5]) and 1 < walk[1, 1] < 2.5
+    assert joined.times("STATION", np.array([[0, 3, 0], [2, 0, 2], [0, 3, 0]])).tolist() == [[0, 1], [2, 0]]
+    seen = small.in_suburbs(pl.DataFrame({"origin": [3, 2, -1, None], "km": [1, 2, 3, 4]}), joined)
+    assert seen["origin"].to_list() == [2, 1, -1, None]
 
 
 def test_the_people_add_up_to_the_census_of_each_zone(scripts):

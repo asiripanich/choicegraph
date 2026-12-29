@@ -13,7 +13,8 @@ body { display: flex; flex-direction: column; }
 .in-tab .get:disabled { opacity: 0.6; }
 .in-tab .examples { white-space: nowrap; }
 .in-tab .examples[hidden] { display: none; }
-.in-tab .examples select { margin: -2px 0 -2px 6px; padding: 3px 6px; border: 1px solid rgb(255 255 255 / 0.55); border-radius: 7px; background: var(--ink); color: inherit; font: inherit; }
+.in-tab .examples select { appearance: none; margin: -2px 0 -2px 6px; padding: 3px 26px 3px 9px; border: 1px solid rgb(255 255 255 / 0.55); border-radius: 7px; font: inherit; color: inherit; cursor: pointer;
+  background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='white' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 9px center; }  /* Safari draws its own in light colours */
 .in-tab[hidden] { display: none; }
 .in-tab.wrong { background: var(--bad, #a11); }
 .in-tab :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
@@ -22,4 +23,5 @@ body { display: flex; flex-direction: column; }
   .in-tab .shut { width: 40px; height: 40px; margin: -6px -12px -6px -18px; }
   .in-tab a, .in-tab .get, .in-tab .examples { order: 1; }
   .in-tab .get { padding: 6px 11px; }
+  .in-tab .examples select { padding-block: 6px; }
 }

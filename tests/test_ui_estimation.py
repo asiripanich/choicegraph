@@ -1,7 +1,10 @@
 """`choicegraph ui`: an estimation, from what it can be fitted to until its values are the project's own."""
 
 import json
+import shutil
+import sys
 import time
+from pathlib import Path
 
 import polars as pl
 import pytest
@@ -13,6 +16,9 @@ from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.workspace import Workspace
 from surveydata import make_city, make_survey
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ui_tab"))
+import tab  # found on the path set above
 
 HOUSEHOLDS = 400
 OBSERVED = {"tour_mode": {"observed": "tours.said"}}
@@ -231,3 +237,35 @@ def test_it_runs_in_a_process_of_its_own_and_can_be_stopped(app):
         time.sleep(0.1)
     assert now["status"] == "stopped"
     assert not (app.root / "runs/modes/estimation/fit.json").exists()
+
+
+def test_in_a_browser_tab_the_worker_of_a_run_does_the_fit(app, city, tmp_path, monkeypatch):
+    """scripts/ui_tab/tab.py: no process is started there. The page takes the order to a worker, and what it says back."""
+    new(app)
+    worker = shutil.copytree(city, tmp_path / "worker" / "city")
+    shutil.copytree(tmp_path / "survey", tmp_path / "worker" / "survey")
+    for name in ("stdout", "stderr"):
+        monkeypatch.setattr(sys, name, getattr(sys, name))  # which the command changes, as it does the folder
+    monkeypatch.chdir(tmp_path)
+    asked = []
+    there = tab.App(str(city), lambda **more: asked.append(more))
+
+    def ask(route, body=None):
+        status, text = there.answer(route, {}, None if body is None else json.dumps(body))
+        return json.loads(text) if status == 200 else json.loads(text)["error"]
+
+    assert ask("estimate", {"name": "modes"})["status"] == "running"
+    assert "still going" in ask("run", {"name": "beside"}) and len(asked) == 1
+    assert ask("estimate", {"stop": True})["status"] == "stopped" and asked[1] == {"stop": 1}
+    there.runner.heard(1, {"text": "late", "code": 0})
+    assert "late" not in ask("estimation/going")["lines"]
+
+    assert ask("estimate", {"name": "modes"})["status"] == "running"
+    order = asked[-1]
+    argv = [str(worker) if a == str(there.runner.root) else a for a in order["argv"]]
+    tab.run(str(worker), argv, order["files"], order["gone"], lambda **said: there.runner.heard(order["run"], said))
+    now = ask("estimation/going")
+    assert now["status"] == "finished", now["lines"]
+    assert "coefficients fitted" in "\n".join(now["lines"])
+    assert (city / "runs/modes/estimation/report.md").is_file()
+    assert (city / "scenarios/modes_estimated.yaml").is_file()
