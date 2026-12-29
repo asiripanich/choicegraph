@@ -1,0 +1,85 @@
+# from ActivitySim's tour_scheduling_atwork.csv
+type: mnl
+unit: tours
+filter: chooser.tour_category == 'atwork'
+alternatives_from: tdd_alts
+files:
+  tdd_alts: tour_departure_and_duration_alternatives.csv
+sequence:
+  rounds: tour_num
+  timetable: parent_tour
+  inside:
+  - start
+  - end
+  keep:
+  - start
+  - end
+  - duration
+prepare:
+  derived:
+    od_distance: skim('SOV_DIST', 'MD', parent_tour.destination, destination)
+utilities:
+- |-
+  p.coef_Female_Departure_after_1230_pm_Linear * where(person.female and alt.start > 19, where(alt.start <= 19, min(19 - alt.start, 48), 0) + where(alt.start > 19, min(alt.start - 19, 48), 0), 0)
+- |-
+  p.coef_Parttime_worker_Departure_after_1230_pm__Linear * where(person.ptype == 2 and alt.start > 19, where(alt.start <= 19, min(19 - alt.start, 48), 0) + where(alt.start > 19, min(alt.start - 19, 48), 0), 0)
+- |-
+  p.coef_Parttime_worker_Duration_greater_than_0p5_hours_depart_and_arrive_in_the_same_period * where(person.ptype == 2 and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_Low_income_lt25000_Duration_less_than_0p5_hours_depart_and_arrive_in_the_same_period * where(person.is_income_less25K and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_Med_income_25k_to_60k_Duration_less_than_0p5_hours_depart_and_arrive_in_the_same_period * where(person.is_income_25K_to_60K and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_Med_income_25k_to_60k_Duration_greater_than_0p5_hours * where(person.is_income_25K_to_60K and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_Medhigh_income_60k_to_120k_Duration_greater_than_0p5_hours * where(person.is_income_60K_to_120K and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_Distance_to_destination_Duration_less_than_0p5_hours_depart_and_arrive_in_the_same_period * where(alt.duration < 1, (where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0)) * chooser.od_distance, 0)
+- |-
+  p.coef_Distance_to_destination_Duration_greater_than_0p5_hours * where(alt.duration > 1, (where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0)) * chooser.od_distance, 0)
+- |-
+  p.coef_Subtour_purpose_Business_Departure_before_1200_pm__Linear * where(chooser.tour_type == 'business' and alt.start < 19, where(alt.start <= 19, min(19 - alt.start, 48), 0) + where(alt.start > 19, min(alt.start - 19, 48), 0), 0)
+- |-
+  p.coef_Subtour_purpose_Business_Departure_after_1230_pm_Linear * where(chooser.tour_type == 'business' and alt.start > 19, where(alt.start <= 19, min(19 - alt.start, 48), 0) + where(alt.start > 19, min(alt.start - 19, 48), 0), 0)
+- |-
+  p.coef_Subtour_purpose_Business_Duration_greater_than_0p5_hours * where(chooser.tour_type == 'business' and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_Subtour_purpose_Eatout_Departure_before_1200_pm__Linear * where(chooser.tour_type == 'eat' and alt.start < 19, where(alt.start <= 19, min(19 - alt.start, 48), 0) + where(alt.start > 19, min(alt.start - 19, 48), 0), 0)
+- |-
+  p.coef_Subtour_purpose_Eatout_Departure_after_1230_pm_Linear * where(chooser.tour_type == 'eat' and alt.start > 19, where(alt.start <= 19, min(19 - alt.start, 48), 0) + where(alt.start > 19, min(alt.start - 19, 48), 0), 0)
+- |-
+  p.coef_Subtour_purpose_Eatout_Duration_less_than_0p5_hours_depart_and_arrive_in_the_same_period * where(chooser.tour_type == 'eat' and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_Shift_for_every_30_minutes_before_1030_am_Linear * where(alt.start < 16, where(alt.start < 16, min(16 - alt.start, 9), 0) + where(alt.start > 21, min(alt.start - 21, 11), 0), 0)
+- p.coef_start_Before_1100_AM * (alt.start < 17)
+- p.coef_start_1100_AM_1130_AM * (alt.start == 17)
+- p.coef_start_1130_AM_1200_PM * (alt.start == 18)
+- p.coef_start_1200_AM_1230_PM * (alt.start == 19)
+- p.coef_start_1230_PM_0100_PM * (alt.start == 20)
+- p.coef_start_After_0100_PM * (alt.start > 20)
+- |-
+  p.coef_Shift_for_every_30_minutes_after_130_pm_Square_Root * where(alt.start > 21, (where(alt.start < 16, min(16 - alt.start, 9), 0) + where(alt.start > 21, min(alt.start - 21, 11), 0)) ** 0.5, 0)
+- |-
+  p.coef_Shift_for_every_30_minutes_before_1130_am_Linear * where(alt.end < 18, where(alt.end < 14, min(14 - alt.end, 9), 0) + where(alt.end > 24, min(alt.end - 24, 10), 0), 0)
+- p.coef_end_Before_1200_PM * (alt.end < 19)
+- p.coef_end_1200_AM_1230_PM * (alt.end == 19)
+- p.coef_end_1230_PM_0100_PM * (alt.end == 20)
+- p.coef_end_0100_PM_0130_PM * (alt.end == 21)
+- p.coef_end_0130_PM_0200_PM * (alt.end == 22)
+- p.coef_end_0200_PM_0230_PM * (alt.end == 23)
+- p.coef_end_After_0230_PM * (alt.end > 23)
+- |-
+  p.coef_Shift_for_every_30_minutes_after_300_pm_Linear * where(alt.end > 24, where(alt.end < 14, min(14 - alt.end, 9), 0) + where(alt.end > 24, min(alt.end - 24, 10), 0), 0)
+- p.coef_0_hrs * (alt.duration == 0)
+- p.coef_0p5_hrs * (alt.duration == 1)
+- p.coef_1_hrs * (alt.duration == 2)
+- p.coef_1p5hrs * (alt.duration == 3)
+- p.coef_2_hrs * (alt.duration == 4)
+- p.coef_Longer_than_2_hrs * (alt.duration > 4)
+- |-
+  p.coef_Shift_for_every_30_minutes_more_than_2p5_hrs_Square_Root * where(alt.duration > 5, (where(alt.duration < 0, min(0 - alt.duration, 47), 0) + where(alt.duration > 5, min(alt.duration - 5, 13), 0)) ** 0.5, 0)
+- p.coef_Calibration_Constant_Departure_eq_18 * (alt.start == 18)
+- p.coef_Calibration_Constant_Departure_eq_19 * (alt.start == 19)
+- p.coef_Calibration_Constant_Arrival_eq_20 * (alt.end == 20)
+- p.coef_Calibration_Constant_Arrival_eq_21 * (alt.end == 21)
+availability: tt.fits

@@ -1,0 +1,143 @@
+use: mandatory_tour_scheduling
+
+# from ActivitySim's tour_scheduling_university.csv
+type: mnl
+unit: tours
+alternatives_from: tdd_alts
+files:
+  tdd_alts: tour_departure_and_duration_alternatives.csv
+sequence:
+  rounds: tour_num
+  timetable: person
+  carry:
+  - start
+  - end
+  keep:
+  - start
+  - end
+  - duration
+filter: chooser.tour_type == 'school' and person.is_university
+prepare:
+  derived:
+    tour_purpose: where(tour_type == 'school' and person.is_university, 'univ', tour_type)
+    origin: person.home_zone_id
+    auto_ownership: person.household.auto_ownership
+    hhsize: person.household.hhsize
+    num_workers: person.household.num_workers
+    age: person.age
+    density_index: person.household.home_zone_id.density_index
+    parent_tour_mode: ''''''
+    is_mandatory: 'True'
+    is_joint: 'False'
+    is_atwork_subtour: 'False'
+    is_escort: 'False'
+    free_parking_available: tour_type == 'work' and person.free_parking_at_work
+    I_PCT10TO20: person.household.I_PCT10TO20
+    I_PCT20TO40: person.household.I_PCT20TO40
+    I_PCTLT10K: person.household.I_PCTLT10K
+    PARKRATE: person.household.PARKRATE
+    home_zone_id: person.household.home_zone_id
+    is_adult: person.is_adult
+    is_age1617: person.is_age1617
+    is_age1622: person.is_age1622
+    is_age4059: person.is_age4059
+    is_age6079: person.is_age6079
+    is_age60plus: person.is_age60plus
+    is_ageless40: person.is_ageless40
+    is_driving_age: person.is_driving_age
+    is_female: person.is_female
+    is_hh_with_child_16plus: person.is_hh_with_child_16plus
+    is_hh_with_child_less16: person.is_hh_with_child_less16
+    is_hhsize1: person.is_hhsize1
+    is_high_income: person.household.is_high_income
+    is_income_10K_20K: person.is_income_10K_20K
+    is_income_20K_40K: person.is_income_20K_40K
+    is_income_less10K: person.is_income_less10K
+    is_income_less50K: person.is_income_less50K
+    is_k12: person.is_k12
+    is_low_income: person.household.is_low_income
+    is_male: person.is_male
+    is_medium_income: person.household.is_medium_income
+    is_no_income: person.is_no_income
+    is_nonworker_adult: person.is_nonworker_adult
+    is_predrive: person.is_predrive
+    is_rural_or_exurban: person.is_rural_or_exurban
+    is_tour: 'True'
+    is_very_high_income: person.household.is_very_high_income
+    is_worker: person.is_worker
+coefficients: mandatory_tour_scheduling_univ.csv
+utilities:
+- 0.384091138 * logsum.tour_mode_choice
+- |-
+  0.246389489 * ((person.is_income_less25K and alt.start < 11) * (min(11 - alt.start, 8) * (alt.start <= 11) + min(alt.start - 11, 22) * (alt.start > 11)))
+- |-
+  -0.262288853 * ((person.is_income_less25K and alt.duration < 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)))
+- |-
+  -0.039079271 * ((person.is_income_60K_to_120K and alt.start > 11) * (min(11 - alt.start, 8) * (alt.start <= 11) + min(alt.start - 11, 22) * (alt.start > 11)))
+- |-
+  -0.041536976 * ((person.is_income_60K_to_120K and alt.duration > 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)))
+- |-
+  -0.039306518 * ((person.is_income_greater120K and alt.start > 11) * (min(11 - alt.start, 8) * (alt.start <= 11) + min(alt.start - 11, 22) * (alt.start > 11)))
+- |-
+  0.055344625 * ((person.age >= 41 and alt.start > 11) * (min(11 - alt.start, 8) * (alt.start <= 11) + min(alt.start - 11, 22) * (alt.start > 11)))
+- |-
+  -0.152498075 * ((person.age >= 41 and alt.duration < 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)))
+- |-
+  0.006869786 * ((alt.start < 11) * (min(11 - alt.start, 8) * (alt.start <= 11) + min(alt.start - 11, 22) * (alt.start > 11)) * person.distance_to_school)
+- |-
+  0.003686402 * ((alt.start > 11) * (min(11 - alt.start, 8) * (alt.start <= 11) + min(alt.start - 11, 22) * (alt.start > 11)) * person.distance_to_school)
+- |-
+  -0.04027172 * ((alt.duration < 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)) * person.distance_to_school)
+- |-
+  0.003803244 * ((alt.duration > 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)) * person.distance_to_school)
+- |-
+  0.041070113 * ((alt.duration < 8) * abs(min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)) ** 0.5 * person.distance_to_school)
+- |-
+  -0.29166292 * ((((chooser.tour_count > 1 and chooser.tour_num > 1) and chooser.tour_type == 'work') and alt.start > 11) * (min(11 - alt.start, 8) * (alt.start <= 11) + min(alt.start - 11, 22) * (alt.start > 11)))
+- |-
+  -0.482292817 * ((((chooser.tour_count > 1 and chooser.tour_num > 1) and chooser.tour_type == 'work') and alt.duration < 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)))
+- |-
+  -0.364624965 * ((((chooser.tour_count > 1 and chooser.tour_num > 1) and chooser.tour_type == 'work') and alt.duration > 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)))
+- |-
+  -0.286206955 * ((((chooser.tour_count > 1 and chooser.tour_num > 1) and chooser.tour_type == 'school') and alt.start > 11) * (min(11 - alt.start, 8) * (alt.start <= 11) + min(alt.start - 11, 22) * (alt.start > 11)))
+- |-
+  0.30341795 * ((((chooser.tour_count > 1 and chooser.tour_num > 1) and chooser.tour_type == 'school') and alt.duration < 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)))
+- |-
+  -0.247436221 * ((((chooser.tour_count > 1 and chooser.tour_num > 1) and chooser.tour_type == 'school') and alt.duration > 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)))
+- |-
+  -0.211059285 * (((chooser.tour_count > 1 and chooser.tour_num > 1) and alt.duration < 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)))
+- |-
+  -0.35316727 * (((chooser.tour_count > 1 and chooser.tour_num > 1) and alt.duration > 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)))
+- |-
+  -0.947594485 * ((alt.start < 9) * (min(9 - alt.start, 6) * (alt.start < 9) + min(alt.start - 13, 20) * (alt.start > 13)))
+- -0.296228472 * (alt.start < 10)
+- -0.650538708 * (alt.start == 10)
+- -0.525569176 * (alt.start == 12)
+- -0.536008149 * (alt.start > 12)
+- |-
+  -0.500045988 * ((alt.start > 13) * (min(9 - alt.start, 6) * (alt.start < 9) + min(alt.start - 13, 20) * (alt.start > 13)) ** 0.5)
+- |-
+  -0.209375282 * ((alt.end < 24) * (min(24 - alt.end, 12) * (alt.end < 24) + min(alt.end - 28, 19) * (alt.end > 28)))
+- -0.962572172 * (alt.end < 25)
+- -0.627901132 * (alt.end == 25)
+- -0.190818088 * (alt.end == 27)
+- -0.66545038 * (alt.end > 27)
+- |-
+  -0.209562151 * ((alt.end > 28) * (min(24 - alt.end, 12) * (alt.end < 24) + min(alt.end - 28, 19) * (alt.end > 28)))
+- |-
+  0.503497689 * ((alt.end > 28) * (min(24 - alt.end, 12) * (alt.end < 24) + min(alt.end - 28, 19) * (alt.end > 28)) ** 0.5)
+- |-
+  0.225706446 * ((alt.duration < 9) * (min(9 - alt.duration, 7) * (alt.duration < 9) + min(alt.duration - 11, 25) * (alt.duration > 11)))
+- 0.03106769 * (alt.duration < 10)
+- 0.343447232 * (alt.duration > 10)
+- |-
+  -0.115312573 * ((alt.duration > 11) * (min(9 - alt.duration, 7) * (alt.duration < 9) + min(alt.duration - 11, 25) * (alt.duration > 11)) ** 0.5)
+logsums:
+  tour_mode_choice: tour_mode_choice.yaml
+logsum_inputs:
+  tour_mode_choice:
+    out_period: alt.out_period
+    in_period: alt.in_period
+    duration: alt.duration
+    has_hours: false
+availability: tt.fits

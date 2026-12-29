@@ -1,0 +1,53 @@
+# from ActivitySim's atwork_subtour_frequency.csv
+type: mnl
+unit: tours
+od:
+  orig: person.home_zone_id
+filter: chooser.tour_type == 'work'
+files:
+  subtour_alts: atwork_subtour_frequency_alternatives.csv
+prepare:
+  derived:
+    auto_ownership: person.household.auto_ownership
+    num_maint_shop_escort: person.num_maint_tours + person.num_shop_tours + person.num_escort_tours
+    num_joint_discr: person.n_joint_tour_tour_type_othdiscr
+    num_joint_maint_shop_eat: person.n_joint_tour_tour_type_othmaint_or_tour_tour_typ
+    work_tour_is_SOV: tour_mode == 'DRIVEALONEFREE' or tour_mode == 'DRIVEALONEPAY'
+    workplace_zone_id: person.workplace_zone_id
+alternatives:
+- no_subtours
+- eat
+- business1
+- maint
+- business2
+- eat_business
+utilities:
+- p.Dummy_for_full_time_worker[alt] * (person.ptype == 1)
+- p.Dummy_for_non_full_time_worker[alt] * (person.ptype != 1)
+- p.Dummy_for_person_types_4_7_non_workers[alt] * (person.ptype == 4 or person.ptype == 5)
+- p.Middle_HH_income_dummy[alt] * person.is_income_60K_to_120K
+- p.High_HH_income_dummy[alt] * person.is_income_greater60K
+- p.Zero_cars_owned_by_HH_dummy[alt] * (chooser.auto_ownership == 0)
+- |-
+  p.Individual_discretionary_tour_made_by_the_person_who_is_a_full_time_worker[alt] * ((person.ptype == 1) * person.num_discr_tours)
+- |-
+  p.Individual_discretionary_tour_made_by_the_person_who_is_a_part_time_worker[alt] * ((person.ptype == 2) * person.num_discr_tours)
+- p.Individual_eating_out_tour_made_by_the_person[alt] * person.num_eatout_tours
+- |-
+  p.Main_shop_escort_tour_allocated_to_the_person_who_is_a_full_time_worker[alt] * ((person.ptype == 1) * chooser.num_maint_shop_escort)
+- |-
+  p.Main_shop_escort_tour_allocated_to_the_person_who_is_a_part_time_worker[alt] * ((person.ptype == 2) * chooser.num_maint_shop_escort)
+- p.Participation_in_at_least_one_joint_shop_main_eat_tour[alt] * chooser.num_joint_maint_shop_eat
+- p.Participation_in_at_least_one_joint_discretionary_tour[alt] * chooser.num_joint_discr
+- p.Log_of_the_work_tour_duration[alt] * log(chooser.duration + 0.5)
+- p.Dummy_for_drive_alone_mode_for_the_work_tour[alt] * chooser.work_tour_is_SOV
+- p.Two_work_tours_implemented_by_the_person[alt] * (person.num_work_tours == 2)
+- |-
+  p.Workplace_urban_area_dummy_cbd_1_urban_2_3_suburban_4_5_6_rural_7[alt] * (person.work_zone_area_type < 4)
+- |-
+  p.Workplace_suburban_area_dummy_cbd_1_urban_2_3_suburban_4_5_6_rural_7[alt] * (person.work_zone_area_type > 3 and person.work_zone_area_type < 6)
+- p.Auto_accessibility_to_retail_for_work_taz_from_zonal_file[alt] * orig.auOpRetail
+- p.Walk_accessibility_to_retail_for_work_taz_from_zonal_file[alt] * orig.nmRetail
+- |-
+  p.Dummy_for_worker_or_student_with_non_mandatory_tour_s[alt] * ((person.is_worker or person.is_student) * person.num_non_mand)
+- p.At_work_sub_tour_alternative_specific_constant[alt]

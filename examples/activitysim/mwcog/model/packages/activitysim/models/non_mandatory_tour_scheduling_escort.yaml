@@ -1,0 +1,135 @@
+use: non_mandatory_tour_scheduling
+
+# from ActivitySim's tour_scheduling_nonmandatory_escort.csv
+type: mnl
+unit: tours
+filter: (chooser.tour_category == 'non_mandatory') and chooser.tour_type == 'escort'
+alternatives_from: tdd_alts
+files:
+  tdd_alts: tour_departure_and_duration_alternatives.csv
+sequence:
+  rounds: tour_num
+  timetable: person
+  carry:
+  - start
+  - end
+  keep:
+  - start
+  - end
+  - duration
+prepare:
+  derived:
+    num_adults: person.household.num_adults
+    num_children: person.household.num_children
+    auto_ownership: person.household.auto_ownership
+    num_person_joint_tours: person.n_joint
+    origin_to_destination_distance: skim('SOV_DIST', 'MD', person.home_zone_id, destination)
+utilities:
+- p.coef_escort_mode_choice_logsum * where(chooser.tour_type == 'escort', 0, 0)
+- |-
+  p.coef_escort_distance_to_destination_duration_less_than_30_minutes * where(alt.duration < 1, chooser.origin_to_destination_distance * (where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0)), 0)
+- |-
+  p.coef_escort_distance_to_destination_duration_greater_than_30_minutes * where(alt.duration > 1, chooser.origin_to_destination_distance * (where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0)), 0)
+- |-
+  p.coef_escort_fulltime_worker_departure_after_8_am_linear * where(person.ptype == 1 and alt.start > 10, where(alt.start <= 10, min(10 - alt.start, 7), 0) + where(alt.start > 10, min(alt.start - 10, 35), 0), 0)
+- |-
+  p.coef_escort_fulltime_worker_departure_after_3_am_linear * where(person.ptype == 1 and alt.start > 24, where(alt.start <= 24, min(24 - alt.start, 3), 0) + where(alt.start > 24, min(alt.start - 24, 9), 0), 0)
+- |-
+  p.coef_escort_fulltime_worker_duration_less_than_30_minutes * where(person.ptype == 1 and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_fulltime_worker_duration_greater_than_30_minutes * where(person.ptype == 1 and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_university_student_duration_less_than_30_minutes * where(person.ptype == 3 and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_non_driving_age_student_duration_greater_than_30_minutes * where((person.ptype == 7 or person.ptype == 8) and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_driving_age_student_duration_less_than_30_minutes * where(person.ptype == 6 and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_driving_age_student_duration_greater_than_30_minutes * where(person.ptype == 6 and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_pre_school_kid_duration_greater_than_30_minutes * where(person.ptype == 8 and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_med_high_income_duration_greater_than_30_minutes * where(person.is_income_60K_to_120K and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_households_with_no_kids_departure_before_7_30_am * where(chooser.num_children == 0 and alt.start < 10, where(alt.start <= 10, min(10 - alt.start, 7), 0) + where(alt.start > 10, min(alt.start - 10, 35), 0), 0)
+- |-
+  p.coef_escort_households_with_no_kids_departure_after_8_00_am * where(chooser.num_children == 0 and alt.start > 10, where(alt.start <= 10, min(10 - alt.start, 7), 0) + where(alt.start > 10, min(alt.start - 10, 35), 0), 0)
+- |-
+  p.coef_escort_households_with_no_kids_departure_before_2_30_pm * where(chooser.num_children == 0 and alt.start < 24, where(alt.start <= 24, min(24 - alt.start, 3), 0) + where(alt.start > 24, min(alt.start - 24, 9), 0), 0)
+- |-
+  p.coef_escort_households_with_no_kids_departure_after_3_00_pm * where(chooser.num_children == 0 and alt.start > 24, where(alt.start <= 24, min(24 - alt.start, 3), 0) + where(alt.start > 24, min(alt.start - 24, 9), 0), 0)
+- |-
+  p.coef_escort_households_with_no_kids_arrival_before_8_am * where(chooser.num_children == 0 and alt.end < 11, where(alt.end <= 11, min(11 - alt.end, 7), 0) + where(alt.end > 11, min(alt.end - 11, 35), 0), 0)
+- |-
+  p.coef_escort_households_with_no_kids_arrival_after_8_30_am * where(chooser.num_children == 0 and alt.end > 11, where(alt.end <= 11, min(11 - alt.end, 7), 0) + where(alt.end > 11, min(alt.end - 11, 35), 0), 0)
+- |-
+  p.coef_escort_households_with_no_kids_arrival_before_3_pm * where(chooser.num_children == 0 and alt.end < 25, where(alt.end <= 25, min(25 - alt.end, 3), 0) + where(alt.end > 25, min(alt.end - 25, 9), 0), 0)
+- |-
+  p.coef_escort_households_with_no_kids_arrival_after_3_30_pm * where(chooser.num_children == 0 and alt.end > 25, where(alt.end <= 25, min(25 - alt.end, 3), 0) + where(alt.end > 25, min(alt.end - 25, 9), 0), 0)
+- |-
+  p.coef_escort_pre_school_child_in_hh_with_mandatory_tour_departure_after_8_am * where(person.has_pre_school_child_with_mandatory > 0 and alt.start > 10, where(alt.start <= 10, min(10 - alt.start, 7), 0) + where(alt.start > 10, min(alt.start - 10, 35), 0), 0)
+- |-
+  p.coef_escort_pre_school_child_in_hh_with_mandatory_tour_departure_after_3_pm * where(person.has_pre_school_child_with_mandatory > 0 and alt.start > 24, where(alt.start <= 24, min(24 - alt.start, 3), 0) + where(alt.start > 24, min(alt.start - 24, 9), 0), 0)
+- |-
+  p.coef_escort_pre_school_child_in_hh_with_mandatory_tour_arrival_before_8_am * where(person.has_pre_school_child_with_mandatory > 0 and alt.end < 11, where(alt.end <= 11, min(11 - alt.end, 7), 0) + where(alt.end > 11, min(alt.end - 11, 35), 0), 0)
+- |-
+  p.coef_escort_pre_school_child_in_hh_with_mandatory_tour_arrival_before_3_pm * where(person.has_pre_school_child_with_mandatory > 0 and alt.end < 25, where(alt.end <= 25, min(25 - alt.end, 3), 0) + where(alt.end > 25, min(alt.end - 25, 9), 0), 0)
+- |-
+  p.coef_escort_driving_age_school_child_in_hh_with_mandatory_tour_departure_after_8_am * where(person.has_driving_age_child_with_mandatory > 0 and alt.start > 10, where(alt.start <= 10, min(10 - alt.start, 7), 0) + where(alt.start > 10, min(alt.start - 10, 35), 0), 0)
+- |-
+  p.coef_escort_driving_age_school_child_in_hh_with_mandatory_tour_arrival_after_8_30_am * where(person.has_driving_age_child_with_mandatory > 0 and alt.end > 11, where(alt.end <= 11, min(11 - alt.end, 7), 0) + where(alt.end > 11, min(alt.end - 11, 35), 0), 0)
+- |-
+  p.coef_escort_driving_age_school_child_in_hh_with_mandatory_tour_arrival_after_3_30_pm * where(person.has_driving_age_child_with_mandatory > 0 and alt.end > 25, where(alt.end <= 25, min(25 - alt.end, 3), 0) + where(alt.end > 25, min(alt.end - 25, 9), 0), 0)
+- |-
+  p.coef_escort_number_of_autos_greater_than_number_of_adults_duration_greater_than_30_minutes * where((chooser.auto_ownership > 0 and chooser.auto_ownership > chooser.num_adults) and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_number_of_individual_tours_duration_greater_than_30_minutes * where(person.num_non_escort_tours > 0 and alt.duration > 1, (where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0)) * person.num_non_escort_tours, 0)
+- |-
+  p.coef_escort_number_of_joint_tours_duration_greater_than_30_minutes * where(alt.duration > 1, (where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0)) * person.num_joint_tours, 0)
+- |-
+  p.coef_escort_departure_constant_shift_for_every_30_minutes_before_6_30_am_linear * where(alt.start < 8, where(alt.start < 8, min(8 - alt.start, 4), 0) + where(alt.start > 13, min(alt.start - 13, 28), 0), 0)
+- p.coef_escort_departure_constant_before_7_am * (alt.start < 9)
+- p.coef_escort_departure_constant_7_am_to_7_30_am * (alt.start == 9)
+- p.coef_escort_departure_constant_7_30_am_to_8_am * (alt.start == 10)
+- p.coef_escort_departure_constant_8_am_to_8_30_am * (alt.start == 11)
+- p.coef_escort_departure_constant_8_30_am_to_9_am * (alt.start == 12)
+- p.coef_escort_departure_constant_after_9_am * (alt.start > 12)
+- p.coef_escort_departure_constant_1_30_pm_to_2_pm * (alt.start == 22)
+- p.coef_escort_departure_constant_2_pm_to_2_30_pm * (alt.start == 23)
+- p.coef_escort_departure_constant_2_30_pm_to_3_pm * (alt.start == 24)
+- p.coef_escort_departure_constant_3_pm_to_3_30_pm * (alt.start == 25)
+- p.coef_escort_departure_constant_after_3_30_pm * (alt.start > 25)
+- |-
+  p.coef_escort_departure_constant_shift_for_every_30_minutes_after_9_30_am_linear * where(alt.start > 13, where(alt.start < 8, min(8 - alt.start, 4), 0) + where(alt.start > 13, min(alt.start - 13, 28), 0), 0)
+- |-
+  p.coef_escort_departure_constant_shift_for_every_30_minutes_after_4_pm_linear * where(alt.start > 26, where(alt.start < 0, min(0 - alt.start, 48), 0) + where(alt.start > 26, min(alt.start - 26, 15), 0), 0)
+- |-
+  p.coef_escort_arrival_constant_shift_for_every_30_minutes_before_6_30_am_linear * where(alt.end < 8, where(alt.end < 8, min(8 - alt.end, 2), 0) + where(alt.end > 13, min(alt.end - 13, 30), 0), 0)
+- p.coef_escort_arrival_constant_before_7_am * (alt.end < 9)
+- p.coef_escort_arrival_constant_7_am_to_7_30_am * (alt.end == 9)
+- p.coef_escort_arrival_constant_7_30_am_to_8_am * (alt.end == 10)
+- p.coef_escort_arrival_constant_8_am_to_8_30_am * (alt.end == 11)
+- p.coef_escort_arrival_constant_8_30_am_to_9_am * (alt.end == 12)
+- p.coef_escort_arrival_constant_after_9_am * (alt.end > 12)
+- p.coef_escort_arrival_constant_2_30_pm_to_3_pm * (alt.end == 24)
+- p.coef_escort_arrival_constant_3_pm_to_3_30_pm * (alt.end == 25)
+- p.coef_escort_arrival_constant_3_30_pm_to_4_pm * (alt.end == 26)
+- p.coef_escort_arrival_constant_4_pm_to_4_30_pm * (alt.end == 27)
+- p.coef_escort_arrival_constant_after_4_30_pm * (alt.end > 27)
+- |-
+  p.coef_escort_arrival_constant_shift_for_every_30_minutes_after_9_30_am_linear * where(alt.end > 13, where(alt.end < 8, min(8 - alt.end, 2), 0) + where(alt.end > 13, min(alt.end - 13, 30), 0), 0)
+- |-
+  p.coef_escort_arrival_constant_shift_for_every_30_minutes_after_5_pm_linear * where(alt.end > 28, where(alt.end < 0, min(0 - alt.end, 48), 0) + where(alt.start > 28, min(alt.end - 28, 15), 0), 0)
+- p.coef_escort_duration_constant_0_hour * (alt.duration == 0)
+- p.coef_escort_duration_constant_30_minutes * (alt.duration == 1)
+- p.coef_escort_duration_constant_1_hour * (alt.duration == 2)
+- p.coef_escort_duration_constant_1_hour_30_minutes * (alt.duration == 3)
+- p.coef_escort_duration_constant_2_hours * (alt.duration == 4)
+- p.coef_escort_duration_constant_longer_than_2_hours * (alt.duration > 4)
+- p.coef_escort_calibration_constant_duration_1 * (alt.duration == 0)
+- p.coef_escort_calibration_constant_duration_2 * (alt.duration == 1)
+- p.coef_escort_calibration_constant_departure_9 * (alt.start == 9)
+- p.coef_escort_calibration_constant_departure_10 * (alt.start == 10)
+- p.coef_escort_calibration_constant_departure_23 * (alt.start == 23)
+- p.coef_escort_calibration_constant_departure_24 * (alt.start == 24)
+availability: tt.fits

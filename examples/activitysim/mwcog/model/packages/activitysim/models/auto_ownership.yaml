@@ -1,0 +1,41 @@
+# from ActivitySim's auto_ownership.csv
+type: mnl
+unit: households
+od:
+  orig: chooser.home_zone_id
+alternatives:
+- 0
+- 1
+- 2
+- 3
+- 4
+utilities:
+- p.drivers_2[alt] * (chooser.num_drivers == 2)
+- p.drivers_3[alt] * (chooser.num_drivers == 3)
+- p.drivers_4_up[alt] * (chooser.num_drivers > 3)
+- p.persons_16_17[alt] * chooser.num_children_16_to_17
+- p.persons_18_24[alt] * chooser.num_college_age
+- p.persons_25_34[alt] * chooser.num_young_adults
+- p.presence_children_0_4[alt] * (chooser.num_young_children > 0)
+- p.presence_children_5_17[alt] * (chooser.num_children_5_to_15 + chooser.num_children_16_to_17 > 0)
+- p.num_workers_clip_3[alt] * min(chooser.num_workers, 3)
+- p.hh_income_0_30k[alt] * min(max(chooser.income_in_thousands, 0), 30)
+- p.hh_income_30_75k[alt] * min(max(chooser.income_in_thousands - 30, 0), 45)
+- p.hh_income_75k_up[alt] * min(max(chooser.income_in_thousands - 75, 0), 50)
+- p.density_0_10_no_workers[alt] * ((chooser.num_workers == 0) * min(max(orig.density_index, 0), 10))
+- p.density_10_up_no_workers[alt] * ((chooser.num_workers == 0) * max(orig.density_index - 10, 0))
+- p.density_0_10_workers[alt] * ((chooser.num_workers > 0) * min(max(orig.density_index, 0), 10))
+- p.density_10_up_workers[alt] * ((chooser.num_workers > 0) * max(orig.density_index - 10, 0))
+- p.asc[alt]
+- |-
+  p.coef_retail_auto_no_workers[alt] * ((chooser.num_workers == 0) * (0.66 * orig.auPkRetail + 0.34 * orig.auOpRetail))
+- |-
+  p.coef_retail_auto_workers[alt] * ((chooser.num_workers > 0) * (0.66 * orig.auPkRetail + 0.34 * orig.auOpRetail))
+- |-
+  p.coef_retail_transit_no_workers[alt] * ((chooser.num_workers == 0) * (0.66 * orig.trPkRetail + 0.34 * orig.trOpRetail))
+- |-
+  p.coef_retail_transit_workers[alt] * ((chooser.num_workers > 0) * (0.66 * orig.trPkRetail + 0.34 * orig.trOpRetail))
+- p.coef_retail_non_motor[alt] * ((chooser.num_workers == 0) * orig.nmRetail)
+- p.coef_retail_non_motor[alt] * ((chooser.num_workers > 0) * orig.nmRetail)
+- |-
+  p.auto_time_saving_per_worker[alt] * where(chooser.num_workers > 0, chooser.hh_work_auto_savings_ratio / chooser.num_workers, 0)

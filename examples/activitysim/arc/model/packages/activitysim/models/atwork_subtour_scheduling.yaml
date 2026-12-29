@@ -1,0 +1,89 @@
+# from ActivitySim's tour_scheduling_atwork.csv
+type: mnl
+unit: tours
+filter: chooser.tour_category == 'atwork'
+alternatives_from: tdd_alts
+files:
+  tdd_alts: tour_departure_and_duration_alternatives.csv
+sequence:
+  rounds: tour_num
+  timetable: parent_tour
+  inside:
+  - start
+  - end
+  keep:
+  - start
+  - end
+  - duration
+prepare:
+  derived:
+    od_distance: skim('SOV_FREE_DISTANCE', 'MD', parent_tour.destination, destination)
+coefficients: atwork_subtour_scheduling.csv
+utilities:
+- |-
+  0.05574558 * where(person.is_female and alt.start > 19, where(alt.start <= 19, min(19 - alt.start, 48), 0) + where(alt.start > 19, min(alt.start - 19, 48), 0), 0)
+- |-
+  0.129291333 * where(person.ptype == 2 and alt.start > 19, where(alt.start <= 19, min(19 - alt.start, 48), 0) + where(alt.start > 19, min(alt.start - 19, 48), 0), 0)
+- |-
+  0.162008704 * where(person.ptype == 2 and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  0.885322446 * where(person.is_income_less25K and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  0.526935246 * where(person.is_income_25K_to_60K and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  -0.081917021 * where(person.is_income_25K_to_60K and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  -0.068358924 * where(person.is_income_60K_to_120K and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  1.191378628 * where(person.work_segment == 5 and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  0.123072852 * where(person.work_segment == 5 and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  0.791205377 * where(person.work_segment == 3 and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  -0.292363361 * where(alt.duration < 1, (where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0)) * chooser.od_distance, 0)
+- |-
+  0.006885922 * where(alt.duration > 1, (where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0)) * chooser.od_distance, 0)
+- |-
+  0.268963895 * where(chooser.tour_type == 'business' and alt.start < 19, where(alt.start <= 19, min(19 - alt.start, 48), 0) + where(alt.start > 19, min(alt.start - 19, 48), 0), 0)
+- |-
+  0.17631122 * where(chooser.tour_type == 'business' and alt.start > 19, where(alt.start <= 19, min(19 - alt.start, 48), 0) + where(alt.start > 19, min(alt.start - 19, 48), 0), 0)
+- |-
+  0.362189199 * where(chooser.tour_type == 'business' and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  -0.250770206 * where(chooser.tour_type == 'eat' and alt.start < 19, where(alt.start <= 19, min(19 - alt.start, 48), 0) + where(alt.start > 19, min(alt.start - 19, 48), 0), 0)
+- |-
+  -0.169861029 * where(chooser.tour_type == 'eat' and alt.start > 19, where(alt.start <= 19, min(19 - alt.start, 48), 0) + where(alt.start > 19, min(alt.start - 19, 48), 0), 0)
+- |-
+  -0.678939929 * where(chooser.tour_type == 'eat' and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 47), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  -0.731880037 * where(alt.start < 16, where(alt.start <= 16, min(16 - alt.start, 9), 0) + where(alt.start > 21, min(alt.start - 21, 11), 0), 0)
+- -2.176744062 * (alt.start < 17)
+- -1.190017952 * (alt.start == 17)
+- -0.198229872 * (alt.start == 18)
+- -0.084950396 * (alt.start == 20)
+- -0.205562723 * (alt.start > 20)
+- |-
+  0.539088697 * where(alt.start > 21, (where(alt.start <= 16, min(16 - alt.start, 9), 0) + where(alt.start > 21, min(alt.start - 21, 11), 0)) ** 0.5, 0)
+- |-
+  0.414546555 * where(alt.end < 18, where(alt.end <= 14, min(14 - alt.end, 9), 0) + where(alt.end > 24, min(alt.end - 24, 10), 0), 0)
+- 0.279351638 * (alt.end < 19)
+- -0.045281832 * (alt.end == 19)
+- 0.214070736 * (alt.end == 20)
+- -0.69742748 * (alt.end == 22)
+- -1.284283533 * (alt.end == 23)
+- -2.119733896 * (alt.end > 23)
+- |-
+  -0.508006414 * where(alt.end > 24, where(alt.end <= 14, min(14 - alt.end, 9), 0) + where(alt.end > 24, min(alt.end - 24, 10), 0), 0)
+- -0.969734874 * (alt.duration == 0)
+- 0.177457256 * (alt.duration == 2)
+- -0.171124657 * (alt.duration == 3)
+- -0.4678094 * (alt.duration == 4)
+- -0.523935526 * (alt.duration > 4)
+- |-
+  -0.424301372 * where(alt.duration > 5, (where(alt.duration < 0, min(0 - alt.duration, 47), 0) + where(alt.duration > 5, min(alt.duration - 5, 13), 0)) ** 0.5, 0)
+- -0.045958531 * (alt.start == 18)
+- -0.099009925 * (alt.start == 19)
+- -0.0698094 * (alt.end == 20)
+- -0.064355276 * (alt.end == 21)
+availability: tt.fits

@@ -1,0 +1,96 @@
+# from ActivitySim's trip_destination.csv
+type: mnl
+unit: trips
+alternatives_from: zones
+od:
+  orig: chooser.origin
+  primary: chooser.tour_leg_dest
+  period: chooser.trip_period
+prepare:
+  derived:
+    hhsize: person.household.hhsize
+    auto_ownership: person.household.auto_ownership
+    is_atwork_subtour: tour.tour_category == 'atwork'
+    parent_tour_mode: where(tour.tour_category == 'atwork', tour.parent_tour.tour_mode, '')
+    tour_mode: tour.tour_mode
+    trip_period: |-
+      where(where(outbound, tour.start, tour.end) <= 7, 'EA', where(where(outbound, tour.start, tour.end) <= 12, 'AM', where(where(outbound, tour.start, tour.end) <= 23, 'MD', where(where(outbound, tour.start, tour.end) <= 31, 'PM', 'EV'))))
+    is_joint: tour.tour_category == 'joint'
+    tour_leg_dest: |-
+      where(outbound, tour.destination, where(tour.tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id))
+    age: person.age
+    destination_AE_LOCAL: |-
+      where(outbound, tour.destination.AE_LOCAL, where(tour.tour_category == 'atwork', person.workplace_zone_id.AE_LOCAL, person.household.home_zone_id.AE_LOCAL))
+    destination_AE_PRM: |-
+      where(outbound, tour.destination.AE_PRM, where(tour.tour_category == 'atwork', person.workplace_zone_id.AE_PRM, person.household.home_zone_id.AE_PRM))
+    destination_DISTRICT20: |-
+      where(outbound, tour.destination.DISTRICT20, where(tour.tour_category == 'atwork', person.workplace_zone_id.DISTRICT20, person.household.home_zone_id.DISTRICT20))
+    destination_parking_daily: |-
+      where(outbound, tour.destination.parking_daily, where(tour.tour_category == 'atwork', person.workplace_zone_id.parking_daily, person.household.home_zone_id.parking_daily))
+    destination_parking_hourly: |-
+      where(outbound, tour.destination.parking_hourly, where(tour.tour_category == 'atwork', person.workplace_zone_id.parking_hourly, person.household.home_zone_id.parking_hourly))
+    free_parking_at_work: person.free_parking_at_work
+    number_of_participants: tour.number_of_participants
+    origin_AE_LOCAL: origin.AE_LOCAL
+    origin_AE_PRM: origin.AE_PRM
+    origin_DISTRICT20: origin.DISTRICT20
+    origin_tot_acres: origin.tot_acres
+    origin_tot_emp: origin.tot_emp
+    origin_tot_pop: origin.tot_pop
+    person_umich_student: person.umich_student
+    person_umich_worker: person.umich_worker
+    ptype: person.ptype
+    tour_duration: tour.duration
+    tour_type: tour.tour_type
+    transit_pass_ownership: person.transit_pass_ownership
+    transit_pass_subsidy: person.transit_pass_subsidy
+    value_of_time: person.value_of_time
+logsums:
+  trip_mode_out: trip_mode_choice.yaml
+  trip_mode_back: trip_mode_choice.yaml
+logsum_inputs:
+  trip_mode_back:
+    origin: alt.zone_id
+sample:
+  size: 30
+  spec: trip_destination_sample.yaml
+utilities:
+- |-
+  p.coef_one * log(1 + p.size_G9_12[purpose] * dest.G9_12 + p.size_K_8[purpose] * dest.K_8 + p.size_Univ_Enrollment[purpose] * dest.Univ_Enrollment + p.size_e01_nrm[purpose] * dest.e01_nrm + p.size_e02_constr[purpose] * dest.e02_constr + p.size_e03_manuf[purpose] * dest.e03_manuf + p.size_e04_whole[purpose] * dest.e04_whole + p.size_e05_retail[purpose] * dest.e05_retail + p.size_e06_trans[purpose] * dest.e06_trans + p.size_e07_utility[purpose] * dest.e07_utility + p.size_e08_infor[purpose] * dest.e08_infor + p.size_e09_finan[purpose] * dest.e09_finan + p.size_e10_pstsvc[purpose] * dest.e10_pstsvc + p.size_e11_compmgt[purpose] * dest.e11_compmgt + p.size_e12_admsvc[purpose] * dest.e12_admsvc + p.size_e13_edusvc[purpose] * dest.e13_edusvc + p.size_e14_medfac[purpose] * dest.e14_medfac + p.size_e15_hospit[purpose] * dest.e15_hospit + p.size_e16_leisure[purpose] * dest.e16_leisure + p.size_e17_othsvc[purpose] * dest.e17_othsvc + p.size_e18_pubadm[purpose] * dest.e18_pubadm + p.size_tot_hhs[purpose] * dest.tot_hhs)
+- |-
+  p.distance_inbound[primary_purpose] * ((not chooser.is_joint and (not chooser.outbound)) * (od.DIST + dp.DIST))
+- |-
+  p.distance_outbound[primary_purpose] * ((not chooser.is_joint and chooser.outbound) * (od.DIST + dp.DIST))
+- p.coef_distance_joint[primary_purpose] * (chooser.is_joint * (od.DIST + dp.DIST))
+- p.coef_prox_home_outbound_work[primary_purpose] * (chooser.outbound * od.DIST)
+- p.coef_prox_home_inbound_work[primary_purpose] * ((not chooser.outbound) * dp.DIST)
+- p.coef_prox_dest_outbound_work[primary_purpose] * (chooser.outbound * dp.DIST)
+- p.coef_mode_choice_logsum * logsum.trip_mode_out
+- p.coef_mode_choice_logsum * logsum.trip_mode_back
+availability: |-
+  where(chooser.purpose == 'work', dest.e01_nrm + dest.e02_constr + dest.e03_manuf + dest.e04_whole + dest.e05_retail + dest.e06_trans + dest.e07_utility + dest.e08_infor + dest.e09_finan + dest.e10_pstsvc + dest.e11_compmgt + dest.e12_admsvc + dest.e13_edusvc + dest.e14_medfac + dest.e15_hospit + dest.e16_leisure + dest.e17_othsvc + dest.e18_pubadm, where(chooser.purpose == 'escort', dest.G9_12 + dest.K_8 + dest.e05_retail + dest.e14_medfac + dest.e15_hospit + dest.e16_leisure + dest.tot_hhs, where(chooser.purpose == 'shopping', dest.e05_retail + dest.e16_leisure + dest.e17_othsvc, where(chooser.purpose == 'eatout', dest.e05_retail + dest.e16_leisure + dest.tot_hhs, where(chooser.purpose == 'othmaint', dest.e04_whole + dest.e05_retail + dest.e09_finan + dest.e12_admsvc + dest.e13_edusvc + dest.e14_medfac + dest.e15_hospit + dest.e16_leisure + dest.e17_othsvc + dest.e18_pubadm + dest.tot_hhs, where(chooser.purpose == 'social', dest.e13_edusvc + dest.e15_hospit + dest.e16_leisure + dest.tot_hhs, where(chooser.purpose == 'othdiscr', dest.e05_retail + dest.e13_edusvc + dest.e14_medfac + dest.e15_hospit + dest.e16_leisure + dest.e17_othsvc + dest.tot_hhs, dest.Univ_Enrollment))))))) > 0 and not (logsum.trip_mode_out < -100) and not (logsum.trip_mode_back < -100)
+keys:
+  primary_purpose:
+    from: chooser.primary_purpose
+    values:
+    - work
+    - univ
+    - school
+    - escort
+    - shopping
+    - eatout
+    - othmaint
+    - social
+    - othdiscr
+    - atwork
+  purpose:
+    from: chooser.purpose
+    values:
+    - work
+    - escort
+    - shopping
+    - eatout
+    - othmaint
+    - social
+    - othdiscr
+    - univ

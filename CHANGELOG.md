@@ -10,6 +10,8 @@ can change between releases, and no compatibility shims are kept.
   ([The numbers of one coefficient](docs/ui-scenarios.md#the-numbers-of-one-coefficient)).
 - **One number of a coefficient can differ from the value for all**, in a scenario and in `project.yaml`: `coef_ivt[*]: -0.02` with `coef_ivt[work]: -0.03`. The more exact one counts, and so does a row of the CSV beside them.
   It stopped with "given twice" ([Changing a few coefficients](docs/concepts/changing-a-project.md#changing-a-few-coefficients)).
+- **ActivitySim's models can be read in the repository.** `examples/activitysim/NAME/model/` has the converted specs, coefficients and settings of
+  MTC, MTC extended, ARC, MWCOG, PSRC and SEMCOG, without any data ([Read a model without building it](docs/activitysim-models.md#read-a-model-without-building-it)).
 - **What picks a segment and what changes how formulas show no longer look the same in the browser app.** The buttons over a model's table say what they pick, such as **Purpose** or **Person type**, and the chosen one is violet.
   **Words**, **Names** and **Text** are a small grey switch in the head of the table, beside **Term**, and stay in sight as the table scrolls. What the colours mean stands in the bar under the table. On a phone each kind of
   segment is one row that scrolls sideways ([Reading a model](docs/ui.md#reading-a-model)).

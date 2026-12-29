@@ -71,6 +71,7 @@ jobs:
       # the kernels that one machine saved are compiled again on the next. Every x86-64 machine there runs x86-64-v3.
       NUMBA_CPU_NAME: ${{ matrix.os == 'macos-latest' && 'apple-m1' || 'x86-64-v3' }}
       NUMBA_CPU_FEATURES: ""
+      CHOICEGRAPH_ACTIVITYSIM_SOURCE: ${{ github.workspace }}/.activitysim_source
       # Python compiles a library's source as it is first imported. uv does it on all cores as it installs, or the first test
       # that imports AequilibraE (650 modules) pays for it, over the limit of a quick test on macOS.
       UV_COMPILE_BYTECODE: 1
@@ -144,6 +145,15 @@ jobs:
       - name: Make the kernel cache private
         if: runner.os != 'Windows'
         run: mkdir -p "$CHOICEGRAPH_CACHE" && chmod 0700 "$CHOICEGRAPH_CACHE"
+
+      # ActivitySim's source package, for the test that holds examples/activitysim/*/model against the import: from PyPI
+      # once, then from GitHub's cache.
+      - name: Keep ActivitySim's source package
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .activitysim_source
+          key: activitysim-1.6.0-source
+          enableCrossOsArchive: true
 
       # A test that takes 5 minutes hangs: its process then says where each thread stands and ends, and pytest names the test.
       - name: Run tests

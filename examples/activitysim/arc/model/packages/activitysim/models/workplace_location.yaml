@@ -1,0 +1,74 @@
+# from ActivitySim's workplace_location.csv
+type: mnl
+unit: persons
+filter: chooser.is_worker
+alternatives_from: zones
+od:
+  orig: chooser.home_zone_id
+  period: MD
+prepare:
+  derived:
+    tour_purpose: '''work'''
+    origin: home_zone_id
+    destination: home_zone_id
+    out_period: '''MD'''
+    in_period: '''EV'''
+    duration: 18
+    start: 16
+    end: 34
+    auto_ownership: household.auto_ownership_input
+    hhsize: household.hhsize
+    num_workers: household.num_workers
+    density_index: household.home_zone_id.density_index
+    number_of_participants: 1
+    parent_tour_mode: ''''''
+    is_mandatory: 'False'
+    is_joint: 'False'
+    is_atwork_subtour: 'False'
+    is_escort: 'False'
+    escortees_in_car: 0
+    free_parking_available: 'False'
+    I_PCT10TO20: household.I_PCT10TO20
+    I_PCT20TO40: household.I_PCT20TO40
+logsums:
+  tour_mode_choice: tour_mode_choice.yaml
+logsum_inputs:
+  tour_mode_choice:
+    tour_type: ''
+    is_tour: false
+    has_hours: false
+    number_of_participants: 1
+sample:
+  size: 30
+  spec: workplace_location_sample.yaml
+  cap_at_available: true
+utilities:
+- 0.65 * logsum.tour_mode_choice
+- 0.9833 * (alt.zone_id == household.home_zone_id)
+- 0.014674 * od.SOV_FREE_DISTANCE__MD
+- -0.000135 * od.SOV_FREE_DISTANCE__MD ** 2
+- 1.119e-06 * od.SOV_FREE_DISTANCE__MD ** 3
+- -0.7777058 * log(od.SOV_FREE_DISTANCE__MD)
+- -0.01817 * (chooser.is_low_income * od.SOV_FREE_DISTANCE__MD)
+- 0.008615 * (chooser.is_very_high_income * od.SOV_FREE_DISTANCE__MD)
+- -0.02001 * ((not chooser.is_fulltime_worker) * od.SOV_FREE_DISTANCE__MD)
+- -0.00547 * ((household.areatype == 5 or household.areatype == 6) * od.SOV_FREE_DISTANCE__MD)
+- -0.01748 * (household.areatype == 7 * od.SOV_FREE_DISTANCE__MD)
+- |-
+  log(1 + p.size_N11[work_segment] * dest.N11 + p.size_N21[work_segment] * dest.N21 + p.size_N22[work_segment] * dest.N22 + p.size_N23[work_segment] * dest.N23 + p.size_N313233[work_segment] * dest.N313233 + p.size_N42[work_segment] * dest.N42 + p.size_N4445[work_segment] * dest.N4445 + p.size_N4849[work_segment] * dest.N4849 + p.size_N51[work_segment] * dest.N51 + p.size_N52[work_segment] * dest.N52 + p.size_N53[work_segment] * dest.N53 + p.size_N54[work_segment] * dest.N54 + p.size_N55[work_segment] * dest.N55 + p.size_N56[work_segment] * dest.N56 + p.size_N61[work_segment] * dest.N61 + p.size_N62[work_segment] * dest.N62 + p.size_N71[work_segment] * dest.N71 + p.size_N72[work_segment] * dest.N72 + p.size_N81[work_segment] * dest.N81 + p.size_N92[work_segment] * dest.N92)
+- 2.853 * (household.auto_ownership_input == 0)
+- 1.409 * (household.auto_ownership_input < chooser.num_workers)
+- 0.11 * (chooser.is_low_income * od.SOV_FREE_DISTANCE__MD)
+- 0.01 * (chooser.is_fulltime_worker * od.SOV_FREE_DISTANCE__MD)
+- 0.003 * od.SOV_FREE_DISTANCE__MD
+availability: |-
+  where(chooser.work_segment == 1 or chooser.work_segment == 2 or chooser.work_segment == 4 or chooser.work_segment == 5, dest.N11 + dest.N21 + dest.N22 + dest.N23 + dest.N313233 + dest.N42 + dest.N4445 + dest.N4849 + dest.N51 + dest.N52 + dest.N53 + dest.N54 + dest.N55 + dest.N56 + dest.N61 + dest.N62 + dest.N71 + dest.N72 + dest.N81 + dest.N92, dest.N11 + dest.N22 + dest.N23 + dest.N313233 + dest.N42 + dest.N4445 + dest.N4849 + dest.N51 + dest.N52 + dest.N53 + dest.N54 + dest.N55 + dest.N56 + dest.N61 + dest.N62 + dest.N71 + dest.N72 + dest.N81 + dest.N92) > 0
+keys:
+  work_segment:
+    from: chooser.work_segment
+    values:
+    - 1
+    - 2
+    - 3
+    - 4
+    - 5

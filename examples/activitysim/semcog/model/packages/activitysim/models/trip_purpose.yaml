@@ -1,0 +1,19 @@
+# from ActivitySim's trip_purpose_probs.csv
+unit: trips
+prepare:
+  derived:
+    ptype: person.ptype
+    person_type: where(ptype == 1, 'PTYPE_FULL', where(ptype == 2, 'PTYPE_PART', where(ptype == 3, 'PTYPE_UNIVERSITY',
+      where(ptype == 4, 'PTYPE_NONWORK', where(ptype == 5, 'PTYPE_RETIRED', where(ptype == 6, 'PTYPE_DRIVING', where(ptype
+      == 7, 'PTYPE_SCHOOL', where(ptype == 8, 'PTYPE_PRESCHOOL', None))))))))
+    start: tour.start
+probabilities:
+  table: trip_purpose_probs.csv
+  match:
+  - primary_purpose
+  - outbound
+  - person_type
+  between:
+    start:
+    - depart_range_start
+    - depart_range_end
