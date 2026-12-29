@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/be4ac6e470a6df2a7e0076cd47a9da8fea5889d4">be4ac6e</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1a4616dc32c924f32e534c55947f0452aa7a63bf">1a4616d</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -594,6 +594,31 @@ says what became of each ActivitySim model.</p></li>
 </ul>
 <p>Leave <code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">2000</span></code> out to run every household. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span> <span class="pre">WORK/NAME</span></code> opens the project in <a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a>.</p>
 </section>
+<section id="read-a-model-without-building-it">
+<h2>Read a model without building it<a class="headerlink" href="#read-a-model-without-building-it" title="Link to this heading">¶</a></h2>
+<p>The converted specs, coefficients and settings are in the repository, without any data, so you can read a model on GitHub:
+<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/activitysim/mtc/model">MTC</a>,
+<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/activitysim/mtc-extended/model">MTC extended</a>,
+<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/activitysim/arc/model">ARC</a>,
+<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/activitysim/mwcog/model">MWCOG</a>,
+<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/activitysim/psrc/model">PSRC</a>,
+<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/activitysim/semcog/model">SEMCOG</a> and
+<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/choicegraph/extensions/activitysim/projects/sandag">SANDAG</a>.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>examples/activitysim/arc/model/
+├── project.yaml                 what runs, and the input files
+├── constants.yaml               the numbers that the specs name
+├── import_report.md             what became of each ActivitySim model
+└── packages/activitysim/
+    ├── package.yaml             the steps, in order
+    ├── entities.yaml            the columns of households, persons, tours and trips
+    └── models/
+        ├── auto_ownership.yaml  a model: its terms and alternatives
+        └── auto_ownership.csv   its coefficients
+</pre></div>
+</div>
+<p>To run a model, build it as above: that also gets the data. The files are under
+<a class="reference external" href="https://github.com/asiripanich/choicegraph/blob/main/examples/activitysim/LICENSE-ActivitySim.txt">ActivitySim's licence</a>.</p>
+</section>
 <section id="with-100-000-households">
 <span id="with-100000-households"></span><h2>With 100,000 households<a class="headerlink" href="#with-100-000-households" title="Link to this heading">¶</a></h2>
 <p>ActivitySim also publishes larger data for all of these models. <code class="docutils literal notranslate"><span class="pre">--larger</span></code> gets it for six of them, and makes a project of its own,
@@ -812,6 +837,7 @@ is why so many walk in the figure, and it says nothing about a whole city.</p></
             <ul>
 <li><a class="reference internal" href="#">ActivitySim's models</a><ul>
 <li><a class="reference internal" href="#get-one-and-run-it">Get one and run it</a></li>
+<li><a class="reference internal" href="#read-a-model-without-building-it">Read a model without building it</a></li>
 <li><a class="reference internal" href="#with-100-000-households">With 100,000 households</a></li>
 <li><a class="reference internal" href="#which-one-to-look-at">Which one to look at</a></li>
 <li><a class="reference internal" href="#what-the-numbers-are-and-are-not">What the numbers are, and are not</a></li>

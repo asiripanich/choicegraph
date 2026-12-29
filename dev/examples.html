@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/be4ac6e470a6df2a7e0076cd47a9da8fea5889d4">be4ac6e</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1a4616dc32c924f32e534c55947f0452aa7a63bf">1a4616d</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -514,7 +514,8 @@ transit in every pass, shadow prices, the traffic that households don't make, an
 <h2>activitysim<a class="headerlink" href="#activitysim" title="Link to this heading">¶</a></h2>
 <p><strong>What it shows.</strong> The models of MTC, ARC, MWCOG, PSRC, SEMCOG and SANDAG, each on the small sample of its region that ActivitySim ships.
 <a class="reference internal" href="activitysim-models.html"><span class="std std-doc">ActivitySim's models</span></a> shows them side by side.</p>
-<p><strong>What to look at.</strong> <code class="docutils literal notranslate"><span class="pre">WORK/NAME</span></code>, the project that <code class="docutils literal notranslate"><span class="pre">build.py</span></code> makes: its <code class="docutils literal notranslate"><span class="pre">import_report.md</span></code>, and the specs in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/models/</span></code>.</p>
+<p><strong>What to look at.</strong> <code class="docutils literal notranslate"><span class="pre">WORK/NAME</span></code>, the project that <code class="docutils literal notranslate"><span class="pre">build.py</span></code> makes: its <code class="docutils literal notranslate"><span class="pre">import_report.md</span></code>, and the specs in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/models/</span></code>. The same
+files, without the data, are in the repository as <code class="docutils literal notranslate"><span class="pre">examples/activitysim/NAME/model/</span></code> (<a class="reference internal" href="activitysim-models.html#read-a-model-without-building-it"><span class="std std-ref">read them on GitHub</span></a>).</p>
 <p><strong>How to run it.</strong> <code class="docutils literal notranslate"><span class="pre">NAME</span></code> is <code class="docutils literal notranslate"><span class="pre">mtc</span></code>, <code class="docutils literal notranslate"><span class="pre">mtc-extended</span></code>, <code class="docutils literal notranslate"><span class="pre">arc</span></code>, <code class="docutils literal notranslate"><span class="pre">mwcog</span></code>, <code class="docutils literal notranslate"><span class="pre">psrc</span></code>, <code class="docutils literal notranslate"><span class="pre">semcog</span></code> or <code class="docutils literal notranslate"><span class="pre">sandag</span></code>:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/activitysim/build.py arc WORK
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/arc <span class="na">--sample</span> <span class="m">2000</span>
