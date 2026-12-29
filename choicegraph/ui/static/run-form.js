@@ -1,50 +1,23 @@
 // The form of the Run screen, in the panel of the graph: what to start. The project as it is, its scenarios and its studies are
 // ticked together, and a ticked study shows what it draws (study-run.js). The server says which commands that makes, how many runs, and which saved runs make way (ui/commands.py):
 // it shows before anything starts. A calibration is started by itself (calibrate.js), and so is an estimation (estimate.js).
-import { html, useEffect, useState } from "./vendor/preact-htm.js";
-import { api, first, plural } from "./common.js";
+import { html, useState } from "./vendor/preact-htm.js";
+import { first, plural } from "./common.js";
 import { CalibrateForm } from "./calibrate.js";
 import { EstimateForm } from "./estimate.js";
-import { Problems, ToGet } from "./problems.js";
+import { Got, ToGet, useGetting } from "./getting.js";
+import { Problems } from "./problems.js";
+import { given, Rare } from "./run-rare.js";
 import { OnlyChanged, StartAt, withPlaces } from "./run-from.js";
+import { useStart, useWould } from "./run-would.js";
 import { StudyDraws } from "./study-run.js";
 
 // what the form holds: the things that are ticked, and what its boxes say; an empty one is as the project says. as, passes: a
 // calibration's. from: the saved run to carry on from, for only what changed (run-from.js). more: whether the machine's part is open
-export const FORM = { things: ["base"], name: "", flow: "", sample: "", seed: "", seeds: "", memory: "", workers: "", at_once: "", cores: "", checkpoint: "", again: false, from: "", more: false, as: "", passes: "" };
+export const FORM = { things: ["base"], name: "", flow: "", sample: "", seed: "", seeds: "", memory: "", workers: "", at_once: "", cores: "", checkpoint: "", again: false, from: "", more: false, as: "", passes: "", start: "", mode: "", options: {}, rare: false };
 
 // what stops a run before it starts: plan is {problems, to_get, error} of its flow, null while it is read
 export const blocked = (plan) => !plan || Boolean(plan.error) || plan.problems.length > 0 || plan.to_get.length > 0;
-
-// What Start would do with the form as it stands, asked a moment after the last key. would: what the server said last; wrong: why
-// it can't; sure: whether that is of the form as it is now. reads: changes with the project and its saved runs
-export function useWould(ask, reads) {
-  const key = ask && JSON.stringify([ask, reads]);
-  const [got, setGot] = useState({ key: null, would: null, wrong: null });
-  useEffect(() => {
-    if (!key) return;
-    let over = false;
-    const timer = setTimeout(async () => {
-      try { const would = await api("run", { ...ask, dry: true }); if (!over) setGot({ key, would, wrong: null }); }
-      catch (e) { if (!over && !e.stopped) setGot((old) => ({ key, would: old.would, wrong: String(e.message || e) })); }
-    }, got.key === null ? 0 : 150);
-    return () => { over = true; clearTimeout(timer); };
-  }, [key]);
-  return { ...got, sure: Boolean(key) && got.key === key };
-}
-
-// The Start button's click. After a file of the project changed, the server is asked again what the form would do; were the button
-// off for that moment, a click then would be lost. So the click waits for the answer, unless the form is changed meanwhile or the
-// answer takes long, as when the app was stopped: a run that starts by itself later would surprise.
-export function useStart(ask, sure, off, start) {
-  const [due, setDue] = useState(null), now = JSON.stringify(ask);
-  useEffect(() => {
-    if (!due || !sure && due.ask === now) return;
-    setDue(null);
-    if (due.ask === now && !off && performance.now() - due.at < 10_000) start();
-  }, [due, sure, now]);
-  return () => { if (sure) start(); else setDue({ ask: now, at: performance.now() }); };
-}
 
 // data: the saved runs, and the things that can be ticked; flows, chosen: those of run:, and the one to run; reads: changes with the
 // files of the project; what: what carrying on from form.from would do; here: the steps that can be opened; send(body, form): start it, and what the form holds then;
@@ -53,11 +26,13 @@ export function useStart(ask, sure, off, start) {
 // that is shown, when there is one
 export function RunForm({ data, form, what, setForm, plan, flows, chosen, reads, open, here, send, calibrates, calibrate, setUp, estimates, estimate, toStudy, close }) {
   const problems = plan && !plan.error ? plan.problems : [], lacks = plan && !plan.error ? plan.to_get : [];
+  const getting = useGetting(reads), stopped = blocked(plan) || getting.goes;
   const before = html`
     ${plan && plan.error ? html`<div class="fit bad">The project does not read, so a run would not start: ${plan.error}</div>` : null}
     ${problems.length ? html`<div class="fit bad">Lint found ${plural(problems.length, "problem")}${flows.length > 1 ? ` in flow ${chosen}` : ""}, so a run would stop before it starts.
       <${Problems} problems=${problems} open=${open} here=${here} /></div>` : null}
-    ${lacks.length ? html`<${ToGet} items=${lacks} />` : null}`;
+    <${Got} getting=${getting} />
+    ${lacks.length ? html`<${ToGet} items=${lacks} getting=${getting} />` : null}`;
   const places = withPlaces(data.runs), from = places.some((r) => r.name === form.from) ? form.from : "";
   const saved = `${reads} ${data.runs.map((r) => `${r.name} ${r.status} ${r.started}`)}`;
   const tab = (on, go, label) => html`<button class="sht" aria-current=${on ? "true" : "false"} onClick=${() => { if (!on) go(); }}>${label}</button>`;
@@ -66,23 +41,24 @@ export function RunForm({ data, form, what, setForm, plan, flows, chosen, reads,
     ${estimates ? html`<${EstimateForm} signature=${reads} show=${estimate} />` : before}
     ${estimates ? null : !calibrates ? html`
       ${data.several && data.runs.some((r) => r.times) ? html`<${StartAt} runs=${places} from=${from} pick=${(name) => setForm({ ...form, from: name, name: "" })} keep=${() => setForm({ ...form, checkpoint: "all", more: true })} kept=${form.checkpoint === "all" || data.holds.checkpoint} />` : null}
-      ${from ? html`<${OnlyChanged} ...${{ runs: places, what, form, setForm, holds: data.holds, reads: saved, send, stopped: blocked(plan) }} />` :
-        html`<${Runs} ...${{ data, form, setForm, flows, chosen, reads: saved, send, toStudy, stopped: blocked(plan) }} />`}` :
-      calibrates.list ? html`<${CalibrateForm} list=${calibrates.list} name=${calibrates.name} pick=${calibrate} what=${calibrates.what} form=${form} setForm=${setForm} runs=${data.runs}
-        send=${send} lint=${blocked(plan)} open=${open} here=${here} setUp=${setUp} />` : html`<p>Reading…</p>`}`;
+      ${from ? html`<${OnlyChanged} ...${{ runs: places, what, form, setForm, holds: data.holds, reads: saved, send, stopped }} />` :
+        html`<${Runs} ...${{ data, form, setForm, flows, chosen, choose: plan && plan.choose || [], reads: saved, send, toStudy, stopped }} />`}` :
+      calibrates.list ? html`<${CalibrateForm} list=${calibrates.list} name=${calibrates.name} pick=${calibrate} what=${calibrates.what} form=${form} setForm=${setForm} runs=${data.runs} holds=${data.holds} reads=${saved}
+        send=${send} lint=${stopped} open=${open} here=${here} setUp=${setUp} />` : html`<p>Reading…</p>`}`;
 }
 
 const BOXES = ["sample", "seed", "seeds", "memory", "workers", "at_once", "cores", "checkpoint"];
 
-function Runs({ data, form, setForm, flows, chosen, reads, send, toStudy, stopped }) {
+function Runs({ data, form, setForm, flows, chosen, choose, reads, send, toStudy, stopped }) {
   const [asking, setAsking] = useState(null);  // the saved runs that a second click replaces
   const things = data.things.filter((t) => form.things.includes(t.id) && !t.wrong);
   const studies = things.filter((t) => t.draws !== null), models = things.filter((t) => t.draws === null);
   const alone = things.length === 1 && models.length === 1, many = models.length > 1 || studies.length > 0 || Number(form.seeds) > 1;
-  const piece = form.checkpoint === "all";
+  const piece = form.checkpoint === "all", scenarios = models.filter((t) => t.name);
   // what does not show does not count: runs at once of one run, and the memory of one that goes in one piece
   const counts = { at_once: many, memory: !piece, workers: !piece && models.length, checkpoint: models.length, seed: models.length, seeds: models.length };
-  const ask = things.length ? { things: things.map((t) => t.id), name: alone ? form.name.trim() : "", flow: chosen && chosen !== flows[0] ? chosen : "", again: form.again,
+  const ask = things.length ? { things: things.map((t) => t.id), name: alone ? form.name.trim() : "", flow: chosen && chosen !== flows[0] ? chosen : "", again: form.again, options: given(form.options),
+    start: scenarios.length ? form.start : "", mode: models.length && !choose.length ? form.mode : "",
     ...Object.fromEntries(BOXES.map((k) => [k, counts[k] === undefined || counts[k] ? form[k].trim() : ""])) } : null;
   const { would, wrong, sure } = useWould(ask, reads);
   const put = (more) => { setAsking(null); setForm({ ...form, ...more }); };
@@ -127,6 +103,7 @@ function Runs({ data, form, setForm, flows, chosen, reads, send, toStudy, stoppe
         ${field("cores", "Processor cores", "", holds.cores, { inputmode: "numeric" })}
         ${models.length ? html`<label class="r-field"><span>Places to carry on from${piece ? html`<small>The run goes in one piece then, so memory and blocks do not go with it</small>` : null}</span>
           <select value=${form.checkpoint} onChange=${set("checkpoint")}><option value="">${holds.checkpoint ? "as the project says" : "none"}</option><option value="all">after every step</option></select></label>` : null}` : null}` : null}
+    <${Rare} ...${{ form, put, holds, runs: data.runs, scenarios, models: models.length > 0, choose }} />
     ${wrong && ask ? html`<div class="fit bad why" role="alert">${wrong}</div>` : null}
     ${asks ? html`<div class="fit bad" role="alert">The results saved in ${listed} are deleted once the new ${way.length > 1 ? "runs finish" : "run finishes"}.
       ${alone ? html` To keep them, give the new run another name, such as <span class="mono">${would.free}</span>.` : " To keep one of them, run that one by itself, under another name."}${" "}

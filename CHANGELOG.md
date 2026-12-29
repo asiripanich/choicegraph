@@ -51,6 +51,8 @@ can change between releases, and no compatibility shims are kept.
   trips take 4 s in place of 69, and every choice is the same. `choicegraph compile` makes the code for them ahead ([Two zone levels](docs/develop/skims.md#two-zone-levels)).
 - **Accessibility with two zone levels takes a tenth of the time.** What is between large zones is worked out once for each pair of them, not of small zones, with the same numbers. SEMCOG's, with 28,637 small zones, took
   16 minutes and takes 1 ([Two zone levels](docs/develop/skims.md#two-zone-levels)).
+- **`activitysim.disaggregate_accessibility` divides its work among the processes of a run.** Each of them worked out every origin zone, so four processes took four times the memory, and the whole of SANDAG stopped in this step
+  with the default settings. Each takes a share of the origins now, and the nearest origin zone is looked up only for homes in a zone that is none. The results are the same.
 - **`choicegraph status` no longer calls a run stale when a setting says the same in other words**: the patterns of `times:` or the keys of `rename:` in another order, or a skim times 1. A run
   saved before this is called stale once.
 - **`choicegraph lint` reads the file of every scenario**, also without `--scenario`, and reports one that can't be read or that starts from a scenario that is not there.
@@ -102,7 +104,7 @@ can change between releases, and no compatibility shims are kept.
 - **The browser app runs only what changed.** Its Run form carries on from a saved run that kept checkpoints, as `choicegraph run --from` does: it says what an edit changed, marks the
   steps that run again on the graph and takes the others from the run. A run that failed is carried on from where it got to. The run.json of such a run says which one it
   carries on from, under `carried_on` ([Run only what changed](docs/ui-run.md#run-only-what-changed)).
-- **A click on Start is no longer lost** in the browser app when a file of the project changed just before. The button was off for a moment then, and now it waits for the check and starts the run.
+- **A click on Start is no longer lost** in the browser app when a file of the project changed just before. The button was off for a moment then, and now it waits for the check and starts the run. The same holds for Start the calibration and Start the search.
 - **The Explain tab of the browser app explains a whole model**, as `choicegraph explain` does: what sets those who took an option apart from those who could have and did not, and
   how many would switch if a part of the utility, such as parking or a fare, counted for more or less, with a slider. Filters keep one group of people. A choice of one person and
   an option under What people could choose link to it ([Explain a whole model](docs/ui-whole-model.md)).
@@ -113,6 +115,14 @@ can change between releases, and no compatibility shims are kept.
   tab and name the run's output folder. A model that differs opens on its first differing choices, with the utilities behind them term by term. The command also writes
   `report.json`, which holds all that it prints, and says on stderr which step it is at
   ([Check that it chooses the same](docs/import-check.md#in-the-browser-app)).
+- **The browser app gets missing input files.** **Get it** beside a command of `fetch:` runs it after one more question, says how much has come, and can be stopped. What a command
+  that stopped half way left can be removed, so that no run reads half a file. A command that installs a Python package is only shown
+  ([When the button is grey](docs/ui-run.md#when-the-button-is-grey)).
+- **The Run form of the browser app has what few runs need, under one fold**: the run that scenarios start from, or a start afresh (`--base`, `--cold`), shares in place of single
+  choices (`--mode fractional`), and other values for the project's own options (`--option`). A calibration takes its cores and options there too, and one that was saved under
+  another name can be carried on ([Rarely needed](docs/ui-run.md#rarely-needed)).
+- **Save as a page, in the browser app**: the graph of the Run tab, or what every table holds, as one file that opens in any browser without a network. The page of the tables is
+  new, for the command too: `choicegraph tables -o tables.html` ([Save as a page](docs/ui-model.md#save-as-a-page)).
 - **What the members of a household gain by doing the same can be added in the browser app**, for two or three people of some types or for the whole household, and the choice that all
   of them make at once has its settings there ([What a household does together](docs/ui-model.md#what-a-household-does-together)). So does how many versions of the skims a loop
   keeps, and what the loop is for ([The limits of a loop](docs/ui-run.md#the-limits-of-a-loop)).

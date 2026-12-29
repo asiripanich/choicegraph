@@ -34,6 +34,7 @@ from choicegraph.ui.workspace import Workspace
 LOOP = Path(__file__).parent.parent / "examples" / "mtc_small"
 MODELS = LOOP.parent.parent / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models"
 CONFIGS = LOOP.parent.parent / "tests/data/asim_configs/prototype_mtc"
+SEGMENTS = LOOP.parent / "mtc_segments"
 SLICE = LOOP.parent.parent / "tests/data/mtc"
 SPEC = MODELS / "atwork_subtour_destination.yaml"
 TO_THE_TOP = "e => { e.style.scrollMarginTop = '52px'; e.scrollIntoView({block: 'start'}); }"  # under the table's head
@@ -359,6 +360,42 @@ def only_what_changed(camera: Camera, project: Path) -> None:
     page.get_by_text("Everything is back as it was").wait_for()
 
 
+SECOND_CAR = "description: a second car costs more to own\ncoefficients: {car_ownership: {'coef_asc[2]': -1.6}}\n"
+
+
+def few_need(camera: Camera, project: Path, data: Path) -> None:
+    """The fold of the Run form with what few runs need, on the example that runs on segments."""
+    page = camera.page
+    shutil.copytree(SEGMENTS, project, ignore=shutil.ignore_patterns("runs", "inputs", ".choicegraph"))
+    shutil.copytree(data, project / "inputs", ignore=shutil.ignore_patterns("cache", "*.zarr", "skims"))
+    (project / "scenarios").mkdir()
+    (project / "scenarios/dearer_second_car.yaml").write_text(SECOND_CAR, encoding="utf-8")
+    text = (project / "project.yaml").read_text(encoding="utf-8").replace("file: households\n", "file: '{people}'\n")
+    (project / "project.yaml").write_text(f"{text}options:\n  people: households\n", encoding="utf-8")
+    for name in ("base", "last_week"):
+        command(project, "run", ".", "--mode", "fractional", "--name", name).wait()
+    camera.serve(project)
+    camera.go("run", height=850)
+    page.get_by_role("button", name="Rarely needed").click()
+    page.get_by_role("checkbox", name="The project as it is").uncheck()
+    page.get_by_role("checkbox", name="dearer_second_car").check()
+    page.get_by_label("Scenarios start from").select_option("last_week")
+    page.get_by_label("Choices").select_option("shares")
+    page.get_by_text("--base last_week --mode fractional").wait_for()
+    page.get_by_role("button", name="Start the run").scroll_into_view_if_needed()
+    camera.shoot("ui-run-rare")
+
+
+def saved_tables(camera: Camera, project: Path) -> None:
+    """The page that Save as a page makes of the tables, with a word in its search box."""
+    page, file = camera.page, project.parent / "tables.html"
+    command(project, "tables", ".", "-o", str(file)).wait()
+    page.set_viewport_size({"width": 1360, "height": 850})
+    page.goto(file.as_uri())
+    page.get_by_role("searchbox").fill("income")
+    camera.shoot("ui-saved-tables")
+
+
 def on_a_phone(camera: Camera, project: Path) -> None:
     """A model, its steps and a run; a term from the first letters of a name to its row in the table; and the keys of its numbers."""
     page = camera.page
@@ -566,7 +603,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         kept = (project / "inputs").rename(folder / "kept")
         camera.serve(project)
         camera.go("run", height=700)
-        page.get_by_text("Before a run").wait_for()
+        page.get_by_role("button", name="Get it").wait_for()
         camera.shoot("ui-to-get")
         kept.rename(project / "inputs")
         models(camera)
@@ -575,7 +612,9 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         term_lines(camera)
         edits(camera)
         settings(camera, project)
+        saved_tables(camera, project)
         only_what_changed(camera, project)
+        few_need(camera, folder / "segments", data)
         phone = browser.new_context(device_scale_factor=2, has_touch=True, is_mobile=True).new_page()
         on_a_phone(Camera(phone, out, width=402), project)
         whole_model(camera, new(folder, "explained", data, "sample: 100%\nmethod: eet\n"))

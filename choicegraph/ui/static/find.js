@@ -4,7 +4,7 @@
 import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, plural, soft, useKept } from "./common.js";
 import { axis } from "./compare-numbers.js";
-import { useWould } from "./run-form.js";
+import { useStart, useWould } from "./run-would.js";
 
 const EMPTY = { what: "", table: "", picked: [], value: "", is: "", low: "", high: "", within: "", runs: "", more: false, again: false };
 const FIRST = 3;  // runs that go at the same time at the start
@@ -128,6 +128,7 @@ function Form({ start, form, setForm, go, reads }) {
     setBusy(true);
     try { await api("run", ask); go(name); } catch (e) { setError(String(e.message || e)); setBusy(false); }
   };
+  const off = busy || !ask || Boolean(wrong), press = useStart(ask, sure, off, begin);
   const nest = (choices, i, n) => { const its = choices.filter((c) => c.nest === n).map((c) => c.key), all = its.every((k) => (form.picked[i] || []).includes(k)); toggle(i, its, !all); };
   const toggle = (i, keys, on) => {
     const picked = table.parts.map((_, k) => form.picked[k] || []);
@@ -156,7 +157,7 @@ function Form({ start, form, setForm, go, reads }) {
       <label class="fnd-row"><span>Runs at most</span><span><input class="fnd-box" inputmode="numeric" value=${form.runs} placeholder="10" onInput=${set("runs")} /></span></label>
       <label class="fnd-again"><input type="checkbox" checked=${form.again} onChange=${(e) => put({ again: e.target.checked })} /> Make runs again that are there already</label>` : null}
     ${wrong && ask ? html`<div class="fit bad" role="alert">${minus(wrong)}</div>` : null}${error ? html`<div class="fit bad" role="alert">${error}</div>` : null}
-    <div class="run-tools"><button class="btn strong" disabled=${busy || !ask || !sure || Boolean(wrong)} onClick=${begin}>Start the search</button></div>
+    <div class="run-tools"><button class="btn strong" disabled=${off} onClick=${press}>Start the search</button></div>
     ${would && ask && !wrong ? html`<div class="r-cmd">${plural(FIRST, "run")} at the same time, then one by one, ${would.runs} at most. The same from a shell: ${would.commands.map((c) => html`<code>${c}</code>`)}</div>` : null}</section>`;
 }
 const VALUES = { count: "How many", share: "Share", sum: "Sum", mean: "Average", min: "Least", max: "Most" };

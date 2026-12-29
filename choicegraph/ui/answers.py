@@ -4,6 +4,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET project         the project: name, parents, flows, lint's problems
     GET steps           the run order
     GET graph?flow=     the model system as the Run screen draws it (core.lint.render.as_dict); flow: another one of run:
+    GET page/graph?flow=, page/tables   that, or what the tables hold, as a page to save: {name, text} (saved_page.py)
     GET flow?name=      the run order and lint's problems of another flow of run:, for the Run screen
     GET step?id=&file=  one step and its model (file: another spec the step reads)
     GET names?id=&file=   every name that a formula of that spec can read, for the list beside one that is written (vocabulary.py)
@@ -34,6 +35,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
                              the report of a calibration (calibration.py)
     GET against         a comparison with an ActivitySim run: what the last one found, and the one that goes (against.py)
     GET against/model?name=   why the first choices of one model that differ came out as they did
+    GET get             the command that brings missing files that the app started last: how it goes, or went (getting.py)
     GET dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Results screen
     GET dashboard/...   runs, reading, columns, values, rows, spread, could, map, beside: what else that screen asks (dashboard.py)
     GET households?run=&sort=&page=   the households of a saved run, a page of them, for the Explain screen (households.py)
@@ -57,6 +59,8 @@ first page, which opens and makes projects, has answers of its own (start.py).
     POST estimation     one edit of an estimation's files: {op, name, ...} (estimation_edit.py)
     POST estimate       start `choicegraph estimate` ({name}); {stop: true} stops it
     POST against        start `choicegraph compare activitysim` ({output, base_seed, model}); {stop: true} stops it
+    POST get            start the project's command for missing files ({name, command}: as the page showed it); {stop: true} stops
+                             it; {close: true} forgets the one that ended, and {close: true, remove: true} removes what it left
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true}; open: {step, file}:
                              answers that step again too; {last: true, open}: the last edit of it, again: make that again
     POST run            start what the Run form asks for (commands.py): `choicegraph run` and `choicegraph study`, one after the
@@ -90,6 +94,7 @@ from . import (
     households,
     network,
     pages,
+    saved_page,
     scenario_runs,
     scenario_sheet,
     studying,
@@ -142,6 +147,8 @@ class Answers:
                 return ws.steps()
             case "graph":
                 return ws.graph(query.get("flow"))
+            case "page/graph" | "page/tables":
+                return saved_page.page(ws, route.removeprefix("page/"), query.get("flow"))
             case "flow":
                 return ws.of_flow(name)
             case "add":
@@ -174,6 +181,8 @@ class Answers:
                 return files_page.text_of(ws, name)
             case "against":
                 return against.shown(ws)
+            case "get":
+                return ws.getting.status()
             case "against/model":
                 return against.model(ws, name)
             case "signature":
@@ -221,12 +230,17 @@ class Answers:
                 return ws.estimating.stop() if body.get("stop") else ws.estimating.start(str(body.get("name") or ""))
             case "against":
                 return ws.against.stop() if body.get("stop") else ws.against.start(body)
+            case "get":
+                if body.get("close"):
+                    return ws.getting.close(remove=bool(body.get("remove")))
+                return ws.getting.stop() if body.get("stop") else ws.getting.start(ws, body)
             case "undo":
                 return ws.undo(body)
             case "run":
                 if body.get("dry"):
                     return ws.runner.plan(body)
                 refuse_beside(ws.beside)
+                ws.getting.forget()
                 return ws.runner.start(body)
             case "stop":
                 return ws.runner.stop(str(body.get("name") or "") or None)

@@ -2,7 +2,7 @@
 // file is which column of the table; what is missing; and the skims. The rows below these are as on the other pages.
 import { html, useContext, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { Box, Stopped, plural, soft } from "./common.js";
-import { ToGet } from "./problems.js";
+import { Got, ToGet, useGetting } from "./getting.js";
 import { Control, Rows } from "./setting.js";
 
 const FILE = "project.yaml";
@@ -17,8 +17,8 @@ function From({ from, mine, name, undo, was }) {
     <button class="link" aria-label=${`Undo ${name}`} onClick=${() => undo({ items: mine.map((c) => c.id), made_here: made })}>Undo</button></div>`;
 }
 
-// page: as the server gives it; post: sends an edit; shown(page): the page after one; again: reads it once more
-export function DataPage({ page, changes, post, shown, undo, set, open, again }) {
+// page: as the server gives it; reads: changes with the project's files; post: sends an edit; shown(page): the page after one; again: reads it once more
+export function DataPage({ page, reads, changes, post, shown, undo, set, open, again }) {
   const send = async (op, args) => {
     const out = await post({ op, page: "data", ...args });
     if (out && out.page) shown(out.page);
@@ -30,10 +30,11 @@ export function DataPage({ page, changes, post, shown, undo, set, open, again })
     window.addEventListener("focus", again);
     return () => window.removeEventListener("focus", again);
   }, [again]);
+  const getting = useGetting(reads, again);
   const others = page.more.filter(([id]) => !added.includes(id));
   const tables = [...page.tables, ...page.more.filter(([id]) => added.includes(id)).map(([id, name]) => ({
     table: id, name, file: "", from: "", path: "", wrong: "", columns: [], has: [], rows: [], matched: 0 }))];
-  return html`${page.lacks.length ? html`<${ToGet} items=${page.lacks} />` : null}
+  return html`<${Got} getting=${getting} />${page.lacks.length ? html`<${ToGet} items=${page.lacks} getting=${getting} />` : null}
     <section class="stables"><div class="shead"><h2>Tables</h2><span class="mut sm">Their files are in <span class="mono">${page.folder}</span></span></div>
       ${tables.length ? tables.map((t) => html`<${Table} key=${t.table} t=${t} files=${page.files} changes=${changes} send=${send} undo=${undo} set=${set} go=${open}
         open=${opened === t.table} flip=${(on) => setOpened(on ? t.table : null)} />`) : html`<p class="mut sm sfile">No table is read from a file here.</p>`}
@@ -41,7 +42,7 @@ export function DataPage({ page, changes, post, shown, undo, set, open, again })
         <option value="">Add a file for another table…</option>${others.map(([id, name]) => html`<option value=${id}>${name}</option>`)}</select></div>` : null}
     </section>
     <${Skims} key=${JSON.stringify(page.skims.raw)} skims=${page.skims} changes=${changes} send=${send} undo=${undo} />
-    ${page.for_maps.length ? html`<${ToGet} items=${page.for_maps} head="For the maps" says="Only the maps of this app read these. A run goes without them." />` : null}`;
+    ${page.for_maps.length ? html`<${ToGet} items=${page.for_maps} head="For the maps" says="Only the maps of this app read these. A run goes without them." getting=${getting} />` : null}`;
 }
 
 // the file of an entry of inputs: "households", or {file: households, rename: {...}}
@@ -108,7 +109,7 @@ export function Fetches({ rows, changes, set, undo, open, post, shown }) {
     if (out) { setForm(null); shown(out.page); }
   };
   const box = (key, says) => html`<input class="sbox left wide" aria-label=${says} placeholder=${says} value=${form[key]} onInput=${(e) => setForm({ ...form, [key]: e.target.value })} />`;
-  return html`<section class="sfetch"><div class="shead"><h2>Commands that bring files</h2><span class="mut sm">Shown to anyone who opens the project without them. The app never runs one</span></div>
+  return html`<section class="sfetch"><div class="shead"><h2>Commands that bring files</h2><span class="mut sm">Shown to anyone who opens the project without them. Nothing runs one unasked</span></div>
     ${rows.length ? html`<${Rows} rows=${rows} changes=${changes} set=${set} undo=${undo} open=${open} />` : null}
     ${form ? html`<div class="srow adding" onKeyDown=${(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") save(); if (e.key === "Escape") setForm(null); }}>
       <div class="sname">${box("name", "What it brings")}</div><div class="sctl">${box("files", "Its files, with commas")}${box("command", "The command")}</div>

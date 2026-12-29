@@ -249,6 +249,23 @@ def test_the_exported_graph_page_opens_on_the_table_of_its_address(page, city, t
     panel.get_by_role("heading", name="The model").wait_for()
 
 
+def test_the_graph_and_the_tables_are_saved_as_pages_that_need_no_app(app, page, tmp_path):
+    for place, name in {"run": "city-graph.html", "project/tables/households": "city-tables.html"}.items():
+        go(page, app, place)
+        with page.expect_download() as got:
+            page.get_by_role("button", name="Save as a page").click()
+        assert got.value.suggested_filename == name
+        got.value.save_as(tmp_path / name)
+    page.goto((tmp_path / "city-graph.html").as_uri())
+    page.get_by_role("button", name=re.compile("^tour mode,")).wait_for()
+    page.goto((tmp_path / "city-tables.html").as_uri())
+    page.get_by_role("searchbox").fill("income")
+    page.get_by_text("income", exact=True).first.wait_for()
+    assert 0 < page.locator("tbody tr:visible").count() < page.locator("tbody tr").count()
+    page.get_by_role("searchbox").fill("no such column")
+    page.get_by_text("Nothing matches.").wait_for()
+
+
 def test_the_graph_of_a_starter_lights_what_is_linked(starter, page):
     go(page, starter, "run")
 
@@ -1814,6 +1831,37 @@ def test_a_file_that_is_not_there_is_said_before_a_run_until_it_comes(lacking, p
     start.click(trial=True)  # which waits until it can be pressed: what would run is asked again first
 
 
+def test_get_it_runs_the_command_after_one_more_question(lacking, page, tmp_path):
+    (tmp_path / "get.py").write_text(
+        "import pathlib, sys\nto = pathlib.Path(sys.argv[1])\nto.mkdir(exist_ok=True)\n"
+        "whole = pathlib.Path(__file__).with_name('ready').exists()\n"
+        "(to / 'zones.csv').write_bytes(b'zone_id,area\\n1,2.5\\n' if whole else b'zone')\n"
+        "sys.exit(None if whole else 'the site is down')\n",
+        encoding="utf-8",
+    )
+    project = tmp_path / "project.yaml"
+    said = project.read_text(encoding="utf-8")
+    project.write_text(said.replace("get-zones --all", "'{python} {here}/get.py {inputs}'"), encoding="utf-8")
+    go(page, lacking, "project/data")
+    get = page.get_by_role("button", name="Get it")
+    get.click()
+    page.get_by_role("group", name="Run this command?").get_by_text("from project.yaml").wait_for()
+    page.get_by_role("button", name="Cancel").click()
+    get.click()
+    page.get_by_role("button", name="Run it").click()
+    wrong = page.get_by_role("alert").filter(has_text="The command could not get the zones.")
+    wrong.get_by_text("the site is down").wait_for()
+    wrong.get_by_text("It left inputs/zones.csv, which may not be whole.").wait_for()
+    wrong.get_by_role("button", name="Remove it").click()
+    (tmp_path / "ready").touch()
+    go(page, lacking, "run")
+    get.click()
+    page.get_by_role("button", name="Run it").click()
+    page.get_by_role("status").filter(has_text="Got the zones: 19 bytes in").wait_for()
+    page.get_by_role("status").filter(has_text="Before a run").wait_for(state="detached")
+    page.get_by_role("button", name="Start the run").click(trial=True)
+
+
 def test_two_runs_are_compared_for_everyone_and_for_a_part(app, page, city):
     go(page, app, "results?base=base&runs=short_walks")
     page.get_by_role("heading", name="short_walks beside base").wait_for()
@@ -2637,7 +2685,7 @@ def test_the_keyboard_stays_in_a_box_while_a_new_scenario_is_made(app, page, cit
     with held_back(page, "/api/edit"):
         page.get_by_role("button", name="Make it").click()
         cell(page, "walk_limit", "short_walks").click()
-        page.keyboard.press("Control+a")
+        page.keyboard.press("ControlOrMeta+a")
         page.keyboard.type("1")
     cell(page, "walk_limit", "later").wait_for()
     page.wait_for_timeout(100)  # a frame or two
@@ -3077,8 +3125,12 @@ def test_a_calibration_starts_from_the_app_carries_on_and_shows_each_pass(to_cal
     page.get_by_role("button", name="Accept these numbers").wait_for()
     page.get_by_role("button", name="Calibrate again").click()
     sees(page, "Last time: 7 of 7 target rows met")
-    page.get_by_role("button", name="Start the calibration").click()  # it asks before it replaces the result
-    page.get_by_role("button", name="Replace runs/modes").wait_for()
+    what.wait_for()  # the button has nothing to start before that
+    # A click made while the server is asked what the form would do now waits for the answer
+    with held_back(page, r"/api/run\b"):
+        page.get_by_label("Households").fill("300")
+        page.get_by_role("button", name="Start the calibration").click(force=True)
+    page.get_by_role("button", name="Replace runs/modes").wait_for()  # it asks before it replaces the result
     assert page.url.endswith("#run/calibrate/modes")
 
 
@@ -3382,10 +3434,26 @@ def test_a_calibration_stopped_past_the_passes_of_its_file_carries_on_with_more(
         made(self, project, at, values, number)
 
     monkeypatch.setattr(calibrate.Pass, "__init__", init)
-    assert main(["calibrate", "modes", str(city), "--passes", "9"]) == 130
+    assert main(["calibrate", "modes", str(city), "--passes", "9", "--name", "try_b"]) == 130
     go(page, to_calibrate, "run/calibrate/modes")
+    page.get_by_role("region", name="Carry on").get_by_text("Saved as runs/try_b").wait_for()  # not its own name
     page.get_by_role("button", name="Carry on from pass 2").click()
-    page.get_by_text("calibrate modes --resume --passes 4").first.wait_for()  # without --passes no pass would follow
+    # without --passes no pass would follow
+    page.get_by_text("calibrate modes --resume --name try_b --passes 4").first.wait_for()
+
+
+def test_what_few_runs_need_is_under_a_fold_that_says_how_much_of_it_is_set(app, page):
+    go(page, app, "run")
+    page.get_by_role("button", name="Rarely needed").click()
+    page.get_by_text("needs one each").wait_for()
+    assert page.get_by_label("Scenarios start from").count() == 0  # none is ticked
+    page.get_by_role("checkbox", name="The project as it is").uncheck()
+    page.get_by_role("checkbox", name="short_walks").check()
+    page.get_by_label("Scenarios start from").select_option("nothing: afresh")
+    page.get_by_role("textbox", name="households", exact=True).fill("90")
+    page.get_by_text("--cold --option households=90").wait_for()
+    page.get_by_role("button", name="Rarely needed (2 set)").click()
+    page.get_by_text("--cold --option households=90").wait_for()  # folded away, it still counts
 
 
 @pytest.fixture

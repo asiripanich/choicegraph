@@ -74,7 +74,7 @@
   .snote input { min-height: 34px; font-size: var(--t-body); }
 }
 /* The Data page (project-data.js): a table opens on its columns, each beside the one of the file that fills it */
-.settings > .toget { margin: 14px 20px 6px; }
+.settings > .toget, .settings > .got, .settings > .fit { margin: 14px 20px 6px; }
 .stable .fitted { color: var(--good); }
 .stable.open { border-bottom: 0; }
 .stable .ssays .link { font-size: var(--t-small); }
@@ -109,7 +109,7 @@
 .tlist .step { font-size: var(--t-small); padding: 3px 8px; }
 .tlist .step small { font-size: var(--t-small); }
 .tlist .step[aria-current="true"] small { color: #c9c9d3; }
-.tfind { padding: 14px 20px 0; }
+.tfind { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 14px; padding: 14px 20px 0; }
 .tthing { border-bottom: 1px solid var(--thin); }
 .tthing.ch { box-shadow: inset 3px 0 0 var(--acc); }
 .tline { width: 100%; border: 0; background: transparent; text-align: left; display: grid; grid-template-columns: minmax(150px, 230px) minmax(180px, 300px) minmax(0, 1fr) 124px; gap: 2px 20px; align-items: baseline; padding: 9px 20px; font-size: var(--t-body); }

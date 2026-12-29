@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import NOT_YAML, load_yaml, with_names
-from ..errors import SpecError
+from ..errors import ChoicegraphError, SpecError
 from ..spec_files import named_file
 from ..yaml_lines import key_lines, shown
 from .edits import Change, EditError, NotRead, Session, change
@@ -92,6 +92,7 @@ class _Loaded:
     given: "Given | None" = None  # what coefficients: says (given.py), once it is asked for
     _below: dict | None = None
     _things: list[dict] | None = None
+    _choose: list[str] | None = None
 
     def things(self) -> list[dict]:
         """What the Run form can tick: the project as it is, its scenarios and its studies (commands.things)."""
@@ -100,6 +101,18 @@ class _Loaded:
 
             self._things = things(self.decl)
         return self._things
+
+    def choose(self) -> list[str]:
+        """The steps that need one choice for each chooser, so that a fractional run is refused."""
+        if self._choose is None:
+            packages, found = self.declarations.packages, {}
+            for package, i in self.graph.plan.steps:
+                step = packages[package].steps[i]
+                with suppress(ChoicegraphError):  # a model that does not read is one of lint's problems
+                    if step.micro_only(self.declarations):
+                        found[step.label] = True
+            self._choose = list(found)
+        return self._choose
 
     def files(self, ws: "Workspace") -> dict[Path, list[str]]:
         """The files of each step's model and settings -> the steps that read them."""
@@ -194,12 +207,14 @@ class Workspace:
         self.session = Session()  # what the app has written, to show as lines and to undo
         from .against import Against
         from .estimating import Estimating
+        from .getting import Getting
         from .runner import Runner
 
         self.runner = Runner(self.root)  # the run the app started, if any
         self.beside: list[Child] = []  # what the app starts that is no run, one of them at a time
         self.estimating = Estimating(self.root, self.runner, self.beside)
         self.against = Against(self.root, self.runner, self.beside)  # the comparison with an ActivitySim run
+        self.getting = Getting(self.root, self.runner, self.beside)  # a command of fetch: that brings files
 
     # ------------------------------------------------------------------ reading
     def signature(self) -> str:
@@ -226,11 +241,13 @@ class Workspace:
                     return True
         return False
 
-    @staticmethod
-    def _lacks(loaded: _Loaded | None) -> "list[ToGet]":
-        """What a run needs and does not find now, whenever the project was read."""
+    def _lacks(self, loaded: _Loaded | None) -> "list[ToGet]":
+        """What a run needs and does not find now, whenever the project was read. While the app brings some of it, what it lacked
+        before: a file that is there by then may not be whole yet."""
         from ..core.lint.ready import to_get
 
+        if self.getting.running():
+            return self.getting.lacks
         return [] if loaded is None else to_get(loaded.graph, loaded.declarations, loaded.decl, loaded.decl.options)
 
     def _watched(self) -> Iterator[Path]:
@@ -414,6 +431,8 @@ class Workspace:
 
     # ------------------------------------------------------------------ answers
     def project(self) -> dict:
+        from . import getting
+
         s = self.state()
         out: dict = {
             "root": str(self.root),
@@ -430,12 +449,14 @@ class Workspace:
                 flows=list(decl.flows),
                 order=graph.order_text,
                 problems=[{"text": f.text, "steps": f.steps} for f in self._faults(s.loaded)],
-                to_get=[{"text": t.text, "how": t.how, "command": t.command} for t in s.lacks],
+                to_get=[getting.said(self, t) for t in s.lacks],
+                choose=s.loaded.choose(),
             )
         return out
 
     def steps(self) -> dict:
         """The run order: every step in the order it runs, with its stage and loop."""
+
         from . import loops
         from .left_out import left_out
 
@@ -493,7 +514,7 @@ class Workspace:
         from ..core.lint.render import as_dict
         from ..core.packages.depends import node_id
 
-        if (other := self._on_flow(flow)) is not self:
+        if (other := self.on_flow(flow)) is not self:
             return other.graph()
         state = self.state()
         if state.loaded is None:
@@ -1334,7 +1355,7 @@ class Workspace:
         return change(project, put)
 
     # ------------------------------------------------------------------ runs
-    def _on_flow(self, flow: str | None) -> "Workspace":
+    def on_flow(self, flow: str | None) -> "Workspace":
         """The project read with a flow of run:, which may be another than the app shows."""
         if not flow or flow == self.project().get("flow"):
             return self
@@ -1343,13 +1364,14 @@ class Workspace:
 
     def of_flow(self, flow: str) -> dict:
         """The run order, lint's problems and what a run lacks, of a flow of run:."""
-        ws = self._on_flow(flow)
+        ws = self.on_flow(flow)
         project = ws.project()
         return {
             "flow": flow,
             "error": project["error"],
             "problems": project.get("problems", []),
             "to_get": project.get("to_get", []),
+            "choose": project.get("choose", []),
             "order": ws.steps(),
         }
 
@@ -1357,7 +1379,7 @@ class Workspace:
         """What a flow of run: runs, as the page arranges it (arrange.py), with its steps."""
         from . import arrange
 
-        ws = self._on_flow(flow)
+        ws = self.on_flow(flow)
         return {**arrange.view(ws), "order": ws.steps()}
 
     def calibrations(self) -> dict:
@@ -1376,7 +1398,7 @@ class Workspace:
         if loaded is None:
             raise SpecError(self.state().error or "the project could not be read")
         # one that names no flow runs the first
-        ws = self._on_flow(calibration.read(loaded.decl.chain, name).flow or next(iter(loaded.decl.flows), None))
+        ws = self.on_flow(calibration.read(loaded.decl.chain, name).flow or next(iter(loaded.decl.flows), None))
         state = ws.state()
         if state.loaded is None:
             raise SpecError(state.error or "the project could not be read")

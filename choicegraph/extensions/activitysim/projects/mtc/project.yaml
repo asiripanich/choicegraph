@@ -12,7 +12,7 @@ map:                             # what the maps of `choicegraph ui` draw; no ru
   zones: inputs/bayarea_rtaz1454_rev1_WGS84.shp   # all 1,454 zones of the Bay Area; the example has the first 25
   id: TAZ1454
   credit: "Zones: Metropolitan Transportation Commission"
-fetch:                           # shown when a file is not there; choicegraph does not run it
+fetch:                           # the commands that bring files that are not there: `choicegraph ui` runs one when you press Get it
   the example's data:            # 4.7 MB
     files: [land_use, households, persons, skims.omx]
     command: >
