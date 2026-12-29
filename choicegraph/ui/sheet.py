@@ -35,9 +35,10 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..core.dashboard.about import begins_of
 from ..data import key_text
 from ..engine import ANY, _covers, _wildness, index_patterns
-from ..errors import SpecError
+from ..errors import ChoicegraphError, SpecError
 from .effects import Effect, effect_of, is_coefficient, untouched
 from .files import plain, read
 from .hours import BY, Lane, Value, by_hour_of, hours_of, lane, reads_of, shape_of
@@ -532,8 +533,31 @@ def _hours(
     if not any(table["parts"] for table in by_pick.values()):
         return None
     first = next(iter(by_pick.values()))
-    clock = hours["start"][-1] <= 24
-    return {"clock": clock, "pairs": pairs, **first, "picks": picks, "by_pick": by_pick if picks else {}}
+    clock, lasts = _clock(hours, names)
+    return {
+        "clock": clock,
+        "lasts": lasts,
+        "pairs": pairs,
+        **first,
+        "picks": picks,
+        "by_pick": by_pick if picks else {},
+    }
+
+
+def _clock(hours: dict[str, list[int]], names: "Names") -> tuple[dict[int, float] | None, float | None]:
+    """The hour at which each period of a schedule begins, and how many hours each one lasts; None for what is not known:
+    where the project doesn't say when its periods are, or where they are not all as long."""
+    try:
+        begins = begins_of(names.declared)
+    except ChoicegraphError:  # a clock that can't be read: the periods have their numbers
+        return None, None
+    periods = sorted({*hours["start"], *hours["end"]})
+    if begins is None and hours["start"][-1] <= 24:
+        begins = {p: float(p) for p in periods}
+    if begins is None or not begins.keys() >= {*periods}:
+        return None, None
+    long = {(begins[b] - begins[a]) / (b - a) for a, b in itertools.pairwise(periods)}
+    return {p: begins[p] for p in periods}, long.pop() if len(long) == 1 else None
 
 
 def _columns_of(key: _Key, raw: dict) -> set[str]:

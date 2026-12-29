@@ -96,10 +96,10 @@ entities:
       same_school: {type: bool, missing: ok, description: goes to the school of the next younger one}
       ride_there:  {codes: [NOBODY, P1_WAY, P1_ONLY, P2_WAY, P2_ONLY], missing: ok, description: "who drives the child to school: nobody of the home, or one of the two parents, on the way to work or only for it"}
       ride_back:   {codes: [NOBODY, P1_WAY, P1_ONLY, P2_WAY, P2_ONLY], missing: ok, description: who drives the child home}
-      drop_off:    {type: int, missing: ok, description: the hour that a parent leaves for work with a child to drop off at school}
-      pick_up:     {type: int, missing: ok, description: the hour that a parent leaves work to bring a child home}
-      run_out:     {type: int, missing: ok, description: the hour of a parent's tour that is only to take a child to school}
-      run_in:      {type: int, missing: ok, description: the hour of a parent's tour that is only to bring a child home}
+      drop_off:    {type: int, missing: ok, description: the half hour in which a parent leaves for work with a child to drop off at school}
+      pick_up:     {type: int, missing: ok, description: the half hour in which a parent leaves work to bring a child home}
+      run_out:     {type: int, missing: ok, description: the half hour in which a parent's tour leaves that is only to take a child to school}
+      run_in:      {type: int, missing: ok, description: the half hour in which a parent's tour is back that is only to bring a child home}
       way_kids:    {type: int, missing: ok, unit: persons, description: how many children a parent takes on the way to work or home}
       cdap_activity:                {codes: {M: mandatory, N: non-mandatory, H: home}, missing: ok}
       mandatory_tour_frequency:     {description: "the day's work and school tours, such as work1 or work_and_school"}
@@ -208,7 +208,8 @@ entities:
       tour_leg_dest: where(outbound, tour.destination, tour.tour_origin)
       first: trip_num == 1   # of its half of the tour
       last: trip_num == trip_count
-      depart_period: where(depart < 6, 'EA', where(depart < 9, 'AM', where(depart < 15, 'MD', where(depart < 19, 'PM', 'EV'))))
+      clock: depart / 2   # the day counts in half hours, and 17 is 8:30: the hour that `choicegraph ui` shows
+      depart_period: where(depart < 12, 'EA', where(depart < 18, 'AM', where(depart < 30, 'MD', where(depart < 38, 'PM', 'EV'))))
       # for the Explain screen of `choicegraph ui`, which no model reads: how long the trip takes in the middle of the day,
       # and whether it takes one of the household's cars
       walk_minutes: skim('WALK_DIST', 'MD', origin, destination) * 60 / c.walk_kmh
@@ -253,5 +254,5 @@ entities:
     attrs: [start, end]
     derived:
       duration: end - start
-      out_period: where(start < 6, 'EA', where(start < 9, 'AM', where(start < 15, 'MD', where(start < 19, 'PM', 'EV'))))
-      in_period: where(end < 6, 'EA', where(end < 9, 'AM', where(end < 15, 'MD', where(end < 19, 'PM', 'EV'))))
+      out_period: where(start < 12, 'EA', where(start < 18, 'AM', where(start < 30, 'MD', where(start < 38, 'PM', 'EV'))))
+      in_period: where(end < 12, 'EA', where(end < 18, 'AM', where(end < 30, 'MD', where(end < 38, 'PM', 'EV'))))

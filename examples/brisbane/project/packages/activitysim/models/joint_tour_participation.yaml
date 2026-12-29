@@ -19,7 +19,7 @@ prepare:
     children_only: tour.composition == 'children'
     discretionary: tour.tour_type == 'othdiscr' or tour.tour_type == 'social'
     eatout: tour.tour_type == 'eatout'
-    free: log(1 + max(time_window_overlap_adult, max(time_window_overlap_child, time_window_overlap_adult_child)))
+    free: log(1 + max(time_window_overlap_adult, max(time_window_overlap_child, time_window_overlap_adult_child)) / 2)
 alternatives: [participate, not_participate]
 utilities:
 - p.adult_with_adults[alt] * (chooser.adult and chooser.adults_only)

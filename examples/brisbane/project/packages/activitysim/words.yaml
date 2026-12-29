@@ -4,13 +4,13 @@ steps:
   work_from_home: Each worker works at home for good, or has a workplace.
   telecommute_frequency: Each worker with a workplace chooses how many days a week to work at home.
   siblings: Children of a home often go to one school, as often as in the survey.
-  school_times: A school day that starts and ends at another time moves the hours of its pupils. Only a scenario says so.
+  school_times: A school day that starts and ends at another time moves when its pupils leave and get back. Only a scenario says so.
   school_run_people: Finds the children who go to school today, and the two adults of the home who may drive them.
   school_ride_there: Each child is driven to school by a parent, on the way to work or only for it, or by nobody of the home.
   school_ride_back: Each child is driven home by a parent, on the way from work or only for it, or by nobody of the home.
-  school_run_cars: Children whom one parent drives the same way share the car, which leaves in the hour of the youngest.
+  school_run_cars: Children whom one parent drives the same way share the car, which leaves in the half hour of the youngest.
   school_escort_tours: Gives each parent who drives only for the children a tour of their own.
-  school_run_hours: Each tour that is only for the children takes an hour, or more, or less.
+  school_run_hours: Each tour that is only for the children takes half an hour, or more, or less.
   one_stop_a_school: Children who get out at one school get out together.
 
 asks:
@@ -93,7 +93,7 @@ terms:
   nobody_as_there: Nobody drove there either
   took_there: Drove the child there
   same_way_as_there: The same way as there
-  minutes_hours_0: Minutes there and back, within the hour
+  minutes_hours_0: Minutes there and back, within the half hour
   no_parent_drives: Whom no parent drives
   with_children: With children for school in the car
   without_children: Parents on a school run, once the children are out or before they are in

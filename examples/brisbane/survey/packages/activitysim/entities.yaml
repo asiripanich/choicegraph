@@ -19,8 +19,8 @@ entities:
     links:
       destination: {to: zones, missing: ok}   # a walk around the block goes nowhere, and some places are not known
     checks:
-      - {that: isnull(start) == 0, says: a tour has a start hour}
-      - {that: isnull(end) == 0, says: a tour has an end hour}
+      - {that: isnull(start) == 0, says: a tour has a half hour in which it leaves}
+      - {that: isnull(end) == 0, says: a tour has a half hour in which it ends}
   trips:
     key: trip_id
     attrs:

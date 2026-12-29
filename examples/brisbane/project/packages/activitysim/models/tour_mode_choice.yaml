@@ -8,8 +8,8 @@ prepare:
   derived:
     purpose: primary_purpose
     origin: tour_origin
-    out_period: where(start < 6, 'EA', where(start < 9, 'AM', where(start < 15, 'MD', where(start < 19, 'PM', 'EV'))))
-    in_period: where(end < 6, 'EA', where(end < 9, 'AM', where(end < 15, 'MD', where(end < 19, 'PM', 'EV'))))
+    out_period: where(start < 12, 'EA', where(start < 18, 'AM', where(start < 30, 'MD', where(start < 38, 'PM', 'EV'))))
+    in_period: where(end < 12, 'EA', where(end < 18, 'AM', where(end < 30, 'MD', where(end < 38, 'PM', 'EV'))))
     joint: tour_category == 'joint'
     party: number_of_participants
     parent_mode: where(tour_category == 'atwork', parent_tour.tour_mode, '')

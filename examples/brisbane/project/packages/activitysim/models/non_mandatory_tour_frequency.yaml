@@ -9,7 +9,7 @@ prepare:
   python: windows.person_windows
   adds: [max_window]
   derived:
-    free: log(1 + max_window)
+    free: log(1 + max_window / 2)
     worker_or_student: ptype < 4 or ptype == 6 or ptype == 7
     parent: adult and household.num_school_children > 0
     parent_of_young: adult and household.num_young_children > 0

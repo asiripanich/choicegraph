@@ -9,9 +9,9 @@ prepare:
   python: windows.household_overlaps
   adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]
   derived:
-    adults_free: log(1 + time_window_overlap_adult)
-    children_free: log(1 + time_window_overlap_child)
-    adult_and_child_free: log(1 + time_window_overlap_adult_child)
+    adults_free: log(1 + time_window_overlap_adult / 2)
+    children_free: log(1 + time_window_overlap_child / 2)
+    adult_and_child_free: log(1 + time_window_overlap_adult_child / 2)
 alternatives: [0_tours, 1_Shop, 1_Main, 1_Eat, 1_Visit, 1_Disc, 2_SS, 2_SM, 2_SE, 2_SV, 2_SD, 2_MM, 2_ME, 2_MV, 2_MD, 2_EE,
                2_EV, 2_ED, 2_VV, 2_VD, 2_DD]
 attributes:

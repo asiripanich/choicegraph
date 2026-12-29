@@ -30,6 +30,24 @@ PERIODS = 200  # more than a day has, in periods of a quarter of an hour
 DAY = 24  # a schedule whose last period is a later one counts in half hours, or less; before noon, in parts of a day
 
 
+def begins_of(decl: Declarations) -> dict[int, float] | None:
+    """Each period -> the hour at which it begins, as the derived column `clock` of the trips says; None without one."""
+    trips = [n for n, e in decl.entities.items() if CLOCK in e.derived and decl.link(n, "origin") is not None]
+    if not trips:
+        return None
+    formula = decl.entities[trips[0]].derived[CLOCK]
+    periods = pl.DataFrame({DEPART: range(PERIODS)})
+    try:
+        hour = cexpr.to_polars(cexpr.parse(formula), constants=decl.constants).cast(pl.Float64)
+        begins = periods.select(hour.alias(CLOCK))[CLOCK].to_list()
+    except pl.exceptions.PolarsError as exc:
+        raise SpecError(
+            f"{CLOCK} of {trips[0]} says at what hour each period begins, from {DEPART} alone: {formula} "
+            f"does not ({str(exc).splitlines()[0]})"
+        ) from None
+    return {period: hour for period, hour in enumerate(begins) if hour is not None and math.isfinite(hour)}
+
+
 @dataclass(frozen=True)
 class About:
     """What a run's declarations say of the rows of its panels."""
@@ -67,22 +85,10 @@ class About:
         """Each period of the schedules -> the hour of the day at which it begins, 7.5 for half past seven. A project that counts
         in hours needs nothing for it. One that counts otherwise has a derived column `clock` on its trips, of `depart`
         alone; without it nothing says when its trips are, and this is empty."""
-        for name, entity in self.decl.entities.items():
-            if CLOCK in entity.derived and self.decl.link(name, "origin") is not None:
-                return self._begin(name, entity.derived[CLOCK])
+        begins = begins_of(self.decl)
+        if begins is not None:
+            return begins
         return {hour: float(hour) for hour in range(DAY + 1)} if self.clock else {}
-
-    def _begin(self, trips: str, formula: str) -> dict[int, float]:
-        periods = pl.DataFrame({DEPART: range(PERIODS)})
-        try:
-            hour = cexpr.to_polars(cexpr.parse(formula), constants=self.decl.constants).cast(pl.Float64)
-            begins = periods.select(hour.alias(CLOCK))[CLOCK].to_list()
-        except pl.exceptions.PolarsError as exc:
-            raise SpecError(
-                f"{CLOCK} of {trips} says at what hour each period begins, from {DEPART} alone: {formula} "
-                f"does not ({str(exc).splitlines()[0]})"
-            ) from None
-        return {period: hour for period, hour in enumerate(begins) if hour is not None and math.isfinite(hour)}
 
     def place(self, table: str | None, column: str) -> str | None:
         """What a zone in this column is to the row (home, workplace); None for a column that holds no zone."""

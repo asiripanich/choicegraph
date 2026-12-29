@@ -29,8 +29,9 @@ def siblings(step) -> None:
 
 
 def school_times(step) -> None:
-    """A school day that starts and ends later or earlier than now: the pupils who leave late, or early, enough in their hour leave in the
-    next one, or the one before. How many do is counted in the survey, who does is drawn, and is the same in every scenario."""
+    """A school day that starts and ends later or earlier than now. By 30 minutes, the pupils who follow the bell leave one half hour
+    later or earlier. By 15, only those who leave late, or early, enough in theirs. How many of each is counted in the survey, who is
+    drawn, and is the same in every scenario."""
     kind = pl.col("school_segment").replace_strict({1: "primary", 2: "high"}, default=None, return_dtype=pl.String)
     here = step.table("school_times").unpivot(["primary", "high"], index="zone_id", variable_name="kind")
     people = step.table("persons").with_columns(zone_id="school_zone_id", kind=kind).join(here, on=["zone_id", "kind"])
@@ -44,12 +45,17 @@ def school_times(step) -> None:
         raise ValueError(f"a school day can move by {known} minutes, and not by {sorted(other)}")
     tours = step.table("tours").filter((pl.col("tour_category") == "mandatory") & (pl.col("tour_type") == "school"))
     tours = tours.join(people, left_on="person", right_on="person_id").sort("person", "start", "tour_id")
-    for way, hour in (("there", "start"), ("back", "end")):
-        of_way = moves.filter(pl.col("way") == way).rename({"hour": hour}).drop("way")
-        share = tours.join(of_way, on=["school_segment", hour, "minutes"], how="left", maintain_order="left")["share"]
-        goes = pl.Series(step.draw(f"school_times.{way}", tours["tour_id"]).ravel()) < share.fill_null(0)
-        tours = tours.with_columns(pl.col(hour) + goes * pl.col("minutes").sign())
-    # who goes to school twice a day keeps an hour that would run into the other tour
+    for way, at in (("there", "start"), ("back", "end")):
+        of_way = moves.filter(pl.col("way") == way).rename({"half_hour": at}).drop("way")
+        mine = tours.with_columns(draw=pl.Series(step.draw(f"school_times.{way}", tours["tour_id"]).ravel()))
+        mine = mine.join(of_way, on=["school_segment", at, "minutes"])
+        mine = mine.sort("tour_id", pl.col("half_hours").abs(), descending=[False, True])
+        mine = mine.filter(pl.col("draw") < pl.col("share").cum_sum().over("tour_id")).unique(
+            "tour_id", keep="first", maintain_order=True
+        )
+        tours = tours.join(mine.select("tour_id", "half_hours"), on="tour_id", how="left", maintain_order="left")
+        tours = tours.with_columns(pl.col(at) + pl.col("half_hours").fill_null(0)).drop("half_hours")
+    # who goes to school twice a day keeps a half hour that would run into the other tour
     before, after = pl.col("end").shift(1).over("person"), pl.col("start").shift(-1).over("person")
     begin, end = pl.col("start"), pl.col("end")
     tours = tours.filter((begin <= end) & (begin >= before).fill_null(True) & (end <= after).fill_null(True))
@@ -96,8 +102,8 @@ def link(step, name: str, rows: pl.Series, to: pl.Series) -> None:
 
 
 def school_run_cars(step) -> None:
-    """Children who go with the same parent the same way share the car: it leaves at the hour of the youngest in it. This writes the cars
-    as a row of `escort_alts` for each home and way, which school_escort_tours reads, and the hours that a parent's work has to fit."""
+    """Children who go with the same parent the same way share the car: it leaves in the half hour of the youngest in it. This writes the
+    cars as a row of `escort_alts` for each home and way, which school_escort_tours reads, and the half hours that a parent's work has to fit."""
     homes = step.table("households")
     tours = step.table("tours").filter((pl.col("tour_category") == "mandatory") & (pl.col("tour_type") == "school"))
     kids = step.table("persons").filter(pl.col("run_rank") <= CHILDREN)
@@ -120,13 +126,17 @@ def school_run_cars(step) -> None:
 
 
 def hours_in_cars(kids: pl.DataFrame) -> pl.DataFrame:
-    """The hours of the children, the youngest of each home first: a car has those of the youngest in it. But it fetches nobody before the
-    last of them has gone to school, and who comes home alone has gone there before too."""
+    """The half hours of the children, the youngest of each home first: a car has those of the youngest in it. But it fetches nobody
+    before the last of them has gone to school, nor before the same parent has taken the others there, and who comes home alone has gone
+    there before too."""
     of_car = pl.col("start").first().over("household", "there")
     kids = kids.with_columns(start=pl.when(pl.col("there") > 0).then(of_car).otherwise("start"))
-    of_car = pl.max_horizontal(pl.col("end").first(), pl.col("start").max()).over("household", "back")
+    took = kids.filter(pl.col("there") > 0).group_by("household", back="there").agg(took=pl.col("start").first())
+    kids = kids.join(took, on=["household", "back"], how="left", maintain_order="left")
+    of_car = pl.max_horizontal(pl.col("end").first(), pl.col("start").max(), pl.col("took").first())
     alone = pl.max_horizontal("start", "end")
-    return kids.with_columns(end=pl.when(pl.col("back") > 0).then(of_car).otherwise(alone))
+    kids = kids.with_columns(end=pl.when(pl.col("back") > 0).then(of_car.over("household", "back")).otherwise(alone))
+    return kids.drop("took")
 
 
 CARS = [f"{of}{k}" for of in ("chauf", "bundle") for k in range(1, CHILDREN + 1)]
@@ -148,7 +158,7 @@ def kids_in_cars(kids: pl.DataFrame, way: str) -> pl.DataFrame:
 
 
 def hours(kids: pl.DataFrame, homes: pl.DataFrame) -> pl.DataFrame:
-    """Of each parent who drives a child: the hour that they leave for work with one (`drop_off`), that they leave work to bring one home
+    """Of each parent who drives a child: the half hour that they leave for work with one (`drop_off`), that they leave work to bring one home
     (`pick_up`), and of the tours that are only for it (`run_out`, `run_in`), and how many are in the car on the way to work or home."""
     runs = pl.concat(
         kids.filter(pl.col(way) > 0).select("household", way=pl.lit(way), ride=way, at=hour)
@@ -157,15 +167,13 @@ def hours(kids: pl.DataFrame, homes: pl.DataFrame) -> pl.DataFrame:
     parent = pl.when(pl.col("ride") <= 2).then("chauf1").otherwise("chauf2")
     there, on_way = pl.col("way") == "there", pl.col("ride") % 2 == 1
     at = lambda which: pl.col("at").filter(which)
-    found = runs.group_by(person_id=parent).agg(
+    return runs.group_by(person_id=parent).agg(
         drop_off=at(there & on_way).min(),
         pick_up=at(~there & on_way).max(),
         run_out=at(there & ~on_way).min(),
         run_in=at(~there & ~on_way).max(),
         way_kids=pl.max_horizontal((there & on_way).sum(), (~there & on_way).sum()).cast(pl.Int64),
     )
-    # a child brought home before the other is taken to school: work can't fit both, and the second is left out
-    return found.with_columns(pick_up=pl.when(pl.col("pick_up") >= pl.col("drop_off").fill_null(0)).then("pick_up"))
 
 
 def one_stop_a_school(step) -> None:

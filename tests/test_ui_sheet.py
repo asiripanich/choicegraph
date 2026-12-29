@@ -476,6 +476,38 @@ def test_a_schedule_has_the_hours_of_each_value_of_the_key_they_differ_by(tmp_pa
     assert runs(meal) == {0: 7, 1: 6, 2: 7, 4: 5} and (meal["rest"], meal["off"]) == ([3], [])
     assert all(row["common"] for part in meal["parts"] for row in part["rows"])  # who is a meal is picked already
     assert hours["parts"] == shop["parts"]
+    assert (hours["clock"], hours["lasts"]) == (
+        {5: 5, 6: 6, 7: 7, 8: 8},
+        1,
+    )  # whole hours: the project says nothing else
+
+
+@pytest.mark.parametrize(
+    ("clock", "begins", "lasts"),
+    [
+        ("depart / 2 + 1", {5: 3.5, 6: 4, 7: 4.5, 8: 5}, 0.5),
+        ("where(depart < 8, depart, 9)", {5: 5, 6: 6, 7: 7, 8: 9}, None),  # the last period begins an hour late
+        ("nobody * 2", None, None),
+    ],
+)
+def test_a_schedule_says_at_what_time_its_periods_begin(tmp_path, clock, begins, lasts):
+    package = tmp_path / "packages" / "p"
+    (package / "models").mkdir(parents=True)
+    (tmp_path / "project.yaml").write_text("name: small\nrun: [p]\n")
+    (package / "package.yaml").write_text("package: p\nsteps:\n  - model: models/m.yaml\n")
+    (package / "entities.yaml").write_text(
+        "entities:\n  zones: {key: zone_id}\n  tours: {key: tour_id}\n  trips:\n    key: trip_id\n"
+        f"    attrs: {{depart: int}}\n    derived: {{clock: '{clock}'}}\n"
+        "    links: {origin: {to: zones}}\n"
+    )
+    (package / "models" / "m.yaml").write_text(
+        "model: m\nunit: tours\nalternatives_from: tdd\nalternatives: [tdd]\nfiles: {tdd: tdd.csv}\n"
+        "coefficients: m.csv\nutilities:\n  - p.late * (alt.start >= 6)\n"
+    )
+    (package / "models" / "m.csv").write_text("name,index,value\nlate,,1\n")
+    (package / "models" / "tdd.csv").write_text("start,end\n5,6\n5,7\n6,7\n7,8\n")
+    hours = Workspace(tmp_path).step("p.m")["model"]["sheet"]["hours"]
+    assert (hours["clock"], hours["lasts"]) == (begins, lasts)
 
 
 def test_the_travel_time_terms_of_an_imported_project_are_called_cost_too():

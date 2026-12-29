@@ -23,9 +23,9 @@ utilities:
 - p.eatout[alt] * (chooser.tour_type == 'eatout')
 - p.social[alt] * (chooser.tour_type == 'social')
 - p.discr[alt] * (chooser.tour_type == 'othdiscr')
-- p.adults_free[alt] * log(1 + chooser.time_window_overlap_adult)
-- p.children_free[alt] * log(1 + chooser.time_window_overlap_child)
-- p.adult_and_child_free[alt] * log(1 + chooser.time_window_overlap_adult_child)
+- p.adults_free[alt] * log(1 + chooser.time_window_overlap_adult / 2)
+- p.children_free[alt] * log(1 + chooser.time_window_overlap_child / 2)
+- p.adult_and_child_free[alt] * log(1 + chooser.time_window_overlap_adult_child / 2)
 availability:
   adults: chooser.num_active_adults >= 2
   children: chooser.num_active_children >= 2
