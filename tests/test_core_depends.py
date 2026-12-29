@@ -158,4 +158,4 @@ def test_mtc_dependencies_and_stages():
         assert "tours.destination" in every[model, "trip_destination"]
     order = {n.label: n.order for n in g.nodes.values()}
     assert all(order[a] < order[b] for a, b in every)  # one run: nothing feeds back
-    assert len({n.stage for n in g.nodes.values() if n.order}) == 11  # the starter's ten and outputs
+    assert len({n.stage for n in g.nodes.values() if n.order}) == 12  # the starter's eleven and outputs
