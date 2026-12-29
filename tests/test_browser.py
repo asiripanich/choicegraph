@@ -65,6 +65,8 @@ CHANGED = "coefficients/tour_mode.csv"
 def page(browser):
     """A new window. The test fails if the page had an error, or asked anything of another machine. Name it after the app,
     so that it closes first: an open page keeps asking a server that has gone."""
+    from playwright.sync_api import Error as PlaywrightError
+
     window = browser.new_context(viewport={"width": 1440, "height": 900})
     page = window.new_page()
     page.set_default_timeout(PATIENCE)
@@ -75,11 +77,16 @@ def page(browser):
         if message.type == "error" and "status of 409" not in message.text:
             wrong.append(f"console: {message.text} {message.location}")
 
+    went_wrong: list = []  # answers that say why the app itself failed, which the browser's own line does not
+    page.on("response", lambda r: went_wrong.append(r) if r.status == 500 else None)
     page.on("pageerror", lambda e: None if CUT_OFF.search(str(e)) else wrong.append(f"error: {e}"))
     page.on("console", heard)
     page.on("request", lambda r: wrong.append(f"asked {r.url}") if not r.url.startswith(OURS) else None)
     yield page
     print(page.url, page.inner_text("body"), sep="\n")  # pytest shows it when the test failed
+    for answer in went_wrong:
+        with suppress(PlaywrightError):  # the browser may have let go of it
+            wrong.append(f"{answer.url} said {answer.text()}")
     window.close()
     assert wrong == []
 
