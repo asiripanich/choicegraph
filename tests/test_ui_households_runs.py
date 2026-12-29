@@ -247,8 +247,12 @@ def test_a_choice_that_a_later_step_changed_says_what_the_run_has_now(tmp_path):
     root = day_project.make(tmp_path / "project", steps, code=LATER_STEP)
     day_project.run(root)
     said = answer(screen(root), "household", run="base", id=FAMILY)
-    changed = {c["id"]: (c["took"], c["now"]) for c in said["choices"] if c["now"] is not None}
-    assert changed == {"trip_mode_choice:7201": ("By car", "By bus"), "trip_mode_choice:7301": ("On foot", "By bus")}
+    changed = {c["id"]: (c["took"], c["now"]["says"], c["now"]["why"]) for c in said["choices"] if c["now"] is not None}
+    why = "A later step of the run, later, changed it."
+    assert changed == {
+        "trip_mode_choice:7201": ("By car", "By bus", why),
+        "trip_mode_choice:7301": ("On foot", "By bus", why),
+    }
     for trip in said["trips"]:  # the choice is still the reason, as it says so itself
         assert trip["why"]["how"] == f"trip_mode_choice:{trip['id']}"
 

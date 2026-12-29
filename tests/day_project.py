@@ -241,6 +241,36 @@ STEPS = """  - auto_ownership
 """
 
 
+# Steps that change what the models chose: the trips of tour 710 go by ferry, person 71 works in zone 15, and tour 710 begins at 7,
+# which either of two steps may have done
+AFTER = STEPS + "  - by_ferry\n  - moves_job\n  - looks\n  - earlier\n"
+CHANGES = """
+import polars as pl
+
+
+def by_ferry(step):
+    step.world.update("trips", pl.DataFrame({"trip_id": [7101, 7103], "trip_mode": ["BUS", "BUS"]}))
+
+
+def moves_job(step):
+    step.world.link("persons.workplace", pl.Series([71]), pl.Series([15]))
+
+
+def looks(step):
+    pass
+
+
+def earlier(step):
+    step.world.update("tours", pl.DataFrame({"tour_id": [710], "start": [7]}))
+"""
+CHANGED = {
+    "by_ferry.yaml": "python: steps.by_ferry\nreads: []\nwrites: [trips.trip_mode]\n",
+    "moves_job.yaml": "python: steps.moves_job\nreads: []\nwrites: [persons.workplace]\n",
+    "looks.yaml": "python: steps.looks\nreads: []\nwrites: [tours.start]\n",
+    "earlier.yaml": "python: steps.earlier\nreads: []\nwrites: [tours.start]\n",
+}
+
+
 def spec(text: str, **settings: str) -> str:
     """A spec with its step's settings above it."""
     return "".join(f"{key}: {value}\n" for key, value in settings.items()) + text
@@ -277,6 +307,19 @@ def make(root: Path, steps: str = STEPS, models: Mapping[str, str] = MODELS, pro
     write_project(root, DATA, ENTITIES, steps, models, code=code, project=f"seed: 4\nskims: skims\n{project}")
     (root / "packages" / "travel" / "words.yaml").write_text(WORDS, encoding="utf-8")
     skims(root)
+    return root
+
+
+def make_changed(root: Path) -> Path:
+    """The project with the steps of CHANGES after its models."""
+    make(root, AFTER, {**MODELS, **CHANGED}, code=CHANGES)
+    start = '"ends": ends, "start": pl.Series([None] * len(tour), dtype=pl.Int64),'
+    edits = {
+        root / "packages" / "travel" / "entities.yaml": ("ends: {}}", "ends: {}, start: {missing: ok, type: int}}"),
+        root / "data.py": ('"ends": ends,', start),
+    }
+    for path, (was, now) in edits.items():
+        path.write_text(path.read_text(encoding="utf-8").replace(was, now), encoding="utf-8")
     return root
 
 

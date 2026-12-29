@@ -4637,7 +4637,8 @@ def test_a_choice_that_was_changed_later_and_a_time_after_midnight_say_so(days, 
         trip = next(trip for trip in its["trips"] if trip["id"] == person["trips"][-1])
         trip["leave"] = person["stays"][-2]["to"] = 24 * 60 + 36
         trip["arrive"] = person["stays"][-1]["from"] = person["stays"][-1]["to"] = 32 * 60 + 29
-        choices[trip["why"]["how"]]["now"] = "By ferry"
+        why, first = "The last bus had gone.", "Before that, the model chose"
+        choices[trip["why"]["how"]]["now"] = {"says": "By ferry", "zone": None, "why": why, "first": first}
         asked.fulfill(response=got, json=its)
 
     page.route("**/api/household?*", later)
@@ -4645,9 +4646,14 @@ def test_a_choice_that_was_changed_later_and_a_time_after_midnight_say_so(days, 
     day = page.get_by_role("region", name="The day, hour by hour")
     one, why = panel(page, "The person"), panel(page, "The choice")
     day.get_by_title(re.compile(r": work, .* to 0:36 the next day$")).wait_for()
-    assert "By ferry" not in one.inner_text()  # the lists have what was chosen
+    changed = re.compile(", which a later step changed to By ferry")  # the lists have it beside what was chosen
+    one.get_by_role("button", name=changed).wait_for()
     day.get_by_role("button", name=re.compile(": home, 0:36 to 8:29 the next day, ")).click()
-    why.get_by_text("A later step of the run changed this to By ferry.").wait_for()
+    box = why.locator(".hh-answer")
+    box.get_by_text("The last bus had gone.").wait_for()
+    says = box.inner_text()
+    assert says.startswith("By ferry") and says.index("the model chose") < says.index("chance")
+    why.get_by_text("The rest is about the first choice,").wait_for()
     assert "home at 0:36 the next day" in why.inner_text()
 
 

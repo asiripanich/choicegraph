@@ -16,7 +16,8 @@ from functools import cached_property
 import polars as pl
 
 from ...data import key_text, key_texts
-from ...errors import ChoicegraphError
+from ...errors import ChoicegraphError, DataError, SpecError
+from ..packages.depends import ALL, node_id
 from ..panels.meaning import HOURS, Meanings
 from ..steps.steps import ModelStep
 from .opened import OpenRun
@@ -43,6 +44,7 @@ class Options:
         self.meanings = Meanings(run.decl, run.project.packages)
         self._readers: dict[str, Callable[[int], Option]] = {}
         self._holders: dict[str, Callable[[int, Mapping[str, object]], int | None]] = {}
+        self._changers: dict[str, list[tuple[str, bool]]] = {}
 
     def of(self, model: str, option: int) -> Option:
         """What a choice of this model took. model: a name of the choice log."""
@@ -57,6 +59,39 @@ class Options:
             self._holders[model] = self._holder(model)
         has = self._holders[model](option, row)
         return None if has is None or has == option else self.of(model, has)
+
+    def changers(self, model: str) -> list[tuple[str, bool]]:
+        """The steps of the run after this model's that write what it chose, by their labels, and of each whether it is a model of
+        the same choosers, which changes only the rows that it chose for itself."""
+        if model not in self._changers:
+            self._changers[model] = self._after(model)
+        return self._changers[model]
+
+    def _after(self, model: str) -> list[tuple[str, bool]]:
+        step, table, decl = self.step(model), self.run.project.log.models[model].chooser, self.run.decl
+        plan = [(p, i, decl.packages[p].steps[i]) for p, i in self.run.project.plan.steps]
+        at = next((k for k, (*_, one) in enumerate(plan) if one is step), None)
+        if step is None or at is None:
+            return []
+        try:
+            writes = {t.step: t.writes for t in self.run.project.graph.touched}
+        except (SpecError, DataError, OSError, KeyError, ValueError):
+            # the project can't be read any more, so nothing says who writes what
+            return []
+        of = {
+            s.label: info.chooser for m, info in self.run.project.log.models.items() if (s := self.step(m)) is not None
+        }
+        held = (step.as_column or (step.options.get("link"),))[0]
+        columns = {START, END} if held is None else {held}
+        out = list[tuple[str, bool]]()
+        for package, i, one in plan[at + 1 :]:
+            wrote = {column for where, column in writes.get(node_id(package, i), ()) if where == table}
+            if isinstance(one, ModelStep) and table not in (one.options.get("writes") or ()):
+                if columns & wrote:  # one that writes the whole table without a hook that says so only adds rows to it
+                    out.append((one.label, of.get(one.label) == table))
+            elif wrote & {ALL, *columns}:
+                out.append((one.label, False))
+        return out
 
     @cached_property
     def _every(self) -> list[ModelStep]:

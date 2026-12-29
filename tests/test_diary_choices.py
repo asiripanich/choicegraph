@@ -228,6 +228,47 @@ def test_a_yes_or_no_says_enough_of_two_options_only(folder, monkeypatch):
     assert [said(0, True), said(1, True), said(0, False), said(1, False), said(1, None)] == [None, "0", "1", None, None]
 
 
+def test_a_choice_that_a_later_step_changed_says_which_may_have_done_it(tmp_path):
+    root = day_project.make_changed(tmp_path / "project")
+    day, chosen = chosen_by(OpenRun(day_project.run(root, others=1)), FAMILY)
+    changed = {(c.model, c.key): (c.now, c.by) for c in chosen if c.now}
+    bus = Option(value="BUS", column="trip_mode"), ("by_ferry",)
+    assert changed == {
+        ("workplace_location", 71): (Option(zone=15), ("moves_job",)),
+        ("tour_scheduling", 710): (Option(hours=(7.0, 17.0)), ("looks", "earlier")),
+        ("trip_mode_choice", 7101): bus,
+        ("trip_mode_choice", 7103): bus,
+    }
+    assert all(c.by == () and c.ended == c.took for c in chosen if not c.now)
+    why = behind(day, chosen)[7102]  # it is in the hours that the tour has now
+    assert why.when and (why.when.model, why.when.ended.hours) == ("tour_scheduling", (7.0, 17.0))
+
+
+def test_a_model_changes_only_the_rows_that_it_chose_for(tmp_path):
+    """A second model of the same column, for the trips of one hour: of the others no step changed anything."""
+    again = day_project.MODELS["trip_mode_choice.yaml"].replace(
+        "unit: trips\n", "unit: trips\nfilter: chooser.depart == 17\n"
+    )
+    again = again.replace("chooser.by != 'foot'", "chooser.by == 'none'").replace(
+        "chooser.by != 'car'", "chooser.by != 'none'"
+    )
+    csv = {"in_the_evening.csv": day_project.MODELS["trip_mode_choice.csv"]}
+    root = day_project.make(
+        tmp_path / "project",
+        day_project.STEPS + "  - in_the_evening\n  - by_ferry\n",
+        {
+            **day_project.MODELS,
+            "in_the_evening.yaml": again,
+            **csv,
+            "by_ferry.yaml": day_project.CHANGED["by_ferry.yaml"],
+        },
+        code=day_project.CHANGES,
+    )
+    _, chosen = chosen_by(OpenRun(day_project.run(root, others=1)), FAMILY)
+    by = {c.key: c.by for c in chosen if c.model == "trip_mode_choice" and c.now}
+    assert by == {7101: ("by_ferry",), 7102: ("in_the_evening", "by_ferry"), 7103: ("in_the_evening", "by_ferry")}
+
+
 def cars_of_103(option: int, chance: float, rows: pl.DataFrame) -> pl.DataFrame:
     """The choices of a car model, with another one of household 103."""
     its = pl.when(pl.col("key") == 103)
