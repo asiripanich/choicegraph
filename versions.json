@@ -1,19 +1,23 @@
 [
  {
   "name": "dev",
-  "label": "dev (not yet released)"
+  "label": "dev (not yet released)",
+  "app": true
  },
  {
   "name": "stable",
-  "label": "stable (latest release)"
+  "label": "stable (latest release)",
+  "app": true
  },
  {
   "name": "0.5.0",
-  "label": "0.5.0"
+  "label": "0.5.0",
+  "app": true
  },
  {
   "name": "0.4.0",
-  "label": "0.4.0"
+  "label": "0.4.0",
+  "app": true
  },
  {
   "name": "0.3.1",
