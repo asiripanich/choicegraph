@@ -13,6 +13,10 @@ Numba looks out for negative places of signed numbers, which takes longer than t
 import numba
 import numpy as np
 
+from ...kernels.cache import guard_saves
+
+guard_saves()
+
 
 @numba.njit(cache=True, nogil=True)
 def places(keep, at):
