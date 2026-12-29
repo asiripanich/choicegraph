@@ -60,7 +60,7 @@ jobs:
         # it gave a third of our macOS jobs none, and a job that gets none fails its run after 15 minutes or more.
         # A run started by hand (on any branch) is as main's, so it is how a branch gets a Mac. The versions are listed by hand rather than "latest": Numba
         # supports a new Python some months after its release, so add a version here once Numba has wheels for it.
-        include: [{"os": "macos-latest", "python": "3.14", "part": "1/1"}]
+        include: [{"os": "macos-latest", "python": "3.14", "part": "1/1"}, {"os": "macos-15", "python": "3.14", "part": "1/1"}]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
