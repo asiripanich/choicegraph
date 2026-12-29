@@ -41,7 +41,7 @@ $ uv run choicegraph run examples/brisbane/project --name base                  
 $ uv run --extra aequilibrae python examples/brisbane/check.py examples/brisbane/project/runs/base
 ```
 
-**Everyone took 3 and a half minutes and 3.3 GB of memory** on a machine with 4 cores: 3,780,582 people, 3.78 million tours and 8.73 million
+**Everyone took 3 and a half minutes and 3.3 GB of memory** on a machine with 4 cores: 3,780,582 people, 3.78 million tours and 8.74 million
 trips. The last command compares the run with what no model was fitted on, and writes every number to `check.csv` in the run's folder.
 
 **A run [uses every core](workers-memory-chunks.md#what-a-run-picks).** It put the 1.47 million households in 8 blocks, 4 at once. In one piece they take 9
@@ -66,8 +66,8 @@ is for:
 | --- | ---: | ---: |
 | tours of a driver with one other person | 22% | 20% |
 | workers who are at home all week | 7.6% | 9.5% |
-| trips that leave between 8:00 and 9:00 | 15.2% | 13.4% |
-| trips that leave between 14:00 and 15:00, when schools end | 9.2% | 7.0% |
+| trips that leave between 8:00 and 8:30 | 11.1% | 8.8% |
+| trips that leave between 14:30 and 15:00, when many schools end | 6.4% | 5.0% |
 | half of the tours to work go further than | 12.4 km | 15.4 km |
 
 **The census** counted where people live and work in 2021.
@@ -91,7 +91,7 @@ early.
 
 - **Trips home came an hour late.** The survey says when somebody got home. In a run a tour ends in the half hour in which the last
   trip *leaves*. So the trips of children leaving school at 14:45 came after 15:00. No fit can see this, because the survey agrees with itself.
-  The trips by the hour, beside the survey's, showed it.
+  The trips of each half hour, beside the survey's, showed it.
 - **Stops were chosen with the travel times of the evening.** A trip gets its time after its stop has a place, so the model that places it read a
   time that was not there yet, and fell back on the last period. Now it reads the times of the tour.
 - **Park-and-ride drove almost the whole way.** The survey says 15 minutes to a station and 40 on board. The travel times said 33 and 2, because driving

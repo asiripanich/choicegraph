@@ -531,13 +531,14 @@ class ModelCall:
         for part in self._pieces(rows):
             yield self._bind(part)
 
-    def _each(self, make, keys=None, chunks: bool = False) -> list:
+    def _each(self, make, keys=None, chunks: bool = False, terms: bool = True) -> list:
         """make(bound) for each bound part of the call, in order: the one bound model, the chunks of
-        a streamed one, or each round of a model that chooses in rounds. chunks: as for `_parts`."""
+        a streamed one, or each round of a model that chooses in rounds. chunks: as for `_parts`. terms: False where make
+        asks for no term by itself (core.steps.replay)."""
         if self._replayed:
             from .replay import replay
 
-            return replay(self, make, keys if keys is None else pl.Series(keys).explode())
+            return replay(self, make, keys if keys is None else pl.Series(keys).explode(), terms)
         if self._by_kind:
             return self._bound_by_kind(make, keys if keys is None else pl.Series(keys).explode())
         return [make(b) for b in self._parts(keys, chunks)]
