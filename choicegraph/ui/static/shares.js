@@ -80,7 +80,7 @@ function MatchPanel({ item, file, change, edit, undo, open }) {
   const typed = text.trim() !== now.trim();
   const saved = text.trim() === item.source.trim();
   useTall(box, text);
-  useDraft(!saved && text.trim() ? text : null, "formula");
+  useDraft(typed && text.trim() ? text : null, "formula");
   const put = async (value) => {
     const mine = Promise.resolve(last.current).then(() => edit("set_value", { path: ["prepare", "derived", item.key], value: value.trim() === item.standard ? "" : value.trim(), text: true }));
     last.current = mine;

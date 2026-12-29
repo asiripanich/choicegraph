@@ -140,10 +140,10 @@ function NewOption({ model, edit, close }) {
   const [name, setName] = useState("");
   const [like, setLike] = useState("");
   const first = useFirst();
-  useDraft(name.trim() || null, "option");
+  const sent = useDraft(name.trim() || null, "option");
   const add = async () => {
     const code = name.trim();
-    if (!code || !await edit("add_option", { name: code, like })) return;
+    if (!code || !await sent(edit("add_option", { name: code, like }))) return;
     close();
     focusOn(() => document.querySelector(`.kv[data-id="${CSS.escape(code)}"] button`));  // it stands beside the one it is like
   };
@@ -158,10 +158,10 @@ function Group({ model, group, edit, close }) {
   const [members, setMembers] = useState(group.members);
   const first = useFirst();
   const changed = name !== (group.name || "") || members.join() !== group.members.join();
-  useDraft(changed ? name + members.join() : null, "group");
+  const sent = useDraft(changed ? name + members.join() : null, "group");
   const flip = (code) => setMembers(members.includes(code) ? members.filter((m) => m !== code) : [...members, code]);
-  const save = async () => { if (await edit("set_group", { name: name.trim(), members, was: group.name === null ? null : group.members })) close(); };
-  const remove = async () => { if (await edit("delete_group", { name: group.name })) close(); };
+  const save = async () => { if (await sent(edit("set_group", { name: name.trim(), members, was: group.name === null ? null : group.members }))) close(); };
+  const remove = async () => { if (await sent(edit("delete_group", { name: group.name }))) close(); };
   return html`<div class="det new" onKeyDown=${(e) => { if (e.key === "Escape") close(); }}>
     ${group.name === null ? html`<div class="newset"><label class="sm">Name <input class="txt" ref=${first} value=${name} placeholder=${inCase(model, "active")} onInput=${(e) => setName(e.target.value)} /></label></div>` : html`<b class="mono sm">${group.name}</b>`}
     <div class="ticks" role="group" aria-label="Options of the group">${model.options.map((o) => html`<label class="sm"><input type="checkbox" checked=${members.includes(o.code)} onChange=${() => flip(o.code)} /> ${o.name}</label>`)}</div>
