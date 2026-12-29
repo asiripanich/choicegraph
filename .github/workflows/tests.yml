@@ -97,7 +97,11 @@ jobs:
             {"os": "ubuntu-latest", "python": "3.12", "part": "1/1", "copy": 1},
             {"os": "ubuntu-latest", "python": "3.12", "part": "1/1", "copy": 2},
             {"os": "ubuntu-latest", "python": "3.12", "part": "1/1", "copy": 3},
-            {"os": "ubuntu-latest", "python": "3.14", "part": "1/1", "copy": 1}
+            {"os": "ubuntu-latest", "python": "3.12", "part": "1/1", "copy": 4},
+            {"os": "ubuntu-latest", "python": "3.12", "part": "1/1", "copy": 5},
+            {"os": "ubuntu-latest", "python": "3.12", "part": "1/1", "copy": 6},
+            {"os": "ubuntu-latest", "python": "3.14", "part": "1/1", "copy": 1},
+            {"os": "ubuntu-latest", "python": "3.14", "part": "1/1", "copy": 2}
           ]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -134,9 +138,9 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .choicegraph_cache
-          key: ${{ steps.name.outputs.prefix }}-${{ steps.name.outputs.part }}-${{ hashFiles('choicegraph/**/*.py', 'uv.lock') }}
+          key: none-${{ github.run_id }}
           restore-keys: |
-            ${{ steps.name.outputs.prefix }}-${{ steps.name.outputs.part }}-
+            ${{ steps.name.outputs.prefix }}-1of1-84c17e033ce6557f
             ${{ steps.name.outputs.prefix }}-1of1-
 
       - name: Make the kernel cache private
@@ -147,7 +151,7 @@ jobs:
       - name: Run tests
         run: uv run pytest -q --runslow
         env:
-          PYTEST_ADDOPTS: --part ${{ matrix.part }}
+          PYTEST_ADDOPTS: --part ${{ matrix.part }} -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true
 
       - name: Click through the app in WebKit, the engine of Safari
         if: ${{ !cancelled() && runner.os == 'macOS' }}
@@ -159,7 +163,7 @@ jobs:
 
       - name: Where the time went
         if: ${{ !cancelled() }}
-        run: for f in /tmp/trace-*.txt; do echo "== $f"; grep -c FULL $f; grep FULL $f | tail -25; done; grep -h TOOK /tmp/trace-*.txt | sort -k2 | tail -80; echo; for f in /tmp/trace-*.txt; do echo "== $f"; tail -c 40000 $f; done
+        run: lscpu | grep -E "Model name|MHz|L2|L3"; free -m; grep -h WHILE /tmp/trace-*.txt; for f in /tmp/trace-*.txt; do echo "== $f"; grep -c FULL $f; grep FULL $f | tail -25; done; grep -h TOOK /tmp/trace-*.txt | sort -k2 | tail -200; echo; for f in /tmp/trace-*.txt; do echo "== $f"; tail -c 40000 $f; done
 
       - name: Save compiled kernels
         if: ${{ false }}

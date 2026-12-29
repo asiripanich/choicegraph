@@ -244,12 +244,18 @@ def as_windows(monkeypatch):
 
 
 _TRACE = open(f"/tmp/trace-{os.environ.get('PYTEST_XDIST_WORKER', 'main')}.txt", "w", encoding="utf-8")  # noqa: SIM115, S108
+_YOUNG = {"cpu": 0.0, "start": 0.0}
+_NOW = {"since": 0.0, "what": "", "seen": [], "reading": False}
 _FULL_COLLECTIONS = {"cpu": 0.0, "start": 0.0}  # CPU seconds spent in full garbage collections so far
 
 
 def _time_full_collections(phase: str, info: dict) -> None:
     # a collection runs in the thread that set it off and holds the GIL throughout, so its thread's CPU is its cost
     if info["generation"] != 2:
+        if phase == "start":
+            _YOUNG["start"] = time.thread_time()
+        else:
+            _YOUNG["cpu"] += time.thread_time() - _YOUNG["start"]
         return
     if phase == "start":
         _FULL_COLLECTIONS["start"] = time.thread_time()
@@ -258,7 +264,8 @@ def _time_full_collections(phase: str, info: dict) -> None:
         _FULL_COLLECTIONS["cpu"] += took
         import threading
 
-        print(f"FULL {time.time():.2f} {took:.2f} s in {threading.current_thread().name}, {info}", file=_TRACE)
+        where = "WHILE THE CLOCK WAS READ" if _NOW["reading"] else ""
+        print(f"FULL {time.time():.2f} {took:.2f} s in {threading.current_thread().name}, {info}, in {_NOW['what']} {where}", file=_TRACE)
 
 
 gc.callbacks.append(_time_full_collections)
@@ -267,8 +274,11 @@ gc.callbacks.append(_time_full_collections)
 def _cpu_seconds() -> float:
     """CPU time used so far by this process (all threads) and the child processes it waited for, less the
     full garbage collections (their cost is the worker's heap, not the test that happened to set one off)."""
+    _NOW["reading"] = True
     t = os.times()
-    return t.user + t.system + t.children_user + t.children_system - _FULL_COLLECTIONS["cpu"]
+    got = t.user + t.system + t.children_user + t.children_system - _FULL_COLLECTIONS["cpu"]
+    _NOW["reading"] = False
+    return got
 
 
 def _by_thread() -> dict[str, float]:
@@ -284,7 +294,6 @@ def _by_thread() -> dict[str, float]:
     return got
 
 
-_NOW = {"since": 0.0, "what": "", "seen": []}
 
 
 def _sampler() -> None:
@@ -307,19 +316,22 @@ def _measure_cpu(item, phase):
 
     if not any(t.name == "sampler" for t in threading.enumerate()):
         threading.Thread(target=_sampler, name="sampler", daemon=True).start()
-    _NOW["seen"], _NOW["since"] = [], time.time()
+    _NOW["seen"], _NOW["since"], _NOW["what"] = [], time.time(), f"{item.nodeid[-90:]} {phase}"
     threads, times, full, wall = _by_thread(), os.times(), _FULL_COLLECTIONS["cpu"], time.time()
+    young, mine = _YOUNG["cpu"], time.thread_time()
     start = _cpu_seconds()
     yield
     _NOW["since"] = 0.0
     took = _cpu_seconds() - start
     setattr(item, f"stash_cpu_{phase}", took)
-    if _is_quick(item) and (took > 1.2 or time.time() - wall > 1.2 or took < -0.2):
+    main, young, full_now = time.thread_time() - mine, _YOUNG["cpu"] - young, _FULL_COLLECTIONS["cpu"] - full
+    elsewhere = took - (main - full_now)  # charged to the test, though the thread that runs it did not use it
+    if _is_quick(item) and (took > 1.2 or elsewhere > 0.4 or young > 0.4 or took < -0.2):
         now, after = os.times(), _by_thread()
         more = {name: round(cpu - threads.get(name, 0.0), 2) for name, cpu in after.items() if cpu - threads.get(name, 0.0) > 0.05}
         kids = now.children_user + now.children_system - times.children_user - times.children_system
         print(
-            f"TOOK {time.time():.1f} {item.nodeid} {phase}: {took:.2f} s counted, {time.time() - wall:.2f} s on the clock, user {now.user - times.user:.2f}, "
+            f"TOOK {time.time():.1f} {item.nodeid} {phase}: {took:.2f} s counted, {main:.2f} by the main thread, {elsewhere:.2f} elsewhere, {young:.2f} in young collections, {time.time() - wall:.2f} s on the clock, user {now.user - times.user:.2f}, "
             f"system {now.system - times.system:.2f}, children {kids:.2f}, full collections {_FULL_COLLECTIONS['cpu'] - full:.2f}, by thread {more}" + "".join(f"\nSEEN {line}" for line in _NOW["seen"][:60]),
             file=_TRACE,
             flush=True,
