@@ -31,6 +31,7 @@ can change between releases, and no compatibility shims are kept.
   `can't unbox array from PyObject into native value` until the cache folder was deleted. This was rare. A cache that is mixed up already mends itself: what does not fit is compiled again.
 - **A new number of a model gets the name that was typed.** Where half of the model's names begin with the same word, the list put that word in front. In MTC's workplace location `p.same_county` was offered as `dist_same_county`, and **Save**
   wrote `same_county`. A name that the app makes up begins with `coef_` where the others do, and no longer with `dist_` or `size_`.
+- **A skim has a picture of its own in a formula:** two pins and the way between them, as it says something of the way from one zone to another. It had a clock, also where it is a distance or a cost.
 - **The small buttons under a formula that is being written show all of their word.** Under **Go on with**, ×, +, − and / were cut off on the right, and `and` and `or` read `a..` and `o`.
 - **`choicegraph list` shows the sample of the runs behind a question**, such as `choicegraph compare NAME --parts`. It said `all` also where they had 1,000 households.
 
