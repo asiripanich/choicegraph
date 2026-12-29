@@ -11,12 +11,15 @@ body { display: flex; flex-direction: column; }
 .in-tab .get { padding: 3px 11px; margin: -2px 0; border: 1px solid rgb(255 255 255 / 0.55); border-radius: 7px; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
 .in-tab .get:hover { background: rgb(255 255 255 / 0.18); }
 .in-tab .get:disabled { opacity: 0.6; }
+.in-tab .examples { white-space: nowrap; }
+.in-tab .examples[hidden] { display: none; }
+.in-tab .examples select { margin: -2px 0 -2px 6px; padding: 3px 6px; border: 1px solid rgb(255 255 255 / 0.55); border-radius: 7px; background: var(--ink); color: inherit; font: inherit; }
 .in-tab[hidden] { display: none; }
 .in-tab.wrong { background: var(--bad, #a11); }
 .in-tab :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (max-width: 760px) {
   .in-tab p { flex-basis: calc(100% - 60px); }
   .in-tab .shut { width: 40px; height: 40px; margin: -6px -12px -6px -18px; }
-  .in-tab a, .in-tab .get { order: 1; }
+  .in-tab a, .in-tab .get, .in-tab .examples { order: 1; }
   .in-tab .get { padding: 6px 11px; }
 }

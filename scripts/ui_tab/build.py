@@ -57,7 +57,7 @@ SHAPES = (
     "utilities/geographies/"
 )
 SHAPEFILE = tuple(f"bayarea_rtaz1454_rev1_WGS84.{part}" for part in ("shp", "dbf", "prj"))
-SAID_AS = "/home/you/myregion"  # in place of the folder this ran in
+NAMES = {"myregion": "San Francisco Bay Area", "brisbane": "Brisbane"}  # of the examples, by their folder
 TOKEN = "tab"
 
 
@@ -76,9 +76,14 @@ def served(project: Path) -> Iterator[str]:
         server.server_close()
 
 
+def said_as(project: Path) -> str:
+    """The folder that a project is in there, in place of the one this ran in."""
+    return f"/home/you/{project.name}"
+
+
 def without_folders(text: str, project: Path) -> str:
     """JSON with plain folders in place of this machine's; JSON writes each \\ of a Windows path twice."""
-    for folder, said in ((project, SAID_AS), (ROOT, "/home/you/choicegraph")):
+    for folder, said in ((project, said_as(project)), (ROOT, "/home/you/choicegraph")):
         text = text.replace(json.dumps(str(folder), ensure_ascii=False)[1:-1], said)
     return text
 
@@ -174,21 +179,26 @@ def as_in_a_tab(project: Path) -> None:
             path.write_bytes(as_here(pl.read_parquet(body), said))
         elif path.suffix in (".json", ".jsonl", ".log", ".yaml") and "skims" not in path.parts:
             text = path.read_text(encoding="utf-8")
-            if (now := without_folders(text, project).replace(str(project), SAID_AS)) != text:
+            if (now := without_folders(text, project).replace(str(project), said_as(project))) != text:
                 path.write_text(now, encoding="utf-8")
 
 
-def build(out: Path, project: Path, pyodide: str = PYODIDE) -> None:
-    """The page for a project that has its inputs and its saved run."""
+def build(out: Path, *projects: Path, pyodide: str = PYODIDE) -> None:
+    """The page for projects that have their inputs and their saved run: the first is the one that it opens with."""
     out.mkdir(parents=True, exist_ok=True)
-    with served(project) as app:
+    with served(projects[0]) as app:
         copy_pages(app, out, "choicegraph in this tab", (HERE / "page.css", HERE / "page.js"))
     (out / "worker.js").write_bytes((HERE / "worker.js").read_bytes())
     pack_code(out / "code.zip")
-    as_in_a_tab(project)
-    with tarfile.open(out / "project.tar.gz", "w:gz") as tar:  # it keeps when a file was written, to a part of a second
-        tar.add(project, ".")
-    about = {"pyodide": pyodide, "code": "code.zip", "stored": "project.tar.gz", "project": SAID_AS}
+    examples = []
+    for project in projects:
+        as_in_a_tab(project)
+        stored = f"{project.name}.tar.gz"
+        with tarfile.open(out / stored, "w:gz") as tar:  # it keeps when a file was written, to a part of a second
+            tar.add(project, ".")
+        name = NAMES.get(project.name, project.name)
+        examples.append({"id": project.name, "name": name, "stored": stored, "project": said_as(project)})
+    about = {"pyodide": pyodide, "code": "code.zip", "examples": examples}
     (out / "tab.json").write_text(json.dumps(about), encoding="utf-8")
 
 

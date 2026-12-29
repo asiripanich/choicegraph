@@ -94,7 +94,7 @@ def opened(browser, site):
     page.on("console", lambda m: wrong.append(f"console: {m.text}") if m.type == "error" else None)
 
     def go(project: Path):
-        build.build(folder / "app", project, pyodide)
+        build.build(folder / "app", project, pyodide=pyodide)
         page.goto(f"{address}/app/index.html")
         page.wait_for_selector(".in-tab:has-text('Everything runs in this tab'), .in-tab.wrong", timeout=120 * SECONDS)
         assert "Everything runs in this tab" in page.inner_text(".in-tab")
@@ -129,7 +129,7 @@ def ends(page, run: str, how: str = "finished", seconds: int = 90) -> None:
 
 
 def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
-    project = day_project.make(tmp_path / "project")
+    project = day_project.make(tmp_path / "myregion")
     day_project.run(project)
     page = opened(project)
     page.get_by_label("Close this bar").click()
@@ -186,7 +186,7 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
 
 def test_a_page_that_gets_no_python_says_what_went_wrong_first(browser, site, tmp_path):
     folder, address = site
-    build.build(folder / "app", day_project.make(tmp_path / "project"), "../nowhere/")
+    build.build(folder / "app", day_project.make(tmp_path / "myregion"), pyodide="../nowhere/")
     page = browser.new_page()
     page.goto(f"{address}/app/index.html")
     page.wait_for_selector("text=Could not read the project")
@@ -197,7 +197,7 @@ def test_a_page_that_gets_no_python_says_what_went_wrong_first(browser, site, tm
 
 
 def test_on_a_phone_the_one_python_does_the_run_too(opened, tmp_path):
-    project = day_project.make(tmp_path / "project")
+    project = day_project.make(tmp_path / "myregion")
     day_project.run(project)
     opened.page.add_init_script(PHONE)
     page = opened(project)
