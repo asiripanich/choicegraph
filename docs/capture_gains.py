@@ -27,6 +27,9 @@ name: bay_area
 extends: activitysim/mtc
 method: eet
 map: {{zones: {SHAPES}, id: TAZ1454}}
+steps:
+  activitysim.school_location: {{shadow_pricing: null}}
+  activitysim.workplace_location: {{shadow_pricing: null}}
 """
 PICTURES = {
     "ui-gains": (840, ""),

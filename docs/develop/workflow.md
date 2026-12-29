@@ -184,6 +184,8 @@ $ uv run --group browser --extra mcp --extra aequilibrae --with pillow python do
 `--list` says which pictures are in each group, and `--out DIR` puts them somewhere else, so that you can look at them first. Projects that are in
 `WORK` already are not run again.
 
+What the pages show of a command is kept the same way: each `docs/capture_*.py` says at its top which pages it is for and what it needs.
+
 **Read the page beside a new picture**: its numbers may be in the words. A new picture goes in the list of `docs/capture_app.py`, or
 `tests/test_docs_pictures.py` fails.
 

@@ -487,15 +487,6 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
-        "app-steps",
-        "Settings and run order",
-        "0:50",
-        "ui",
-        "Change a setting, drag a step to another place, and see at once when it does not fit there.",
-        section="#settings-and-run-order",
-        group="videos-app",
-    ),
-    Video(
         "loop-limits",
         "How long a loop runs",
         "0:45",

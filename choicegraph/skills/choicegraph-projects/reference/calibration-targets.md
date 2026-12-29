@@ -50,6 +50,8 @@ parameters:
     name: distance
 ```
 
+This run is of the MTC starter without its [shadow prices](https://cg.amarin.dev/stable/models/shadow-pricing.html):
+
 ```console
 pass 1: 15 of 26 target rows inside, the furthest gap at 9.64 tolerances (9.9 s)
   solved in 9.2 s (39 model calls): expects the furthest gap at 0.46 tolerances

@@ -16,8 +16,6 @@ from pathlib import Path
 
 import polars as pl
 
-import choicegraph as cg
-
 ROOT = Path(__file__).resolve().parents[1]
 SLICE = ROOT / "tests/data/mtc"  # 200 households, with what ActivitySim chose for them
 CONFIGS = ROOT / "tests/data/asim_configs/prototype_mtc"
@@ -53,8 +51,9 @@ def project(folder: Path, data: Path, files: dict[str, str]) -> Path:
 
 def bike_tours(run: Path) -> tuple[int, int]:
     """The tours by bike of people of 65 and over, and of everyone else."""
-    tours = cg.load(run).world["tours"]
-    people = cg.load(run).world["persons"].select("person_id", "age")
+    tables = run / "outputs/activitysim"
+    tours = pl.read_parquet(tables / "final_tours.parquet")
+    people = pl.read_parquet(tables / "final_persons.parquet").select("person_id", "age")
     age = tours.filter(pl.col("tour_mode") == "BIKE").join(people, on="person_id")["age"]
     return int((age >= 65).sum()), int((age < 65).sum())
 
@@ -68,7 +67,13 @@ def main(data: Path) -> None:
         first = project(work / "myregion", data, base)
         command(first, "run", ".", "--seeds", "5")
         command(first, "run", ".", "--scenario", "dearer_driving", "--seeds", "5")
-        print(command(first, "compare", "dearer_driving"), flush=True)
+        said = command(first, "compare", "dearer_driving").splitlines()
+        print(
+            "choicegraph-projects:",
+            *(line for line in said if re.search(r"^tours|vmt|BIKE", line)),
+            sep="\n",
+            flush=True,
+        )
 
         second = project(work / "specs", data, {})
         command(second, "run", ".")
