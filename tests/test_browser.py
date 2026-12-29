@@ -824,6 +824,11 @@ def test_a_term_is_written_from_the_list_and_gets_a_number_of_its_own(app, page,
     page.get_by_role("option", name="licensed adult").first.wait_for()
     page.keyboard.press("Enter")  # takes the first of the list
     sees(page, "at 0 to start with", ".wfoot")
+    sees(page, "Go on with", ".wlist")
+    signs = page.locator(".wpart.few .wword")  # small buttons, each with room for all of its sign
+    assert signs.all_inner_texts() == ["and", "or", "×"]
+    cut = signs.evaluate_all("(all) => all.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.innerText)")
+    assert cut == []
     page.keyboard.press("Enter")  # and this one adds the term
     page.wait_for_function("document.activeElement.matches('input.num')")
     assert page.locator(".row.sel input.num").count() == 7  # a box for each option, though all are 0
@@ -832,6 +837,33 @@ def test_a_term_is_written_from_the_list_and_gets_a_number_of_its_own(app, page,
     sees(page, "2 things changed", ".savebar")
     assert "  - p.licensed_adult[alt] * person.licensed_adult\n" in spec.read_text(encoding="utf-8")
     assert "licensed_adult," in csv.read_text(encoding="utf-8")
+
+
+def test_a_new_number_has_the_name_that_was_typed_and_one_made_up_begins_with_no_other_meaning(child, page, tmp_path):
+    """Half of the numbers of this model begin with dist_, and the terms written here read no distance."""
+    models = tmp_path / "packages/activitysim/models"
+    go(page, child, "activitysim.workplace_location")
+    page.get_by_role("button", name="Add a term").click()
+    page.keyboard.type("is_worker * p.mine")
+    offered = page.get_by_role("group", name="A new number").get_by_role("option")
+    offered.first.wait_for()
+    assert [text.split("\n")[-2:] for text in offered.all_inner_texts()] == [
+        ["mine", "new, one number"],
+        ["mine", "one for each income segment"],
+    ]
+    sees(page, "One number. It starts at 0", ".wabout")
+    assert page.locator(".wabout .mono").inner_text() == "p.mine"
+    sees(page, "mine is new, and starts at 0.", ".wsay")
+    page.keyboard.press("Enter")
+    page.wait_for_function("document.activeElement.matches('input.num')")
+    page.get_by_role("button", name="Add a term").click()
+    page.keyboard.type("is_worker ")
+    sees(page, "Gets a new number in front, is worker, at 0 to start with.", ".wsay")
+    page.keyboard.press("Enter")
+    sees(page, "4 things changed", ".savebar")
+    spec, csv = ((models / f"workplace_location.{ext}").read_text(encoding="utf-8") for ext in ("yaml", "csv"))
+    assert "  - chooser.is_worker * p.mine\n  - p.is_worker * chooser.is_worker\n" in spec
+    assert csv.endswith("mine,,0\nis_worker,,0\n")
 
 
 def test_what_is_typed_narrows_the_list_and_short_names_are_written_out(app, page, city):
@@ -909,6 +941,46 @@ def test_the_names_of_a_formula_show_in_words_as_names_or_as_the_text_of_the_fil
     assert page.locator(".sheet textarea").input_value() == "p.b_pass * transit_pass"
     page.keyboard.press("Escape")
     assert term.inner_text() == "p.b_pass * transit_pass"
+
+
+def test_the_segments_have_their_name_and_the_names_of_formulas_their_switch_in_the_head_of_the_table(starter, page):
+    go(page, starter, "activitysim.tour_mode_choice")
+    how, purposes = page.get_by_role("group", name="How the names show"), page.get_by_role("group", name="Purpose")
+    page.get_by_role("table", name="Term", exact=True).get_by_role("columnheader").filter(has=how).wait_for()
+    assert purposes.locator("[aria-pressed=true]").inner_text() == "Work"
+    purposes.get_by_role("button", name="At work").click()
+    how.get_by_role("button", name="Text").click()
+    page.locator(".sheet code.raw").first.wait_for()
+    assert page.locator(".savebar .legend").is_visible()
+    page.locator(".sht", has_text="Availability").click()  # no table there: the switch is over the formulas
+    page.get_by_text("Show formulas as").wait_for()
+    assert how.locator("[aria-pressed=true]").inner_text() == "Text" and not page.locator(".legend").count()
+    page.locator(".sht", has_text="Utility").click()
+    page.set_viewport_size({"width": 390, "height": 800})
+    how = page.get_by_role("combobox", name="How the names show")
+    assert how.input_value() == "text"
+    how.select_option("words")
+    page.locator(".sheet .pill").first.wait_for()
+    page.evaluate("location.hash = 'activitysim.cdap'")
+    page.get_by_role("group", name="Person type").get_by_role("button", name="Retired").click()
+    page.get_by_role("table", name="Retired", exact=True).wait_for()
+    page.evaluate("location.hash = 'activitysim.tour_mode_choice'")
+    chosen = purposes.get_by_role("button", name="At work")  # the last of a row that is wider than the phone
+    chosen.and_(page.locator("[aria-pressed=true]")).wait_for()
+    box = chosen.bounding_box()
+    assert box["x"] > 90 and box["x"] + box["width"] <= 390
+
+
+def test_a_skim_shows_two_pins_in_a_line_that_is_no_higher_for_them(app, page):
+    go(page, app, "travel.tour_mode")
+    page.locator(".row .pill.w-travel").first.wait_for()
+    pills = page.evaluate("""() => [...document.querySelectorAll(".row .pill")].filter((e) => e.querySelector(".pic")).map((e) => {
+        const [pill, drawn, words] = [e, e.querySelector("path"), e.lastElementChild].map((x) => x.getBoundingClientRect());
+        return { skim: e.matches(".w-travel"), wide: drawn.width > 12, high: Math.round(pill.height),
+          room: Math.min(drawn.left - pill.left, words.left - drawn.right, drawn.top - pill.top, pill.bottom - drawn.bottom) };
+    })""")
+    assert [x["wide"] for x in pills] == [x["skim"] for x in pills] and {x["skim"] for x in pills} == {True, False}
+    assert len({x["high"] for x in pills}) == 1 and min(x["room"] for x in pills) > 1
 
 
 def test_every_formula_of_a_starter_is_the_same_once_it_is_typed_letter_by_letter(starter, page):

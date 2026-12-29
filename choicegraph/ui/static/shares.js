@@ -2,6 +2,7 @@
 // and how to change it, and the table itself.
 import { html, useRef, useState } from "./vendor/preact-htm.js";
 import { hourName, labelOf, leave, percent, plural, soft, useDraft, useTall } from "./common.js";
+import { Segments } from "./segments.js";
 import { Files } from "./sheet.js";
 
 const ROWS_SHOWN = 40;
@@ -48,7 +49,7 @@ export function Shares({ step, edit, undo, open, find, finder, changes }) {
   const mine = changes.groups.flatMap((g) => g.items).filter((c) => c.kind === "entry" && c.steps.includes(step.id));
   const changeOf = (k) => mine.find((c) => c.name === `match by ${k.key}`);
   return html`
-    <div class="toolbar">${finder}${pick === null ? null : html`<div class="segs" role="group" aria-label=${keys[0].name}>${lead.map((v) => html`<button class=${`seg${v === pick ? " on" : ""}`} aria-pressed=${v === pick ? "true" : "false"} onClick=${() => { setOnly(v); setEverything(false); }}>${keys[0].names[v] || v}</button>`)}</div>`}</div>
+    <div class="toolbar"><div class="picks">${pick === null ? null : html`<${Segments} name=${keys[0].said} options=${lead.map((v) => ({ id: v, name: keys[0].names[v] || v }))} on=${pick} pick=${(v) => { setOnly(v); setEverything(false); }} />`}</div>${finder}</div>
     <div class="mstrip"><span class="ml"><b>Match by</b><span class="sm mut">Click one to see or change where its value comes from</span></span>
       ${keys.map((k) => html`<button key=${k.name} class=${`mk${k.name === chosen ? " on" : ""}${changeOf(k) ? " mch" : ""}`} aria-expanded=${k.name === chosen ? "true" : "false"} onClick=${() => flip(k.name)}>
         <span class="mn">${soft(k.name)}</span><span class="mf" title=${k.source}>from <span class="mono">${brief(k.source)}</span></span></button>`)}</div>

@@ -3,7 +3,7 @@
 // is whole, as with a number of the table; Escape drops it. On a phone it is a page of its own.
 import { html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import * as caret from "./caret.js";
-import { giveKeyboard, leave, useDraft, useTall } from "./common.js";
+import { giveKeyboard, leave, useDraft, useTall, usePhone } from "./common.js";
 import { calledAs } from "./lines.js";
 import { Icon } from "./pills.js";
 import { faults, fresh, nameFor, suggest } from "./suggest.js";
@@ -59,17 +59,6 @@ export function useWriting() {
   return [held, open, shut];
 }
 
-const phone = matchMedia("(max-width: 760px)");
-function usePhone() {
-  const [is, set] = useState(phone.matches);
-  useEffect(() => {
-    const on = () => set(phone.matches);
-    phone.addEventListener("change", on);
-    return () => phone.removeEventListener("change", on);
-  }, []);
-  return is;
-}
-
 // What the line under a formula says: {how: "wait" while more is to come, "no" for a fault, "new" for a number that is made, or
 // "", says, icon, may: "yes", or "force" when only the person can know better, or "no"; mend: [in words, the pieces it makes]}.
 // on: the piece that is typed now; parts: what fits it
@@ -87,8 +76,9 @@ function told(names, held, ps, on, parts, hint) {
   const [made, ...others] = fresh(names, ps), had = held.text === null || pieces(held.text).some((p) => p.k === "coef"), { copy } = held;
   if (made) {
     const all = [made, ...others].map((m) => m.name), were = all.map((name) => origin(copy, ps, name)), list = (some) => some.map((name, i) => html`${i ? ", " : ""}<b>${bare(name)}</b>`);
-    const start = !were.every(Boolean) ? "at 0" : all.length > 2 ? "as those that they are copied from" : html`as those of ${list(were)}`;
-    return { how: "new", may: "yes", icon: COEF.icon, says: html`${list(all)} ${others.length ? "are" : "is"} new, and ${others.length ? "their" : "its"} numbers start ${start}.`,
+    const one = !others.length && !ps.find((p) => p.k === "coef" && p.name === made.name).key.length;  // one number, not one for each of something
+    const start = !were.every(Boolean) ? "at 0" : one ? html`as ${list(were)} is` : all.length > 2 ? "as those that they are copied from" : html`as those of ${list(were)}`;
+    return { how: "new", may: "yes", icon: COEF.icon, says: html`${list(all)} ${others.length ? "are" : "is"} new, and ${one ? "starts" : `${others.length ? "their" : "its"} numbers start`} ${start}.`,
       mend: !were[0] && made.like && [`Did you mean ${bare(made.like)}?`, ps.map((p) => p.k === "coef" && p.name === made.name ? caret.keyed(names, made.like) : p)] };
   }
   const weighed = ps[ps[0].t === "-" ? 1 : 0].k === "num" && ps.some((p) => p.t === "*");  // 0.5 * hh.num_workers has its number

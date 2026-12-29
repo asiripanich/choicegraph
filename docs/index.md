@@ -13,7 +13,7 @@ files. [Import one](import-activitysim.md) from ActivitySim, change it in the [b
 ```
 
 :::{note}
-choicegraph v0.5.0 is an **early release**: names and file formats may still change, with no backward
+choicegraph is an **early release**: names and file formats may still change, with no backward
 compatibility. Much of the code and these docs were written with Claude, an AI model, and not all of it has
 been reviewed by a person. Check results against a model you trust before relying on them
 ([more](status.md#about-this-project)). [Status](status.md) says what works today.

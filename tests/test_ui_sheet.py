@@ -358,6 +358,17 @@ def test_a_term_that_is_switched_off_leaves_the_table_as_it_is_and_keeps_its_num
 STARTERS = sorted((Path(activitysim.__file__).parent / "projects").glob("*/project.yaml"))
 
 
+def test_what_a_key_is_stands_in_plain_words_before_its_buttons():
+    words = words_for([Path(activitysim.__file__).parent])
+    said = {k: words.key(k) for k in ("ptype", "chooser.primary_purpose", "purpose", "party")}
+    assert said == {
+        "ptype": "Person type",
+        "chooser.primary_purpose": "Purpose",
+        "purpose": "Purpose",
+        "party": "Party",
+    }
+
+
 @pytest.mark.slow  # reads every starter
 @pytest.mark.parametrize("starter", [p.parent.name for p in STARTERS])
 def test_every_value_of_a_key_has_a_word_or_none_has(child_of, starter):
