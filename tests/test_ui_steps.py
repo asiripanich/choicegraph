@@ -5,7 +5,9 @@ import pytest
 
 from choicegraph._yaml import load_yaml
 from choicegraph.cli import main
+from choicegraph.ui import add_step
 from choicegraph.ui.edits import EditError
+from choicegraph.ui.left_out import NOTE
 from choicegraph.ui.step_edits import (
     TAKE_OUT,
     add_from,
@@ -184,6 +186,64 @@ def test_in_a_project_that_extends_a_move_is_one_line_of_steps_and_the_starter_i
     assert project.read_text() == top
 
 
+@pytest.mark.slow  # reads two starters
+def test_a_step_that_only_a_starter_like_the_project_has_was_not_taken_out_and_can_be_added(tmp_path):
+    root = tmp_path / "own"
+    assert main(["new", str(root), "--from", "mtc"]) == 0
+    listed = root / "packages" / "activitysim" / "package.yaml"
+    models = listed.parent / "models"
+    never = {"free_parking", "vehicle_allocation", "school_escort_tour_modes", "write_trip_matrices", "trip_distances"}
+    text = listed.read_text()
+    for name in never:
+        text = text.replace(f", {name}", "").replace(f"{name}, ", "")
+        (models / f"{name}.yaml").unlink(missing_ok=True)  # school_escort_tour_modes has no file
+    listed.write_text(text)
+    ws = Workspace(root)
+    assert not never & set(labels(ws)) and ws.steps()["taken_out"] == []
+    found = add_step.ready(ws)
+    assert never <= {r["name"] for r in found["own"]} | {r["name"] for g in found["others"] for r in g["rows"]}
+    (row,) = [r for r in found["own"] if r["name"] == "school_escort_tour_modes"]
+    assert row["after"] == "activitysim.tour_mode_choice" and row["says"]
+    ws.edit("", None, "add_step", {"from": "own", "name": row["name"], "after": row["after"]})
+    assert labels(ws)[labels(ws).index("tour_mode_choice") + 1] == "school_escort_tour_modes"
+
+
+BY_NAME = "\n  - make_tours\n  - tour_mode   # ours\n  - accessibility\n"
+
+
+@pytest.mark.parametrize("steps", [None, BY_NAME, " {all: [make_tours, tour_mode, accessibility]}   # ours\n"])
+def test_a_step_that_was_taken_out_can_be_put_back_after_a_restart(tmp_path, steps):
+    root = copy_city(tmp_path / "city")
+    package = root / "packages" / "travel" / "package.yaml"
+    if steps:  # listed by their names, in one list or by stage; None: each written out
+        for name, reads, writes in (("make_tours", "persons", "tours"), ("accessibility", "log", "travel.logsum")):
+            (package.parent / "models" / f"{name}.yaml").write_text(
+                f"python: steps.{name}\nreads: [{reads}]\nwrites: [{writes}]\n"
+            )
+        package.write_text(package.read_text().partition("steps:")[0] + f"steps:{steps}")
+    was, run = package.read_text(), labels(Workspace(root))
+    for name in ("make_tours", "tour_mode"):
+        Workspace(root).edit(f"travel.{name}", None, "take_out_step", {})
+    again = Workspace(root)
+    assert [t["label"] for t in again.steps()["taken_out"]] == ["tour_mode", "make_tours"]
+    assert not {"tour_mode", "make_tours"} & {r["name"] for r in add_step.ready(again)["own"]}  # Put back has them
+    for name in ("tour_mode", "make_tours"):
+        Workspace(root).edit(f"travel.{name}", None, "put_back_step", {})
+    assert package.read_text() == was and labels(Workspace(root)) == run
+    assert Workspace(root).steps()["taken_out"] == []
+
+
+@pytest.mark.parametrize("said", ["", "{", "[1]", '{"travel.tour_mode": 1}'])
+def test_a_note_of_the_steps_taken_out_that_cannot_be_read_is_none(tmp_path, said):
+    root = copy_city(tmp_path / "city")
+    Workspace(root).edit("travel.accessibility", None, "take_out_step", {})
+    (root / NOTE).write_text(said)
+    ws = Workspace(root)
+    assert ws.steps()["taken_out"] == []
+    ws.edit("travel.tour_mode", None, "take_out_step", {})
+    assert [t["label"] for t in Workspace(root).steps()["taken_out"]] == ["tour_mode"]
+
+
 def test_in_a_project_that_extends_take_out_writes_null_and_put_back_drops_it(child):
     ws = Workspace(child / "child")
     project = child / "child" / "project.yaml"
@@ -261,8 +321,9 @@ def test_a_model_of_the_projects_own_that_its_list_does_not_name_can_be_put_in(t
     (models / "tour_mode_2.yaml").write_text((models / "tour_mode.yaml").read_text())
     (models / "notes.yaml").write_text("what: no step\n")
     ws = Workspace(root)
-    assert [t["label"] for t in ws.steps()["taken_out"]] == ["tour_mode_2"]
-    ws.edit("travel.tour_mode_2", None, "put_back_step", {})
+    assert ws.steps()["taken_out"] == []  # nobody took it out
+    assert [r["name"] for r in add_step.ready(ws)["own"]] == ["tour_mode_2"]
+    ws.edit("", None, "add_step", {"from": "own", "name": "tour_mode_2", "after": "travel.tour_mode"})
     assert package.read_text().endswith("  mode: [tour_mode, tour_mode_2]\n")
     assert ws.steps()["taken_out"] == [] and len(ws.steps()["steps"]) == 3
 
@@ -487,10 +548,13 @@ def test_in_a_project_that_owns_steps_listed_by_name_their_own_files_change(tmp_
     assert listed.read_text() == order.replace("auto_ownership, free_parking]", "free_parking]")
     (item,) = [c for g in ws.changes()["groups"] if g["name"] == "Run order" for c in g["items"]]
     assert (item["name"], item["was"], item["now"]) == ("auto_ownership", "runs in long_term", "taken out")
-    again = Workspace(root)  # started again, it knows from the starter the project is a copy of
+    again = Workspace(root)  # started again, it knows from its note
     assert [t["id"] for t in again.steps()["taken_out"]] == ["activitysim.auto_ownership"]
     again.edit("activitysim.auto_ownership", None, "put_back_step", {})
-    assert listed.read_text() == order and again.steps()["taken_out"] == []
+    assert listed.read_text() == order.replace("auto_ownership, free_parking]", "free_parking, auto_ownership]")
+    assert again.steps()["taken_out"] == []
+    again.edit("activitysim.free_parking", None, "move_step", {"index": at - 1, "to": at})
+    assert listed.read_text() == order
 
     columns = package / "models" / "trip_distances.yaml"
     was = columns.read_text()
