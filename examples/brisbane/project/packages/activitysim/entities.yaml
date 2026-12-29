@@ -186,6 +186,10 @@ entities:
     attrs: []
     derived:
       primary_purpose: tour.primary_purpose
+      tour_for: >-
+        where(primary_purpose == 'school' or primary_purpose == 'univ', 'study',
+        where(primary_purpose == 'shopping' or primary_purpose == 'othmaint', 'errands',
+        where(primary_purpose == 'eatout' or primary_purpose == 'social' or primary_purpose == 'othdiscr', 'leisure', primary_purpose)))
       age: person.age
       tour_mode: tour.tour_mode
       station: tour.station

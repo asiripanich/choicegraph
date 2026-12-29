@@ -1,7 +1,7 @@
 # The estimates
 
 **The survey's people chose, and the fit finds the coefficients that make those choices most likely.** [`choicegraph estimate`](estimation.md)
-fitted 28 models on the years 2017 to 2024: 1,411 coefficients, in nine estimations that take 6 minutes together.
+fitted 28 models on the years 2017 to 2024: 1,436 coefficients, in nine estimations that take 6 minutes together.
 
 ![The mode choice models are fitted first, then the models of where people go, when they work and who drives the children, which read how easy each way is. The others can be fitted at any time](_static/brisbane/order.svg)
 
@@ -60,6 +60,27 @@ nests:
 **This is how we found it:** [five ways to write the model](compare-specifications.md), each fitted to the same survey and set beside the others. A nest for bus, train and ferry added
 nothing, so there is none.
 
+## What the tour is for counts on every trip of it
+
+**Who drives with others is not with them all the way.** One trip may be alone, before a friend is picked up or after a child is dropped off. How often depends on what the tour is for, so on tours by
+car the model of each trip knows it too, in six groups: work, study, taking somebody, errands, leisure, and tours from work. These are the largest differences that it finds:
+
+| Of the trips on these tours | Survey | Model | Without the purpose |
+| --- | ---: | ---: | ---: |
+| from work, driving with one other person: driven alone | 17% | 17% | 43% |
+| to work, driving with two others or more: driven alone | 60% | 60% | 51% |
+| taking somebody somewhere, as a passenger: three or more in the car | 63% | 63% | 54% |
+
+```yaml
+# models/trip_mode_choice.yaml
+keys:
+  tour_for: {from: chooser.tour_for, values: [work, study, escort, errands, leisure, atwork]}
+utilities:
+- p.shared2_for[tour_for, alt] * (chooser.tour_mode == 'SHARED2')
+```
+
+Four more groups, one for each purpose, explain little more for the numbers that they add. By bus and train the purpose says too little, so it is not there.
+
 ## How well each model fits
 
 <details>
@@ -80,7 +101,7 @@ gets a high one easily, so compare it only between versions of the same model.
 | Who comes along | `days` | 6,220 | 10 | 0.26 |
 | Other tours | `days` | 55,723 | 88 | 0.77 |
 | Mode of a tour, also from work | `modes` | 58,690 | 217 | 0.59 |
-| Mode of a trip | `modes` | 113,077 | 62 | 0.34 |
+| Mode of a trip | `modes` | 113,077 | 87 | 0.35 |
 | Who drives a child to school | `rides` | 9,457 | 28 | 0.45 |
 | Who drives a child home | `rides` | 9,408 | 27 | 0.56 |
 | School | `destinations` | 12,264 | 24 | 0.56 |
