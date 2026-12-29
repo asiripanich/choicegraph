@@ -1,7 +1,6 @@
 # Results and Explain
 
-**The Results tab shows what a saved run gave, and puts several runs beside each other. The Explain tab shows why its people chose what they did.**
-This page shows how to read these two tabs of [the browser app](ui.md).
+**The Results tab of [the browser app](ui.md) shows what a saved run gave, and puts several runs beside each other. The Explain tab shows why its people chose what they did.**
 
 | You want to know | Go to |
 |---|---|
@@ -39,7 +38,6 @@ This page shows how to read these two tabs of [the browser app](ui.md).
 - **A run of several seeds** is one run in the list. Click its name to have its seeds under it.
 
 The tab opens with `base` beside one other run. The address holds all you picked.
-The row under the title says what to see of these runs.
 
 (compare)=
 ## What they chose
@@ -65,6 +63,8 @@ A filter keeps the rows on its own level and what belongs to them on the levels 
 
 **Save as segment** gives the filters a [name](segments.md) for the command line too, and [**Change**](ui-summaries.md#save-a-group) renames or deletes it.
 A study can show everyone, and the segments saved before its runs.
+
+Where a scenario changes something [for one group of people](one-group.md), a line names the group, and **See these people** counts them alone.
 
 ### The panels
 

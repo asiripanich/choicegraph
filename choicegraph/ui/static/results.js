@@ -185,6 +185,8 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
   const current = could ? decision || (found.view ? found.view.panel : "") : map ? state.open || (where.view ? where.view.panel : "") : parts ? partsOpen(did.view, state) : state.open;
   const warned = counts && told ? Object.entries(told.warned).filter(([name]) => fresh || ticked.includes(name)) : [];
   const numbers = view && counts && ready && !failed && !wrong.length;
+  const changed = {};  // a segment -> the runs that change something for these people alone
+  for (const name of ticked) for (const group of (run(name) || {}).groups || []) (changed[group] = changed[group] || []).push(name);
   return html`<div class="cols compare">
     <aside class=${`rail folds${listed ? " shown" : ""}`} aria-label="Runs and decisions">
       <${Fold} name="Runs and decisions" at=${ticked.join(", ")} shown=${listed} show=${setListed} />
@@ -209,7 +211,7 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
       ${look === "calibration" ? html`<${Report} names=${calibrated} views=${views} open=${openStep} accepted=${accepted} compare=${single && beside(runs, single) ? report : null} />` : null}
       ${warned.length ? html`<div class=${fresh ? "cwarned" : "cwarned cdim"} inert=${!fresh} role="note">${warned.map(([name, why]) => html`<p key=${name}><span class="mono">${name}</span>${state.anyway.includes(name) ? " is shown all the same. " : ": "}${coded(sentence(why, names))}
         ${name === state.base ? null : html` <button class="link" onClick=${() => { focusNow(boxOf(name)); go({ places: take(state.places, name) }); }} aria-label=${`Leave ${name} out`}>Leave it out</button>`}</p>`)}</div>` : null}
-      ${view && counts && ready ? html`<${Who} run=${state.base} made=${(run(state.base) || {}).ended} levels=${view.levels} columns=${columns} filters=${state.filters} segments=${view.segments} fresh=${fresh} wrong=${fresh ? view.wrong : {}}
+      ${view && counts && ready ? html`<${Who} run=${state.base} made=${(run(state.base) || {}).ended} levels=${view.levels} columns=${columns} filters=${state.filters} segments=${view.segments} changed=${changed} fresh=${fresh} wrong=${fresh ? view.wrong : {}}
         setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} short=${map || gains || parts} />` : null}
       ${numbers && !gains && !could && view.other_households.says ? html`<p class=${`mut chomes${fresh ? "" : " cdim"}`}>${named(sentence(view.other_households.says, columnNames), columnNames)}</p>` : null}
       ${failed && counts ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${sentence(failed, names)}</p>

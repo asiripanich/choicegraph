@@ -1029,11 +1029,17 @@ class Project:
         if entity not in entities:
             raise SpecError(f"there is no table {entity!r}{near(entity, entities)}; have {', '.join(sorted(entities))}")
         e = entities[entity]
+        theirs: frozenset[str] = (
+            frozenset()
+        )  # each person's number of what a scenario changes for a group: for the models alone
         if derived is None and columns is not None:
             derived = set(columns.intersection(e.derived))
+        elif derived is None and e.of_groups:
+            theirs = frozenset(e.of_groups)
+            derived = e.derived.keys() - theirs
         snap = self.world.snapshot()
         df = snap.table(entity) if derived is None else snap.columns(entity, derived)
-        df = self._held.onto(entity, df, columns)
+        df = self._held.onto(entity, df, columns).drop(theirs, strict=False)
         if columns is not None:
             keep = {e.key, WEIGHT, *(link.name for link in self.declarations.one_links(entity))} | columns
             df = df.select([c for c in df.columns if c in keep])

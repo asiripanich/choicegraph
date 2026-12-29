@@ -724,6 +724,7 @@ details.summary summary { cursor: pointer; }
 .cwho { display: flex; flex-direction: column; gap: 12px; }
 .cwho-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .cwho-head h2 { font-size: var(--t-head); }
+.cwho-theirs .link + .link { margin-left: 10px; }
 .clevels { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 24px; }
 .clevels.small { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
 .clevel { position: relative; border: 1px solid var(--line); border-radius: 9px; padding: 10px 11px 11px; display: flex; flex-direction: column; gap: 7px; min-width: 0; }

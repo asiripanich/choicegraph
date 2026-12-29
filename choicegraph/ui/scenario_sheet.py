@@ -6,6 +6,7 @@ scenarios, and their cells are ranges (study_cells.py).
     sheet(ws)          the columns, the rows with their cells, and what no row has yet (`offers`)
     problems(ws)       the scenarios that a run would not start with, and why
     numbers(ws, model) the coefficients of a model that a new row can be of
+    notes(ws)          what to know of the rows of a group: the steps that go on with everybody's number
     folder(ws, ...)    what a scenario made from a folder of the input files says (scenario_files.py)
 
 Which of its saved runs an edit has put out of date is asked for one scenario at a time (scenario_runs.py).
@@ -15,6 +16,9 @@ A row's id is its part of the files and its name there:
     inputs/land_use (the file of a table)            skim files/skims
     skims/*_FAR (read times a number)                constants/costPerMile, constants/fares[bus]
     options/parking_cost                             coefficients/tour_mode/coef_ivt[work]
+
+A skim or a constant that changes for one group of people alone has a row of its own under that for everybody, whose id ends in the
+segment's name: skims/*_FAR@over_65, constants/costPerMile@over_65 (`groups:` of a scenario, core/settings/groups.py).
 
 The edits (workspace.OPS) are set_cell, and new_scenario, describe_scenario, rename_scenario and delete_scenario, which take a
 study's column too, start_scenario for what a scenario starts from, name_parts for the parts of one, and set_study for what a study says
@@ -33,8 +37,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..core.find import MARK as FOUND
+from ..core.packages.decl import HOUSEHOLDS, PERSONS
 from ..core.saved import runs
-from ..core.settings import coefficient_rows, extends, parts as apart, scenarios
+from ..core.settings import coefficient_rows, extends, groups, parts as apart, scenarios, segments
 from ..core.settings.coefficient_rows import FILE
 from ..core.world.catalog import inputs_folder, stands_for
 from ..errors import ChoicegraphError, SpecError
@@ -140,6 +145,10 @@ class Column:
             )
         for name in _mapping(self.raw, OPTIONS):
             yield f"{OPTIONS}/{name}", at(OPTIONS, name)
+        for group, body in _mapping(self.raw, groups.KEY).items():
+            for part, where in ((CONSTANTS, (CONSTANTS,)), (SKIMS, (SKIMS, TIMES))):
+                for name in _mapping_of(value_at(_mapping_of(body), where)):
+                    yield f"{part}/{_for(name, group)}", at(groups.KEY, group, *where, name)
 
     def _of_csv(self, model: str, file: str) -> Iterator[tuple[str, Cell]]:
         path = self.path.parent / file
@@ -166,12 +175,26 @@ def _mapping_of(value: object) -> dict:
 
 def _path(part: str, model: str, name: str) -> tuple:
     """Where a new cell of a row goes in a scenario's file."""
+    name, group = _whose(part, name)
+    if group:
+        return (groups.KEY, group, *((SKIMS, TIMES) if part == SKIMS else (part,)), name)
     if part == CONSTANTS:
         bare, key = _split(name)
         return (CONSTANTS, bare) if key is None else (CONSTANTS, bare, key)
     if part == COEFFICIENTS:
         return (COEFFICIENTS, model, name)
     return (SKIMS, TIMES, name) if part == SKIMS else (SKIMS,) if part == SKIM_FILES else (part, name)
+
+
+def _for(name: object, group: object) -> str:
+    """The name of a row that is for one group of people."""
+    return f"{name}@{group}"
+
+
+def _whose(part: str, name: str) -> tuple[str, str]:
+    """What the name of a row says: the thing, and the group that it is for, "" for everybody."""
+    thing, at, group = name.rpartition("@") if part in (SKIMS, CONSTANTS) else ("", "", "")
+    return (thing, group) if at else (name, "")
 
 
 def _keyed(name: object, key: object = None) -> str:
@@ -308,8 +331,10 @@ class Project:
     def row(self, row: str) -> dict:
         """What the page shows of a row besides its cells: its words, its box and what the project has."""
         part, model, name = parts_of(row)
+        path = _path(part, model, name)
+        name, group = _whose(part, name)
         out: dict = {"id": row, "part": part, "model": model, "name": name, "says": "", "base": "", "unit": ""}
-        out["path"] = _path(part, model, name)
+        out |= {"path": path, "group": group}
         out["control"] = {"kind": "text"} if part in (OPTIONS, SKIM_FILES) else {"kind": "number"}
         out["there"] = True  # whether the project has it
         out["not"] = {"study": study_cells.cannot(row)}  # why a kind of column has no cell here
@@ -346,6 +371,25 @@ class Project:
             out["holds"] = scenario_files.of_table(self.decl, name, out["base"]) if out["base"] else ""
         else:
             out |= {"there": name in self.decl.options, "base": text_of(self.decl.options.get(name))}
+        if group:
+            out["not"]["study"] = "a study varies a number for everybody; name the scenario under the study's scenarios"
+        # whether it can be for one group of people: one number that is read for a person
+        out["whose"] = part == SKIMS or part == CONSTANTS and _split(name)[1] is None and name not in self.tables
+        return out
+
+    @cached_property
+    def groups(self) -> list[dict]:
+        """The segments that a change can be for: {name, says, not: why it can't be, "" where it can}."""
+        try:
+            have = segments.read(self.decl.chain)
+        except SpecError:  # segments.yaml is being edited by hand, and lint says what is wrong with it
+            return []
+        out = []
+        for name, segment in have.items():
+            others = [t for t in segment.filters if t not in (PERSONS, HOUSEHOLDS)]
+            why = f"it is a part of the {others[0]}, not of the people" if others else ""
+            says = segment.description or " and ".join(segment.filters.values())
+            out.append({"name": name, "says": says, "not": why})
         return out
 
     def _fitting(self, model: str, name: str) -> list[coefficient_rows.Cell]:
@@ -375,9 +419,11 @@ class Project:
     def _covered(self, row: str, over: set[str]) -> bool:
         """Whether the rows that lie over a row leave nothing of what it says."""
         part, model, name = parts_of(row)
-        if row in over or part == SKIMS and f"{SKIM_FILES}/skims" in over:  # other stores are read as they are
+        name, group = _whose(part, name)
+        if row in over or part == SKIMS and not group and f"{SKIM_FILES}/skims" in over:  # they are read as they are
             return True
-        above = [other for p, m, other in map(parts_of, over) if (p, m) == (part, model)]
+        its_part = [_whose(p, other) for p, m, other in map(parts_of, over) if (p, m) == (part, model)]
+        above = [other for other, whose in its_part if whose == group]
         if part == SKIMS:
             return stands_for(above, name)
         if part != COEFFICIENTS or not above:
@@ -435,6 +481,7 @@ class Project:
             INPUTS: [self.row(f"{INPUTS}/{t}") for t, d in self.decl.inputs.items() if d.file],
             SKIM_FILES: [self.row(f"{SKIM_FILES}/skims")] if self.decl.skims else [],
             OPTIONS: options,
+            "groups": self.groups,
             "folders": scenario_files.folders(self.decl),
             "inputs in": runs.in_project(self.inputs, self.ws.root),
         }
@@ -500,10 +547,14 @@ def sheet(ws: "Workspace") -> dict:
         for c in columns
     }
 
-    def place(row: str) -> tuple[int, int]:
+    things: dict[tuple[str, str], int] = {}  # a row for a group stands under that for everybody
+
+    def place(row: str) -> tuple[int, int, int, bool]:
         part, model, name = parts_of(row)
         its, all_ = (name, tables) if part == INPUTS else (model, models)
-        return PARTS.index(part), all_.index(its) if its in all_ else len(all_)
+        thing, group = _whose(part, name)
+        nth = things.setdefault((part, f"{model}/{thing}"), len(things))
+        return PARTS.index(part), all_.index(its) if its in all_ else len(all_), nth, bool(group)
 
     for row in sorted(ids, key=place):
         cells = {column: its[row] for column, its in found.items() if row in its}
@@ -597,6 +648,34 @@ def problems(ws: "Workspace") -> dict[str, str]:
         path = extends.find(chain, f"studies/{name}.yaml")
         found[f"study/{name}"] = settings._why_not(ws, settings.READERS["study"], path) if path else ""
     return {column: why for column, why in found.items() if why}
+
+
+def notes(ws: "Workspace") -> dict[str, str]:
+    """What to know of the rows of a group -> what lint says of it: the steps that go on with everybody's number, or that no
+    step reads it for a person."""
+    from ..core.lint.graph import describe
+    from ..core.settings.project_decl import ProjectDecl
+
+    out: dict[str, str] = {}
+    for column in _columns(ws):
+        if groups.KEY not in column.raw:
+            continue
+        try:
+            decl = ProjectDecl.load(ws.root, flow=ws.flow, scenario=column.name)
+            found = describe(ws.root, decl=decl).of_groups
+        except (ChoicegraphError, OSError, ValueError, KeyError):  # `problems` says what is wrong with it
+            continue
+        for note in found:
+            constant = note.what.removeprefix("c.")
+            row = f"{SKIMS}/{note.what}" if constant == note.what else f"{CONSTANTS}/{constant}"
+            for group in note.groups:
+                out.setdefault(_for(row, group), note.said)
+        first: dict[str, str] = {}  # a thing -> the group whose number counts for who is in another one too
+        for one in decl.scenario.groups.values() if decl.scenario is not None else ():
+            for row in (*(f"{CONSTANTS}/{n}" for n in one.constants), *(f"{SKIMS}/{p}" for p in one.patterns)):
+                if (over := first.setdefault(row, one.name)) != one.name:
+                    out.setdefault(_for(row, one.name), f"who is also in {over} has the number of {over}")
+    return out
 
 
 def numbers(ws: "Workspace", model: str) -> dict:
@@ -770,11 +849,14 @@ def _with_cell(text: str, row: str, now: Cell | None, value: str) -> str:
             left = without_key(left, (SKIMS,))
         return _something(left)
     path = now.path if now is not None else _path(part, model, name)
-    if now is None and part == SKIMS:
+    thing, group = _whose(part, name)
+    if now is None and part == SKIMS and not group:
         text, path = _with_times(text, name)
     elif part == COEFFICIENTS and isinstance(file := value_at(raw, path[:2]), str):  # beside the CSV that it names
         text = with_key(text, path[:2], {FILE: file}, block=False)
-    return _something(with_key(text, path, _value(part, name, value)))
+    if group and value.startswith("{"):
+        raise EditError(f"{thing} is one number for a group, not {value!r}")
+    return _something(with_key(text, path, _value(part, thing, value)))
 
 
 def _value(part: str, name: str, text: str) -> object:

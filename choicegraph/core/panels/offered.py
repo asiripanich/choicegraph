@@ -62,7 +62,7 @@ def of_table(
     for name in [e.key, *e.attrs, *extra, *(link.name for link in links)]:
         if name in there:
             out.append(_offered(meanings, writers, table, name, more=name not in e.attrs and name not in extra))
-    for name in e.derived:
+    for name in (n for n in e.derived if n not in e.of_groups):
         out.append(_offered(meanings, writers, table, name, more=(table, name) not in read))
     for link in links:
         if link.target != zones or link.name not in there:

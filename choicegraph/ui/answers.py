@@ -19,6 +19,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
                              found (estimation_setup.py), and going: the one that the app started (estimating.py)
     GET settings?page=  one page of the project's own settings: constants (pages.py)
     GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
+                             scenarios/notes: what to know of what they change for one group of people;
                              scenarios/numbers?model=   the coefficients that a row can be of; scenarios/folder?name=&from=
                              what one made from a folder of the inputs says (scenario_sheet.py); scenarios/stale?name=   which
                              of its saved runs an edit put out of date (scenario_runs.py); scenarios/promotion?name=&keep=&others=
@@ -193,6 +194,8 @@ class Answers:
                 return scenario_sheet.sheet(ws)
             case "scenarios/problems":
                 return scenario_sheet.problems(ws)
+            case "scenarios/notes":
+                return scenario_sheet.notes(ws)
             case "scenarios/numbers":
                 return scenario_sheet.numbers(ws, query.get("model", ""))
             case "scenarios/folder":

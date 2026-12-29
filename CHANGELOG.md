@@ -5,6 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The Scenarios tab of the browser app changes a number for one group of people.** **For everybody**, under the name of a skim or a constant, lists the groups of the project. The one that you pick gets a row of its own,
+  which says who has the number of another group and which steps go on with everybody's. Results names the group of a scenario, and **See these people** counts them alone
+  ([For one group of people](docs/one-group.md#in-the-browser-app)).
 - **A scenario can change something for one group of people.** `groups:` in its file names a [segment](docs/segments.md) of the project, and the skims times a number and the constants that these
   people read in place of everybody's: free transit from age 65, or cheaper driving for poorer households. It works for every model that reads them for a person, a tour or a trip, with no change
   to a spec and no copy of the skims, and nobody outside the group gets another number. `choicegraph lint` names the steps that go on with everybody's, and `choicegraph config` lists each

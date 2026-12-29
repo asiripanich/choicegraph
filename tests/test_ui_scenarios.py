@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import pytest
+import yaml
 
 from choicegraph.core.settings import coefficient_rows, extends, groups
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -404,6 +405,80 @@ def test_what_it_changes_for_a_group_of_people_stays_too(tree):
     ]
     do(tree, "delete_scenario", "older", others="keep")
     assert "extends" not in text(tree, "later.yaml") and of("later") == before
+
+
+SEGMENTS = """old:
+  description: people of 65 or over
+  persons: age >= 65
+poor: {households: income < 30000}
+drives: {tours: tour_mode == 'drive'}
+"""
+
+
+@pytest.fixture
+def grouped(city):
+    """The city with segments, and a scenario that changes something for one of them."""
+    (city / "segments.yaml").write_text(SEGMENTS, encoding="utf-8")
+    (city / "scenarios" / "free.yaml").write_text(
+        "constants: {fuel: 20}\ngroups:\n  old:  # from their birthday on\n    skims: {times: {'*_fare': 0}}\n",
+        encoding="utf-8",
+    )
+    return city
+
+
+def test_a_change_for_a_group_has_a_row_under_that_for_everybody(grouped):
+    waits = "skims: {times: {'*_wait': 2, '*_fare': 1.5}}\n"  # the city has no store to read, which the sheet needs not know
+    (grouped / "scenarios" / "waits.yaml").write_text(waits, encoding="utf-8")
+    out = put(grouped, "free", "constants/fuel@old", "5")
+    rows = {r["id"]: r for r in out["sheet"]["rows"]}
+    names = [*rows]
+    assert names.index("skims/*_fare@old") == names.index("skims/*_fare") + 1
+    assert names.index("constants/fuel@old") == names.index("constants/fuel") + 1
+    its = rows["constants/fuel@old"]
+    assert (its["name"], its["group"], its["base"], its["there"], its["whose"]) == ("fuel", "old", "18.29", True, True)
+    assert its["path"] == ("groups", "old", "constants", "fuel") and its["not"]["study"]
+    assert not rows["coefficients/tour_mode/b_cost"]["whose"]
+    assert its["cells"]["scenario/free"]["path"] == ["groups", "old", "constants", "fuel"]
+    assert [(g["name"], bool(g["not"])) for g in out["sheet"]["offers"]["groups"]] == [
+        ("old", False),
+        ("poor", False),
+        ("drives", True),
+    ]
+
+
+def test_a_cell_of_a_group_is_written_under_groups_and_goes_with_all_that_it_leaves_empty(grouped):
+    put(grouped, "dearer", "skims/*_fare@poor", "0.5")
+    put(grouped, "dearer", "constants/fuel@poor", "9")
+    assert text(grouped, "dearer.yaml").startswith(DEARER)
+    said = yaml.safe_load(text(grouped, "dearer.yaml"))
+    assert said["groups"] == {"poor": {"skims": {"times": {"*_fare": 0.5}}, "constants": {"fuel": 9}}}
+    put(grouped, "dearer", "skims/*_fare@poor", "")
+    put(grouped, "dearer", "constants/fuel@poor", "")
+    assert text(grouped, "dearer.yaml") == DEARER
+
+
+@pytest.mark.parametrize(
+    ("row", "value", "why"),
+    [
+        ("constants/fuel@young", "1", "no segment 'young'"),
+        ("constants/fuel@drives", "1", "filter over tours"),
+        ("constants/fuel@old", "{1: 2}", "one number for a group"),
+        ("skims/*_fare@old", "free", "is a number"),
+    ],
+)
+def test_what_a_group_cannot_have_is_refused(grouped, row, value, why):
+    before = text(grouped, "trains.yaml")
+    with pytest.raises(ChoicegraphError, match=why):
+        put(grouped, "trains", row, value)
+    assert text(grouped, "trains.yaml") == before
+
+
+def test_a_scenario_has_the_groups_of_the_one_that_it_starts_from(grouped):
+    do(grouped, "new_scenario", name="later", extends="free")
+    sheet = put(grouped, "later", "constants/fuel", "30")["sheet"]
+    assert below(sheet, "later") == {"skims/*_fare@old": ("0", "free")}
+    sheet = put(grouped, "later", "skims/*@old", "0.5")["sheet"]  # which stands for all of *_fare
+    assert below(sheet, "later") == {}
 
 
 def test_the_rows_of_its_csv_go_to_a_csv_that_is_called_as_the_one_that_stays(tree):

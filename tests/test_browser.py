@@ -3018,6 +3018,43 @@ def test_a_scenario_follows_the_one_that_it_starts_from_until_it_has_its_own_val
     assert file.read_text(encoding="utf-8") == "constants: {}\n"
 
 
+def test_a_change_is_for_one_group_of_people_and_results_show_them_first(app, page, city):
+    file = city / "scenarios/short_walks.yaml"
+    (city / "segments.yaml").write_text(
+        "older: {description: people of 50 or more, persons: age >= 50}\ngrown_up: {persons: age >= 18}\n",
+        encoding="utf-8",
+    )
+    go(page, app, "scenarios")
+    page.get_by_label("Who walk_limit changes for").select_option("older")
+    box = cell(page, "walk_limit for older", "short_walks")
+    page.wait_for_function("() => document.activeElement.dataset.row === 'constants/walk_limit@older'")
+    assert box.get_attribute("placeholder") == "0.5"  # as everybody in this scenario
+    types(page, box, "0.1")
+    sees(
+        page, "walk_limit for older in short_walks has its own value now, 0.1. The others stay as they are.", ".savebar"
+    )
+    rows = page.locator(".scn-row.group")
+    rows.get_by_label("Who walk_limit changes for").select_option("grown_up")
+    types(page, cell(page, "walk_limit for grown_up", "short_walks"), "0.2")
+    sees(page, "Who is also in older has the number of older.", ".scn-note")
+    said = (
+        {"walk_limit": 0.5},
+        {"older": {"constants": {"walk_limit": 0.1}}, "grown_up": {"constants": {"walk_limit": 0.2}}},
+    )
+    assert yaml.safe_load(file.read_text(encoding="utf-8")) == {"constants": said[0], "groups": said[1]}
+    page.get_by_role("button", name="Undo walk_limit for grown_up in short_walks").click()
+    page.get_by_role("button", name="Take out the row").click()
+    rows.nth(1).wait_for(state="detached")
+    assert "grown_up" not in file.read_text(encoding="utf-8")
+
+    assert main(["run", str(city), "--scenario", "short_walks", "-q"]) in (0, None)
+    page.get_by_role("navigation", name="Screens").get_by_role("button", name="Results").click()
+    sees(page, "short_walks changes something for older alone.", ".cwho-theirs")
+    page.get_by_role("button", name="See these people").click()
+    page.locator(".cwho-theirs").wait_for(state="detached")
+    assert page.get_by_label("Saved segment").input_value() == "older"
+
+
 def test_what_starts_from_a_deleted_scenario_keeps_its_numbers_or_goes_too(app, page, city):
     folder = city / "scenarios"
     (folder / "shorter.yaml").write_text("extends: short_walks\n", encoding="utf-8")

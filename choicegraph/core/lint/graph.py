@@ -119,6 +119,9 @@ class SystemGraph:
     notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
     # those of them that a run says too: a changed coefficient row that may be misspelt (coefficient_rows.new_keys)
     said_by_run: list[str] = field(default_factory=list)
+    of_groups: list[groups.Note] = field(
+        default_factory=list
+    )  # what to know of the groups of the scenario, also in notes
     to_get: list[ToGet] = field(default_factory=list)  # what a run needs and does not find on this machine
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents
     made: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns its steps make ("*": any table's)
@@ -376,8 +379,9 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
     if decl.own is not None:
         problems, notes = groups.lint(decl, pdecl, [t for t in g.touched if t.in_plan], lambda t: g.nodes[t.step].label)
         g.report(*problems)
-        g.said_by_run += notes
-        g.notes += notes
+        g.of_groups = notes
+        g.said_by_run += map(str, notes)
+        g.notes += map(str, notes)
     g.to_get = to_get(g, decl, pdecl, all_options)
     g.needs = [replace(n, first=g.nodes[n.first].label) for n in needed_from_inputs(decl, g.touched)]
     if whole:

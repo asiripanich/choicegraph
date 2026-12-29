@@ -326,7 +326,9 @@ def _digest(folder: Path) -> str:
 def _of(decl: ProjectDecl, meta: dict) -> dict:
     """A run.json as the run writes it that reads this copy of the project: its scenario, those that it starts from, and what
     each file gave it."""
-    out = {k: v for k, v in meta.items() if k != "scenario_extends"} | runs.scenario_record(decl)
+    out = {k: v for k, v in meta.items() if k not in ("scenario_extends", "scenario_groups")} | runs.scenario_record(
+        decl
+    )
     if "option_sources" in meta:
         now = decl.option_sources
         out["option_sources"] = {k: _source(was, now.get(k, PROJECT)) for k, was in meta["option_sources"].items()}
