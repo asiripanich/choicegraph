@@ -428,6 +428,13 @@
 <h1>Changelog<a class="headerlink" href="#changelog" title="Link to this heading">¶</a></h1>
 <p>All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.</p>
+<section id="unreleased">
+<h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><strong>A choice among tens of thousands of zones no longer takes more memory with each chunk of choosers.</strong> Each chunk kept a list of every zone until the step ended. The parking location of the
+whole of SANDAG has 24,333 zones and 14,000 chunks, so that came to 2.7 GB for each process, and the run stopped there.</p></li>
+</ul>
+</section>
 <section id="id1">
 <span id="050-2026-12-29"></span><h2>0.5.0 (2026-12-29)<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h2>
 <section id="results-that-change">
@@ -2113,6 +2120,7 @@ the steps depend on each other and what an edit made stale.</p></li>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Changelog</a><ul>
+<li><a class="reference internal" href="#unreleased">Unreleased</a></li>
 <li><a class="reference internal" href="#id1">0.5.0 (2026-12-29)</a><ul>
 <li><a class="reference internal" href="#results-that-change">Results that change</a></li>
 <li><a class="reference internal" href="#a-range-on-every-forecast">A range on every forecast</a></li>

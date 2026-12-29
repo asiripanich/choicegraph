@@ -529,6 +529,16 @@
         <span class="p">)</span></div>
 
 
+<div class="viewcode-block" id="ChoiceResult.after">
+<a class="viewcode-back" href="../../../../api/extend.html#choicegraph.extend.ChoiceResult.after">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">after</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">first</span><span class="p">:</span> <span class="n">ChoiceResult</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ChoiceResult</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""This chunk's result, holding the alternatives of the `first` chunk in place of its own copy: a step can have</span>
+<span class="sd">        thousands of chunks, and a region tens of thousands of zones."""</span>
+        <span class="k">if</span> <span class="n">first</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">alt_ids</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">labels</span> <span class="o">=</span> <span class="n">first</span><span class="o">.</span><span class="n">alt_ids</span><span class="p">,</span> <span class="n">first</span><span class="o">.</span><span class="n">labels</span>
+        <span class="k">return</span> <span class="bp">self</span></div>
+
+
 <div class="viewcode-block" id="ChoiceResult.summary">
 <a class="viewcode-back" href="../../../../api/extend.html#choicegraph.extend.ChoiceResult.summary">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">summary</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ChoiceSummary</span><span class="p">:</span>
@@ -940,7 +950,7 @@
             <span class="p">)</span>
             <span class="k">if</span> <span class="n">keep</span><span class="p">:</span>
                 <span class="n">res</span><span class="o">.</span><span class="n">kept</span> <span class="o">=</span> <span class="n">_kept_rows</span><span class="p">(</span><span class="n">choosers</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">id_column</span><span class="p">(</span><span class="n">compiled</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">choosers</span><span class="p">),</span> <span class="n">res</span><span class="o">.</span><span class="n">keys</span><span class="p">,</span> <span class="n">keep</span><span class="p">)</span>
-            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">res</span><span class="p">)</span>
+            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">res</span><span class="o">.</span><span class="n">after</span><span class="p">(</span><span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">parts</span> <span class="k">else</span> <span class="kc">None</span><span class="p">))</span>
             <span class="k">del</span> <span class="n">choosers</span><span class="p">,</span> <span class="n">ctx</span>
     <span class="k">return</span> <span class="n">ChoiceResult</span><span class="o">.</span><span class="n">joined</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span>
 
