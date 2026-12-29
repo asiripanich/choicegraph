@@ -134,7 +134,7 @@ Tick the project as it is, your scenarios and a study, and press Start. They go 
 ## Change every number of a model
 
 Click a number and type a new one, in every model. Drag over many to multiply, fill or paste them, as in a spreadsheet. A starter's files stay as they are:
-your project keeps only what you changed, so the starter's later improvements still reach you.
+your project keeps only your changes, so later improvements still reach you.
 
 ```{clips} app-edit many-numbers
 ```
@@ -145,10 +145,10 @@ your project keeps only what you changed, so the starter's later improvements st
 
 ## Formulas in plain words
 
-Click a formula and type `p.`: the numbers of the model show, and the list narrows as you type. Every name is a pill in plain words, coloured by whose data
-it is.
+Click a formula and type `p.`: the model's numbers show, fewer as you type. Every name is a pill in plain words, coloured by whose data
+it is. Drag, copy or switch off a term.
 
-```{clips} write-a-formula
+```{clips} write-a-formula term-lines
 ```
 
 **Try it:** `choicegraph ui`, then **Models**, and click a formula ([more](../ui-model.md#write-a-formula)).

@@ -510,6 +510,13 @@ underlined, with what it may be. Rules, attributes and prepared columns are writ
 or filled, in the bar under the table or by typing <code class="docutils literal notranslate"><span class="pre">×0.9</span></code>. What is copied goes to a spreadsheet, and comes back to the rows and columns of its names. Ctrl+Z takes back the
 last edit of a page as a whole. A phone has number keys with a minus
 (<a class="reference internal" href="../ui-model.html#change-many-numbers-at-once"><span class="std std-ref">Change many numbers at once</span></a>).</p></li>
+<li><p><strong>A term is moved, copied and switched off in the browser app.</strong> It is dragged by its name, or moved with Alt and the arrow keys. A copy gets coefficients of its own, which start
+with the numbers of the first. A term that is switched off stays in the spec as a comment, and its coefficients in the CSV, until it is switched on again or deleted. One that was
+commented out by hand shows the same way (<a class="reference internal" href="../ui-model.html#move-copy-and-switch-off-terms"><span class="std std-ref">Move, copy and switch off terms</span></a>).</p></li>
+<li><p><strong>A name under a spec's <code class="docutils literal notranslate"><span class="pre">labels:</span></code> that no term reads is a note of <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>.</strong> It stopped the model from loading, also when the term that read it was only taken out
+(<a class="reference internal" href="../models/spec.html#labels"><span class="std std-ref">Labels</span></a>).</p></li>
+<li><p><strong>What is typed in a number of a model stays whole when its row moves meanwhile</strong>, as when a term above it is deleted: of 12.75 the app could save 1. It is also saved, in every
+browser, when one goes back a page before pressing Enter.</p></li>
 <li><p><strong>A new name for a term whose formula takes several lines was not saved</strong> in the browser app.</p></li>
 <li><p><strong>The order of the run is arranged in the browser app.</strong> Its stages are one list, moved by arrows or dragged, and a loop is a box around those it repeats: a stage goes in
 or out over its edge. Loops and flows are added and taken out there too. All of it is written to <code class="docutils literal notranslate"><span class="pre">run:</span></code> in project.yaml, each comment staying with its line
