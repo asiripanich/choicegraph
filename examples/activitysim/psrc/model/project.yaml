@@ -1,0 +1,48 @@
+# Made by examples/activitysim/model_files.py from ActivitySim 1.6.0's placeholder_psrc/configs: don't edit it here. import_report.md says what the import converted.
+name: psrc
+run:
+- activitysim
+method: monte_carlo
+inputs:
+  households:
+    file: households
+    rename:
+      HHID: household_id
+      PERSONS: hhsize
+      workers: num_workers
+      VEHICL: auto_ownership_input
+      MAZ: home_zone_id
+  persons:
+    file: persons
+    rename:
+      PERID: person_id
+      pstudent: pstudent_input
+  zones:
+    file: land_use
+    rename:
+      MAZ: zone_id
+      COUNTY: county_id
+    python: adapters.py:write_skims
+    args:
+      zone_skims:
+      - skims*.omx
+      ignore_skims: []
+      pair_skims:
+        maz_to_maz_walk.csv:
+        - DISTWALK
+        maz_to_maz_bike.csv:
+        - DIST
+        - DISTBIKE
+  land_use_taz:
+    file: taz
+skims:
+  store: skims/large
+  small_zones: skims/small
+
+# What people change most. Take the "# " off a line to use it, and `choicegraph lint` checks it. All the settings:
+# https://cg.amarin.dev/stable/concepts/packages.html
+
+# sample: 10%                      # run on some of the households: a percent, or how many
+# seed: 1                          # other random draws (0 when left out)
+# save: {checkpoints: all}         # keep every step's tables, to carry on from one: run --from base --name other
+# map: {zones: inputs/zones.shp, id: TAZ}   # the shapes of the zones, for the maps of `choicegraph ui`

@@ -1,0 +1,122 @@
+# from ActivitySim's cdap_indiv_and_hhsize1.csv
+type: mnl
+unit: persons
+od:
+  orig: chooser.home_zone_id
+coefficients: cdap.csv
+alternatives:
+- M
+- N
+- H
+utilities:
+- p.Full_time_worker_alternative_specific_constants[alt] * (chooser.ptype == 1)
+- p.Part_time_worker_alternative_specific_constants[alt] * (chooser.ptype == 2)
+- p.University_student_alternative_specific_constants[alt] * (chooser.ptype == 3)
+- p.Non_working_adult_alternative_specific_constants[alt] * (chooser.ptype == 4)
+- p.Retired_alternative_specific_constants[alt] * (chooser.ptype == 5)
+- p.Driving_age_child_who_is_in_school_alternative_specific_constants[alt] * (chooser.ptype == 6)
+- p.Pre_driving_age_child_who_is_in_school_alternative_specific_constants[alt] * (chooser.ptype == 7)
+- |-
+  p.Pre_driving_age_child_who_is_in_school_interaction_with_age_6_to_9[alt] * ((chooser.ptype == 7 and chooser.age >= 6) and chooser.age <= 9)
+- |-
+  p.Pre_driving_age_child_who_is_in_school_interaction_with_age_13_to_15[alt] * ((chooser.ptype == 7 and chooser.age >= 13) and chooser.age <= 15)
+- |-
+  p.Pre_driving_age_child_who_is_too_young_for_school_alternative_specific_constants[alt] * (chooser.ptype == 8)
+- |-
+  p.Pre_driving_age_child_who_is_too_young_for_school_interaction_with_age_0_to_1[alt] * ((chooser.ptype == 8 and chooser.age >= 0) and chooser.age <= 1)
+- |-
+  p.Pre_driving_age_child_who_is_too_young_for_school_interaction_with_age_4_to_5[alt] * ((chooser.ptype == 8 and chooser.age >= 4) and chooser.age <= 5)
+- |-
+  p.Full_time_worker_interaction_with_age_less_than_40[alt] * (chooser.ptype == 1 and chooser.age < 40)
+- p.Retired_interaction_with_age_more_than_80[alt] * (chooser.ptype == 5 and chooser.age > 80)
+- p.Full_time_worker_interaction_with_female_gender[alt] * (chooser.ptype == 1 and chooser.sex == 2)
+- p.Non_working_adult_interaction_with_female_gender[alt] * (chooser.ptype == 4 and chooser.sex == 2)
+- p.Retired_interaction_with_female[alt] * (chooser.ptype == 5 and chooser.sex == 2)
+- |-
+  p.Non_working_adult_interaction_with_more_cars_than_workers[alt] * (chooser.ptype == 4 and household.auto_ownership > household.num_workers)
+- |-
+  p.Retired_interaction_with_more_cars_than_workers[alt] * (chooser.ptype == 5 and household.auto_ownership > household.num_workers)
+- |-
+  p.Pre_driving_age_child_who_is_too_young_for_school_interaction_with_more_cars_than_workers[alt] * (chooser.ptype == 8 and household.auto_ownership > household.num_workers)
+- |-
+  p.Full_time_worker_interaction_with_fewer_cars_than_workers[alt] * (chooser.ptype == 1 and household.auto_ownership < household.num_workers)
+- |-
+  p.Non_working_adult_interaction_with_fewer_cars_than_workers[alt] * (chooser.ptype == 4 and household.auto_ownership < household.num_workers)
+- |-
+  p.Retired_interaction_with_fewer_cars_than_workers[alt] * (chooser.ptype == 5 and household.auto_ownership < household.num_workers)
+- |-
+  p.Driving_age_child_who_is_in_school_interaction_with_fewer_cars_than_workers[alt] * (chooser.ptype == 6 and household.auto_ownership < household.num_workers)
+- |-
+  p.Pre_driving_age_child_who_is_in_school_interaction_with_fewer_cars_than_workers[alt] * (chooser.ptype == 7 and household.auto_ownership < household.num_workers)
+- |-
+  p.Pre_driving_age_child_who_is_too_young_for_school_interaction_with_fewer_cars_than_workers[alt] * (chooser.ptype == 8 and household.auto_ownership < household.num_workers)
+- |-
+  p.Full_time_worker_interaction_with_income_less_than_20k[alt] * (chooser.ptype == 1 and chooser.income_in_thousands < 20)
+- |-
+  p.Retired_interaction_with_income_less_than_20k[alt] * (chooser.ptype == 5 and chooser.income_in_thousands < 20)
+- |-
+  p.Part_time_worker_interaction_with_income_less_than_20k[alt] * (chooser.ptype == 2 and chooser.income_in_thousands < 20)
+- |-
+  p.Part_time_worker_interaction_with_income_between_50k_and_100k[alt] * ((chooser.ptype == 2 and chooser.income_in_thousands >= 50) and chooser.income_in_thousands <= 100)
+- |-
+  p.Part_time_worker_interaction_with_income_more_than_100k[alt] * (chooser.ptype == 2 and chooser.income_in_thousands >= 100)
+- |-
+  p.Non_working_adult_interaction_with_income_between_50k_and_100k[alt] * ((chooser.ptype == 4 and chooser.income_in_thousands >= 50) and chooser.income_in_thousands <= 100)
+- |-
+  p.Non_working_adult_interaction_with_income_more_than_100k[alt] * (chooser.ptype == 4 and chooser.income_in_thousands >= 100)
+- |-
+  p.Driving_age_child_who_is_in_school_interaction_with_less_than_20k[alt] * (chooser.ptype == 6 and chooser.income_in_thousands < 20)
+- |-
+  p.Driving_age_child_who_is_in_school_interaction_income_between_50k_and_100k[alt] * ((chooser.ptype == 6 and chooser.income_in_thousands >= 50) and chooser.income_in_thousands <= 100)
+- |-
+  p.Driving_age_child_who_is_in_school_interaction_with_income_more_than_100k[alt] * (chooser.ptype == 6 and chooser.income_in_thousands >= 100)
+- |-
+  p.Pre_driving_age_child_who_is_too_young_for_school_interaction_with_income_between_50k_and_100k[alt] * ((chooser.ptype == 8 and chooser.income_in_thousands >= 50) and chooser.income_in_thousands <= 100)
+- |-
+  p.Pre_driving_age_child_who_is_too_young_for_school_interaction_with_income_more_than_100k[alt] * (chooser.ptype == 8 and chooser.income_in_thousands >= 100)
+- |-
+  p.Full_time_worker_intraction_with_peak_accessibility_to_all_employment[alt] * ((chooser.ptype == 1) * orig.auPkTotal)
+- |-
+  p.Part_time_worker_interaction_with_peak_accessibility_to_all_employment[alt] * ((chooser.ptype == 2) * orig.auPkTotal)
+- |-
+  p.Non_working_adult_interaction_with_peak_accessibility_to_all_employment[alt] * ((chooser.ptype == 4) * orig.auPkTotal)
+- |-
+  p.Retired_interaction_with_peak_accessibility_to_all_employment[alt] * ((chooser.ptype == 5) * orig.auPkTotal)
+- |-
+  p.Non_working_adult_interaction_with_off_peak_accessibility_to_retail[alt] * ((chooser.ptype == 4) * orig.auOpRetail)
+- |-
+  p.Retired_interaction_with_off_peak_accessibility_to_retail[alt] * ((chooser.ptype == 5) * orig.auOpRetail)
+- |-
+  p.University_student_interaction_with_off_peak_accessibility_to_retail[alt] * ((chooser.ptype == 3) * orig.auOpRetail)
+- |-
+  p.Driving_age_child_who_is_in_school_interaction_with_off_peak_accessibility_to_retail[alt] * ((chooser.ptype == 6) * orig.auOpRetail)
+- |-
+  p.Pre_driving_age_child_who_is_in_school_interaction_with_off_peak_accessibility_to_retail[alt] * ((chooser.ptype == 7) * orig.auOpRetail)
+- |-
+  p.Pre_driving_age_child_who_is_too_young_for_school_interaction_with_off_peak_accessibility_to_retail[alt] * ((chooser.ptype == 8) * orig.auOpRetail)
+- |-
+  p.working_university_student_in_non_family_housing[alt] * ((chooser.ptype == 3 and chooser.is_worker) and household.hht >= 4)
+- |-
+  p.working_university_student_in_family_housing[alt] * (((chooser.ptype == 3 and chooser.is_worker) and household.hht < 4) and household.type != 3)
+- |-
+  p.working_university_student_in_GQ_housing[alt] * (((chooser.ptype == 3 and chooser.is_worker) and household.hht < 4) and household.type == 3)
+- |-
+  p.non_working_university_student_in_non_family_housing[alt] * ((chooser.ptype == 3 and (not chooser.is_worker)) and household.hht >= 4)
+- |-
+  p.non_working_university_student_in_family_housing[alt] * (((chooser.ptype == 3 and (not chooser.is_worker)) and household.hht < 4) and household.type != 3)
+- |-
+  p.non_working_university_student_in_GQ_housing[alt] * (((chooser.ptype == 3 and (not chooser.is_worker)) and household.hht < 4) and household.type == 3)
+- p.Telecommutes_1_day_per_week[alt] * (chooser.telecommute_frequency == '1_day_week')
+- p.Telecommutes_2_3_days_per_week[alt] * (chooser.telecommute_frequency == '2_3_days_week')
+- p.Telecommutes_4_days_per_week[alt] * (chooser.telecommute_frequency == '4_days_week')
+- p.full_time_worker_calibration_send_more_ftworker_to_M[alt] * (chooser.ptype == 1)
+- p.part_time_worker_calibration_send_more_ptworker_to_N[alt] * (chooser.ptype == 2)
+- p.col_students_calibration_send_more_univ_student_to_M[alt] * (chooser.ptype == 3)
+- p.b[alt] * (chooser.ptype == 4)
+- p.b_2[alt] * (chooser.ptype == 5)
+- p.b_3[alt] * (chooser.ptype == 6)
+- p.b_4[alt] * (chooser.ptype == 7)
+- p.b_5[alt] * (chooser.ptype == 8)
+availability:
+  M: |-
+    not (chooser.ptype == 4) and not (chooser.ptype == 5) and not (chooser.ptype == 1 and (not isnull(chooser.work_from_home) and chooser.work_from_home == True)) and not (chooser.ptype == 2 and (not isnull(chooser.work_from_home) and chooser.work_from_home == True))

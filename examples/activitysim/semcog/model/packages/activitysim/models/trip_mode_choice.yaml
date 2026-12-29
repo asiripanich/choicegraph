@@ -1,0 +1,827 @@
+# from ActivitySim's trip_mode_choice.csv
+type: nested_logit
+unit: trips
+od:
+  orig: chooser.origin
+  dest: chooser.destination
+  period: chooser.trip_period
+  back_period: chooser.trip_period
+prepare:
+  derived:
+    hhsize: person.household.hhsize
+    auto_ownership: person.household.auto_ownership
+    tour_duration: tour.duration
+    destination_parking_daily: destination.parking_daily
+    destination_parking_hourly: destination.parking_hourly
+    origin_tot_pop: origin.tot_pop
+    origin_tot_emp: origin.tot_emp
+    origin_tot_acres: origin.tot_acres
+    person_umich_worker: person.umich_worker
+    person_umich_student: person.umich_student
+    origin_AE_LOCAL: origin.AE_LOCAL
+    origin_AE_PRM: origin.AE_PRM
+    destination_AE_LOCAL: destination.AE_LOCAL
+    destination_AE_PRM: destination.AE_PRM
+    origin_DISTRICT20: origin.DISTRICT20
+    destination_DISTRICT20: destination.DISTRICT20
+    is_atwork_subtour: tour.tour_category == 'atwork'
+    parent_tour_mode: where(tour.tour_category == 'atwork', tour.parent_tour.tour_mode, '')
+    trip_period: |-
+      where(depart <= 7, 'EA', where(depart <= 12, 'AM', where(depart <= 23, 'MD', where(depart <= 31, 'PM', 'EV'))))
+    age: person.age
+    free_parking_at_work: person.free_parking_at_work
+    number_of_participants: tour.number_of_participants
+    ptype: person.ptype
+    tour_mode: tour.tour_mode
+    tour_type: tour.tour_type
+    transit_pass_ownership: person.transit_pass_ownership
+    transit_pass_subsidy: person.transit_pass_subsidy
+    value_of_time: person.value_of_time
+keys:
+  primary_purpose:
+    from: chooser.primary_purpose
+    values:
+    - atwork
+    - eatout
+    - escort
+    - othdiscr
+    - othmaint
+    - school
+    - shopping
+    - social
+    - univ
+    - work
+attributes:
+  is_joint: chooser.number_of_participants > 1
+  is_indiv: chooser.number_of_participants == 1
+  is_school: chooser.primary_purpose == 'school' and (chooser.purpose == 'school' or chooser.purpose == 'Home')
+  ivot: 1.0 / chooser.value_of_time
+  i_tour_mode: |-
+    where(chooser.tour_mode == 'DRIVEALONE', 1, where(chooser.tour_mode == 'SHARED2', 2, where(chooser.tour_mode == 'SHARED3', 3, where(chooser.tour_mode == 'WALK', 4, where(chooser.tour_mode == 'BIKE', 5, where(chooser.tour_mode == 'WALK_LOC', 6, where(chooser.tour_mode == 'WALK_PRM', 7, where(chooser.tour_mode == 'WALK_MIX', 8, where(chooser.tour_mode == 'PNR_LOC', 9, where(chooser.tour_mode == 'PNR_PRM', 10, where(chooser.tour_mode == 'PNR_MIX', 11, where(chooser.tour_mode == 'KNR_LOC', 12, where(chooser.tour_mode == 'KNR_PRM', 13, where(chooser.tour_mode == 'KNR_MIX', 14, where(chooser.tour_mode == 'SCHOOLBUS', 15, where(chooser.tour_mode == 'TAXI', 16, where(chooser.tour_mode == 'TNC_SINGLE', 17, where(chooser.tour_mode == 'TNC_SHARED', 18, 0 / 0))))))))))))))))))
+  tour_mode_is_SOV: i_tour_mode == 1 and False == False
+  tour_mode_is_sr2: i_tour_mode == 2 and False == False
+  tour_mode_is_sr3p: i_tour_mode == 3 and False == False
+  tour_mode_is_walk: i_tour_mode == c.I_WALK_MODE
+  tour_mode_is_bike: i_tour_mode == c.I_BIKE_MODE
+  tour_mode_is_walk_transit: (i_tour_mode == 6 or i_tour_mode == 7 or i_tour_mode == 8) or False == True
+  tour_mode_is_drive_transit: |-
+    i_tour_mode == 9 or i_tour_mode == 10 or i_tour_mode == 11 or (i_tour_mode == 12) or (i_tour_mode == 13) or (i_tour_mode == 14)
+  tour_mode_not_drive_transit: not tour_mode_is_drive_transit
+  tour_mode_is_pnr_transit: i_tour_mode == 9 or i_tour_mode == 10 or i_tour_mode == 11
+  tour_mode_is_knr_transit: i_tour_mode == 12 or i_tour_mode == 13 or i_tour_mode == 14
+  tour_mode_is_school_bus: i_tour_mode == 15
+  tour_mode_is_ride_hail: i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18
+  inbound: not chooser.outbound
+  first_trip: chooser.trip_num == 1
+  last_trip: chooser.trip_num == chooser.trip_count
+  _origin_terminal_time: where(chooser.outbound and first_trip, 0, orig.TERMINAL)
+  _dest_terminal_time: where(inbound and last_trip, 0, dest.TERMINAL)
+  total_terminal_time: _origin_terminal_time + _dest_terminal_time
+  free_parking_available: chooser.tour_type == 'work' and chooser.free_parking_at_work == True
+  _dest_daily_parking_cost: chooser.destination_parking_daily
+  _dest_hourly_parking_cost_temp: chooser.destination_parking_hourly
+  _dest_hourly_parking_cost: where(isnull(_dest_hourly_parking_cost_temp), 999, _dest_hourly_parking_cost_temp)
+  tour_parking_cost: |-
+    where(chooser.tour_type == 'work', (not free_parking_available) * min(_dest_hourly_parking_cost * chooser.tour_duration / 2 * 100, _dest_daily_parking_cost * 100), where(_dest_hourly_parking_cost != 999, _dest_hourly_parking_cost * chooser.tour_duration / 2 * 100, 0))
+  total_parking_cost: tour_parking_cost / 2
+  density_index: where(chooser.outbound, dest.density_index, orig.density_index)
+  origin_density_index: where(chooser.outbound, orig.density_index, dest.density_index)
+  _walk_transit_origin: 'True'
+  _walk_transit_destination: 'True'
+  walk_transit_available: (_walk_transit_origin and _walk_transit_destination) and tour_mode_not_drive_transit
+  pnr_transit_available: tour_mode_is_pnr_transit
+  knr_transit_available: tour_mode_is_knr_transit
+  origin_density_measure: (chooser.origin_tot_pop + chooser.origin_tot_emp) / (chooser.origin_tot_acres / 640)
+  origin_density: |-
+    where(origin_density_measure <= 500, 5, where(origin_density_measure <= 2000, 4, where(origin_density_measure <= 5000, 3, where(origin_density_measure <= 15000, 2, 1))))
+  origin_zone_taxi_wait_time_mean: |-
+    where(origin_density == 1, 5.5, where(origin_density == 2, 9.5, where(origin_density == 3, 13.3, where(origin_density == 4, 17.3, where(origin_density == 5, 26.5, 0 / 0)))))
+  origTaxiWaitTime: min(max(origin_zone_taxi_wait_time_mean, c.min_waitTime), c.max_waitTime)
+  origin_zone_singleTNC_wait_time_mean: |-
+    where(origin_density == 1, 3.0, where(origin_density == 2, 6.3, where(origin_density == 3, 8.4, where(origin_density == 4, 8.5, where(origin_density == 5, 10.3, 0 / 0)))))
+  origSingleTNCWaitTime: min(max(origin_zone_singleTNC_wait_time_mean, c.min_waitTime), c.max_waitTime)
+  origin_zone_sharedTNC_wait_time_mean: |-
+    where(origin_density == 1, 5.0, where(origin_density == 2, 8.0, where(origin_density == 3, 11.0, where(origin_density == 4, 15.0, where(origin_density == 5, 15.0, 0 / 0)))))
+  origSharedTNCWaitTime: min(max(origin_zone_sharedTNC_wait_time_mean, c.min_waitTime), c.max_waitTime)
+  sov_available: od.SOV_TIME > 0 and tour_mode_not_drive_transit
+  hov2_available: od.HOV2_TIME > 0 and tour_mode_not_drive_transit
+  hov3_available: od.HOV3_TIME > 0 and tour_mode_not_drive_transit
+  umich_affiliate_trip: chooser.person_umich_worker or chooser.person_umich_student
+  origin_local_dist: chooser.origin_AE_LOCAL
+  origin_prm_dist: chooser.origin_AE_PRM
+  origin_mix_dist: min(origin_local_dist, origin_prm_dist)
+  dest_local_dist: chooser.destination_AE_LOCAL
+  dest_prm_dist: chooser.destination_AE_PRM
+  dest_mix_dist: min(dest_local_dist, dest_prm_dist)
+  walk_local_available: |-
+    ((walk_transit_available and od.WLK_LOC_IVT > 0) and origin_local_dist < 0.85) and dest_local_dist < 0.85
+  walk_premium_available: ((walk_transit_available and od.WLK_PRM_IVT > 0) and origin_prm_dist < 1.2) and dest_prm_dist
+    < 1.2
+  walk_mix_available: ((walk_transit_available and od.WLK_MIX_IVT > 0) and origin_mix_dist < 1.2) and dest_mix_dist
+    < 1.2
+  pnr_local_available_outbound: ((pnr_transit_available and chooser.outbound) and od.PNR_LOC_IVT > 0) and dest_local_dist
+    < 0.85
+  pnr_local_available_inbound: |-
+    ((pnr_transit_available and (not chooser.outbound)) and od.PNRE_LOC_IVT > 0) and origin_local_dist < 0.85
+  pnr_premium_available_outbound: ((pnr_transit_available and chooser.outbound) and od.PNR_PRM_IVT > 0) and dest_prm_dist
+    < 1.2
+  pnr_premium_available_inbound: |-
+    ((pnr_transit_available and (not chooser.outbound)) and od.PNRE_PRM_IVT > 0) and origin_prm_dist < 1.2
+  pnr_mix_available_outbound: ((pnr_transit_available and chooser.outbound) and od.PNR_MIX_IVT > 0) and dest_mix_dist
+    < 1.2
+  pnr_mix_available_inbound: |-
+    ((pnr_transit_available and (not chooser.outbound)) and od.PNRE_MIX_IVT > 0) and origin_mix_dist < 1.2
+  knr_local_available_outbound: ((knr_transit_available and chooser.outbound) and od.KNR_LOC_IVT > 0) and dest_local_dist
+    < 0.85
+  knr_local_available_inbound: |-
+    ((knr_transit_available and (not chooser.outbound)) and od.KNRE_LOC_IVT > 0) and origin_local_dist < 0.85
+  knr_premium_available_outbound: ((knr_transit_available and chooser.outbound) and od.KNR_PRM_IVT > 0) and dest_prm_dist
+    < 1.2
+  knr_premium_available_inbound: |-
+    ((knr_transit_available and (not chooser.outbound)) and od.KNRE_PRM_IVT > 0) and origin_prm_dist < 1.2
+  knr_mix_available_outbound: ((knr_transit_available and chooser.outbound) and od.KNR_MIX_IVT > 0) and dest_mix_dist
+    < 1.2
+  knr_mix_available_inbound: |-
+    ((knr_transit_available and (not chooser.outbound)) and od.KNRE_MIX_IVT > 0) and origin_mix_dist < 1.2
+  origin_local_time: origin_local_dist * 60 / 2.8
+  origin_prm_time: origin_prm_dist * 60 / 2.8
+  origin_mix_time: origin_mix_dist * 60 / 2.8
+  dest_local_time: dest_local_dist * 60 / 2.8
+  dest_prm_time: dest_prm_dist * 60 / 2.8
+  dest_mix_time: dest_mix_dist * 60 / 2.8
+  transit_cash_discount_factor: where(chooser.age > 64 or chooser.ptype > 5, 0.5, 1)
+  transit_subsidy_factor: where(chooser.transit_pass_subsidy == True, 1, 0)
+  pass_discount_factor_ddot: |-
+    where(chooser.ptype == 1, 0.74, where(chooser.ptype == 2, 0.73, where(chooser.ptype == 3, 0.68, where(chooser.ptype == 4, 0.67, where(chooser.ptype == 5, 0.36, where(chooser.ptype == 6, 0.44, where(chooser.ptype == 7, 0.42, where(chooser.ptype == 8, 1.0, 0 / 0))))))))
+  pass_discount_factor_smart: |-
+    where(chooser.ptype == 1, 0.65, where(chooser.ptype == 2, 0.54, where(chooser.ptype == 3, 0.61, where(chooser.ptype == 4, 0.58, where(chooser.ptype == 5, 0.15, where(chooser.ptype == 6, 0.21, where(chooser.ptype == 7, 0.12, where(chooser.ptype == 8, 1.0, 0 / 0))))))))
+  pass_discount_factor_aata: |-
+    where(chooser.ptype == 1, 0.08, where(chooser.ptype == 2, 0.16, where(chooser.ptype == 3, 0.02, where(chooser.ptype == 4, 0.25, where(chooser.ptype == 5, 0.05, where(chooser.ptype == 6, 0.12, where(chooser.ptype == 7, 0.17, where(chooser.ptype == 8, 1.0, 0 / 0))))))))
+  pass_discount_factor_other: |-
+    where(chooser.ptype == 1, 0.34, where(chooser.ptype == 2, 0.6, where(chooser.ptype == 3, 0.35, where(chooser.ptype == 4, 0.68, where(chooser.ptype == 5, 0.25, where(chooser.ptype == 6, 0.75, where(chooser.ptype == 7, 0.84, where(chooser.ptype == 8, 1.0, 0 / 0))))))))
+  WLKLOC_pass_discount_DDOT: where(od.WLK_LOC_IVTT_DDOT > 0, pass_discount_factor_ddot, 1)
+  PNRLOC_pass_discount_DDOT: where(od.PNR_LOC_IVTT_DDOT > 0, pass_discount_factor_ddot, 1)
+  PNRELOC_pass_discount_DDOT: where(od.PNRE_LOC_IVTT_DDOT > 0, pass_discount_factor_ddot, 1)
+  KNRLOC_pass_discount_DDOT: where(od.KNR_LOC_IVTT_DDOT > 0, pass_discount_factor_ddot, 1)
+  KNRELOC_pass_discount_DDOT: where(od.KNRE_LOC_IVTT_DDOT > 0, pass_discount_factor_ddot, 1)
+  WLKLOC_pass_discount_SMART: where(od.WLK_LOC_IVTT_SMART > 0, pass_discount_factor_smart, 1)
+  PNRLOC_pass_discount_SMART: where(od.PNR_LOC_IVTT_SMART > 0, pass_discount_factor_smart, 1)
+  PNRELOC_pass_discount_SMART: where(od.PNRE_LOC_IVTT_SMART > 0, pass_discount_factor_smart, 1)
+  KNRLOC_pass_discount_SMART: where(od.KNR_LOC_IVTT_SMART > 0, pass_discount_factor_smart, 1)
+  KNRELOC_pass_discount_SMART: where(od.KNRE_LOC_IVTT_SMART > 0, pass_discount_factor_smart, 1)
+  WLKLOC_pass_discount_AATA: where(od.WLK_LOC_IVTT_AAATA > 0, pass_discount_factor_aata, 1)
+  PNRLOC_pass_discount_AATA: where(od.PNR_LOC_IVTT_AAATA > 0, pass_discount_factor_aata, 1)
+  PNRELOC_pass_discount_AATA: where(od.PNRE_LOC_IVTT_AAATA > 0, pass_discount_factor_aata, 1)
+  KNRLOC_pass_discount_AATA: where(od.KNR_LOC_IVTT_AAATA > 0, pass_discount_factor_aata, 1)
+  KNRELOC_pass_discount_AATA: where(od.KNRE_LOC_IVTT_AAATA > 0, pass_discount_factor_aata, 1)
+  WLKLOC_pass_discount_OTHER: where(od.WLK_LOC_IVTT_BWAT > 0 or od.WLK_LOC_IVTT_LET > 0, pass_discount_factor_other,
+    1)
+  PNRLOC_pass_discount_OTHER: where(od.PNR_LOC_IVTT_BWAT > 0 or od.PNR_LOC_IVTT_LET > 0, pass_discount_factor_other,
+    1)
+  PNRELOC_pass_discount_OTHER: where(od.PNRE_LOC_IVTT_BWAT > 0 or od.PNRE_LOC_IVTT_LET > 0, pass_discount_factor_other,
+    1)
+  KNRLOC_pass_discount_OTHER: where(od.KNR_LOC_IVTT_BWAT > 0 or od.KNR_LOC_IVTT_LET > 0, pass_discount_factor_other,
+    1)
+  KNRELOC_pass_discount_OTHER: where(od.KNRE_LOC_IVTT_BWAT > 0 or od.KNRE_LOC_IVTT_LET > 0, pass_discount_factor_other,
+    1)
+  WLKPRM_pass_discount_OTHER: where(od.WLK_PRM_IVTT_PMov > 0 or od.WLK_PRM_IVTT_StCar > 0, pass_discount_factor_other,
+    1)
+  PNRPRM_pass_discount_OTHER: where(od.PNR_PRM_IVTT_PMov > 0 or od.PNR_PRM_IVTT_LET > 0, pass_discount_factor_other,
+    1)
+  PNREPRM_pass_discount_OTHER: where(od.PNRE_PRM_IVTT_PMov > 0 or od.PNRE_PRM_IVTT_LET > 0, pass_discount_factor_other,
+    1)
+  KNRPRM_pass_discount_OTHER: where(od.KNR_PRM_IVTT_PMov > 0 or od.KNR_PRM_IVTT_StCar > 0, pass_discount_factor_other,
+    1)
+  KNREPRM_pass_discount_OTHER: where(od.KNRE_PRM_IVTT_PMov > 0 or od.KNRE_PRM_IVTT_StCar > 0, pass_discount_factor_other,
+    1)
+  WLKMIX_pass_discount_DDOT: where(od.WLK_MIX_IVTT_DDOT > 0, pass_discount_factor_ddot, 1)
+  PNRMIX_pass_discount_DDOT: where(od.PNR_MIX_IVTT_DDOT > 0, pass_discount_factor_ddot, 1)
+  PNREMIX_pass_discount_DDOT: where(od.PNRE_MIX_IVTT_DDOT > 0, pass_discount_factor_ddot, 1)
+  KNRMIX_pass_discount_DDOT: where(od.KNR_MIX_IVTT_DDOT > 0, pass_discount_factor_ddot, 1)
+  KNREMIX_pass_discount_DDOT: where(od.KNRE_MIX_IVTT_DDOT > 0, pass_discount_factor_ddot, 1)
+  WLKMIX_pass_discount_SMART: where(od.WLK_MIX_IVTT_SMART > 0, pass_discount_factor_smart, 1)
+  PNRMIX_pass_discount_SMART: where(od.PNR_MIX_IVTT_SMART > 0, pass_discount_factor_smart, 1)
+  PNREMIX_pass_discount_SMART: where(od.PNRE_MIX_IVTT_SMART > 0, pass_discount_factor_smart, 1)
+  KNRMIX_pass_discount_SMART: where(od.KNR_MIX_IVTT_SMART > 0, pass_discount_factor_smart, 1)
+  KNREMIX_pass_discount_SMART: where(od.KNRE_MIX_IVTT_SMART > 0, pass_discount_factor_smart, 1)
+  WLKMIX_pass_discount_AATA: where(od.WLK_MIX_IVTT_AAATA > 0, pass_discount_factor_aata, 1)
+  PNRMIX_pass_discount_AATA: where(od.PNR_MIX_IVTT_AAATA > 0, pass_discount_factor_aata, 1)
+  PNREMIX_pass_discount_AATA: where(od.PNRE_MIX_IVTT_AAATA > 0, pass_discount_factor_aata, 1)
+  KNRMIX_pass_discount_AATA: where(od.KNR_MIX_IVTT_AAATA > 0, pass_discount_factor_aata, 1)
+  KNREMIX_pass_discount_AATA: where(od.KNRE_MIX_IVTT_AAATA > 0, pass_discount_factor_aata, 1)
+  WLKMIX_pass_discount_OTHER: |-
+    where(((od.WLK_MIX_IVTT_BWAT > 0 or od.WLK_MIX_IVTT_LET > 0) or od.WLK_MIX_IVTT_PMov > 0) or od.WLK_MIX_IVTT_StCar > 0, pass_discount_factor_other, 1)
+  PNRMIX_pass_discount_OTHER: |-
+    where(((od.PNR_MIX_IVTT_BWAT > 0 or od.PNR_MIX_IVTT_LET > 0) or od.WLK_MIX_IVTT_PMov > 0) or od.WLK_MIX_IVTT_StCar > 0, pass_discount_factor_other, 1)
+  PNREMIX_pass_discount_OTHER: |-
+    where(((od.PNRE_MIX_IVTT_BWAT > 0 or od.PNRE_MIX_IVTT_LET > 0) or od.WLK_MIX_IVTT_PMov > 0) or od.WLK_MIX_IVTT_StCar > 0, pass_discount_factor_other, 1)
+  KNRMIX_pass_discount_OTHER: |-
+    where(((od.KNR_MIX_IVTT_BWAT > 0 or od.KNR_MIX_IVTT_LET > 0) or od.WLK_MIX_IVTT_PMov > 0) or od.WLK_MIX_IVTT_StCar > 0, pass_discount_factor_other, 1)
+  KNREMIX_pass_discount_OTHER: |-
+    where(((od.KNRE_MIX_IVTT_BWAT > 0 or od.KNRE_MIX_IVTT_LET > 0) or od.WLK_MIX_IVTT_PMov > 0) or od.WLK_MIX_IVTT_StCar > 0, pass_discount_factor_other, 1)
+  WLKLOC_pass_discount: |-
+    where(WLKLOC_pass_discount_DDOT < 1, WLKLOC_pass_discount_DDOT, where(WLKLOC_pass_discount_SMART < 1, WLKLOC_pass_discount_SMART, where(WLKLOC_pass_discount_AATA < 1, WLKLOC_pass_discount_AATA, WLKLOC_pass_discount_OTHER)))
+  WLKPRM_pass_discount: WLKPRM_pass_discount_OTHER
+  WLKMIX_pass_discount: |-
+    where(WLKMIX_pass_discount_DDOT < 1, WLKMIX_pass_discount_DDOT, where(WLKMIX_pass_discount_SMART < 1, WLKMIX_pass_discount_SMART, where(WLKMIX_pass_discount_AATA < 1, WLKMIX_pass_discount_AATA, WLKMIX_pass_discount_OTHER)))
+  PNRLOC_pass_discount: |-
+    where(PNRLOC_pass_discount_DDOT < 1, PNRLOC_pass_discount_DDOT, where(PNRLOC_pass_discount_SMART < 1, PNRLOC_pass_discount_SMART, where(PNRLOC_pass_discount_AATA < 1, PNRLOC_pass_discount_AATA, PNRLOC_pass_discount_OTHER)))
+  PNRPRM_pass_discount: PNRPRM_pass_discount_OTHER
+  PNRMIX_pass_discount: |-
+    where(PNRMIX_pass_discount_DDOT < 1, PNRMIX_pass_discount_DDOT, where(PNRMIX_pass_discount_SMART < 1, PNRMIX_pass_discount_SMART, where(PNRMIX_pass_discount_AATA < 1, PNRMIX_pass_discount_AATA, PNRMIX_pass_discount_OTHER)))
+  PNRELOC_pass_discount: |-
+    where(PNRELOC_pass_discount_DDOT < 1, PNRELOC_pass_discount_DDOT, where(PNRELOC_pass_discount_SMART < 1, PNRELOC_pass_discount_SMART, where(PNRELOC_pass_discount_AATA < 1, PNRELOC_pass_discount_AATA, PNRELOC_pass_discount_OTHER)))
+  PNREPRM_pass_discount: PNREPRM_pass_discount_OTHER
+  PNREMIX_pass_discount: |-
+    where(PNREMIX_pass_discount_DDOT < 1, PNREMIX_pass_discount_DDOT, where(PNREMIX_pass_discount_SMART < 1, PNREMIX_pass_discount_SMART, where(PNREMIX_pass_discount_AATA < 1, PNREMIX_pass_discount_AATA, PNREMIX_pass_discount_OTHER)))
+  KNRLOC_pass_discount: |-
+    where(KNRLOC_pass_discount_DDOT < 1, KNRLOC_pass_discount_DDOT, where(KNRLOC_pass_discount_SMART < 1, KNRLOC_pass_discount_SMART, where(KNRLOC_pass_discount_AATA < 1, KNRLOC_pass_discount_AATA, KNRLOC_pass_discount_OTHER)))
+  KNRPRM_pass_discount: KNRPRM_pass_discount_OTHER
+  KNRMIX_pass_discount: |-
+    where(KNRMIX_pass_discount_DDOT < 1, KNRMIX_pass_discount_DDOT, where(KNRMIX_pass_discount_SMART < 1, KNRMIX_pass_discount_SMART, where(KNRMIX_pass_discount_AATA < 1, KNRMIX_pass_discount_AATA, KNRMIX_pass_discount_OTHER)))
+  KNRELOC_pass_discount: |-
+    where(KNRELOC_pass_discount_DDOT < 1, KNRELOC_pass_discount_DDOT, where(KNRELOC_pass_discount_SMART < 1, KNRELOC_pass_discount_SMART, where(KNRELOC_pass_discount_AATA < 1, KNRELOC_pass_discount_AATA, KNRELOC_pass_discount_OTHER)))
+  KNREPRM_pass_discount: KNREPRM_pass_discount_OTHER
+  KNREMIX_pass_discount: |-
+    where(KNREMIX_pass_discount_DDOT < 1, KNREMIX_pass_discount_DDOT, where(KNREMIX_pass_discount_SMART < 1, KNREMIX_pass_discount_SMART, where(KNREMIX_pass_discount_AATA < 1, KNREMIX_pass_discount_AATA, KNREMIX_pass_discount_OTHER)))
+  WLKLOC_fare_discount: |-
+    where((chooser.transit_pass_ownership == True) == False and (chooser.transit_pass_subsidy == True) == False, transit_cash_discount_factor, where(chooser.transit_pass_ownership == True and (chooser.transit_pass_subsidy == True) == False, WLKLOC_pass_discount, where(chooser.transit_pass_ownership == True and chooser.transit_pass_subsidy == True, WLKLOC_pass_discount * (1 - transit_subsidy_factor), where((chooser.transit_pass_ownership == True) == False and chooser.transit_pass_subsidy == True, transit_cash_discount_factor * (1 - transit_subsidy_factor), 1))))
+  WLKPRM_fare_discount: |-
+    where((chooser.transit_pass_ownership == True) == False and (chooser.transit_pass_subsidy == True) == False, transit_cash_discount_factor, where(chooser.transit_pass_ownership == True and (chooser.transit_pass_subsidy == True) == False, WLKPRM_pass_discount, where(chooser.transit_pass_ownership == True and chooser.transit_pass_subsidy == True, WLKPRM_pass_discount * (1 - transit_subsidy_factor), where((chooser.transit_pass_ownership == True) == False and chooser.transit_pass_subsidy == True, transit_cash_discount_factor * (1 - transit_subsidy_factor), 1))))
+  WLKMIX_fare_discount: |-
+    where((chooser.transit_pass_ownership == True) == False and (chooser.transit_pass_subsidy == True) == False, transit_cash_discount_factor, where(chooser.transit_pass_ownership == True and (chooser.transit_pass_subsidy == True) == False, WLKMIX_pass_discount, where(chooser.transit_pass_ownership == True and chooser.transit_pass_subsidy == True, WLKMIX_pass_discount * (1 - transit_subsidy_factor), where((chooser.transit_pass_ownership == True) == False and chooser.transit_pass_subsidy == True, transit_cash_discount_factor * (1 - transit_subsidy_factor), 1))))
+  PNRLOC_fare_discount: |-
+    where((chooser.transit_pass_ownership == True) == False and (chooser.transit_pass_subsidy == True) == False, transit_cash_discount_factor, where(chooser.transit_pass_ownership == True and (chooser.transit_pass_subsidy == True) == False, PNRLOC_pass_discount, where(chooser.transit_pass_ownership == True and chooser.transit_pass_subsidy == True, PNRLOC_pass_discount * (1 - transit_subsidy_factor), where((chooser.transit_pass_ownership == True) == False and chooser.transit_pass_subsidy == True, transit_cash_discount_factor * (1 - transit_subsidy_factor), 1))))
+  PNRPRM_fare_discount: |-
+    where((chooser.transit_pass_ownership == True) == False and (chooser.transit_pass_subsidy == True) == False, transit_cash_discount_factor, where(chooser.transit_pass_ownership == True and (chooser.transit_pass_subsidy == True) == False, PNRPRM_pass_discount, where(chooser.transit_pass_ownership == True and chooser.transit_pass_subsidy == True, PNRPRM_pass_discount * (1 - transit_subsidy_factor), where((chooser.transit_pass_ownership == True) == False and chooser.transit_pass_subsidy == True, transit_cash_discount_factor * (1 - transit_subsidy_factor), 1))))
+  PNRMIX_fare_discount: |-
+    where((chooser.transit_pass_ownership == True) == False and (chooser.transit_pass_subsidy == True) == False, transit_cash_discount_factor, where(chooser.transit_pass_ownership == True and (chooser.transit_pass_subsidy == True) == False, PNRMIX_pass_discount, where(chooser.transit_pass_ownership == True and chooser.transit_pass_subsidy == True, PNRMIX_pass_discount * (1 - transit_subsidy_factor), where((chooser.transit_pass_ownership == True) == False and chooser.transit_pass_subsidy == True, transit_cash_discount_factor * (1 - transit_subsidy_factor), 1))))
+  PNRELOC_fare_discount: |-
+    where((chooser.transit_pass_ownership == True) == False and (chooser.transit_pass_subsidy == True) == False, transit_cash_discount_factor, where(chooser.transit_pass_ownership == True and (chooser.transit_pass_subsidy == True) == False, PNRELOC_pass_discount, where(chooser.transit_pass_ownership == True and chooser.transit_pass_subsidy == True, PNRELOC_pass_discount * (1 - transit_subsidy_factor), where((chooser.transit_pass_ownership == True) == False and chooser.transit_pass_subsidy == True, transit_cash_discount_factor * (1 - transit_subsidy_factor), 1))))
+  PNREPRM_fare_discount: |-
+    where((chooser.transit_pass_ownership == True) == False and (chooser.transit_pass_subsidy == True) == False, transit_cash_discount_factor, where(chooser.transit_pass_ownership == True and (chooser.transit_pass_subsidy == True) == False, PNREPRM_pass_discount, where(chooser.transit_pass_ownership == True and chooser.transit_pass_subsidy == True, PNREPRM_pass_discount * (1 - transit_subsidy_factor), where((chooser.transit_pass_ownership == True) == False and chooser.transit_pass_subsidy == True, transit_cash_discount_factor * (1 - transit_subsidy_factor), 1))))
+  PNREMIX_fare_discount: |-
+    where((chooser.transit_pass_ownership == True) == False and (chooser.transit_pass_subsidy == True) == False, transit_cash_discount_factor, where(chooser.transit_pass_ownership == True and (chooser.transit_pass_subsidy == True) == False, PNREMIX_pass_discount, where(chooser.transit_pass_ownership == True and chooser.transit_pass_subsidy == True, PNREMIX_pass_discount * (1 - transit_subsidy_factor), where((chooser.transit_pass_ownership == True) == False and chooser.transit_pass_subsidy == True, transit_cash_discount_factor * (1 - transit_subsidy_factor), 1))))
+  KNRLOC_fare_discount: |-
+    where((chooser.transit_pass_ownership == True) == False and (chooser.transit_pass_subsidy == True) == False, transit_cash_discount_factor, where(chooser.transit_pass_ownership == True and (chooser.transit_pass_subsidy == True) == False, KNRLOC_pass_discount, where(chooser.transit_pass_ownership == True and chooser.transit_pass_subsidy == True, KNRLOC_pass_discount * (1 - transit_subsidy_factor), where((chooser.transit_pass_ownership == True) == False and chooser.transit_pass_subsidy == True, transit_cash_discount_factor * (1 - transit_subsidy_factor), 1))))
+  KNRPRM_fare_discount: |-
+    where((chooser.transit_pass_ownership == True) == False and (chooser.transit_pass_subsidy == True) == False, transit_cash_discount_factor, where(chooser.transit_pass_ownership == True and (chooser.transit_pass_subsidy == True) == False, KNRPRM_pass_discount, where(chooser.transit_pass_ownership == True and chooser.transit_pass_subsidy == True, KNRPRM_pass_discount * (1 - transit_subsidy_factor), where((chooser.transit_pass_ownership == True) == False and chooser.transit_pass_subsidy == True, transit_cash_discount_factor * (1 - transit_subsidy_factor), 1))))
+  KNRMIX_fare_discount: |-
+    where((chooser.transit_pass_ownership == True) == False and (chooser.transit_pass_subsidy == True) == False, transit_cash_discount_factor, where(chooser.transit_pass_ownership == True and (chooser.transit_pass_subsidy == True) == False, KNRMIX_pass_discount, where(chooser.transit_pass_ownership == True and chooser.transit_pass_subsidy == True, KNRMIX_pass_discount * (1 - transit_subsidy_factor), where((chooser.transit_pass_ownership == True) == False and chooser.transit_pass_subsidy == True, transit_cash_discount_factor * (1 - transit_subsidy_factor), 1))))
+  KNRELOC_fare_discount: |-
+    where((chooser.transit_pass_ownership == True) == False and (chooser.transit_pass_subsidy == True) == False, transit_cash_discount_factor, where(chooser.transit_pass_ownership == True and (chooser.transit_pass_subsidy == True) == False, KNRELOC_pass_discount, where(chooser.transit_pass_ownership == True and chooser.transit_pass_subsidy == True, KNRELOC_pass_discount * (1 - transit_subsidy_factor), where((chooser.transit_pass_ownership == True) == False and chooser.transit_pass_subsidy == True, transit_cash_discount_factor * (1 - transit_subsidy_factor), 1))))
+  KNREPRM_fare_discount: |-
+    where((chooser.transit_pass_ownership == True) == False and (chooser.transit_pass_subsidy == True) == False, transit_cash_discount_factor, where(chooser.transit_pass_ownership == True and (chooser.transit_pass_subsidy == True) == False, KNREPRM_pass_discount, where(chooser.transit_pass_ownership == True and chooser.transit_pass_subsidy == True, KNREPRM_pass_discount * (1 - transit_subsidy_factor), where((chooser.transit_pass_ownership == True) == False and chooser.transit_pass_subsidy == True, transit_cash_discount_factor * (1 - transit_subsidy_factor), 1))))
+  KNREMIX_fare_discount: |-
+    where((chooser.transit_pass_ownership == True) == False and (chooser.transit_pass_subsidy == True) == False, transit_cash_discount_factor, where(chooser.transit_pass_ownership == True and (chooser.transit_pass_subsidy == True) == False, KNREMIX_pass_discount, where(chooser.transit_pass_ownership == True and chooser.transit_pass_subsidy == True, KNREMIX_pass_discount * (1 - transit_subsidy_factor), where((chooser.transit_pass_ownership == True) == False and chooser.transit_pass_subsidy == True, transit_cash_discount_factor * (1 - transit_subsidy_factor), 1))))
+  PMOV_transit: |-
+    where((od.WLK_PRM_IVTT_PMov > 0 or od.PNR_PRM_IVTT_PMov > 0) or (od.KNR_PRM_IVTT_PMov > 0 and ((((od.WLK_PRM_NT == 0 and od.PNR_PRM_NT == 0) and od.KNR_PRM_NT == 0) and od.PNRE_PRM_NT == 0) and od.KNRE_PRM_NT == 0)), 1, 0)
+  StCar_transit: |-
+    where(((od.WLK_PRM_IVTT_StCar > 0 or od.PNR_PRM_IVTT_StCar > 0) or od.KNR_PRM_IVTT_StCar > 0) and ((((od.WLK_PRM_NT == 0 and od.PNR_PRM_NT == 0) and od.KNR_PRM_NT == 0) and od.PNRE_PRM_NT == 0) and od.KNRE_PRM_NT == 0), 1, 0)
+  AATA_transit: where((od.WLK_LOC_IVTT_AAATA > 0 or od.PNR_LOC_IVTT_AAATA > 0) or od.KNR_LOC_IVTT_AAATA > 0, 1,
+    0)
+  orig_district: chooser.origin_DISTRICT20
+  dest_district: chooser.destination_DISTRICT20
+  districts1_2_cte: |-
+    where((orig_district == 1 or orig_district == 2) and (dest_district == 1 or dest_district == 2), -0.2, 0)
+  districts15_cte: where(orig_district == 15 and dest_district == 15, 2, 0)
+alternatives:
+- DRIVEALONE
+- SHARED2
+- SHARED3
+- WALK
+- BIKE
+- WALK_LOC
+- WALK_PRM
+- WALK_MIX
+- PNR_LOC
+- PNR_PRM
+- PNR_MIX
+- KNR_LOC
+- KNR_PRM
+- KNR_MIX
+- SCHOOLBUS
+- TAXI
+- TNC_SINGLE
+- TNC_SHARED
+utilities:
+- p.coef_ivt[primary_purpose, alt] * od.SOV_TIME
+- |-
+  p.coef_ivt[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * total_terminal_time)
+- p.coef_ivt[primary_purpose, alt] * (c.ivt_cost_multiplier * ivot * 18.29 * od.SOV_DIST)
+- p.coef_ivt[primary_purpose, alt] * (c.ivt_cost_multiplier * ivot * total_parking_cost)
+- p.coef_age1619_da[alt] * (chooser.age >= 16 and chooser.age <= 19)
+- p.coef_ivt_2[primary_purpose, alt] * od.HOV2_TIME
+- |-
+  p.coef_ivt_2[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * total_terminal_time)
+- p.coef_ivt_2[primary_purpose, alt] * (c.ivt_cost_multiplier * ivot * 18.29 * od.HOV2_DIST)
+- p.coef_ivt_2[primary_purpose, alt] * (c.ivt_cost_multiplier * ivot * total_parking_cost / 1.75)
+- p.coef_hhsize1_sr[alt] * (chooser.hhsize == 1)
+- p.coef_hhsize2_sr[alt] * (chooser.hhsize == 2)
+- p.coef_age1619_da_2[alt] * (chooser.age >= 16)
+- p.coef_ivt_3[primary_purpose, alt] * od.HOV3_TIME
+- |-
+  p.coef_ivt_3[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * total_terminal_time)
+- p.coef_ivt_3[primary_purpose, alt] * (c.ivt_cost_multiplier * ivot * 18.29 * od.HOV3_DIST)
+- p.coef_ivt_3[primary_purpose, alt] * (c.ivt_cost_multiplier * ivot * total_parking_cost / 2.5)
+- p.coef_hhsize1_sr_2[alt] * (chooser.hhsize == 1)
+- p.coef_hhsize2_sr_2[alt] * (chooser.hhsize == 2)
+- p.coef_age16p_sr[alt] * (chooser.age >= 16)
+- |-
+  p.coef_ivt_4[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.DISTWALK, 1.0) * 60 / 3.0)
+- |-
+  p.coef_ivt_4[primary_purpose, alt] * (c.walktimelong_multiplier_trip_mode_choice * max(od.DISTWALK - 1.0, 0) * 60 / 3.0)
+- p.coef_ivt_4[primary_purpose, alt] * (c.density_index_multiplier_trip_mode_choice * density_index)
+- |-
+  p.coef_ivt_5[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 2.7, 4.0) * min(od.DISTBIKE, 6.0) * 60 / 12.0)
+- |-
+  p.coef_ivt_5[primary_purpose, alt] * (c.biketimelong_multiplier_trip_mode_choice * max(od.DISTBIKE - 6.0, 0) * 60 / 12.0)
+- p.coef_ivt_5[primary_purpose, alt] * (c.density_index_multiplier_trip_mode_choice * density_index)
+- p.coef_ivt_6[primary_purpose, alt] * od.WLK_LOC_IVT
+- |-
+  p.coef_ivt_6[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.WLK_LOC_IWAIT, 10.0))
+- |-
+  p.coef_ivt_6[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.WLK_LOC_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_6[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WLK_LOC_XWAIT)
+- |-
+  p.coef_ivt_6[primary_purpose, alt] * (c.xfers_wlk_multiplier_trip_mode_choice * max(od.WLK_LOC_NT, 0))
+- |-
+  p.coef_ivt_6[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_local_time)
+- |-
+  p.coef_ivt_6[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * dest_local_time)
+- |-
+  p.coef_ivt_6[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WLK_LOC_WAUX)
+- |-
+  p.coef_ivt_6[primary_purpose, alt] * (c.ivt_cost_multiplier * ivot * WLKLOC_fare_discount * od.WLK_LOC_FARE)
+- p.coef_ivt_6[primary_purpose, alt] * (c.density_index_multiplier_trip_mode_choice * density_index)
+- p.coef_age010_trn[alt] * (chooser.age <= 10)
+- p.coef_ivt_7[primary_purpose, alt] * od.WLK_PRM_IVT
+- p.coef_ivt_7[primary_purpose, alt] * ((1.0 - 1) * od.WLK_PRM_IVTT_PMov)
+- p.coef_ivt_7[primary_purpose, alt] * ((0.9 - 1) * od.WLK_PRM_IVTT_StCar)
+- p.coef_ivt_7[primary_purpose, alt] * ((0.9 - 1) * od.WLK_PRM_IVTT_Brt)
+- p.coef_ivt_7[primary_purpose, alt] * ((0.8 - 1) * od.WLK_PRM_IVTT_UrbRail)
+- p.coef_ivt_7[primary_purpose, alt] * ((0.7 - 1) * od.WLK_PRM_IVTT_ComRail)
+- |-
+  p.coef_ivt_7[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.WLK_PRM_IWAIT, 10.0))
+- |-
+  p.coef_ivt_7[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.WLK_PRM_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_7[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WLK_PRM_XWAIT)
+- |-
+  p.coef_ivt_7[primary_purpose, alt] * (c.xfers_wlk_multiplier_trip_mode_choice * max(od.WLK_PRM_NT, 0))
+- |-
+  p.coef_ivt_7[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_prm_time)
+- |-
+  p.coef_ivt_7[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * dest_prm_time)
+- |-
+  p.coef_ivt_7[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WLK_PRM_WAUX)
+- |-
+  p.coef_ivt_7[primary_purpose, alt] * (c.ivt_cost_multiplier * ivot * WLKPRM_fare_discount * od.WLK_PRM_FARE)
+- p.coef_ivt_7[primary_purpose, alt] * (c.density_index_multiplier_trip_mode_choice * density_index)
+- p.coef_age010_trn_2[alt] * (chooser.age <= 10)
+- p.coef_ivt_8[primary_purpose, alt] * od.WLK_MIX_IVT
+- p.coef_ivt_8[primary_purpose, alt] * ((1.0 - 1) * od.WLK_MIX_IVTT_PMov)
+- p.coef_ivt_8[primary_purpose, alt] * ((0.9 - 1) * od.WLK_MIX_IVTT_StCar)
+- p.coef_ivt_8[primary_purpose, alt] * ((0.9 - 1) * od.WLK_MIX_IVTT_Brt)
+- p.coef_ivt_8[primary_purpose, alt] * ((0.8 - 1) * od.WLK_MIX_IVTT_UrbRail)
+- p.coef_ivt_8[primary_purpose, alt] * ((0.7 - 1) * od.WLK_MIX_IVTT_ComRail)
+- |-
+  p.coef_ivt_8[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.WLK_MIX_IWAIT, 10.0))
+- |-
+  p.coef_ivt_8[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.WLK_MIX_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_8[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WLK_MIX_XWAIT)
+- |-
+  p.coef_ivt_8[primary_purpose, alt] * (c.xfers_wlk_multiplier_trip_mode_choice * max(od.WLK_MIX_NT, 0))
+- |-
+  p.coef_ivt_8[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_mix_time)
+- |-
+  p.coef_ivt_8[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * dest_mix_time)
+- |-
+  p.coef_ivt_8[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WLK_MIX_WAUX)
+- |-
+  p.coef_ivt_8[primary_purpose, alt] * (c.ivt_cost_multiplier * ivot * WLKMIX_fare_discount * od.WLK_MIX_FARE)
+- p.coef_ivt_8[primary_purpose, alt] * (c.density_index_multiplier_trip_mode_choice * density_index)
+- p.coef_age010_trn_3[alt] * (chooser.age <= 10)
+- p.coef_ivt_9[primary_purpose, alt] * (c.density_index_multiplier_trip_mode_choice * density_index)
+- p.coef_age010_trn_4[alt] * (chooser.age < 10)
+- p.coef_ivt_9[primary_purpose, alt] * (chooser.outbound * od.PNR_LOC_IVT)
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.PNR_LOC_IWAIT, 10.0))
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.PNR_LOC_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.PNR_LOC_XWAIT)
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (chooser.outbound * c.xfers_wlk_multiplier_trip_mode_choice * max(od.PNR_LOC_NT, 0))
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.PNR_LOC_DTIME)
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * dest_local_time)
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.PNR_LOC_WAUX)
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (chooser.outbound * c.ivt_cost_multiplier * ivot * (PNRLOC_fare_discount * od.PNR_LOC_FARE + 18.29 * od.PNR_LOC_DDIST))
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (chooser.outbound * c.dacc_ratio_multiplier * od.PNR_LOC_DDIST / od.DIST)
+- p.coef_ivt_9[primary_purpose, alt] * (inbound * od.PNRE_LOC_IVT)
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.PNRE_LOC_IWAIT, 10.0))
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.PNRE_LOC_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.PNRE_LOC_XWAIT)
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (inbound * c.xfers_wlk_multiplier_trip_mode_choice * max(od.PNRE_LOC_NT, 0))
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.PNRE_LOC_DTIME)
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_local_time)
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.PNRE_LOC_WAUX)
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (inbound * c.ivt_cost_multiplier * ivot * (PNRELOC_fare_discount * od.PNRE_LOC_FARE + 18.29 * od.PNRE_LOC_DDIST))
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (chooser.outbound * c.dacc_ratio_multiplier * od.PNRE_LOC_DDIST / od.DIST)
+- p.coef_ivt_10[primary_purpose, alt] * (c.density_index_multiplier_trip_mode_choice * density_index)
+- p.coef_age010_trn_5[alt] * (chooser.age < 10)
+- p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * od.PNR_PRM_IVT)
+- p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * (1.0 - 1) * od.PNR_PRM_IVTT_PMov)
+- p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * (0.9 - 1) * od.PNR_PRM_IVTT_StCar)
+- p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * (0.9 - 1) * od.PNR_PRM_IVTT_Brt)
+- p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * (0.8 - 1) * od.PNR_PRM_IVTT_UrbRail)
+- p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * (0.7 - 1) * od.PNR_PRM_IVTT_ComRail)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.PNR_PRM_IWAIT, 10.0))
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.PNR_PRM_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.PNR_PRM_XWAIT)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * c.xfers_drv_multiplier_trip_mode_choice * max(od.PNR_PRM_NT, 0))
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.PNR_PRM_DTIME)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * dest_prm_time)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.PNR_PRM_WAUX)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * c.ivt_cost_multiplier * ivot * (PNRPRM_fare_discount * od.PNR_PRM_FARE + 18.29 * od.PNR_PRM_DDIST))
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * c.dacc_ratio_multiplier * od.PNR_PRM_DDIST / od.DIST)
+- p.coef_ivt_10[primary_purpose, alt] * (inbound * od.PNRE_PRM_IVT)
+- p.coef_ivt_10[primary_purpose, alt] * (inbound * (1.0 - 1) * od.PNRE_PRM_IVTT_PMov)
+- p.coef_ivt_10[primary_purpose, alt] * (inbound * (0.9 - 1) * od.PNRE_PRM_IVTT_StCar)
+- p.coef_ivt_10[primary_purpose, alt] * (inbound * (0.9 - 1) * od.PNRE_PRM_IVTT_Brt)
+- p.coef_ivt_10[primary_purpose, alt] * (inbound * (0.8 - 1) * od.PNRE_PRM_IVTT_UrbRail)
+- p.coef_ivt_10[primary_purpose, alt] * (inbound * (0.7 - 1) * od.PNRE_PRM_IVTT_ComRail)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.PNRE_PRM_IWAIT, 10.0))
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.PNRE_PRM_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.PNRE_PRM_XWAIT)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (inbound * c.xfers_drv_multiplier_trip_mode_choice * max(od.PNRE_PRM_NT, 0))
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.PNRE_PRM_DTIME)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_prm_time)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.PNRE_PRM_WAUX)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (inbound * c.ivt_cost_multiplier * ivot * (PNREPRM_fare_discount * od.PNRE_PRM_FARE + 18.29 * od.PNRE_PRM_DDIST))
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (inbound * c.dacc_ratio_multiplier * od.PNRE_PRM_DDIST / od.DIST)
+- p.coef_ivt_11[primary_purpose, alt] * (c.density_index_multiplier_trip_mode_choice * density_index)
+- p.coef_age010_trn_6[alt] * (chooser.age < 10)
+- p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * od.PNR_MIX_IVT)
+- p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * (1.0 - 1) * od.PNR_MIX_IVTT_PMov)
+- p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * (0.9 - 1) * od.PNR_MIX_IVTT_StCar)
+- p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * (0.9 - 1) * od.PNR_MIX_IVTT_Brt)
+- p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * (0.8 - 1) * od.PNR_MIX_IVTT_UrbRail)
+- p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * (0.7 - 1) * od.PNR_MIX_IVTT_ComRail)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.PNR_MIX_IWAIT, 10.0))
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.PNR_MIX_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.PNR_MIX_XWAIT)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * c.xfers_drv_multiplier_trip_mode_choice * max(od.PNR_MIX_NT, 0))
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.PNR_MIX_DTIME)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * dest_mix_time)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.PNR_MIX_WAUX)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * c.ivt_cost_multiplier * ivot * (PNRMIX_fare_discount * od.PNR_MIX_FARE + 18.29 * od.PNR_MIX_DDIST))
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * c.dacc_ratio_multiplier * od.PNR_MIX_DDIST / od.DIST)
+- p.coef_ivt_11[primary_purpose, alt] * (inbound * od.PNRE_MIX_IVT)
+- p.coef_ivt_11[primary_purpose, alt] * (inbound * (1.0 - 1) * od.PNRE_MIX_IVTT_PMov)
+- p.coef_ivt_11[primary_purpose, alt] * (inbound * (0.9 - 1) * od.PNRE_MIX_IVTT_StCar)
+- p.coef_ivt_11[primary_purpose, alt] * (inbound * (0.9 - 1) * od.PNRE_MIX_IVTT_Brt)
+- p.coef_ivt_11[primary_purpose, alt] * (inbound * (0.8 - 1) * od.PNRE_MIX_IVTT_UrbRail)
+- p.coef_ivt_11[primary_purpose, alt] * (inbound * (0.7 - 1) * od.PNRE_MIX_IVTT_ComRail)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.PNRE_MIX_IWAIT, 10.0))
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.PNRE_MIX_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.PNRE_MIX_XWAIT)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (inbound * c.xfers_drv_multiplier_trip_mode_choice * max(od.PNRE_MIX_NT, 0))
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.PNRE_MIX_DTIME)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_mix_time)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.PNRE_MIX_WAUX)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (inbound * c.ivt_cost_multiplier * ivot * (PNREMIX_fare_discount * od.PNRE_MIX_FARE + 18.29 * od.PNRE_MIX_DDIST))
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (inbound * c.dacc_ratio_multiplier * od.PNRE_MIX_DDIST / od.DIST)
+- p.coef_ivt_12[primary_purpose, alt] * (c.density_index_multiplier_trip_mode_choice * density_index)
+- p.coef_age010_trn_7[alt] * (chooser.age < 10)
+- p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * od.KNR_LOC_IVT)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.KNR_LOC_IWAIT, 10.0))
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.KNR_LOC_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KNR_LOC_XWAIT)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * c.xfers_wlk_multiplier_trip_mode_choice * max(od.KNR_LOC_NT, 0))
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KNR_LOC_DTIME)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * dest_local_time)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KNR_LOC_WAUX)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * c.ivt_cost_multiplier * ivot * (KNRLOC_fare_discount * od.KNR_LOC_FARE + 18.29 * od.KNR_LOC_DDIST))
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * c.dacc_ratio_multiplier * od.KNR_LOC_DDIST / od.DIST)
+- p.coef_ivt_12[primary_purpose, alt] * (inbound * od.KNRE_LOC_IVT)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.KNRE_LOC_IWAIT, 10.0))
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.KNRE_LOC_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KNRE_LOC_XWAIT)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (inbound * c.xfers_wlk_multiplier_trip_mode_choice * max(od.KNRE_LOC_NT, 0))
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KNRE_LOC_DTIME)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_local_time)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KNRE_LOC_WAUX)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (inbound * c.ivt_cost_multiplier * ivot * (KNRELOC_fare_discount * od.KNRE_LOC_FARE + 18.29 * od.KNRE_LOC_DDIST))
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * c.dacc_ratio_multiplier * od.KNRE_LOC_DDIST / od.DIST)
+- p.coef_ivt_13[primary_purpose, alt] * (c.density_index_multiplier_trip_mode_choice * density_index)
+- p.coef_age010_trn_8[alt] * (chooser.age < 10)
+- p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * od.KNR_PRM_IVT)
+- p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * (1.0 - 1) * od.KNR_PRM_IVTT_PMov)
+- p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * (0.9 - 1) * od.KNR_PRM_IVTT_StCar)
+- p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * (0.9 - 1) * od.KNR_PRM_IVTT_Brt)
+- p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * (0.8 - 1) * od.KNR_PRM_IVTT_UrbRail)
+- p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * (0.7 - 1) * od.KNR_PRM_IVTT_ComRail)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.KNR_PRM_IWAIT, 10.0))
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.KNR_PRM_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KNR_PRM_XWAIT)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * c.xfers_drv_multiplier_trip_mode_choice * max(od.KNR_PRM_NT, 0))
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KNR_PRM_DTIME)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * dest_prm_time)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KNR_PRM_WAUX)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * c.ivt_cost_multiplier * ivot * (KNRPRM_fare_discount * od.KNR_PRM_FARE + 18.29 * od.KNR_PRM_DDIST))
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * c.dacc_ratio_multiplier * od.KNR_PRM_DDIST / od.DIST)
+- p.coef_ivt_13[primary_purpose, alt] * (inbound * od.KNRE_PRM_IVT)
+- p.coef_ivt_13[primary_purpose, alt] * (inbound * (1.0 - 1) * od.KNRE_PRM_IVTT_PMov)
+- p.coef_ivt_13[primary_purpose, alt] * (inbound * (0.9 - 1) * od.KNRE_PRM_IVTT_StCar)
+- p.coef_ivt_13[primary_purpose, alt] * (inbound * (0.9 - 1) * od.KNRE_PRM_IVTT_Brt)
+- p.coef_ivt_13[primary_purpose, alt] * (inbound * (0.8 - 1) * od.KNRE_PRM_IVTT_UrbRail)
+- p.coef_ivt_13[primary_purpose, alt] * (inbound * (0.7 - 1) * od.KNRE_PRM_IVTT_ComRail)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.KNRE_PRM_IWAIT, 10.0))
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.KNRE_PRM_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KNRE_PRM_XWAIT)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (inbound * c.xfers_drv_multiplier_trip_mode_choice * max(od.KNRE_PRM_NT, 0))
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KNRE_PRM_DTIME)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_prm_time)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KNRE_PRM_WAUX)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (inbound * c.ivt_cost_multiplier * ivot * (KNREPRM_fare_discount * od.KNRE_PRM_FARE + 18.29 * od.KNRE_PRM_DDIST))
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (inbound * c.dacc_ratio_multiplier * od.KNRE_PRM_DDIST / od.DIST)
+- p.coef_ivt_14[primary_purpose, alt] * (c.density_index_multiplier_trip_mode_choice * density_index)
+- p.coef_age010_trn_9[alt] * (chooser.age < 10)
+- p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * od.KNR_MIX_IVT)
+- p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * (1.0 - 1) * od.KNR_MIX_IVTT_PMov)
+- p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * (0.9 - 1) * od.KNR_MIX_IVTT_StCar)
+- p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * (0.9 - 1) * od.KNR_MIX_IVTT_Brt)
+- p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * (0.8 - 1) * od.KNR_MIX_IVTT_UrbRail)
+- p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * (0.7 - 1) * od.KNR_MIX_IVTT_ComRail)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.KNR_MIX_IWAIT, 10.0))
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.KNR_MIX_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KNR_MIX_XWAIT)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * c.xfers_drv_multiplier_trip_mode_choice * max(od.KNR_MIX_NT, 0))
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KNR_MIX_DTIME)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * dest_mix_time)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KNR_MIX_WAUX)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * c.ivt_cost_multiplier * ivot * (KNRMIX_fare_discount * od.KNR_MIX_FARE + 18.29 * od.KNR_MIX_DDIST))
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * c.dacc_ratio_multiplier * od.KNR_MIX_DDIST / od.DIST)
+- p.coef_ivt_14[primary_purpose, alt] * (inbound * od.KNRE_MIX_IVT)
+- p.coef_ivt_14[primary_purpose, alt] * (inbound * (1.0 - 1) * od.KNRE_MIX_IVTT_PMov)
+- p.coef_ivt_14[primary_purpose, alt] * (inbound * (0.9 - 1) * od.KNRE_MIX_IVTT_StCar)
+- p.coef_ivt_14[primary_purpose, alt] * (inbound * (0.9 - 1) * od.KNRE_MIX_IVTT_Brt)
+- p.coef_ivt_14[primary_purpose, alt] * (inbound * (0.8 - 1) * od.KNRE_MIX_IVTT_UrbRail)
+- p.coef_ivt_14[primary_purpose, alt] * (inbound * (0.7 - 1) * od.KNRE_MIX_IVTT_ComRail)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.KNRE_MIX_IWAIT, 10.0))
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.KNRE_MIX_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KNRE_MIX_XWAIT)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (inbound * c.xfers_drv_multiplier_trip_mode_choice * max(od.KNRE_MIX_NT, 0))
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KNRE_MIX_DTIME)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_mix_time)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KNRE_MIX_WAUX)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (inbound * c.ivt_cost_multiplier * ivot * (KNREMIX_fare_discount * od.KNRE_MIX_FARE + 18.29 * od.KNRE_MIX_DDIST))
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (inbound * c.dacc_ratio_multiplier * od.KNRE_MIX_DDIST / od.DIST)
+- p.coef_ivt_15[primary_purpose, alt] * od.HOV2_TIME
+- p.coef_ivt_15[primary_purpose, alt] * (c.ridehail_wait_time_multiplier * origTaxiWaitTime)
+- |-
+  p.coef_ivt_15[primary_purpose, alt] * (c.ivt_cost_multiplier * ivot * (c.Taxi_baseFare + od.HOV2_DIST * c.Taxi_costPerMile + od.HOV2_TIME * c.Taxi_costPerMinute) * 100)
+- p.coef_ivt_16[primary_purpose, alt] * od.HOV2_TIME
+- p.coef_ivt_16[primary_purpose, alt] * (c.ridehail_wait_time_multiplier * origSingleTNCWaitTime)
+- |-
+  p.coef_ivt_16[primary_purpose, alt] * (c.ivt_cost_multiplier * ivot * max(c.TNC_single_baseFare + od.HOV2_DIST * c.TNC_single_costPerMile + od.HOV2_TIME * c.TNC_single_costPerMinute, c.TNC_single_costMinimum) * 100)
+- p.coef_ivt_17[primary_purpose, alt] * (od.HOV2_TIME * c.TNC_shared_IVTFactor)
+- p.coef_ivt_17[primary_purpose, alt] * (c.ridehail_wait_time_multiplier * origSharedTNCWaitTime)
+- |-
+  p.coef_ivt_17[primary_purpose, alt] * (c.ivt_cost_multiplier * ivot * max(c.TNC_shared_baseFare + od.HOV2_DIST * c.TNC_shared_costPerMile + od.HOV2_TIME * c.TNC_shared_costPerMinute, c.TNC_shared_costMinimum) * 100)
+- p.sov_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode == 1)
+- p.Drive_Alone_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_indiv and i_tour_mode == 1)
+- p.sr2_ASC_sov[primary_purpose, alt] * (is_indiv and i_tour_mode == 2)
+- p.sr2_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode == 2)
+- p.Shared_Ride_2_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_indiv and i_tour_mode == 2)
+- p.sr3p_ASC_sov[primary_purpose, alt] * (is_indiv and i_tour_mode == 3)
+- p.sr3p_ASC_sr2[primary_purpose, alt] * (is_indiv and i_tour_mode == 3)
+- p.sr3p_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode == 3)
+- p.Shared_Ride_3__tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_indiv and i_tour_mode == 3)
+- p.bike_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode == 5)
+- p.walk_transit_ASC_sr2[primary_purpose, alt] * (is_indiv and tour_mode_is_walk_transit)
+- p.walk_transit_ASC_sr3p[primary_purpose, alt] * (is_indiv and tour_mode_is_walk_transit)
+- p.walk_transit_ASC_walk[primary_purpose, alt] * (is_indiv and tour_mode_is_walk_transit)
+- |-
+  p.Walk_transit_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_indiv and tour_mode_is_walk_transit)
+- |-
+  p.Drive_to_Transit_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_indiv and tour_mode_is_pnr_transit)
+- |-
+  p.Drive_to_Transit_tour_mode_ASC_ride_hail_2[primary_purpose, alt] * (is_indiv and tour_mode_is_knr_transit)
+- |-
+  p.ride_hail_ASC_sr2[primary_purpose, alt] * (is_indiv and (i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18))
+- |-
+  p.ride_hail_ASC_sr3p[primary_purpose, alt] * (is_indiv and (i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18))
+- |-
+  p.ride_hail_ASC_walk[primary_purpose, alt] * (is_indiv and (i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18))
+- |-
+  p.ride_hail_ASC_walk_transit[primary_purpose, alt] * (is_indiv and (i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18))
+- |-
+  p.Ride_Hail_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_indiv and (i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18))
+- p.joint_sr2_ASC_walk[primary_purpose, alt] * (is_joint and i_tour_mode == 2)
+- p.Shared_Ride_3__tour_mode_ASC_walk[primary_purpose, alt] * (is_joint and i_tour_mode == 3)
+- p.joint_walk_transit_ASC_sr2[primary_purpose, alt] * (is_joint and tour_mode_is_walk_transit)
+- p.joint_walk_transit_ASC_sr3p[primary_purpose, alt] * (is_joint and tour_mode_is_walk_transit)
+- p.joint_walk_transit_ASC_walk[primary_purpose, alt] * (is_joint and tour_mode_is_walk_transit)
+- |-
+  p.joint_Walk_to_Transit_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_joint and tour_mode_is_walk_transit)
+- |-
+  p.joint_PNR_to_Transit_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_joint and tour_mode_is_pnr_transit)
+- |-
+  p.joint_KNR_to_Transit_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_joint and tour_mode_is_knr_transit)
+- |-
+  p.joint_ride_hail_ASC_sr2[primary_purpose, alt] * (is_joint and (i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18))
+- |-
+  p.joint_ride_hail_ASC_sr3p[primary_purpose, alt] * (is_joint and (i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18))
+- |-
+  p.joint_ride_hail_ASC_walk[primary_purpose, alt] * (is_joint and (i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18))
+- |-
+  p.joint_Ride_Hail_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_joint and (i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18))
+- p.coef_ivt_18[primary_purpose, alt] * (od.HOV3_DIST * 3)
+- p.coef_ivt_18[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * 10)
+- p.coef_ivt_18[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * 10)
+- p.schoolbus_ASC_sr2[primary_purpose, alt] * (i_tour_mode == 15)
+- p.schoolbus_ASC_sr3p[primary_purpose, alt] * (i_tour_mode == 15)
+- p.schoolbus_ASC_walk[primary_purpose, alt] * (i_tour_mode == 15)
+- |-
+  p.coef_ivt_19[primary_purpose, alt] * where(where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school', 0.0, 1.0), max(where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school', 0.0, 1.0) * origin_density_index, c.origin_density_index_max), 0)
+- p.coef_ivt_17[primary_purpose, alt] * 30.0
+- p.walk_DPM_asc[alt] * PMOV_transit
+- p.walk_StCar_asc[alt] * StCar_transit
+- p.AATA_transit[alt] * AATA_transit
+- p.coef_transit_district15[primary_purpose, alt] * districts15_cte
+- p.districts1_2_cte[alt] * districts1_2_cte
+availability:
+  DRIVEALONE: |-
+    not (sov_available == False) and not (chooser.age < 16) and not (is_joint == True) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_drive_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  SHARED2: |-
+    not (hov2_available == False) and not (is_joint and chooser.number_of_participants > 2) and not (tour_mode_is_SOV) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit)
+  SHARED3: |-
+    not (hov3_available == False) and not (is_joint and i_tour_mode == 2) and not (i_tour_mode == 2) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit)
+  WALK: |-
+    not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not (tour_mode_is_walk and od.DISTWALK > 3)
+  BIKE: |-
+    not (not tour_mode_is_bike) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_walk_transit) and not (tour_mode_is_drive_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail) and not (tour_mode_is_walk and od.DISTBIKE > 8)
+  WALK_LOC: |-
+    not (walk_local_available == False) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail) and not (od.WLK_LOC_IVTT_UMT + do.WLK_LOC_IVTT_UMT > 0 and umich_affiliate_trip == False)
+  WALK_PRM: |-
+    not (walk_premium_available == False) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  WALK_MIX: |-
+    not (walk_mix_available == False) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  PNR_LOC: |-
+    not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.outbound and (not pnr_local_available_outbound)) and not (inbound and (not pnr_local_available_inbound)) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail) and not (od.PNR_LOC_IVTT_UMT + do.PNRE_LOC_IVTT_UMT > 0 and umich_affiliate_trip == False)
+  PNR_PRM: |-
+    not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.outbound and (not pnr_premium_available_outbound)) and not (inbound and (not pnr_premium_available_inbound)) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  PNR_MIX: |-
+    not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.outbound and (not pnr_mix_available_outbound)) and not (inbound and (not pnr_mix_available_inbound)) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  KNR_LOC: |-
+    not (chooser.age < 16) and not (chooser.outbound and (not knr_local_available_outbound)) and not (inbound and (not knr_local_available_inbound)) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail) and not (od.KNR_LOC_IVTT_UMT + do.KNRE_LOC_IVTT_UMT > 0 and umich_affiliate_trip == False)
+  KNR_PRM: |-
+    not (chooser.age < 16) and not (chooser.outbound and (not knr_premium_available_outbound)) and not (inbound and (not knr_premium_available_inbound)) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  KNR_MIX: |-
+    not (chooser.age < 16) and not (chooser.outbound and (not knr_mix_available_outbound)) and not (inbound and (not knr_mix_available_inbound)) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  SCHOOLBUS: |-
+    not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_drive_transit) and not (tour_mode_is_ride_hail) and not (not is_school) and not (tour_mode_is_SOV) and not (tour_mode_is_drive_transit)
+  TAXI: |-
+    not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_school_bus)
+  TNC_SINGLE: |-
+    not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_school_bus)
+  TNC_SHARED: |-
+    not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_school_bus)
+nests:
+  AUTO:
+  - DRIVEALONE
+  - SHARED2
+  - SHARED3
+  NONMOTORIZED:
+  - WALK
+  - BIKE
+  WALKACCESS:
+  - WALK_LOC
+  - WALK_PRM
+  - WALK_MIX
+  PNRACCESS:
+  - PNR_LOC
+  - PNR_PRM
+  - PNR_MIX
+  KNRACCESS:
+  - KNR_LOC
+  - KNR_PRM
+  - KNR_MIX
+  TRANSIT:
+  - WALKACCESS
+  - PNRACCESS
+  - KNRACCESS
+  SCHOOL_BUS:
+  - SCHOOLBUS
+  RIDEHAIL:
+  - TAXI
+  - TNC_SINGLE
+  - TNC_SHARED

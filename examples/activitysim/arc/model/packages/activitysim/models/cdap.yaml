@@ -1,0 +1,800 @@
+with:
+  workers:
+  - 1
+  - 2
+  children:
+  - 6
+  - 7
+  - 8
+
+type: activitysim.joint
+group: household
+member: person_id
+order: cdap_rank
+member_type: ptype
+member_alternatives:
+- M
+- N
+- H
+max_members: 5
+max_cardinality: 3
+member_model: cdap_indiv.yaml
+overflow_model: cdap_extra.yaml
+interactions_min_group: 2
+interactions:
+- alt: H
+  types:
+  - 1
+  - 1
+  coef: coef_1_626
+- alt: H
+  types:
+  - 1
+  - 2
+  coef: coef_0_7407
+- alt: H
+  types:
+  - 1
+  - 3
+  coef: coef_1_183
+- alt: H
+  types:
+  - 1
+  - 4
+  coef: coef_0_9436
+- alt: H
+  types:
+  - 1
+  - 5
+  coef: coef_1_298
+- alt: H
+  types:
+  - 1
+  - 6
+  coef: coef_2_064
+- alt: H
+  types:
+  - 1
+  - 7
+  coef: coef_1_501
+- alt: H
+  types:
+  - 1
+  - 8
+  coef: coef_0_9912
+- alt: H
+  types:
+  - 2
+  - 2
+  coef: coef_0_8911
+- alt: H
+  types:
+  - 2
+  - 3
+  coef: coef_1_642
+- alt: H
+  types:
+  - 2
+  - 4
+  coef: coef_0_7057
+- alt: H
+  types:
+  - 2
+  - 5
+  coef: coef_0_463
+- alt: H
+  types:
+  - 2
+  - 6
+  coef: coef_3_057
+- alt: H
+  types:
+  - 2
+  - 7
+  coef: coef_0_7685
+- alt: H
+  types:
+  - 2
+  - 8
+  coef: coef_1_07
+- alt: H
+  types:
+  - 3
+  - 3
+  coef: coef_1_018
+- alt: H
+  types:
+  - 3
+  - 4
+  coef: coef_1_781
+- alt: H
+  types:
+  - 3
+  - 5
+  coef: coef_0_4835
+- alt: H
+  types:
+  - 3
+  - 6
+  coef: coef_1_546
+- alt: H
+  types:
+  - 3
+  - 7
+  coef: coef_1_552
+- alt: H
+  types:
+  - 3
+  - 8
+  coef: coef_1_34
+- alt: H
+  types:
+  - 4
+  - 4
+  coef: coef_1_352
+- alt: H
+  types:
+  - 4
+  - 5
+  coef: coef_1_209
+- alt: H
+  types:
+  - 4
+  - 6
+  coef: coef_0_5243
+- alt: H
+  types:
+  - 4
+  - 7
+  coef: coef_0_8112
+- alt: H
+  types:
+  - 4
+  - 8
+  coef: coef_1_167
+- alt: H
+  types:
+  - 5
+  - 5
+  coef: coef_1_407
+- alt: H
+  types:
+  - 5
+  - 6
+  coef: coef_0_8632
+- alt: H
+  types:
+  - 5
+  - 7
+  coef: coef_0_8632
+- alt: H
+  types:
+  - 5
+  - 8
+  coef: coef_0_8632
+- alt: H
+  types:
+  - 6
+  - 6
+  coef: coef_2_198
+- alt: H
+  types:
+  - 6
+  - 7
+  coef: coef_0_977
+- alt: H
+  types:
+  - 6
+  - 8
+  coef: coef_1_467
+- alt: H
+  types:
+  - 7
+  - 7
+  coef: coef_2_8
+- alt: H
+  types:
+  - 7
+  - 8
+  coef: coef_1_434
+- alt: H
+  types:
+  - 8
+  - 8
+  coef: coef_1_378
+- alt: M
+  types:
+  - 1
+  - 1
+  coef: coef_0_141
+- alt: M
+  types:
+  - 1
+  - 2
+  coef: coef_0_08845
+- alt: M
+  types:
+  - 1
+  - 3
+  coef: coef_0_4273
+- alt: M
+  types:
+  - 1
+  - 6
+  coef: coef_0_3842
+- alt: M
+  types:
+  - 1
+  - 7
+  coef: coef_0_2623
+- alt: M
+  types:
+  - 1
+  - 8
+  coef: coef_0_5118
+- alt: M
+  types:
+  - 2
+  - 2
+  coef: coef_1_135
+- alt: M
+  types:
+  - 2
+  - 3
+  coef: coef_0_173
+- alt: M
+  types:
+  - 2
+  - 6
+  coef: coef_1_103
+- alt: M
+  types:
+  - 2
+  - 7
+  coef: coef_0_3079
+- alt: M
+  types:
+  - 2
+  - 8
+  coef: coef_0_5074
+- alt: M
+  types:
+  - 3
+  - 3
+  coef: coef_0_8726
+- alt: M
+  types:
+  - 3
+  - 6
+  coef: coef_neg0_0021
+- alt: M
+  types:
+  - 3
+  - 7
+  coef: coef_0_2975
+- alt: M
+  types:
+  - 3
+  - 8
+  coef: coef_0_2254
+- alt: M
+  types:
+  - 6
+  - 6
+  coef: coef_0_4794
+- alt: M
+  types:
+  - 6
+  - 7
+  coef: coef_0_5151
+- alt: M
+  types:
+  - 6
+  - 8
+  coef: coef_0_5516
+- alt: M
+  types:
+  - 7
+  - 7
+  coef: coef_0_9731
+- alt: M
+  types:
+  - 7
+  - 8
+  coef: coef_0_5961
+- alt: M
+  types:
+  - 8
+  - 8
+  coef: coef_1_651
+- alt: N
+  types:
+  - 1
+  - 1
+  coef: coef_1_123
+- alt: N
+  types:
+  - 1
+  - 2
+  coef: coef_0_4947
+- alt: N
+  types:
+  - 1
+  - 3
+  coef: coef_0_5523
+- alt: N
+  types:
+  - 1
+  - 4
+  coef: coef_0_02186
+- alt: N
+  types:
+  - 1
+  - 5
+  coef: coef_0_3115
+- alt: N
+  types:
+  - 1
+  - 6
+  coef: coef_0_4095
+- alt: N
+  types:
+  - 1
+  - 7
+  coef: coef_0_6008
+- alt: N
+  types:
+  - 1
+  - 8
+  coef: coef_0_751
+- alt: N
+  types:
+  - 2
+  - 2
+  coef: coef_1_032
+- alt: N
+  types:
+  - 2
+  - 3
+  coef: coef_0_3355
+- alt: N
+  types:
+  - 2
+  - 4
+  coef: coef_0_7477
+- alt: N
+  types:
+  - 2
+  - 5
+  coef: coef_0_09831
+- alt: N
+  types:
+  - 2
+  - 6
+  coef: coef_0_495
+- alt: N
+  types:
+  - 2
+  - 7
+  coef: coef_0_8984
+- alt: N
+  types:
+  - 2
+  - 8
+  coef: coef_1_452
+- alt: N
+  types:
+  - 3
+  - 3
+  coef: coef_1_054
+- alt: N
+  types:
+  - 3
+  - 4
+  coef: coef_0_193
+- alt: N
+  types:
+  - 3
+  - 5
+  coef: coef_0_4065
+- alt: N
+  types:
+  - 3
+  - 6
+  coef: coef_1_62
+- alt: N
+  types:
+  - 3
+  - 7
+  coef: coef_0_5165
+- alt: N
+  types:
+  - 3
+  - 8
+  coef: coef_0_8973
+- alt: N
+  types:
+  - 4
+  - 4
+  coef: coef_0_6984
+- alt: N
+  types:
+  - 4
+  - 5
+  coef: coef_0_1864
+- alt: N
+  types:
+  - 4
+  - 6
+  coef: coef_0_6801
+- alt: N
+  types:
+  - 4
+  - 7
+  coef: coef_0_5646
+- alt: N
+  types:
+  - 4
+  - 8
+  coef: coef_1_164
+- alt: N
+  types:
+  - 5
+  - 5
+  coef: coef_0_7291
+- alt: N
+  types:
+  - 5
+  - 6
+  coef: coef_0_2919
+- alt: N
+  types:
+  - 5
+  - 7
+  coef: coef_0_2919
+- alt: N
+  types:
+  - 5
+  - 8
+  coef: coef_0_2919
+- alt: N
+  types:
+  - 6
+  - 6
+  coef: coef_1_512
+- alt: N
+  types:
+  - 6
+  - 7
+  coef: coef_1_422
+- alt: N
+  types:
+  - 6
+  - 8
+  coef: coef_1_273
+- alt: N
+  types:
+  - 7
+  - 7
+  coef: coef_1_553
+- alt: N
+  types:
+  - 7
+  - 8
+  coef: coef_0_6184
+- alt: N
+  types:
+  - 8
+  - 8
+  coef: coef_0_8771
+- alt: H
+  types:
+  - 1
+  - 2
+  - 4
+  coef: coef_0_9573
+- alt: H
+  types:
+  - 1
+  - 2
+  - 2
+  coef: coef_0_9573
+- alt: H
+  types:
+  - 1
+  - 4
+  - 4
+  coef: coef_0_9573
+- alt: H
+  types:
+  - 1
+  - 2
+  - 7
+  coef: coef_0_2939
+- alt: H
+  types:
+  - 1
+  - 4
+  - 7
+  coef: coef_0_2939
+- alt: H
+  types:
+  - 1
+  - 2
+  - 8
+  coef: coef_0_2939
+- alt: H
+  types:
+  - 1
+  - 4
+  - 8
+  coef: coef_0_2939
+- alt: H
+  types:
+  - 2
+  - 2
+  - 2
+  coef: coef_0_9881
+- alt: H
+  types:
+  - 2
+  - 2
+  - 4
+  coef: coef_0_9881
+- alt: H
+  types:
+  - 2
+  - 4
+  - 4
+  coef: coef_0_9881
+- alt: H
+  types:
+  - 4
+  - 4
+  - 4
+  coef: coef_0_9881
+- alt: H
+  types:
+  - 2
+  - 2
+  - 7
+  coef: coef_0_4374
+- alt: H
+  types:
+  - 2
+  - 4
+  - 7
+  coef: coef_0_4374
+- alt: H
+  types:
+  - 4
+  - 4
+  - 7
+  coef: coef_0_4374
+- alt: H
+  types:
+  - 2
+  - 2
+  - 8
+  coef: coef_0_4374
+- alt: H
+  types:
+  - 2
+  - 4
+  - 8
+  coef: coef_0_4374
+- alt: H
+  types:
+  - 4
+  - 4
+  - 8
+  coef: coef_0_4374
+- alt: H
+  types:
+  - 2
+  - 7
+  - 7
+  coef: coef_0_4747
+- alt: H
+  types:
+  - 4
+  - 7
+  - 7
+  coef: coef_0_4747
+- alt: H
+  types:
+  - 2
+  - 8
+  - 8
+  coef: coef_0_4747
+- alt: H
+  types:
+  - 4
+  - 8
+  - 8
+  coef: coef_0_4747
+- alt: M
+  types:
+  - 1
+  - 1
+  - 1
+  coef: coef_0_3133
+- alt: M
+  types:
+  - 1
+  - 1
+  - 2
+  coef: coef_0_3495
+- alt: M
+  types:
+  - 1
+  - 1
+  - 4
+  coef: coef_0_3495
+- alt: M
+  types:
+  - 7
+  - 7
+  - 7
+  coef: coef_neg0_3906
+- alt: M
+  types:
+  - 7
+  - 8
+  - 8
+  coef: coef_neg0_3906
+- alt: M
+  types:
+  - 7
+  - 7
+  - 8
+  coef: coef_neg0_3906
+- alt: M
+  types:
+  - 8
+  - 8
+  - 8
+  coef: coef_neg0_3906
+- alt: N
+  types:
+  - 1
+  - 1
+  - 2
+  coef: coef_0_4637
+- alt: N
+  types:
+  - 1
+  - 1
+  - 4
+  coef: coef_0_4637
+- alt: N
+  types:
+  - 1
+  - 2
+  - 4
+  coef: coef_0_3491
+- alt: N
+  types:
+  - 1
+  - 2
+  - 2
+  coef: coef_0_3491
+- alt: N
+  types:
+  - 1
+  - 4
+  - 4
+  coef: coef_0_3491
+- alt: N
+  types:
+  - 1
+  - 7
+  - 7
+  coef: coef_0_3553
+- alt: N
+  types:
+  - 1
+  - 8
+  - 8
+  coef: coef_0_3553
+- alt: N
+  types:
+  - 1
+  - 7
+  - 8
+  coef: coef_0_3553
+- alt: N
+  types:
+  - 2
+  - 2
+  - 2
+  coef: coef_neg1_386
+- alt: N
+  types:
+  - 2
+  - 2
+  - 4
+  coef: coef_neg1_386
+- alt: N
+  types:
+  - 2
+  - 4
+  - 4
+  coef: coef_neg1_386
+- alt: N
+  types:
+  - 4
+  - 4
+  - 4
+  coef: coef_neg1_386
+- alt: N
+  types:
+  - 2
+  - 4
+  - 7
+  coef: coef_neg0_8571
+- alt: N
+  types:
+  - 2
+  - 2
+  - 7
+  coef: coef_neg0_8571
+- alt: N
+  types:
+  - 4
+  - 4
+  - 7
+  coef: coef_neg0_8571
+- alt: N
+  types:
+  - 2
+  - 4
+  - 8
+  coef: coef_neg0_8571
+- alt: N
+  types:
+  - 2
+  - 2
+  - 8
+  coef: coef_neg0_8571
+- alt: N
+  types:
+  - 4
+  - 4
+  - 8
+  coef: coef_neg0_8571
+- alt: M
+  types:
+  - 5
+  coef: coef_neg999
+- alt: M
+  types:
+  - 4
+  coef: coef_neg999
+- alt: M
+  all_members: 3
+  coef: coef_neg0_0671
+- alt: N
+  all_members: 3
+  coef: coef_neg0_3653
+- alt: H
+  all_members: 3
+  coef: coef_neg1_181
+- alt: M
+  all_members: 4
+  coef: coef_neg0_6104
+- alt: N
+  all_members: 4
+  coef: coef_neg1_346
+- alt: H
+  all_members: 4
+  coef: coef_neg3_733
+- alt: M
+  all_members: 5
+  coef: coef_neg1_528
+- alt: N
+  all_members: 5
+  coef: coef_neg3_453
+- alt: H
+  all_members: 5
+  coef: coef_neg8_621

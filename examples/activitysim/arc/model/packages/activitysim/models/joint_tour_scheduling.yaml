@@ -1,0 +1,595 @@
+# from ActivitySim's tour_scheduling_joint.csv
+type: mnl
+unit: tours
+filter: chooser.tour_category == 'joint'
+alternatives_from: tdd_alts
+files:
+  tdd_alts: tour_departure_and_duration_alternatives.csv
+sequence:
+  rounds: tour_num
+  previous_by: household
+  timetable: participants
+  carry:
+  - start
+  - end
+  keep:
+  - start
+  - end
+  - duration
+prepare:
+  derived:
+    num_children: person.household.num_children
+    retired_adults_only_hh: person.household.retired_adults_only_hh
+    auto_ownership: person.household.auto_ownership
+    household: person.household
+    origin_to_destination_distance: skim('SOV_FREE_DISTANCE', 'MD', person.home_zone_id, destination)
+coefficients: joint_tour_scheduling.csv
+utilities:
+- 1.173173034 * where(chooser.tour_category == 'joint' and chooser.tour_type == 'escort', 0, 0)
+- |-
+  -0.335017673 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.duration < 1, chooser.origin_to_destination_distance * where(alt.duration <= 1, min(1 - alt.duration, 0), 0), 0)
+- |-
+  0.005298165 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.duration > 1, chooser.origin_to_destination_distance * where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  -0.037980109 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and person.ptype == 1) and alt.start > 10, where(alt.start <= 10, min(10 - alt.start, 7), 0) + where(alt.start > 10, min(alt.start - 10, 35), 0), 0)
+- |-
+  0.163254125 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and person.ptype == 1) and alt.start > 24, where(alt.start <= 24, min(24 - alt.start, 3), 0) + where(alt.start > 24, min(alt.start - 24, 9), 0), 0)
+- |-
+  -0.275077482 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and person.ptype == 1) and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0), 0)
+- |-
+  0.051530545 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and person.ptype == 1) and alt.duration > 1, where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  -0.426802718 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and person.ptype == 3) and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0), 0)
+- |-
+  0.240582361 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and (person.ptype == 7 or person.ptype == 8)) and alt.duration > 1, where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  -0.554146191 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and person.ptype == 6) and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0), 0)
+- |-
+  0.299387708 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and person.ptype == 6) and alt.duration > 1, where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  0.195482563 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and person.ptype == 8) and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0), 0)
+- |-
+  -0.029281467 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and person.is_income_60K_to_120K) and alt.duration > 1, where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  0.589083327 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and chooser.num_children == 0) and alt.start < 10, where(alt.start <= 10, min(10 - alt.start, 7), 0) + where(alt.start > 10, min(alt.start - 10, 35), 0), 0)
+- |-
+  0.086690827 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and chooser.num_children == 0) and alt.start > 10, where(alt.start <= 10, min(10 - alt.start, 7), 0) + where(alt.start > 10, min(alt.start - 10, 35), 0), 0)
+- |-
+  0.477582648 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and chooser.num_children == 0) and alt.start < 24, where(alt.start <= 24, min(24 - alt.start, 3), 0) + where(alt.start > 24, min(alt.start - 24, 9), 0), 0)
+- |-
+  -0.204065502 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and chooser.num_children == 0) and alt.start > 24, where(alt.start <= 24, min(24 - alt.start, 3), 0) + where(alt.start > 24, min(alt.start - 24, 9), 0), 0)
+- |-
+  -0.360039254 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and chooser.num_children == 0) and alt.end < 11, where(alt.end <= 11, min(11 - alt.end, 7), 0) + where(alt.end > 11, min(alt.end - 11, 35), 0), 0)
+- |-
+  0.091614107 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and chooser.num_children == 0) and alt.end > 11, where(alt.end <= 11, min(11 - alt.end, 7), 0) + where(alt.end > 11, min(alt.end - 11, 35), 0), 0)
+- |-
+  0.432854268 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and chooser.num_children == 0) and alt.end < 25, where(alt.end <= 25, min(25 - alt.end, 3), 0) + where(alt.end > 25, min(alt.end - 25, 9), 0), 0)
+- |-
+  0.131037275 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and chooser.num_children == 0) and alt.end > 25, where(alt.end <= 25, min(25 - alt.end, 3), 0) + where(alt.end > 25, min(alt.end - 25, 9), 0), 0)
+- |-
+  0.109700265 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and person.has_pre_school_child_with_mandatory > 0) and alt.start > 10, where(alt.start > 10, min(alt.start - 10, 35), 0), 0)
+- |-
+  -0.224568648 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and person.has_pre_school_child_with_mandatory > 0) and alt.start > 24, where(alt.start > 24, min(alt.start - 24, 9), 0), 0)
+- |-
+  -0.357416434 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and person.has_pre_school_child_with_mandatory > 0) and alt.end < 11, where(alt.end <= 11, min(11 - alt.end, 7), 0), 0)
+- |-
+  0.629285298 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and person.has_pre_school_child_with_mandatory > 0) and alt.end < 25, where(alt.end <= 25, min(25 - alt.end, 3), 0), 0)
+- |-
+  0.039005148 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and person.has_driving_age_child_with_mandatory > 0) and alt.start > 10, where(alt.start > 10, min(alt.start - 10, 35), 0), 0)
+- |-
+  -0.06556611 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and person.has_driving_age_child_with_mandatory > 0) and alt.end > 11, where(alt.end > 11, min(alt.end - 11, 35), 0), 0)
+- |-
+  0.117680977 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and person.has_driving_age_child_with_mandatory > 0) and alt.end > 25, where(alt.end > 25, min(alt.end - 25, 9), 0), 0)
+- |-
+  -0.057322708 * where((((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and chooser.auto_ownership > 0) and chooser.auto_ownership > person.num_adults) and alt.duration > 1, where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  -0.048533895 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.duration > 1, (where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0)) * person.num_joint_tours, 0)
+- |-
+  -1.469240002 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.start < 8, where(alt.start < 8, min(8 - alt.start, 4), 0) + where(alt.start > 13, min(alt.start - 13, 28), 0), 0)
+- |-
+  -2.070292862 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.start < 9)
+- |-
+  -0.642734296 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.start == 9)
+- |-
+  -0.214617667 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.start == 11)
+- |-
+  -0.147266606 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.start == 12)
+- |-
+  -1.356686422 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.start > 12)
+- |-
+  0.368092381 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.start == 22)
+- |-
+  1.166803383 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.start == 23)
+- |-
+  1.28466083 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.start == 24)
+- |-
+  0.581891245 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.start == 25)
+- |-
+  0.834510243 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.start > 25)
+- |-
+  0.175257649 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.start > 13, where(alt.start < 8, min(8 - alt.start, 4), 0) + where(alt.start > 13, min(alt.start - 13, 28), 0), 0)
+- |-
+  -0.019161202 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.start > 26, where(alt.start < 0, min(0 - alt.start, 48), 0) + where(alt.start > 26, min(alt.start - 26, 15), 0), 0)
+- |-
+  0.44978138 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.end < 8, where(alt.end < 8, min(8 - alt.end, 2), 0) + where(alt.end > 13, min(alt.end - 13, 30), 0), 0)
+- 0.549584585 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.end < 9)
+- |-
+  0.488181278 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.end == 9)
+- |-
+  0.236447651 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.end == 10)
+- |-
+  -0.683756801 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.end == 12)
+- |-
+  -1.428888485 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.end > 12)
+- |-
+  1.311480662 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.end == 24)
+- |-
+  1.316883154 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.end == 25)
+- |-
+  1.396838392 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.end == 26)
+- |-
+  1.03146139 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.end == 27)
+- |-
+  0.907344583 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.end > 27)
+- |-
+  -0.148408887 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.end > 13, where(alt.end < 8, min(8 - alt.end, 2), 0) + where(alt.end > 13, min(alt.end - 13, 30), 0), 0)
+- |-
+  -0.389082896 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.end > 28, where(alt.end < 0, min(0 - alt.end, 48), 0) + where(alt.start > 28, min(alt.end - 28, 15), 0), 0)
+- |-
+  -0.173757322 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.duration == 0)
+- |-
+  -0.431287743 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.duration == 2)
+- |-
+  -0.700473959 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.duration == 3)
+- |-
+  -1.071871358 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.duration == 4)
+- |-
+  -1.691098421 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.duration > 4)
+- |-
+  -0.047200214 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.duration == 0)
+- |-
+  0.035611332 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.duration == 1)
+- |-
+  0.106814756 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.start == 9)
+- |-
+  0.215386864 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.start == 10)
+- |-
+  -0.255087318 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.start == 23)
+- |-
+  -0.296870428 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'escort') and alt.start == 24)
+- |-
+  -0.190727375 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.start < 15, where(alt.start <= 15, min(15 - alt.start, 7), 0) + where(alt.start > 15, min(alt.start - 15, 24), 0), 0)
+- |-
+  -0.029551313 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.start > 15, where(alt.start <= 15, min(15 - alt.start, 7), 0) + where(alt.start > 15, min(alt.start - 15, 24), 0), 0)
+- |-
+  -0.291965906 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.duration < 2) and chooser.number_of_participants > 2, where(alt.duration <= 2, min(2 - alt.duration, 1), 0), 0)
+- |-
+  0.045755784 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.duration > 2) and chooser.number_of_participants > 2, where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  -0.571185116 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.duration < 2) and chooser.composition == 'adults', where(alt.duration <= 2, min(2 - alt.duration, 1), 0), 0)
+- |-
+  -0.468815184 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.duration < 2) and (chooser.composition == 'children' or chooser.composition == 'mixed'), where(alt.duration <= 2, min(2 - alt.duration, 1), 0), 0)
+- |-
+  -0.047470039 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.duration > 2) and (chooser.composition == 'children' or chooser.composition == 'mixed'), where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  0.040776383 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and person.is_income_less25K) and alt.duration > 3, where(alt.duration > 3, min(alt.duration - 3, 27), 0), 0)
+- |-
+  0.108462927 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and person.is_income_25K_to_60K) and alt.duration < 3, where(alt.duration > 3, min(alt.duration - 3, 27), 0), 0)
+- |-
+  -0.037893416 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and person.is_income_60K_to_120K) and alt.duration > 3, where(alt.duration > 3, min(alt.duration - 3, 27), 0), 0)
+- |-
+  -0.214802537 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.duration < 2, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) * chooser.origin_to_destination_distance, 0)
+- |-
+  0.007991656 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.duration > 2, where(alt.duration > 2, min(alt.duration - 2, 26), 0) * chooser.origin_to_destination_distance, 0)
+- |-
+  -0.959875456 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.start < 12, where(alt.start < 12, min(12 - alt.start, 7), 0) + where(alt.start > 17, min(alt.start - 17, 24), 0), 0)
+- |-
+  1.112594898 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.start < 12)
+- |-
+  -0.446394064 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.start < 13)
+- |-
+  -0.021669265 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.start == 13)
+- |-
+  -0.282978638 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.start == 14)
+- |-
+  -0.309421311 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.start == 16)
+- |-
+  -0.541073357 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.start > 16)
+- |-
+  -0.072013428 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.start > 17, where(alt.start < 12, min(12 - alt.start, 7), 0) + where(alt.start > 17, min(alt.start - 17, 24), 0), 0)
+- |-
+  -0.000653398 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.start > 17, (where(alt.start < 12, min(12 - alt.start, 7), 0) + where(alt.start > 17, min(alt.start - 17, 24), 0)) ** 2, 0)
+- |-
+  -0.18376635 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.end < 19, where(alt.end < 19, min(19 - alt.end, 10), 0) + where(alt.end > 38, min(alt.end - 38, 5), 0), 0)
+- |-
+  -0.716195343 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.end < 20)
+- |-
+  -0.502714001 * (((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.end >= 20) and alt.end <= 24)
+- |-
+  -0.167868872 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.end == 25)
+- |-
+  -0.156786941 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.end == 26)
+- |-
+  -0.057314044 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.end == 28)
+- |-
+  -0.580040851 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.end == 29)
+- |-
+  -0.32239566 * (((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.end >= 30) and alt.end <= 32)
+- |-
+  -0.347828147 * (((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.end >= 33) and alt.end <= 37)
+- |-
+  -1.123574723 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.end > 37)
+- |-
+  -0.499770654 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.end > 38, where(alt.end < 19, min(19 - alt.end, 10), 0) + where(alt.end > 38, min(alt.end - 38, 5), 0), 0)
+- |-
+  -0.131743185 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.duration == 0)
+- |-
+  0.888857137 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.duration == 1)
+- |-
+  -0.333413031 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.duration == 3)
+- |-
+  -0.850897912 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.duration == 4)
+- |-
+  -1.203783479 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.duration > 4)
+- |-
+  -0.293581223 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.duration > 5, where(alt.duration < 0, min(0 - alt.duration, 47), 0) + where(alt.duration > 5, min(alt.duration - 5, 26), 0), 0)
+- |-
+  -0.215759138 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.duration > 5, (where(alt.duration < 0, min(0 - alt.duration, 47), 0) + where(alt.duration > 5, min(alt.duration - 5, 26), 0)) ** 0.5, 0)
+- |-
+  -0.138450424 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.duration == 0)
+- |-
+  -0.092704403 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.duration == 1)
+- |-
+  -0.087738073 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'shopping') and alt.duration == 2)
+- |-
+  -0.139150288 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.start < 15, where(alt.start <= 15, min(15 - alt.start, 7), 0) + where(alt.start > 15, min(alt.start - 15, 24), 0), 0)
+- |-
+  -0.065786345 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.start > 15, where(alt.start <= 15, min(15 - alt.start, 7), 0) + where(alt.start > 15, min(alt.start - 15, 24), 0), 0)
+- |-
+  -0.291965906 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.duration < 2) and chooser.number_of_participants > 2, where(alt.duration <= 2, min(2 - alt.duration, 1), 0), 0)
+- |-
+  0.045755784 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.duration > 2) and chooser.number_of_participants > 2, where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  -0.571185116 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.duration < 2) and chooser.composition == 'adults', where(alt.duration <= 2, min(2 - alt.duration, 1), 0), 0)
+- |-
+  -0.468815184 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.duration < 2) and (chooser.composition == 'children' or chooser.composition == 'mixed'), where(alt.duration <= 2, min(2 - alt.duration, 1), 0), 0)
+- |-
+  -0.047470039 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.duration > 2) and (chooser.composition == 'children' or chooser.composition == 'mixed'), where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  0.040776383 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and person.is_income_less25K) and alt.duration > 2, where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  0.108462927 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and person.is_income_25K_to_60K) and alt.duration < 2, where(alt.duration <= 2, min(2 - alt.duration, 1), 0), 0)
+- |-
+  -0.037893416 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and person.is_income_60K_to_120K) and alt.duration > 2, where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  -0.214802537 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.duration < 2, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) * chooser.origin_to_destination_distance, 0)
+- |-
+  0.007991656 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.duration > 2, where(alt.duration > 2, min(alt.duration - 2, 26), 0) * chooser.origin_to_destination_distance, 0)
+- |-
+  -0.864112609 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.start < 10, where(alt.start < 10, min(10 - alt.start, 7), 0) + where(alt.start > 17, min(alt.start - 17, 24), 0), 0)
+- |-
+  0.504598473 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.start < 10, (where(alt.start < 10, min(10 - alt.start, 7), 0) + where(alt.start > 17, min(alt.start - 17, 24), 0)) ** 0.5, 0)
+- |-
+  -0.383711788 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.start < 11)
+- |-
+  -0.076771517 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.start == 11)
+- |-
+  -0.169259979 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.start == 12)
+- |-
+  -0.051785379 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.start == 13)
+- |-
+  -0.214942451 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.start == 14)
+- |-
+  -0.427568963 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.start == 16)
+- |-
+  -0.520863411 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.start > 16)
+- |-
+  0.042879095 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.start > 17, where(alt.start < 10, min(10 - alt.start, 7), 0) + where(alt.start > 17, min(alt.start - 17, 24), 0), 0)
+- |-
+  -0.003157293 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.start > 17, (where(alt.start < 10, min(10 - alt.start, 7), 0) + where(alt.start > 17, min(alt.start - 17, 24), 0)) ** 2, 0)
+- |-
+  -0.226803619 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.end < 15, where(alt.end < 15, min(15 - alt.end, 9), 0) + where(alt.end > 28, min(alt.end - 28, 16), 0), 0)
+- |-
+  -0.223212258 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.end < 16)
+- |-
+  -0.128382637 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.end == 17)
+- |-
+  0.167977332 * (((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.end >= 18) and alt.end <= 21)
+- |-
+  -0.149495878 * (((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.end >= 22) and alt.end <= 23)
+- |-
+  0.087679934 * (((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.end >= 24) and alt.end <= 26)
+- |-
+  0.121707557 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.end == 27)
+- |-
+  0.106745013 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.end > 27)
+- |-
+  -0.232610927 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.end > 28, where(alt.end < 15, min(15 - alt.end, 9), 0) + where(alt.end > 28, min(alt.end - 28, 16), 0), 0)
+- |-
+  -0.483549396 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.duration == 0)
+- |-
+  -1.450618319 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.duration > 1)
+- |-
+  -0.275082922 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.duration > 2, where(alt.duration < 0, min(0 - alt.duration, 47), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  0.208434683 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.duration > 2, (where(alt.duration < 0, min(0 - alt.duration, 47), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0)) ** 0.5, 0)
+- |-
+  -0.124602605 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.duration == 0)
+- |-
+  -0.103637715 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.duration == 1)
+- |-
+  -0.225442145 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.duration == 2)
+- |-
+  -0.145273012 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.duration == 3)
+- |-
+  -0.019241539 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othmaint') and alt.duration == 4)
+- |-
+  -0.134981987 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.duration < 2, where(alt.duration <= 2, min(2 - alt.duration, 47), 0) * chooser.origin_to_destination_distance, 0)
+- |-
+  0.017860742 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.duration > 2, where(alt.duration > 2, min(alt.duration - 2, 14), 0) * chooser.origin_to_destination_distance, 0)
+- |-
+  1.002485807 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and person.is_income_less25K) and alt.duration < 2, where(alt.duration <= 2, min(2 - alt.duration, 47), 0), 0)
+- |-
+  0.499822018 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and person.is_income_25K_to_60K) and alt.duration < 2, where(alt.duration <= 2, min(2 - alt.duration, 47), 0), 0)
+- |-
+  0.259409942 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and chooser.auto_ownership == 0) and alt.duration > 2, where(alt.duration > 2, min(alt.duration - 2, 14), 0), 0)
+- |-
+  1.785123348 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.duration < 2) and (chooser.composition == 'children' or chooser.composition == 'mixed'), where(alt.duration <= 2, min(2 - alt.duration, 47), 0), 0)
+- |-
+  -1.626003709 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.duration < 2) and chooser.number_of_participants > 2, where(alt.duration <= 2, min(2 - alt.duration, 47), 0), 0)
+- |-
+  0.531539506 * (((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.start >= 17) and alt.start <= 18)
+- |-
+  0.673838195 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.start == 19)
+- |-
+  0.422292261 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.start == 20)
+- |-
+  -0.033290717 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.start < 29, where(alt.start < 29, min(29 - alt.start, 20), 0) + where(alt.start > 34, min(alt.start - 34, 6), 0), 0)
+- |-
+  -0.561079452 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.start < 30)
+- |-
+  -0.178719161 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.start == 30)
+- |-
+  -0.282095841 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.start == 32)
+- |-
+  -0.299748613 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.start == 33)
+- |-
+  -0.845300559 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.start > 33)
+- |-
+  -0.667843486 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.start > 34, where(alt.start < 29, min(29 - alt.start, 20), 0) + where(alt.start > 34, min(alt.start - 34, 6), 0), 0)
+- |-
+  2.002032369 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.end == 20)
+- |-
+  2.115334472 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.end == 21)
+- |-
+  1.647879687 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.end == 22)
+- |-
+  1.525310078 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.end == 23)
+- |-
+  -0.152980854 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.end < 32, where(alt.end < 32, min(32 - alt.end, 21), 0) + where(alt.end > 37, min(alt.end - 37, 48), 0), 0)
+- |-
+  -0.41165142 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.end < 33)
+- |-
+  -0.384557379 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.end == 33)
+- |-
+  -0.044050359 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.end == 34)
+- |-
+  -0.239939049 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.end == 36)
+- |-
+  -0.248639696 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.end > 36)
+- |-
+  -0.204771082 * where((chooser.tour_type == 'eatout' and alt.end > 37) and chooser.tour_category == 'joint', where(alt.end < 32, min(32 - alt.end, 21), 0) + where(alt.end > 37, min(alt.end - 37, 48), 0), 0)
+- |-
+  -0.3357414 * where((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.duration > 6, where(alt.duration < 0, min(0 - alt.duration, 47), 0) + where(alt.duration > 6, min(alt.duration - 6, 12), 0), 0)
+- |-
+  -4.268996522 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.duration == 0)
+- |-
+  -1.323297693 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.duration == 1)
+- |-
+  -0.195669185 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.duration == 3)
+- |-
+  -0.523723192 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.duration > 4)
+- |-
+  -0.649331488 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.duration > 5, where(alt.duration < 0, min(0 - alt.duration, 47), 0) + where(alt.duration > 5, min(alt.duration - 5, 13), 0), 0)
+- |-
+  -0.333697861 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.duration == 0)
+- |-
+  -0.245716 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.duration == 1)
+- |-
+  0.052708833 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.duration == 2)
+- |-
+  0.041571499 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.duration == 3)
+- -10.0 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.start == 1)
+- -10.0 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.start == 2)
+- -10.0 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.start == 3)
+- |-
+  0.706568704 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.start == 17)
+- |-
+  0.634353544 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.start == 18)
+- |-
+  0.584387268 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.start == 19)
+- |-
+  0.469777884 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.start == 20)
+- |-
+  0.39548931 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'eatout') and alt.start == 21)
+- |-
+  -0.312282762 * where(((chooser.tour_category == 'joint' and chooser.retired_adults_only_hh) and chooser.tour_type == 'social') and alt.duration < 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  -0.508439932 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and chooser.auto_ownership == 0) and alt.duration < 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  0.074190914 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and chooser.auto_ownership == 0) and alt.duration > 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  0.127185965 * where((((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and chooser.auto_ownership > 0) and chooser.auto_ownership > person.num_adults) and alt.duration < 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0), 0)
+- |-
+  0.048756122 * where((((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and chooser.auto_ownership > 0) and chooser.auto_ownership > person.num_adults) and alt.duration > 3, where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  -0.559947083 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration < 3) and (chooser.composition == 'children' or chooser.composition == 'mixed'), where(alt.duration <= 3, min(3 - alt.duration, 47), 0), 0)
+- |-
+  -0.115347031 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration > 3) and (chooser.composition == 'children' or chooser.composition == 'mixed'), where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  0.104494637 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration > 3) and chooser.number_of_participants > 2, where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  -0.162965435 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration < 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) * chooser.origin_to_destination_distance, 0)
+- |-
+  0.006797399 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration > 3, where(alt.duration > 3, min(alt.duration - 3, 47), 0) * chooser.origin_to_destination_distance, 0)
+- |-
+  -0.529943196 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.start < 12, where(alt.start < 48, min(12 - alt.start, 48), 0) + where(alt.start > 48, min(alt.start - 48, 48), 0), 0)
+- |-
+  -0.198438086 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.start < 13)
+- |-
+  0.137620628 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.start == 13)
+- |-
+  -0.142078961 * where(chooser.tour_category == 'joint' and alt.start < 29, where(alt.start < 29, min(29 - alt.start, 8), 0) + where(alt.start > 34, min(alt.start - 34, 6), 0), 0)
+- |-
+  -0.390965052 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.start < 30)
+- |-
+  -0.453580491 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.start == 30)
+- |-
+  -0.088537991 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.start == 32)
+- |-
+  0.052983115 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.start == 33)
+- |-
+  -0.649629162 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.start > 33)
+- |-
+  -0.09574499 * where(chooser.tour_category == 'joint' and alt.start > 34, where(alt.start < 29, min(29 - alt.start, 8), 0) + where(alt.start > 34, min(alt.start - 34, 6), 0), 0)
+- |-
+  0.37674882 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.end == 25)
+- |-
+  0.583355461 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.end == 26)
+- |-
+  0.727855233 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.end == 27)
+- |-
+  0.249551955 * (((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.end >= 29) and alt.end <= 30)
+- |-
+  0.053771388 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.end < 35, where(alt.end < 35, min(35 - alt.end, 48), 0) + where(alt.end > 40, min(alt.end - 40, 48), 0), 0)
+- |-
+  0.308763611 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.end < 36)
+- |-
+  -0.208797698 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.end == 36)
+- |-
+  -0.336319511 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.end == 37)
+- |-
+  -0.055707591 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.end == 39)
+- |-
+  -0.612356296 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.end > 39)
+- |-
+  -0.348479901 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.end > 40, where(alt.end < 35, min(35 - alt.end, 48), 0) + where(alt.end > 40, min(alt.end - 40, 48), 0), 0)
+- |-
+  0.619073863 * (((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration < 3) * (min(3 - alt.duration, 47) * (alt.duration < 3) + min(alt.duration - 6, 47) * (alt.duration > 6)))
+- |-
+  -0.584024011 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration < 4)
+- |-
+  -0.271552271 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration == 4)
+- |-
+  0.042083404 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration > 5)
+- |-
+  -0.13049452 * (((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration > 6) * (min(3 - alt.duration, 47) * (alt.duration < 3) + min(alt.duration - 6, 47) * (alt.duration > 6)))
+- |-
+  -1.346772472 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration == 0)
+- |-
+  0.377121689 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration == 1)
+- |-
+  0.179818928 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration == 2)
+- |-
+  -0.283418619 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration == 3)
+- |-
+  -0.103541313 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration == 4)
+- |-
+  -0.03704707 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration == 5)
+- |-
+  -0.062437167 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration == 6)
+- |-
+  0.047640282 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration == 7)
+- |-
+  0.284369793 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'social') and alt.duration == 8)
+- |-
+  -0.312282762 * where(((chooser.tour_category == 'joint' and chooser.retired_adults_only_hh) and chooser.tour_type == 'othdiscr') and alt.duration < 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0), 0)
+- |-
+  -0.508439932 * where(((chooser.tour_category == 'joint' and chooser.auto_ownership == 0) and chooser.tour_type == 'othdiscr') and alt.duration < 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0), 0)
+- |-
+  0.074190914 * where(((chooser.tour_category == 'joint' and chooser.auto_ownership == 0) and chooser.tour_type == 'othdiscr') and alt.duration > 3, where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  0.127185965 * where((((chooser.tour_category == 'joint' and chooser.auto_ownership > 0) and chooser.tour_type == 'othdiscr') and chooser.auto_ownership > person.num_adults) and alt.duration < 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0), 0)
+- |-
+  0.048756122 * where((((chooser.tour_category == 'joint' and chooser.auto_ownership > 0) and chooser.tour_type == 'othdiscr') and chooser.auto_ownership > person.num_adults) and alt.duration > 3, where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  -0.559947083 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.duration < 3) and ((person.ptype == 6 or person.ptype == 7) or person.ptype == 8), where(alt.duration <= 3, min(3 - alt.duration, 47), 0), 0)
+- |-
+  -0.115347031 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.duration > 3) and ((person.ptype == 6 or person.ptype == 7) or person.ptype == 8), where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  0.104494637 * where(((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.duration > 3) and chooser.number_of_participants > 2, where(alt.duration <= 3, min(3 - alt.duration, 47), 0), 0)
+- |-
+  -0.162965435 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.duration < 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) * chooser.origin_to_destination_distance, 0)
+- |-
+  0.006797399 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.duration > 3, where(alt.duration > 3, min(alt.duration - 3, 47), 0) * chooser.origin_to_destination_distance, 0)
+- |-
+  -0.742176805 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start < 9, where(alt.start < 9, min(9 - alt.start, 48), 0) + where(alt.start > 48, min(alt.start - 48, 48), 0), 0)
+- |-
+  -1.323901585 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start < 10)
+- |-
+  -0.695441631 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start == 10)
+- |-
+  -0.269903336 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start == 11)
+- |-
+  -0.093709211 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start == 12)
+- |-
+  0.265634082 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start == 13)
+- |-
+  0.287521134 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start == 14)
+- |-
+  0.396547817 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start == 15)
+- |-
+  -0.245885745 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start < 28, where(alt.start < 28, min(28 - alt.start, 8), 0) + where(alt.start > 33, min(alt.start - 33, 6), 0), 0)
+- |-
+  -1.344482349 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start < 29)
+- |-
+  -0.622632748 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start == 29)
+- |-
+  -0.456718676 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start == 30)
+- |-
+  -0.206896106 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start == 31)
+- |-
+  -0.46439343 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start > 32)
+- |-
+  -0.291998986 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start > 33, where(alt.start < 28, min(28 - alt.start, 8), 0) + where(alt.start > 33, min(alt.start - 33, 6), 0), 0)
+- |-
+  0.148649188 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.end < 31, where(alt.end < 31, min(31 - alt.end, 48), 0) + where(alt.end > 37, min(alt.end - 37, 48), 0), 0)
+- |-
+  0.668775963 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.end < 32)
+- |-
+  -0.053520826 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.end == 32)
+- |-
+  0.099726391 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.end == 33)
+- |-
+  0.063414092 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.end == 34)
+- |-
+  -0.18610847 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.end == 36)
+- |-
+  -0.423207857 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.end > 36)
+- |-
+  -0.525545923 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.end > 37, where(alt.end < 31, min(31 - alt.end, 48), 0) + where(alt.end > 37, min(alt.end - 37, 48), 0), 0)
+- |-
+  -0.944257762 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.duration == 0)
+- |-
+  -0.117695955 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.duration == 1)
+- |-
+  0.438403665 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.duration == 2)
+- |-
+  -0.002500048 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.duration == 3)
+- |-
+  0.239192556 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.duration > 4)
+- |-
+  -0.108260689 * where((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.duration > 5, where(alt.duration < 0, min(0 - alt.duration, 47), 0) + where(alt.duration > 5, min(alt.duration - 5, 47), 0), 0)
+- |-
+  -0.132674257 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.duration == 3)
+- |-
+  -0.013371871 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.duration == 4)
+- |-
+  0.232927977 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start == 29)
+- |-
+  0.306104612 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start == 30)
+- |-
+  0.285520678 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start == 31)
+- |-
+  0.115886631 * ((chooser.tour_category == 'joint' and chooser.tour_type == 'othdiscr') and alt.start == 32)
+availability: tt.fits

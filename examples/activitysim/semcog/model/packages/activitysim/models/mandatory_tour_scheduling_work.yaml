@@ -1,0 +1,194 @@
+use: mandatory_tour_scheduling
+
+# from ActivitySim's tour_scheduling_work.csv
+type: mnl
+unit: tours
+alternatives_from: tdd_alts
+files:
+  tdd_alts: tour_departure_and_duration_alternatives.csv
+sequence:
+  rounds: tour_num
+  timetable: person
+  carry:
+  - start
+  - end
+  keep:
+  - start
+  - end
+  - duration
+filter: chooser.tour_type == 'work'
+prepare:
+  derived:
+    tour_purpose: where(tour_type == 'school' and person.is_university, 'univ', tour_type)
+    origin: person.home_zone_id
+    auto_ownership: person.household.auto_ownership
+    hhsize: person.household.hhsize
+    num_workers: person.household.num_workers
+    value_of_time: person.value_of_time
+    density_index: person.household.home_zone_id.density_index
+    parent_tour_mode: ''''''
+    is_mandatory: 'True'
+    is_joint: 'False'
+    is_atwork_subtour: 'False'
+    is_escort: 'False'
+    free_parking_available: tour_type == 'work' and person.free_parking_at_work
+    age: person.age
+    income: person.household.income
+    is_tour: 'True'
+    is_university: person.is_university
+    ptype: person.ptype
+    transit_pass_ownership: person.transit_pass_ownership
+    transit_pass_subsidy: person.transit_pass_subsidy
+    umich_student: person.umich_student
+    umich_worker: person.umich_worker
+utilities:
+- p.zero_coef * person.roundtrip_auto_time_to_work
+- p.zero_coef * chooser.age
+- p.coef_Mode_Choice_Logsum * logsum.tour_mode_choice
+- |-
+  p.coef_Female_Departure_before_7_am * ((person.female and alt.start < alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_Female_Arrival_after_6_pm * ((person.female and alt.end > alt.arrivalRefBin) * alt.arrivalLinearShift1)
+- |-
+  p.coef_Female_with_preschool_child_Departure_before_7_am * (((person.female and person.is_pre_drive_child_in_HH) and alt.start < alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_Female_with_preschool_child_Departure_after_7_am * (((person.female and person.is_pre_drive_child_in_HH) and alt.start > alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_Female_with_preschool_child_Arrival_after_6_pm * (((person.female and person.is_pre_drive_child_in_HH) and alt.end > alt.arrivalRefBin) * alt.arrivalLinearShift1)
+- |-
+  p.coef_Low_income_lt_25000_Departure_before_7_am * ((person.is_income_less25K and alt.start < alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_Low_income_lt_25000_Departure_after_7_am * ((person.is_income_less25K and alt.start > alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_Low_income_lt_25000_Arrival_after_6_pm * ((person.is_income_less25K and alt.start > 30) * alt.arrivalLinearShift1)
+- |-
+  p.coef_Med_income_25k_to_60k_Departure_before_7_am * ((person.is_income_25K_to_60K and alt.start < alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_Med_income_25k_to_60k_Arrival_after_6_pm * ((person.is_income_25K_to_60K and alt.end > alt.arrivalRefBin) * alt.arrivalLinearShift1)
+- |-
+  p.coef_Medhigh_income_60k_to_120k_Departure_before_7_am * ((person.is_income_60K_to_120K and alt.start < alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_Age_16_to_18_yrs_Departure_Before_7_am * (((chooser.age >= 16 and chooser.age <= 18) and alt.start < alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_Age_16_to_18_yrs_Departure_After_7_am * (((chooser.age >= 16 and chooser.age <= 18) and alt.start > alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_Age_19_to_24_yrs_Departure_After_7_am * (((chooser.age >= 19 and chooser.age <= 24) and alt.start > alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_Age_25_to_40_yrs_Departure_Before_7_am * (((chooser.age >= 25 and chooser.age <= 40) and alt.start < alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_Age_65_plus_yrs_Departure_After_7_am * ((chooser.age >= 65 and alt.start > alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_Age_19_to_24_yrs_Arrival_after_6_pm * (((chooser.age >= 19 and chooser.age <= 24) and alt.end > alt.arrivalRefBin) * alt.arrivalLinearShift1)
+- |-
+  p.coef_Age_25_to_40_yrs_Arrival_before_5_pm * (((chooser.age >= 25 and chooser.age <= 40) and alt.end < alt.arrivalRefBin) * alt.arrivalLinearShift1)
+- |-
+  p.coef_Age_56_to_64_yrs_Arrival_after_6_pm * (((chooser.age >= 56 and chooser.age < 65) and alt.end > alt.arrivalRefBin) * alt.arrivalLinearShift1)
+- |-
+  p.coef_Age_65_plus_yrs_Arrival_before_5_pm * ((chooser.age >= 65 and alt.end < alt.arrivalRefBin) * alt.arrivalLinearShift1)
+- |-
+  p.coef_Age_65_plus_yrs_Arrival_after_6_pm * ((chooser.age >= 65 and alt.end > alt.arrivalRefBin) * alt.arrivalLinearShift1)
+- |-
+  p.coef_Zero_auto_HH_Departure_before_7_am * ((chooser.auto_ownership == 0 and alt.start < alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_Zero_auto_HH_Arrival_after_6_pm * ((chooser.auto_ownership == 0 and alt.end > alt.arrivalRefBin) * alt.arrivalLinearShift1)
+- |-
+  p.coef_Parttime_worker_Departure_before_7_am * ((person.ptype == 2 and alt.start < alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_Parttime_worker_Departure_after_7_am * ((person.ptype == 2 and alt.start > alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_Parttime_worker_Arrival_before_5_pm * ((person.ptype == 2 and alt.end < alt.arrivalRefBin) * alt.arrivalLinearShift1)
+- |-
+  p.coef_Parttime_worker_Arrival_after_6_pm * ((person.ptype == 2 and alt.end > alt.arrivalRefBin) * alt.arrivalLinearShift1)
+- |-
+  p.coef_University_student_Departure_after_7_am * ((person.ptype == 3 and alt.start > alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_University_student_Arrival_before_5_pm * ((person.ptype == 3 and alt.end < alt.arrivalRefBin) * alt.arrivalLinearShift1)
+- |-
+  p.coef_University_student_Arrival_after_6_pm * ((person.ptype == 3 and alt.end > alt.arrivalRefBin) * alt.arrivalLinearShift1)
+- |-
+  p.coef_Time_SOV_freeflowto_destination_Departure_before_7_am * ((alt.start < alt.departureRefBin) * alt.departureLinearShift1 * person.roundtrip_auto_time_to_work)
+- |-
+  p.coef_Time_SOV_freeflowto_destination_Departure_after_7_am * ((alt.start > alt.departureRefBin) * alt.departureLinearShift1 * person.roundtrip_auto_time_to_work)
+- |-
+  p.coef_Time_SOV_freeflowto_destination_Arrival_before_5_pm * ((alt.end < alt.arrivalRefBin) * alt.arrivalLinearShift1 * person.roundtrip_auto_time_to_work)
+- |-
+  p.coef_Time_SOV_freeflowto_destination_Arrival_after_6_pm * ((alt.end > alt.arrivalRefBin) * alt.arrivalLinearShift1 * person.roundtrip_auto_time_to_work)
+- |-
+  p.coef_Presence_of_NonWorking_Adult_in_the_HH_Departure_before_7_am * ((person.is_non_worker_in_HH and alt.start < alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_Presence_of_NonWorking_Adult_in_the_HH_Arrival_before_5_pm * ((person.is_non_worker_in_HH and alt.end < alt.arrivalRefBin) * alt.arrivalLinearShift1)
+- |-
+  p.coef_Presence_of_PreDriving_Age_Children_in_the_HH_Departure_before_7_am * ((person.is_pre_drive_child_in_HH and alt.start < alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_Presence_of_PreDriving_Age_Children_in_the_HH_Departure_after_8_am * ((person.is_pre_drive_child_in_HH and alt.start > alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_Presence_of_PreDriving_Age_Children_in_the_HH_Arrival_before_5_pm * ((person.is_pre_drive_child_in_HH and alt.end < alt.arrivalRefBin) * alt.arrivalLinearShift1)
+- |-
+  p.coef_Presence_of_PreDriving_Age_Children_in_the_HH_Arrival_after_6_pm * ((person.is_pre_drive_child_in_HH and alt.end > alt.arrivalRefBin) * alt.arrivalLinearShift1)
+- |-
+  p.coef_First_of_2_plus_mandatory_tour_Departure_before_7_am * (((chooser.tour_count > 1 and chooser.tour_num == 1) and alt.start < alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_First_of_2_plus_mandatory_tour_Departure_after_7_am * (((chooser.tour_count > 1 and chooser.tour_num == 1) and alt.start > alt.departureRefBin) * alt.departureLinearShift1)
+- |-
+  p.coef_First_of_2_plus_mandatory_tour_Duration_lt_dur_ref * (((chooser.tour_count > 1 and chooser.tour_num == 1) and alt.end < alt.durationRefBin) * alt.durationShift)
+- |-
+  p.coef_First_of_2_plus_mandatory_tour_Duration_gt_dur_ref * (((chooser.tour_count > 1 and chooser.tour_num == 1) and alt.end > alt.durationRefBin) * alt.durationShift)
+- |-
+  p.coef_2nd_or_later_of_2_plus_mandatory_tour_Departure_before_1_pm * (((chooser.tour_count > 1 and chooser.tour_num > 1) and alt.start < 22) * ((22 - alt.start) * (alt.start < 22) + (alt.start - 22) * (alt.start > 22)))
+- |-
+  p.coef_2nd_or_later_of_2_plus_mandatory_tour_Departure_after_2_pm * (((chooser.tour_count > 1 and chooser.tour_num > 1) and alt.start > 22) * ((22 - alt.start) * (alt.start < 22) + (alt.start - 22) * (alt.start > 22)))
+- |-
+  p.coef_2nd_or_later_of_2_plus_mandatory_tour_Duration_lt_dur_ref * (((chooser.tour_count > 1 and chooser.tour_num > 1) and alt.end < alt.durationRefBin) * alt.durationShift)
+- |-
+  p.coef_2nd_or_later_of_2_plus_mandatory_tour_Duration_gt_dur_ref * (((chooser.tour_count > 1 and chooser.tour_num > 1) and alt.end > alt.durationRefBin) * alt.durationShift)
+- |-
+  p.coef_Departure_Constant_Shift_for_every_30_minutes_before_6_am * ((alt.start < 7) * (7 - alt.start))
+- p.coef_Departure_Constant_Before_06_AM * (alt.start < 7)
+- p.coef_Departure_Constant_06_AM_06_AM_7 * (alt.start == 7)
+- p.coef_Departure_Constant_06_AM_07_AM_8 * (alt.start == 8)
+- p.coef_Departure_Constant_07_AM_07_AM_9 * (alt.start == 9)
+- p.coef_Departure_Constant_07_AM_08_AM_10 * (alt.start == 10)
+- p.coef_Departure_Constant_08_AM_08_AM_11 * (alt.start == 11)
+- p.coef_Departure_Constant_08_AM_09_AM_12 * (alt.start == 12)
+- p.coef_Departure_Constant_After_09_AM * (alt.start > 12)
+- |-
+  p.coef_Departure_Constant_Shift_for_every_30_minutes_after_9_am_Square_Root * ((alt.start > 13) * max(alt.start - 13, 0) ** 0.5)
+- p.coef_Arrival_Constant_Shift_for_every_30_minutes_before_3_pm * ((alt.end < 25) * (25 - alt.end))
+- p.coef_Arrival_Constant_Before_03_PM * (alt.end < 26)
+- p.coef_Arrival_Constant_03_PM_04_PM_26 * (alt.end == 26)
+- p.coef_Arrival_Constant_04_PM_04_PM_27 * (alt.end == 27)
+- p.coef_Arrival_Constant_04_PM_05_PM_28 * (alt.end == 28)
+- p.coef_Arrival_Constant_05_PM_05_PM_29 * (alt.end == 29)
+- p.coef_Arrival_Constant_05_PM_06_PM_30 * (alt.end == 30)
+- p.coef_Arrival_Constant_06_PM_06_PM_31 * (alt.end == 31)
+- p.coef_Arrival_Constant_06_PM_7_PM_32 * (alt.end == 32)
+- p.coef_Arrival_Constant_7_PM_7_PM_33 * (alt.end == 33)
+- p.coef_Arrival_Constant_7_PM_8_PM_34 * (alt.end == 34)
+- p.coef_Arrival_Constant_After_08_PM * (alt.end > 34)
+- |-
+  p.coef_Arrival_Constant_Shift_for_every_30_minutes_after_830_pm_Square_root * ((alt.end > 35) * max(alt.end - 35, 0) ** 0.5)
+- |-
+  p.coef_Duration_Constant_Shift_for_every_30_minutes_less_than_8p5_hrs * ((alt.duration < 17) * (17 - alt.duration))
+- p.coef_Duration_Constant_Shorter_than_8p5_hrs * (alt.duration < 17)
+- p.coef_Duration_Constant_8p5_hours * (alt.duration == 17)
+- p.coef_Duration_Constant_9_hours * (alt.duration == 18)
+- p.coef_Duration_Constant_9p5_hours * (alt.duration == 19)
+- p.coef_Duration_Constant_10_hours * (alt.duration == 20)
+- p.coef_Duration_Constant_10p5_hours * (alt.duration == 21)
+- p.coef_Duration_Constant_11_hours * (alt.duration == 22)
+- p.coef_Duration_Constant_11p5_hours * (alt.duration == 23)
+- p.coef_Duration_Constant_12_hours * (alt.duration == 24)
+- p.coef_Duration_Constant_Longer_than_12_hrs * (alt.duration > 24)
+- |-
+  p.coef_Duration_Constant_Shift_for_every_30_minutes_more_than_12_hrs * ((alt.duration > 24) * (alt.duration - 24))
+- p.coef_Calibration_constant_Duration_0 * (alt.duration == 0)
+- 0.25 * (alt.start < 8)
+- -0.12 * (alt.start > 7 and alt.start < 13)
+logsums:
+  tour_mode_choice: tour_mode_choice.yaml
+logsum_inputs:
+  tour_mode_choice:
+    out_period: alt.out_period
+    in_period: alt.in_period
+    duration: alt.ls_duration_work
+availability: tt.fits

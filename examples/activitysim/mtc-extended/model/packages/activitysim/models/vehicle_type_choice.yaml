@@ -1,0 +1,265 @@
+# from ActivitySim's vehicle_type_choice_op4.csv
+type: mnl
+unit: vehicles
+alternatives_from: vehicle_types
+files:
+  vehicle_types: vehicle_type_data.csv
+sequence:
+  rounds: vehicle_num
+  keep:
+  - body_type
+  - age
+  - fuel_type
+  - auto_operating_cost
+  - Range
+  - MPG
+prepare:
+  derived:
+    total_hh_dist_to_work: household.total_hh_dist_to_work
+    total_hh_dist_to_work_cap: |-
+      where(total_hh_dist_to_work > 100 * household.num_workers, 100 * household.num_workers, total_hh_dist_to_work)
+    avg_hh_dist_to_work: where(isnull(household.mean_distance_to_work), 0, household.mean_distance_to_work)
+    hh_per_mi: household.home_zone_id.TOTHH / household.home_zone_id.TOTACRE * 640
+    hh_veh_gt_drivers: where(household.auto_ownership > household.num_drivers, 1, 0)
+    num_hh_veh_owned: household.num_hh_veh_owned
+    num_hh_Van: household.num_hh_Van
+    num_hh_SUV: household.num_hh_SUV
+    num_hh_Pickup: household.num_hh_Pickup
+    num_hh_Motorcycle: household.num_hh_Motorcycle
+    num_hh_Hybrid: household.num_hh_Hybrid
+    num_hh_BEV: household.num_hh_BEV
+    num_hh_PEV: household.num_hh_PEV
+    num_hh_EV: num_hh_BEV + num_hh_PEV
+utilities:
+- p.coef_ln_nmods * log(1 + alt.NumModels)
+- p.coef_ln_nmakes * log(1 + alt.NumMakes)
+- p.coef_mpg * alt.MPG
+- p.coef_crange * alt.Range
+- |-
+  p.coef_crangeltwk * where(alt.Range < chooser.avg_hh_dist_to_work * 2 and alt.fuel_type == 'BEV', 1, 0)
+- |-
+  p.coef_ln_chpc_ev * (log(1 + c.CHARGERS_PER_CAP) * (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- p.coef_cprice0 * ((household.income < 25000 and household.income > -1) * alt.NewPrice)
+- p.coef_cprice25 * ((household.income < 50000 and household.income >= 25000) * alt.NewPrice)
+- p.coef_cprice50 * ((household.income < 100000 and household.income >= 50000) * alt.NewPrice)
+- p.coef_cprice100 * ((household.income < 150000 and household.income >= 100000) * alt.NewPrice)
+- p.coef_cprice150 * ((household.income > 150000) * alt.NewPrice)
+- p.coef_cpricem * ((household.income < 0 or isnull(household.income)) * alt.NewPrice)
+- p.coef_i025_age * ((household.income < 25000 and household.income > -1) * alt.age)
+- p.coef_i2550_age * ((household.income < 50000 and household.income >= 25000) * alt.age)
+- p.coef_i100_age * ((household.income < 150000 and household.income >= 100000) * alt.age)
+- p.coef_i150p_age * ((household.income < 150000 and household.income >= 100000) * alt.age)
+- p.coef_imiss_age * ((household.income < 0 or isnull(household.income)) * alt.age)
+- |-
+  p.coef_den3_van * ((chooser.hh_per_mi < 1000 and chooser.hh_per_mi >= 500) and alt.body_type == 'Van')
+- |-
+  p.coef_den4_van * ((chooser.hh_per_mi < 2000 and chooser.hh_per_mi >= 1000) and alt.body_type == 'Van')
+- |-
+  p.coef_den5_van * ((chooser.hh_per_mi < 4000 and chooser.hh_per_mi >= 2000) and alt.body_type == 'Van')
+- |-
+  p.coef_den6_van * ((chooser.hh_per_mi < 10000 and chooser.hh_per_mi >= 4000) and alt.body_type == 'Van')
+- |-
+  p.coef_den7_van * ((chooser.hh_per_mi < 25000 and chooser.hh_per_mi >= 10000) and alt.body_type == 'Van')
+- p.coef_den8_van * (chooser.hh_per_mi >= 25000 and alt.body_type == 'Van')
+- |-
+  p.coef_den3_suv * ((chooser.hh_per_mi < 1000 and chooser.hh_per_mi >= 500) and alt.body_type == 'SUV')
+- |-
+  p.coef_den4_suv * ((chooser.hh_per_mi < 2000 and chooser.hh_per_mi >= 1000) and alt.body_type == 'SUV')
+- |-
+  p.coef_den5_suv * ((chooser.hh_per_mi < 4000 and chooser.hh_per_mi >= 2000) and alt.body_type == 'SUV')
+- |-
+  p.coef_den6_suv * ((chooser.hh_per_mi < 10000 and chooser.hh_per_mi >= 4000) and alt.body_type == 'SUV')
+- |-
+  p.coef_den7_suv * ((chooser.hh_per_mi < 25000 and chooser.hh_per_mi >= 10000) and alt.body_type == 'SUV')
+- p.coef_den8_suv * (chooser.hh_per_mi >= 25000 and alt.body_type == 'SUV')
+- |-
+  p.coef_den3_pu * ((chooser.hh_per_mi < 1000 and chooser.hh_per_mi >= 500) and alt.body_type == 'Pickup')
+- |-
+  p.coef_den4_pu * ((chooser.hh_per_mi < 2000 and chooser.hh_per_mi >= 1000) and alt.body_type == 'Pickup')
+- |-
+  p.coef_den5_pu * ((chooser.hh_per_mi < 4000 and chooser.hh_per_mi >= 2000) and alt.body_type == 'Pickup')
+- |-
+  p.coef_den6_pu * ((chooser.hh_per_mi < 10000 and chooser.hh_per_mi >= 4000) and alt.body_type == 'Pickup')
+- |-
+  p.coef_den7_pu * ((chooser.hh_per_mi < 25000 and chooser.hh_per_mi >= 10000) and alt.body_type == 'Pickup')
+- p.coef_den8_pu * (chooser.hh_per_mi >= 25000 and alt.body_type == 'Pickup')
+- |-
+  p.coef_den3_mc * ((chooser.hh_per_mi < 1000 and chooser.hh_per_mi >= 500) and alt.body_type == 'Motorcycle')
+- |-
+  p.coef_den4_mc * ((chooser.hh_per_mi < 2000 and chooser.hh_per_mi >= 1000) and alt.body_type == 'Motorcycle')
+- |-
+  p.coef_den5_mc * ((chooser.hh_per_mi < 4000 and chooser.hh_per_mi >= 2000) and alt.body_type == 'Motorcycle')
+- |-
+  p.coef_den6_mc * ((chooser.hh_per_mi < 10000 and chooser.hh_per_mi >= 4000) and alt.body_type == 'Motorcycle')
+- |-
+  p.coef_den7_mc * ((chooser.hh_per_mi < 25000 and chooser.hh_per_mi >= 10000) and alt.body_type == 'Motorcycle')
+- p.coef_den8_mc * (chooser.hh_per_mi >= 25000 and alt.body_type == 'Motorcycle')
+- |-
+  p.coef_den3_hyb * ((chooser.hh_per_mi < 1000 and chooser.hh_per_mi >= 500) and alt.fuel_type == 'Hybrid')
+- |-
+  p.coef_den4_hyb * ((chooser.hh_per_mi < 2000 and chooser.hh_per_mi >= 1000) and alt.fuel_type == 'Hybrid')
+- |-
+  p.coef_den5_hyb * ((chooser.hh_per_mi < 4000 and chooser.hh_per_mi >= 2000) and alt.fuel_type == 'Hybrid')
+- |-
+  p.coef_den6_hyb * ((chooser.hh_per_mi < 10000 and chooser.hh_per_mi >= 4000) and alt.fuel_type == 'Hybrid')
+- |-
+  p.coef_den7_hyb * ((chooser.hh_per_mi < 25000 and chooser.hh_per_mi >= 10000) and alt.fuel_type == 'Hybrid')
+- p.coef_den8_hyb * (chooser.hh_per_mi >= 25000 and alt.fuel_type == 'Hybrid')
+- |-
+  p.coef_den34_ev * ((chooser.hh_per_mi < 2000 and chooser.hh_per_mi >= 500) and (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- |-
+  p.coef_den5_ev * ((chooser.hh_per_mi < 4000 and chooser.hh_per_mi >= 2000) and (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- |-
+  p.coef_den6_ev * ((chooser.hh_per_mi < 10000 and chooser.hh_per_mi >= 4000) and (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- |-
+  p.coef_den78_ev * (chooser.hh_per_mi >= 10000 and (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- p.coef_oneveh_age * ((household.auto_ownership == 1) * alt.age)
+- p.coef_vhgtdr_van * (chooser.hh_veh_gt_drivers * (alt.body_type == 'Van'))
+- p.coef_vhgtdr_suv * (chooser.hh_veh_gt_drivers * (alt.body_type == 'SUV'))
+- p.coef_vhgtdr_pu * (chooser.hh_veh_gt_drivers * (alt.body_type == 'Pickup'))
+- p.coef_vhgtdr_mc * (chooser.hh_veh_gt_drivers * (alt.body_type == 'Motorcycle'))
+- p.coef_vhgtdr_hy * (chooser.hh_veh_gt_drivers * (alt.fuel_type == 'Hybrid'))
+- p.coef_vhgtdr_ev * (chooser.hh_veh_gt_drivers * (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- p.coef_vhgtdr_age * (chooser.hh_veh_gt_drivers * alt.age)
+- p.coef_nchld_van * (min(household.num_children, 3) * (alt.body_type == 'Van'))
+- p.coef_nchld_suv * (min(household.num_children, 3) * (alt.body_type == 'SUV'))
+- p.coef_nchld_pu * (min(household.num_children, 3) * (alt.body_type == 'Pickup'))
+- p.coef_nchld_mc * (min(household.num_children, 3) * (alt.body_type == 'Motorcycle'))
+- p.coef_nchld_hy * (min(household.num_children, 3) * (alt.fuel_type == 'Hybrid'))
+- |-
+  p.coef_nchld_ev * (min(household.num_children, 3) * (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- p.coef_nchld_age * (min(household.num_children, 3) * alt.age)
+- p.coef_dstwkt_age * (chooser.total_hh_dist_to_work_cap * alt.age)
+- p.coef_van_van * (chooser.num_hh_Van > 0 and alt.body_type == 'Van')
+- p.coef_van_suv * (chooser.num_hh_Van > 0 and alt.body_type == 'SUV')
+- p.coef_van_pu * (chooser.num_hh_Van > 0 and alt.body_type == 'Pickup')
+- p.coef_van_mc * (chooser.num_hh_Van > 0 and alt.body_type == 'Motorcycle')
+- p.coef_van_suv * (chooser.num_hh_SUV > 0 and alt.body_type == 'Van')
+- p.coef_suv_suv * (chooser.num_hh_SUV > 0 and alt.body_type == 'SUV')
+- p.coef_suv_pu * (chooser.num_hh_SUV > 0 and alt.body_type == 'Pickup')
+- p.coef_suv_mc * (chooser.num_hh_SUV > 0 and alt.body_type == 'Motorcycle')
+- p.coef_van_pu * (chooser.num_hh_Pickup > 0 and alt.body_type == 'Van')
+- p.coef_suv_pu * (chooser.num_hh_Pickup > 0 and alt.body_type == 'SUV')
+- p.coef_pu_pu * (chooser.num_hh_Pickup > 0 and alt.body_type == 'Pickup')
+- p.coef_pu_mc * (chooser.num_hh_Pickup > 0 and alt.body_type == 'Motorcycle')
+- p.coef_van_mc * (chooser.num_hh_Motorcycle > 0 and alt.body_type == 'Van')
+- p.coef_suv_mc * (chooser.num_hh_Motorcycle > 0 and alt.body_type == 'SUV')
+- p.coef_pu_mc * (chooser.num_hh_Motorcycle > 0 and alt.body_type == 'Pickup')
+- p.coef_mc_mc * (chooser.num_hh_Motorcycle > 0 and alt.body_type == 'Motorcycle')
+- p.coef_hyb_hyb * (chooser.num_hh_Hybrid > 0 and alt.fuel_type == 'Hybrid')
+- p.coef_hyb_ev * (chooser.num_hh_Hybrid > 0 and (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- p.coef_hyb_ev * (chooser.num_hh_EV > 0 and alt.fuel_type == 'Hybrid')
+- |-
+  p.coef_only_van * ((chooser.num_hh_Van > 0 and chooser.num_hh_Van == chooser.num_hh_veh_owned) and alt.body_type == 'Van')
+- |-
+  p.coef_only_suv * ((chooser.num_hh_SUV > 0 and chooser.num_hh_SUV == chooser.num_hh_veh_owned) and alt.body_type == 'SUV')
+- |-
+  p.coef_only_pu * ((chooser.num_hh_Pickup > 0 and chooser.num_hh_Pickup == chooser.num_hh_veh_owned) and alt.body_type == 'Pickup')
+- |-
+  p.coef_only_mc * ((chooser.num_hh_Motorcycle > 0 and chooser.num_hh_Motorcycle == chooser.num_hh_veh_owned) and alt.body_type == 'Motorcycle')
+- |-
+  p.coef_only_bev * ((chooser.num_hh_BEV > 0 and chooser.num_hh_BEV == chooser.num_hh_veh_owned) and alt.fuel_type == 'BEV')
+- p.coef_van * (alt.body_type == 'Van')
+- p.coef_suv * (alt.body_type == 'SUV')
+- p.coef_pu * (alt.body_type == 'Pickup')
+- p.coef_mc * (alt.body_type == 'Motorcycle')
+- p.coef_dsl * (alt.fuel_type == 'Diesel')
+- p.coef_hyb * (alt.fuel_type == 'Hybrid')
+- p.coef_pev * (alt.fuel_type == 'PEV')
+- p.coef_bev * (alt.fuel_type == 'BEV')
+- p.coef_age2 * (alt.age == 2)
+- p.coef_age3 * (alt.age == 3)
+- p.coef_age4 * (alt.age == 4)
+- p.coef_age5 * (alt.age == 5)
+- p.coef_age6 * (alt.age == 6)
+- p.coef_age7 * (alt.age == 7)
+- p.coef_age8 * (alt.age == 8)
+- p.coef_age9 * (alt.age == 9)
+- p.coef_age10 * (alt.age == 10)
+- p.coef_age11 * (alt.age == 11)
+- p.coef_age12 * (alt.age == 12)
+- p.coef_age13 * (alt.age == 13)
+- p.coef_age14 * (alt.age == 14)
+- p.coef_age15 * (alt.age == 15)
+- p.coef_age16 * (alt.age == 16)
+- p.coef_age17 * (alt.age == 17)
+- p.coef_age18 * (alt.age == 18)
+- p.coef_age19 * (alt.age == 19)
+- p.coef_age20 * (alt.age == 20)
+- p.coef_rural_van * (household.home_is_rural and alt.body_type == 'Van')
+- p.coef_rural_suv * (household.home_is_rural and alt.body_type == 'SUV')
+- p.coef_rural_pu * (household.home_is_rural and alt.body_type == 'Pickup')
+- p.coef_rural_mc * (household.home_is_rural and alt.body_type == 'Motorcycle')
+- p.coef_rural_hyb * (household.home_is_rural and alt.fuel_type == 'Hybrid')
+- p.coef_rural_ev * (household.home_is_rural and (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- p.coef_rural_age * (household.home_is_rural * alt.age)
+- p.coef_smsa_van * ((c.MSA_POP < 1000000) * (alt.body_type == 'Van'))
+- p.coef_smsa_suv * ((c.MSA_POP < 1000000) * (alt.body_type == 'SUV'))
+- p.coef_smsa_pu * ((c.MSA_POP < 1000000) * (alt.body_type == 'Pickup'))
+- p.coef_smsa_mc * ((c.MSA_POP < 1000000) * (alt.body_type == 'Motorcycle'))
+- p.coef_smsa_hyb * ((c.MSA_POP < 1000000) * (alt.fuel_type == 'Hybrid'))
+- p.coef_smsa_ev * ((c.MSA_POP < 1000000) * (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- p.coef_smsa_age * ((c.MSA_POP < 1000000) * alt.age)
+- p.coef_sfo_van * (('SFO' == 'SFO') * (alt.body_type == 'Van'))
+- p.coef_sfo_suv * (('SFO' == 'SFO') * (alt.body_type == 'SUV'))
+- p.coef_sfo_pu * (('SFO' == 'SFO') * (alt.body_type == 'Pickup'))
+- p.coef_sfo_mc * (('SFO' == 'SFO') * (alt.body_type == 'Motorcycle'))
+- p.coef_sfo_hyb * (('SFO' == 'SFO') * (alt.fuel_type == 'Hybrid'))
+- p.coef_sfo_ev * (('SFO' == 'SFO') * (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- p.coef_sfo_age * (('SFO' == 'SFO') * alt.age)
+- p.coef_san_van * (('SFO' == 'SAN') * (alt.body_type == 'Van'))
+- p.coef_san_suv * (('SFO' == 'SAN') * (alt.body_type == 'SUV'))
+- p.coef_san_pu * (('SFO' == 'SAN') * (alt.body_type == 'Pickup'))
+- p.coef_san_mc * (('SFO' == 'SAN') * (alt.body_type == 'Motorcycle'))
+- p.coef_san_hyb * (('SFO' == 'SAN') * (alt.fuel_type == 'Hybrid'))
+- p.coef_san_ev * (('SFO' == 'SAN') * (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- p.coef_san_age * (('SFO' == 'SAN') * alt.age)
+- p.coef_atl_van * (('SFO' == 'ATL') * (alt.body_type == 'Van'))
+- p.coef_atl_suv * (('SFO' == 'ATL') * (alt.body_type == 'SUV'))
+- p.coef_atl_pu * (('SFO' == 'ATL') * (alt.body_type == 'Pickup'))
+- p.coef_atl_mc * (('SFO' == 'ATL') * (alt.body_type == 'Motorcycle'))
+- p.coef_atl_hyb * (('SFO' == 'ATL') * (alt.fuel_type == 'Hybrid'))
+- p.coef_atl_ev * (('SFO' == 'ATL') * (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- p.coef_atl_age * (('SFO' == 'ATL') * alt.age)
+- p.coef_sea_van * (('SFO' == 'SEA') * (alt.body_type == 'Van'))
+- p.coef_sea_suv * (('SFO' == 'SEA') * (alt.body_type == 'SUV'))
+- p.coef_sea_pu * (('SFO' == 'SEA') * (alt.body_type == 'Pickup'))
+- p.coef_sea_mc * (('SFO' == 'SEA') * (alt.body_type == 'Motorcycle'))
+- p.coef_sea_hyb * (('SFO' == 'SEA') * (alt.fuel_type == 'Hybrid'))
+- p.coef_sea_ev * (('SFO' == 'SEA') * (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- p.coef_sea_age * (('SFO' == 'SEA') * alt.age)
+- p.coef_det_van * (('SFO' == 'DET') * (alt.body_type == 'Van'))
+- p.coef_det_suv * (('SFO' == 'DET') * (alt.body_type == 'SUV'))
+- p.coef_det_pu * (('SFO' == 'DET') * (alt.body_type == 'Pickup'))
+- p.coef_det_mc * (('SFO' == 'DET') * (alt.body_type == 'Motorcycle'))
+- p.coef_det_hyb * (('SFO' == 'DET') * (alt.fuel_type == 'Hybrid'))
+- p.coef_det_ev * (('SFO' == 'DET') * (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- p.coef_det_age * (('SFO' == 'DET') * alt.age)
+- p.coef_msp_van * (('SFO' == 'MSP') * (alt.body_type == 'Van'))
+- p.coef_msp_suv * (('SFO' == 'MSP') * (alt.body_type == 'SUV'))
+- p.coef_msp_pu * (('SFO' == 'MSP') * (alt.body_type == 'Pickup'))
+- p.coef_msp_mc * (('SFO' == 'MSP') * (alt.body_type == 'Motorcycle'))
+- p.coef_msp_hyb * (('SFO' == 'MSP') * (alt.fuel_type == 'Hybrid'))
+- p.coef_msp_ev * (('SFO' == 'MSP') * (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- p.coef_msp_age * (('SFO' == 'MSP') * alt.age)
+- p.coef_dca_van * (('SFO' == 'DCA') * (alt.body_type == 'Van'))
+- p.coef_dca_suv * (('SFO' == 'DCA') * (alt.body_type == 'SUV'))
+- p.coef_dca_pu * (('SFO' == 'DCA') * (alt.body_type == 'Pickup'))
+- p.coef_dca_mc * (('SFO' == 'DCA') * (alt.body_type == 'Motorcycle'))
+- p.coef_dca_hyb * (('SFO' == 'DCA') * (alt.fuel_type == 'Hybrid'))
+- p.coef_dca_ev * (('SFO' == 'DCA') * (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- p.coef_dca_age * (('SFO' == 'DCA') * alt.age)
+- p.coef_oreg_van * (('SFO' == 'OREG') * (alt.body_type == 'Van'))
+- p.coef_oreg_suv * (('SFO' == 'OREG') * (alt.body_type == 'SUV'))
+- p.coef_oreg_pu * (('SFO' == 'OREG') * (alt.body_type == 'Pickup'))
+- p.coef_oreg_mc * (('SFO' == 'OREG') * (alt.body_type == 'Motorcycle'))
+- p.coef_oreg_hyb * (('SFO' == 'OREG') * (alt.fuel_type == 'Hybrid'))
+- p.coef_oreg_ev * (('SFO' == 'OREG') * (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- p.coef_oreg_age * (('SFO' == 'OREG') * alt.age)
+- p.coef_ohio_van * (('SFO' == 'OHIO') * (alt.body_type == 'Van'))
+- p.coef_ohio_suv * (('SFO' == 'OHIO') * (alt.body_type == 'SUV'))
+- p.coef_ohio_pu * (('SFO' == 'OHIO') * (alt.body_type == 'Pickup'))
+- p.coef_ohio_mc * (('SFO' == 'OHIO') * (alt.body_type == 'Motorcycle'))
+- p.coef_ohio_hyb * (('SFO' == 'OHIO') * (alt.fuel_type == 'Hybrid'))
+- p.coef_ohio_ev * (('SFO' == 'OHIO') * (alt.fuel_type == 'PEV' or alt.fuel_type == 'BEV'))
+- p.coef_ohio_age * (('SFO' == 'OHIO') * alt.age)
