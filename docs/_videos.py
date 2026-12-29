@@ -781,10 +781,10 @@ VIDEOS = (
     Video(
         "ask-from-an-ai-chat",
         "Ask your model from an AI chat",
-        "1:40",
+        "1:51",
         "ai-chat",
         "What if transit cost half as much? An AI chat writes the scenario, runs the model on your computer and shows the chart.",
-        commit="3d893f14e05591dd1a80427cdf008bfe859ba953",
+        commit="187e30dfe8039c96ad1ef6ad720ecb2e43b1dd01",
         group="videos-app",
     ),
     Video(
