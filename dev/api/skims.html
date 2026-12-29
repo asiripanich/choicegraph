@@ -574,6 +574,17 @@ Returns seconds taken.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.skimstore.SkimStore.expect">
+<span class="sig-name descname"><span class="pre">expect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reads</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#SkimStore.expect"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.SkimStore.expect" title="Link to this definition">¶</a></dt>
+<dd><p>Have the cells read from the disk together, when the matrices they are in do not fit in memory.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.skimstore.SkimStore.release">
 <span class="sig-name descname"><span class="pre">release</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#SkimStore.release"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.SkimStore.release" title="Link to this definition">¶</a></dt>
 <dd><p>Drop the matrices and close the map, for a store whose files are about to be moved or deleted: a matrix asked
@@ -911,6 +922,17 @@ destinations in dest (positions; all of them by default).</p>
 </dl>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.twozone.TwoZoneSkims.expect">
+<span class="sig-name descname"><span class="pre">expect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reads</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/twozone.html#TwoZoneSkims.expect"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.twozone.TwoZoneSkims.expect" title="Link to this definition">¶</a></dt>
+<dd><p>Between large zones. The lists of pairs are small, and are left to the operating system.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py class">
@@ -1013,6 +1035,7 @@ order. A NaN is a pair that skim lacks.</p>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.serves"><code class="docutils literal notranslate"><span class="pre">SkimStore.serves()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.has"><code class="docutils literal notranslate"><span class="pre">SkimStore.has()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.warm_keys"><code class="docutils literal notranslate"><span class="pre">SkimStore.warm_keys()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.expect"><code class="docutils literal notranslate"><span class="pre">SkimStore.expect()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.release"><code class="docutils literal notranslate"><span class="pre">SkimStore.release()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.open"><code class="docutils literal notranslate"><span class="pre">SkimStore.open()</span></code></a></li>
 </ul>
@@ -1035,6 +1058,7 @@ order. A NaN is a pair that skim lacks.</p>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.gather"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.gather()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.block"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.block()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.block_back"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.block_back()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.expect"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.expect()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#choicegraph.twozone.SmallZonesWriter"><code class="docutils literal notranslate"><span class="pre">SmallZonesWriter</span></code></a><ul>

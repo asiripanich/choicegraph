@@ -447,6 +447,7 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">.ahead</span><span class="w"> </span><span class="kn">import</span> <span class="n">Cells</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">PARALLEL_GATHER_MIN</span><span class="p">,</span> <span class="n">CodedMatrix</span><span class="p">,</span> <span class="n">Skims</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.kernels.worth</span><span class="w"> </span><span class="kn">import</span> <span class="n">pays</span>
@@ -918,6 +919,25 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">small</span><span class="o">.</span><span class="n">transposed</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">fill</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">orig</span><span class="p">),</span> <span class="n">out</span><span class="p">)</span>
             <span class="n">out</span> <span class="o">=</span> <span class="n">out</span><span class="p">[:,</span> <span class="n">dest</span><span class="p">]</span>
         <span class="k">return</span> <span class="n">out</span></div>
+
+
+<div class="viewcode-block" id="TwoZoneSkims.expect">
+<a class="viewcode-back" href="../../api/skims.html#choicegraph.twozone.TwoZoneSkims.expect">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">expect</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">reads</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Between large zones. The lists of pairs are small, and are left to the operating system."""</span>
+        <span class="n">by_large</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Cells</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">large</span><span class="p">(</span><span class="n">cells</span><span class="p">:</span> <span class="n">Cells</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Cells</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">cells</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">by_large</span><span class="p">:</span>
+
+                <span class="k">def</span><span class="w"> </span><span class="nf">find</span><span class="p">():</span>
+                    <span class="n">row</span><span class="p">,</span> <span class="n">column</span> <span class="o">=</span> <span class="n">cells</span><span class="o">.</span><span class="n">at</span>
+                    <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">large_at</span><span class="p">[</span><span class="n">row</span><span class="p">],</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">column</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">large_at</span><span class="p">[</span><span class="n">column</span><span class="p">]</span>
+
+                <span class="n">by_large</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">cells</span><span class="p">)]</span> <span class="o">=</span> <span class="n">Cells</span><span class="p">(</span><span class="n">find</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">by_large</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">cells</span><span class="p">)]</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">large</span><span class="o">.</span><span class="n">expect</span><span class="p">([(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">turned</span><span class="p">,</span> <span class="n">large</span><span class="p">(</span><span class="n">cells</span><span class="p">))</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">turned</span><span class="p">,</span> <span class="n">cells</span> <span class="ow">in</span> <span class="n">reads</span> <span class="k">if</span> <span class="n">n</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_large_names</span><span class="p">])</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">warm</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">periods</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
