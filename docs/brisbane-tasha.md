@@ -46,7 +46,7 @@ really [takes the child to school](brisbane-lifts.md). But only here does somebo
   in six stages, hours included, and this one in two, without hours. How people travel is nearly as close: 9%, and 7% in the calibrated model.
 - **Its cars don't go on the roads.** It takes the travel times that people gave in the survey.
 
-All 3.78 million people take under 4 minutes and 8.7 GB of memory on 4 cores. With `--workers 4 --blocks 16` it is 4.7 GB, and 15 seconds more.
+All 3.78 million people take 4 and a half minutes and 7.7 GB of memory on 4 cores. With `--workers 4 --blocks 16` it is 4.9 GB, and hardly slower.
 
 ## Try it
 

@@ -23,7 +23,7 @@ uv run choicegraph run examples/brisbane/calibrated --name models --flow models
 uv run --extra aequilibrae python $P/compare.py
 ```
 
-All the people need 8.7 GB of memory. With `--workers 4 --blocks 16` it is 4.7 GB.
+All the people need 7.7 GB of memory. With `--workers 4 --blocks 16` it is 4.9 GB.
 
 ## Fit and calibrate it again
 
