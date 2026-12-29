@@ -356,7 +356,8 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
     if (now !== narrow || !page) { narrow = now; build(); }
     else lay();
   }
-  const sized = new ResizeObserver(size);
+  // in the next frame: drawing here can change the size again, which browsers report as an error
+  const sized = new ResizeObserver(() => requestAnimationFrame(() => { if (draw.isConnected) size(); }));
   fill();
   size();
   pick(picked, true, false);
