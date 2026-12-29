@@ -564,6 +564,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "who-gains-by-group",
+        "Who gains when a policy is for some",
+        "0:48",
+        "one-group",
+        "Dearer transit that is free from age 65 and half price for low incomes: what each group gains or loses, what each change did, and how to ask in an AI chat.",
+        "Recorded with the development version, December 2026, with ActivitySim's example data",
+        commit="42f97fde6864100f8683bf1380adc9686bdd1d4b",
+        section="#who-gains-and-what-each-change-did",
+    ),
+    Video(
         "how-sure-is-your-forecast",
         "How sure is your forecast?",
         "0:54",

@@ -16,6 +16,7 @@ import polars as pl
 from ..errors import SpecError
 from .compare import FOLDER
 from .dashboard.board import Board
+from .dashboard.gains import THEIRS
 from .reporting.colour import bare, mark
 from .reporting.words import left, note, right
 from .settings import extends, segments
@@ -60,8 +61,10 @@ def compare_benefits(
 
 def _column(by: str) -> tuple[str, str]:
     table, _, column = by.partition(".")
+    if by == THEIRS:
+        return THEIRS, ""
     if not table or not column:
-        raise SpecError(f"--by is a table and its column, such as households.income, not {by!r}")
+        raise SpecError(f"--by is a table and its column, such as households.income, or {THEIRS}, not {by!r}")
     return table, column
 
 
@@ -111,7 +114,11 @@ def _groups(said: Mapping) -> list[str]:
     measures = [m for m in MEASURES if (m != "money" or said["in_money"]) and said["total"][m]["value"] is not None]
     share = any(g["of_income"] is not None for g in said["groups"])
     by = said["by"]
-    heads = [f"{by['table']}.{by['column']}", said["unit"], *("a day" if m == "money" else "minutes" for m in measures)]
+    heads = [
+        "changed for" if by["table"] == THEIRS else f"{by['table']}.{by['column']}",
+        said["unit"],
+        *("a day" if m == "money" else "minutes" for m in measures),
+    ]
     rows = []
     for line in [*said["groups"], {**said["total"], "all": True}]:
         cells = [_label(line, by), f"{line['rows']:,.0f}"]
@@ -157,6 +164,10 @@ def _label(line: Mapping, by: Mapping) -> str:
         return "everyone"
     if line.get("empty"):
         return "not known"
+    if "name" in line:
+        return str(line["name"])
+    if line.get("rest"):
+        return "everybody else"
     if line.get("others"):
         return f"{line['others']} others"
     if "low" in line:

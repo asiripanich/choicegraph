@@ -395,16 +395,18 @@ def _known_before(
     decl: Declarations, project: ProjectDecl, groups: list[Group], steps: Collection[Touched], label: Callable
 ) -> list[str]:
     """The groups whose segment reads what a step of the run makes, and which nobody could then say who is in."""
+    return [
+        f"{group.at}: who is in the group must be known before the run, and the segment reads {column}, which the step "
+        f"{label(step)} makes"
+        for group, segment in zip(groups, _segments(decl, project, groups).values())
+        for column, step in made_in_the_run(decl, steps, segment)
+    ]
+
+
+def made_in_the_run(decl: Declarations, steps: Collection[Touched], segment: Segment) -> list[tuple[str, Touched]]:
+    """What a segment reads that a step makes, TABLE.COLUMN, with that step: nobody knows before the run who is in it."""
     from ..packages.depends import read_by, stored
 
-    makers = {pair: label(t) for t in reversed(list(steps)) for pair in t.writes}
-    out = []
-    for group, segment in zip(groups, _segments(decl, project, groups).values()):
-        for table, text in segment.filters.items():
-            for pair in sorted(stored(decl, read_by(decl, table, parse_formula(text)))):
-                if pair in makers:
-                    out.append(
-                        f"{group.at}: who is in the group must be known before the run, and the segment reads "
-                        f"{'.'.join(pair)}, which the step {makers[pair]} makes"
-                    )
-    return out
+    makers = {pair: t for t in reversed(list(steps)) for pair in t.writes}
+    read = [stored(decl, read_by(decl, table, parse_formula(text))) for table, text in segment.filters.items()]
+    return [(".".join(pair), makers[pair]) for its in read for pair in sorted(its) if pair in makers]

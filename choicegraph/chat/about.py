@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..core.packages.decl import HOUSEHOLDS, PERSONS
 from ..core.saved import runs
 from ..core.settings import segments
 from ..core.world.inputs import SAMPLE_OPTION
@@ -21,7 +22,8 @@ CANNOT = [
     "- The people, homes, jobs or prices of a zone (parking prices often stand there), a single road or transit line, or a formula: say so when the question needs one",
     "- The project itself: a scenario stands beside it. To change the project, the person uses `choicegraph ui` or edits its files",
 ]
-NO_SEGMENTS = "none (the person can name some in segments.yaml). A table of results may still be by income or age"
+NO_SEGMENTS = "none (name_group makes one). A table of results may still be by income or age"
+CODES = 12  # of a column, the codes that are told with their meaning
 EACH = 12  # the numbers of one coefficient that are listed one by one; of more, the range
 
 
@@ -43,10 +45,38 @@ def project(ws: "Workspace") -> str:
     out += _some([f"- {m}{_says(loaded.words.steps.get(m, ''))}" for m in has.models])
     out += ["", "Scenarios", *(_scenarios(ws) or ["none yet"])]
     out += ["", "Not to be changed here", *CANNOT]
-    out += ["", "Segments, a part of the people that results can be of"]
-    out += _some([f"- {name}{_says(s.description)}" for name, s in _segments(ws).items()]) or [NO_SEGMENTS]
+    out += ["", "Segments, a part of the people that results can be of, and that a change can be for alone (its group)"]
+    out += _some([_segment(name, s) for name, s in _segments(ws).items()]) or [NO_SEGMENTS]
+    out += ["", "What is known of people before a run, for name_group"]
+    out += [f"- {table}: {', '.join(its)}" for table in (PERSONS, HOUSEHOLDS) if (its := _known(ws, table))]
     out += ["", "Runs", *([_run(r["name"], r["meta"]) for r in runs.list_runs(ws.root)] or ["none yet"])]
     return "\n".join(out)
+
+
+def _segment(name: str, segment: segments.Segment) -> str:
+    what = " and ".join(segment.filters.values())
+    return f"- {name}{_says(segment.description)} ({what})"
+
+
+def _known(ws: "Workspace", table: str) -> list[str]:
+    """The columns of the inputs of a table, each with its unit or its codes."""
+    loaded = ws._loaded()
+    entity = loaded.declarations.entities.get(table)
+    if entity is None:
+        return []
+    chosen = {name for step in loaded.graph.touched for where, name in step.writes if where in (table, "*")}
+    out = []
+    typed = any(
+        column.type for column in entity.attrs.values()
+    )  # the inputs' columns are, where a project says types at all
+    for name, column in entity.attrs.items():
+        if name in chosen or column.draw is not None or typed and not column.type:
+            continue
+        codes = [f"{code} {means}".strip() for code, means in column.codes.items()]
+        more = [f"and {len(codes) - CODES} more"] if len(codes) > CODES else []
+        says = "; ".join([*codes[:CODES], *more]) or column.unit or loaded.words.columns.get(f"{table}.{name}", "")
+        out.append(name + (f" ({says})" if says else ""))
+    return out[:MOST]
 
 
 def coefficients(ws: "Workspace", model: str) -> str:
@@ -122,7 +152,7 @@ def _scenarios(ws: "Workspace") -> list[str]:
         if column["kind"] != "scenario":
             continue
         cells = [(row, row["cells"][column["id"]]) for row in found["rows"] if column["id"] in row["cells"]]
-        said = "; ".join(f"{row['id']} {_was(row)}now {cell['text']}" for row, cell in cells if _tells(row))
+        said = "; ".join(f"{_id(row)} {_was(row)}now {cell['text']}" for row, cell in cells if _tells(row))
         others = sorted({row["part"] for row, _ in cells if not _tells(row)})
         start = f" It starts from {column['extends']}." if column["extends"] else ""
         also = f" It also changes: {', '.join(others)}." if others else ""
@@ -133,6 +163,12 @@ def _scenarios(ws: "Workspace") -> list[str]:
 def _tells(row: dict) -> bool:
     """Whether a row of the sheet is a number, and not a file of this computer."""
     return row["part"] in (CONSTANTS, COEFFICIENTS, SKIMS)
+
+
+def _id(row: dict) -> str:
+    """What the row is of, and the group that it is for alone."""
+    group = row.get("group")
+    return f"{row['id'].removesuffix(f'@{group}')} for {group} alone" if group else row["id"]
 
 
 def _was(row: dict) -> str:

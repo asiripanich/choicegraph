@@ -5,6 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **Who gains, What did what and the AI chat know the groups of a scenario.** `choicegraph compare NAME --benefits` and **Who gains** start with a line for each group and one for everybody else (`--by groups`).
+  `--parts` and **What did what** take each number of a group as a change of its own. In an AI chat, a change can be for a group, and the new tool `name_group` adds one to `segments.yaml`
+  ([For one group of people](docs/one-group.md#who-gains-and-what-each-change-did)).
 - **The Scenarios tab of the browser app changes a number for one group of people.** **For everybody**, under the name of a skim or a constant, lists the groups of the project. The one that you pick gets a row of its own,
   which says who has the number of another group and which steps go on with everybody's. Results names the group of a scenario, and **See these people** counts them alone
   ([For one group of people](docs/one-group.md#in-the-browser-app)).

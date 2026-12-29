@@ -120,6 +120,60 @@ def test_a_scenario_that_is_refused_leaves_no_file(chat, name, changes, why):
     assert sorted(chat.workspace.root.rglob("*")) == before
 
 
+def test_a_change_is_for_a_group_that_the_chat_can_name(chat):
+    assert "- poor: Income under 60000 (income < 60000)" in chat.about_project()
+    known = next(line for line in chat.about_project().splitlines() if line.startswith("- persons: "))
+    assert "worker" in known
+    said = chat.name_group("workers", "People who work", persons="worker")
+    assert "persons with worker" in said and "changes no result" in said
+    said = chat.write_scenario(
+        "fair",
+        "Dearer fuel, not for workers, and cheap for the poor",
+        [FUEL, {**FUEL, "value": "18.29", "group": "workers"}, {**FUEL, "value": "-50%", "group": "poor"}],
+    )
+    assert "- constants/fuel for poor alone goes from 18.29 to 9.145" in said
+    assert (
+        (chat.workspace.root / "scenarios" / "fair.yaml")
+        .read_text(encoding="utf-8")
+        .endswith(
+            "constants:\n  fuel: 27.435\ngroups:\n  workers:\n    constants:\n      fuel: 18.29\n  poor:\n    constants:\n      fuel: 9.145\n"
+        )
+    )
+    assert "constants/fuel for poor alone was 18.29, now 9.145" in chat.about_project()
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        ({"group": "por"}, "no segment 'por'.*poor.*name_group"),
+        ({"group": "trips"}, "part of the tours"),
+        ({"id": "coefficients/tour_mode/b_cost", "group": "poor"}, "p.name"),
+        ({"id": "constants/wait_by_area", "group": "poor"}, "is a table"),
+        ({"value": "18.29", "group": "poor"}, "as it is"),
+    ],
+)
+def test_what_can_not_change_for_a_group_says_why(chat, change, why):
+    with (chat.workspace.root / "segments.yaml").open("a", encoding="utf-8") as file:
+        file.write("trips: {tours: person > 0}\n")
+    with pytest.raises(ChoicegraphError, match=why):
+        chat.write_scenario("new", "x", [{**FUEL, **change}])
+
+
+@pytest.mark.parametrize(
+    ("name", "who", "why"),
+    [
+        ("poor", {"persons": "worker"}, "already"),
+        ("some", {}, "who is in it"),
+        ("some", {"persons": "agee > 3"}, "no column 'agee'"),
+        ("some", {"persons": "worker +"}, "persons"),
+    ],
+)
+def test_a_group_that_can_not_be_is_not_written(chat, name, who, why):
+    with pytest.raises(ChoicegraphError, match=why):
+        chat.name_group(name, "x", **who)
+    assert (chat.workspace.root / "segments.yaml").read_text(encoding="utf-8") == SEGMENTS
+
+
 # --------------------------------------------------------------------------- runs and results
 @pytest.mark.slow
 @shares_the_runs
@@ -278,7 +332,7 @@ def test_the_server_answers_as_the_protocol_has_it(ran):
 
     tools, page, wrong, plain = asyncio.run(talk())
     writes = [name for name, tool in tools.items() if not tool.annotations.read_only_hint]
-    assert writes == ["write_scenario", "run_scenario", "stop_run", "open_app"]
+    assert writes == ["write_scenario", "name_group", "run_scenario", "stop_run", "open_app"]
     assert page.mime_type == "text/html;profile=mcp-app" and "ui/initialize" in page.text
     assert wrong.is_error and SECRET not in wrong.content[0].text
     assert plain.structured_content is None and "draw each change as a dot" in plain.content[0].text

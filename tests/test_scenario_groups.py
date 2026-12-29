@@ -1,19 +1,21 @@
 """Groups: what a scenario changes for a segment of the people alone (core.settings.groups, own_numbers)."""
 
 import json
+import re
 
 import polars as pl
 import pytest
 import yaml
 
 import choicegraph
+from choicegraph.chat.chat import Chat
 from choicegraph.cli import main
 from choicegraph.core.batch import _said
 from choicegraph.core.dashboard.board import Board
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings.extends import config_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
-from choicegraph.errors import SpecError
+from choicegraph.errors import ChoicegraphError, SpecError
 from toll_city import MODEL, edit, make, run
 
 FEW = {"households": 60}
@@ -172,6 +174,12 @@ def test_nobody_is_in_a_group_by_what_a_step_makes(city):
     (city / "segments.yaml").write_text("holders: {persons: pass_kind == 1}\n", encoding="utf-8")
     said = problems(city, "holders", **FREE)
     assert "must be known before the run, and the segment reads persons.pass_kind, which the step passes makes" in said
+    chat = Chat(city)
+    assert "pass_kind" not in chat.about_project().split("name_group")[1]
+    with pytest.raises(ChoicegraphError, match="it reads persons.pass_kind, which a step of the run makes"):
+        chat.name_group("riders", "Who has a pass", persons="pass_kind == 1")
+    with pytest.raises(ChoicegraphError, match="holders can't be the group of a change: it reads persons.pass_kind"):
+        chat.write_scenario("x", "x", [{"id": "constants/toll", "value": "1", "group": "holders"}])
 
 
 def test_what_the_others_have_times_0_can_not_come_back_for_a_group(city):
@@ -208,6 +216,7 @@ def test_a_saved_run_has_its_group_and_no_column_of_it(city, capsys):
     assert both.height == logged.height > 20 and max(near) < 1e-4
 
 
+@pytest.mark.slow  # up to 6 s of CPU time on a slow machine
 def test_the_blocks_of_a_run_know_who_is_in_the_group(city):
     package = city / "packages" / "travel" / "package.yaml"
     text = package.read_text(encoding="utf-8")
@@ -249,6 +258,7 @@ def test_two_scenarios_that_differ_in_a_group_are_two(city):
     assert a == b != c
 
 
+@pytest.mark.slow  # up to 6 s of CPU time on a slow machine
 def test_who_gains_is_told_for_a_group_as_for_all(city):
     write(city, "for_all", **CHANGE)
     write(city, "for_group", groups={"everyone": CHANGE})
@@ -256,6 +266,34 @@ def test_who_gains_is_told_for_a_group_as_for_all(city):
     told = []
     for name in ("for_all", "for_group"):
         run(city, name, name, homes=60)
-        assert main(["compare", name, str(city), "--benefits"]) in (0, None)
+        assert main(["compare", name, str(city), "--benefits", "--by", "households.income"]) in (0, None)
         told.append(pl.read_csv(city / "runs" / name / "compare" / "benefits.csv"))
     assert told[0].height > 1 and told[0].equals(told[1])
+
+
+@pytest.mark.slow  # up to 6 s of CPU time on a slow machine
+def test_who_gains_starts_with_the_groups_of_the_scenario(city, capsys):
+    people = {"older": {"persons": "age >= 50"}, "poor": {"households": "income < 40000"}}
+    (city / "segments.yaml").write_text(yaml.safe_dump(people), encoding="utf-8")
+    write(city, "for_two", groups={"older": CHANGE, "poor": {"constants": {"walk_limit": 2}}})
+    run(city, "base", homes=200)
+    run(city, "for_two", "for_two", homes=200)
+    board = Board(city)
+    said = board.gains("base", ["for_two"], run="for_two")
+    assert said["by"]["table"] == "groups" and said["theirs"] and said["unit"] == "persons"
+    assert [g.get("name", "the rest") for g in said["groups"]] == ["older", "poor", "the rest"]
+    older, poor, rest = said["groups"]
+    alone = board.gains("base", ["for_two"], people["older"], run="for_two")["total"]
+    assert (older["rows"], older["money"]) == (alone["rows"], pytest.approx(alone["money"]))
+    both = board.gains("base", ["for_two"], people["poor"], run="for_two")
+    assert poor["rows"] < both["total"]["rows"] == sum(g["rows"] for g in both["groups"])  # who is in both is older
+    assert [g["name"] for g in both["groups"]] == ["older", "poor"]  # nobody else is left
+    assert sum(g["rows"] for g in said["groups"]) == said["total"]["rows"]
+    assert (rest["money"]["value"], rest["minutes"]["value"]) == (0, 0) and older["money"]["value"] != 0
+    capsys.readouterr()
+    assert main(["compare", "for_two", str(city), "--benefits"]) in (0, None)
+    assert re.search(r"changed for +persons.*\n +older .*\n +poor .*\n +everybody else ", capsys.readouterr().out)
+    by_income = board.gains("base", ["for_two"], run="for_two", by=("households", "income"))
+    assert by_income["unit"] == "households" and by_income["theirs"]
+    (city / "segments.yaml").write_text("{}", encoding="utf-8")  # a run is read without them too
+    assert not Board(city).gains("base", ["for_two"], run="for_two")["theirs"]
