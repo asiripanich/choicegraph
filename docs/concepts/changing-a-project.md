@@ -72,6 +72,7 @@ project.yaml:33: coefficients: changed rows go over the CSV beside the model: wo
 **A value** is for a number that the model's CSV has, named as in a [study](../studies.md#what-can-vary):
 
 - A name alone is its one number. When it has several, name one, or write `coef_ivt[*]` for all of them.
+- **The more exact name counts**, whatever the order: `coef_ivt[*]: -0.02` with `coef_ivt[work]: -0.03` is -0.03 for work and -0.02 for the rest.
 - `*` leaves a -999 as it is, since that switches an alternative off.
 - Between `{` and `}`, a name with brackets needs quotes: `{"coef_ivt[work]": -0.02}`.
 

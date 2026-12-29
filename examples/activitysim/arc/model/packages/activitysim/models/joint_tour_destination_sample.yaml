@@ -1,0 +1,23 @@
+# from ActivitySim's non_mandatory_tour_destination_sample.csv
+type: mnl
+unit: tours
+alternatives_from: zones
+od:
+  orig: chooser.origin
+  period: MD
+utilities:
+- p.offpeak_period_sov_distance[tour_type] * od.SOV_FREE_DISTANCE__MD
+- |-
+  log(1 + p.size_N4445[tour_type] * dest.N4445 + p.size_N61[tour_type] * dest.N61 + p.size_N62[tour_type] * dest.N62 + p.size_N71[tour_type] * dest.N71 + p.size_N72[tour_type] * dest.N72 + p.size_N81[tour_type] * dest.N81 + p.size_hshld[tour_type] * dest.hshld)
+availability: |-
+  where(chooser.tour_type == 'escort', dest.N61, where(chooser.tour_type == 'shopping', dest.N4445, where(chooser.tour_type == 'othmaint', dest.N62 + dest.N81, where(chooser.tour_type == 'eatout', dest.N72, where(chooser.tour_type == 'social', dest.N71 + dest.hshld, dest.N71 + dest.N72 + dest.N81 + dest.hshld))))) > 0
+keys:
+  tour_type:
+    from: chooser.tour_type
+    values:
+    - escort
+    - shopping
+    - othmaint
+    - eatout
+    - social
+    - othdiscr

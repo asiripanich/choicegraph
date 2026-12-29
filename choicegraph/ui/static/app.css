@@ -51,7 +51,16 @@ b, strong { font-weight: 600; }
 .seg:hover { background: var(--hover); }
 .seg.on { background: var(--ink); color: #fff; }
 .segs { display: flex; flex-wrap: wrap; gap: 2px; }
-.segs.inner { padding: 14px 20px 6px 34px; }
+/* what picks a segment of the table (segments.js): its name in front, and the chosen one in violet */
+.pickby { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.pickby.inner { padding: 14px 20px 6px 42px; }
+.pickby .seg.on { background: var(--acc-bg); color: var(--acc); font-weight: 500; box-shadow: inset 0 0 0 1.5px var(--acc); }
+.pname { flex: none; font-size: var(--t-small); color: var(--mut); }
+/* how the names of the formulas show: a grey switch with a white key */
+.views { display: inline-flex; border-radius: 7px; padding: 2px; background: var(--hover); font-weight: 400; }
+.views button { border: 0; border-radius: 5px; padding: 2px 8px; background: transparent; color: var(--mut); font-size: var(--t-small); white-space: nowrap; }
+.views button:hover { color: var(--ink); }
+.views .on { background: #fff; color: var(--ink); font-weight: 500; box-shadow: 0 1px 2px rgba(20, 20, 40, .18), 0 0 0 .5px rgba(20, 20, 40, .12); }
 .chip { display: inline-block; font-size: var(--t-small); font-weight: 400; color: var(--mut); background: var(--hover); border-radius: 8px; padding: 1px 7px; margin-left: 8px; white-space: nowrap; }
 .chip.good { background: var(--good-bg); color: var(--good); }
 .chip.bad { background: var(--bad-bg); color: var(--bad); }
@@ -64,6 +73,16 @@ b, strong { font-weight: 600; }
 .top { flex: none; height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .mark { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg, #7b2ff7, #ff2e7e 60%, #ffb21e); }
 .brand { font-weight: 600; font-size: var(--t-head); }
+.ver { position: relative; margin-left: -4px; font-size: var(--t-small); color: var(--mut); }
+.ver > a { color: inherit; text-decoration: none; }
+.ver > a .sha { color: var(--acc); text-decoration: underline; }
+.ver .pop a { color: var(--acc); }
+.ver > button { border: 0; background: transparent; border-radius: 6px; padding: 2px 4px; font: inherit; color: inherit; }
+.ver > button:hover, .ver > button[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+.ver .pop { left: 0; right: auto; width: 260px; font-size: var(--t-body); color: var(--ink); }
+.ver ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.ver li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.ver .pop p { font-size: var(--t-small); }
 .proj { font-weight: 600; margin-left: 14px; }
 .others { margin-left: 14px; color: var(--mut); text-decoration: none; }
 .others:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
@@ -230,7 +249,8 @@ button.nofit { text-decoration: underline dotted; text-underline-offset: 3px; }
 .sht .mut { font-weight: 400; }
 .sht[aria-current="true"] { border-color: var(--ink); font-weight: 600; }
 .also { font-size: var(--t-small); color: var(--mut); }
-.toolbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 20px; min-height: 54px; }
+.toolbar { flex: none; display: flex; align-items: flex-start; gap: 8px 20px; padding: 10px 20px; min-height: 54px; }
+.picks { flex: 1; min-width: 0; min-height: 33px; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 4px 28px; }
 .find { width: 190px; border: 1px solid var(--edge); border-radius: 7px; padding: 6px 10px; font-size: var(--t-body); }
 select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; font-size: var(--t-body); background: #fff; }
 .legend { margin-left: auto; display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: var(--t-small); color: var(--mut); }
@@ -251,7 +271,7 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 [data-own], [data-own] > .row { scroll-margin-top: 52px; }  /* a row that is brought into sight is not under the heads */
 .th > * { padding: 7px 8px; }
 .th > :first-child { align-self: stretch; }
-.th > .bt { align-self: stretch; display: flex; align-items: flex-end; }
+.th > .bt { align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-end; gap: 4px 12px; }
 .bt { padding-left: 4px; font-size: var(--t-body); font-weight: 600; color: var(--ink); }
 .hc { text-align: right; line-height: 1.25; overflow-wrap: anywhere; }
 .hc.mid { text-align: center; padding-left: 0; padding-right: 0; }
@@ -507,6 +527,20 @@ p.nbar { padding-top: 12px; }
 .savebar.dirty { background: var(--acc-bg); }
 .savebar:has(> .says) { flex-wrap: wrap; row-gap: 4px; }
 .savebar > .says { flex: 1 0 100%; }
+.savebar > .legend + .right { margin-left: 0; }
+.savebar.dirty > .right { flex: none; }  /* the words and the legend give way: a button that moved when the legend came would miss a click */
+.page > .savebar { container-type: inline-size; }
+.savebar.dirty .far { display: none; }
+.savebar.dirty > .legend { flex: 0 9999 auto; height: 20px; overflow: hidden; flex-wrap: wrap; justify-content: flex-end; }  /* what does not fit goes to a second line, which is out of sight */
+.savebar.dirty > .legend::before { content: ""; height: 20px; }
+.savebar.dirty > .legend > .lgd { height: 20px; }
+.sheet .legend { display: none; margin: 0; padding: 12px 42px 0; }
+@media (max-width: 1200px), (max-height: 620px) {  /* no room beside the changes: it stands under the table while there are some */
+  .savebar.dirty > .legend { display: none; }
+  .savebar.dirty > .legend + .right { margin-left: auto; }
+  .page:has(> .savebar.dirty) .sheet .legend { display: flex; }
+}
+@container (max-width: 1120px) { .legend .far { display: none; } }  /* the numbers are in the words that show under the mouse */
 .chlist { flex: none; max-height: 34vh; overflow: auto; border-top: 1px solid var(--line); padding: 6px 20px 10px; font: var(--t-code)/1.7 var(--mono); }
 .chg { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: baseline; font-family: var(--sans); font-size: var(--t-body); padding-top: 6px; }
 .chg .link { flex: none; white-space: nowrap; }
@@ -1117,7 +1151,18 @@ details.summary summary { cursor: pointer; }
   .cbig { overflow-wrap: anywhere; }
   .cheadrow { flex-wrap: wrap; gap: 0 7px; }
   .cbarrow { position: static; }
-  .legend { margin-left: 0; flex-wrap: wrap; }
+  .savebar > .legend { margin-left: 0; }
+  .legend .ramp { width: 44px; }
+  .toolbar { flex-direction: column; align-items: stretch; min-height: 0; }
+  .toolbar .find { order: -1; width: 100%; min-height: 40px; }
+  .picks { flex: none; min-height: 0; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px; }
+  .picks:empty { display: none; }
+  .pickby .pname:not(:has(+ .views)) { width: 72px; }  /* so that the groups stand under each other */
+  .pickby .segs { min-width: 0; flex-wrap: nowrap; overflow-x: auto; position: relative; margin-right: -20px; padding-right: 20px; scrollbar-width: none; }
+  .pickby .seg { flex: none; padding: 9px 12px; }
+  .pickby.inner { position: sticky; left: 0; width: 100vw; padding: 10px 20px 2px; }
+  .pickby select, select.views { min-height: 36px; }
+  select.views { border-radius: 7px; padding: 4px 6px; background: #fff; font-size: var(--t-small); }
   .ctitle { flex-direction: column; }
   .ccommand { display: block; }
   .ccommand .link { margin-left: 8px; }
@@ -1139,10 +1184,21 @@ details.summary summary { cursor: pointer; }
 }
 @media (max-width: 900px) {
   .page { scroll-padding-bottom: 88px; }  /* the bar in two lines */
+  .savebar.dirty > .right { flex: 0 1 auto; }
   .rail { width: 190px; }
   .top { height: auto; min-height: 52px; flex-wrap: wrap; padding: 6px 12px; }
   .ext { display: none; }
-  .brand:has(+ .others) { display: none; }  /* else the header takes a row more */
+  .brand:has(~ .others) { display: none; }  /* else the header takes a row more */
+}
+@media (max-width: 500px) {
+  .ver .sha { display: none; }  /* dev is the link to the commit, or opens the menu that says it */
+  .ver > a { color: var(--acc); text-decoration: underline; }
+  .top { position: relative; }
+  .ver:has(> button) { position: static; }
+  .ver .pop { left: 12px; right: 12px; top: 44px; width: auto; }
+}
+@media (max-width: 380px) {
+  .brand:has(~ .ver > button) { display: none; }  /* the mark stays; else the header takes a row more */
 }
 
 /* the Results screen: the runs, and how they went */

@@ -51,7 +51,7 @@ the way back: choicegraph promote today --keep-as 2050
 
 A scenario may be any number of steps down: with `choicegraph promote 2050_fast_transit --keep-as today`, 2050 starts from the project, and `today` from 2050.
 
-**The model itself does not move.** Steps, formulas and packages are the same in every scenario. Another model is [a project that extends this one](scenarios.md#scenario-or-a-project-of-its-own).
+**The model itself does not move.** Steps and packages are the same in every scenario, and a scenario with [terms of its own](other-terms.md) can't become the project. Another model is [a project that extends this one](scenarios.md#scenario-or-a-project-of-its-own).
 
 ## Save it as a project of its own
 

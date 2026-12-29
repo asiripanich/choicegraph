@@ -371,12 +371,19 @@ Experimental. Fits the coefficients that `estimations/NAME/estimation.yaml` name
 $ choicegraph lint my_project --estimation modes      # check it, with no data loaded
 $ choicegraph estimate modes my_project
 $ choicegraph estimate modes my_project --accept
+$ choicegraph estimate modes my_project --new car_nest               # another way to write the model
+$ choicegraph estimate modes my_project --specification car_nest     # fit that one
+$ choicegraph estimate modes my_project --compare car_nest           # beside the project's own
 ```
 
 | option | meaning |
 |---|---|
 | `--accept` | make the values of the last fit the project's own, without fitting again, and leave their errors in `estimations/NAME/covariance.csv` for a [study](studies.md#coefficients-that-you-estimated) |
 | `--bundle-only` | write what each model computes on the survey, and fit nothing |
+| `--new NAME` | make a [specification](compare-specifications.md), a copy of the project's model to change, or of the `--specification` that is named. `--model MODEL` says which model of the estimation, and can be given again |
+| `--specification NAME` | fit that one. With `--accept` it takes the place of the project's model |
+| `--compare [NAME [NAME]]` | list the specifications with how well each fits, and set one beside the project's model, or two beside each other |
+| `--keep-as SCENARIO` | make the fitted `--specification` a [scenario](other-terms.md), and leave the project as it is |
 
 It writes a `report.md` and the data of each model to `runs/NAME/estimation/`, and the new values as the scenario `NAME_estimated`. It
 exits with 1 when the check finds a problem, a model has no chooser it can use or a fit does not settle.

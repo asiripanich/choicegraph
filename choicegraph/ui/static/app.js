@@ -21,18 +21,21 @@ import { touch } from "./range.js";
 import { RunOrder } from "./rail.js";
 import { ResultsScreen } from "./results.js";
 import { EstimationPage } from "./estimate.js";
+import { SpecificationTerms } from "./estimate-terms.js";
 import { FORM } from "./run-form.js";
 import { RunScreen } from "./run-screen.js";
 import { ScenariosScreen } from "./scenarios-screen.js";
+import { Legend } from "./sheet.js";
 import { StepPage } from "./step.js";
 import { SummaryPage } from "./summary-page.js";
 import "./typed.js";
+import { Version } from "./version.js";
 import { readWhole, WHOLE, wholeAddress, WholeModel } from "./whole-model.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
 
 // #project/PAGE (project-screen.js), #project/tables/NAME (tables.js), #project/files/FILE; #scenarios (scenarios-screen.js), #scenarios/find/NAME (find.js), a new search with no name; #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP; #run/estimate;
-// #calibration/NAME, #estimation/NAME and #summary/NAME, which set one up, a new one with no name; #results?... (compare-state.js), #against and #against/MODEL (against.js),
+// #calibration/NAME, #estimation/NAME and #summary/NAME, which set one up, a new one with no name; #estimation/NAME/SPECIFICATION/STEP/FILE, its terms (estimate-terms.js); #results?... (compare-state.js), #against and #against/MODEL (against.js),
 // #explain/RUN/HOUSEHOLD/N/CHOICE (households.js: N is a person's number, 0 for everyone; each part may be left out with those after it),
 // #explain/RUN/model/MODEL/OPTION (whole-model.js),
 // or a step: #package.step or #package.step|its file
@@ -51,6 +54,7 @@ function placeFromHash() {
   if (head === "run" && run === "calibrate") return { screen: "run", calibrates: true, calibration: part || "", picked: n || "", of };
   if (head === "run" && run === "estimate") return { screen: "run", calibrates: false, estimates: true, calibration: "", picked: part || "", of };
   if (head === "run") return { screen: "run", calibrates: false, calibration: "", picked: run || "", of };
+  if (head === "estimation" && part && n) return { screen: head, name: run, one: part, step: n, file: choice || null };
   if (head === "calibration" || head === "estimation" || head === "summary") return { screen: head, name: run || "" };
   if (head === "against") return { screen: head, model: run || "" };
   if (head === "explain" && part === WHOLE) return readWhole(run, n, choice, query);
@@ -62,7 +66,7 @@ const stepAddress = (id, file) => encodeURIComponent(file ? `${id}|${file}` : id
 // step: the picked one; of: the saved run whose times show; calibration: null, or the name of one whose form shows
 const runAddress = (step = "", of = "", calibration = null) =>
   ["run", ...(calibration === null ? [] : ["calibrate", calibration]), step].filter(Boolean).map(encodeURIComponent).join("/") + (of ? `?of=${encodeURIComponent(of)}` : "");
-const setUpAddress = (kind, name) => [kind, name].filter(Boolean).map(encodeURIComponent).join("/");  // no name: a new one
+const setUpAddress = (kind, ...names) => [kind, ...names].filter(Boolean).map(encodeURIComponent).join("/");  // no name: a new one
 const findAddress = (name) => ["scenarios", "find", name].filter(Boolean).map(encodeURIComponent).join("/");
 const resultsAddress = (run) => `results?base=${encodeURIComponent(run)}`;  // that run alone
 const explainAddress = ({ run, id, n, choice, whole, ...more }) => whole ? wholeAddress({ run, ...more }) : ["explain", run, id, n || choice && "0", choice].filter(Boolean).map(encodeURIComponent).join("/");
@@ -174,8 +178,15 @@ function App() {
     if (!where.id || !isStep(where.id)) return;
     let stop = false;  // a slow answer about the step before must not replace this one
     const q = `step?id=${encodeURIComponent(where.id)}` + (where.file ? `&file=${encodeURIComponent(where.file)}` : "");
+    const read = async () => {  // while an edit is on its way its answer comes first: what it wrote may be in this one already
+      for (;;) {
+        const s = await api(q), going = [...asked.current.values()];
+        if (stop || !going.length) return s;
+        await Promise.allSettled(going);
+      }
+    };
     // while a file does not read (it is being edited by hand) the step stays as it was, with any term being written
-    api(q).then((s) => { if (!stop) setStep((old) => s.unread && old && !old.error ? old : s); },
+    read().then((s) => { if (!stop) setStep((old) => s.unread && old && !old.error ? old : s); },
       (e) => {
         if (e.stopped) setStopped(true);
         if (!stop) setStep((old) => e.stopped && old && old.id === where.id ? old : { label: labelOf(where.id), error: String(e.message || e) });
@@ -339,14 +350,16 @@ function App() {
     calibrates=${place.calibrates} calibration=${place.calibration} form=${form} setForm=${setForm} setUp=${(name) => visit(setUpAddress("calibration", name))} estimates=${place.estimates} estimate=${(name) => visit(name === undefined ? "run/estimate" : setUpAddress("estimation", name))} seeResults=${(run) => visit(resultsAddress(run))} compare=${(runs) => visit(writeHash(runs).slice(1))} toStudy=${() => visit("scenarios")} search=${(name) => visit(findAddress(name))} open=${open} />`);
   if (place.screen === "calibration") return frame(html`<${CalibrationPage} name=${place.name} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
     go=${(name) => visit(name === null ? runAddress("", "", "") : setUpAddress("calibration", name))} run=${(name) => visit(runAddress("", "", name))} toRuns=${() => visit("run")} />`);
-  if (place.screen === "estimation") return frame(html`<${EstimationPage} name=${place.name} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
+  if (place.screen === "estimation" && place.one) return frame(html`<${SpecificationTerms} key=${`${place.name}|${place.one}`} name=${place.name} one=${place.one} id=${place.step} file=${place.file} signature=${signature}
+    visit=${(id, file) => visit(setUpAddress("estimation", place.name, place.one, id, file))} back=${() => visit(setUpAddress("estimation", place.name))} model=${open} saved=${(made) => setChanges(made)} />`);
+  if (place.screen === "estimation") return frame(html`<${EstimationPage} terms=${(one, step) => visit(setUpAddress("estimation", place.name, one, step))} toRun=${() => visit("run")} compare=${(runs) => visit(writeHash(runs).slice(1))} name=${place.name} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
     go=${(name) => visit(name === null ? "run/estimate" : setUpAddress("estimation", name))} runs=${(scenario) => { setForm({ ...form, things: [`scenario/${scenario}`], name: "", from: "", asked: true }); visit("run"); }} />`);
   if (place.screen === "summary") return frame(html`<${SummaryPage} name=${place.name} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
     go=${(name) => visit(setUpAddress("summary", name))} see=${(run, name) => visit(`${resultsAddress(run)}${name ? `&open=${name}` : ""}`)} />`);
   if (place.screen === "against") return frame(html`<${AgainstPage} model=${place.model} steps=${order.steps} signature=${signature} open=${open} see=${(name) => visit(setUpAddress("against", name))} back=${() => visit("results")} />`);
   const unread = project.error;
   const notices = html`${notice ? html`<div class="notice" role="alert"><span>${notice}</span><button class="link" onClick=${() => setNotice(null)}>Close</button></div>` : null}`;
-  const bar = (group, idle, says) => html`<${ChangeBar} changes=${unread ? NO_CHANGES : changes} turns=${turning} step=${group} says=${says} saving=${saving > 0} idle=${unread ? "What the project changes shows here once the file reads again." : idle} undo=${undo} />`;
+  const bar = (group, idle, says, aside) => html`<${ChangeBar} aside=${aside} changes=${unread ? NO_CHANGES : changes} turns=${turning} step=${group} says=${says} saving=${saving > 0} idle=${unread ? "What the project changes shows here once the file reads again." : idle} undo=${undo} />`;
   if (place.screen === "project") return frame(html`<${ProjectScreen} name=${place.page} file=${place.file} visit=${visit} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open}
     notices=${notices} bar=${bar(`page:${place.page.split("/")[0]}`, "No changes. What you change here is saved at once.")} />`);
   const runColumn = (c) => { setForm({ ...form, things: [`${c.kind}/${c.name}`], name: "", from: "", asked: true }); visit("run"); };  // a scenario or a study
@@ -355,6 +368,8 @@ function App() {
   if (place.screen === "scenarios") return frame(html`<${ScenariosScreen} changes=${changes} post=${settingEdit} promote=${promote} undo=${undo} reads=${reads} open=${open} run=${runColumn}
     find=${(name) => visit(findAddress(name))} report=${(run) => visit(resultsAddress(run))} notices=${notices} bar=${(says) => bar(null, "No changes. Type in a cell to change what a scenario says.", says)} />`);
   const loop = isLoop(where.id) ? (order.loops || []).find((l) => `loop:${l.name}` === where.id) : null;
+  const model = !isAdd(where.id) && !isRun(where.id) && !isLoop(where.id) && step && !step.error && step.model;
+  const colours = model && model.sheet && !model.problem && tab === "table" ? html`<${Legend} model=${model} />` : null;
   return frame(html`<div class="cols">
       <${RunOrder} order=${order} current=${where.id} open=${open} stepEdit=${stepEdit} counts=${changes.counts} />
       <main class="page">
@@ -368,7 +383,7 @@ function App() {
           step.error ? html`<div class="stopped"><h1>${step.label || step.id || "Step"}</h1><p class="error">${step.error}</p></div>` :
           html`<${StepPage} key=${`${step.id}|${shownFile || ""}`} step=${step} open=${open} edit=${edit} stepEdit=${stepEdit} undo=${undo} turn=${turn} changes=${changes} showing=${setTab}
             seeGraph=${() => visit(runAddress(step.id))} />`}
-        ${bar(where.id, idleWords(step, tab, isLoop(where.id), isRun(where.id), isAdd(where.id)))}
+        ${bar(where.id, idleWords(step, tab, isLoop(where.id), isRun(where.id), isAdd(where.id)), undefined, colours)}
       </main>
     </div>`);
 }
@@ -377,7 +392,7 @@ function Top({ project, problems, screen, setScreen, open, stopped }) {
   const under = { calibration: "run", estimation: "run", summary: "results", against: "results" }[screen] || screen;  // where its way in is
   const tab = (id, name) => html`<button class="tab" aria-current=${under === id ? "page" : "false"} onClick=${() => setScreen(id)}>${name}</button>`;
   return html`<header class="top">
-    <span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span>
+    <span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span><${Version} version=${project.version} commit=${project.commit} />
     ${OTHERS ? html`<a class="others" href=${OTHERS} title="Open another project, or make one">Projects</a>` : null}<span class="proj">${project.name}</span>${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}
     <nav class="tabs" aria-label="Screens">${tab("project", "Project")}${tab("models", "Models")}${tab("scenarios", "Scenarios")}${tab("run", "Run")}${tab("results", "Results")}${tab("explain", "Explain")}</nav>
     <span class="right">${stopped ? null : project.error ? html`<span class="nofit">A file does not read</span>` :

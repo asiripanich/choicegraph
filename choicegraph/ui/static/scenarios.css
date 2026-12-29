@@ -91,6 +91,7 @@
 .scn-tip { position: absolute; left: 6px; top: calc(100% - 3px); z-index: 2; width: 236px; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 8px; background: #fff; box-shadow: 0 8px 26px rgba(23, 23, 28, .16); font-size: var(--t-small); line-height: 1.45; overflow-wrap: anywhere; pointer-events: none; }
 .scn-tip .link { padding: 0; font-size: var(--t-small); text-align: left; pointer-events: auto; }
 .scn-tip span { display: block; margin-top: 3px; }
+.scn-tip .link + .link { display: block; margin-top: 3px; }
 .scn-row > .scn-cell:last-child > .scn-tip { left: auto; right: 8px; }
 .scn-tip.over { top: auto; bottom: calc(100% - 3px); }
 .scn-same { padding: 10px 20px 12px; border-bottom: 1px solid var(--thin); }
@@ -137,9 +138,55 @@
 .scn-offer .mono { font-size: var(--t-small); }
 .scn-offer small { display: block; font-size: var(--t-small); color: var(--mut); }
 .scn-offer:hover { border-color: var(--edge-strong); }
-.scn-offer.group .mono::after { content: " ▸"; color: var(--mut); }
-.scn-offer.group[aria-expanded="true"] { background: var(--hover); }
-.scn-offer.in { background: var(--acc-bg); border-color: #d9c5fb; }
+/* a coefficient with several numbers (scenarios-numbers.js): its row, its numbers as rows, and as a table */
+.num-of, .num-of > [role="presentation"] { display: contents; }
+.num-fold { border: 0; background: transparent; padding: 0; text-align: left; font: var(--t-small)/1.45 var(--mono); overflow-wrap: anywhere; }
+.num-fold::before { content: "▸ "; color: var(--acc); }
+.num-fold[aria-expanded="true"]::before { content: "▾ "; }
+.num-fold:hover { color: var(--acc); }
+.scn-what .num-show { font-size: var(--t-small); text-align: left; }
+.scn-row.single > .scn-what { padding: 4px 12px 4px 36px; flex-flow: row wrap; justify-content: flex-start; align-items: center; gap: 0 9px; }
+.scn-row.single > .scn-what > .mono { color: var(--mut); }
+.scn-row.single .scn-in { min-height: 32px; }
+.scn-row.single > .scn-base { padding-top: 4px; padding-bottom: 4px; }
+.scn-row.opened > * { border-bottom-color: transparent; }
+.num-mixed { border: 0; background: transparent; width: 100%; padding: 2px 7px; text-align: left; }
+.num-mixed b { font-weight: 500; font-size: var(--t-body); }
+.num-mixed:hover b { color: var(--acc); }
+.scn-cell .num-mixed small { padding: 0; white-space: normal; }
+.scn-cell.theirs .num-mixed b { font-weight: 400; color: #6b6d79; }
+.scn-cell .num-all .link { padding: 0; font-size: var(--t-small); }
+.num-rest { padding: 9px 20px 11px 36px; border-bottom: 1px solid var(--thin); }
+.num-rest .link { position: sticky; left: 36px; padding: 0; }
+.num-sheet { position: sticky; left: 0; width: 100cqw; padding: 4px 20px 16px; border-bottom: 1px solid var(--edge); }
+.num-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 42px; }
+.num-head .segs { flex-wrap: wrap; }
+.num-head label { display: flex; align-items: center; gap: 6px; }
+.num-head input[type="checkbox"] { accent-color: var(--acc); margin: 0; }
+.num-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 42px; padding: 5px 10px; margin-bottom: 8px; border-radius: 8px; background: var(--soft); }
+.num-bar.on { background: var(--acc-bg); }
+.num-bar .link { padding: 0; }
+.num-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+.num-table { border-collapse: separate; border-spacing: 0; width: 100%; font-variant-numeric: tabular-nums; }
+.num-table th, .num-table td { border: 0 solid var(--thin); border-width: 0 1px 1px 0; padding: 0; font-weight: 400; }
+.num-table tr:last-child > * { border-bottom: 0; }
+.num-table tr > :last-child { border-right: 0; }
+.num-table th button { width: 100%; border: 0; background: var(--soft); padding: 6px 9px; font-size: var(--t-small); white-space: nowrap; }
+.num-table thead th button { text-align: right; }
+.num-table tbody th { position: sticky; left: 0; z-index: 1; background: var(--soft); }
+.num-table tbody th button { text-align: left; }
+.num-table th button:hover, .num-table th.in button { background: #e6dafb; }
+.num-table thead td, .num-table td.none { background: var(--soft); }
+.num-table input { display: block; width: 100%; min-width: 70px; border: 0; background: transparent; padding: 6px 9px; text-align: right; font-size: var(--t-body); }
+.num-table input::placeholder { color: #6b6d79; opacity: 1; }
+.num-table td.own { background: var(--acc-bg); box-shadow: inset 3px 0 0 var(--acc); }
+.num-table td.own input { font-weight: 600; }
+.num-table td.theirs { background: var(--band); box-shadow: inset 0 0 0 1px var(--band-edge); }
+.num-table td.in { background: #e6dafb; }
+.num-table input:focus { outline: 2px solid var(--acc); outline-offset: -2px; background: #fff; }
+.num-table .every { display: flex; align-items: center; }
+.num-table .every input { width: 92px; flex: none; }
+.num-table .every small { color: var(--mut); font-size: var(--t-small); }
 @container scn (max-width: 600px) {  /* a phone: the names stay, the columns are swiped */
   .scn-table { --what: 134px; --base: 100px; --cell: 152px; --most: 190px; }
   .scn-head { --step: 20px; }
@@ -158,6 +205,12 @@
   .scn-more, .scn-else, .scn-none { padding-left: 14px; padding-right: 14px; }
   .scn-kinds .segs { flex-wrap: wrap; }
   .scn-kinds .seg, .scn-offer { min-height: 40px; }
+  .scn-row.single > .scn-what { padding-left: 22px; }
+  .num-rest { padding-left: 22px; }
+  .num-sheet { padding: 4px 14px 14px; }
+  .num-table input { min-width: 92px; }
+  .num-table input, .num-table th button, .num-head .seg, .num-bar .btn, .num-mixed { min-height: 40px; }
+  .num-show, .num-all .link, .num-rest .link { min-height: 30px; }
 }
 @media (max-width: 600px) {  /* the sheet's own box, and what is over the page */
   .scn { scroll-padding-left: 138px; }
