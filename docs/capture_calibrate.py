@@ -9,6 +9,7 @@ It takes about 4 minutes on 4 cores.
 """
 
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -201,6 +202,8 @@ def accepted(camera: Camera) -> None:
 
 
 def main(data: Path, out: Path, project: Path, chromium: str | None = None) -> None:
+    if (project / "calibrations" / WORK).exists():  # the pictures were taken before, which left their calibrations in it
+        shutil.rmtree(project)
     if not project.exists():
         make(project, data)
     with sync_playwright() as p:
