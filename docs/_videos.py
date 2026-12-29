@@ -544,6 +544,17 @@ VIDEOS = (
         commit="480e89cbbfcb46ea77e2213131b9abead5b36f6e",
     ),
     Video(
+        "pick-a-group",
+        "Choose who a change is for",
+        "0:53",
+        "one-group",
+        "On the Scenarios tab, click For everybody and pick a group: it gets a number of its own. Results then counts these people alone.",
+        "Recorded with the development version, December 2026, with ActivitySim's example data",
+        commit="3851cf085fef89b20d2eae0709a12e669d66d469",
+        section="#in-the-browser-app",
+        group="videos-app",
+    ),
+    Video(
         "how-sure-is-your-forecast",
         "How sure is your forecast?",
         "0:54",

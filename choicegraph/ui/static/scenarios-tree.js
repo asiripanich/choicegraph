@@ -16,6 +16,21 @@ export const takersOf = (sheet, id, name) => {
   return !r ? [] : Object.entries(r.below || {}).filter(([, x]) => x.from === name).map(([c]) => nameOf(c));
 };
 
+// The row of the same thing for one group of people, or for everybody ("")
+export function forGroup(r, group) {
+  const at = r.part === "skims" ? ["skims", "times", r.name] : [r.part, r.name];
+  return { ...r, id: `${r.part}/${r.name}${group ? `@${group}` : ""}`, group, path: group ? ["groups", group, ...at] : at, cells: {}, below: {},
+    not: { ...r.not, study: group ? "a study varies a number for everybody" : "" } };
+}
+// Of a row for a group, that for everybody
+export const everyone = (rows, r) => r.group ? rows.find((x) => x.part === r.part && x.name === r.name && !x.group) : null;
+// The rows with those for a group under that for everybody
+export function underTheirs(rows) {
+  const thing = (r) => `${r.part}/${r.model}/${r.name}`, first = new Map();
+  for (const r of rows) if (!first.has(thing(r))) first.set(thing(r), first.size);
+  return rows.map((r) => r).sort((a, b) => first.get(thing(a)) - first.get(thing(b)) || Boolean(a.group) - Boolean(b.group));
+}
+
 // How a cell joins its neighbours: join: the band goes on to the right; end: it ends here; after: it goes on here, behind a
 // scenario that says something else. columns: all of them, the scenarios first
 export function bandOf(r, columns, k) {
@@ -44,8 +59,12 @@ export const Legend = ({ takes }) => html`<p class="mut scn-legend"><span><i cla
 // said any more. its: the scenarios that have another value now
 export function edited(before, after, row, c, value) {
   const was = before.rows.find((x) => x.id === row.id) || row, now = after.rows.find((x) => x.id === row.id) || { ...row, cells: {}, below: {} };
-  const said = (r) => `${r.unit === "times" ? "times " : ""}${valueOf(r, c.id) || "nothing"}`, whose = (r) => soft(ownerOf(r, c.id) || "the project");
-  const takers = takersOf(value ? after : before, row.id, c.name), what = html`<b>${soft(row.name)}</b> in <b>${soft(c.name)}</b>`;
+  const said = (r) => `${r.unit === "times" ? "times " : ""}${valueOf(r, c.id) || "nothing"}`, whose = (r) => ownerOf(r, c.id) ? soft(ownerOf(r, c.id)) : "the project";
+  const takers = takersOf(value ? after : before, row.id, c.name), what = html`<b>${soft(row.name)}</b>${row.group ? html` for <b>${soft(row.group)}</b>` : ""} in <b>${soft(c.name)}</b>`;
+  if (row.group && !ownerOf(value ? was : now, c.id)) {  // before or after, these people are as everybody
+    const words = value ? html`${what} has its own value now, ${said(now)}. The others stay as they are.` : html`${what} is as for everybody again.`;
+    return { row: row.id, its: [c.name, ...takers], words };
+  }
   const words = !value ? html`${what} is as in ${whose(now)} again: ${said(now)}.` : was.cells[c.id] ? html`${what} was ${said(was)}, and is ${said(now)}.` :
     html`${what} has its own value now, ${said(now)}. It was ${said(was)}, as in ${whose(was)}.`;
   return { row: row.id, its: [c.name, ...takers], words: html`${words}${takers.length ? html` ${and(takers.map(soft))} ${takers.length > 1 ? "follow" : "follows"}.` : ""}` };
@@ -64,9 +83,10 @@ export function Tip({ r, c, columns, heal }) {
   let words;
   if (from === c.name) {
     const takers = takersOf({ rows: [r] }, r.id, c.name), before = parent ? valueOf(r, parent.id) : r.base;
-    words = html`<b>${soft(c.name)}</b> says this itself. <button class="link" tabindex="-1" onClick=${heal}>Take ${before ? `${r.unit === "times" ? "times " : ""}${before}` : "it"} from ${parent ? parent.name : "the project"} again</button>
+    words = html`<b>${soft(c.name)}</b> says this itself. ${r.group && !(parent && ownerOf(r, parent.id)) ? html`<button class="link" tabindex="-1" onClick=${heal}>Let them be as everybody again</button>` : html`<button class="link" tabindex="-1" onClick=${heal}>Take ${before ? `${r.unit === "times" ? "times " : ""}${before}` : "it"} from ${parent ? parent.name : "the project"} again</button>`}
       ${takers.length ? html`<span>${and(its(takers))} ${takers.length > 1 ? "take" : "takes"} it from here.</span>` : null}`;
   } else if (from) words = html`From <b>${soft(from)}</b>. Type to give ${soft(c.name)} its own; then it no longer follows.`;
+  else if (r.group) words = html`As everybody in <b>${soft(c.name)}</b>. Type to change it for <b>${soft(r.group)}</b> alone.`;
   else if ((c.children || []).length) words = html`As the project has it. Type to change it in ${soft(c.name)} and in what starts from it.`;
   return words ? html`<div class="scn-tip" ref=${own} onMouseDown=${(e) => e.preventDefault()}>${words}</div>` : null;
 }
