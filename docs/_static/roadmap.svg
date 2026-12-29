@@ -12,14 +12,14 @@
   <text class="cg-label" x="83" y="218" text-anchor="middle">on every system</text>
   <rect class="cg-box" x="179.5" y="10" width="154" height="124" rx="10"/>
   <text class="cg-title" x="256.5" y="42" text-anchor="middle">0.6</text>
-  <text class="cg-name" x="256.5" y="68" text-anchor="middle">Real lifts to school</text>
-  <text class="cg-sub" x="256.5" y="94" text-anchor="middle">In Brisbane, the parent</text>
-  <text class="cg-sub" x="256.5" y="112" text-anchor="middle">drives the child there</text>
+  <text class="cg-name" x="256.5" y="68" text-anchor="middle">Policies for a group</text>
+  <text class="cg-sub" x="256.5" y="94" text-anchor="middle">Free fares over 65,</text>
+  <text class="cg-sub" x="256.5" y="112" text-anchor="middle">real lifts to school</text>
   <path class="cg-arrow" d="M335.5,72 L350,72" marker-end="url(#cg-rmhead)"/>
   <path class="cg-arrow" d="M256.5,136 L256.5,158"/>
   <path d="M256.5,158 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-focus, #6d28e8)"/>
-  <text class="cg-label" x="256.5" y="200" text-anchor="middle">About as many lifts</text>
-  <text class="cg-label" x="256.5" y="218" text-anchor="middle">as in the survey</text>
+  <text class="cg-label" x="256.5" y="200" text-anchor="middle">Others stay as is,</text>
+  <text class="cg-label" x="256.5" y="218" text-anchor="middle">lifts as surveyed</text>
   <rect class="cg-box" x="353" y="10" width="154" height="124" rx="10"/>
   <text class="cg-title" x="430" y="42" text-anchor="middle">0.7</text>
   <text class="cg-name" x="430" y="68" text-anchor="middle">Docs that show today</text>
