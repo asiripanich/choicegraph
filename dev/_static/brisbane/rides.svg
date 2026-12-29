@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 234" width="720" height="234" role="img" aria-label="Share of the children who are driven by a parent on the way to or from work, by a parent only for it, and by nobody of the home, to school and home, in the survey and in the run" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="234" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Who drives the children, of 100 under 18 who go to school</text>
+<rect x="16" y="38" width="11" height="11" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="33.0" y="48.0" text-anchor="start">Survey, 2025 and 2026</text>
+<rect x="191" y="38" width="11" height="11" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="207.6" y="48.0" text-anchor="start">Model</text>
+<text x="16.0" y="80.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">To school</text>
+<path d="M16,200h336" stroke="var(--cg-edge, #c9c4d4)"/>
+<path d="M41.0,200.0V130.6q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V200.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="56.0" y="123.6" text-anchor="middle" font-size="10.5">32%</text>
+<path d="M73.0,200.0V121.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V200.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="88.0" y="114.4" text-anchor="middle" font-size="10.5">36%</text>
+<text x="72.0" y="216.0" text-anchor="middle" font-size="11">A parent on the way</text>
+<path d="M153.0,200.0V116.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V200.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="168.0" y="109.4" text-anchor="middle" font-size="10.5">39%</text>
+<path d="M185.0,200.0V121.3q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V200.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="200.0" y="114.3" text-anchor="middle" font-size="10.5">36%</text>
+<text x="184.0" y="216.0" text-anchor="middle" font-size="11">A parent only for it</text>
+<path d="M265.0,200.0V137.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V200.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="280.0" y="130.4" text-anchor="middle" font-size="10.5">29%</text>
+<path d="M297.0,200.0V141.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V200.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="312.0" y="134.7" text-anchor="middle" font-size="10.5">27%</text>
+<text x="296.0" y="216.0" text-anchor="middle" font-size="11">Nobody of the home</text>
+<text x="368.0" y="80.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">Home from school</text>
+<path d="M368,200h336" stroke="var(--cg-edge, #c9c4d4)"/>
+<path d="M393.0,200.0V147.0q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V200.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="408.0" y="140.0" text-anchor="middle" font-size="10.5">25%</text>
+<path d="M425.0,200.0V147.1q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V200.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="440.0" y="140.1" text-anchor="middle" font-size="10.5">25%</text>
+<text x="424.0" y="216.0" text-anchor="middle" font-size="11">A parent on the way</text>
+<path d="M505.0,200.0V109.0q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V200.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="520.0" y="102.0" text-anchor="middle" font-size="10.5">42%</text>
+<path d="M537.0,200.0V119.3q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V200.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="552.0" y="112.3" text-anchor="middle" font-size="10.5">37%</text>
+<text x="536.0" y="216.0" text-anchor="middle" font-size="11">A parent only for it</text>
+<path d="M617.0,200.0V128.3q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V200.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="632.0" y="121.3" text-anchor="middle" font-size="10.5">33%</text>
+<path d="M649.0,200.0V117.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V200.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="664.0" y="110.9" text-anchor="middle" font-size="10.5">38%</text>
+<text x="648.0" y="216.0" text-anchor="middle" font-size="11">Nobody of the home</text>
+</svg>

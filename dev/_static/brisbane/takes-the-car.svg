@@ -6,49 +6,49 @@
 <rect x="184" y="38" width="11" height="11" rx="2" fill="var(--cg-focus, #6d28e8)"/>
 <text x="201.0" y="48.0" text-anchor="start">Model</text>
 <path d="M16,190h688" stroke="var(--cg-edge, #c9c4d4)"/>
-<path d="M23.2,190.0V94.1q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
-<text x="38.2" y="87.1" text-anchor="middle" font-size="10.5">88%</text>
-<path d="M55.2,190.0V86.2q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="70.2" y="79.2" text-anchor="middle" font-size="10.5">95%</text>
+<path d="M23.2,190.0V92.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="38.2" y="85.9" text-anchor="middle" font-size="10.5">89%</text>
+<path d="M55.2,190.0V86.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="70.2" y="79.4" text-anchor="middle" font-size="10.5">95%</text>
 <text x="54.2" y="206.0" text-anchor="middle" font-size="11">Bring someone</text>
-<path d="M99.7,190.0V97.1q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
-<text x="114.7" y="90.1" text-anchor="middle" font-size="10.5">86%</text>
-<path d="M131.7,190.0V100.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="146.7" y="93.9" text-anchor="middle" font-size="10.5">82%</text>
+<path d="M99.7,190.0V97.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="114.7" y="90.7" text-anchor="middle" font-size="10.5">85%</text>
+<path d="M131.7,190.0V100.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="146.7" y="93.4" text-anchor="middle" font-size="10.5">83%</text>
 <text x="130.7" y="206.0" text-anchor="middle" font-size="11">Together</text>
-<path d="M176.1,190.0V101.6q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
-<text x="191.1" y="94.6" text-anchor="middle" font-size="10.5">82%</text>
-<path d="M208.1,190.0V100.8q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="223.1" y="93.8" text-anchor="middle" font-size="10.5">82%</text>
+<path d="M176.1,190.0V103.3q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="191.1" y="96.3" text-anchor="middle" font-size="10.5">80%</text>
+<path d="M208.1,190.0V101.2q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="223.1" y="94.2" text-anchor="middle" font-size="10.5">82%</text>
 <text x="207.1" y="206.0" text-anchor="middle" font-size="11">Shopping</text>
-<path d="M252.6,190.0V103.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
-<text x="267.6" y="96.9" text-anchor="middle" font-size="10.5">80%</text>
-<path d="M284.6,190.0V105.5q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="299.6" y="98.5" text-anchor="middle" font-size="10.5">78%</text>
+<path d="M252.6,190.0V106.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="267.6" y="99.4" text-anchor="middle" font-size="10.5">77%</text>
+<path d="M284.6,190.0V106.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="299.6" y="99.7" text-anchor="middle" font-size="10.5">77%</text>
 <text x="283.6" y="206.0" text-anchor="middle" font-size="11">Errands</text>
-<path d="M329.0,190.0V106.2q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
-<text x="344.0" y="99.2" text-anchor="middle" font-size="10.5">77%</text>
-<path d="M361.0,190.0V108.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="376.0" y="101.4" text-anchor="middle" font-size="10.5">76%</text>
+<path d="M329.0,190.0V107.6q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="344.0" y="100.6" text-anchor="middle" font-size="10.5">76%</text>
+<path d="M361.0,190.0V109.8q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="376.0" y="102.8" text-anchor="middle" font-size="10.5">74%</text>
 <text x="360.0" y="206.0" text-anchor="middle" font-size="11">Visits</text>
 <path d="M405.4,190.0V109.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="420.4" y="102.4" text-anchor="middle" font-size="10.5">75%</text>
-<path d="M437.4,190.0V111.2q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="452.4" y="104.2" text-anchor="middle" font-size="10.5">73%</text>
+<path d="M437.4,190.0V111.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="452.4" y="104.7" text-anchor="middle" font-size="10.5">73%</text>
 <text x="436.4" y="206.0" text-anchor="middle" font-size="11">Work</text>
-<path d="M481.9,190.0V117.8q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
-<text x="496.9" y="110.8" text-anchor="middle" font-size="10.5">67%</text>
-<path d="M513.9,190.0V117.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="528.9" y="110.9" text-anchor="middle" font-size="10.5">67%</text>
+<path d="M481.9,190.0V119.6q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="496.9" y="112.6" text-anchor="middle" font-size="10.5">66%</text>
+<path d="M513.9,190.0V119.2q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="528.9" y="112.2" text-anchor="middle" font-size="10.5">66%</text>
 <text x="512.9" y="206.0" text-anchor="middle" font-size="11">Eat out</text>
-<path d="M558.3,190.0V135.0q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
-<text x="573.3" y="128.0" text-anchor="middle" font-size="10.5">52%</text>
-<path d="M590.3,190.0V130.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="605.3" y="123.9" text-anchor="middle" font-size="10.5">55%</text>
+<path d="M558.3,190.0V136.8q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="573.3" y="129.8" text-anchor="middle" font-size="10.5">50%</text>
+<path d="M590.3,190.0V131.8q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="605.3" y="124.8" text-anchor="middle" font-size="10.5">55%</text>
 <text x="589.3" y="206.0" text-anchor="middle" font-size="11">Leisure</text>
 <path d="M634.8,190.0V164.5q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="649.8" y="157.5" text-anchor="middle" font-size="10.5">25%</text>
-<path d="M666.8,190.0V168.2q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="681.8" y="161.2" text-anchor="middle" font-size="10.5">22%</text>
+<path d="M666.8,190.0V163.6q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V190.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="681.8" y="156.6" text-anchor="middle" font-size="10.5">26%</text>
 <text x="665.8" y="206.0" text-anchor="middle" font-size="11">School</text>
 </svg>

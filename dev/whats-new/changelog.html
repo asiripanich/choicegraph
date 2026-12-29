@@ -239,6 +239,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-estimates.html">Estimates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-run.html">Run</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-cars.html">Cars</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-lifts.html">School</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-calibration.html">Calibration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-roads.html">Traffic</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-reproduce.html">Reproduce</a></li>
@@ -433,6 +434,16 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>In the Brisbane example a parent really drives the child to school.</strong> Each child under 18 goes with a parent on the way to work, with a parent who drives only for it, or with nobody of the home,
+there and back. Two new models choose it, after the hours of the school and before the hours of work, so work fits around it, brothers and sisters share the car, and the car is out with that parent. For 93 of 100 rides of children to and from school someone of the home is on the road at that hour. It was 37, and the survey has 96.
+The example is estimated and calibrated again, with a stage of its own for these rides (<a class="reference internal" href="../brisbane-lifts.html"><span class="std std-doc">Who takes the children to school?</span></a>).</p></li>
+<li><p><strong>Two policies for schools to try in Brisbane.</strong> <code class="docutils literal notranslate"><span class="pre">walk_to_school_km</span></code> keeps the pupils who live nearer than that out of the car, and <code class="docutils literal notranslate"><span class="pre">primary_schools_later</span></code> and <code class="docutils literal notranslate"><span class="pre">high_schools_later</span></code> move the school day of these schools by 15 minutes to an hour.
+A file of zones, <code class="docutils literal notranslate"><span class="pre">school_times</span></code>, moves it for some schools only. <code class="docutils literal notranslate"><span class="pre">calibrated/scenarios/</span></code> has one of each (<a class="reference internal" href="../brisbane-lifts.html#what-a-planner-can-try"><span class="std std-ref">What a planner can try</span></a>).</p></li>
+<li><p><strong>A calibration can count a person's tours without those that an earlier step made</strong>, such as a parent's tours only to take a child to school (<code class="docutils literal notranslate"><span class="pre">isnull(school_escort_direction)</span></code>). It said that no model writes a column that the
+count reads (<a class="reference internal" href="../calibration-file.html#all-limitations"><span class="std std-ref">All limitations</span></a>).</p></li>
+<li><p><strong>A model of persons can read the logsum of a model of tours for each of its alternatives.</strong> With <code class="docutils literal notranslate"><span class="pre">logsums:</span></code> and an input that differs by alternative it stopped with <code class="docutils literal notranslate"><span class="pre">KeyError:</span> <span class="pre">'tours'</span></code>.</p></li>
+<li><p><strong>What they could choose opens on the decision with the most rules on who has an option.</strong> A rule that holds for many options counts once. It counted the options, so a model such as <code class="docutils literal notranslate"><span class="pre">stop_frequency</span></code>, with fifteen options
+under three rules, came before the choice of a mode.</p></li>
 <li><p><strong>Who gains, What did what and the AI chat know the groups of a scenario.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME</span> <span class="pre">--benefits</span></code> and <strong>Who gains</strong> start with a line for each group and one for everybody else (<code class="docutils literal notranslate"><span class="pre">--by</span> <span class="pre">groups</span></code>).
 <code class="docutils literal notranslate"><span class="pre">--parts</span></code> and <strong>What did what</strong> take each number of a group as a change of its own. In an AI chat, a change can be for a group, and the new tool <code class="docutils literal notranslate"><span class="pre">name_group</span></code> adds one to <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>
 (<a class="reference internal" href="../one-group.html#who-gains-and-what-each-change-did"><span class="std std-ref">For one group of people</span></a>).</p></li>

@@ -238,6 +238,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../../brisbane-estimates.html">Estimates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../brisbane-run.html">Run</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../brisbane-cars.html">Cars</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../brisbane-lifts.html">School</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../brisbane-calibration.html">Calibration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../brisbane-roads.html">Traffic</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../brisbane-reproduce.html">Reproduce</a></li>
@@ -866,7 +867,7 @@
             <span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
         <span class="p">)</span>
         <span class="n">base</span> <span class="o">=</span> <span class="n">choosers</span><span class="o">.</span><span class="n">drop</span><span class="p">([</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">keys</span><span class="o">.</span><span class="n">columns</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">choosers</span><span class="o">.</span><span class="n">columns</span><span class="p">])</span>
-        <span class="k">return</span> <span class="n">sub</span><span class="o">.</span><span class="n">repeated_logsums</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="p">,</span> <span class="n">base</span><span class="p">,</span> <span class="n">uniq</span><span class="p">,</span> <span class="n">stop</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_logsum_stop</span><span class="p">)[:,</span> <span class="n">inverse</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">sub</span><span class="o">.</span><span class="n">repeated_logsums</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="p">,</span> <span class="n">base</span><span class="p">,</span> <span class="n">uniq</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">choosers</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_logsum_stop</span><span class="p">)[:,</span> <span class="n">inverse</span><span class="p">]</span>
 
 <div class="viewcode-block" id="Evaluator.eval">
 <a class="viewcode-back" href="../../api/engine.html#choicegraph.evaluator.Evaluator.eval">[docs]</a>
