@@ -5002,6 +5002,22 @@ def test_a_browser_tab_does_not_say_that_it_gets_the_quiet_map(shaped, page):
     sees(page, "A browser tab can't fetch the quiet map", ".zm-credit")
 
 
+def test_a_map_that_the_browser_lost_is_drawn_again_when_somebody_comes_back_to_it(shaped, page):
+    """Safari may empty every canvas while the page is out of sight."""
+    page.emulate_media(reduced_motion="reduce")
+    go(page, shaped, address("base", WORKERS, 1, workplace(shaped)["id"]))
+    page.locator(".zm-mini").first.wait_for()
+    page.wait_for_timeout(300)
+    drawn = lambda: page.locator(".zm-ground, .zm-mini").evaluate_all("all => all.map((canvas) => canvas.toDataURL())")
+    before = drawn()
+    page.locator(".zm-ground, .zm-mini").evaluate_all(
+        "all => all.forEach((k) => k.getContext('2d').clearRect(0, 0, k.width, k.height))"
+    )
+    assert len(before) > 1 and not set(before) & set(drawn())
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    once(page, drawn, lambda now: now == before)
+
+
 def test_a_map_from_an_address_of_ones_own(shaped, browser):
     asked = []
     window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")

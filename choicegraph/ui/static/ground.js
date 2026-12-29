@@ -112,6 +112,18 @@ export function fetchSquares(ground, list, then) {
   }
 }
 
+// Safari may end the process that holds what canvases show, above all on a phone while the page is out of sight, and says nothing of it: they
+// are empty then. This one is there to tell: with it went the squares that were painted here, and they are painted again
+const witness = document.createElement("canvas").getContext("2d", { alpha: false });
+const holds = () => witness.getImageData(9, 9, 1, 1).data[0] === 255;
+const mark = () => { witness.fillStyle = "#fff"; witness.fillRect(0, 0, 300, 150); };
+mark();
+export function forgetLost() {
+  if (holds()) return;
+  mark();
+  for (const [key, { picture }] of squares) if (picture instanceof HTMLCanvasElement) squares.delete(key);
+}
+
 // ---------------------------------------------------------------------- the drawing
 export const across = (lon) => (lon + 180) / 360;  // from the west of the world to its east, 0 to 1
 export const down = (lat) => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2;
