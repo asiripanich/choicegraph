@@ -285,14 +285,34 @@ def _by_thread() -> dict[str, float]:
     return got
 
 
-def _measure_cpu(item, phase):
-    import faulthandler
+_NOW = {"since": 0.0, "what": "", "seen": []}
 
+
+def _sampler() -> None:
+    import threading
+    import traceback
+
+    main = threading.main_thread().ident
+    while True:
+        time.sleep(0.2)
+        if _NOW["since"] and time.time() - _NOW["since"] > 0.5:
+            names = {t.ident: t.name for t in threading.enumerate()}
+            for ident, frame in list(sys._current_frames().items()):
+                if ident != threading.get_ident():
+                    lines = traceback.format_stack(frame)[-6 if ident == main else -2 :]
+                    _NOW["seen"].append(f"{time.time() - _NOW['since']:.1f} s {names.get(ident)}: " + " < ".join(line.split(chr(10))[0].strip()[-90:] for line in reversed(lines)))
+
+
+def _measure_cpu(item, phase):
+    import threading
+
+    if not any(t.name == "sampler" for t in threading.enumerate()):
+        threading.Thread(target=_sampler, name="sampler", daemon=True).start()
+    _NOW["seen"], _NOW["since"] = [], time.time()
     threads, times, full, wall = _by_thread(), os.times(), _FULL_COLLECTIONS["cpu"], time.time()
     start = _cpu_seconds()
-    faulthandler.dump_traceback_later(0.8, repeat=True, file=_TRACE)
     yield
-    faulthandler.cancel_dump_traceback_later()
+    _NOW["since"] = 0.0
     took = _cpu_seconds() - start
     setattr(item, f"stash_cpu_{phase}", took)
     if _is_quick(item) and (took > 1.2 or time.time() - wall > 1.2):
@@ -301,7 +321,7 @@ def _measure_cpu(item, phase):
         kids = now.children_user + now.children_system - times.children_user - times.children_system
         print(
             f"TOOK {time.time():.1f} {item.nodeid} {phase}: {took:.2f} s counted, {time.time() - wall:.2f} s on the clock, user {now.user - times.user:.2f}, "
-            f"system {now.system - times.system:.2f}, children {kids:.2f}, full collections {_FULL_COLLECTIONS['cpu'] - full:.2f}, by thread {more}",
+            f"system {now.system - times.system:.2f}, children {kids:.2f}, full collections {_FULL_COLLECTIONS['cpu'] - full:.2f}, by thread {more}" + "".join(f"\nSEEN {line}" for line in _NOW["seen"][:60]),
             file=_TRACE,
             flush=True,
         )

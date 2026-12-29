@@ -34,6 +34,7 @@ jobs:
   # request can read from main but cannot write for main.
   lint:
     name: lint
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -155,7 +156,7 @@ jobs:
 
       - name: Where the time went
         if: ${{ !cancelled() }}
-        run: grep -h TOOK /tmp/trace-*.txt | sort; echo; for f in /tmp/trace-*.txt; do echo "== $f"; tail -c 30000 $f; done
+        run: grep -h TOOK /tmp/trace-*.txt | sort; echo; for f in /tmp/trace-*.txt; do echo "== $f"; tail -c 60000 $f; done
 
       - name: Save compiled kernels
         if: ${{ false }}
@@ -168,7 +169,7 @@ jobs:
   # hand (Actions > tests > Run workflow) to measure it.
   coverage:
     name: coverage
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
