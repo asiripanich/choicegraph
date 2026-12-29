@@ -88,7 +88,7 @@ that the bar runs past](ui-calibrate-counts.png)
 
 ## A trial where the answer is known
 
-The people of 25 zones in San Francisco drive on the roads of the Bay Area ([the `mtc_small` project](examples.md)). For the trial, one run gets two constants
+The people of 25 zones in San Francisco drive on the roads of the Bay Area ([the `mtc/loop` project](examples.md#mtcloop)). For the trial, one run gets two constants
 changed: going to work without a car is liked better by 0.6, and going elsewhere by 0.3. The cars that this run puts across five lines through the city, each count
 off by 5% at random, are the counts. Then the calibration starts from the project as it was, and sees three of the five lines.
 
@@ -122,10 +122,14 @@ Counts say how many cars passed. They do not say who drove, where to or why, and
 **When the counts cannot be met**, the roads or the trips that no household makes (trucks, visitors, people from outside) may be what is
 wrong. Look at the counts where they are furthest off before you let more numbers move.
 
-## Limitations
+## What it can't do, and what to do instead
 
-- **Vehicles, of all classes together.** Trucks and cars counted apart cannot be told apart yet.
-- **The volumes of the last road assignment of the run.** Times, speeds and riders of transit lines are no targets.
-- **The whole region.** `od_matrices` has to scale the trips of a sample up to everybody (`scale:`), as for any assignment.
-- **The first step is a guess**, as nothing says beforehand what a shift does to the counts. Each pass shows it, and the next step goes by that. Keep
-  `move:` narrow.
+- **It can't tell trucks from cars.** Where 900 cars and 100 trucks passed, it aims at 1,000 vehicles. If the model has only the residents' cars, it
+  makes them drive more to fill the gap. So [put the trucks on the roads](extensions/aequilibrae.md#traffic-the-models-dont-make) from a file, or take them off the count.
+- **It can't aim at speeds, or at riders of a transit line**, only at the vehicles of the run's last road assignment. For riders, use shares of modes
+  from a survey as targets.
+- **It needs the traffic of everybody.** The cars of a tenth of the households are far below any count. A run with `--sample 10%` counts each trip ten
+  times by itself. But if your households file is already a sample, a tenth of the region say, tell the assignment so: `scale: 10` in
+  [its settings](extensions/aequilibrae.md#the-assignment-step).
+- **Its first step is a guess.** Nothing says beforehand how many cars leave a road when people like walking a little more. The first pass tries it, and
+  each later one goes by what the last one showed. Keep `move:` narrow, so that a wrong guess can't go far.

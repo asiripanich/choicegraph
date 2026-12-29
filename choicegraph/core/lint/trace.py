@@ -4,7 +4,7 @@ Worked out from what each step reads and writes (core.packages.depends), with no
 adds rows to a table, or reads the whole table, meets every column of it and is listed as such, and so is a step that
 reads the column through a derived one that is worked out from it.
 
-    t = trace(describe("examples/mtc_small"), "tours.tour_mode", declarations)
+    t = trace(describe("examples/mtc/loop"), "tours.tour_mode", declarations)
     t.written   # the steps that write it, in run order
     t.read      # the steps that read it
 """

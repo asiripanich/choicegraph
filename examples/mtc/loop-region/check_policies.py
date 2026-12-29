@@ -1,6 +1,6 @@
 """Is each policy's result what a planner would expect? For the scenarios of policies.py, once they have run.
 
-    uv run python examples/mtc_region/check_policies.py WORK [--base base] [--prefix ""] [downtown_charge ...]
+    uv run python examples/mtc/loop-region/check_policies.py WORK [--base base] [--prefix ""] [downtown_charge ...]
 
 Reads what the runs saved (the trips, the roads' and the transit lines' volumes) and works the figures out by itself, so it also
 checks `choicegraph compare`. EXPECTED says for each scenario which figures should move, and how far, as a range in percent. The

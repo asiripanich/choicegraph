@@ -1,6 +1,6 @@
-"""Cut the test survey from what examples/mtc_estimation/build.py downloads: ActivitySim's estimation example.
+"""Cut the test survey from what examples/mtc/estimate/build.py downloads: ActivitySim's estimation example.
 
-    python examples/mtc_estimation/build.py WORK
+    python examples/mtc/estimate/build.py WORK
     python tests/data/asim_estimation/make_data.py WORK
 
 Keeps the households, people, zones and columns that the models of car ownership and free parking read. What those models take
@@ -21,7 +21,7 @@ from choicegraph import Project
 from choicegraph.core.settings.project_decl import ProjectDecl
 
 OUT = Path(__file__).resolve().parent
-sys.path.insert(0, str(OUT.parents[2] / "examples" / "mtc_estimation"))
+sys.path.insert(0, str(OUT.parents[2] / "examples" / "mtc" / "estimate"))
 from build import COMMIT
 
 HOUSEHOLDS = ["household_id", "home_zone_id", "income", "hhsize", "HHT", "auto_ownership", "num_workers"]

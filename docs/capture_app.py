@@ -3,7 +3,7 @@
     uv run --group browser --extra mcp --extra aequilibrae --with pillow python docs/capture_app.py DATA WORK [GROUP ...]
 
 DATA is the folder that `scripts/data_pack.sh use DATA skims region-5k region-50k region-full` makes, and WORK a folder for the projects that are
-photographed. The inputs of examples/mtc_small must be there (its README fetches them). Without a GROUP all of them are taken; `--list` says what each
+photographed. The inputs of examples/mtc/loop must be there (its README fetches them). Without a GROUP all of them are taken; `--list` says what each
 one shows and which script of this folder takes it. `--out DIR` puts the pictures there and not in docs/, to look at them first, and
 `--chromium PATH` is a browser to use instead of Playwright's own.
 
@@ -26,7 +26,7 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-SMALL = ROOT / "examples/mtc_small/inputs"
+SMALL = ROOT / "examples/mtc/loop/inputs"
 BRISBANE = ROOT / "examples/brisbane"
 SAMPLE = ("--sample", "100000", "--flow", "models")  # of the people of South East Queensland
 
@@ -63,7 +63,7 @@ def riders(file: Path) -> None:
 def bay_area(work: Path) -> None:
     """The whole Bay Area with its roads: 50,000 households, today and with dearer driving."""
     if not (work / "roads").exists():
-        step(sys.executable, ROOT / "examples/mtc_region/build.py", work / "roads", "--other-traffic")
+        step(sys.executable, ROOT / "examples/mtc/loop-region/build.py", work / "roads", "--other-traffic")
         riders(work / "roads/project/project.yaml")
     for run, words in (("base", ()), ("dearer_driving", ("--scenario", "dearer_driving"))):
         if not (work / "roads/project/runs" / run / "run.json").exists():

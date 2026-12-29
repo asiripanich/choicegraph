@@ -484,7 +484,7 @@ def test_a_run_of_another_version_says_so_and_is_not_stale_for_it(run, capsys):
 
 def test_every_file_a_spec_names_is_one_of_its_steps_files():
     """Its table of probabilities, its alternatives, the specs it names and their own files."""
-    decl = ProjectDecl.load(EXAMPLES / "mtc_small")
+    decl = ProjectDecl.load(EXAMPLES / "mtc" / "loop")
     models = Models(decl, decl.declarations(["activitysim"]))
     steps = {s.label: s for s in models.declarations.packages["activitysim"].steps}
 

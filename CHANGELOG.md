@@ -5,6 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The four MTC examples are in one folder, `examples/mtc`.** `mtc_small` is now `examples/mtc/loop`, `mtc_region` is `examples/mtc/loop-region`, `mtc_estimation` is `examples/mtc/estimate`
+  and `mtc_segments` is `examples/mtc/shares`. The new [`examples/README.md`](https://github.com/asiripanich/choicegraph/tree/main/examples#readme) says which example to open for what. A run of the small loop is now of a project named
+  `loop`, and of the fractional one `shares`. No choice changes.
 - **The Explain tab of the browser app begins with what a choice became, where a later step changed it.** A child whom a parent drives to school stood under the heading **School bus**, the mode that the child's own trip had chosen,
   while the timeline showed a car. The heading is now **Shared car, 2**, with why it changed, and below it stands what the child would have chosen alone, with its chance. It is the same for a place, an hour or a number of stops,
   and a trip leads to the choice of its place also where that was changed. A project says why its own step changes a choice under `changes:` of its `words.yaml` ([One choice](docs/ui-results.md#one-choice)).

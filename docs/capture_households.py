@@ -3,9 +3,9 @@ docs/models/inputs.md show, and docs/ui-other-region.png.
 
     uv run --group browser --with pillow python docs/capture_households.py DATA OUT_DIR WORK [CHROMIUM]
 
-DATA is the folder with the inputs of examples/mtc_small (its README fetches them), and CHROMIUM a browser to use instead of Playwright's own. Five
+DATA is the folder with the inputs of examples/mtc/loop (its README fetches them), and CHROMIUM a browser to use instead of Playwright's own. Five
 projects are made in WORK and run once, in about 6 minutes on 4 cores: `story/myregion`, which extends the MTC starter with method: eet, which keeps
-the random draws; `quickstart/myregion`, the starter's own files, as docs/quickstart.md makes it; `mtc_small`; the small
+the random draws; `quickstart/myregion`, the starter's own files, as docs/quickstart.md makes it; `loop`; the small
 Brisbane that scripts/ui_tab/build.py makes (9 MB); and ARC's example, which examples/activitysim/build.py downloads (55 MB). A project that is there already is only photographed.
 
 The page tells the story of one household: another one, or a change that moves its choices, needs other words in docs/ui-results.md.
@@ -20,6 +20,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from capture_map import lay_under
 from PIL import Image
 from playwright.sync_api import Browser, FloatRect, Locator, Page, sync_playwright
 
@@ -121,8 +122,8 @@ def school(camera: Camera) -> None:
     camera.settled()
     page.get_by_role("button", name=re.compile("^Where to go to school")).first.click()
     camera.settled()
-    page.get_by_role("button", name="Streets").click()
-    page.wait_for_timeout(5000)  # the pictures of the streets
+    lay_under(page, "Quiet")
+    page.wait_for_timeout(2000)  # the map is painted
     camera.shoot("ui-household-streets")
 
 
@@ -161,9 +162,9 @@ def quickstart(data: Path, project: Path) -> None:
     choicegraph(project, "run")
 
 
-def mtc_small(data: Path, project: Path) -> None:
+def loop(data: Path, project: Path) -> None:
     shutil.copytree(
-        HERE / "examples/mtc_small", project, ignore=shutil.ignore_patterns("runs", "inputs", ".choicegraph")
+        HERE / "examples/mtc/loop", project, ignore=shutil.ignore_patterns("runs", "inputs", ".choicegraph")
     )
     inputs(data, project)
     choicegraph(project, "run")
@@ -200,8 +201,8 @@ def opened(browser: Browser, project: Path, out: Path) -> Iterator[Camera]:
 
 def main(data: Path, out: Path, work: Path, chromium: str | None = None) -> None:
     work.mkdir(parents=True, exist_ok=True)
-    made = {name: work / name for name in ("story/myregion", "quickstart/myregion", "mtc_small", "brisbane", "arc")}
-    for project, make in zip(made.values(), (story, quickstart, mtc_small, small_brisbane, arc), strict=True):
+    made = {name: work / name for name in ("story/myregion", "quickstart/myregion", "loop", "brisbane", "arc")}
+    for project, make in zip(made.values(), (story, quickstart, loop, small_brisbane, arc), strict=True):
         if not project.exists():
             project.parent.mkdir(exist_ok=True)
             make(data, project)
@@ -221,7 +222,7 @@ def main(data: Path, out: Path, work: Path, chromium: str | None = None) -> None
             changed(camera)
         for project, key, name, (wide, high) in (
             ("quickstart/myregion", STARTER, "ui-household-starter", (WIDE, 760)),
-            ("mtc_small", LOOP, "ui-household-mtc", (WIDE, 780)),
+            ("loop", LOOP, "ui-household-mtc", (WIDE, 780)),
             ("arc", STUDENT, "ui-other-region", (1180, 520)),
         ):
             with opened(browser, made[project], out) as camera:

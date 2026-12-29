@@ -90,7 +90,7 @@ def _draw_graphs() -> None:
     docs always match the code that builds them."""
     out = DOCS / "_generated" / "graphs"
     out.mkdir(parents=True, exist_ok=True)
-    folder = str(ROOT / "examples" / "mtc_small")
+    folder = str(ROOT / "examples" / "mtc" / "loop")
     for command, name in {"graph": "mtc-loop.html", "tables": "mtc-loop-tables.html"}.items():
         cmd = [sys.executable, "-m", "choicegraph", command, folder, "-o", str(out / name)]
         subprocess.run(cmd, check=True, cwd=ROOT, capture_output=True, encoding="utf-8")

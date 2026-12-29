@@ -1,9 +1,9 @@
-"""examples/mtc_estimation: the adapters that make ActivitySim's survey files what the models read, and the fit of the models
+"""examples/mtc/estimate: the adapters that make ActivitySim's survey files what the models read, and the fit of the models
 of car ownership and free parking beside the estimates that ActivitySim publishes. The survey of that fit is checked in
 (tests/data/asim_estimation). The nightly job (.github/workflows/nightly.yml) downloads the whole example and fits its 24
 models:
 
-    python examples/mtc_estimation/build.py WORK
+    python examples/mtc/estimate/build.py WORK
     CHOICEGRAPH_ESTIMATION_WORK=WORK pytest --runbenchmark -m benchmark tests/test_example_mtc_estimation.py
 """
 
@@ -26,7 +26,7 @@ from mtcdata import DATA, asim_configs
 SAVED = "hh_work_auto_savings_ratio"
 SHOPS = "entities: {zones: {key: zone_id, attrs: [auPkRetail, auOpRetail, trPkRetail, trOpRetail, nmRetail]}}\n"
 ROOT = Path(__file__).resolve().parents[1]
-SURVEY = ROOT / "examples" / "mtc_estimation" / "survey"
+SURVEY = ROOT / "examples" / "mtc" / "estimate" / "survey"
 # The log-likelihood of each fit of the example, at ActivitySim's coefficients and fitted. ActivitySim publishes the first
 # three starts, and the fits of cars (-1732.44, with more coefficients free) and parking; the example's README compares.
 LOG_LIKELIHOODS = {
@@ -164,7 +164,7 @@ def test_the_estimates_are_those_that_activitysim_publishes(tmp_path, capsys) ->
 @pytest.mark.benchmark
 def test_the_models_of_the_example_fit_as_the_readme_says(monkeypatch, capsys) -> None:
     if not (work := os.environ.get("CHOICEGRAPH_ESTIMATION_WORK")):
-        pytest.skip("set CHOICEGRAPH_ESTIMATION_WORK to the folder that examples/mtc_estimation/build.py made")
+        pytest.skip("set CHOICEGRAPH_ESTIMATION_WORK to the folder that examples/mtc/estimate/build.py made")
     project = Path(work).resolve() / "project"
     found = {}
     for name in ("modes", "destinations", "frequencies", "days", "stops"):

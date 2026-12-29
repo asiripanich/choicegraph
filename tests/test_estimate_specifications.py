@@ -5,6 +5,7 @@ import json
 import math
 import os
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import polars as pl
@@ -98,6 +99,7 @@ def test_one_that_holds_the_other_is_told_by_a_ratio_and_others_by_closeness(cit
     nothing = compared(city, None, "rich")  # people did not choose by it, so it shows nothing
     assert (nothing.test, nothing.better) == (comparison.RATIO, "first") and nothing.chance > comparison.LEVEL
     assert "is enough: the 3 more coefficients of rich add nothing" in nothing.said("the project's", "rich")
+    assert "in 100% of surveys" in replace(nothing, chance=0.9999).said("the project's", "rich")
     apart = compared(city, None, "other")
     assert apart.test == comparison.CLOSENESS and apart.better is None
     assert compared(city, "other", None).value == pytest.approx(-apart.value)

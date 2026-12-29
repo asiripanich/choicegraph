@@ -264,45 +264,51 @@ Step 4 is `newton`. The [other methods](#methods) solve in their own way.
 
 ## All limitations
 
-**What can be calibrated from probabilities.** The summary's table must be the model's chooser table: tour mode shares of `tours`, for
-one. Every other number is [counted from each rerun](calibration-targets.md#any-number-a-run-gives), which needs a `link:`, or only
-reported, with `objective: false`. Lint names such a target. Counted this way are:
+A calibration has two ways to see what a shift does to a target:
 
-- trips by the mode of their tour, and any other summary of a table that is not the choosers' (the tours and stops that a frequency model makes are the exception, see the table below)
-- Python summaries, and `min` and `max`
+| | How | Good to know |
+| --- | --- | --- |
+| **From the probabilities** | works out from the model what share of the people would choose otherwise, without a run | fast: [two passes](#time-and-memory) in the examples below |
+| **[Counted from each rerun](calibration-targets.md#any-number-a-run-gives)** | runs the model again and looks | works for any number a run gives, needs more passes, and a `link:` that says which shift moves the target |
+
+**Only the summary of a model's own choosers comes from its probabilities**, such as the modes of `tours`. The ones below are counted from each rerun, and lint
+names each one. Give them a `link:`, or only watch them with `objective: false`:
+
+- a summary of another table, such as trips by the mode of their tour. The tours and stops that a frequency model makes are the exception, see the table below
+- a summary written in Python, and a `min` or `max`
 - [traffic counts](calibration-counts.md)
-- a target of a model that only [the code of another step](models/steps.md#steps-that-use-other-models) runs. Its coefficients move like those of any other
-- a target of nothing but models a call cannot stand in for: destination models over every zone without `sample:`, models of an
-  extension kind that is not a plain model step, and models that choose in rounds but keep none of their alternatives' columns.
-  Beside other models, these count as the run drew them
+- a target of a model that only [the code of another step](models/steps.md#steps-that-use-other-models) runs. Its coefficients can move like any other's
+- a target of nothing but models that can't be asked for their probabilities alone: a destination model over every zone without `sample:`, a model of an
+  extension that is no plain model step, and one that chooses in rounds and keeps none of its options' columns. Beside other models, these count
+  as the run drew them
 
-**What cannot be calibrated.**
+**What can't be calibrated, and what to do instead:**
 
-- **Models inside a loop**, from their probabilities. A target [counted from each rerun](calibration-targets.md#any-number-a-run-gives) runs the loop in
-  each pass. For others use [a flow without the loop](calibration-targets.md#a-project-with-a-demand-and-supply-loop).
-- **Road times, vehicle distance and matrices.** Road times are held as they are, unless a target of
-  [traffic counts](calibration-counts.md) runs the roads in each pass.
-- **[Constants](models/inputs.md) (`c.name`)**, entity choices, and rows that extension kinds read from their own files. Make a number a
-  coefficient to calibrate it.
+- **A model inside a loop**, from its probabilities. Calibrate [the demand without the loop](calibration-targets.md#a-project-with-a-demand-and-supply-loop),
+  or use a target that is [counted from each rerun](calibration-targets.md#any-number-a-run-gives), which runs the loop in each pass.
+- **Road times, distances driven and matrices.** Road times stay as they are, unless [traffic counts](calibration-counts.md) are a target: then each pass
+  runs the roads too.
+- **[Constants](models/inputs.md) (`c.name`)**, choices of whole [entities](concepts/entities.md), and rows that an extension reads from its own files.
+  Write the number as a coefficient, and it can move.
 
-**It is not estimation.** The shifts have no standard errors. Many shifts against few target rows follow noise: keep shifts fewer
-than target rows, set limits, and read [how far each could be off](calibration-targets.md#does-anything-hold-this-shift).
+**It is not estimation.** A shift has no standard error. With many shifts and few target rows it follows noise: keep fewer shifts than target
+rows, set limits, and read [how far each could be off](calibration-targets.md#does-anything-hold-this-shift).
 
-**It runs in one process.** No [blocks](workers-memory-chunks.md), and no worker processes.
+**It runs in one process**, without [blocks](workers-memory-chunks.md) or workers. If the memory is too small, calibrate on a sample.
 
-**What some models do differently:**
+**Some models need more passes, or count in another way:**
 
-| case | what to expect |
+| Case | What happens |
 | --- | --- |
-| **Two models behind one target**, as the hours of drive-alone work tours (the start, then the mode), the distance of car tours (the destination, then the mode), or tour frequency for persons with a mandatory day pattern | the last model is worked out for each of its alternatives. The earlier one counts as the run drew it, weighted by the chance of that choice at the shifts tried, so its shifts are found with its drawing noise. Lint says which models |
-| **A target that reads a choice of other rows too**, as persons whose household all stay home | is not worked out from that model, whose choices count as the run drew them. Lint says so |
-| **Day pattern** | a summary of the members' own patterns (`share_of: cdap_activity`, by person type) is worked out from what the household's joint choice gives each member |
-| **Tour frequency**: tours per person (`value: num_non_mand`, or a count) and tours by purpose (`from: tours, share_of: tour_type`) | is worked out from the frequency model's probabilities, with the tours that each alternative makes. The summary may read only what the frequency step gives its tours (type, numbers, `set:` and `links:` columns), and columns that no later step fills. So `isnull(school_escort_direction)` leaves out the tours that [school escorting](extensions/activitysim/school-escorting.md) made only for a school. Tours of another category (`tour_category == 'joint'`) belong to the model that makes them. Rows that a later model adds (at-work subtours) count as the run drew them |
-| **Stop frequency**: trips per tour, stops by direction | the same. Where a later step takes rows away or gives them new keys (school escorting puts its own trips in an escorted half tour, trip destination drops stops that found no zone), those choosers' rows count as the run left them and answer no shift. Lint says which steps can do it |
-| **Time of day** (`start`, `end`) | each round is worked out on the hours the run drew for the rounds before it, so a later round answers a shift of an earlier one only through the next pass |
-| **Shadow pricing by simulation** | sends choosers of full zones to choose again, so the values the run drew are calibrated, and the probabilities say only how they answer a shift. It needs more passes and ends less exactly: the joint example with it took 6 passes and ended with 25 of 26 rows inside (165 s). The other shadow pricing methods are computed with the prices the run settled on. They have not been measured |
-| **Cars that a home shares**, and [park-and-ride lots that fill up](extensions/activitysim/park-and-ride.md#when-a-lot-is-full) | the tours that find none [choose again](extensions/activitysim/household-cars.md), so here too the values the run drew are calibrated: how people travel in the end, not how they would with a car for everyone |
-| **A choice that a later step changes** | [see above](#when-a-later-step-changes-the-choice) |
+| **Two models behind one target.** The hours of drive-alone work tours come from the start hour, then the mode. The same holds for the distance of car tours (destination, then mode), and tour frequency for persons with a mandatory day | The last model comes from its probabilities. The first counts as the run drew it, so its shifts have the noise of that draw in them. Lint says which models |
+| **A target that looks at other people's choices too**, such as persons whose household all stay home | It counts as the run drew it. Lint says so |
+| **Day pattern** | Each person's share is worked out from the choice that the household makes together (`share_of: cdap_activity`, by person type) |
+| **Tour frequency**: tours per person (`value: num_non_mand`, or a count), and tours by purpose (`from: tours, share_of: tour_type`) | It is worked out from the model's probabilities, times the tours that each option makes. The summary may read only what the frequency step gives its tours (type, numbers, `set:` and `links:` columns), and columns that no later step fills. So `isnull(school_escort_direction)` leaves out the tours that [school escorting](extensions/activitysim/school-escorting.md) made only for a school. Tours of another category (`tour_category == 'joint'`) belong to the model that makes them. Tours that a later model adds (at-work subtours) count as the run drew them |
+| **Stop frequency**: trips per tour, stops by direction | The same. A later step may take stops away or renumber them: school escorting puts its own trips in an escorted half tour, and trip destination drops a stop that found no zone. Those people count as the run left them, and no shift moves them. Lint says which steps can do it |
+| **Time of day** (`start`, `end`), for people with several tours | The second tour is fitted round the first as the run drew it. So a shift that moves the first shows in the second only in the next pass |
+| **Shadow pricing by simulation** sends people whose zone is full to choose again | What they chose in the end is calibrated, and the probabilities only say which way a shift goes. It needs more passes and ends less exactly: the joint example took 6 passes and ended with 25 of 26 rows inside (165 s). The other ways of shadow pricing use the prices that the run settled on. They have not been measured |
+| **Cars that a home shares**, and [park-and-ride lots that fill up](extensions/activitysim/park-and-ride.md#when-a-lot-is-full) | Those who find none [choose again](extensions/activitysim/household-cars.md). So here too the target is how people travel in the end, not how they would with a car for everyone |
+| **A later step changes the choice**, such as a child who gets the mode of the parent's tour | [See above](#when-a-later-step-changes-the-choice) |
 
 ## Time and memory
 

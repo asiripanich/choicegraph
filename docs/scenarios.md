@@ -30,7 +30,7 @@ Here it is one small file.
 
 ## Write one
 
-`examples/mtc_small/scenarios/dearer_driving.yaml` makes driving dearer:
+`examples/mtc/loop/scenarios/dearer_driving.yaml` makes driving dearer:
 
 ```yaml
 # scenarios/dearer_driving.yaml
@@ -281,7 +281,7 @@ shadow prices: start from those of runs/base; --cold starts afresh
 ```
 
 **A [loop](models/loops.md)** between demand and supply starts from the base's final road times, which saves passes when the scenario leaves
-the roads much as they were. On `examples/mtc_small` (5,000 households) the base takes 3 passes and a scenario that changes nothing 2.
+the roads much as they were. On `examples/mtc/loop` (5,000 households) the base takes 3 passes and a scenario that changes nothing 2.
 `dearer_driving` takes 4 with or without this start, as a handful of its about 350 car trips can add a pass.
 The two `dearer_driving` runs ended 1.3% apart in vehicle hours.
 

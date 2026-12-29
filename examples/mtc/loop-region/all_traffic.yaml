@@ -1,4 +1,4 @@
-# The classes of mtc_small's classes.yaml, and the traffic that the households' own cars leave out (build.py --other-traffic).
+# The classes of examples/mtc/loop's classes.yaml, and the traffic that the households' own cars leave out (build.py --other-traffic).
 # `trips:` names matrices of other_traffic.omx (benchmarks/aequilibrae/other_traffic.py), vehicles for the whole region.
 classes:
   # cars from outside the region use the roads at the same cost as the region's own, so they share a class

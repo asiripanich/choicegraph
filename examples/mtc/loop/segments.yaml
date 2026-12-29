@@ -1,5 +1,5 @@
 # The parts of the population to look at, for `choicegraph compare` and the Results tab of `choicegraph ui`:
-#   choicegraph compare dearer_driving examples/mtc_small --segment low_income
+#   choicegraph compare dearer_driving examples/mtc/loop --segment low_income
 low_income:
   description: households under $50,000
   households: income < 50000

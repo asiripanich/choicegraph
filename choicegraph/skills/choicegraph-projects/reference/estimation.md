@@ -35,7 +35,7 @@ $ choicegraph estimate modes my_project --accept          # make them the projec
 | day patterns, or who goes on a joint tour | [Choices made together](estimation-models.md#choices-made-together) |
 | vehicle types, or the vehicle of a tour | [Vehicles](estimation-models.md#vehicles) |
 
-To see a fit before you write your own, run [`examples/mtc_estimation`](https://cg.amarin.dev/stable/examples.html#mtc_estimation): it fetches a survey and
+To see a fit before you write your own, run [`examples/mtc/estimate`](https://cg.amarin.dev/stable/examples.html#mtcestimate): it fetches a survey and
 fits 24 models in about a minute and a half.
 
 ## Estimate a model
@@ -417,18 +417,20 @@ line the two agree:
   So they check the tool, and say nothing about how far people travel.
 - **Tour and trip modes** are not in the chart. ActivitySim's tool fits them a little differently from how ActivitySim runs them.
   With the same model and the same coefficients the two agree within 0.005 standard errors.
-  [The example's README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_estimation#readme) says what differs.
+  [The example's README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/estimate#readme) says what differs.
 - ActivitySim made this survey with a model run. It checks the tool, not how San Francisco travels.
 
 </details>
 
 For a fit to a real survey, see [the estimates of South East Queensland](https://cg.amarin.dev/stable/brisbane-estimates.html).
 
-## What it cannot do yet
+## Two traps
 
-- **Escorted schoolchildren.** In a project with ActivitySim's school escorting, a step after tour mode choice gives a child who is
-  driven to school the driver's mode. So give those tours an empty weight: otherwise the fit takes the ride for the child's
-  own choice, and the school coefficients come out wrong.
-- **A Python function of `prepare:`** reads the survey's tables whole. The hours that later models choose are empty for
-  it, as in a run, but the tours they make are there. Lint names the models that have one.
+- **A child who is driven to school did not choose the car.** In a project with ActivitySim's school escorting, a later step gives the child the mode of
+  the parent who drives. The survey says "car" for that child, and the fit would take it for the child's own choice: the school coefficients come out
+  too much in favour of the car. *What to do:* give those tours an empty [weight](#weights-of-the-survey), which leaves them out.
+- **Your own Python in `prepare:` can see too much.** A survey holds the whole day from the start. At work tours, a run has made no shopping tours
+  yet, but the survey's table has them. A function that counts a person's other tours finds 3 in the survey and 0 in a run, and the fitted coefficient
+  is wrong. *What to do:* have the function keep only the rows that earlier steps make, such as those of one `tour_category`. Lint names each model
+  that has such a function. The hours that later models choose are empty in both.
 

@@ -10,7 +10,7 @@ the day (by time of day, over the period), as a share of the mean count.
 
 What goes over the region's edge is no result of a model: other_traffic.py puts the gateways' counted traffic there, so those
 places have a table of their own. The trucks of four or more axles in the truck census are set beside the class TRUCK_LARGE of a run
-that has one (`examples/mtc_region/build.py --other-traffic`).
+that has one (`examples/mtc/loop-region/build.py --other-traffic`).
 """
 
 import sys
