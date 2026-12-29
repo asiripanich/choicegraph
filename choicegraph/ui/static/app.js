@@ -134,6 +134,9 @@ function App() {
   const setScreen = (s) => { if (s !== place.screen) visit(last.current[s]); };
 
   const reading = useRef(0);  // the last time the project was asked for: an answer to one before may be from before an edit
+  const answered = useRef(false);  // an edit has answered with the open step since that was asked for
+  const edited = (s) => { answered.current = true; setStep(s); };
+  const written = (made) => { reading.current += 1; setChanges(made); };  // what an edit answers: the project is read again after it
   const loadAll = useCallback(async () => {
     later.current = null;
     const mine = reading.current += 1;
@@ -177,6 +180,7 @@ function App() {
   useEffect(() => {
     if (!where.id || !isStep(where.id)) return;
     let stop = false;  // a slow answer about the step before must not replace this one
+    answered.current = false;
     const q = `step?id=${encodeURIComponent(where.id)}` + (where.file ? `&file=${encodeURIComponent(where.file)}` : "");
     const read = async () => {  // while an edit is on its way its answer comes first: what it wrote may be in this one already
       for (;;) {
@@ -186,7 +190,7 @@ function App() {
       }
     };
     // while a file does not read (it is being edited by hand) the step stays as it was, with any term being written
-    read().then((s) => { if (!stop) setStep((old) => s.unread && old && !old.error ? old : s); },
+    read().then((s) => { if (!stop && !answered.current) setStep((old) => s.unread && old && !old.error ? old : s); },
       (e) => {
         if (e.stopped) setStopped(true);
         if (!stop) setStep((old) => e.stopped && old && old.id === where.id ? old : { label: labelOf(where.id), error: String(e.message || e) });
@@ -220,10 +224,10 @@ function App() {
     setSaving((n) => n + 1);
     try {
       const out = await api("edit", { step: id, file, op, ...args });
-      setChanges(out.changes);
+      written(out.changes);
       setNotice(null);
       const open = here.current === from && id === from.id && (from.file || file) === file;
-      if (out.step && open) setStep(out.step);
+      if (out.step && open) edited(out.step);
       if (!out.step && open) {  // taken out: open the step that now has its place
         setStep(null);  // never act on the step that went
         const o = await api("steps");
@@ -247,7 +251,7 @@ function App() {
     setSaving((n) => n + 1);
     try {
       const out = await api("edit", args);
-      setChanges(out.changes);
+      written(out.changes);
       setNotice(null);
       await loadAll();  // the run order and lint's problems, and the open step again
       return out;
@@ -266,7 +270,7 @@ function App() {
     setSaving((n) => n + 1);
     try {
       const out = await api(to, body);
-      setChanges(out.changes);
+      written(out.changes);
       setNotice(null);
       setProject((p) => p && { ...p, looking: true });  // what lint found was found before this edit
       later.current = setTimeout(loadAll, 600);  // lint looks once the typing rests
@@ -295,10 +299,10 @@ function App() {
     setSaving((n) => n + 1);
     try {
       const out = await api("undo", from.id ? { ...what, open: { step: from.id, file: from.file } } : what);
-      setChanges(out.changes);
+      written(out.changes);
       if (what.turned) renamed();
       if (out.step && here.current === from) {
-        if (!out.step.error) setStep(out.step);  // not only once lint has looked
+        if (!out.step.error) edited(out.step);  // not only once lint has looked
         else if (!out.step.unread && isStep(from.id)) location.hash = ADD;  // a step that was added is out of the run again
       }
       setNotice(null);
@@ -351,7 +355,7 @@ function App() {
   if (place.screen === "calibration") return frame(html`<${CalibrationPage} name=${place.name} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
     go=${(name) => visit(name === null ? runAddress("", "", "") : setUpAddress("calibration", name))} run=${(name) => visit(runAddress("", "", name))} toRuns=${() => visit("run")} />`);
   if (place.screen === "estimation" && place.one) return frame(html`<${SpecificationTerms} key=${`${place.name}|${place.one}`} name=${place.name} one=${place.one} id=${place.step} file=${place.file} signature=${signature}
-    visit=${(id, file) => visit(setUpAddress("estimation", place.name, place.one, id, file))} back=${() => visit(setUpAddress("estimation", place.name))} model=${open} saved=${(made) => setChanges(made)} />`);
+    visit=${(id, file) => visit(setUpAddress("estimation", place.name, place.one, id, file))} back=${() => visit(setUpAddress("estimation", place.name))} model=${open} saved=${written} />`);
   if (place.screen === "estimation") return frame(html`<${EstimationPage} terms=${(one, step) => visit(setUpAddress("estimation", place.name, one, step))} toRun=${() => visit("run")} compare=${(runs) => visit(writeHash(runs).slice(1))} name=${place.name} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
     go=${(name) => visit(name === null ? "run/estimate" : setUpAddress("estimation", name))} runs=${(scenario) => { setForm({ ...form, things: [`scenario/${scenario}`], name: "", from: "", asked: true }); visit("run"); }} />`);
   if (place.screen === "summary") return frame(html`<${SummaryPage} name=${place.name} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}

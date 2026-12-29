@@ -281,6 +281,14 @@ VIDEOS = (
         section="#any-number-a-run-gives",
     ),
     Video(
+        "calibrate-to-counts",
+        "Calibrate to traffic counts",
+        "1:20",
+        "calibration-counts",
+        "Move a few constants until the model has as many cars on the roads as were counted, and look at counts that were kept back.",
+        commit="41a3e113249c5bee45f53a2967ff2cff201151d6",
+    ),
+    Video(
         "carry-on-a-calibration",
         "Carry on a calibration that stopped",
         "1:05",
@@ -900,6 +908,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "brisbane-tab",
+        "Try Brisbane in your browser",
+        "1:10",
+        "in-your-browser",
+        "Pick Brisbane on the page that runs in your browser: follow a home's day, try a later start for high schools, and estimate on a travel survey.",
+        commit="e1e06004548799ef74d69aaa9560e93864812d67",
+        section="#two-examples",
+        group="videos-app",
+    ),
+    Video(
         "download-this-project",
         "Take your model home from the browser",
         "0:50",
@@ -917,6 +935,15 @@ VIDEOS = (
         "Name the file with your zones, a shapefile, GeoPackage, GeoParquet or GeoJSON, and the browser app has a map.",
         commit="abd056286ba25373bc885d19bfbc824ac9b1059c",
         section="#the-shapes-of-the-zones",
+        group="videos-app",
+    ),
+    Video(
+        "base-map",
+        "A quiet map under your results",
+        "0:56",
+        "ui-base-map",
+        "Lay a map of the place under a result, light or dark, that is got once and then works without the internet.",
+        commit="b83df30d15f4e0f41e9cd5bc6d39dfa8a4a928b3",
         group="videos-app",
     ),
 )

@@ -175,6 +175,8 @@ def _rows(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> No
     goal = next((g for g in cal.targets if g.name == name), None)
     if goal is None:
         raise EditError(f"the calibration has no target {name}")
+    if goal.counts is not None:
+        raise EditError(f"the counts of {name} are in {goal.counts}; they are not typed here")
     _, file, _ = of_goal(light(ws, loaded), cal, goal)
     if file is None:
         raise EditError(f"{name} is worked out from the survey; its rows are not typed")
@@ -204,7 +206,7 @@ def _survey(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> 
         if name in names and file:
             texts.edit(main_file(folder), lambda text, at=at: set_value(text, at, None))  # type: ignore[misc]
             texts.put(folder / file, None)
-        elif name not in names and not file and "tolerance" in (said or {}):
+        elif name not in names and not file and "tolerance" in (said or {}) and "counts" not in said:
             rows = texts.at(folder / "survey" / f"{name}.csv")
             if rows is None:
                 raise EditError(f"the survey has not worked out {name} yet, so it has no rows to go on with")

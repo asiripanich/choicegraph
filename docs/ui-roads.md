@@ -20,8 +20,8 @@ This is the [whole Bay Area](bay-area.md) in the evening peak: 352 km of road ar
 
 From an [AI chat](ai-chat.md#straight-to-a-map), ask for a road or a line by its name, and this map opens there.
 
-The two ways of a street lie side by side, each on the right of its middle line. **Streets** lays the map of OpenStreetMap under them
-([Streets under the map](models/inputs.md#streets-under-the-map)).
+The two ways of a street lie side by side, each on the right of its middle line. **Base map** lays a map of the place under them
+([A map under the results](ui-base-map.md)).
 
 ## Pick what it shows
 

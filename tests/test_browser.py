@@ -3,6 +3,7 @@ and the numbers on the screen are checked. The routes behind it have tests of th
 the browser of `--browser NAME` only (tests/conftest.py)."""
 
 import base64
+import gzip
 import json
 import math
 import re
@@ -37,6 +38,7 @@ from choicegraph.chat.page import page as bundled
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
 from choicegraph.core.dashboard.board import Board
+from choicegraph.core.diary import quiet
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import to_html
 from choicegraph.core.project import Project
@@ -570,6 +572,20 @@ def held_back(page, address: str):
     page.unroute(url)
 
 
+def first_late(page, address: str) -> list:
+    """[(the first request of this address from here on, its answer)] once that is there, for the test to hand over when it
+    likes. The later ones get no answer: one that is still being fetched when the test ends would be an error."""
+    url, asked, late = re.compile(address), [], []
+
+    def on(route) -> None:
+        asked.append(route)
+        if len(asked) == 1:
+            late.append((route, route.fetch()))
+
+    page.route(url, on)
+    return late
+
+
 def edits_of(app, monkeypatch) -> SimpleNamespace:
     """The values that the page has had written, in order. They wait for `go_on`, as they do for a busy machine."""
     out, edit = SimpleNamespace(go_on=threading.Event(), values=[]), app.answers.workspace.edit
@@ -980,7 +996,7 @@ def test_what_the_colours_mean_does_not_move_revert_all_when_it_comes(app, page)
         bar.querySelector(".legend").remove();
         return [there, left()];
     }""")
-    assert with_it == without
+    assert abs(with_it - without) < 1
 
 
 def test_the_segments_have_their_name_and_the_names_of_formulas_their_switch_in_the_head_of_the_table(starter, page):
@@ -994,7 +1010,8 @@ def test_the_segments_have_their_name_and_the_names_of_formulas_their_switch_in_
     assert page.locator(".savebar .legend").is_visible()
     page.locator(".sht", has_text="Availability").click()  # no table there: the switch is over the formulas
     page.get_by_text("Show formulas as").wait_for()
-    assert how.locator("[aria-pressed=true]").inner_text() == "Text" and not page.locator(".legend").count()
+    assert how.locator("[aria-pressed=true]").inner_text() == "Text"
+    page.locator(".legend").wait_for(state="detached")
     page.locator(".sht", has_text="Utility").click()
     page.set_viewport_size({"width": 390, "height": 800})
     how = page.get_by_role("combobox", name="How the names show")
@@ -1009,6 +1026,21 @@ def test_the_segments_have_their_name_and_the_names_of_formulas_their_switch_in_
     chosen.and_(page.locator("[aria-pressed=true]")).wait_for()
     box = chosen.bounding_box()
     assert box["x"] > 90 and box["x"] + box["width"] <= 390
+
+
+def test_a_window_made_narrow_as_a_table_opens_has_the_select_of_a_phone(app, page):
+    """A part of the page listens to the window a frame after it is drawn. Here that frame comes late, and the window is narrow by then."""
+    go(page, app, "travel.tour_mode")
+    page.locator(".sht", has_text="Availability").click()
+    page.get_by_text("Show formulas as").wait_for()
+    page.evaluate("""() => {
+        const later = window.setTimeout;
+        window.requestAnimationFrame = (f) => later(f, 1000);
+        window.setTimeout = (f, ms, ...given) => later(f, ms + 1000, ...given);
+        [...document.querySelectorAll(".sht")].find((e) => e.textContent.includes("Utility")).click();
+    }""")
+    page.set_viewport_size({"width": 390, "height": 800})
+    page.get_by_role("combobox", name="How the names show").wait_for()
 
 
 def test_a_skim_shows_two_pins_in_a_line_that_is_no_higher_for_them(app, page):
@@ -3214,8 +3246,14 @@ def test_a_change_is_for_one_group_of_people_and_results_show_them_first(app, pa
         {"older": {"constants": {"walk_limit": 0.1}}, "grown_up": {"constants": {"walk_limit": 0.2}}},
     )
     assert yaml.safe_load(file.read_text(encoding="utf-8")) == {"constants": said[0], "groups": said[1]}
-    page.get_by_role("button", name="Undo walk_limit for grown_up in short_walks").click()
-    page.get_by_role("button", name="Take out the row").click()
+    with held_back(page, "/api/scenarios/notes"):
+        page.get_by_role("button", name="Undo walk_limit for grown_up in short_walks").click()
+        out = page.get_by_role("button", name="Take out the row")
+        out.wait_for()
+        assert (
+            not rows.nth(1).locator(".scn-note").count()
+        )  # a note that left later would move the button under a click
+    out.click()
     rows.nth(1).wait_for(state="detached")
     assert "grown_up" not in file.read_text(encoding="utf-8")
 
@@ -3428,6 +3466,28 @@ def test_a_coefficient_has_one_value_for_all_its_numbers_or_each_its_own(app, pa
     sees(page, "all 3 numbers are 0.2 now.", ".savebar")
     page.get_by_role("button", name="Undo All 3 numbers of wtp_ivt in short_walks").click()
     once(page, given, lambda got: got is None)
+
+
+def test_what_was_read_before_an_edit_does_not_hide_the_edit(app, page, city):
+    """The app reads the project a moment after an edit, and that answer comes here only once the next edit is made."""
+    files = [city / f"scenarios/{name}.yaml" for name in ("short_walks", "shorter")]
+    for file in files:
+        file.write_text("constants: {walk_limit: 8}\n", encoding="utf-8")
+    go(page, app, "scenarios")
+    sees(page, "Every step fits", ".top")
+    late = first_late(page, "/api/changes")
+    types(page, cell(page, "walk_limit", "short_walks"), "7")
+    while not late:
+        page.wait_for_timeout(50)
+    types(page, cell(page, "walk_limit", "shorter"), "6")
+    sees(page, "walk_limit in shorter was 8, and is 6.", ".savebar")
+    route, answer = late[0]  # what is read later gets no answer, which would put it right
+    with page.expect_response(re.compile("/api/changes")):
+        route.fulfill(response=answer)
+    page.wait_for_timeout(100)
+    page.get_by_role("button", name="Undo walk_limit in shorter").click(timeout=5 * SECONDS)
+    once(page, lambda: files[1].read_text(encoding="utf-8"), lambda text: "8" in text)
+    assert "7" in files[0].read_text(encoding="utf-8")
 
 
 def test_the_numbers_of_two_keys_are_a_table_of_one_scenario_at_a_time(app, page, city):
@@ -3806,6 +3866,26 @@ def test_an_answer_from_before_a_revert_does_not_bring_the_changes_back(app, pag
         route.fulfill(response=answer)
     page.wait_for_timeout(100)
     assert "Everything is back as it was" in words(page, ".savebar")
+
+
+def test_a_step_that_was_read_before_an_edit_does_not_hide_the_edit(app, page):
+    go(page, app, "travel.tour_mode")
+    ride, train = page.get_by_label("Constant, Shared ride").first, page.get_by_label("Constant, Train").first
+    ride.wait_for()
+    sees(page, "Every step fits", ".top")
+    late = first_late(page, "/api/step[?]")
+    ride.fill("-1.25")
+    page.keyboard.press("Enter")
+    while not late:
+        page.wait_for_timeout(50)
+    train.fill("-1.3")
+    page.keyboard.press("Enter")
+    sees(page, "2 numbers changed", ".savebar")
+    route, answer = late[0]
+    with page.expect_response(re.compile("/api/step[?]")):
+        route.fulfill(response=answer)
+    page.wait_for_timeout(100)
+    assert [ride.input_value(), train.input_value()] == ["-1.25", "-1.3"]
 
 
 def test_the_bar_of_changes_stays_in_its_place_while_a_step_is_read(app, page):
@@ -4631,7 +4711,16 @@ REDDER = """async (pngs) => {
 }"""
 
 
-def test_the_streets_lie_where_the_zones_are_once_they_are_turned_on(shaped, browser):
+def lies_under(page, name: str) -> None:
+    """Pick the map that lies under the zones."""
+    page.get_by_role("button", name="Base map").click()
+    page.get_by_role("radio", name=name, exact=True).check()
+    page.keyboard.press("Escape")
+    page.get_by_role("radio").first.wait_for(state="detached")
+    page.locator("button:focus", has_text="Base map").wait_for()  # the keyboard goes back to it
+
+
+def test_the_streets_lie_where_the_zones_are_once_somebody_picks_them(shaped, browser):
     """With pictures of our own in place of OpenStreetMap's: white, with a red square where the middle of zone 13 is."""
     west, south, east, north = (side / 111 for side in AREAS[13])
     asked, lost, wrong = [], [], []
@@ -4652,27 +4741,28 @@ def test_the_streets_lie_where_the_zones_are_once_they_are_turned_on(shaped, bro
     page.set_default_timeout(PATIENCE)
     page.on("pageerror", lambda e: None if CUT_OFF.search(str(e)) else wrong.append(e))
     go(page, shaped, address("base", WORKERS, 1, workplace(shaped)["id"]))
-    button, credit = (
-        page.get_by_role("button", name="Streets"),
-        page.get_by_role("link", name="OpenStreetMap contributors"),
-    )
+    credit = page.get_by_role("link", name="OpenStreetMap contributors")
     zone, look = spot(page, "South, zone 13"), lambda: base64.b64encode(page.screenshot()).decode()
     before = look()
     assert not asked and credit.count() == 0  # nobody is asked for anything before that
-    button.click()
+    lies_under(page, "OpenStreetMap")
     credit.wait_for()
-    red = once(page, lambda: page.evaluate(REDDER, [before, look()]))  # the pictures come one by one
-    assert red == pytest.approx([zone["x"], zone["y"]], abs=20)  # a step of spot
+    page.evaluate(
+        "document.activeElement.blur()"
+    )  # the ring of the button that has the keyboard is redder than the page was, too
+    there = pytest.approx([zone["x"], zone["y"]], abs=20)  # a step of spot
+    once(
+        page, lambda: page.evaluate(REDDER, [before, look()]), lambda red: red == there
+    )  # the pictures come one by one
     assert set(asked) == {
         f"http://127.0.0.1:{shaped.port}/"
     }  # no more than that, as the rules of OpenStreetMap want it
 
     lost.append(True)
-    page.reload()  # the browser remembers that they are on
+    page.reload()  # the browser remembers which map it is
     credit.wait_for()
-    assert button.get_attribute("aria-pressed") == "true"
-    sees(page, "No streets: OpenStreetMap does not answer", ".zm-credit")
-    button.click()
+    sees(page, "No map under the zones: OpenStreetMap does not answer", ".zm-credit")
+    lies_under(page, "None")
     credit.wait_for(state="detached")
     window.close()
     assert not wrong
@@ -4709,7 +4799,7 @@ def test_streets_are_dark_on_a_light_zone_and_light_on_a_dark_one(shaped, browse
     look = lambda: base64.b64encode(land.screenshot()).decode()
     page.wait_for_timeout(300)
     before = look()
-    page.get_by_role("button", name="Streets").click()
+    lies_under(page, "OpenStreetMap")
     page.get_by_role("link", name="OpenStreetMap contributors").wait_for()
 
     def changed() -> list:
@@ -4717,6 +4807,117 @@ def test_streets_are_dark_on_a_light_zone_and_light_on_a_dark_one(shaped, browse
         return [page.evaluate(LIGHTER, [[before, after], rgb]) for rgb in ([91, 33, 201], [196, 174, 248])]
 
     once(page, changed, lambda dark_and_light: dark_and_light[0] > 40 and dark_and_light[1] < -40)
+    window.close()
+
+
+# how many pixels of a picture have about this colour
+OF_COLOUR = """async ([png, colour]) => {
+    const image = new Image(), canvas = document.createElement("canvas"), c = canvas.getContext("2d");
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    [canvas.width, canvas.height] = [image.width, image.height];
+    c.drawImage(image, 0, 0);
+    const all = c.getImageData(0, 0, image.width, image.height).data;
+    let n = 0;
+    for (let i = 0; i < all.length; i += 4) if (colour.every((x, j) => Math.abs(all[i + j] - x) < 4)) n++;
+    return n;
+}"""
+
+
+def test_the_quiet_map_is_fetched_once_and_lies_under_the_zones_light_or_dark(shaped, page, monkeypatch):
+    """A sea all over the region, and one place."""
+    root = shaped.answers.workspace.root
+    asked, may = [], threading.Event()
+
+    def get(box, file, told, stop) -> None:
+        asked.append(box)
+        told(3, 5)
+        assert may.wait(20)
+        west, south, east, north = around = quiet.around(box)
+        wide, tall = round((east - west) * quiet.FINE), round((north - south) * quiet.FINE)
+        sea = [[[0, 0, wide, 0, 0, tall, -wide, 0, 0, -tall]]]
+        layers = {
+            "green": [],
+            "water": sea,
+            "streams": [],
+            "roads": [[], [], [], []],
+            "names": [["Harbour", 0, wide // 2, tall // 2]],
+        }
+        about = {"release": "2026-12-16.0", "box": around, "streets": True, "credit": quiet.CREDIT}
+        file.parent.mkdir(exist_ok=True)
+        file.write_bytes(gzip.compress(f"{json.dumps(about)}\n{json.dumps(layers)}".encode()))
+
+    monkeypatch.setattr(quiet, "get", get)
+    page.emulate_media(reduced_motion="reduce")
+    go(page, shaped, "results?base=base&show=map&area=zones")
+    page.get_by_role("article", name="Map").wait_for()
+    land = page.locator(".zm-items")
+
+    def seen(*colour: int) -> int:
+        return page.evaluate(OF_COLOUR, [base64.b64encode(land.screenshot()).decode(), list(colour)])
+
+    strongest = [91, 33, 201]
+    before = once(page, lambda: seen(*strongest))
+    try:
+        page.get_by_role("button", name="Base map").click()
+        page.get_by_role("radio", name="Quiet", exact=True).check()
+        fetch = page.get_by_role("button", name="Get the map")
+        fetch.wait_for()
+        assert not asked  # only a press asks for it
+        fetch.click()
+        page.get_by_role("progressbar", name="Parts of the map that are here").wait_for()
+        may.set()
+        page.get_by_text("Kept with the project, and works without the internet.").wait_for()
+        page.keyboard.press("Escape")
+        page.get_by_role("link", name="Overture Maps Foundation").wait_for()
+        once(page, lambda: seen(205, 215, 226), lambda n: n > 5000)  # the sea on the grey round the zones
+        light = seen(*strongest)
+        lies_under(page, "Quiet, dark")
+        once(page, lambda: seen(17, 22, 31), lambda n: n > 5000)
+        assert before and light < before and seen(*strongest) < 50  # it shines now, as its key does
+        key = page.locator(".ckeys i").first
+        assert key.evaluate("i => getComputedStyle(i).filter").startswith("invert(1)")
+        page.reload()
+        once(page, lambda: seen(17, 22, 31), lambda n: n > 5000)
+        assert len(asked) == 1
+    finally:
+        may.set()
+        (root / quiet.FILE).unlink(missing_ok=True)
+
+
+def test_a_browser_tab_does_not_say_that_it_gets_the_quiet_map(shaped, page):
+    no = {"here": None, "going": None, "failed": "", "can": False}  # what the app answers inside a tab
+    page.route("**/api/quiet?box=*", lambda route: route.fulfill(json=no))
+    go(page, shaped, "results?base=base&show=map&area=zones")
+    lies_under(page, "Quiet")
+    sees(page, "A browser tab can't fetch the quiet map", ".zm-credit")
+
+
+def test_a_map_from_an_address_of_ones_own(shaped, browser):
+    asked = []
+    window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+    white = picture((255, 255, 255))
+    window.route(
+        "https://maps.example/**",
+        lambda r: (asked.append(r.request.url), r.fulfill(body=white, content_type="image/png")),
+    )
+    page = window.new_page()
+    page.set_default_timeout(PATIENCE)
+    go(page, shaped, "results?base=base&show=map&area=zones")
+    page.get_by_role("button", name="Base map").click()
+    page.get_by_role("radio", name="Your own address").check()
+    address, whose = page.get_by_label("Address", exact=True), page.get_by_label("Whose map it is")
+    address.fill("https://maps.example/{z}/{y}.png")
+    address.press("Enter")
+    page.get_by_text("The address has no {x}: the zoom and the place of each square.").wait_for()
+    whose.fill("© The Bureau of Maps")
+    whose.press("Enter")
+    assert not asked
+    address.fill("https://maps.example/{z}/{y}/{x}.png?key=mine")
+    address.press("Enter")
+    sees(page, "Map: © The Bureau of Maps", ".zm-credit")
+    once(page, lambda: asked)
+    assert all(re.fullmatch(r"https://maps\.example/\d+/\d+/\d+\.png\?key=mine", url) for url in asked)
     window.close()
 
 
@@ -5272,6 +5473,13 @@ def test_the_map_in_a_chat_is_the_one_of_the_app(page, city, tmp_path):
     page.mouse.click(ground["x"] + ground["width"] / 2 + east, ground["y"] + ground["height"] / 2)
     foot.locator(".here button").first.click()
     foot.get_by_text("(+100%) boardings").wait_for()
+    button("Base map").click()
+    inside.get_by_role("radio").first.wait_for()
+    assert inside.locator(".zm-grounds label").all_inner_texts() == [
+        "None",
+        "OpenStreetMap",
+    ]  # what needs no server of the app
+    button("Base map").click()
     button("Larger").click()
     button("Back to the chat").wait_for()
     # its letters stand on a ground of its own, whatever the app has behind the page

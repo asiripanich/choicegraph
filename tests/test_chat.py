@@ -21,7 +21,7 @@ import dashboard_project
 import network_runs
 from choicegraph.chat import app, connect, maps, network, results
 from choicegraph.chat.chat import Chat, _without
-from choicegraph.chat.page import page
+from choicegraph.chat.page import _first, page
 from choicegraph.errors import ChoicegraphError
 from choicegraph.ui import running
 from choicegraph.ui.server import App
@@ -413,6 +413,11 @@ def test_a_page_of_the_chat_holds_the_parts_of_the_app_that_it_needs():
     text = page("map.html", ("zone-map.css",))
     assert ".zm-zoom" in text and "function ZoneMap" in text and "THE PARTS" not in text and "THE SHEETS" not in text
     assert not re.search(r"^(import|export)\b", text, re.MULTILINE)
+
+
+def test_every_value_that_a_line_of_a_module_gives_is_found():
+    line = 'NONE = "none", BOTH = "a, b = c", of = (x, y = 2) => ({ z: x }), last = [1, 2];'
+    assert _first(line) == ["NONE", "BOTH", "of", "last"]
 
 
 def test_a_run_without_results_opens_on_the_run_screen(chat, pages):

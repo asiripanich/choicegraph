@@ -24,15 +24,19 @@ import os
 import shutil
 import sys
 import tarfile
+import tempfile
 import time
 import zipfile
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import IO, Any, cast
 
+from choicegraph.errors import SpecError
 from choicegraph.ui.answers import Answers
+from choicegraph.ui.child import refuse_beside
+from choicegraph.ui.estimating import Estimating
 from choicegraph.ui.runner import Job, Runner
 from choicegraph.ui.workspace import Workspace
 
@@ -107,7 +111,7 @@ class Mirror:
 
     def for_a_run(self, *names: str) -> dict[str, Any]:
         """{files, gone}: what a run needs, which begins with the files that the page came with but no saved runs. It gets those of these
-        names: its own, which it replaces or carries on, and the one that the run of a scenario starts from."""
+        names: its own, which it replaces or carries on, the one that the run of a scenario starts from, and one that holds its scenario."""
         self.known = self._now()
         saved = {path: Path(path).parts[1] for path in {**self.first, **self.known} if Path(path).parts[0] == RUNS}
         before = {path: about for path, about in self.first.items() if path not in saved}
@@ -158,19 +162,28 @@ class TabRunner(Runner):
         self.post = post
         self.mirror = Mirror(root)
         self.number = 0  # of the run: what one that was stopped still says is not of the next
+        self.estimation: TabEstimating | None = None  # the one that has the worker, in place of a run
+
+    def hand(self, argv: Sequence[str], *names: str) -> None:
+        """Give a worker a command, with the saved runs of these names (`Mirror.for_a_run`)."""
+        self.number += 1
+        self.post(run=self.number, argv=list(argv), **self.mirror.for_a_run(*names))
 
     def _begin(self, job: Job, out: IO[bytes]) -> Going:  # type: ignore[override]
-        self.number += 1
         (name,) = job.command.makes
-        from_ = [names[0] for names in job.command.bases.values()]
-        self.post(run=self.number, argv=list(job.command.argv), **self.mirror.for_a_run(name, *from_))
+        self.estimation = None
+        saved = Path(str(self.root), RUNS)  # a try of a specification runs a scenario that its fit left in a saved run
+        given = [Path(a).relative_to(saved).parts[0] for a in job.command.argv if Path(a).is_relative_to(saved)]
+        self.hand(job.command.argv, name, *(names[0] for names in job.command.bases.values()), *given)
         return Going()
 
     def _watch(self, job: Job) -> None:
         """The page hears when it ends (`heard`)."""
 
     def heard(self, number: int, said: Mapping[str, Any]) -> None:
-        """What the run says: {files, gone, text, code}, each when there is one."""
+        """What the run, or the estimation, says: {files, gone, text, code}, each when there is one."""
+        if number == self.number and self.estimation is not None:
+            return self.estimation.heard(said)
         job = self.job
         if number != self.number or job is None or not job.going():
             return
@@ -202,10 +215,49 @@ class TabRunner(Runner):
         """Nobody else can start a run here."""
 
 
+class TabEstimating(Estimating):
+    """Starts, watches and stops `choicegraph estimate` in the worker that a run would have."""
+
+    runner: TabRunner
+
+    def begin(self, name: str, args: Sequence[str] | str, command: str) -> dict:
+        refuse_beside(self.beside)
+        if self.runner.running():
+            raise SpecError("a run is still going; stop it first")
+        with tempfile.NamedTemporaryFile(prefix="choicegraph-ui-", suffix=".txt", delete=False) as out:
+            self.output = Path(out.name)
+        self.proc = cast(Any, Going())
+        self.name, self.command = name, command
+        self.started, self.ended, self.told_to_stop = time.time(), None, False
+        self.runner.estimation = self
+        self.runner.hand(args, name)
+        return self.status()
+
+    def heard(self, said: Mapping[str, Any]) -> None:
+        if not self.running():
+            return
+        self.runner.mirror.take(said.get("files") or {}, said.get("gone") or [])
+        if said.get("text") and self.output is not None:
+            with self.output.open("a", encoding="utf-8") as f:
+                f.write(said["text"])
+        if said.get("code") is not None:
+            cast(Any, self.proc).returncode = said["code"]
+
+    def stop(self) -> dict:
+        if not self.running():
+            raise SpecError("no estimation is going")
+        self.told_to_stop = True
+        self.runner.post(stop=self.runner.number)
+        cast(Any, self.proc).returncode = STOPPED
+        return self.status()
+
+
 class App:
     def __init__(self, root: str, post: Post) -> None:
         workspace = Workspace(root)
         self.runner = workspace.runner = TabRunner(workspace.root, post)
+        workspace.beside.remove(workspace.estimating)
+        workspace.estimating = TabEstimating(workspace.root, self.runner, workspace.beside)
         self.answers = Answers(workspace)
 
     def answer(self, route: str, query: Mapping[str, str], body: str | None) -> tuple[int, str]:

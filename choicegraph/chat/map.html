@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>choicegraph map</title>
 <style>
-:root { --t-small: 12px; --t-body: 14px; --ink: #17171c; --mut: #5d5f6b; --line: #e3e3e9; --edge: #cfd0d9; --edge-strong: #8d8f9d; --soft: #f6f6f8; --acc: #6420d8;
+:root { --t-small: 12px; --t-body: 14px; --ink: #17171c; --mut: #5d5f6b; --line: #e3e3e9; --edge: #cfd0d9; --edge-strong: #8d8f9d; --thin: #ededf2; --soft: #f6f6f8; --acc: #6420d8;
   --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; --out: #17171c; --out-mut: #5d5f6b; --out-line: #d9d9e0; --out-on: #17171c; --out-on-text: #fff; --ground: #fff; color-scheme: light; }
 :root[data-theme=dark] { --out: #ececf1; --out-mut: #a5a7b4; --out-line: #44454f; --out-on: #ececf1; --out-on-text: #17171c; --ground: #1f2026; color-scheme: dark; }
 * { box-sizing: border-box; }
@@ -54,10 +54,11 @@ p { margin: 0; color: var(--out-mut); font-size: 12.5px; }
 <script>
 // The map that `choicegraph mcp` sends with the answer of network_map, for chat apps that show one (the MCP Apps extension). It is the map of
 // the part Roads and transit of the Results screen, with the same code (chat/page.py puts it in). It asks the server for another time of day or
-// for the browser app, through the chat app, and nothing else: only the streets come from OpenStreetMap, once somebody turns them on.
+// for the browser app, through the chat app, and nothing else: only the map of OpenStreetMap comes from there, once somebody picks it.
 "use strict";
 // THE PARTS OF THE APP
 import { html, render, useEffect, useMemo, useState } from "./vendor/preact-htm.js";
+import { NONE, STREETS } from "./ground.js";
 import { change, coloured, Key, looks, OTHER, percent } from "./network-look.js";
 import { drawing, network } from "./network-map.js";
 import { signed, whole } from "./numbers.js";
@@ -100,6 +101,7 @@ function read(d) {
 }
 
 // ---- the page
+const GROUNDS = [NONE, STREETS];  // the quiet map needs the app's server, and an address of one's own is not let through by a chat app
 const NAMED = 5;  // roads with their names on the map, not two that are close together
 const PAD = { left: 24, top: 24, right: 24, bottom: 24 }, NEAR = { left: 60, top: 90, right: 60, bottom: 60 };
 
@@ -153,7 +155,7 @@ function Page({ data, dress }) {
       ${d.can.roads && d.can.transit ? html`<div role="group" aria-label="What to see">${pick({ show: "roads" }, d.what === "roads", "Roads")}${pick({ show: "transit" }, d.what === "transit", "Transit")}</div>` : null}
       ${d.base ? html`<div role="group" aria-label="What the map says">${pick({ change: false }, !d.change, d.what === "roads" ? "How full" : "Riders")}${pick({ change: true }, d.change, "Change")}</div>` : null}
       <div role="group" aria-label="Time of day">${d.periods.map((p) => pick({ time: p.name }, d.time === p.name, p.said))}${pick({ time: "all" }, d.time === "all", "Whole day")}</div></div>` : null}
-    <div class="box"><${ZoneMap} zones=${zones} lines=${lines} scene=${scene} pad=${frame ? NEAR : PAD} frame=${frame} frameKey=${frame ? line ? line.line : `at ${at}` : ""} says=${`Map of the ${d.what}. The answer beside it names the largest.`}>
+    <div class="box"><${ZoneMap} zones=${zones} lines=${lines} scene=${scene} pad=${frame ? NEAR : PAD} frame=${frame} grounds=${GROUNDS} frameKey=${frame ? line ? line.line : `at ${at}` : ""} says=${`Map of the ${d.what}. The answer beside it names the largest.`}>
       <${Key} words=${{ compared: d.change, onLines: d.what !== "roads", things: d.things }} kinds=${m.kinds} most=${m.most} /><//></div>
     <div class="foot">${wrong ? html`<p role="alert">${wrong}</p>` : line ? html`<div><b>${line.name}</b><p>${line.type}${line.now === null ? "" : `, ${numbers(line)} boardings`}</p></div>`
       : one >= 0 ? html`<div><b>${m.name(one)}</b><p>${says(one).split("\n").slice(1).join(", ")}</p>${here && here.length ? html`<div class="here">${here.slice(0, 6).map((l) => html`<button key=${l.id} disabled=${wait} onClick=${() => other({ named: l.id })}>${l.name} <span>${numbers(l)}</span></button>`)}${here.length > 6 ? html`<span>and ${here.length - 6} more</span>` : null}</div>` : null}</div>`

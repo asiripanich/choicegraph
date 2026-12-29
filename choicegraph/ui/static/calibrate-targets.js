@@ -64,7 +64,7 @@ export function TargetCard({ t, run, ops, draft, only }) {
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const table = useRef(null);
-  const share = t.share, from = t.surveyed, fixed = t.given || t.locked || from;
+  const share = t.share, from = t.surveyed, fixed = t.given || t.locked || t.counts || from;
   const cell = (r, k) => { const at = typed.get(r); return at && k in at ? at[k] : r[k] || ""; };
   const put = (cells) => {
     if (draft) { ops.rows(t, cells); return; }
@@ -101,7 +101,7 @@ export function TargetCard({ t, run, ops, draft, only }) {
   const head = html`<tr><th>${first(t.of) || "Row"}</th><th class="r">Model now</th><th class="cs-bar" aria-hidden="true"></th><th class="r">Target${share ? ", %" : ""}</th>${wide ? html`<th class="r" title="How many observations the target rests on">Sample</th><th class="r" title="1 is one ${share ? "percentage point" : "of the value"}; 5% is a share of the target">May be off by</th><th>Use</th><th>Note</th>` : null}</tr>`;
   const line = (r) => {
     const target = numberIn(cell(r, "target")), name = r.said.join(", "), used = !/^(no|false|0)$/i.test(cell(r, "use"));
-    const box = (k, label, shown, write, cls) => html`<td class=${`cs-cell${typed.get(r) && k in typed.get(r) ? " new" : ""}`} data-name=${label}>${fixed ? html`<span class="mono">${shown(cell(r, k), share)}</span>` :
+    const box = (k, label, shown, write, cls) => html`<td class=${`cs-cell${typed.get(r) && k in typed.get(r) ? " new" : ""}`} data-name=${label}>${fixed ? html`<span class="mono">${t.counts && k === "target" ? shownValue(target, share) : shown(cell(r, k), share)}</span>` :
       html`<${Box} class=${`cbox ${cls || ""}`} aria-label=${`${label} of ${name}`} data-target=${k === "target" ? "" : null} inputmode=${k === "note" ? "text" : "decimal"} value=${shown(cell(r, k), share)} save=${async (v) => put(new Map([[r, { [k]: write(v, share) }]]))}
         onPaste=${k === "target" ? paste(r) : null} onKeyDownCapture=${k === "target" ? down : null} />`}</td>`;
     return html`<tr class=${used ? "" : "mut"}><td>${first(r.said[r.said.length - 1] || t.said || t.name)}</td><td class="r mono">${shownValue(r.model, share)}</td>
@@ -127,7 +127,7 @@ export function TargetCard({ t, run, ops, draft, only }) {
       ${parts.map((p) => html`<tbody>${p.head ? html`<tr class="cs-group"><th colspan=${wide ? 8 : 4}>${p.head}</th></tr>` : null}${p.rows.map(line)}${total(p.rows)}</tbody>`)}</table></div>` : null}
     ${t.more ? html`<p class="mut sm">and ${plural(t.more, "row")} more, in the file</p>` : null}
     ${typed.size ? html`<div class="cs-save"><button class="btn strong" disabled=${busy} onClick=${save}>Save ${plural(typed.size, "row")}</button><button class="btn" onClick=${() => setTyped(new Map())}>Forget them</button></div>` : null}
-    ${fixed && t.file ? html`<p class="mut sm">In <span class="mono">${soft(t.file)}</span>, ${t.locked ? "of a project that this one extends" : "for every calibration"}.</p>` : null}
+    ${fixed && t.file ? html`<p class="mut sm">In <span class="mono">${soft(t.file)}</span>, ${t.locked ? "of a project that this one extends" : t.counts ? "with the roads that each was counted on" : "for every calibration"}.</p>` : null}
     <div class="cs-card-foot">${t.given || !draft && !t.here && !from ? html`<span class="mut sm">Close enough within ${tolSaid(settings.tolerance, share)}</span>` :
       html`<${Tolerance} value=${settings.tolerance} share=${share} save=${key("tolerance")} />`}
       ${from || fixed ? null : html`<button class="link" aria-expanded=${wide ? "true" : "false"} onClick=${() => setWide(!wide)}>${wide ? "Fewer columns" : "Samples and notes"}</button>`}
