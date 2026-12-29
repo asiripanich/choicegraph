@@ -310,6 +310,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../scenarios.html">Scenarios: what if?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../future-years.html">Future years: what if, in 2050?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../new-base.html">A new base: make a scenario the project</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../segments.html">Segments: who is affected?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../what-did-what.html">What did what?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../how-sure.html">How sure is a forecast?</a></li>
@@ -666,20 +667,21 @@ One button takes all that look right, and the run reads your file as it is.</p>
 </section>
 <section id="scenarios-side-by-side">
 <h2>Scenarios side by side<a class="headerlink" href="#scenarios-side-by-side" title="Link to this heading">¶</a></h2>
-<p>The Scenarios tab is one sheet: a row for each thing that changes, and a column for each scenario. Type in a cell and it is saved, or empty it to go back.</p>
+<p>The Scenarios tab is one sheet: a row for each change, and a column for each scenario. Type in a cell and it is saved, or empty it to go back.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../ui-scenarios.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/8487e6ecf8230e834f2b278822d6c8c7047fb873/videos/scenarios-side-by-side.mp4" aria-label="Play the video: Scenarios side by side, 0:51">
 <img src="../_static/video/scenarios-side-by-side.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Scenarios side by side</strong> <span>0:51</span></figcaption></figure>
 </div>
-<p><img alt="Four scenarios side by side, a column for each" src="../_images/ui-scenarios.png" /></p>
+<p><img alt="Four scenarios side by side, a column each" src="../_images/ui-scenarios.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Scenarios</strong> (<a class="reference internal" href="../ui-scenarios.html"><span class="std std-doc">more</span></a>).</p>
 </section>
 <section id="a-future-year-and-what-you-try-in-it">
 <h2>A future year, and what you try in it<a class="headerlink" href="#a-future-year-and-what-you-try-in-it" title="Link to this heading">¶</a></h2>
-<p>2050 is one scenario, with its own people, land use and roads. Each policy of that year starts from it with one line, <code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">2050</span></code>, and is compared with 2050, not
-with today. The Scenarios tab draws the tree of them, and each value as a band over all that take it: change it once, and they follow.</p>
+<p>2050 is one scenario, with its own people, land use and roads. Each policy of that year starts from it with one line, <code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">2050</span></code>, and is compared with it, not
+with today. The Scenarios tab draws the tree, and each value as a band over all that take it. When 2050 is what you work from, <a class="reference internal" href="../new-base.html"><span class="std std-doc">make it the project</span></a>:
+every scenario and saved run keeps its numbers.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../future-years.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/e5c7568ba68fda6e239dc8b9cc843cdcde3ee684/videos/future-years.mp4" aria-label="Play the video: Future years, 1:08">
@@ -689,8 +691,12 @@ with today. The Scenarios tab draws the tree of them, and each value as a band o
 <a href="../ui-scenarios.html#read-it" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/8487e6ecf8230e834f2b278822d6c8c7047fb873/videos/a-tree-of-scenarios.mp4" aria-label="Play the video: A tree of scenarios, 1:01">
 <img src="../_static/video/a-tree-of-scenarios.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>A tree of scenarios</strong> <span>1:01</span></figcaption></figure>
+<figure class="cg-clip">
+<a href="../new-base.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/37345c138980b7a841c381df3404ffd0237fa8d5/videos/new-base.mp4" aria-label="Play the video: Make a scenario the project, 1:10">
+<img src="../_static/video/new-base.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Make a scenario the project</strong> <span>1:10</span></figcaption></figure>
 </div>
-<p><img alt="The tree of the scenarios over the sheet: the files of 2050 are bands over 2050 and its two policies" src="../_images/ui-future-years.png" /></p>
+<p><img alt="The tree over the sheet: the files of 2050 are bands over its two policies" src="../_images/ui-future-years.png" /></p>
 <div class="cg-figure">
 <svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 152" role="img" aria-label="Vehicle miles of a weekday. Today: 2.44 million; 2050: 2.75 million, +12.4% beside today: the years; 2050, driving dearer: 2.53 million, −7.7% beside 2050: the policy, +3.7% beside today: both">
 <text class="cg-title" x="0.0" y="16.0" text-anchor="start">Vehicle miles: what the years bring, and what the policy does</text>

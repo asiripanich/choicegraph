@@ -4,7 +4,9 @@ import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/pre
 import { and, api, plural, soft } from "./common.js";
 import { isStudy } from "./scenarios-study.js";
 
-const mono = (name) => html`<span class="mono">${soft(name)}</span>`;
+export const mono = (name) => html`<span class="mono">${soft(name)}</span>`;
+// some names of many, as words of a sentence
+export const few = (names, most = 3) => and((names.length > most + 1 ? names.slice(0, most) : names).map(mono).concat(names.length > most + 1 ? [`${names.length - most} more`] : []));
 
 // The menu of a scenario, under its ⋯, or at the bottom of a phone's screen. It lies over the page, as the sheet would cut off
 // what reaches over its edge. of: the ref of what holds the ⋯; items: [words, what a press does, why it can't be pressed] or null for a line
@@ -34,14 +36,14 @@ export function Menu({ of, items, close }) {
 }
 
 // A question over the page: the keyboard stays in it, and Escape or a press beside it takes it back
-export function Ask({ label, close, children }) {
+export function Ask({ label, close, wide, children }) {
   const own = useRef(null);
   useLayoutEffect(() => { own.current.showModal(); }, []);
-  return html`<dialog class="ask" ref=${own} aria-label=${label} onClose=${close} onClick=${(e) => { if (e.target === own.current) own.current.close(); }}><div>${children}</div></dialog>`;
+  return html`<dialog class=${`ask${wide ? " wide" : ""}`} ref=${own} aria-label=${label} onClose=${close} onClick=${(e) => { if (e.target === own.current) own.current.close(); }}><div>${children}</div></dialog>`;
 }
 
 // One of a few answers. options: [value, words, what it means]
-export const Answers = ({ label, name, value, set, options }) => html`<div class="ask-ways" role="radiogroup" aria-label=${label}><h3>${label}</h3>${options.map(([v, words, means]) =>
+export const Answers = ({ label, name, value, set, options }) => html`<div class="ask-ways" role="radiogroup" aria-labelledby=${`ask-${name}`}><h3 id=${`ask-${name}`}>${label}</h3>${options.map(([v, words, means]) =>
   html`<label><input type="radio" name=${name} value=${v} checked=${v === value} onChange=${() => set(v)} /><span>${words}</span>${means ? html`<small>${means}</small>` : null}</label>`)}</div>`;
 
 // Delete a scenario, or a study: with what starts from it, or not. go(more): does it

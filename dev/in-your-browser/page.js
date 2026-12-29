@@ -62,14 +62,15 @@ const ask = (what, given) => new Promise((yes, no) => {
 // ---------------------------------------------------------------------- the project as a file
 // The Files page of the app has a button for it too, where it finds this: a bar that was closed has none
 window.inTab = {
-  async download() {
-    const { name, body } = await ask("zip");
+  // folder: that of a project that the app made here from a scenario, which goes with this; without it, the project of the page
+  async download(folder) {
+    const { name, body } = await ask("zip", { folder });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([body], { type: "application/zip" }));
     link.download = name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);  // Safari asks the person first, and reads it after that
-    says(`${name} has the project as it is now. Unzip it on a computer with choicegraph, then: choicegraph ui ${name.replace(/\.zip$/, "")}`);
+    says(`${name} has ${folder ? "the new project" : "the project as it is now"}. Unzip it on a computer with choicegraph, then: choicegraph ui ${name.replace(/\.zip$/, "")}`);
   },
 };
 const get = bar.querySelector(".get");

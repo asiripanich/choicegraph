@@ -70,6 +70,8 @@ The others are in the **⋯** menu of a column:
 | **New scenario from it** | a new scenario that starts from this one: a policy of [2050](future-years.md), say |
 | **Copy it, also under another** | a new scenario with the same changes, which may start from another one: today's toll, in 2050 too. The copy of a calibration's scenario is your own to edit |
 | **Let it start from another** | what it says itself stays, and the rest comes from the other one |
+| **Make it the project…** | [the tree is turned](new-base.md): this scenario is the project from then on, and the project as it was is a scenario. Every number stays, and the saved runs too |
+| **Save as a project of its own…** | [a new folder](new-base.md#save-it-as-a-project-of-its-own) with the project as this scenario has it. Nothing changes here |
 | **Rename it** | the file gets the new name, also in the scenarios that start from it and in the [studies](studies.md) that run it |
 | **Delete it** | says which files go, and asks what becomes of the scenarios that start from this one: they keep their numbers, which are then written into their own files, or they go too. Saved runs stay |
 

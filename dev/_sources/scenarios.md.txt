@@ -301,9 +301,10 @@ when it cannot, because the base was run again since or is gone.
 
 ## Scenario or a project of its own
 
-`extends:` in `project.yaml` makes [a project of its own](concepts/changing-a-project.md#extending-another-project) that starts from another one.
+`extends:` in `project.yaml` makes [a project](concepts/changing-a-project.md#extending-another-project) that starts from another one.
 
 | Use | When |
 | --- | --- |
 | a scenario | the same model with other numbers or other data: a cost, a fare, a coefficient, a skim set, a [future year](future-years.md) |
-| a project that `extends:` the base | another model: other steps, specs or packages, or a calibration that becomes the new base |
+| [the scenario made the project](new-base.md) | the new base for all others: a later year, or a better calibration |
+| a project that `extends:` the base | another model: other steps, specs or packages |

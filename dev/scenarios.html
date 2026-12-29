@@ -310,6 +310,7 @@
 <ul class="current">
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Scenarios: what if?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="future-years.html">Future years: what if, in 2050?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="new-base.html">A new base: make a scenario the project</a></li>
 <li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="what-did-what.html">What did what?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="how-sure.html">How sure is a forecast?</a></li>
@@ -914,7 +915,7 @@ when it cannot, because the base was run again since or is gone.</p>
 </section>
 <section id="scenario-or-extends">
 <span id="scenario-or-a-project-of-its-own"></span><h2>Scenario or a project of its own<a class="headerlink" href="#scenario-or-extends" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">extends:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> makes <a class="reference internal" href="concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">a project of its own</span></a> that starts from another one.</p>
+<p><code class="docutils literal notranslate"><span class="pre">extends:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> makes <a class="reference internal" href="concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">a project</span></a> that starts from another one.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -926,8 +927,11 @@ when it cannot, because the base was run again since or is gone.</p>
 <tr class="row-even"><td><p>a scenario</p></td>
 <td><p>the same model with other numbers or other data: a cost, a fare, a coefficient, a skim set, a <a class="reference internal" href="future-years.html"><span class="std std-doc">future year</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>a project that <code class="docutils literal notranslate"><span class="pre">extends:</span></code> the base</p></td>
-<td><p>another model: other steps, specs or packages, or a calibration that becomes the new base</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="new-base.html"><span class="std std-doc">the scenario made the project</span></a></p></td>
+<td><p>the new base for all others: a later year, or a better calibration</p></td>
+</tr>
+<tr class="row-even"><td><p>a project that <code class="docutils literal notranslate"><span class="pre">extends:</span></code> the base</p></td>
+<td><p>another model: other steps, specs or packages</p></td>
 </tr>
 </tbody>
 </table>

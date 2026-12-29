@@ -186,24 +186,25 @@ One button takes all that look right, and the run reads your file as it is.
 
 ## Scenarios side by side
 
-The Scenarios tab is one sheet: a row for each thing that changes, and a column for each scenario. Type in a cell and it is saved, or empty it to go back.
+The Scenarios tab is one sheet: a row for each change, and a column for each scenario. Type in a cell and it is saved, or empty it to go back.
 
 ```{clips} scenarios-side-by-side
 ```
 
-![Four scenarios side by side, a column for each](../ui-scenarios.png)
+![Four scenarios side by side, a column each](../ui-scenarios.png)
 
 **Try it:** `choicegraph ui`, then **Scenarios** ([more](../ui-scenarios.md)).
 
 ## A future year, and what you try in it
 
-2050 is one scenario, with its own people, land use and roads. Each policy of that year starts from it with one line, `extends: 2050`, and is compared with 2050, not
-with today. The Scenarios tab draws the tree of them, and each value as a band over all that take it: change it once, and they follow.
+2050 is one scenario, with its own people, land use and roads. Each policy of that year starts from it with one line, `extends: 2050`, and is compared with it, not
+with today. The Scenarios tab draws the tree, and each value as a band over all that take it. When 2050 is what you work from, [make it the project](../new-base.md):
+every scenario and saved run keeps its numbers.
 
-```{clips} future-years a-tree-of-scenarios
+```{clips} future-years a-tree-of-scenarios new-base
 ```
 
-![The tree of the scenarios over the sheet: the files of 2050 are bands over 2050 and its two policies](../ui-future-years.png)
+![The tree over the sheet: the files of 2050 are bands over its two policies](../ui-future-years.png)
 
 ```{raw} html
 :file: ../_generated/showcase/compare-years.html
