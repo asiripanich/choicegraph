@@ -31,9 +31,6 @@ Pick one from the list **Example** on the black bar. The page fetches the data o
 :file: _generated/showcase/video-brisbane-tab.html
 ```
 
-<img src="_static/in-your-browser-brisbane.png" width="100%"
-  alt="Brisbane inside the browser tab, picked from the list Example on the black bar: a map of the suburbs with the day of two adults of Annerley, who both work in the city">
-
 **Brisbane is small here, so use it to learn and not to forecast.** Its zones are whole suburbs, where the [example itself](brisbane.md) has 2,121 small ones, and its cars
 stay off the roads, so no trip gets slower. **Too few people walk:** 5 of 100 tours, and 7 in the whole example, because a suburb is too large for a short walk to show. The share of
 every other mode stays within about 1 of 100.
