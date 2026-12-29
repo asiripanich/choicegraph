@@ -22,6 +22,8 @@ can change between releases, and no compatibility shims are kept.
   `estimations/NAME/specifications/`. `choicegraph estimate NAME --new SPEC` makes one, `--specification SPEC` fits it, and `--compare` says which explains better what people chose, with BIC and a test (a likelihood ratio when one is a
   special case of the other, else Vuong's test). `--specification SPEC --accept` puts it in place of the project's model, keeps the old one, and lists what to fit, calibrate and run again. `--keep-as SCENARIO` makes it a scenario.
   The estimation page of the app does all of it under **Specifications**, and tries one in a run first ([Compare specifications](docs/compare-specifications.md)).
+- **Two specifications beside each other on the page of an estimation no longer stop now and then with an error.** The page asks for the list and for a pair at the same moment, and one could read the kept comparison while the other was still
+  writing it. It is now written beside its place and put there whole.
 - **A scenario can bring its own copy of a model.** `specs: car_nest` names a folder beside the scenario's file, laid out as the project's `packages/`, with the specs and coefficients that the run reads in place of the
   project's: another term, another nest or another attribute. Every step and logsum that reads the model gets it, the saved run keeps it, and a scenario that starts from it has it too, so a policy is compared on the
   same model. The steps stay the project's ([With terms of its own](docs/other-terms.md)).
@@ -75,6 +77,10 @@ can change between releases, and no compatibility shims are kept.
   wrote `same_county`. A name that the app makes up begins with `coef_` where the others do, and no longer with `dist_` or `size_`.
 - **A skim has a picture of its own in a formula:** two pins and the way between them, as it says something of the way from one zone to another. It had a clock, also where it is a distance or a cost.
 - **The small buttons under a formula that is being written show all of their word.** Under **Go on with**, ×, +, − and / were cut off on the right, and `and` and `or` read `a..` and `o`.
+- **The panel of a person on Explain always says the time that the clock shows.** A time set in the instant that the panel opened was missed: the clock said 4:00, and the panel where the person is at 8:44, until the clock moved
+  again.
+- **A calibration stopped with Ctrl-C at an unlucky moment can always be carried on.** Stopped in the instant that it wrote the scenario of a pass, it left an empty `scenarios/NAME.yaml`. Every later calibration of that name,
+  and `--resume`, then said that the project has a scenario of its own there, until the file was deleted.
 - **`choicegraph list` shows the sample of the runs behind a question**, such as `choicegraph compare NAME --parts`. It said `all` also where they had 1,000 households.
 
 ## 0.5.0 (2026-12-29)

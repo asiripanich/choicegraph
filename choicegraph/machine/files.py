@@ -1,4 +1,4 @@
-"""Renaming and deleting files that may be open, and paths that Windows does not take.
+"""Writing, renaming and deleting files that may be open, and paths that Windows does not take.
 
 Windows refuses to rename, replace or delete a file that a program has open or mapped into memory, and to rename a folder
 that holds one. Elsewhere it is done, and who has the file open goes on with what it was. `insist` makes the two alike as
@@ -11,6 +11,7 @@ from __future__ import annotations
 import atexit
 import gc
 import os
+import secrets
 import shutil
 import sys
 import tempfile
@@ -59,6 +60,24 @@ def insist(act: Callable[[], T], folder: Path) -> T:
             it.release()
         time.sleep(wait)
     return act()
+
+
+def write_whole(path: Path, text: str) -> None:
+    """Write the file whole or not at all: a new file beside it takes its place once it is on the disk, so a full disk
+    or a stop halfway leaves the old one, and who reads it meanwhile finds the old one or the new one. It keeps the
+    file's mode."""
+    new = path.with_name(f".{path.name}.{secrets.token_hex(4)}.tmp")
+    try:
+        with new.open("xb") as f:
+            f.write(text.encode("utf-8"))
+            f.flush()
+            os.fsync(f.fileno())
+        if path.exists():
+            new.chmod(path.stat().st_mode & 0o7777)
+        insist(lambda: os.replace(new, path), path.parent)
+    except BaseException:
+        new.unlink(missing_ok=True)
+        raise
 
 
 def _mapped(folder: Path) -> list[Mapped]:

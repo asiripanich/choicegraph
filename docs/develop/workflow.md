@@ -170,6 +170,28 @@ Look at it in both themes before you open the pull request, and check that no te
 </details>
 
 <details>
+<summary>Take the pictures of the app again</summary>
+
+When a screen of the browser app changes, its pictures are out of date. One command takes them all: it makes the projects, runs them, opens
+the app and clicks to each screen.
+
+```console
+$ scripts/data_pack.sh use DATA skims region-5k region-50k region-full
+$ uv run --group browser --extra mcp --extra aequilibrae --with pillow python docs/capture_app.py DATA WORK
+```
+
+`DATA` and `WORK` are folders outside the repository. For some of the pictures, name their groups: `docs/capture_app.py DATA WORK calibration city`.
+`--list` says which pictures are in each group, and `--out DIR` puts them somewhere else, so that you can look at them first. Projects that are in
+`WORK` already are not run again.
+
+What the pages show of a command is kept the same way: each `docs/capture_*.py` says at its top which pages it is for and what it needs.
+
+**Read the page beside a new picture**: its numbers may be in the words. A new picture goes in the list of `docs/capture_app.py`, or
+`tests/test_docs_pictures.py` fails.
+
+</details>
+
+<details>
 <summary>Colour code</summary>
 
 Name the language of a block: `yaml`, `python`, `csv`, `console` for what goes in a terminal, or `text` for no colour. In a `console` block

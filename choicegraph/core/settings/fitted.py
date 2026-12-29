@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import codecs
 import math
+import os
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
@@ -76,7 +77,8 @@ class Held:
 
     def write(self, head: Sequence[str], description: str, rows: Mapping[str, pl.DataFrame]) -> Path | None:
         """These rows in place of those it held; None, and no file, when there are none. head: the comment on top, which
-        starts with the mark."""
+        starts with the mark. The scenario is there whole or not at all: a stop halfway (Ctrl-C) would leave a file without
+        its mark, which `free` takes for somebody else's."""
         self.clear()
         if not rows:
             return None
@@ -86,7 +88,13 @@ class Held:
             table.with_columns(pl.col("index").replace("", None)).write_csv(self.path.parent / files[model])
         body = {"description": description, coefficient_rows.KEY: files}
         text = yaml.safe_dump(body, sort_keys=False, width=120, allow_unicode=True)
-        self.path.write_text("\n".join([*head, text]), encoding="utf-8")
+        new = self.path.with_name(f".{self.path.name}.tmp")
+        try:
+            new.write_text("\n".join([*head, text]), encoding="utf-8")
+            insist(partial(os.replace, new, self.path), self.path.parent)
+        except BaseException:
+            new.unlink(missing_ok=True)
+            raise
         return self.path
 
     def now(self, cells: pl.DataFrame, said: str, by: str) -> tuple[pl.DataFrame, list[str]]:

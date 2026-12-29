@@ -231,7 +231,7 @@ columns since, they are worked out as you pick the calibration.
 
 ### While it goes
 
-![a calibration while it runs: a bar for each pass, with 9, 20 and 20 of 23 target rows met, and pass 4 running, beside the graph with the times of the steps](https://cg.amarin.dev/stable/_images/ui-calibrate.png)
+![a calibration while it runs: a bar for each pass, with 16, 23 and 24 of 27 target rows met, and pass 4 running, beside the graph with the times of the steps](https://cg.amarin.dev/stable/_images/ui-calibrate.png)
 
 Each pass has a bar with how many target rows it met, and the pass that is kept is marked. A calibration started from a shell shows here too.
 
