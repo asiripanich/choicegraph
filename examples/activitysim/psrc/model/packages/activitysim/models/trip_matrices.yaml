@@ -1,0 +1,61 @@
+# One class a matrix, as write_trip_matrices.yaml and its preprocessor make them: counting people, or vehicles where
+# occupancy (people per vehicle) is given.
+od_matrices: {from: trips, mode_column: trip_mode, weight: number_of_participants, origin: origin, destination: destination,
+  period: depart_period}
+classes:
+  DRIVEALONEFREE:
+    modes: [DRIVEALONEFREE]
+  DRIVEALONEPAY:
+    modes: [DRIVEALONEPAY]
+  SHARED2FREE:
+    modes: [SHARED2FREE]
+  SHARED2PAY:
+    modes: [SHARED2PAY]
+  SHARED3FREE:
+    modes: [SHARED3FREE]
+  SHARED3PAY:
+    modes: [SHARED3PAY]
+  WALK:
+    modes: [WALK]
+  BIKE:
+    modes: [BIKE]
+  WALK_LOC_WALK:
+    modes: [WALK_LOC]
+  WALK_LRF_WALK:
+    modes: [WALK_LRF]
+  WALK_EXP_WALK:
+    modes: [WALK_EXP]
+  WALK_HVY_WALK:
+    modes: [WALK_HVY]
+  WALK_COM_WALK:
+    modes: [WALK_COM]
+  DRIVE_LOC_WALK:
+    modes: [DRIVE_LOC]
+    where: outbound
+  DRIVE_LRF_WALK:
+    modes: [DRIVE_LRF]
+    where: outbound
+  DRIVE_EXP_WALK:
+    modes: [DRIVE_EXP]
+    where: outbound
+  DRIVE_HVY_WALK:
+    modes: [DRIVE_HVY]
+    where: outbound
+  DRIVE_COM_WALK:
+    modes: [DRIVE_COM]
+    where: outbound
+  WALK_LOC_DRIVE:
+    modes: [DRIVE_LOC]
+    where: inbound
+  WALK_LRF_DRIVE:
+    modes: [DRIVE_LRF]
+    where: inbound
+  WALK_EXP_DRIVE:
+    modes: [DRIVE_EXP]
+    where: inbound
+  WALK_DRIVE_HVY:
+    modes: [DRIVE_HVY]
+    where: inbound
+  WALK_COM_DRIVE:
+    modes: [DRIVE_COM]
+    where: inbound

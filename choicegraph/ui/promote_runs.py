@@ -215,7 +215,7 @@ class _Runs:
         files.put(constants_file.FILE, read)
         columns = columns_of(config)
         gone = [c for c in columns if c.name not in now]
-        for rel in (*(c.rel for c in gone), *(f"{FOLDER}/{f}" for f in sheet._own_csvs(columns, *gone))):
+        for rel in (*(c.rel for c in gone), *(f"{FOLDER}/{f}" for f in sheet._own_files(columns, *gone))):
             files.put(rel, None)
 
     def _without(self, text: str, config: Path, chain: Sequence[str]) -> str:

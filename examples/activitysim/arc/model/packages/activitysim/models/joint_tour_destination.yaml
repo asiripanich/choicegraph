@@ -1,0 +1,104 @@
+# from ActivitySim's non_mandatory_tour_destination.csv
+type: mnl
+unit: tours
+alternatives_from: zones
+od:
+  orig: chooser.origin
+  period: MD
+filter: chooser.tour_category == 'joint'
+prepare:
+  derived:
+    income_in_thousands: person.household.income_in_thousands
+    num_nondriving_age_children: person.household.num_nondriving_age_children
+    tour_purpose: tour_type
+    origin: person.home_zone_id
+    out_period: '''PM'''
+    in_period: '''PM'''
+    auto_ownership: person.household.auto_ownership
+    hhsize: person.household.hhsize
+    num_workers: person.household.num_workers
+    age: person.age
+    density_index: person.household.home_zone_id.density_index
+    parent_tour_mode: ''''''
+    is_mandatory: 'False'
+    is_joint: 'False'
+    is_atwork_subtour: 'False'
+    is_escort: 'False'
+    free_parking_available: 'False'
+    I_PCT10TO20: person.household.I_PCT10TO20
+    I_PCT20TO40: person.household.I_PCT20TO40
+    I_PCTLT10K: person.household.I_PCTLT10K
+    PARKRATE: person.household.PARKRATE
+    home_zone_id: person.household.home_zone_id
+    is_adult: person.is_adult
+    is_age1617: person.is_age1617
+    is_age1622: person.is_age1622
+    is_age4059: person.is_age4059
+    is_age6079: person.is_age6079
+    is_age60plus: person.is_age60plus
+    is_ageless40: person.is_ageless40
+    is_driving_age: person.is_driving_age
+    is_female: person.is_female
+    is_hh_with_child_16plus: person.is_hh_with_child_16plus
+    is_hh_with_child_less16: person.is_hh_with_child_less16
+    is_hhsize1: person.is_hhsize1
+    is_high_income: person.household.is_high_income
+    is_income_10K_20K: person.is_income_10K_20K
+    is_income_20K_40K: person.is_income_20K_40K
+    is_income_less10K: person.is_income_less10K
+    is_income_less50K: person.is_income_less50K
+    is_k12: person.is_k12
+    is_low_income: person.household.is_low_income
+    is_male: person.is_male
+    is_medium_income: person.household.is_medium_income
+    is_no_income: person.is_no_income
+    is_nonworker_adult: person.is_nonworker_adult
+    is_predrive: person.is_predrive
+    is_rural_or_exurban: person.is_rural_or_exurban
+    is_very_high_income: person.household.is_very_high_income
+    is_worker: person.is_worker
+logsums:
+  tour_mode_choice: tour_mode_choice.yaml
+logsum_inputs:
+  tour_mode_choice:
+    tour_type: ''
+    is_tour: false
+    has_hours: false
+    number_of_participants: 1
+    start: 28
+    end: 28
+sample:
+  size: 30
+  spec: joint_tour_destination_sample.yaml
+  cap_at_available: true
+utilities:
+- p.Mode_choice_logsum[tour_type] * logsum.tour_mode_choice
+- p.CBD_area_type[tour_type] * person.is_CBD
+- p.Urban_high_area_type[tour_type] * person.is_urban
+- p.Distance[tour_type] * od.SOV_FREE_DISTANCE__MD
+- p.Distance_squared[tour_type] * od.SOV_FREE_DISTANCE__MD ** 2
+- p.Distance_cubed[tour_type] * od.SOV_FREE_DISTANCE__MD ** 3
+- p.Log_of_distance[tour_type] * log(od.SOV_FREE_DISTANCE__MD)
+- |-
+  p.coef_eatout_distance_high_income[tour_type] * ((chooser.income_in_thousands > 50) * od.SOV_FREE_DISTANCE__MD)
+- |-
+  p.Distance_non_driving_age_student_in_hh[tour_type] * where(chooser.num_nondriving_age_children > 0, od.SOV_FREE_DISTANCE__MD, 0)
+- p.Distance_bin_0_to_1[tour_type] * (od.SOV_FREE_DISTANCE__MD >= 0 and od.SOV_FREE_DISTANCE__MD < 1)
+- p.Distance_bin_1_to_2[tour_type] * (od.SOV_FREE_DISTANCE__MD >= 1 and od.SOV_FREE_DISTANCE__MD < 2)
+- p.Distance_bin_2_to_3[tour_type] * (od.SOV_FREE_DISTANCE__MD >= 2 and od.SOV_FREE_DISTANCE__MD < 3)
+- p.Distance_bin_3_to_4[tour_type] * (od.SOV_FREE_DISTANCE__MD >= 3 and od.SOV_FREE_DISTANCE__MD < 4)
+- p.Distance_bin_4_to_5[tour_type] * (od.SOV_FREE_DISTANCE__MD >= 4 and od.SOV_FREE_DISTANCE__MD < 5)
+- |-
+  log(1 + p.size_N4445[tour_type] * dest.N4445 + p.size_N61[tour_type] * dest.N61 + p.size_N62[tour_type] * dest.N62 + p.size_N71[tour_type] * dest.N71 + p.size_N72[tour_type] * dest.N72 + p.size_N81[tour_type] * dest.N81 + p.size_hshld[tour_type] * dest.hshld)
+availability: |-
+  where(chooser.tour_type == 'escort', dest.N61, where(chooser.tour_type == 'shopping', dest.N4445, where(chooser.tour_type == 'othmaint', dest.N62 + dest.N81, where(chooser.tour_type == 'eatout', dest.N72, where(chooser.tour_type == 'social', dest.N71 + dest.hshld, dest.N71 + dest.N72 + dest.N81 + dest.hshld))))) > 0
+keys:
+  tour_type:
+    from: chooser.tour_type
+    values:
+    - escort
+    - shopping
+    - othmaint
+    - eatout
+    - social
+    - othdiscr

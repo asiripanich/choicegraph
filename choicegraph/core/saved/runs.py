@@ -40,7 +40,7 @@ import socket
 import stat
 import subprocess
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import datetime
 from functools import partial
@@ -574,12 +574,21 @@ def write_config(decl, folder: str | Path) -> Path:
             (dest / "packages" / name / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(file, dest / "packages" / name / rel)
         if (dest / "packages" / name).is_dir():  # an installed extension's own specs name nothing outside it
-            _bring_outside(decl.load_package(name), dest)
+            _bring_outside(own.load_package(name), dest)
     scenario = getattr(decl, "scenario", None)
-    for layer in scenario.layers if scenario is not None else ():  # its file and those it starts from, with their CSVs
+    for layer in (
+        scenario.layers if scenario is not None else ()
+    ):  # its file and those it starts from, with their CSVs and specs
         for file, rel in layer.files():
             (dest / scenarios.FOLDER / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(file, dest / scenarios.FOLDER / rel)
+    copies = {}  # a scenario's own folder of a package -> its copy
+    for layer in scenario.layers if scenario is not None else ():
+        for name in layer.specs.packages if layer.specs is not None else ():
+            copies[layer.specs.folder / name] = dest / scenarios.FOLDER / layer.specs.name / name
+    for name in decl.packages:
+        if any(copy.name == name for copy in copies.values()):
+            _bring_outside(decl.load_package(name), dest, copies)
     if scenario is not None and scenario.groups:  # who is in its groups
         have = segments.read(decl.chain)
         text = "".join(f"{line}\n" for name in scenario.groups for line in have[name].lines())
@@ -587,10 +596,11 @@ def write_config(decl, folder: str | Path) -> Path:
     return dest
 
 
-def _bring_outside(package: PackageDecl, config: Path) -> None:
+def _bring_outside(package: PackageDecl, config: Path, copies: Mapping[Path, Path] = {}) -> None:
     """Copy into `config` the files that the package's specs name and that lie outside the package, such as a table of
     probabilities that a script writes to the project's inputs/. A file goes where the spec's copy finds it by the name it has.
-    Where that is not in `config`, or another file is there, it goes beside the spec's copy, which then names it there."""
+    Where that is not in `config`, or another file is there, it goes beside the spec's copy, which then names it there.
+    copies: where the copies of the folders are that are not in packages/."""
     for step in package.steps:
         folders = getattr(step, "folders", ())
         for spec in with_named_specs(step.target, folders) if folders else ():
@@ -598,7 +608,7 @@ def _bring_outside(package: PackageDecl, config: Path) -> None:
             copy = (
                 None
                 if root is None
-                else config / "packages" / package.name / spec.resolve().relative_to(root.resolve())
+                else copies.get(root, config / "packages" / package.name) / spec.resolve().relative_to(root.resolve())
             )
             if copy is None or not copy.is_file():  # an installed extension's own, which names nothing outside it
                 continue

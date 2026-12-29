@@ -7,7 +7,8 @@
         walk_light_rail_ASC[*/WALK_LRF]: 1.2          # * is any key and a|b either; the alternative is the last
       workplace_location: coefficients/workplace.csv  # many: a CSV of only the changed rows (name, index, value)
 
-A value stands for the numbers that a study would name so (`fitting`). A CSV may add a row as well; it names each by the
+A value stands for the numbers that a study would name so (`fitting`). Where the same file gives a model `coef_ivt[*]` and
+`coef_ivt[work]`, the more exact one counts for work, in whatever order they stand (`_more_exactly`). A CSV may add a row as well; it names each by the
 index in full, the alternative last when the coefficient differs by alternative. `file:` among a model's values names a
 CSV beside them, as in `inputs:`. In both a name may start with `sample.` or `logsum.<name>.`, for the other spec that
 draws the sample or gives the logsum. The changes are of the model's coefficients file itself, so every step, logsum and
@@ -37,7 +38,7 @@ import polars as pl
 import yaml
 
 from ..._near import closest, near
-from ..._yaml import load_yaml
+from ..._yaml import compose, load_yaml
 from ...data import key_text
 from ...errors import SpecError
 from ...spec import ChoiceModel
@@ -177,24 +178,40 @@ def _each(
     tables: dict[Path, pl.DataFrame],
     said: Mapping[Path, str] = {},
     only_rows: bool = False,
+    left: Rows | None = None,
 ) -> Iterator[_Part]:
     """The changes of the package's coefficients files in the order they apply. tables: the files changed so far, by
     their paths in the package; a change is made in them once what asks for it has seen it. said: the texts of CSVs of
     changed rows that are not as they are on the disk. only_rows: nothing reads the tables after this, so a change is
-    made only when a value comes after it, which goes over the numbers there are."""
+    made only when a value comes after it, which goes over the numbers there are. left: gets the changes that are not made, or
+    not all of them, as a scenario brings the coefficients file whole (`PackageDecl.whole`)."""
     from ...engine import load_coefficients
 
     each = [(n, s) for n in rows for s in pkg.models if s.label == n.model]
     last = max((i for i, (n, _) in enumerate(each) if n.value is not None), default=0) if only_rows else len(each)
     for i, (named, step) in enumerate(each):
         model = step.load()
+        gone = {path for path, by in pkg.whole.items() if named.by not in by}
         if named.value is None:
             was, changes = [], read(named.file, named.where, said.get(named.file))
         else:
-            was = _over(named, cells(pkg, named.model, tables))
+            have = cells(pkg, named.model, tables)
+            mine = [c for c in have if c.file not in gone]
+            try:
+                was = _over(named, mine, _more_exactly(named, rows, mine, said))
+            except SpecError:
+                if len(mine) == len(have):
+                    raise
+                was = []  # it was one of the file that a scenario's stands for
+                if left is not None:
+                    left.append(named)
             changes = _as_rows(was, named.value[1])
         for prefix, some in _by_prefix(changes).items():
-            for spec, path, part in _parts(model, prefix, some, pkg, named.where):
+            for spec, path, part in _parts(model, prefix, some, pkg, named.where, gone):
+                if path in gone:
+                    if left is not None:
+                        left.append(named)
+                    continue
                 yield _Part(named, prefix, spec, path, part, was)
                 if i < last:
                     base = tables.get(path)
@@ -266,17 +283,54 @@ def _keys_fit(pattern: str, cell: Cell) -> bool:
     return len(parts) == len(keys) and all(_fits(p, k) for p, k in zip(parts, keys))
 
 
-def _over(named: Named, cells: list[Cell]) -> list[Cell]:
-    """The numbers that a value goes over. One that stands for several leaves those that switch an alternative off."""
+def _over(named: Named, cells: list[Cell], others: Collection[Cell] = ()) -> list[Cell]:
+    """The numbers that a value goes over. One that stands for several leaves those that switch an alternative off, and
+    others: those that the same file gives more exactly."""
     assert named.value is not None
     what = named.value[0]
-    found = fitting(cells, what, named.model, named.where, "; to add a row, name a CSV of changed rows")
+    found = _stands_for(named, cells)
+    if others:
+        found = [c for c in found if c not in others and abs(c.value) < OFF]
     if split(what, named.where)[1] is None and len({c.value for c in found}) > 1:
         some = ", ".join(f"{c.shown} {c.value:g}" for c in found[:3]) + " ..." * (len(found) > 3)
         every = {"/".join("*" for k in (*c.index.split("/"), c.alt) if k) for c in found}
         whole = f", or {what}[{every.pop()}] for all of them" if len(every) == 1 and "" not in every else ""
         raise SpecError(f"{named.where}: has {len(found)} values ({some}): name one{whole}")
     return [c for c in found if abs(c.value) < OFF] or found
+
+
+def _stands_for(named: Named, cells: list[Cell]) -> list[Cell]:
+    assert named.value is not None
+    otherwise = "; to add a row, name a CSV of changed rows"
+    return fitting(cells, named.value[0], named.model, named.where, otherwise)
+
+
+def _more_exactly(named: Named, rows: Rows, cells: list[Cell], said: Mapping[Path, str]) -> set[Cell]:
+    """Of the numbers that a value stands for, those that the same file gives the model more exactly: by a value that
+    stands for some of them only, or by a row of the CSV beside it."""
+    beside = [n for n in rows if (n.by, n.model) == (named.by, named.model) and n != named]
+    mine = set(_stands_for(named, cells)) if beside else set()
+    out: set[Cell] = set()
+    if len(mine) < 2:
+        return out
+    for other in beside:
+        if other.value is not None:
+            try:
+                theirs = set(_stands_for(other, cells))
+            except SpecError:  # said when it is that one's turn
+                continue
+            out |= theirs if theirs < mine else set()
+        else:
+            table = read(other.file, other.where, said.get(other.file))
+            given = {
+                (name, keys)
+                for name, index in table.select("name", "index").iter_rows()
+                for keys in row(name, index)[1]
+            }
+            out |= {
+                c for c in mine if any((c.name, keys) in given for index in c.rows for keys in row(c.name, index)[1])
+            }
+    return out
 
 
 def _as_rows(cells: list[Cell], value: float) -> pl.DataFrame:
@@ -450,6 +504,47 @@ def with_values(text: str, values: Mapping[tuple[str, str], float]) -> str:
     return _reads_as(lines, {**have, KEY: want}, f"write the new values yourself, under {KEY}: ({shown})")
 
 
+def let_go(text: str, models: Collection[str], null: Collection[str] = ()) -> str:
+    """project.yaml's text without what `coefficients:` says of these models, and every other line as it is. null: those
+    of them that get a null, which drops what the projects that this one extends change."""
+    have = load_yaml(text) or {}
+    given = have.get(KEY) or {}
+    want = {m: v for m, v in given.items() if m not in models} | dict.fromkeys(null)
+    body = {k: v for k, v in have.items() if k != KEY}
+    root = compose(text)
+    at = next((v for k, v in root.value if k.value == KEY), None) if isinstance(root, yaml.MappingNode) else None
+    lines = text.splitlines()
+    if given and isinstance(at, yaml.MappingNode) and not at.flow_style:
+        keys = key_lines(text)
+        first = keys[(KEY,)]  # the line after the key's own, from 0
+        margin = " " * at.start_mark.column
+        entries = [(k.value, k.start_mark.line, v.end_mark.line) for k, v in at.value]
+        for i, (model, start, _) in reversed(list(enumerate(entries))):
+            if model in models:
+                end = entries[i + 1][1] if i + 1 < len(entries) else _last(lines, start, at.start_mark.column) + 1
+                while end - 1 > start and not lines[end - 1].strip():
+                    end -= 1
+                del lines[start:end]
+        lines[first:first] = [f"{margin}{m}: null" for m in sorted(null)]
+        if not want:
+            del lines[first - 1]
+    elif null and KEY not in have:
+        lines += ["", f"{KEY}:", *(f"  {m}: null" for m in sorted(null))]
+    shown = ", ".join(sorted(models))
+    return _reads_as(lines, {**body, **({KEY: want} if want else {})}, f"take {shown} out under {KEY}: yourself")
+
+
+def _last(lines: list[str], start: int, margin: int) -> int:
+    """The last line of an entry that starts at `start` and is indented by `margin`."""
+    end = start
+    for i in range(start + 1, len(lines)):
+        if lines[i].strip() and len(lines[i]) - len(lines[i].lstrip()) <= margin:
+            break
+        if lines[i].strip():
+            end = i
+    return end
+
+
 def _reads_as(lines: list[str], want: dict, otherwise: str) -> str:
     """The lines as a text, when it reads as it should."""
     out = "\n".join(lines) + "\n"
@@ -538,6 +633,21 @@ def notes(rows: Rows, pkg: PackageDecl) -> list[str]:
     return out
 
 
+def left_out(rows: Rows, pkg: PackageDecl) -> list[str]:
+    """A note for the changes of each model that a scenario leaves out, as it brings the coefficients file whole."""
+    left: Rows = []
+    for _ in _each(rows, pkg, {}, left=left) if pkg.whole else ():
+        pass
+    out: dict[tuple[str, str], Rows] = {}
+    for named in dict.fromkeys(left):
+        out.setdefault((named.by, named.model), []).append(named)
+    return [
+        f"{mine[0].at}: {KEY}.{model}: does not go over the coefficients that the scenario brings for {model} (specs:), which "
+        "are read as they are"
+        for (_, model), mine in out.items()
+    ]
+
+
 def _in(folder: Path, file: Path) -> str:
     """A file as project.yaml names it."""
     return file.relative_to(folder).as_posix() if file.is_relative_to(folder) else file.name
@@ -569,9 +679,10 @@ def _by_prefix(changes: pl.DataFrame) -> dict[str, pl.DataFrame]:
     return {k: pl.DataFrame(v, schema=changes.schema) for k, v in out.items()}
 
 
-def _parts(model, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, where: str):
+def _parts(model, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, where: str, gone: Collection[Path] = ()):
     """(spec, its coefficients file in the package, its rows) for the rows given under one prefix. An extension's own
-    kind of model may read several files: a row goes to the one that has its name."""
+    kind of model may read several files: a row goes to the one that has its name. gone: the files that a scenario brings and
+    these rows are not for; one whose name is in none goes with them."""
     from ...engine import load_coefficients
 
     if prefix:
@@ -586,7 +697,7 @@ def _parts(model, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, where: s
     specs = _files(model, pkg)
     names = {path: set(load_coefficients(_found(pkg, path))["name"]) for path in specs}
     for name in changes["name"].unique(maintain_order=True):
-        path = next((p for p in specs if name in names[p]), None)
+        path = next((p for p in specs if name in names[p]), next((p for p in specs if p in gone), None))
         if path is None:
             raise SpecError(f"{where}: no coefficient {name!r}{near(name, set().union(*names.values()))}")
         yield specs[path], path, changes.filter(pl.col("name") == name)

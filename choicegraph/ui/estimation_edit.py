@@ -11,6 +11,10 @@
     no_parameter entry `index` taken out
     key          any other key: {path, value}; null takes it out
     delete       the estimation: its files
+    specify      one more specification: {specification, like: another, models, description} (core.estimation.specifications)
+    describe     what a specification is, in a line: {specification, description}
+    unspecify    a specification taken away
+    replace, keep, undo    a specification written to the project, and that taken back (specifications.py)
     accept       the values that its last fit found, made the project's own, as `choicegraph estimate --accept` does
 
 A model that has no `.parameters.yaml` beside its spec gets an entry that fits every number of it that the survey can tell,
@@ -24,8 +28,9 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ..core.estimation import estimate, estimation
+from ..core.estimation import estimate, estimation, specifications as core
 from ..errors import ChoicegraphError, SpecError
+from . import specifications
 from .beside_model import every, free, here, items, told
 from .calibration_setup import from_page, light, tables_of
 from .edits import Change, EditError
@@ -44,7 +49,21 @@ def edit(ws: "Workspace", body: Mapping[str, Any]) -> dict:
     with ws._at_once():
         if body.get("op") == "accept":
             return accept(ws, str(body.get("name") or "").strip())
+        if body.get("op") in ("replace", "keep", "undo"):
+            return _written(ws, body)
         return KIND.edit(ws, body)
+
+
+def _written(ws: "Workspace", body: Mapping[str, Any]) -> dict:
+    name, one = (str(body.get(key) or "").strip() for key in ("name", "specification"))
+    match body["op"]:
+        case "replace":
+            return specifications.replace(ws, name, one)
+        case "keep":
+            scenario, said = (str(body.get(key) or "").strip() for key in ("scenario", "description"))
+            return specifications.keep(ws, name, one, scenario, said)
+        case _:
+            return specifications.undo(ws, name)
 
 
 def _reads(ws: "Workspace", loaded: "_Loaded", name: str) -> str | None:
@@ -180,7 +199,44 @@ def _parameter(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) 
     OF_ANY["parameter"](ws, loaded, texts, folder, body)
 
 
+# ---------------------------------------------------------------------------- its specifications
+def _specify(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> None:
+    est, one = estimation.read(loaded.decl.chain, folder.name), str(body.get("specification") or "").strip()
+    like, was = str(body.get("like") or ""), core.folder_of(est)
+    for path, text in core.started(
+        ws.root, est, one, "" if like == core.PROJECT else like, body.get("models") or ()
+    ).items():
+        texts.put(folder / core.FOLDER / path.relative_to(was), text)
+    _describe(ws, loaded, texts, folder, body)
+
+
+def _describe(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> None:
+    file = _of(folder, body) / core.FILE
+    said = " ".join(str(body.get("description") or "").split())
+    if texts.at(file) is None:
+        texts.put(file, "")
+    texts.edit(file, lambda text: set_value(text, ("description",), said or None))
+    if not (texts.at(file) or "").strip():
+        texts.put(file, None)
+
+
+def _unspecify(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> None:
+    for path in sorted(p for p in _of(folder, body).rglob("*") if p.is_file()):
+        texts.put(path, None)
+
+
+def _of(folder: Path, body: Mapping[str, Any]) -> Path:
+    """The folder of the specification that an edit is of."""
+    one = str(body.get("specification") or "").strip()
+    if not core.NAME.match(one):
+        raise EditError("say which specification")
+    return folder / core.FOLDER / one
+
+
 OPS: dict[str, Op] = {
+    "specify": _specify,
+    "describe": _describe,
+    "unspecify": _unspecify,
     "here": _here,
     "free": _free,
     "parameter": _parameter,

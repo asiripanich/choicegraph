@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from .. import built
 from .._yaml import NOT_YAML, load_yaml, with_names
 from ..errors import ChoicegraphError, SpecError
 from ..spec_files import named_file
@@ -48,6 +49,7 @@ if TYPE_CHECKING:
     from .model import ModelView
     from .parts import Meaning, Part
     from .promotion import Turned
+    from .specification_terms import Specified
 
 # the edits of what is no step's -> the module of this folder that has a function of that name: (workspace, step, file,
 # args) -> what the page gets back
@@ -70,6 +72,7 @@ OPS = {
         ),
         "scenario_sheet",
     ),
+    "set_numbers": "scenario_numbers",
     "keep_found": "find",
 }
 
@@ -195,6 +198,12 @@ class Workspace:
             raise SpecError(f"{root}: no project.yaml")
         self.flow = flow
         self._flows: dict[str, Workspace] = {}  # flow -> the project read with that one, for the Run screen
+        self.specified: dict[
+            tuple[str, str], Specified
+        ] = {}  # an estimation and one of its specifications -> the project with it
+        self.compared: dict[
+            tuple[str, str], tuple
+        ] = {}  # the same -> (its files, what its fit found), for the list of them
         self._state: _State | None = None
         self._folders: list[Path] = [self.root]
         self._answering = False  # in an edit: its answer may come before lint has checked the project again
@@ -291,17 +300,20 @@ class Workspace:
                 state.signature = self._files_signature()
         return state
 
+    def _decl(self) -> "ProjectDecl":
+        from ..core.settings.project_decl import ProjectDecl
+
+        return ProjectDecl.load(self.root, flow=self.flow)
+
     def _reread(self) -> None:
         """After an edit: the files as they are now, with lint's answer from before it, so that the edit shows at once;
         the next question has lint check the project again. An edit of the steps themselves is read whole."""
-        from ..core.settings.project_decl import ProjectDecl
-
         old = self._state.loaded if self._state is not None else None
         self._state = None  # unless the files read below, the whole reading says what is wrong
         if old is None:
             return
         try:
-            decl = ProjectDecl.load(self.root, flow=self.flow)
+            decl = self._decl()
             declarations = decl.declarations()
         except (yaml.YAMLError, SpecError, OSError, KeyError, ValueError, TypeError):
             return
@@ -329,11 +341,10 @@ class Workspace:
     def _read(self, sig: str) -> _State:
         from ..core.lint.graph import describe
         from ..core.packages.runplan import step_id
-        from ..core.settings.project_decl import ProjectDecl
 
         try:
-            decl = ProjectDecl.load(self.root, flow=self.flow)
-            graph = describe(self.root, flow=self.flow)
+            decl = self._decl()
+            graph = describe(self.root, decl=decl)
             declarations = decl.declarations()
         except yaml.YAMLError as exc:  # a file being edited by hand
             return _State(sig, error=self._unreadable() or str(exc))
@@ -431,6 +442,7 @@ class Workspace:
             "name": self.root.name,
             "error": s.error,
             "signature": _stamp(s.signature, s.lacks),
+            **built.said(),
         }
         if s.loaded is not None:
             decl, graph = s.loaded.decl, s.loaded.graph
@@ -615,7 +627,7 @@ class Workspace:
         model["options"] = [{"code": a, "name": words.name(a, step.label)} for a in view.alternatives]
         model["sets"] = sets_of(view.raw)
         model["brief"] = {k: self._brief(loaded, view.parts, k, v) for k, v in names_in.found.items()}
-        model["tree"] = nests_of(view, words)
+        model["tree"] = nests_of(view, words, step.label)
         csv = Path(view.coefficients_path).resolve() if view.coefficients_path else None
         belongs = loaded.files(self)
         model["shared_with"] = [s for s in belongs.get(csv, []) if s != step_id] if csv else []

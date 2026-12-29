@@ -1,0 +1,22 @@
+# from ActivitySim's workplace_location_sample.csv
+type: mnl
+unit: persons
+alternatives_from: zones
+od:
+  orig: chooser.home_zone_id
+  period: MD
+utilities:
+- -0.2 * od.SOV_FREE_DISTANCE__MD
+- |-
+  log(1 + p.size_N11[work_segment] * dest.N11 + p.size_N21[work_segment] * dest.N21 + p.size_N22[work_segment] * dest.N22 + p.size_N23[work_segment] * dest.N23 + p.size_N313233[work_segment] * dest.N313233 + p.size_N42[work_segment] * dest.N42 + p.size_N4445[work_segment] * dest.N4445 + p.size_N4849[work_segment] * dest.N4849 + p.size_N51[work_segment] * dest.N51 + p.size_N52[work_segment] * dest.N52 + p.size_N53[work_segment] * dest.N53 + p.size_N54[work_segment] * dest.N54 + p.size_N55[work_segment] * dest.N55 + p.size_N56[work_segment] * dest.N56 + p.size_N61[work_segment] * dest.N61 + p.size_N62[work_segment] * dest.N62 + p.size_N71[work_segment] * dest.N71 + p.size_N72[work_segment] * dest.N72 + p.size_N81[work_segment] * dest.N81 + p.size_N92[work_segment] * dest.N92)
+availability: |-
+  where(chooser.work_segment == 1 or chooser.work_segment == 2 or chooser.work_segment == 4 or chooser.work_segment == 5, dest.N11 + dest.N21 + dest.N22 + dest.N23 + dest.N313233 + dest.N42 + dest.N4445 + dest.N4849 + dest.N51 + dest.N52 + dest.N53 + dest.N54 + dest.N55 + dest.N56 + dest.N61 + dest.N62 + dest.N71 + dest.N72 + dest.N81 + dest.N92, dest.N11 + dest.N22 + dest.N23 + dest.N313233 + dest.N42 + dest.N4445 + dest.N4849 + dest.N51 + dest.N52 + dest.N53 + dest.N54 + dest.N55 + dest.N56 + dest.N61 + dest.N62 + dest.N71 + dest.N72 + dest.N81 + dest.N92) > 0
+keys:
+  work_segment:
+    from: chooser.work_segment
+    values:
+    - 1
+    - 2
+    - 3
+    - 4
+    - 5

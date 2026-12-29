@@ -1,0 +1,70 @@
+# from ActivitySim's school_location.csv
+type: mnl
+unit: persons
+filter: chooser.is_student
+alternatives_from: zones
+od:
+  orig: chooser.home_zone_id
+  period: MD
+prepare:
+  derived:
+    tour_purpose: where(school_segment == 3, 'univ', 'school')
+    origin: home_zone_id
+    destination: home_zone_id
+    out_period: '''AM'''
+    in_period: '''MD'''
+    duration: 6
+    start: 8
+    end: 14
+    auto_ownership: household.auto_ownership_input
+    hhsize: household.hhsize
+    num_workers: household.num_workers
+    density_index: household.home_zone_id.density_index
+    number_of_participants: 1
+    parent_tour_mode: ''''''
+    is_mandatory: 'False'
+    is_joint: 'False'
+    is_atwork_subtour: 'False'
+    is_escort: 'False'
+    escortees_in_car: 0
+    free_parking_available: 'False'
+logsums:
+  tour_mode_choice: tour_mode_choice.yaml
+logsum_inputs:
+  tour_mode_choice:
+    tour_type: ''
+    is_tour: false
+    number_of_participants: 1
+    ptype: 1
+    transit_pass_ownership: 0
+    transit_pass_subsidy: 0
+    umich_worker: false
+    umich_student: false
+sample:
+  size: 30
+  cap_at_available: true
+utilities:
+- p.coef_univ_dist_0_1[school_segment] * min(max(od.DIST, 0), 1)
+- p.coef_univ_dist_1_2[school_segment] * min(max(od.DIST - 1, 0), 1)
+- p.coef_univ_dist_2_5[school_segment] * min(max(od.DIST - 2, 0), 3)
+- p.coef_univ_dist_5_15[school_segment] * min(max(od.DIST - 5, 0), 10)
+- p.coef_univ_dist_15_up[school_segment] * max(od.DIST - 15.0, 0)
+- |-
+  log(1 + p.size_G9_12[school_segment] * dest.G9_12 + p.size_K_8[school_segment] * dest.K_8 + p.size_Univ_Enrollment[school_segment] * dest.Univ_Enrollment)
+- p.mode_choice_logsum[school_segment] * logsum.tour_mode_choice
+- p.coef_dist[school_segment] * od.DIST
+- p.coef_dist_squared[school_segment] * min(max(od.DIST, 0), 20) ** 2
+- p.coef_dist_cubed[school_segment] * min(max(od.DIST, 0), 20) ** 3
+- p.coef_dist_logged[school_segment] * log(1 + od.DIST)
+- p.coef_dist_part_time[school_segment] * ((chooser.pemploy == 2) * od.DIST)
+- p.coef_dist_child_0_5[school_segment] * ((chooser.age_0_to_5 == True) * od.DIST)
+- p.coef_dist_child_6_12[school_segment] * ((chooser.age_6_to_12 == True) * od.DIST)
+availability: |-
+  where(chooser.school_segment == 3, dest.Univ_Enrollment, where(chooser.school_segment == 1, dest.K_8, dest.G9_12)) > 0
+keys:
+  school_segment:
+    from: chooser.school_segment
+    values:
+    - 3
+    - 1
+    - 2

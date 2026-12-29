@@ -166,19 +166,37 @@ options:
 ### choicegraph estimate
 
 ```text
-usage: choicegraph estimate [-h] [--bundle-only | --accept] name [project]
+usage: choicegraph estimate [-h]
+                            [--bundle-only | --accept | --keep-as SCENARIO | --new SPECIFICATION | --compare [SPECIFICATION ...]]
+                            [--specification SPECIFICATION] [--model MODEL]
+                            name [project]
 
 positional arguments:
-  name           the estimation: estimations/NAME/estimation.yaml
-  project        project folder (default: the project this folder is in)
+  name                  the estimation: estimations/NAME/estimation.yaml
+  project               project folder (default: the project this folder is in)
 
 options:
-  -h, --help     show this help message and exit
-  --bundle-only  write what each model computes from the survey to runs/NAME/estimation/ and stop,
-                 with nothing fitted
-  --accept       run nothing: make the values of the last fit the project's own, each where the
-                 value it replaces stands: in the project's CSV, or under coefficients: in
-                 project.yaml
+  -h, --help            show this help message and exit
+  --bundle-only         write what each model computes from the survey to runs/NAME/estimation/
+                        and stop, with nothing fitted
+  --accept              run nothing: make the values of the last fit the project's own, each where
+                        the value it replaces stands: in the project's CSV, or under coefficients:
+                        in project.yaml
+  --keep-as SCENARIO    run nothing: make the fitted --specification a scenario of the project,
+                        whose own model stays as it is
+  --new SPECIFICATION   run nothing: make a specification, another way to write a model, in
+                        estimations/NAME/specifications/. It starts as the project's model is now,
+                        or as the --specification that is named
+  --compare [SPECIFICATION ...]
+                        run nothing: list the specifications with what each fit found, and say
+                        which of two fits better: the project's own model and the one named, or
+                        the two named
+  --specification SPECIFICATION
+                        fit this one of estimations/NAME/specifications/ and not the project's own
+                        model. With --accept it takes the place of the project's model, which is
+                        kept as a specification
+  --model MODEL         with --new: a model of the estimation to write another way; give it again
+                        for more (default: the first)
 ```
 
 ### choicegraph config

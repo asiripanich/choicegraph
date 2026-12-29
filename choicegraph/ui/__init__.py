@@ -30,6 +30,7 @@ is a face on it, and nothing can be done only in the app.
     data_page.py  the page of the data: the file of each table, the skims, the maps, and what is missing
     matching.py   which column of a file is which column of its table, the likely ones, and how an entry of inputs: says it
     scenario_sheet.py  every scenario side by side: what each changes, a cell of it, and making, copying and renaming one
+    scenario_numbers.py  a coefficient with several numbers as one row of it: one value for all of them, or each its own
     scenario_files.py  what the files that they read hold, and the folders of a year that a scenario can be made from
     scenario_merge.py  what a deleted one changes, written into those that started from it, so that their numbers stay
     scenario_runs.py   which of their saved runs an edit has put out of date
@@ -55,6 +56,8 @@ is a face on it, and nothing can be done only in the app.
     calibration_edit.py   every edit of a calibration's files, and accepting what one found
     estimation_setup.py   setting one up: the surveys beside the project, the models a survey can tell of, what a fit found
     estimation_edit.py    every edit of an estimation's file, and accepting what one found
+    specifications.py     the specifications of an estimation: the list, two beside each other, and writing one to the project
+    specification_terms.py  the terms of one, on a page like that of a step
     child.py              starting, watching and stopping a command that is no run: an estimation, a comparison
     estimating.py         `choicegraph estimate` from the app
     against.py            `choicegraph compare activitysim` from the app, and what the last one found

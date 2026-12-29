@@ -49,6 +49,7 @@ def with_the_changes_of(ws: "Workspace", gone: Column, child: Column, changes: "
     text = _tables(ws, text, gone, decl)
     text = _skims(text, gone, child, decl)
     text = _groups(text, gone, decl)
+    text, changes = _specs(ws, text, gone, child, changes)
     csvs = {f"{FOLDER}/{f}": sheet._text_there(changes, ws.root / FOLDER / f) for f in child.csvs().values()}
     text = _coefficients(ws, text, gone, child, decl, csvs)
     for rel, said in {**csvs, child.rel: sheet._something(text)}.items():
@@ -106,6 +107,20 @@ def _skims(text: str, gone: Column, child: Column, decl: ProjectDecl) -> str:
     times = Scaling(_times(mine), child.rel, Scaling(_times(theirs), gone.rel)).in_one(_names(decl))
     whole = [*stores, *([{TIMES: times}] if times else [])]
     return with_key(text, (SKIMS,), whole[0] if len(whole) == 1 else whole)
+
+
+def _specs(
+    ws: "Workspace", text: str, gone: Column, child: Column, changes: "list[Change]"
+) -> "tuple[str, list[Change]]":
+    """The models of its own, beside those that the other scenario has itself."""
+    mine = child.specs_files()
+    more = {rel: file for rel, file in gone.specs_files().items() if rel not in mine}
+    if not more:
+        return text, changes
+    folder = child.specs or sheet._called(gone, child.name, gone.specs)
+    for rel, file in more.items():
+        changes = sheet._put(ws, changes, f"{FOLDER}/{folder}/{rel}", lambda _, file=file: plain(read(file)))  # type: ignore[misc]
+    return with_key(text, (sheet.SPECS,), folder), changes
 
 
 def _groups(text: str, gone: Column, decl: ProjectDecl) -> str:

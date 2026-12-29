@@ -20,7 +20,7 @@ from ..tables import constants as constants_file
 from ..tables.constants import Constants
 from ..world.catalog import Entry, Scaling, parse_catalog, take_scaling
 from ..world.inputs import SAMPLE_OPTION, InputDecl, change_to, changed, parse_inputs
-from . import coefficient_rows, extends, groups, local, options as project_options, scenarios
+from . import coefficient_rows, extends, groups, local, options as project_options, scenario_specs, scenarios
 from .extends import Layer
 from .fetch import KEY as FETCH, Fetch, parse as parse_fetch
 from .options import KERNELS_OPTION
@@ -222,8 +222,10 @@ class ProjectDecl:
         estimated = None if self.estimated is None else self.estimated.get(name, ())
         runs = estimated is None or self.run is None or name in packages_of({self.flow: self.run})
         changes, places = self._changes(name)
-        own = Path(self.folders[0]) / "packages" / name
-        pkg = load_package(package_roots(self.folders, name), changes, places, estimated, runs, own)
+        own, roots = Path(self.folders[0]) / "packages" / name, package_roots(self.folders, name)
+        specs = scenario_specs.over(self.scenario, name, roots)
+        pkg = load_package([*specs.roots, *roots], changes, places, estimated, runs, own)
+        pkg.whole = specs.whole
         pkg.changed = self.changed_files(pkg)
         return pkg.without(self.dropped.get(name))
 
@@ -255,7 +257,7 @@ class ProjectDecl:
         (changes, places), read = self._changes(pkg.name), (self.estimated or {}).get(pkg.name, ())
         listed = _listed(pkg) if left else []
         more = [m for m in left if m in listed or changes.get(m) is not None or self._left_out(pkg, m)]
-        return load_package(pkg.roots, changes, places, (*read, *more)) if more else pkg
+        return replace(load_package(pkg.roots, changes, places, (*read, *more)), whole=pkg.whole) if more else pkg
 
     def _left_out(self, pkg: PackageDecl, model: str) -> bool:
         """Whether a model that the package does not list still has its spec there, and no other package has the model."""
@@ -265,9 +267,10 @@ class ProjectDecl:
         return not any(model in names for names in others)
 
     def unknown_rows(self, packages: dict[str, PackageDecl]) -> list[str]:
-        """A problem for each model of `coefficients:` that no package has, in its run or out of it."""
+        """A problem for each model of `coefficients:` that no package has, in its run or out of it, and for each package of
+        a scenario's `specs:` that the project has not."""
         whole = {name: self.with_named(pkg) for name, pkg in packages.items()}
-        return coefficient_rows.unknown(
+        return scenario_specs.unknown(self.scenario, list(packages)) + coefficient_rows.unknown(
             self.coefficient_rows, whole, lambda: [m for p in packages.values() for m in _listed(p)]
         )
 

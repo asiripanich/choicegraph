@@ -1,0 +1,781 @@
+# columns of the input tables (settings.yaml input_table_list) and what models write on them
+entities:
+  households:
+    key: household_id
+    attrs:
+    - hhsize
+    - num_workers
+    - hincp
+    - hht
+    - auto_ownership
+    - joint_tour_frequency
+    derived:
+      income_in_thousands: max(hincp / (1.03154279 * 1000), 0)
+      income_segment: where(income_in_thousands <= 10, 1, where(income_in_thousands <= 30, 2, where(income_in_thousands
+        <= 60, 3, where(income_in_thousands <= 100, 4, 5))))
+      non_family: ((hht == 4 or hht == 5) or hht == 6) or hht == 7
+      family: hht < 4
+      num_drivers: count(members, agep >= 16)
+      num_school_children: count(members, agep >= 6 and agep <= 15)
+      num_young_adults: count(members, agep >= 18 and agep <= 24)
+      num_young_retirees: count(members, agep >= 65 and agep <= 79)
+      num_old_retirees: count(members, agep >= 80)
+      num_young_children: count(members, agep <= 5)
+      num_adults: count(members, is_adult)
+      num_children: count(members, not adult)
+      num_nondriving_age_children: count(members, is_nondriving_age)
+      num_children_under19: count(members, is_ageless19)
+      num_children_less_16: count(members, agep <= 15)
+      num_children_16plus: count(members, agep >= 16)
+      num_fullTime_workers: count(members, is_fulltime_worker)
+      num_partTime_workers: count(members, is_parttime_worker)
+      num_students: count(members, is_student)
+      num_nonworker_adults: count(members, ptype == 4)
+      num_predrive_child: count(members, ptype == 7)
+      is_low_income: hincp / 1.03154279 < 20000
+      is_medium_income: hincp / 1.03154279 >= 20000 and hincp / 1.03154279 < 50000
+      is_high_income: hincp / 1.03154279 >= 50000 and hincp / 1.03154279 < 100000
+      is_very_high_income: hincp / 1.03154279 >= 100000
+      retired_adults_only_hh: hhsize > 0 and hhsize == count(members, ptype == 5)
+      areatype: home_zone_id.areatype
+      CBDFlag: home_zone_id.CBDFlag
+      I_PCTLT10K: home_zone_id.I_PCTLT10K
+      I_PCT10TO20: home_zone_id.I_PCT10TO20
+      I_PCT20TO40: home_zone_id.I_PCT20TO40
+      I_PCTGT40: home_zone_id.I_PCTGT40
+      PARKRATE: home_zone_id.PARKRATE
+      PROPFREE: home_zone_id.PROPFREE
+      RetailEmp30: home_zone_id.RetailEmp30
+      is_CBD: areatype == 1
+      is_urban: areatype > 1 and areatype < 4
+      is_suburban: areatype == 4 or areatype == 5
+      hh_work_auto_savings_ratio: sum(members, work_auto_savings_ratio)
+      worker_rail_proportion: where(sum(members, workers_prmTrn_ivt) > 0 and sum(members, workers_totalTrn_ivt)
+        > 0, sum(members, workers_prmTrn_ivt) / sum(members, workers_totalTrn_ivt), 0)
+      student_rail_proportion: where(sum(members, students_prmTrn_ivt) > 0 and sum(members, students_totalTrn_ivt)
+        > 0, sum(members, students_prmTrn_ivt) / sum(members, students_totalTrn_ivt), 0)
+      num_travel_active: sum(members, travel_active)
+      num_travel_active_adults: sum(members, is_adult and travel_active)
+      num_travel_active_preschoolers: sum(members, ptype == 8 and travel_active)
+      num_travel_active_children: num_travel_active - num_travel_active_adults
+      num_travel_active_non_preschoolers: num_travel_active - num_travel_active_preschoolers
+      num_under16_not_at_school: sum(members, under16_not_at_school)
+      participates_in_jtf_model: num_travel_active > 1 and num_travel_active_non_preschoolers > 0
+      n_ptype_8_and_num_mand_tours_0: count(members, ptype == 8 and num_mand_tours > 0)
+      n_ptype_6_and_num_mand_tours_0: count(members, ptype == 6 and num_mand_tours > 0)
+      auto_ownership_input: '0'
+      cdap_home_full_max3: min(max(count(members, ptype == 1 and cdap_activity == 'H'), 0), 3)
+      cdap_home_part_max3: min(max(count(members, ptype == 2 and cdap_activity == 'H'), 0), 3)
+      cdap_home_nonwork_max3: min(max(count(members, ptype == 4 and cdap_activity == 'H'), 0), 3)
+      cdap_home_retired_max3: min(max(count(members, ptype == 5 and cdap_activity == 'H'), 0), 3)
+      cdap_home_univ_driving_max3: min(max(count(members, (ptype == 3 or ptype == 6) and cdap_activity == 'H'),
+        0), 3)
+      cdap_home_nondriving_child_max3: min(max(count(members, (ptype == 7 or ptype == 8) and cdap_activity == 'H'),
+        0), 3)
+      cdap_nonmand_full_max3: min(max(count(members, ptype == 1 and cdap_activity == 'N'), 0), 3)
+      cdap_nonmand_part_max3: min(max(count(members, ptype == 2 and cdap_activity == 'N'), 0), 3)
+      cdap_nonmand_nonwork_max3: min(max(count(members, ptype == 4 and cdap_activity == 'N'), 0), 3)
+      cdap_nonmand_retired_max3: min(max(count(members, ptype == 5 and cdap_activity == 'N'), 0), 3)
+      cdap_nonmand_univ_driving_max3: min(max(count(members, (ptype == 3 or ptype == 6) and cdap_activity == 'N'),
+        0), 3)
+      cdap_nonmand_nondriving_child_max3: min(max(count(members, (ptype == 7 or ptype == 8) and cdap_activity ==
+        'N'), 0), 3)
+      cdap_mand_full_max3: min(max(count(members, ptype == 1 and cdap_activity == 'M'), 0), 3)
+      cdap_mand_univ_driving_max3: min(max(count(members, (ptype == 3 or ptype == 6) and cdap_activity == 'M'),
+        0), 3)
+      cdap_mand_nondriving_child_max3: min(max(count(members, (ptype == 7 or ptype == 8) and cdap_activity == 'M'),
+        0), 3)
+      point_person: sum(members, where(PNUM == 1, person_id, 0))
+      n_ptype_1: count(members, ptype == 1)
+      n_ptype_2: count(members, ptype == 2)
+      n_ptype_3: count(members, ptype == 3)
+      n_ptype_4: count(members, ptype == 4)
+      n_ptype_8: count(members, ptype == 8)
+      n_ptype_7: count(members, ptype == 7)
+      n_ptype_6: count(members, ptype == 6)
+      num_hh_joint_tours: sum(members, num_joint_tours_led)
+      n_n_tour_category_joint: sum(members, n_tour_category_joint)
+      n_n_tour_category_joint_and_tour_type_shop: sum(members, n_tour_category_joint_and_tour_type_shoppi)
+      n_n_tour_category_joint_and_tour_type_eato: sum(members, n_tour_category_joint_and_tour_type_eatout)
+      n_n_tour_category_joint_and_tour_type_main: sum(members, n_tour_category_joint_and_tour_type_maint)
+      n_n_tour_category_joint_and_tour_type_soci: sum(members, n_tour_category_joint_and_tour_type_social)
+      n_n_tour_category_joint_and_tour_type_othd: sum(members, n_tour_category_joint_and_tour_type_othdis)
+      n_ptype_1_and_cdap_activity_M_or_cdap_acti: count(members, ptype == 1 and (cdap_activity == 'M' or cdap_activity
+        == 'N'))
+      n_ptype_2_and_cdap_activity_M_or_cdap_acti: count(members, ptype == 2 and (cdap_activity == 'M' or cdap_activity
+        == 'N'))
+      n_ptype_3_and_cdap_activity_M_or_cdap_acti: count(members, ptype == 3 and (cdap_activity == 'M' or cdap_activity
+        == 'N'))
+      n_ptype_4_and_cdap_activity_M_or_cdap_acti: count(members, ptype == 4 and (cdap_activity == 'M' or cdap_activity
+        == 'N'))
+      n_ptype_5_and_cdap_activity_M_or_cdap_acti: count(members, ptype == 5 and (cdap_activity == 'M' or cdap_activity
+        == 'N'))
+      n_ptype_6_and_cdap_activity_M_or_cdap_acti: count(members, ptype == 6 and (cdap_activity == 'M' or cdap_activity
+        == 'N'))
+      n_ptype_7_and_cdap_activity_M_or_cdap_acti: count(members, ptype == 7 and (cdap_activity == 'M' or cdap_activity
+        == 'N'))
+      n_ptype_8_and_cdap_activity_M_or_cdap_acti: count(members, ptype == 8 and (cdap_activity == 'M' or cdap_activity
+        == 'N'))
+      n_agep_5: count(members, agep < 5)
+      n_agep_5_and_agep_16: count(members, agep >= 5 and agep < 16)
+      n_agep_16: count(members, agep >= 16)
+      n_n_tour_type_shopping: sum(members, n_tour_type_shopping)
+      n_n_tour_type_othmaint: sum(members, n_tour_type_othmaint)
+  persons:
+    key: person_id
+    attrs:
+    - PNUM
+    - agep
+    - pecasOcc
+    - sex
+    - esr
+    - wkw
+    - wkhp
+    - schg
+    - home_zone_id_input
+    - free_parking_at_work
+    - cdap_activity
+    - mandatory_tour_frequency
+    - non_mandatory_tour_frequency
+    derived:
+      age: agep
+      is_age1617: 16 <= agep <= 17
+      is_ageless19: agep < 19
+      is_age1622: 16 <= agep <= 22
+      is_ageless40: agep < 40
+      is_age4059: 40 <= agep <= 59
+      is_age6079: 60 <= agep <= 79
+      is_age60plus: agep >= 60
+      is_adult: agep >= 18
+      adult: agep >= 18
+      is_male: sex == 1
+      is_female: sex == 2
+      is_fulltime_worker: (((agep >= 16 and wkhp >= 35) and wkw >= 1) and wkw <= 4) and (not (esr == 3 or esr ==
+        6))
+      is_parttime_worker: (agep >= 16 and (not (esr == 3 or esr == 6))) and is_fulltime_worker == False
+      is_worker: pecasOcc == 1 or pecasOcc == 2 or pecasOcc == 3 or (pecasOcc == 4) or (pecasOcc == 5)
+      work_segment: where(pecasOcc == 5, 5, where(pecasOcc == 4, 4, where(pecasOcc == 3, 3, where(pecasOcc == 2,
+        2, where(pecasOcc == 1, 1, 0)))))
+      is_nonworker_adult: is_worker == False and agep >= 16
+      is_k12: ((is_fulltime_worker or schg < 1) and agep < 16 or ((not (is_fulltime_worker or schg < 1) and schg
+        >= 6) and agep < 16)) or ((not (is_fulltime_worker or schg < 1) and (not schg >= 6)) and (not agep > 19))
+      is_university: (not (is_fulltime_worker or schg < 1) and schg >= 6) and (not agep < 16) or ((not (is_fulltime_worker
+        or schg < 1) and (not schg >= 6)) and agep > 19)
+      is_student: (((is_fulltime_worker or schg < 1) and agep < 16 or ((not (is_fulltime_worker or schg < 1) and
+        schg >= 6) and agep < 16)) or ((not (is_fulltime_worker or schg < 1) and (not schg >= 6)) and (not agep
+        > 19))) or ((not (is_fulltime_worker or schg < 1) and schg >= 6) and (not agep < 16) or ((not (is_fulltime_worker
+        or schg < 1) and (not schg >= 6)) and agep > 19))
+      is_predrive: agep <= 15
+      is_driving_age: agep > 15
+      is_nondriving_age: agep < 16
+      school_segment: where(is_university, 3, where(is_k12 and is_driving_age, 2, where(is_k12 and is_predrive,
+        1, 0)))
+      ptype: where(((not is_fulltime_worker and (not ((is_fulltime_worker or schg < 1) and (not agep < 16)))) and
+        (not ((not (is_fulltime_worker or schg < 1) and schg >= 6) and (not agep < 16) or ((not (is_fulltime_worker
+        or schg < 1) and (not schg >= 6)) and agep > 19)))) and agep < 6, 8, where((((not is_fulltime_worker and
+        (not ((is_fulltime_worker or schg < 1) and (not agep < 16)))) and (not ((not (is_fulltime_worker or schg
+        < 1) and schg >= 6) and (not agep < 16) or ((not (is_fulltime_worker or schg < 1) and (not schg >= 6)) and
+        agep > 19)))) and agep >= 6) and agep < 16, 7, where(((not is_fulltime_worker and (not ((is_fulltime_worker
+        or schg < 1) and (not agep < 16)))) and (not ((not (is_fulltime_worker or schg < 1) and schg >= 6) and (not
+        agep < 16) or ((not (is_fulltime_worker or schg < 1) and (not schg >= 6)) and agep > 19)))) and agep >=
+        16, 6, where(((not is_fulltime_worker and ((is_fulltime_worker or schg < 1) and (not agep < 16))) and (not
+        is_parttime_worker)) and agep >= 65, 5, where((((not is_fulltime_worker and ((is_fulltime_worker or schg
+        < 1) and (not agep < 16))) and (not is_parttime_worker)) and agep >= 6) and agep < 65, 4, where(not is_fulltime_worker
+        and ((not (is_fulltime_worker or schg < 1) and schg >= 6) and (not agep < 16) or ((not (is_fulltime_worker
+        or schg < 1) and (not schg >= 6)) and agep > 19)), 3, where((not is_fulltime_worker and ((is_fulltime_worker
+        or schg < 1) and (not agep < 16))) and is_parttime_worker, 2, where(is_fulltime_worker, 1, 0))))))))
+      PreSchoolStudent: where((((not is_fulltime_worker and (not ((is_fulltime_worker or schg < 1) and (not agep
+        < 16)))) and (not ((not (is_fulltime_worker or schg < 1) and schg >= 6) and (not agep < 16) or ((not (is_fulltime_worker
+        or schg < 1) and (not schg >= 6)) and agep > 19)))) and agep < 6) and is_k12, 1, 0)
+      student_is_employed: (not is_fulltime_worker and ((not (is_fulltime_worker or schg < 1) and schg >= 6) and
+        (not agep < 16) or ((not (is_fulltime_worker or schg < 1) and (not schg >= 6)) and agep > 19)) or is_driving_age)
+        and (is_fulltime_worker or is_parttime_worker)
+      nonstudent_goes_to_school: (((ptype == 1 or ptype == 2) or ptype == 4) or ptype == 5) and ((((not is_fulltime_worker
+        and (not ((is_fulltime_worker or schg < 1) and (not agep < 16)))) and (not ((not (is_fulltime_worker or
+        schg < 1) and schg >= 6) and (not agep < 16) or ((not (is_fulltime_worker or schg < 1) and (not schg >=
+        6)) and agep > 19)))) and agep >= 6) and agep < 16 or (not is_fulltime_worker and ((not (is_fulltime_worker
+        or schg < 1) and schg >= 6) and (not agep < 16) or ((not (is_fulltime_worker or schg < 1) and (not schg
+        >= 6)) and agep > 19))))
+      preschoolChildren: ptype == 8
+      home_zone_id: household.home_zone_id
+      PARKRATE: household.PARKRATE
+      hh_income: household.hincp / 1.03154279
+      is_no_income: household.hincp / 1.03154279 < 0
+      is_low_income: household.hincp / 1.03154279 < 20000
+      is_medium_income: household.hincp / 1.03154279 >= 20000 and household.hincp / 1.03154279 < 50000
+      is_high_income: household.hincp / 1.03154279 >= 50000 and household.hincp / 1.03154279 < 100000
+      is_very_high_income: household.hincp / 1.03154279 >= 100000
+      is_income_less10K: household.hincp / 1.03154279 < 10000
+      is_income_10K_20K: household.hincp / 1.03154279 >= 10000 and household.hincp / 1.03154279 < 20000
+      is_income_20K_40K: household.hincp / 1.03154279 >= 20000 and household.hincp / 1.03154279 < 40000
+      is_income_less50K: household.hincp / 1.03154279 < 50000
+      is_income_less25K: household.hincp / 1.03154279 < 25000
+      is_income_25K_to_60K: household.hincp / 1.03154279 >= 25000 and household.hincp / 1.03154279 < 60000
+      is_income_60K_to_120K: household.hincp / 1.03154279 >= 60000 and household.hincp / 1.03154279 < 120000
+      is_income_greater60K: household.hincp / 1.03154279 >= 60000
+      is_income_greater120K: household.hincp / 1.03154279 >= 120000
+      I_PCTLT10K: household.I_PCTLT10K
+      I_PCTLT10TO20: household.I_PCT10TO20
+      I_PCTLT20TO40: household.I_PCT20TO40
+      I_PCTGT40: household.I_PCTGT40
+      hhsize: household.hhsize
+      is_hhsize1: household.hhsize == 1
+      is_hh_with_child_less16: household.num_children_less_16 > 0
+      is_hh_with_child_16plus: household.num_children_16plus > 0
+      is_non_worker_in_HH: household.num_nonworker_adults > 0
+      is_pre_drive_child_in_HH: household.num_predrive_child > 0
+      num_workers: household.num_workers
+      num_non_workers: household.hhsize - household.num_workers
+      num_full: household.num_fullTime_workers
+      num_part: household.num_partTime_workers
+      num_students: household.num_students
+      num_adults: household.num_adults
+      is_all_adults_full_time_workers: household.num_adults == household.num_fullTime_workers
+      CBDFlag: household.CBDFlag > 0
+      is_CBD: household.areatype == 1
+      is_exurban: household.areatype == 6
+      is_rural: household.areatype == 7
+      is_rural_or_exurban: household.areatype >= 6 and household.areatype <= 7
+      is_urban: household.areatype > 1 and household.areatype < 4
+      is_suburban: household.areatype == 4 and household.areatype == 5
+      chose_school_location: where(school_zone_id > 0, True, False)
+      noUsualSchoolLocation: where(isnull(school_zone_id), 1, 0)
+      distance_to_school: where(school_zone_id >= 0, skim('SOV_FREE_DISTANCE', 'MD', home_zone_id, school_zone_id),
+        None)
+      auto_time_home_to_school: skim('SOV_FREE_TIME', 'MD', home_zone_id, school_zone_id)
+      auto_time_school_to_home: skim('SOV_FREE_TIME', 'MD', school_zone_id, home_zone_id)
+      roundtrip_auto_time_to_school: where(school_zone_id >= 0, auto_time_home_to_school + auto_time_school_to_home,
+        0)
+      work_zone_area_type: workplace_zone_id.areatype
+      auto_time_home_to_work: skim('SOV_FREE_TIME', 'MD', home_zone_id, workplace_zone_id)
+      auto_time_work_to_home: skim('SOV_FREE_TIME', 'MD', workplace_zone_id, home_zone_id)
+      roundtrip_auto_time_to_work: where(workplace_zone_id >= 0, auto_time_home_to_work + auto_time_work_to_home,
+        0)
+      work_auto_savings_ratio: where(where(is_worker, where(where((where((skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id,
+        workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id)
+        > 0) * (skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) < skim('WLK_PRMTRN_WLK_IWAIT', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_PRMTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id,
+        workplace_zone_id)), skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id), 0) + where((skim('WLK_PRMTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id) > 0) * (skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) < skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id)), skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id), 0)
+        > 0) * (where((skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) > 0) * (skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id) < skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id)), skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id), 0) + where((skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) > 0)
+        * (skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) < skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id,
+        home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id)),
+        skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id), 0) > 0), where((skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id) > 0) * (skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) < skim('WLK_PRMTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id)), skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id), 0)
+        + where((skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) > 0) * (skim('WLK_PRMTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id) < skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id)), skim('WLK_PRMTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id), 0) + (where((skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) > 0)
+        * (skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) < skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id,
+        home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id)),
+        skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id), 0) + where((skim('WLK_PRMTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_PRMTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id) > 0) * (skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) < skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id)), skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id), 0)),
+        0) > 0, min(where((where((skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) > 0) * (skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id) < skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id)), skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id), 0) + where((skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) > 0)
+        * (skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) < skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id,
+        workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id)),
+        skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id), 0) > 0) * (where((skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id) > 0) * (skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) < skim('WLK_PRMTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_PRMTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id)), skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id), 0)
+        + where((skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) > 0) * (skim('WLK_PRMTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_PRMTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id) < skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id)), skim('WLK_PRMTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_PRMTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id), 0) > 0), where((skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) > 0)
+        * (skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) < skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id,
+        workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id)),
+        skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id), 0) + where((skim('WLK_PRMTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id) > 0) * (skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) < skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id)), skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id), 0)
+        + (where((skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) > 0) * (skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id) < skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id)), skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id), 0) + where((skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) > 0)
+        * (skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) < skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id,
+        home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id)),
+        skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id), 0)), 0), where(skim('SOV_FREE_DISTANCE',
+        'MD', home_zone_id, workplace_zone_id) * 60 / 3 > 0 and skim('SOV_FREE_DISTANCE', 'MD', workplace_zone_id,
+        home_zone_id) * 60 / 3 > 0, skim('SOV_FREE_DISTANCE', 'MD', home_zone_id, workplace_zone_id) * 60 / 3 +
+        skim('SOV_FREE_DISTANCE', 'MD', workplace_zone_id, home_zone_id) * 60 / 3, 0)), where(skim('SOV_FREE_DISTANCE',
+        'MD', home_zone_id, workplace_zone_id) * 60 / 3 > 0 and skim('SOV_FREE_DISTANCE', 'MD', workplace_zone_id,
+        home_zone_id) * 60 / 3 > 0, skim('SOV_FREE_DISTANCE', 'MD', home_zone_id, workplace_zone_id) * 60 / 3 +
+        skim('SOV_FREE_DISTANCE', 'MD', workplace_zone_id, home_zone_id) * 60 / 3, 0)) - roundtrip_auto_time_to_work,
+        0) < 120, where(is_worker, where(where((where((skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) > 0)
+        * (skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) < skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id,
+        workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id)),
+        skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id), 0) + where((skim('WLK_PRMTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id) > 0) * (skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) < skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id)), skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id), 0)
+        > 0) * (where((skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) > 0) * (skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id) < skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id)), skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id), 0) + where((skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) > 0)
+        * (skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) < skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id,
+        home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id)),
+        skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id), 0) > 0), where((skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id) > 0) * (skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) < skim('WLK_PRMTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id)), skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id), 0)
+        + where((skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) > 0) * (skim('WLK_PRMTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id) < skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id)), skim('WLK_PRMTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id), 0) + (where((skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) > 0)
+        * (skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) < skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id,
+        home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id)),
+        skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id), 0) + where((skim('WLK_PRMTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_PRMTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id) > 0) * (skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) < skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id)), skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id), 0)),
+        0) > 0, min(where((where((skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) > 0) * (skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id) < skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id)), skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id), 0) + where((skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) > 0)
+        * (skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) < skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id,
+        workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id)),
+        skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id), 0) > 0) * (where((skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id) > 0) * (skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) < skim('WLK_PRMTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_PRMTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id)), skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id), 0)
+        + where((skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) > 0) * (skim('WLK_PRMTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_PRMTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id) < skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id)), skim('WLK_PRMTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_PRMTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id), 0) > 0), where((skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) > 0)
+        * (skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) < skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id,
+        workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id)),
+        skim('WLK_ALLTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_ALLTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id), 0) + where((skim('WLK_PRMTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id) > 0) * (skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) < skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        home_zone_id, workplace_zone_id)), skim('WLK_PRMTRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) +
+        skim('WLK_PRMTRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id), 0)
+        + (where((skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) > 0) * (skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id) < skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id)), skim('WLK_ALLTRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_ALLTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD',
+        workplace_zone_id, home_zone_id), 0) + where((skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id)
+        + skim('WLK_PRMTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) > 0)
+        * (skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) < skim('WLK_ALLTRN_WLK_IWAIT', 'MD', workplace_zone_id,
+        home_zone_id) + skim('WLK_ALLTRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_WALK',
+        'MD', workplace_zone_id, home_zone_id) + skim('WLK_ALLTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id)),
+        skim('WLK_PRMTRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_XWAIT', 'MD',
+        workplace_zone_id, home_zone_id) + skim('WLK_PRMTRN_WLK_WALK', 'MD', workplace_zone_id, home_zone_id) +
+        skim('WLK_PRMTRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id), 0)), 0), where(skim('SOV_FREE_DISTANCE',
+        'MD', home_zone_id, workplace_zone_id) * 60 / 3 > 0 and skim('SOV_FREE_DISTANCE', 'MD', workplace_zone_id,
+        home_zone_id) * 60 / 3 > 0, skim('SOV_FREE_DISTANCE', 'MD', home_zone_id, workplace_zone_id) * 60 / 3 +
+        skim('SOV_FREE_DISTANCE', 'MD', workplace_zone_id, home_zone_id) * 60 / 3, 0)), where(skim('SOV_FREE_DISTANCE',
+        'MD', home_zone_id, workplace_zone_id) * 60 / 3 > 0 and skim('SOV_FREE_DISTANCE', 'MD', workplace_zone_id,
+        home_zone_id) * 60 / 3 > 0, skim('SOV_FREE_DISTANCE', 'MD', home_zone_id, workplace_zone_id) * 60 / 3 +
+        skim('SOV_FREE_DISTANCE', 'MD', workplace_zone_id, home_zone_id) * 60 / 3, 0)) - roundtrip_auto_time_to_work,
+        0) / 120, 1)
+      workers_prmTrn_ivt: where((skim('WLK_PRMTRN_WLK_HRT', 'AM', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_BRT',
+        'AM', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_LRT', 'AM', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_COMRAIL', 'AM', home_zone_id, workplace_zone_id) > 0) * (skim('WLK_PRMTRN_WLK_HRT',
+        'AM', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_BRT', 'AM', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_LRT', 'AM', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_COMRAIL', 'AM',
+        home_zone_id, workplace_zone_id) < 999), skim('WLK_PRMTRN_WLK_HRT', 'AM', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_BRT', 'AM', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_LRT', 'AM', home_zone_id,
+        workplace_zone_id) + skim('WLK_PRMTRN_WLK_COMRAIL', 'AM', home_zone_id, workplace_zone_id), skim('WLK_ALLTRN_WLK_HRT',
+        'AM', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_BRT', 'AM', home_zone_id, workplace_zone_id)
+        + skim('WLK_ALLTRN_WLK_LRT', 'AM', home_zone_id, workplace_zone_id) + skim('WLK_ALLTRN_WLK_COMRAIL', 'AM',
+        home_zone_id, workplace_zone_id))
+      workers_totalTrn_ivt: where((skim('WLK_PRMTRN_WLK_HRT', 'AM', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_BRT',
+        'AM', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_LRT', 'AM', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_COMRAIL', 'AM', home_zone_id, workplace_zone_id) > 0) * (skim('WLK_PRMTRN_WLK_HRT',
+        'AM', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_BRT', 'AM', home_zone_id, workplace_zone_id)
+        + skim('WLK_PRMTRN_WLK_LRT', 'AM', home_zone_id, workplace_zone_id) + skim('WLK_PRMTRN_WLK_COMRAIL', 'AM',
+        home_zone_id, workplace_zone_id) < 999), skim('WLK_PRMTRN_WLK_IVT', 'AM', home_zone_id, workplace_zone_id),
+        skim('WLK_ALLTRN_WLK_IVT', 'AM', home_zone_id, workplace_zone_id))
+      students_prmTrn_ivt: where((skim('WLK_PRMTRN_WLK_HRT', 'AM', home_zone_id, school_zone_id) + skim('WLK_PRMTRN_WLK_BRT',
+        'AM', home_zone_id, school_zone_id) + skim('WLK_PRMTRN_WLK_LRT', 'AM', home_zone_id, school_zone_id) + skim('WLK_PRMTRN_WLK_COMRAIL',
+        'AM', home_zone_id, school_zone_id) > 0) * (skim('WLK_PRMTRN_WLK_HRT', 'AM', home_zone_id, school_zone_id)
+        + skim('WLK_PRMTRN_WLK_BRT', 'AM', home_zone_id, school_zone_id) + skim('WLK_PRMTRN_WLK_LRT', 'AM', home_zone_id,
+        school_zone_id) + skim('WLK_PRMTRN_WLK_COMRAIL', 'AM', home_zone_id, school_zone_id) < 999), skim('WLK_PRMTRN_WLK_HRT',
+        'AM', home_zone_id, school_zone_id) + skim('WLK_PRMTRN_WLK_BRT', 'AM', home_zone_id, school_zone_id) + skim('WLK_PRMTRN_WLK_LRT',
+        'AM', home_zone_id, school_zone_id) + skim('WLK_PRMTRN_WLK_COMRAIL', 'AM', home_zone_id, school_zone_id),
+        skim('WLK_ALLTRN_WLK_HRT', 'AM', home_zone_id, school_zone_id) + skim('WLK_ALLTRN_WLK_BRT', 'AM', home_zone_id,
+        school_zone_id) + skim('WLK_ALLTRN_WLK_LRT', 'AM', home_zone_id, school_zone_id) + skim('WLK_ALLTRN_WLK_COMRAIL',
+        'AM', home_zone_id, school_zone_id))
+      students_totalTrn_ivt: where((skim('WLK_PRMTRN_WLK_HRT', 'AM', home_zone_id, school_zone_id) + skim('WLK_PRMTRN_WLK_BRT',
+        'AM', home_zone_id, school_zone_id) + skim('WLK_PRMTRN_WLK_LRT', 'AM', home_zone_id, school_zone_id) + skim('WLK_PRMTRN_WLK_COMRAIL',
+        'AM', home_zone_id, school_zone_id) > 0) * (skim('WLK_PRMTRN_WLK_HRT', 'AM', home_zone_id, school_zone_id)
+        + skim('WLK_PRMTRN_WLK_BRT', 'AM', home_zone_id, school_zone_id) + skim('WLK_PRMTRN_WLK_LRT', 'AM', home_zone_id,
+        school_zone_id) + skim('WLK_PRMTRN_WLK_COMRAIL', 'AM', home_zone_id, school_zone_id) < 999), skim('WLK_PRMTRN_WLK_IVT',
+        'AM', home_zone_id, school_zone_id), skim('WLK_ALLTRN_WLK_IVT', 'AM', home_zone_id, school_zone_id))
+      usualWorkLocationIsHome: where(workplace_zone_id == home_zone_id, 1, 0)
+      noUsualWorkLocation: where(isnull(workplace_zone_id), 1, 0)
+      distance_to_work: where(workplace_zone_id >= 0, skim('SOV_FREE_DISTANCE', 'MD', home_zone_id, workplace_zone_id),
+        None)
+      travel_active: cdap_activity != 'H'
+      under16_not_at_school: (ptype == 7 or ptype == 8) and (cdap_activity == 'N' or cdap_activity == 'H')
+      work_and_school_and_worker: mandatory_tour_frequency == 'work_and_school' and is_worker
+      work_and_school_and_student: mandatory_tour_frequency == 'work_and_school' and is_student
+      num_mand_tours: count(tours, tour_category == 'mandatory')
+      num_work_tours: count(tours, tour_type == 'work')
+      has_pre_school_child_with_mandatory: household.n_ptype_8_and_num_mand_tours_0 - (ptype == 8 and num_mand_tours
+        > 0) > 0
+      has_driving_age_child_with_mandatory: household.n_ptype_6_and_num_mand_tours_0 - (ptype == 6 and num_mand_tours
+        > 0) > 0
+      num_joint_tours: count(joint_tours)
+      num_non_mand: count(tours, tour_category == 'non_mandatory')
+      num_escort_tours: count(tours, tour_type == 'escort')
+      num_eatout_tours: count(tours, tour_type == 'eatout')
+      num_shop_tours: count(tours, tour_type == 'shopping')
+      num_maint_tours: count(tours, tour_type == 'othmaint')
+      num_discr_tours: count(tours, tour_type == 'othdiscr')
+      num_social_tours: count(tours, tour_type == 'social')
+      num_non_escort_tours: num_non_mand - num_escort_tours
+      num_shop_maint_tours: num_shop_tours + num_maint_tours
+      num_shop_maint_escort_tours: num_shop_tours + num_maint_tours + num_escort_tours
+      num_add_shop_maint_tours: where(num_shop_maint_tours > 0, 1, 0) * (num_shop_maint_tours - 1)
+      num_soc_discr_tours: num_social_tours + num_discr_tours
+      num_add_soc_discr_tours: where(num_soc_discr_tours > 0, 1, 0) * (num_soc_discr_tours - 1)
+      num_joint_tours_led: count(tours, tour_category == 'joint')
+      n_tour_category_joint: count(tours, tour_category == 'joint')
+      n_tour_category_joint_and_tour_type_shoppi: count(tours, tour_category == 'joint' and tour_type == 'shopping')
+      n_tour_category_joint_and_tour_type_eatout: count(tours, tour_category == 'joint' and tour_type == 'eatout')
+      n_tour_category_joint_and_tour_type_maint: count(tours, tour_category == 'joint' and tour_type == 'maint')
+      n_tour_category_joint_and_tour_type_social: count(tours, tour_category == 'joint' and tour_type == 'social')
+      n_tour_category_joint_and_tour_type_othdis: count(tours, tour_category == 'joint' and tour_type == 'othdiscr')
+      n_joint: count(joint_tours)
+      n_joint_tour_tour_type_othdiscr: count(joint_tours, tour.tour_type == 'othdiscr')
+      n_joint_tour_tour_type_othmaint_or_tour_tour_typ: count(joint_tours, tour.tour_type == 'othmaint' or tour.tour_type
+        == 'shopping' or tour.tour_type == 'eatout')
+      n_where_tour_category_atwork_where_tour_ty: count(tours, where(tour_category != 'atwork', where(tour_type
+        != 'school' or not person.is_university, tour_type, 'univ'), 'atwork') == 'school')
+      n_not_tour_category_joint_and_tour_type_sh: count(tours, not tour_category == 'joint' and tour_type == 'shopping')
+      n_not_tour_category_joint_and_tour_type_ot: count(tours, not tour_category == 'joint' and tour_type == 'othmaint')
+      n_not_tour_category_joint_and_tour_type_ea: count(tours, not tour_category == 'joint' and tour_type == 'eatout')
+      n_not_tour_category_joint_and_tour_type_so: count(tours, not tour_category == 'joint' and tour_type == 'social')
+      n_tour_type_shopping: count(tours, tour_type == 'shopping')
+      n_tour_type_othmaint: count(tours, tour_type == 'othmaint')
+  zones:
+    key: zone_id
+    attrs:
+    - retail
+    - service
+    - emp
+    - pop
+    - hshld
+    - univ
+    - acres
+    - PARKTOT
+    - PARKLNG
+    - PROPFREE
+    - PARKRATE
+    - areatype
+    - county
+    - CBDFlag
+    - N11
+    - N21
+    - N22
+    - N23
+    - N313233
+    - N42
+    - N4445
+    - N4849
+    - N51
+    - N52
+    - N53
+    - N54
+    - N55
+    - N56
+    - N61
+    - N62
+    - N71
+    - N72
+    - N81
+    - N92
+    - EnrollDS
+    - EnrollPD
+    - I_PCTLT10K
+    - I_PCT10TO20
+    - I_PCT20TO40
+    - I_PCTGT40
+    - RetailEmp30
+    - PARKING_ZONE
+    derived:
+      household_density: hshld / acres
+      employment_density: emp / acres
+      density_index: household_density * employment_density / max(household_density + employment_density, 1)
+      is_CBD: areatype == 1
+      is_parking_zone: PARKING_ZONE == 1
+  tours:
+    key: tour_id
+    derived:
+      primary_purpose: where(tour_category != 'atwork', where(tour_type != 'school' or not person.is_university,
+        tour_type, 'univ'), 'atwork')
+      num_work_stops_ob: max(count(trips, outbound == True and purpose == 'work') - 1, 0)
+      num_school_stops_ob: max(count(trips, outbound == True and purpose == 'school') - 1, 0)
+      num_escort_stops_ob: max(count(trips, outbound == True and purpose == 'escort') - 1, 0)
+      num_shopping_stops_ob: max(count(trips, outbound == True and purpose == 'shopping') - 1, 0)
+      num_maint_stops_ob: max(count(trips, outbound == True and purpose == 'othmaint') - 1, 0)
+      num_eat_out_stops_ob: max(count(trips, outbound == True and purpose == 'eatout') - 1, 0)
+      num_social_visit_stops_ob: max(count(trips, outbound == True and purpose == 'social') - 1, 0)
+      num_discr_stops_ob: max(count(trips, outbound == True and purpose == 'othdiscr') - 1, 0)
+      num_work_stops_ib: max(count(trips, outbound == False and purpose == 'work') - 1, 0)
+      num_school_stops_ib: max(count(trips, outbound == False and purpose == 'school') - 1, 0)
+      num_escort_stops_ib: max(count(trips, outbound == False and purpose == 'escort') - 1, 0)
+      num_shopping_stops_ib: max(count(trips, outbound == False and purpose == 'shopping') - 1, 0)
+      num_maint_stops_ib: max(count(trips, outbound == False and purpose == 'othmaint') - 1, 0)
+      num_eat_out_stops_ib: max(count(trips, outbound == False and purpose == 'eatout') - 1, 0)
+      num_social_visit_stops_ib: max(count(trips, outbound == False and purpose == 'social') - 1, 0)
+      num_discr_stops_ib: max(count(trips, outbound == False and purpose == 'othdiscr') - 1, 0)
+      num_outbound_stops: count(trips, outbound) - 1
+      num_inbound_stops: count(trips, not outbound) - 1
+      last_outbound_stop: sum(trips, where(outbound and trip_num == trip_count, origin, 0))
+      first_inbound_stop: sum(trips, where(not outbound and trip_num == 1, destination, 0))
+      outbound_duration: where(isnull(leg_schedule.outbound_duration), 0, leg_schedule.outbound_duration)
+      inbound_duration: where(isnull(leg_schedule.inbound_duration), 0, leg_schedule.inbound_duration)
+  trips:
+    key: trip_id
+    derived:
+      primary_purpose: tour.primary_purpose
+      number_of_participants: tour.number_of_participants
+      tour_mode: tour.tour_mode
+      inbound: not outbound
+      depart_period: where(depart >= 1 and depart <= 6, 'EA', where(depart >= 7 and depart <= 14, 'AM', where(depart
+        >= 15 and depart <= 24, 'MD', where(depart >= 25 and depart <= 32, 'PM', 'EV'))))
+      clock: 3 + (depart - 1) / 2
+      minutes: where(trip_mode == 'WALK', skim('SOV_FREE_DISTANCE', 'MD', origin, destination) * 20, where(trip_mode
+        == 'BIKE', skim('SOV_FREE_DISTANCE', 'MD', origin, destination) * 5, skim('SOV_FREE_TIME', 'MD', origin,
+        destination)))
+      uses_car: trip_mode in ['DRIVEALONEFREE', 'DRIVEALONEPAY', 'PNR_ALLTRN', 'PNR_PRMTRN'] or (tour.tour_category
+        == 'joint' and trip_mode in ['SHARED2FREE', 'SHARED2PAY', 'SHARED3FREE', 'SHARED3PAY'])
+  tdd_alts:
+    key: tdd
+    derived:
+      departureLinearShift1: min(9 - start, 48) * (start <= 9) + min(start - 9, 21) * (start > 9)
+      arrivalLinearShift1: min(30 - end, 48) * (end <= 30) + min(end - 30, 21) * (end > 30)
+      duration: end - start
+      out_period: where(start <= 6, 'EA', where(start <= 14, 'AM', where(start <= 24, 'MD', where(start <= 32, 'PM',
+        'EV'))))
+      in_period: where(end <= 6, 'EA', where(end <= 14, 'AM', where(end <= 24, 'MD', where(end <= 32, 'PM', 'EV'))))
