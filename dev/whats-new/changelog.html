@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1a4616dc32c924f32e534c55947f0452aa7a63bf">1a4616d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ba4874215e3a5d46b7528e5fce446e9634766acc">ba48742</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -434,6 +434,11 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>The Scenarios tab of the browser app changes each number of a coefficient.</strong> A coefficient with several numbers, such as one for each purpose, is one row: type one value for all of them, or open the row and
+type in the ones that differ. Where the numbers differ by two things, such as purpose and mode, they open as a table: a value or <code class="docutils literal notranslate"><span class="pre">×0.9</span></code> for a whole column, line or block, and copy and paste with a spreadsheet
+(<a class="reference internal" href="../ui-scenarios.html#the-numbers-of-one-coefficient"><span class="std std-ref">The numbers of one coefficient</span></a>).</p></li>
+<li><p><strong>One number of a coefficient can differ from the value for all</strong>, in a scenario and in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>: <code class="docutils literal notranslate"><span class="pre">coef_ivt[*]:</span> <span class="pre">-0.02</span></code> with <code class="docutils literal notranslate"><span class="pre">coef_ivt[work]:</span> <span class="pre">-0.03</span></code>. The more exact one counts, and so does a row of the CSV beside them.
+It stopped with &quot;given twice&quot; (<a class="reference internal" href="../concepts/changing-a-project.html#changing-a-few-coefficients"><span class="std std-ref">Changing a few coefficients</span></a>).</p></li>
 <li><p><strong>ActivitySim's models can be read in the repository.</strong> <code class="docutils literal notranslate"><span class="pre">examples/activitysim/NAME/model/</span></code> has the converted specs, coefficients and settings of
 MTC, MTC extended, ARC, MWCOG, PSRC and SEMCOG, without any data (<a class="reference internal" href="../activitysim-models.html#read-a-model-without-building-it"><span class="std std-ref">Read a model without building it</span></a>).</p></li>
 <li><p><strong>What picks a segment and what changes how formulas show no longer look the same in the browser app.</strong> The buttons over a model's table say what they pick, such as <strong>Purpose</strong> or <strong>Person type</strong>, and the chosen one is violet.

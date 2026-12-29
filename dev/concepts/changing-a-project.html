@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1a4616dc32c924f32e534c55947f0452aa7a63bf">1a4616d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ba4874215e3a5d46b7528e5fce446e9634766acc">ba48742</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -507,6 +507,7 @@ project.yaml:33: coefficients: changed rows go over the CSV beside the model: wo
 <p><strong>A value</strong> is for a number that the model's CSV has, named as in a <a class="reference internal" href="../studies.html#what-can-vary"><span class="std std-ref">study</span></a>:</p>
 <ul class="simple">
 <li><p>A name alone is its one number. When it has several, name one, or write <code class="docutils literal notranslate"><span class="pre">coef_ivt[*]</span></code> for all of them.</p></li>
+<li><p><strong>The more exact name counts</strong>, whatever the order: <code class="docutils literal notranslate"><span class="pre">coef_ivt[*]:</span> <span class="pre">-0.02</span></code> with <code class="docutils literal notranslate"><span class="pre">coef_ivt[work]:</span> <span class="pre">-0.03</span></code> is -0.03 for work and -0.02 for the rest.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">*</span></code> leaves a -999 as it is, since that switches an alternative off.</p></li>
 <li><p>Between <code class="docutils literal notranslate"><span class="pre">{</span></code> and <code class="docutils literal notranslate"><span class="pre">}</span></code>, a name with brackets needs quotes: <code class="docutils literal notranslate"><span class="pre">{&quot;coef_ivt[work]&quot;:</span> <span class="pre">-0.02}</span></code>.</p></li>
 </ul>

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1a4616dc32c924f32e534c55947f0452aa7a63bf">1a4616d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ba4874215e3a5d46b7528e5fce446e9634766acc">ba48742</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -464,8 +464,8 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <tr class="row-even"><td><p><strong>times 1</strong>, and 0.8 in a cell</p></td>
 <td><p>a <a class="reference internal" href="scenarios.html#scale-skims"><span class="std std-ref">skim that is read times a number</span></a>: here every time is 20% shorter</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">coef_ivt[*]</span></code></p></td>
-<td><p>all numbers of that coefficient, <code class="docutils literal notranslate"><span class="pre">coef_ivt[work]</span></code> only the one for work</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">coef_ivt</span></code>, <em>-0.0224 to -0.0134 by purpose</em></p></td>
+<td><p>a coefficient that has a number for each purpose. <strong>1 of 10 changed</strong> says how many a scenario changes. <a class="reference internal" href="#the-numbers-of-one-coefficient">Open it</a> to see each</p></td>
 </tr>
 <tr class="row-even"><td><p>▸ with <strong>20 changed</strong></p></td>
 <td><p>a model with many changed numbers: click to see its rows</p></td>
@@ -504,11 +504,35 @@ runs are out of date.</p></li>
 </ul>
 <p>A value that a run would not read is refused with the reason, and nothing is written.</p>
 </section>
+<section id="the-numbers-of-one-coefficient">
+<h2>The numbers of one coefficient<a class="headerlink" href="#the-numbers-of-one-coefficient" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/numbers-of-a-coefficient.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/6c5a1a9c7d514292d600cc45b6faceb8db787689/videos/numbers-of-a-coefficient.mp4" aria-label="Video: Change each number of a coefficient, 0:55"></video>
+<figcaption><strong>Video, 0:55.</strong> On the Scenarios tab, open the row of a coefficient with several numbers: type in the ones that differ, change a whole column at once, or paste a block. Recorded with the development version, December 2026, with a small copy of the Bay Area example; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>Many coefficients have more than one number: the weight of a minute for each purpose, or a constant for each purpose and mode. Such a coefficient is one row, and you choose:</p>
+<ul class="simple">
+<li><p><strong>One value for all.</strong> Type it in the cell of the row. It says <em>for all 10 numbers</em> under it.</p></li>
+<li><p><strong>Each its own value.</strong> Click <strong>Show the 10 numbers</strong>, or the cell and <strong>Give each its own value</strong>. A row for each number opens under it. Type in the ones that differ and leave the others.</p></li>
+</ul>
+<p><img alt="The row of coef_ivt is open. Under it is a row for each purpose, from Work and School to Social, with the project's number and a cell for each scenario. work_on_the_train changes two of them, and the row above says 2 of 10 changed" src="_images/ui-scenarios-numbers.png" /></p>
+<p>A number that you type for one purpose counts there, and the value for all counts for the rest. Empty the cell to take that number back.</p>
+<p><strong>Where the numbers differ by two things</strong>, such as purpose and mode, they open as a table, of one scenario at a time:</p>
+<p><img alt="The table of ASC_auto_deficient in work_on_the_train: a line for each mode, a column for each purpose. The column School is chosen, 19 numbers, and ×0.9 is typed for all of them. Two numbers that the scenario changes are dark with a thick left edge" src="_images/ui-scenarios-table.png" /></p>
+<ul class="simple">
+<li><p><strong>Many at once:</strong> click the name of a column or a line, or drag over a block. Then type one value, or <strong>×0.9</strong> to make each 10% smaller, and press <strong>Change all 19</strong>.</p></li>
+<li><p><strong>From a spreadsheet:</strong> copy the block there, click the number where it begins, and paste. You can copy a block out of the table in the same way.</p></li>
+<li><p><strong>Only what is changed</strong> hides the rest.</p></li>
+</ul>
+<p>In a column of a <a class="reference internal" href="ui-studies.html"><span class="std std-doc">study</span></a>, type a range in the same places: one for all numbers, which then vary together, or one for each.</p>
+</section>
 <section id="change-something-else">
 <h2>Change something else<a class="headerlink" href="#change-something-else" title="Link to this heading">¶</a></h2>
 <p><strong>Change something else</strong> (<strong>Change something</strong>, while there is no row) lists what has no row yet: a constant, a coefficient of any model, a skim, the file of a table, the
 skim files or an option. Pick one, and type its new value in the new row.</p>
-<p><img alt="The list under the sheet: the coefficients of tour_mode_choice with ivt in their name, one for each purpose, each with its number" src="_images/ui-scenarios-add.png" /></p>
+<p><img alt="The list under the sheet: the coefficients of tour_mode_choice with auto_ in their name, and how many numbers each has" src="_images/ui-scenarios-add.png" /></p>
 <p>For skims you can type a pattern, as <code class="docutils literal notranslate"><span class="pre">*_FAR</span></code> for every fare.</p>
 </section>
 <section id="change-it-for-one-group-of-people">
@@ -580,7 +604,13 @@ scenario here. The button shows once the project has a finished run to start fro
 <td><p>the line of <code class="docutils literal notranslate"><span class="pre">scenarios/NAME.yaml</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>a coefficient that is in a CSV of the scenario</p></td>
-<td><p>that row of <code class="docutils literal notranslate"><span class="pre">scenarios/NAME.csv</span></code></p></td>
+<td><p>that row of the CSV</p></td>
+</tr>
+<tr class="row-even"><td><p>one value for all numbers of a coefficient</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">coef_ivt[*]:</span> <span class="pre">-0.01</span></code>, and <code class="docutils literal notranslate"><span class="pre">coef_ivt[work]:</span> <span class="pre">-0.02</span></code> beside it for one that differs. <a class="reference internal" href="concepts/changing-a-project.html#changing-a-few-coefficients"><span class="std std-ref">The more exact one counts</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>more than ten numbers of a model</p></td>
+<td><p>a CSV of the changed rows, <code class="docutils literal notranslate"><span class="pre">scenarios/NAME_MODEL.csv</span></code>, which the scenario's file names</p></td>
 </tr>
 <tr class="row-even"><td><p>what a scenario starts from</p></td>
 <td><p>the line <code class="docutils literal notranslate"><span class="pre">extends:</span></code> of <code class="docutils literal notranslate"><span class="pre">scenarios/NAME.yaml</span></code></p></td>
@@ -664,6 +694,7 @@ scenario here. The button shows once the project has a finished run to start fro
 <li><a class="reference internal" href="#">Scenarios side by side</a><ul>
 <li><a class="reference internal" href="#read-it">Read it</a></li>
 <li><a class="reference internal" href="#change-a-scenario">Change a scenario</a></li>
+<li><a class="reference internal" href="#the-numbers-of-one-coefficient">The numbers of one coefficient</a></li>
 <li><a class="reference internal" href="#change-something-else">Change something else</a></li>
 <li><a class="reference internal" href="#change-it-for-one-group-of-people">Change it for one group of people</a></li>
 <li><a class="reference internal" href="#find-a-value-for-a-goal">Find a value for a goal</a></li>
