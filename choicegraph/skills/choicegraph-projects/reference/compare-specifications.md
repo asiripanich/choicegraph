@@ -62,20 +62,20 @@ estimations/modes/
 ```console
 $ choicegraph estimate modes --compare car_nest
                        fitted  log-likelihood        BIC
-  the project's model     303       -68,687.6  140,759.2
-  car_nest                304       -68,606.0  140,606.9
-  car_nest_one_minute     303       -68,606.7  140,597.4
-  log_minutes             303       -68,737.3  140,858.5
-  one_minute              302       -68,688.3  140,749.6
-  transit_nest            304       -68,687.6  140,770.2
+  the project's model     303       -68,608.0  140,600.1
+  car_nest                304       -68,516.3  140,427.6
+  car_nest_one_minute     303       -68,517.1  140,418.2
+  log_minutes             303       -68,656.9  140,697.8
+  one_minute              302       -68,608.7  140,590.5
+  transit_nest            304       -68,608.0  140,611.1
 
 tour_mode_choice and atwork_subtour_mode_choice: car_nest fits better than the project's model (chance alone makes as large a difference in less than 0.1% of surveys)
 trip_mode_choice: the two say the same of every choice
 
   the 15 that differ most, of 217 (standard error)   the project's model              car_nest
-  mu[by_car]                                                           -        0.7276 (0.024)
-  asc[work/SHARED2]                                         -2.5 (0.055)        -1.823 (0.071)
-  asc[work/SHARED3]                                         -3.86 (0.09)         -2.836 (0.11)
+  mu[by_car]                                                           -        0.7145 (0.023)
+  asc[work/SHARED2]                                         -2.5 (0.055)         -1.791 (0.07)
+  asc[work/SHARED3]                                        -3.861 (0.09)         -2.786 (0.11)
   ...
 ```
 

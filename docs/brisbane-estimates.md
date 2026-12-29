@@ -1,7 +1,7 @@
 # The estimates
 
 **The survey's people chose, and the fit finds the coefficients that make those choices most likely.** [`choicegraph estimate`](estimation.md)
-fitted 28 models on the years 2017 to 2024: 1,436 coefficients, in nine estimations that take 6 minutes together.
+fitted 28 models on the years 2017 to 2024: 1,707 coefficients, in nine estimations that take 6 minutes together.
 
 ![The mode choice models are fitted first, then the models of where people go, when they work and who drives the children, which read how easy each way is. The others can be fitted at any time](_static/brisbane/order.svg)
 
@@ -45,10 +45,10 @@ A coefficient by itself says little. Divided by the one of a minute on board, it
 **Someone who can't drive alone today takes a lift sooner than the bus.** So the four ways by car share a *nest*: when one of them gets worse, most of its tours go to the
 other three.
 
-![Of 100 tours that stop driving alone when it gets a little worse, 68 go on in a car: 54 drive with others and 14 ride along. 14 walk, 12 go by transit, 4 cycle and 2 take a taxi or a school bus](_static/brisbane/by-car-nest.svg)
+![Of 100 tours that stop driving alone when it gets a little worse, 69 go on in a car: 55 drive with others and 14 ride along. 14 walk, 11 go by transit, 4 cycle and 2 take a taxi or a school bus](_static/brisbane/by-car-nest.svg)
 
-With no nest the same survey gives 62 in place of 68. How much the four have in common is one more number, the scale of the nest: 0.73, give or take 0.05, where 1 would mean nothing. It makes the choices of the survey much more
-likely (log-likelihood -40,257, and -40,339 without it).
+With no nest the same survey gives 62 in place of 69. How much the four have in common is one more number, the scale of the nest: 0.71, give or take 0.05, where 1 would mean nothing. It makes the choices of the survey much more
+likely (log-likelihood -40,168, and -40,259 without it).
 
 ```yaml
 # models/tour_mode_choice.yaml
@@ -127,12 +127,12 @@ gets a high one easily, so compare it only between versions of the same model.
 | Where other tours go, alone or together | `destinations` | 27,070 | 50 | 0.50 |
 | Where tours from work go | `destinations` | 859 | 16 | 0.58 |
 | Where stops are | `trips` | 15,526 | 41 | 0.41 |
-| Hours of school tours | `times` | 12,078 | 100 | 0.57 |
-| How long a drive to school and back takes | `times` | 5,357 | 10 | 0.42 |
-| Hours of joint tours | `times` | 5,879 | 119 | 0.21 |
-| Hours of other tours | `times` | 24,628 | 154 | 0.21 |
-| Hours of tours from work | `times` | 1,027 | 15 | 0.26 |
-| Hours of work tours | `work_times` | 22,375 | 46 | 0.29 |
+| Times of school tours | `times` | 12,078 | 149 | 0.50 |
+| How long a drive to school and back takes | `times` | 5,339 | 16 | 0.43 |
+| Times of joint tours | `times` | 5,879 | 184 | 0.19 |
+| Times of other tours | `times` | 24,628 | 278 | 0.20 |
+| Times of tours from work | `times` | 1,027 | 20 | 0.22 |
+| Times of work tours | `work_times` | 22,375 | 68 | 0.23 |
 | Tours from work | `stops` | 22,267 | 35 | 0.89 |
 | Stops on the way | `stops` | 70,804 | 48 | 0.73 |
 

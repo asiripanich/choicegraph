@@ -41,8 +41,8 @@
 <text x="405.2" y="222.0" text-anchor="middle" font-size="11">under 2</text>
 <path d="M441.4,206.0V188.9q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="456.0" y="181.9" text-anchor="middle" font-size="10.5">6.5%</text>
-<path d="M472.6,206.0V187.0q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="487.2" y="180.0" text-anchor="middle" font-size="10.5">7.1%</text>
+<path d="M472.6,206.0V186.9q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="487.2" y="179.9" text-anchor="middle" font-size="10.5">7.1%</text>
 <text x="471.6" y="222.0" text-anchor="middle" font-size="11">2 to 5</text>
 <path d="M507.8,206.0V206.0q0,-2.0,2.0,-2.0h25.2q2.0,0,2.0,2.0V206.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="522.4" y="200.0" text-anchor="middle" font-size="10.5">0.6%</text>

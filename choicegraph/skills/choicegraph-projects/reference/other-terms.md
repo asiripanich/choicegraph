@@ -34,7 +34,7 @@ A model that you fitted to a survey in another way is written here by the app: [
 
    ```csv
    # .../tour_mode_choice.csv: one row more, the scale of the nest
-   mu,by_car,0.73
+   mu,by_car,0.71
    ```
 
 3. Name the folder in the scenario:
