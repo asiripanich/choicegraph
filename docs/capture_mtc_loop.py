@@ -10,7 +10,7 @@ docs/mtc_loop_output/ and made again with this script when the example changes.
 It keeps the two files of settings of the project, lints it, runs it, explains its choices, and draws the charts and network.svg: the roads'
 PM flows in the last pass, and how much each link's time moved from one pass to the next. The assignment
 overwrites its outputs/aequilibrae/links.parquet every pass, so the run is watched and each version copied as it
-appears. It also writes run-facts.txt: the run's time, passes and peak memory as the run counted them.
+appears.
 """
 
 import os
@@ -102,9 +102,9 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
         shown[0] = "$ choicegraph run WORK/project --out WORK/run"
         (out / "run.txt").write_text("\n".join(shown) + "\n", encoding="utf-8")
         lines = shown
-        first = next(i for i, line in enumerate(lines) if plain(line).startswith("  pass 1 done")) + 1
-        last = max(i for i, line in enumerate(lines) if ", pass " in plain(line))
-        (out / "run-short.txt").write_text("\n".join([*lines[:first], "  ...", *lines[last:]]) + "\n", encoding="utf-8")
+        first = next(i for i, line in enumerate(lines) if plain(line).startswith("pass 1 done")) + 1
+        last = max(i for i, line in enumerate(lines) if re.match(r"-> pass \d+, blocks", plain(line)))
+        (out / "run-short.txt").write_text("\n".join([*lines[:first], "...", *lines[last:]]) + "\n", encoding="utf-8")
         (out / "run.txt").unlink()
         shell("loops", f">>> import choicegraph as cg\n>>> {LOOPS}", [sys.executable, "-c", f"import choicegraph as cg; print({LOOPS.replace('WORK/run', 'run')})"])  # fmt: skip
         explain("explain-shares", "--shares")
