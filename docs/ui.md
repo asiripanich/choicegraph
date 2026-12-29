@@ -290,7 +290,7 @@ When the app stops, the page says so. Start it again and open the new address. E
 
 ## Safety
 
-Nothing goes to the internet, unless you turn on [Streets](models/inputs.md#streets-under-the-map) on a map.
+Nothing goes to the internet, unless you pick a [base map](ui-base-map.md#what-is-sent) on a map.
 
 The server listens on 127.0.0.1 only, and every request carries the token in the address it prints, so other pages in your browser and other people on
 your network cannot reach it. To use it on another machine, run it there and forward the port over SSH:
@@ -322,4 +322,5 @@ ui-whole-model
 ui-summaries
 ui-map
 ui-roads
+ui-base-map
 ```

@@ -18,7 +18,7 @@ they live.
 | pale blue or orange | the change could be chance |
 | white | no change, or nobody there |
 
-**Streets** lays the map of OpenStreetMap under the colours, as in the picture. It is off until you turn it on ([Streets under the map](inputs.md#streets-under-the-map)).
+**Base map** lays a map of the place under the colours, as in the picture: a quiet one, light or dark, OpenStreetMap, or your own ([A map under the results](https://cg.amarin.dev/stable/ui-base-map.html)).
 
 ## Pick what it shows
 

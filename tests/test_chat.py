@@ -2,6 +2,8 @@
 the Model Context Protocol has them."""
 
 import asyncio
+import base64
+import re
 import shutil
 import subprocess
 import sys
@@ -9,11 +11,17 @@ import threading
 from collections.abc import Callable
 from pathlib import Path, PureWindowsPath
 from types import SimpleNamespace
+from urllib.parse import parse_qsl
 
+import numpy as np
+import polars as pl
 import pytest
 
-from choicegraph.chat import app, connect, results
+import dashboard_project
+import network_runs
+from choicegraph.chat import app, connect, maps, network, results
 from choicegraph.chat.chat import Chat, _without
+from choicegraph.chat.page import _first, page
 from choicegraph.errors import ChoicegraphError
 from choicegraph.ui import running
 from choicegraph.ui.server import App
@@ -262,6 +270,156 @@ def test_the_app_opens_on_the_results_of_a_run(ran, pages):
         chat.open_app("half")
 
 
+@pytest.fixture(scope="module")
+def mapped(tmp_path_factory) -> Chat:
+    """Two runs that put their trips on roads and transit lines, of which cheap has twice as many."""
+    root = dashboard_project.make(tmp_path_factory.mktemp("mapped") / SECRET)
+    dashboard_project.run(root)
+    network_runs.assigned(root / "runs" / "base")
+    shutil.copytree(root / "runs" / "base", root / "runs" / "cheap")
+    network_runs.assigned(root / "runs" / "cheap", scale=2)
+    network_runs.places(root)
+    chat = Chat(root)
+    names = pl.DataFrame({"link_id": list(network_runs.NAMES), "name": list(network_runs.NAMES.values())})
+    chat.roads._file = lambda table, key: (
+        names if table == "links" else None
+    )  # as if the project's file of links had names
+    return chat
+
+
+@pytest.mark.parametrize(
+    ("asked", "address", "says"),
+    [
+        ({"show": "roads"}, {"show": "roads"}, "the map of what the roads carry"),
+        (
+            {"show": "roads", "named": "main street west", "time": "pm"},
+            {"show": "roads", "time": "PM", "pick": "link:2"},
+            "at Main Street west",
+        ),
+        ({"show": "roads", "named": "street main"}, {"show": "roads", "pick": "link:1"}, "also fit Main Street west"),
+        ({"show": "roads", "named": "mainstreet WEST"}, {"show": "roads", "pick": "link:2"}, "at Main Street west"),
+        ({"show": "roads", "named": "2"}, {"show": "roads", "pick": "link:2"}, "at Main Street west"),
+        ({"show": "roads", "named": "Main Street east"}, {"show": "roads", "pick": "link:1"}, "at Main Street east"),
+        (
+            {"show": "transit", "named": "R", "time": "all"},
+            {"show": "roads", "what": "transit", "time": "all", "pick": "line:r"},
+            "over the whole day",
+        ),
+    ],
+)
+def test_the_app_opens_on_the_map_of_what_was_asked_about(mapped, pages, asked, address, says):
+    assert says in mapped.open_app("base", **asked)
+    mapped.app.close()
+    assert dict(parse_qsl(pages[0].partition("#results?")[2])) == {"base": "base", **address}
+
+
+@pytest.mark.parametrize(
+    ("asked", "why"),
+    [
+        ({"show": "roads", "named": "Broadway"}, "no road 'Broadway'. "),
+        ({"show": "transit", "named": "b9"}, "no transit line 'b9'. Did they mean b2; b1?"),
+        ({"show": "how", "named": "a"}, "'a' could be "),
+        ({"show": "roads", "time": "night"}, "no time 'night': AM, PM, or all"),
+        ({"show": "roads", "change": True}, "beside no other run"),
+        ({"show": "parks"}, "nothing to show called 'parks': roads, transit, or a table: "),
+        ({"named": "b1"}, "say in show which one"),
+    ],
+)
+def test_a_map_that_is_not_there_says_why_and_opens_nothing(mapped, pages, asked, why):
+    with pytest.raises(ChoicegraphError, match=re.escape(why)):
+        mapped.open_app("base", **asked)
+    assert not pages
+
+
+def test_the_app_opens_on_a_change_of_the_roads_and_on_a_table_by_area(mapped, pages, monkeypatch):
+    monkeypatch.setattr(
+        results, "base_of", lambda dashboard, run: "base"
+    )  # as of a scenario: these two are no scenarios
+    assert "how the riders of the transit lines change in PM, at the line b1" in mapped.open_app(
+        "cheap", "transit", "b1", "PM", change=True
+    )
+    mapped.open_app("cheap", "how", "drive")
+    mapped.app.close()
+    roads, table = (dict(parse_qsl(p.partition("#results?")[2])) for p in pages)
+    beside = {"base": "base", "runs": "cheap", "of": "cheap"}
+    assert roads == {**beside, "show": "roads", "what": "transit", "see": "change", "time": "PM", "pick": "line:b1"}
+    assert table == {**beside, "show": "map", "open": "how", "pick": 'nest:["DRIVE"]'}
+
+
+# --------------------------------------------------------------------------- the map in the chat
+def unpacked(text: str) -> list[int]:
+    """The numbers of network.pack, as the page reads them."""
+    out, value, shift = [], 0, 0
+    for byte in base64.b64decode(text):
+        value |= (byte & 127) << shift
+        shift += 7
+        if byte < 128:
+            out.append((out[-1] if out else 0) + (-(value + 1) // 2 if value % 2 else value // 2))
+            value = shift = 0
+    return out
+
+
+def test_whole_numbers_come_back_as_they_were_packed():
+    numbers = [0, 63, -64, 64, 1_000_000, 1_000_000, -5]
+    assert unpacked(network.pack(np.array(numbers))) == numbers
+    assert network.pack(np.array([], dtype=np.int64)) == ""
+
+
+def test_the_map_of_the_roads_has_what_each_carries(mapped):
+    found = mapped.network("cheap", "base", maps.Asked("roads", "main street west", "PM", change=True))
+    numbers = {key: unpacked(found.map[key]) for key in ("id", "now", "was", "full")}
+    assert numbers["id"] == [1, 2, 3, 9]
+    assert numbers["now"][1] == 1600 and numbers["was"][1] == 800 - 1600  # beside what it carries now
+    assert numbers["full"][1] == 220 and found.map["pick"] == {"id": 2}
+    assert [found.map["names"][k] for k in unpacked(found.map["name"])][:2] == ["Main Street east", "Main Street west"]
+    assert "- Main Street west: 1,600, 800 in base (+100.0%), 220% full" in found.text
+
+
+def test_a_road_that_a_handful_of_people_use_is_not_on_the_map(mapped, monkeypatch):
+    monkeypatch.setattr(network, "FEW", 1000)
+    found = mapped.network("base", "base", maps.Asked("roads", time="AM"))
+    assert not unpacked(found.map["id"]) and "base" not in found.map["base"] and "- " not in found.text
+
+
+def test_a_click_on_a_line_of_the_map_gets_the_lines_there(mapped):
+    found = mapped.network("cheap", "base", maps.Asked("transit", "b1", "AM", change=True)).map
+    assert (found["pick"]["now"], found["pick"]["was"], len(found["pick"]["pieces"])) == (80, 40, 2)
+    lines = [mapped.lines_here("cheap", "base", "AM", k)["lines"] for k in unpacked(found["id"])]
+    assert ["b1"] in [[line["id"] for line in each] for each in lines]
+    with pytest.raises(ChoicegraphError, match="no piece 99"):
+        mapped.lines_here("cheap", "base", "AM", 99)
+
+
+def test_a_line_that_is_asked_for_has_no_gap_where_few_ride(mapped, monkeypatch):
+    monkeypatch.setattr(network, "FEW", 35)  # b1 has 30 riders on one of its pieces, 25 on the other
+    found = mapped.network("base", "base", maps.Asked("transit", "b1", "AM")).map
+    carried = dict(zip(unpacked(found["id"]), unpacked(found["now"])))
+
+    assert set(found["pick"]["pieces"]) <= set(carried) and 0 in carried.values()
+
+
+def test_a_type_of_line_keeps_its_colour_all_day():
+    """The colours go by the whole day in the base: how far each type carries how many."""
+    its = {"from": [0, 1], "to": [1, 2], "type": ["bus", "rail"], "types": {"bus": "Bus", "rail": "Rail"}}
+    its["runs"] = {
+        "base": {"load": [[90, 10], [10, 40]]},
+        "other": {"load": [[900, 0], [0, 0]]},
+    }  # rail goes four times as far
+    view = {"nodes": {"x": [0, 1, 5], "y": [0, 0, 0]}, "periods": [{"name": "AM"}, {"name": "PM"}]}
+    assert network._types(view, its, "base") == ["rail", "bus"]
+
+
+def test_a_page_of_the_chat_holds_the_parts_of_the_app_that_it_needs():
+    text = page("map.html", ("zone-map.css",))
+    assert ".zm-zoom" in text and "function ZoneMap" in text and "THE PARTS" not in text and "THE SHEETS" not in text
+    assert not re.search(r"^(import|export)\b", text, re.MULTILINE)
+
+
+def test_every_value_that_a_line_of_a_module_gives_is_found():
+    line = 'NONE = "none", BOTH = "a, b = c", of = (x, y = 2) => ({ z: x }), last = [1, 2];'
+    assert _first(line) == ["NONE", "BOTH", "of", "last"]
+
+
 def test_a_run_without_results_opens_on_the_run_screen(chat, pages):
     folder = chat.workspace.root / "runs" / "broken"
     folder.mkdir(parents=True)
@@ -327,6 +485,9 @@ def test_the_server_answers_as_the_protocol_has_it(ran):
         async with Client(build(ran[0]), extensions=extensions) as client:
             tools = {t.name: t for t in (await client.list_tools()).tools}
             page = (await client.read_resource(tools["results"].meta["ui"]["resourceUri"])).contents[0]
+            ground = (await client.read_resource(tools["network_map"].meta["ui"]["resourceUri"])).contents[0]
+            assert ground.meta["ui"]["csp"] == {"resourceDomains": ["https://tile.openstreetmap.org"]}
+            assert tools["lines_here"].meta["ui"]["visibility"] == ["app"]
             wrong = await client.call_tool("results", {"run": f"{ran[0].workspace.root}/runs/x"})
             return tools, page, wrong, await client.call_tool("results", {"run": "dearer"})
 

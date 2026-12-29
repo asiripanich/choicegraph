@@ -889,6 +889,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "chat-map",
+        "Roads and transit lines on a map, in your AI chat",
+        "1:01",
+        "ai-chat",
+        "Ask which lines gain riders if fares are halved, and the map comes into the chat: zoom it, click a line, or go on in the app.",
+        commit="c6c05422da530fff4652574e547adf043ae73631",
+        group="videos-app",
+        section="#roads-and-lines-on-a-map",
+    ),
+    Video(
         "in-your-browser",
         "Run a model in your browser",
         "1:14",
@@ -925,6 +935,15 @@ VIDEOS = (
         "Name the file with your zones, a shapefile, GeoPackage, GeoParquet or GeoJSON, and the browser app has a map.",
         commit="abd056286ba25373bc885d19bfbc824ac9b1059c",
         section="#the-shapes-of-the-zones",
+        group="videos-app",
+    ),
+    Video(
+        "base-map",
+        "A quiet map under your results",
+        "0:56",
+        "ui-base-map",
+        "Lay a map of the place under a result, light or dark, that is got once and then works without the internet.",
+        commit="b83df30d15f4e0f41e9cd5bc6d39dfa8a4a928b3",
         group="videos-app",
     ),
 )

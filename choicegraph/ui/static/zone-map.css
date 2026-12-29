@@ -7,12 +7,23 @@
 .zm-items:focus-visible { outline-offset: -3px; }
 .zm-over { position: absolute; left: 14px; top: 14px; max-width: calc(100% - 74px); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
 .zm-over > * { pointer-events: auto; }
-.zm-side { position: absolute; right: 14px; top: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+.zm-side { position: absolute; right: 14px; top: 14px; bottom: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
 .zm-side > * { pointer-events: auto; background: #fff; border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 1px 3px rgba(23, 23, 28, .06); }
 .zm-zoom { display: flex; flex-direction: column; }
-.zm-streets { min-height: 28px; padding: 0 8px; font-size: var(--t-small); color: var(--mut); touch-action: manipulation; }
-.zm-streets:hover { background: var(--soft); color: var(--ink); }
-.zm-streets[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.zm-ground-pick > button { display: block; min-height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; font-size: var(--t-small); color: var(--mut); touch-action: manipulation; }
+.zm-ground-pick > button:hover { background: var(--soft); color: var(--ink); }
+.zm-ground-pick > button.on { background: var(--ink); color: #fff; }
+.zm-grounds { position: absolute; z-index: 6; right: calc(100% + 8px); top: 0; width: 264px; max-height: 100%; overflow-y: auto; padding: 8px 12px 10px; background: #fff; border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 4px 14px rgba(23, 23, 28, .12); font-size: var(--t-small); line-height: 1.4; }
+.zm-grounds label { display: flex; align-items: center; gap: 7px; min-height: 26px; cursor: pointer; }
+.zm-grounds input[type="radio"], .zm-grounds input[type="checkbox"] { flex: none; margin: 0; accent-color: var(--acc); }
+.zm-grounds [role="radiogroup"] + * { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--thin); }
+.zm-grounds p { color: var(--mut); overflow-wrap: anywhere; }
+.zm-grounds p.error { color: var(--bad); }
+.zm-grounds .btn { margin-top: 8px; }
+.zm-grounds progress { display: block; width: 100%; height: 6px; margin-top: 8px; accent-color: var(--acc); }
+.zm-grounds .zm-field { display: block; margin-bottom: 6px; cursor: default; }
+.zm-grounds .zm-field .txt { display: block; margin-top: 3px; }
+.zm-grounds .zm-field ~ p { margin-top: 4px; }
 .zm-zoom button { display: grid; place-items: center; width: 32px; height: 32px; border: 0; padding: 0; border-radius: 7px; background: transparent; color: var(--mut); touch-action: manipulation; }
 .zm-zoom button + button { border-top: 1px solid var(--line); border-top-left-radius: 0; border-top-right-radius: 0; }
 .zm-zoom button:not(:last-child) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
@@ -27,13 +38,23 @@
 .zm-tip { position: absolute; z-index: 5; pointer-events: none; width: max-content; max-width: min(260px, calc(100% - 12px)); white-space: pre-line; background: var(--ink); color: #fff; border-radius: 7px; padding: 6px 9px; font-size: var(--t-small); line-height: 1.4; }
 .zm-tip[hidden], .zm-scale[hidden] { display: none; }
 .zm-mini { display: block; }
+
+/* on a dark map the colours of a result are turned round, as `turned` in ground.js does it on the canvas, and so are those that explain them */
+.zm-dark { background: #1b1d24; }
+.zm-dark .zm-credit { background: rgba(20, 22, 28, .8); color: #b9bcc9; }
+.zm-dark .zm-scale { border-color: #b9bcc9; color: #d9dbe4; text-shadow: 0 0 3px #14161c, 0 0 3px #14161c, 0 0 5px #14161c; }
+.zm-dark .ckeys, .zm-dark .hh-legend { --ink: #e8e9ef; --mut: #a9acba; --line: #3a3d49; --acc: #bda0ff; background: #1b1d24; color: var(--ink); }
+.zm-dark .ckeys i, .zm-dark .hh-legend i { mix-blend-mode: screen; }
+.zm-dark .ckeys i, .zm-dark .hh-legend i, .cmap-both:has(.zm-dark) .cmap-list li button > i { filter: invert(1) hue-rotate(180deg) saturate(1.25); }
 @container (max-width: 480px) {
   .zm-over { left: 8px; top: 8px; max-width: calc(100% - 58px); }
-  .zm-side { right: 8px; top: 8px; }
+  .zm-side { right: 8px; top: 8px; bottom: 8px; }
+  .zm-grounds { width: calc(100cqw - 104px); max-width: 264px; }
   .zm-credit { font-size: var(--t-small); line-height: 13px; }
 }
 @media (pointer: coarse) {
   .zm-zoom button { width: 40px; height: 40px; }
-  .zm-streets { min-height: 40px; }
+  .zm-ground-pick > button { min-height: 40px; }
+  .zm-grounds label { min-height: 36px; }
   .zm-over { max-width: calc(100% - 82px); }
 }
