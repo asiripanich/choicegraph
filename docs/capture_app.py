@@ -104,6 +104,9 @@ GROUPS = {
     ),
     "gains": Group((("capture_gains.py", "DATA", "OUT", "WORK/gains/bay_area"),), "ui-gains ui-gains-map"),
     "parts": Group((("capture_parts.py", "DATA", "OUT", "WORK/parts/bay_area"),), "ui-parts ui-parts-names"),
+    "groups": Group(
+        (("capture_groups.py", "DATA", "OUT", "WORK/groups/bay_area"),), "ui-results-group ui-scenarios-group"
+    ),
     "find": Group((("capture_find.py", "DATA", "OUT"),), "ui-find ui-find-ask"),
     "future": Group(
         (("capture_future.py", "DATA", "OUT", "WORK/future/bay_area"),),
