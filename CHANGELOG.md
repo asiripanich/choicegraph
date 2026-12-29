@@ -16,9 +16,9 @@ can change between releases, and no compatibility shims are kept.
   try, and two estimations on 5,000 homes of the travel survey. It leaves out the traffic on the roads, and too few people walk there ([Two examples](docs/in-your-browser.md#two-examples)).
   `python examples/brisbane/small.py` cuts its data from the whole example.
 - **Estimate it works in that page.** An estimation could not start inside a browser tab, where no program starts another. It now runs beside the app, as a run does. A CSV file of 1 MB or more stopped the app there, and is read.
-- **The results of the Brisbane example change: its mode choice has the four ways by car in one nest.** Whoever can't have the car now rides with somebody more often than they take the bus. It explains the survey better, by 82 of log-likelihood
-  for one coefficient more. All the models are estimated and calibrated again, and 402 of 413 targets are matched. A weekday has 627,000 boardings of buses, trains, trams and ferries, where it had 649,000 and the tickets say 592,000. The other shares
-  of the modes move by at most 0.2 points, and the rides to school stay as they are below ([The ways by car are in a nest](docs/brisbane-estimates.md#the-ways-by-car-are-in-a-nest)).
+- **The results of the Brisbane example change: its mode choice is better in two ways.** The four ways by car are in one nest, so whoever can't have the car rides with somebody more often than they take the bus. And the mode of each trip knows what the
+  tour is for, in six groups. Both explain the survey much better, by 82 and by 443 of log-likelihood. All the models are estimated and calibrated again
+  ([The ways by car are in a nest](docs/brisbane-estimates.md#the-ways-by-car-are-in-a-nest)).
 - **Several ways to write a model can be fitted to one survey and compared, and one of them made the project's.** A *specification* is a copy of a model with other terms, nests or attributes, in
   `estimations/NAME/specifications/`. `choicegraph estimate NAME --new SPEC` makes one, `--specification SPEC` fits it, and `--compare` says which explains better what people chose, with BIC and a test (a likelihood ratio when one is a
   special case of the other, else Vuong's test). `--specification SPEC --accept` puts it in place of the project's model, keeps the old one, and lists what to fit, calibrate and run again. `--keep-as SCENARIO` makes it a scenario.
