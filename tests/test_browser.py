@@ -403,6 +403,30 @@ def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(app, page, cit
     assert spec.read_bytes() == was
 
 
+def test_the_keyboard_that_an_edit_gives_back_late_takes_no_click(app, page):
+    """After an edit the keyboard goes to what was made, in the next frame. On a slow machine a button elsewhere may be pressed by then:
+    the keyboard leaves it no more, or the form around it closes between its press and its click."""
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("navigation", name="Parts of the model").get_by_role("button", name="Attributes").click()
+    page.get_by_role("button", name="Add an attribute").click()
+    page.get_by_label("Name", exact=True).fill("late")
+    page.get_by_role("combobox", name="Formula").click()
+    page.keyboard.type("od.dist + 1")
+    page.evaluate("""() => {
+        window.held = [];
+        window.requestAnimationFrame = (f) => held.push(f);
+        window.cancelAnimationFrame = () => {};
+    }""")
+    page.keyboard.press("Enter")
+    sees(page, "1 thing changed", ".savebar")
+    page.get_by_role("button", name="Edit: late").click()
+    page.get_by_role("button", name="Delete", exact=True).hover()
+    page.mouse.down()
+    page.evaluate("() => { for (const f of held.splice(0)) f(performance.now()); }")
+    page.mouse.up()
+    page.locator(".savebar:not(.dirty)").wait_for()
+
+
 def test_formulas_are_edited_added_and_taken_out_with_the_names_that_fit(app, page, city):
     spec = city / "packages/travel/models/tour_mode.yaml"
     was = spec.read_text(encoding="utf-8")
@@ -2585,6 +2609,40 @@ def test_a_summary_that_is_open_makes_way_for_a_decision(app, page):
     page.get_by_role("article", name="tour_mode").wait_for()
 
 
+@pytest.fixture(scope="module")
+def greys(tmp_path_factory):
+    """A project with a decision that What they could choose cannot show, and a table that a map cannot."""
+    models = dict(day_project.MODELS)
+    models["workplace_location.yaml"] = models["workplace_location.yaml"].replace("od.MINUTES", "od.DIST")
+    models["summaries.yaml"] = "summaries:\n  each_age: {python: steps.each_age, reads: [persons.age]}\n"
+    code = 'def each_age(persons):\n    return persons.group_by("age").len().sort("age")\n'
+    root = day_project.make(tmp_path_factory.mktemp("greys") / "project", models=models, code=code)
+    day_project.skims(root, also="DIST")
+    day_project.run(root)
+    yield from served(root)
+
+
+@pytest.mark.parametrize(
+    ("look", "name", "why"),
+    [
+        ("could", "workplace_location", "it chooses among the zones"),
+        ("map", "each_age", "it is worked out by Python code"),
+    ],
+)
+def test_a_click_on_a_grey_name_says_why_it_cannot_be_shown(greys, page, look, name, why):
+    go(page, greys, f"results?base=base&show={look}")
+    decisions = page.get_by_role("navigation", name="Decisions")
+    decisions.get_by_text("or says why not").wait_for()  # with the first answer
+    grey = decisions.locator("button.cant")
+    assert grey.count() == 1 and grey.get_attribute("title").startswith(f"{name}: {why}")
+    grey.click()
+    said = page.locator("section.cstate").filter(has_text=why)
+    said.wait_for()
+    assert decisions.locator("[aria-current=true]").get_attribute("title").startswith(name) and name in page.url
+    decisions.locator("button:not(.cant)").first.click()
+    said.wait_for(state="detached")
+
+
 def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
     """The numbers are those of the server, which tests/test_dashboard_where.py counts; here: that they are in the right places."""
     go(page, app, "results?base=base&runs=short_walks")
@@ -4637,7 +4695,8 @@ def test_a_choice_that_was_changed_later_and_a_time_after_midnight_say_so(days, 
         trip = next(trip for trip in its["trips"] if trip["id"] == person["trips"][-1])
         trip["leave"] = person["stays"][-2]["to"] = 24 * 60 + 36
         trip["arrive"] = person["stays"][-1]["from"] = person["stays"][-1]["to"] = 32 * 60 + 29
-        choices[trip["why"]["how"]]["now"] = "By ferry"
+        why, first = "The last bus had gone.", "Before that, the model chose"
+        choices[trip["why"]["how"]]["now"] = {"says": "By ferry", "zone": None, "why": why, "first": first}
         asked.fulfill(response=got, json=its)
 
     page.route("**/api/household?*", later)
@@ -4645,9 +4704,14 @@ def test_a_choice_that_was_changed_later_and_a_time_after_midnight_say_so(days, 
     day = page.get_by_role("region", name="The day, hour by hour")
     one, why = panel(page, "The person"), panel(page, "The choice")
     day.get_by_title(re.compile(r": work, .* to 0:36 the next day$")).wait_for()
-    assert "By ferry" not in one.inner_text()  # the lists have what was chosen
+    changed = re.compile(", which a later step changed to By ferry")  # the lists have it beside what was chosen
+    one.get_by_role("button", name=changed).wait_for()
     day.get_by_role("button", name=re.compile(": home, 0:36 to 8:29 the next day, ")).click()
-    why.get_by_text("A later step of the run changed this to By ferry.").wait_for()
+    box = why.locator(".hh-answer")
+    box.get_by_text("The last bus had gone.").wait_for()
+    says = box.inner_text()
+    assert says.startswith("By ferry") and says.index("the model chose") < says.index("chance")
+    why.get_by_text("The rest is about the first choice,").wait_for()
     assert "home at 0:36 the next day" in why.inner_text()
 
 

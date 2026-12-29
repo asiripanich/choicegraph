@@ -96,5 +96,5 @@ function Cell({ row, at, of, who, few, likely }) {
     <span class="cpair" aria-hidden="true"><i class="had" style=${{ width: `${100 * had}%` }}></i><i class="took" style=${{ width: `${100 * chose}%` }}></i></span></td>`;
 }
 
-// the decisions that the list on the left has here, each with why it can't be shown (`cannot`)
+// the decisions that the list on the left has here, each with why it can't be shown (`cannot`), which a click says in the page
 export const couldDecide = (panels, view) => panels.filter((p) => p.step !== null).map((p) => ({ ...p, cannot: view && view.panels[p.name] || "" }));
