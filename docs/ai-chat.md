@@ -106,7 +106,7 @@ The chart needs a program that supports [MCP Apps](https://github.com/modelconte
 | | What you see |
 | --- | --- |
 | A program with MCP Apps, such as VS Code with GitHub Copilot, Cursor or Goose | choicegraph's own chart, in the chat |
-| The Claude desktop app | the same chart. Some versions leave it out of an ordinary chat ([a report](https://github.com/anthropics/claude-ai-mcp/issues/1243)) |
+| The Claude desktop app | the same chart. If it is missing, update the app: some older versions [left it out](https://github.com/anthropics/claude-ai-mcp/issues/1243) of an ordinary chat |
 | A terminal, such as Claude Code, and every other program | the same numbers as text |
 
 Which programs support it changes often, and choicegraph's chart has not been tried in each of them. Where there is no chart, ask the AI to draw one: choicegraph's answer tells
