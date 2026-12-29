@@ -10,7 +10,7 @@ import pytest
 import choicegraph as cg
 from choicegraph.cli import main
 from choicegraph.core.compare_benefits import lines
-from choicegraph.core.dashboard import benefits
+from choicegraph.core.dashboard import apart, benefits
 from choicegraph.core.dashboard.board import Board
 from choicegraph.core.reporting.colour import bare
 from choicegraph.errors import SpecError
@@ -43,17 +43,8 @@ def more_runs(city_, tmp_path_factory):
 
 @pytest.fixture(autouse=True)
 def here(monkeypatch):
-    """Worked out in this process, as a new one takes a second to start; the command's test starts one."""
-
-    def work(args, given_up):
-        found = benefits.worked_out(*map(benefits.Path, args[:2]))
-        with monkeypatch.context() as its:
-            its.setattr(benefits.sys, "argv", ["", *args])
-            its.setattr(benefits, "worked_out", lambda *a: found)
-            benefits._main()
-        return True
-
-    monkeypatch.setattr(benefits, "_in_its_own_process", work)
+    """Worked out in this process, as in a browser tab: a new one takes a second to start. The command's test starts one."""
+    monkeypatch.setattr(apart, "PROCESSES", False)
 
 
 def paid_more(root, name: str, scenario: str) -> pl.DataFrame:
@@ -213,7 +204,7 @@ def test_a_run_is_asked_once_and_by_nobody_who_has_given_up(city_, monkeypatch):
     kept = root / "runs/fares/state/benefits"
     assert Board(root).gains("base", ["fares"], run="fares")["why"] == ""
     files = list(kept.iterdir())
-    monkeypatch.setattr(benefits, "_in_its_own_process", lambda *a: pytest.fail("it is known"))
+    monkeypatch.setattr(apart, "work", lambda *a: pytest.fail("it is known"))
     assert Board(root).gains("base", ["fares"], run="fares")["why"] == "" and list(kept.iterdir()) == files
 
 
