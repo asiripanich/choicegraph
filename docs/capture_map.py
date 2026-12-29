@@ -3,7 +3,8 @@
     uv run --group browser --with pillow python docs/capture_map.py PROJECT RUN OUT_DIR [CHROMIUM]
 
 RUN is a finished run of a scenario of PROJECT, beside its run `base`, and CHROMIUM a browser to use instead of Playwright's own. The page
-shows the tours by bike over the streets of OpenStreetMap, in examples/brisbane/calibrated, run with `--option sample=100000`, and with this file as scenarios/electric_bikes.yaml:
+shows the tours by bike over the streets of OpenStreetMap, in examples/brisbane/calibrated, run with `--flow models --option sample=100000`,
+and with this file as scenarios/electric_bikes.yaml:
 
     constants: {bike_kmh: 25}
 

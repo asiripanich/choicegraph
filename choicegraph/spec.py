@@ -50,7 +50,7 @@ from typing import TYPE_CHECKING, cast
 from ._near import near
 from .data import key_text
 from .errors import SpecError, not_imported
-from .labels import check_labels, parse_labels
+from .labels import parse_labels
 from .spec_tree import (
     ALT,
     ALT_LEGS,
@@ -764,7 +764,6 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         benefits=benefits,
     )
     _check_via(model, where)
-    check_labels(model, attributes.names)
     return model
 
 

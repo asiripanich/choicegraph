@@ -17,6 +17,7 @@ prepare:
     hhsize: household.hhsize
     no_cars: household.no_cars
     few_cars: household.few_cars
+    car_available: household.auto_ownership > 0
     after_covid: household.after_covid
     cheap_fares: household.cheap_fares
     destination: home_zone_id   # replaced by each zone in turn

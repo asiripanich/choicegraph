@@ -10,7 +10,8 @@ changes were made since a text in between, and which before it.
 The terms of two texts are matched in order, the same term with the same term (of two that are the same, the one
 written the same way), then a changed one with the one that has a coefficient of it, and what is left between two
 matches in pairs: term 3 of one became term 3 of the other. The order of the terms does not change the utility, so one
-that reads as a term of the other text in another place is that term, moved, and is no change.
+that reads as a term of the other text in another place is that term, moved, and is no change. One that is gone, or new,
+and that the other text has as a comment, was switched off, or on, and takes the comment's place when it goes back.
 
 Of the steps that a package.yaml lists, each one's settings are a change of its own, and so are that it is there or not
 and the order of them: one that goes back leaves the others as they are.
@@ -21,6 +22,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import re
+from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -34,7 +36,7 @@ from ..spec_tree import one_line
 from ..yaml_lines import key_lines
 from .edits import EditError, _written
 from .files import carried, header_at, plain
-from .model import NOTE, TERM_KEYS, _term_spans
+from .model import NOTE, TERM_KEYS, _term_spans, off_items
 from .step_edits import (
     TAKE_OUT,
     _steps_as_block,
@@ -57,6 +59,7 @@ from .step_edits import (
 
 Path_ = tuple  # the keys to an entry: ("prepare", "derived", "tour_hour")
 ORDER = ""  # in place of a step, the order of a list of them
+OFF = "switched off"
 Edit = tuple[int, int, list[str]]  # the lines from the first number to before the second become these
 
 
@@ -69,6 +72,7 @@ class Difference:
     at: tuple[str, ...] = ()  # a number's row index and column
     id: str = ""
     where: Any = field(default=None, repr=False)  # a row's key and a number's column, an entry's path, or a _Slot
+    nothing: str = ""  # what is said where was or now is None: a term can be switched off
 
 
 class _Slot(NamedTuple):
@@ -172,10 +176,20 @@ def _same_place(a: Difference, b: Difference) -> bool:
 
 
 def same(base: str, now: str, suffix: str) -> bool:
-    """Whether the files hold the same, comments and all: then a copy of base is not needed."""
+    """Whether the files hold the same, comments, the order of the terms and all: then a copy of base is not needed."""
     if base == now:
         return True
-    return not changes_between(base, now, suffix) and _comments(base) == _comments(now)
+    if changes_between(base, now, suffix) or _comments(base) != _comments(now):
+        return False
+    return suffix == ".csv" or [t.value for t in _entries(base).terms] == [t.value for t in _entries(now).terms]
+
+
+def reordered(then: str, now: str) -> bool:
+    """Whether some of the terms that both texts of a spec have stand in another order in one of them."""
+    a, b = _entries(then).terms, _entries(now).terms
+    common = Counter(t.value for t in a) & Counter(t.value for t in b)
+    kept = [(i, j) for i, j in _matched(a, b) if i is not None and j is not None and a[i].value == b[j].value]
+    return len(kept) < common.total()
 
 
 def _comments(text: str) -> list[str]:
@@ -324,6 +338,7 @@ class _Yaml(NamedTuple):
     raw: dict
     entries: dict[Path_, _Entry]  # with the mappings above them, and the list of terms as one
     terms: list[_Entry]
+    off: list[_Entry]  # those that are switched off
     key: str | None  # the terms' key
 
 
@@ -334,7 +349,7 @@ def _entries(text: str) -> _Yaml:
     raw = load_yaml(text) or {}
     root = compose(text)
     if not isinstance(raw, dict) or not isinstance(root, yaml.MappingNode):
-        return _Yaml({}, {}, [], None)
+        return _Yaml({}, {}, [], [], None)
     lines = text.splitlines(keepends=True)
     terms_key = next((k for k in TERM_KEYS if isinstance(raw.get(k), list)), None)
     out: dict[Path_, _Entry] = {}
@@ -357,13 +372,15 @@ def _entries(text: str) -> _Yaml:
                 walk(v, held or {}, here, last)
 
     walk(root, raw, (), len(lines))
-    terms = []
+    terms, off = [], []
     if terms_key is not None:
         spans = _term_spans(text, terms_key, len(raw[terms_key]))
         for i, (item, (first, last)) in enumerate(zip(raw[terms_key], spans)):
             written = tuple(s.strip() for s in lines[first - 1 : last])
             terms.append(_Entry((terms_key, i), first - 1, last, one_line(item), written))
-    return _Yaml(raw, out, terms, terms_key)
+        items = off_items(text, terms_key, spans, raw)
+        off = [_Entry((terms_key, OFF, i), x.lines[0] - 1, x.lines[1], x.text) for i, x in enumerate(items)]
+    return _Yaml(raw, out, terms, off, terms_key)
 
 
 def _leaves(mine: _Yaml, theirs: _Yaml) -> dict[Path_, _Entry]:
@@ -399,14 +416,15 @@ def _yaml_changes(base: str, now: str, through: str | None) -> list[Difference]:
         elif old is None or old.value != e.value:
             out.append(Difference("entry", _dotted(path), *_apart(old, e), path, where=path))
     out += [Difference("entry", _dotted(p), _flow(e), None, p, where=p) for p, e in a.items() if p not in b]
-    terms_a, terms_b = held_a.terms, held_b.terms
-    for slot in _slots(base, now, through):
+    terms_a, terms_b, slots = held_a.terms, held_b.terms, _slots(base, now, through)
+    off = _switched(held_a, held_b, slots)
+    for slot in slots:
         was = terms_a[slot.base] if slot.base is not None else None
         new = terms_b[slot.now] if slot.now is not None else None
         if was is None or new is None or was.value != new.value:
             n = (slot.now if slot.now is not None else slot.base or 0) + 1
             was_, now_ = was.value if was else None, new.value if new else None
-            out.append(Difference("term", f"term {n}", was_, now_, where=slot))
+            out.append(Difference("term", f"term {n}", was_, now_, where=slot, nothing=OFF if slot in off else ""))
     return out
 
 
@@ -484,6 +502,33 @@ def _slots(base: str, now: str, through: str | None) -> list[_Slot]:
     return out
 
 
+def _switched(a: _Yaml, b: _Yaml, slots: list[_Slot]) -> dict[_Slot, _Entry]:
+    """The terms that only one of two texts has, and that the other has switched off -> the comment there: one that reads
+    the same, or else one with a coefficient of it."""
+    out: dict[_Slot, _Entry] = {}
+    for mine, other, only in (
+        (a, b, [s for s in slots if s.now is None]),
+        (b, a, [s for s in slots if s.base is None]),
+    ):
+        terms = {s: mine.terms[(s.now if s.base is None else s.base) or 0] for s in only}
+        free = list(other.off)
+        for x in mine.off:  # it is off in both
+            same_ = next((y for y in free if y.value == x.value), None)
+            if same_ is not None:
+                free.remove(same_)
+        for alike in (lambda x, y: x.value == y.value, lambda x, y: bool(_reads(x) & _reads(y))):
+            for s, x in terms.items():
+                found = None if s in out else next((y for y in free if alike(x, y)), None)
+                if found is not None:
+                    out[s] = found
+                    free.remove(found)
+    return out
+
+
+def _reads(term: _Entry) -> set[str]:
+    return set(re.findall(r"\bp\.\w+", term.value))
+
+
 def _follow_moved(a: list[_Entry], b: list[_Entry], links: dict[int, int]) -> None:
     """Link each changed term of b to one of a that reads the same and is changed or gone, wherever it stands. The two
     that these were linked to are then one changed term."""
@@ -511,7 +556,7 @@ def _matched(
     """Pairs of the terms of two texts, in order: as many of the same as can be, of those as many as can be of the pairs
     that are known, then of those written the same way, then as many with a coefficient in common as can be, and as many
     others as can be: the first with the first, the second with the second."""
-    reads_a, reads_b = ([set(re.findall(r"\bp\.\w+", e.value)) for e in side] for side in (a, b))
+    reads_a, reads_b = ([_reads(e) for e in side] for side in (a, b))
 
     def alike(i: int, j: int) -> int:
         if a[i].value == b[j].value:
@@ -574,12 +619,13 @@ def _apart(old: _Entry | None, new: _Entry) -> tuple[str | None, str | None]:
 def _yaml_without(base: str, now: str, back: list[Difference], through: str | None) -> str:
     theirs, mine = _entries(base), _entries(now)
     want = _by_name(mine.raw)
-    terms = [t.value for t in mine.terms]
+    terms, off = [t.value for t in mine.terms], {}
     text = now
     of_terms = {c.where for c in back if isinstance(c.where, _Slot)}
     if of_terms:
         slots = _slots(base, now, through)
-        text = _terms_without(base, now, slots, of_terms)
+        off = {s: x for s, x in _switched(theirs, mine, slots).items() if s in of_terms}
+        text = _terms_without(base, now, slots, of_terms, off)
         at = {s: s.base if s in of_terms else s.now for s in slots}
         held = {s: theirs.terms if s in of_terms else mine.terms for s in slots}
         terms = [held[s][k].value for s, k in at.items() if k is not None]
@@ -605,7 +651,8 @@ def _yaml_without(base: str, now: str, back: list[Difference], through: str | No
             was = theirs.entries.get(c.where)
             want = _with(want, c.where, was is not None, _by_name(was.value) if was is not None else None)
     got = _entries(text)
-    if [t.value for t in got.terms] != terms or got.key != mine.key:
+    found = [t.value for t in got.terms]
+    if (sorted(found) != sorted(terms) if off else found != terms) or got.key != mine.key:
         raise _Unlike
     if {**_by_name(got.raw), str(got.key): None} != {**want, str(got.key): None}:
         raise _Unlike
@@ -623,8 +670,9 @@ def _of_list(c: Difference) -> bool:
     return c.kind in ("setting", "place") and not c.at
 
 
-def _terms_without(base: str, now: str, slots: list[_Slot], back: set[_Slot]) -> str:
-    """The text with these terms as base has them: as it writes them, comments and all."""
+def _terms_without(base: str, now: str, slots: list[_Slot], back: set[_Slot], off: dict[_Slot, _Entry]) -> str:
+    """The text with these terms as base has them: as it writes them, comments and all. off: the comments that some of
+    them are in the text, or in base."""
     held_a, held_b = _entries(base), _entries(now)
     a, b = held_a.terms, held_b.terms
     if held_a.key is None or held_b.key is None or not b:
@@ -637,6 +685,12 @@ def _terms_without(base: str, now: str, slots: list[_Slot], back: set[_Slot]) ->
         if s not in back:
             continue
         block = theirs[a[s.base].first : a[s.base].last] if s.base is not None else []
+        if s in off:
+            its = off[s]
+            if s.now is None:
+                edits.append((its.first, its.last, indented(block, lines[b[0].first])))
+                continue
+            block = theirs[its.first : its.last]
         if s.now is not None:
             edits.append((b[s.now].first, b[s.now].last, indented(block, lines[b[s.now].first])))
             continue

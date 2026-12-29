@@ -88,7 +88,7 @@ entities:
    leave again at 16:00.
 3. **The others choose again, without a car.** Their error terms stay, so each takes the next best.
 
-It costs little, as only homes with too few cars at some hour are worked out. In a trial with the [Brisbane](../../brisbane.md) model those
+It costs little, as only homes with too few cars at some hour are worked out. In [Brisbane's model](../../brisbane-cars.md) those
 were 4 in 100, and 100,000 households took 0.3 seconds more, in a run of half a minute on 4 cores.
 
 The idea is that of Toronto's TASHA, where a home shares its cars so that its total utility is the largest
@@ -113,15 +113,17 @@ mode, with `car` 0, and the run says how many there are. Give such tours another
 <summary>A mode that holds drivers and passengers</summary>
 
 A mode such as SHARED2 often holds both, and only the driver takes a car. If your survey says who drove, give the passengers a mode of
-their own, and list the modes of the drivers. If it doesn't, list only the modes that take a car for certain, such as driving alone and
+their own, as [Brisbane's model](../../brisbane-cars.md#drive-or-ride-along) does, and list the modes of the drivers. If it doesn't, list only the modes that take a car for certain, such as driving alone and
 park and ride.
 
 </details>
 
-## Estimate it
+## Estimate and calibrate it
 
 A survey says who took a car, and from when to when. So [`choicegraph estimate`](../../estimation.md) works out whether one was left for
 each of the others, and the survey need not say it. Where it has a column `car_available` with a value, that value counts.
+
+[`choicegraph calibrate`](../../calibration.md) goes by how people travel once the cars are shared, not by who wished for one.
 
 ## What it leaves out
 

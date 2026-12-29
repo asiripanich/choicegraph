@@ -5,7 +5,8 @@
 - The survey: the third of the households of 2025 and 2026 that targets.py kept aside.
 - The census of 2021: the areas that people live and work in, and how many cars the households of each suburb have.
 - Translink's tickets of October 2025: how often people board a bus, train, tram or ferry on a weekday.
-- How long people of the survey said that their car trips took, all years together, when the run put its own cars on the roads.
+- The survey of all years together, for two things that no model was fitted to: who takes the car where a home has fewer of them than
+  drivers, and how long people said that their car trips took, when the run put its own cars on the roads.
 
 Prints both sides, and writes them to `check.csv` in the run's folder: one row for each `measure` and `group`, with its number as
 `seen` and in the `model`. It only compares, and nothing here moves a model to fit."""
@@ -25,12 +26,14 @@ import polars as pl
 import targets
 from skims import IN_AND_OUT, SLOWER
 
+from choicegraph.extensions.activitysim.cars import number_cars
 from choicegraph.skimstore import SkimStore
 
 HERE = Path(__file__).resolve().parent
 TABLES = "households", "persons", "tours", "trips"
 WEEKDAYS = 22  # in October 2025, less the King's Birthday
 WORKERS = pl.col("pemploy") <= 2  # who is asked whether they work at home
+OWN_CAR = "DRIVEALONE", "SHARED2", "SHARED3", "PARK_RIDE"  # the modes of a tour that takes a car of the home
 
 
 class Side:
@@ -75,6 +78,29 @@ class Side:
         half = pl.col("weight").cum_sum() >= pl.col("weight").sum() / 2
         return rows.group_by(group="kind", maintain_order=True).agg(n=pl.col("km").filter(half).first())
 
+    def too_many_cars(self) -> pl.DataFrame:
+        """The share of the homes with a car that have more of them out at some hour than they own."""
+        homes = self.households.filter(pl.col("auto_ownership") > 0)
+        out = self.tours.filter(pl.col("tour_mode").is_in(OWN_CAR), pl.col("tour_category") != "atwork")
+        out = out.select("person_id", "start", "end").join(
+            self.persons.select("person_id", "household_id"), on="person_id"
+        )
+        out = out.join(homes, on="household_id").sort("household_id", "start", "end")
+        columns = "household_id", "auto_ownership", "start", "end"
+        lacks = out.filter(number_cars(*(out[c].to_numpy() for c in columns)) == 0)["household_id"]
+        weight = pl.col("weight")
+        found = weight.filter(pl.col("household_id").is_in(lacks.implode())).sum() / weight.sum()
+        return homes.select(group=pl.lit("all"), n=found)
+
+    def takes_the_car(self) -> pl.DataFrame:
+        """Where a home has fewer cars than drivers: how many of its drivers' tours take one, of each kind."""
+        short = self.households.filter(pl.col("auto_ownership") > 0, pl.col("auto_ownership") < pl.col("drivers"))
+        drivers = self.persons.filter("licence").join(short, on="household_id", how="semi").select("person_id")
+        tours = self.tours.filter(pl.col("tour_mode").is_not_null(), pl.col("tour_category") != "atwork")
+        tours = tours.join(drivers, on="person_id", how="semi")
+        took = pl.col("weight").filter(pl.col("tour_mode").is_in(OWN_CAR)).sum()
+        return tours.group_by(group="kind").agg(n=took / pl.col("weight").sum())
+
 
 def made(run: Path, name: str) -> pl.DataFrame:
     return pl.read_parquet(run / "outputs/activitysim" / f"synthetic_{name}.parquet")
@@ -98,13 +124,19 @@ def distances(project: Path):
 
 def boardings(project: Path, trips: pl.DataFrame, weight: float) -> pl.DataFrame:
     """How often people board a line on the trips of a run, by the four parts of a weekday that the tickets tell apart. Each of a trip's
-    `people` has a ticket."""
+    `people` has a ticket. Who parks boards at the `station` of the tour."""
     trips = trips.rename({"destination_id": "destination", "origin_id": "origin"}, strict=False)
-    trips = trips.filter(pl.col("trip_mode").cast(pl.String).is_in(["WALK_TRANSIT", "PARK_RIDE", "KISS_RIDE"]))
+    mode = pl.col("trip_mode").cast(pl.String)
+    trips = trips.filter(mode.is_in(["WALK_TRANSIT", "PARK_RIDE", "KISS_RIDE"]))
+    out, parks = pl.col("outbound"), mode == "PARK_RIDE"
+    trips = trips.with_columns(
+        origin=pl.when(parks & out).then("station").otherwise("origin"),
+        destination=pl.when(parks & ~out).then("station").otherwise("destination"),
+        way=pl.when(mode != "KISS_RIDE").then(pl.lit("TRANSIT")).when(out).then(pl.lit("PARK_OUT")).otherwise(pl.lit("PARK_BACK")),
+    )  # fmt: skip
     zone = pl.read_parquet(project / "inputs/zones.parquet")["zone_id"].to_numpy()
     at = [np.searchsorted(zone, trips[c].to_numpy()) for c in ("origin", "destination")]
-    hour, out = trips["depart"].to_numpy(), trips["outbound"].to_numpy()
-    way = np.where(trips["trip_mode"] == "WALK_TRANSIT", "TRANSIT", np.where(out, "PARK_OUT", "PARK_BACK"))
+    hour, way = trips["depart"].to_numpy(), trips["way"].to_numpy()
     period = np.array(["EA", "AM", "MD", "PM", "EV"])[np.searchsorted([6, 9, 15, 19], hour, side="right")]
     boards = np.zeros(len(trips))  # by the trip's people together
     with omx.open_file(str(project / "inputs/skims.omx")) as f:
@@ -217,12 +249,16 @@ def car_times(project: Path, run: Path) -> pl.DataFrame:
 def compare(run: Path, work: Path) -> pl.DataFrame:
     project = HERE / "project"
     km = distances(project)
+    one_each = lambda tables: tables | {"households": tables["households"].with_columns(weight=pl.lit(1.0))}
     seen = Side({n: pl.read_parquet(HERE / "survey/test" / f"{n}.parquet") for n in TABLES}, km)
+    folders = HERE / "survey/inputs", work / "base_year"
+    years = Side(one_each({n: pl.concat(pl.read_parquet(f / f"{n}.parquet") for f in folders) for n in TABLES}), km)
     ran = {n: made(run, n) for n in TABLES}
-    model = Side(ran | {"households": ran["households"].with_columns(weight=pl.lit(1.0))}, km)
+    model = Side(one_each(ran), km)
     measures = {
         "cars of a household": lambda s: s.share("households", "auto_ownership"),
         "cars where nobody has a licence": lambda s: s.share("households", "auto_ownership", pl.col("drivers") == 0),
+        "homes with more cars out than they own": lambda s: s.too_many_cars(),
         "works at home all week": lambda s: s.share("persons", "work_from_home", WORKERS),
         "days a week at home": lambda s: s.share("persons", "telecommute_frequency"),
         "kind of day": lambda s: s.share("persons", "cdap_activity"),
@@ -234,9 +270,10 @@ def compare(run: Path, work: Path) -> pl.DataFrame:
         "hour a trip leaves": lambda s: s.share("trips", "depart"),
     }
     tables = []
-    for name, count in measures.items():
+    shared = "takes a car, where a home has too few"  # in all years together: under 300 homes of the third are such
+    for name, count in {**measures, shared: Side.takes_the_car}.items():
         both = (
-            count(seen)
+            count(years if name == shared else seen)
             .rename({"n": "seen"})
             .join(count(model).rename({"n": "model"}), on="group", how="full", coalesce=True)
         )
@@ -245,7 +282,7 @@ def compare(run: Path, work: Path) -> pl.DataFrame:
         tables.append(both.with_columns(pl.col("seen", "model").fill_null(0).cast(pl.Float64)))
     everyone = pl.scan_parquet(project / "inputs/households.parquet").select(pl.len()).collect().item()
     paid = tickets(work / "data/tickets-2025-10.zip")
-    together = ran["tours"].select("tour_id", people=pl.col("number_of_participants").fill_null(1))
+    together = ran["tours"].select("tour_id", "station", people=pl.col("number_of_participants").fill_null(1))
     trips = ran["trips"].join(together, on="tour_id")
     paid = boardings(project, trips, everyone / len(ran["households"])).join(paid, on="group", maintain_order="left")
     tables.append(paid.select(measure=pl.lit("boardings a weekday"), group="group", seen="seen", model="model"))

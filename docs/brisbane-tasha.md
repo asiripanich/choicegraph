@@ -25,7 +25,7 @@ survey.
 | **2. Work and school** | when they begin and end. Some parents fit their hours to a child's | drawn from the survey |
 | **3. What else** | errands, sport, visits. The longer somebody works, the less they do besides | a model, `own_activities` |
 | **4. Into the day** | each activity finds its place: on the way to work, on the way back, or by itself. Where it happens is chosen in the same moment, between the place before and the one after | a planner in Python, and a model, `activity_place` |
-| **5. The cars** | they go to the tours that make the utility of the whole home largest, by the rule of [Cars of a household](extensions/activitysim/household-cars.md) | a model, `take`, and Python |
+| **5. The cars** | they go to the tours that make the utility of the whole home largest, [as in the calibrated model](brisbane-cars.md) | a model, `take`, and Python |
 | **6. Lifts** | who has no car gets a lift from someone of the home who really drives, or finds another way for each trip | a model, `trip_way`, and Python |
 | **7. The clock** | a train takes longer than a car, so whoever takes it leaves earlier and gets home later | Python |
 
@@ -34,24 +34,18 @@ their constants. What has to fit together, such as a day or the cars of a home, 
 
 ## What it gets right, and where it falls short
 
-![Of 1,000 homes, 6 have more cars out than they own in the survey, 21 when each person chooses alone, and 0.3 when the home plans together. Of 100 children driven to or from school, someone of the home drives at that hour for 98 in the survey, 37 when each person chooses alone, and 95 when the home plans together](_static/brisbane/tasha.svg)
+![Of 100 children driven to or from school, someone of the home drives at that hour for 98 in the survey, 37 in the calibrated model and 95 in this example. For every 1,000 people a day, there are 118 tours only to take someone somewhere in the survey, 126 in the calibrated model and 142 in this example](_static/brisbane/tasha.svg)
 
-Both models are compared with homes of the survey that neither has seen. "Each alone" is the calibrated model, where every person picks how to
-travel without asking who has the car.
+Both models are compared with homes of the survey that neither has seen. Both share the cars of a home, so no home with a car has more out than it owns.
+But only here does somebody drive the child: the calibrated model knows that the child rides along, and not with whom.
 
-| A person a day | Survey | Each alone | Home together |
-| --- | ---: | ---: | ---: |
-| Tours | 1.07 | 1.06 | 1.11 |
-| of them, only to take someone somewhere | 0.12 | 0.12 | 0.15 |
-| Trips | 2.43 | 2.42 | 2.52 |
-
-- **It makes too many tours to drive someone.** A parent who takes a child to a shop or to sport stays there too 9 times out of 10 in the survey,
-  and 7 times out of 10 here. The others drive home, and come back.
-- **How people travel and when they leave are further from the survey**: the shares differ by 8% and 12%, where the calibrated model's differ by 7% and 9%.
-  That one was calibrated in five stages, hours included, and this one in two.
+- **It makes too many tours to drive someone.** So people make 1.11 tours a day, and 1.07 in the survey. A parent who takes a child to a shop or to sport
+  stays there too 9 times out of 10 in the survey, and 7 times out of 10 here. The others drive home, and come back.
+- **When people leave is further from the survey**: the shares of the hours differ by 12%, where the calibrated model's differ by 9%. That one was calibrated
+  in five stages, hours included, and this one in two, without hours. How people travel is nearly as close: 7%, and 6% in the calibrated model.
 - **Its cars don't go on the roads.** It takes the travel times that people gave in the survey.
 
-All 3.78 million people take 4 minutes and 8.0 GB of memory on 4 cores. With `--workers 4 --blocks 16` it is 4.9 GB, and 26 seconds more.
+All 3.78 million people take under 4 minutes and 8.8 GB of memory on 4 cores. With `--workers 4 --blocks 16` it is 4.9 GB, and 23 seconds more.
 
 ## Try it
 
@@ -87,7 +81,7 @@ The method is from TASHA's papers and its documentation. No code of it is here.
   and then draws hours that suit the school.
 - **Check what a long day at work leaves.** In the survey, workers who are away for up to 4 hours do about one more thing for themselves. After 10 to 12 hours it is one in seven.
   Our first version hardly told them apart.
-- **Look at whole days, not only at shares.** Shares can be right while a car is in two places. [`compare.py`](https://github.com/asiripanich/choicegraph/blob/main/examples/brisbane/tasha/compare.py) counts the homes where that happens.
+- **Look at whole days, not only at shares.** Shares can be right while children ride to school and nobody drives them. [`compare.py`](https://github.com/asiripanich/choicegraph/blob/main/examples/brisbane/tasha/compare.py) counts how often that happens.
 
 ## Read more
 

@@ -167,9 +167,9 @@ The list at the left folds into a bar: **Steps** on Models, **Runs and decisions
 
 - **Change a number**: click it, type, and press Enter to go to the one below. Empty makes a blank cell, and Esc leaves it as it was.
 - **Change many**: [drag over them](ui-model.md#change-many-numbers-at-once) to multiply, fill or paste.
-- **Change a formula**: click it and [type](ui-model.md#write-a-formula), with a list of what fits. **Add a term** is at the foot of the table, **Copy** and
-  **Delete** are in an open term.
-- **Rules, attributes, options and nests** have [a page of their own](ui-model.md).
+- **Change a formula**: click it and [type](ui-model.md#write-a-formula), with a list of what fits. **Add a term** is under the table.
+- **Move, copy or switch off a term**: [click its name](ui-model.md#move-copy-and-switch-off-terms), or drag it.
+- **Rules, attributes, options and nests** have [their own page](ui-model.md).
 - A number that several terms or models use says so, because an edit changes them all.
 
 An edit is saved at once, and lint checks the project again when you pause. An edit that the project would not load with, that does not read
@@ -196,7 +196,7 @@ hand. In a project that owns its files, it is any difference from what the file 
 <summary>What a revert takes back, and what it leaves</summary>
 
 - **Changes from before the app started, or made by hand**: a revert asks first. **Revert only what changed since** keeps them.
-- **The order of the terms** does not change the utility, so it is no change.
+- **The order of the terms** does not change the utility, so it is no change. **Undo** takes a move back, and so does **Revert all**.
 - **The order of the steps** in a package.yaml of your own is one change, under **Run order**. **Revert the order** changes only which steps run and
   where: their settings, and the steps you added by hand, stay.
 - **A step that you added** by hand under `steps:` in project.yaml is no change. What you then change of it in the app is one.

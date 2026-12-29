@@ -1,9 +1,9 @@
 """Draw the charts of docs/brisbane*.md, from what examples/brisbane/build.py makes.
 
     python docs/capture_brisbane.py [WORK]
-    python docs/capture_brisbane.py --forecast     # only what docs/how-sure.md prints: 125 runs, 12 minutes on 4 cores
+    python docs/capture_brisbane.py --forecast     # only what docs/how-sure.md prints: 125 runs, 15 minutes on 4 cores
 
-WORK is the build's folder, examples/brisbane/work unless said, with its estimates (`build.py --estimate`). The last ten charts are of
+WORK is the build's folder, examples/brisbane/work unless said, with its estimates (`build.py --estimate`). The last twelve charts are of
 the runs named `base` of `project`, `calibrated` and `tasha`, once examples/brisbane/check.py and tasha/compare.py have compared them.
 The docs build has none of it, so the charts are kept in docs/_static/brisbane/ and drawn again with this script when the data or the estimates change. What
 the commands print about faster transit is kept in docs/compare_output/ and docs/study_output/.
@@ -323,7 +323,7 @@ def modes(work: Path, zones: pl.DataFrame, skims) -> None:
     tours = bundle.choosers.select(bundle.key, "origin", "destination")
     a, b = (tours[c].cast(pl.Int64).replace_strict(place).to_numpy() for c in ("origin", "destination"))
     tours = tours.with_columns(km=pl.Series(skims["CAR_DIST"][:][a, b]))
-    groups = {"By car": CAR, "On foot": ("WALK",), "By bike": ("BIKE",), "By transit": TRANSIT}
+    groups = {"By car": (*CAR, "RIDE"), "On foot": ("WALK",), "By bike": ("BIKE",), "By transit": TRANSIT}
     made = shares(bundle, values).join(tours.select(bundle.key, "km"), on=bundle.key)
     out = legend({"Survey, 2017 to 2024": SEEN, "Model": MODEL})
     for i, (name, members) in enumerate(groups.items()):
@@ -362,13 +362,15 @@ def modes(work: Path, zones: pl.DataFrame, skims) -> None:
 
 GROUPS = {
     "Drive alone": ("DRIVEALONE",),
-    "Car, two people": ("SHARED2",),
-    "Car, three or more": ("SHARED3",),
+    "Drive with others": ("SHARED2", "SHARED3"),
+    "Passenger": ("RIDE",),
     "Walk": ("WALK",),
     "Bike": ("BIKE",),
     "Transit": TRANSIT,
     "Other": ("SCHOOL_BUS", "RIDEHAIL"),
 }
+KINDS = {"work": "Work", "school": "School", "together": "Together", "escort": "Bring someone", "othdiscr": "Leisure",
+         "shopping": "Shopping", "othmaint": "Errands", "social": "Visits", "eatout": "Eat out", "from work": "From work"}  # fmt: skip
 
 
 def first_run(check: pl.DataFrame) -> None:
@@ -384,10 +386,8 @@ def first_run(check: pl.DataFrame) -> None:
     say = lambda v: f"{v:.0f}%" if v >= 9.5 else f"{v:.1f}%"
     out += pairs(16, 688, 106, 210, rows, max(max(r) for r in rows.values()), say, small=True)
     out.append(text(16, 262, "Tours for each 100 people a day", more=f' fill="{token("ink")}" font-weight="600"'))
-    names = {"work": "Work", "school": "School", "together": "Together", "escort": "Bring someone", "othdiscr": "Leisure",
-             "shopping": "Shopping", "othmaint": "Errands", "social": "Visits", "eatout": "Eat out", "from work": "From work"}  # fmt: skip
     seen = {g: (a * 100, b * 100) for g, a, b in of("tours a person a day").drop("measure").iter_rows()}
-    rows = {said: seen[g] for g, said in names.items()}
+    rows = {said: seen[g] for g, said in KINDS.items()}
     out += pairs(
         16,
         688,
@@ -403,6 +403,96 @@ def first_run(check: pl.DataFrame) -> None:
         426,
         "The first run beside a survey that it has not seen",
         "Share of tours by mode and tours for each 100 people, in the survey of 2025 and 2026 and in the run",
+        out,
+    )
+
+
+HOW = {
+    "DRIVEALONE": "drives", "SHARED2": "drives", "SHARED3": "drives", "RIDE": "somebody drives", "WALK": "on foot", "BIKE": "by bike",
+    "WALK_TRANSIT": "by transit", "PARK_RIDE": "park and ride", "KISS_RIDE": "dropped at a station", "RIDEHAIL": "by taxi",
+}  # fmt: skip
+
+
+def home_with_one_car(run: Path, km: np.ndarray) -> pl.DataFrame:
+    """The day of a home of two drivers and one car: one leaves it at a station to go to work, the other wants it meanwhile, and has it
+    later. Of the homes where neither driver makes a stop, and no way of theirs by car is a short one, the first."""
+    made = lambda name: pl.read_parquet(run / f"outputs/activitysim/synthetic_{name}.parquet")
+    people = made("persons").select("person_id", "household_id", "sex", "age", "licence")
+    drivers = people.filter("licence").group_by("household_id").agg(pl.len(), pl.col("sex").n_unique())
+    homes = made("households").filter(auto_ownership=1).join(drivers.filter(len=2, sex=2), on="household_id")
+    tours = made("tours").filter(pl.col("tour_category") != "atwork").join(people, on="person_id")
+    tours = tours.join(homes.select("household_id", "home_zone_id"), on="household_id").sort("household_id", "start")
+    drive = tours.filter(pl.col("licence"), (pl.col("stop_frequency") == "0out_0in").all().over("person_id"))
+    index = lambda t, name: (
+        t[name].cast(pl.Int64).to_numpy() - 1
+    )  # a station is a float in the tables, as not every tour has one
+    between = lambda t, a, b: pl.Series(km[index(t, a), index(t, b)])
+    parked = drive.filter(tour_mode="PARK_RIDE", tour_type="work")
+    near, far = between(parked, "home_zone_id", "station"), between(parked, "station", "destination_id")
+    parked = parked.filter(near > 2.5, far > 3 * near)
+    others = drive.join(parked.select("household_id", gone="sex", left="start", back="end"), on="household_id")
+    others = others.filter(pl.col("sex") != pl.col("gone"))
+    without = others.filter(~pl.col("car_available"), pl.col("start").is_between("left", "back", closed="left"))
+    later = others.filter(pl.col("car") > 0, pl.col("start") >= pl.col("back"), pl.col("tour_category") != "joint")
+    later = later.filter(between(later, "home_zone_id", "destination_id") > 5)
+    without = without.filter(
+        pl.col("tour_mode") != "RIDE", pl.col("household_id").is_in(later["household_id"].implode())
+    )
+    return tours.filter(pl.col("household_id") == without["household_id"].min())
+
+
+def one_car(run: Path, zones: pl.DataFrame, km: np.ndarray) -> None:
+    """Who of that home is out when, and where the car is."""
+    day = home_with_one_car(run, km)
+    suburb = {zone: name.removesuffix(" (Qld)") for zone, name in zones.select("zone_id", "suburb").iter_rows()}
+    rows: dict[str, list[tuple[int, int, list[str], bool]]] = {"Ann": [], "Ben": []}  # the drivers, by their sex
+    said, car = [], []
+    for tour in day.iter_rows(named=True):
+        name = ("Ann" if tour["sex"] == 2 else "Ben") if tour["licence"] else f"Aged {tour['age']}"
+        hours, taken = (tour["start"], max(tour["end"], tour["start"] + 1)), tour["car"] > 0
+        what, how, where = KINDS[tour["tour_type"]].lower(), HOW[tour["tour_mode"]], suburb[tour["destination_id"]]
+        rows.setdefault(name, []).append((*hours, [f"{what}, {how}, {where}", f"{what}, {how}", what], taken))
+        place = f"at {suburb[int(tour['station'])]} station" if tour["station"] else f"with {name}"
+        said.append(
+            f"{name}, from {hours[0]}:00 to {hours[1]}:00: {what}, {how}, {where}" + f". The car is {place}" * taken
+        )
+        if taken:
+            car.append((*hours, [place], True))
+    x = lambda hour: 96 + (hour - 5) * 33.5  # from 5:00 to 23:00
+    high = 86 + 52 * (len(rows) + 1)
+    out = legend({"out with the car": MODEL, "out without it": NEAR, "at home": token("wash")})
+    out += [text(x(h), 78, f"{h}:00", "middle", ' font-size="11"') for h in range(6, 23, 2)]
+    out += [f'<path d="M{x(h):.1f},86V{high}" stroke="{token("line")}"/>' for h in range(6, 23, 2)]
+    beside = f' font-size="12" fill="{token("ink")}" stroke="{token("paper")}" stroke-width="5" paint-order="stroke"'
+    for i, (name, tours) in enumerate([*rows.items(), ("Their car", car)]):
+        y = 96 + 52 * i
+        out.append(text(16, y + 14, name, more=f' font-weight="600" fill="{token("ink")}"'))
+        out.append(
+            f'<rect x="{x(5):.1f}" y="{y}" width="{x(23) - x(5):.1f}" height="18" rx="4" fill="{token("wash")}"/>'
+        )
+        for (start, end, words, taken), after in zip(tours, [*(t[0] for t in tours[1:]), 23.5], strict=True):
+            colour = MODEL if taken else NEAR
+            out.append(
+                f'<rect x="{x(start):.1f}" y="{y}" width="{x(end) - x(start) - 1:.1f}" height="18" rx="4" fill="{colour}"/>'
+            )
+            fits = [said for said in words if 6.3 * len(said) < x(after) - x(start)]
+            out.append(text(x(start), y + 33, (fits or words)[0], more=beside))
+    home = suburb[day["home_zone_id"][0]]
+    print(f"one-car.svg: household {day['household_id'][0]} of {run.name}, in {home}")
+    picture("one-car", high + 8, f"One car and two drivers, a home in {home}", ". ".join(said), out)
+
+
+def takes_the_car(check: pl.DataFrame) -> None:
+    """Which tours take a car where a home has fewer of them than drivers, in the survey and in the run."""
+    found = check.filter(pl.col("measure") == "takes a car, where a home has too few").sort("seen", descending=True)
+    rows = {KINDS[g]: (seen * 100, model * 100) for g, seen, model in found.drop("measure").iter_rows()}
+    out = legend({"Survey, 2017 to 2026": SEEN, "Model": MODEL})
+    out += pairs(16, 688, 78, 190, rows, 100, lambda v: f"{v:.0f}%", small=True)
+    picture(
+        "takes-the-car",
+        224,
+        "Who takes the car, where a home has fewer cars than drivers",
+        "Share of the drivers' tours that take a car of the home, by what the tour is for, in the survey and in the run",
         out,
     )
 
@@ -605,38 +695,34 @@ def cars(before: pl.DataFrame, after: pl.DataFrame) -> None:
 
 
 def tasha(rows: pl.DataFrame) -> None:
-    """Whether a day can be lived: the homes with more cars out than they own, and the children driven while someone of the home drives."""
-    sides = {"Survey": ("survey", SEEN), "Each alone": ("calibrated", NEAR), "Home together": ("tasha", MODEL)}
+    """What a home that plans together gets right, and where it falls short: the children driven while someone of the home drives, and the
+    tours that people make only to take someone somewhere."""
+    sides = {"Survey": ("survey", SEEN), "Calibrated": ("calibrated", NEAR), "This example": ("tasha", MODEL)}
     panels = (
-        ("the home's cars", 1000, "Of 1,000 homes, those with", "more cars out than they own"),
-        ("who drives the children", 100, "Of 100 children driven to or from school,", "those whose driver can be someone of the home"),
+        ("who drives the children", None, 100, "Of 100 children driven to or from school,", "those whose driver can be someone of the home"),
+        ("tours a person a day", "escort", 1000, "For every 1,000 people a day, the tours", "only to take someone somewhere"),
     )  # fmt: skip
     out, line, top = [], 30, 92
-    for k, (measure, per, *title) in enumerate(panels):
+    for k, (measure, group, per, *title) in enumerate(panels):
         x, start, wide = 16 + 352 * k, 122 + 352 * k, 180
-        row = rows.filter(pl.col("measure") == measure).row(0, named=True)
+        row = rows.filter(pl.col("measure") == measure, group is None or pl.col("group") == group).row(0, named=True)
         most = max(row[side] for side, _ in sides.values())
         out += [
             text(x, 52 + 18 * i, said, more=f' fill="{token("ink")}" font-weight="600"') for i, said in enumerate(title)
         ]
         for i, (name, (side, colour)) in enumerate(sides.items()):
             y, value = top + line * i, row[side] * per
-            long = max(wide * row[side] / most, 1.5)
+            long = wide * row[side] / most
             out += [
                 text(x, y + 15, name),
-                f'<rect x="{start}" y="{y}" width="{long:.1f}" height="21" rx="{min(3, long / 2):.1f}" fill="{colour}"/>',
-                text(
-                    start + long + 7,
-                    y + 15,
-                    f"{value:.0f}" if value >= 1 else f"{value:.1f}",
-                    more=f' fill="{token("ink")}"',
-                ),
+                f'<rect x="{start}" y="{y}" width="{long:.1f}" height="21" rx="3" fill="{colour}"/>',
+                text(start + long + 7, y + 15, f"{value:.0f}", more=f' fill="{token("ink")}"'),
             ]
     said = (
-        "Homes with more cars out than they own, and children driven to or from school while someone of the home drives, "
-        "in the survey, when each person chooses alone, and when the home plans together"
+        "Children driven to or from school while someone of the home drives, and tours only to take someone somewhere, "
+        "in the survey, in the calibrated model, and in this example"
     )
-    picture("tasha", top + 3 * line + 12, "Can the day be lived?", said, out)
+    picture("tasha", top + 3 * line + 12, "Who drives whom", said, out)
 
 
 def forecast() -> None:
@@ -660,7 +746,8 @@ def forecast() -> None:
     (ROOT / "docs/compare_output/brisbane.txt").write_text(typed + "\n".join(kept) + "\n", encoding="utf-8")
     lines = command("study", "how_sure", *few).splitlines()
     first = next(i for i, line in enumerate(lines) if "90 in 100 runs lie between" in line)
-    (ROOT / "docs/study_output/brisbane.txt").write_text("\n".join(lines[first:]) + "\n", encoding="utf-8")
+    said = "\n".join(lines[first:]).replace(f"{ROOT}/", "")  # as from the repository's folder
+    (ROOT / "docs/study_output/brisbane.txt").write_text(said + "\n", encoding="utf-8")
 
 
 def main(work: Path) -> None:
@@ -681,6 +768,8 @@ def main(work: Path) -> None:
     hours(check, after)
     boardings(check, after)
     cars(check, after)
+    takes_the_car(after)
+    one_car(CITY / "calibrated/runs/base", zones, skims["CAR_DIST"][:])
     own_times(after)
     full_roads(work, CITY / "calibrated/runs/base", zones)
     tasha(pl.read_csv(CITY / "tasha/runs/base/compare.csv"))

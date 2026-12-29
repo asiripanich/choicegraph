@@ -238,11 +238,11 @@ VIDEOS = (
     Video(
         "brisbane-tasha",
         "Brisbane, the TASHA way",
-        "6:42",
+        "6:44",
         "brisbane-tasha",
         "A home plans its day together: what they do, who has the car, and who drives whom. How it works, step by step, and how close it comes.",
         "Made on a cloud machine with 4 cores and 16 GB, December 2026",
-        commit="fdaf21c6d8e5e2d53c3d2da03c64c48e5cbbb13d",
+        commit="7b3e8b95d5949548707131b5bab02e4517fd813a",
     ),
     Video(
         "how-sure-is-a-target",
@@ -324,6 +324,14 @@ VIDEOS = (
         commit="94b859c02a663f1985fc70653a1eb4c6d3150263",
     ),
     Video(
+        "brisbane-cars",
+        "Whose car is it?",
+        "1:06",
+        "brisbane-cars",
+        "A home near Brisbane with two drivers and one car: who takes it, how it comes home, and what the survey says.",
+        commit="7d01e70e854c7757123cbb0187a65de2e7dc6b75",
+    ),
+    Video(
         "estimate-day",
         "Fit a whole day to your survey",
         "1:48",
@@ -378,6 +386,16 @@ VIDEOS = (
         "Drag over them and multiply, fill, or paste them back from a spreadsheet, and take it back whole.",
         commit="7890169e0d1aee148332ac84b61bbfafbbb87ca1",
         section="#change-many-numbers-at-once",
+        group="videos-app",
+    ),
+    Video(
+        "term-lines",
+        "Move, copy and switch off terms",
+        "1:02",
+        "ui-model",
+        "Drag a term by its name, copy it with a number of its own, or switch it off and see what it does.",
+        commit="c50a69e676c00fea8827807f89e04b54dc130465",
+        section="#move-copy-and-switch-off-terms",
         group="videos-app",
     ),
     Video(

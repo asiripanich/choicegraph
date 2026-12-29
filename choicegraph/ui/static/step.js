@@ -119,4 +119,4 @@ export function StepPage({ step, open, edit, stepEdit, undo, turn, changes, show
 }
 
 // a spec with no terms yet
-const EMPTY = { shape: "value", columns: [{ id: "value", name: "Value", short: "Value" }], groups: [], picks: [], refs: [], labels: [], rows: [], blocks: null, unused: [] };
+const EMPTY = { shape: "value", columns: [{ id: "value", name: "Value", short: "Value" }], groups: [], picks: [], refs: [], labels: [], rows: [], off: [], blocks: null, unused: [] };

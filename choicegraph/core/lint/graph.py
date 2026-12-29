@@ -73,7 +73,7 @@ from ..world.model_files import model_files
 from ..world.store import parse_sample
 from .problems import Problem
 from .ready import ToGet, map_notes, missing_skims, to_get
-from .unread import misspelt_folders, misspelt_keys, packages_never_run, unread_rows, unread_specs
+from .unread import misspelt_folders, misspelt_keys, packages_never_run, unread_labels, unread_rows, unread_specs
 
 
 @dataclass
@@ -332,7 +332,9 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
         g.notes += misspelt_folders(pdecl.folders, names)
         g.notes += misspelt_keys(pdecl.chain)
         g.notes += unread_specs(pdecl.folders, decl.packages.values())
-        g.notes += unread_rows((model for _, model in _models(decl)), pdecl.root)
+        models = _models(decl)
+        g.notes += unread_rows((model for _, model in models), pdecl.root)
+        g.notes += unread_labels(models, pdecl.root)
         g.notes += [
             f"constants.yaml ({pdecl.constants.origins[n]}): c.{n} is read by nothing"
             for n in pdecl.constants

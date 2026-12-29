@@ -80,6 +80,14 @@ def test_an_estimation_of_the_home_that_plans_together_has_no_problems(name, unf
     assert f"{name}: no problems" in capsys.readouterr().out
 
 
+def test_what_is_available_never_asks_where_someone_works_or_studies():
+    """The survey knows a workplace or school only of those who went there that day. A model that asks for it learns that
+    everyone who studies goes to class."""
+    specs = {p: yaml.safe_load(p.read_text(encoding="utf-8")) for p in CITY.glob("*/packages/*/models/*.yaml")}
+    asked = {p.name: str(spec["availability"]) for p, spec in specs.items() if "availability" in spec}
+    assert len(asked) > 5 and not [name for name, said in asked.items() if "_zone_id >= 0" in said]
+
+
 @pytest.fixture
 def planner(monkeypatch):
     """day.py of tasha/ as plain Python, which is quicker for a few people than to compile it."""
@@ -207,21 +215,25 @@ def test_the_cars_of_homes_are_those_of_the_census_where_the_homes_are_now(scrip
     assert dict(made.iter_rows()) == pytest.approx({0: 0.25, 1: 0, 2: 0.75, 3: 0, 4: 0})
 
 
-def test_people_leave_the_car_at_a_station_near_home(scripts):
-    """Home, a station 10 minutes from it, and one in the city, 30 minutes by car and 5 more on board from where they are going."""
+def test_people_leave_the_car_at_one_station_near_home(scripts):
+    """Home, a station 10 minutes from it, and one in the city, 30 minutes by car and 5 more on board from where they are going. The
+    car waits at the first, also late in the evening, when no train stops there."""
     pytest.importorskip("aequilibrae")
     import numpy as np
     import skims
 
     home, near, city, work = range(4)
     drive, ride = np.zeros((4, 4)), {k: np.zeros((4, 4)) for k in ("ride", "wait", "walk", "boards")}
-    drive[home, [near, city]] = 10, 30
-    ride["ride"][[near, city], work] = 35, 5
-    ride["boards"][[near, city], work] = 1
-    out = skims.through(drive, ride, np.array([near, city]), back=False)
+    drive[home, [near, city]] = drive[[near, city], home] = 10, 30
+    ride["ride"][[near, city], work] = ride["ride"][work, [near, city]] = 35, 5
+    ride["boards"][[near, city], work] = ride["boards"][work, [near, city]] = 1
+    at = skims.best_station({"AM": drive, "PM": drive}, {"AM": ride, "PM": ride}, np.array([near, city]))
+    assert (at[home, work], at[work, home]) == (near, -1)
+    out, back = (skims.through(drive, ride, at, back=way) for way in (False, True))
     assert (out["DRIVE"][home, work], out["RIDE"][home, work]) == (10, 35)
-    back = skims.through(drive.T, {k: m.T for k, m in ride.items()}, np.array([near, city]), back=True)
     assert (back["DRIVE"][work, home], back["RIDE"][work, home]) == (10, 35)
+    ride["boards"][work, near] = 0
+    assert skims.through(drive, ride, at, back=True)["BOARDS"][work, home] == 0
 
 
 def _road(rows: list[tuple[int, int, str, float]], **more: object) -> pl.DataFrame:
@@ -344,12 +356,16 @@ def test_a_target_says_how_many_records_stand_behind_it(scripts):
     import targets
 
     shares = pl.DataFrame(
-        {"kind": ["work"] * 2 + ["other"], "mode": ["car", "bus", "car"], "count": [30.0, 10.0, 20.0]}
+        {
+            "kind": ["work"] * 2 + ["other", "from work"],
+            "mode": ["car", "bus", "car", "car"],
+            "count": [30.0, 10.0, 20.0, 2.0],
+        }
     )
-    shares = shares.with_columns(share=pl.Series([0.75, 0.25, 1.0]))
+    shares = shares.with_columns(share=pl.Series([0.75, 0.25, 1.0, 1.0]))
     made = targets.target(shares, per_record=2.0)
     assert made.columns == ["kind", "mode", "target", "n"]
-    assert made["n"].to_list() == [20, 20, 10]  # of the group, not of the row
+    assert made["n"].to_list() == [20, 20, 10]  # of the group, not of the row; and no target for the tours from work
     rates = targets.target(pl.DataFrame({"ptype": [1, 2], "count": [200.0, 50.0], "mean": [0.5, 0.5]}), per_record=2.0)
     assert rates["n"].to_list() == [100, 25]
     assert rates["tolerance"].to_list() == pytest.approx([2 * (0.5 / 100) ** 0.5, 2 * (0.5 / 25) ** 0.5], abs=1e-4)
@@ -364,7 +380,8 @@ def test_no_household_is_both_calibrated_to_and_tested_on(scripts):
 
 
 def test_everyone_on_a_joint_tour_boards(scripts, tmp_path, monkeypatch):
-    """Two trips by one bus each, one of them of three people: the tickets would count four boardings."""
+    """Two trips by one bus each, one of them of three people, and one that parks at zone 2 and takes two trains from there: the tickets
+    would count six boardings."""
     omx = pytest.importorskip("openmatrix")
     import check
     import numpy as np
@@ -372,35 +389,68 @@ def test_everyone_on_a_joint_tour_boards(scripts, tmp_path, monkeypatch):
     inputs, tables = tmp_path / "project/inputs", tmp_path / "run/outputs/activitysim"
     inputs.mkdir(parents=True)
     tables.mkdir(parents=True)
-    pl.DataFrame({"zone_id": [1, 2]}).write_parquet(inputs / "zones.parquet")
+    pl.DataFrame({"zone_id": [1, 2, 3]}).write_parquet(inputs / "zones.parquet")
     pl.DataFrame({"household_id": [1]}).write_parquet(inputs / "households.parquet")
     with omx.open_file(str(inputs / "skims.omx"), "w") as f:
-        for name in ("CAR_DIST", "TRANSIT_BOARDS__MD"):
-            f[name] = np.ones((2, 2))
+        f["CAR_DIST"], f["TRANSIT_BOARDS__MD"] = np.ones((3, 3)), np.array([[1, 1, 1], [1, 1, 2], [1, 1, 1]])
     person = {"person_id": 1, "household_id": 1, "pemploy": 1, "licence": True, "cdap_activity": "N"}
     person |= {"workplace_zone_id": 2, "work_from_home": False, "telecommute_frequency": "none"}
-    tour = {"tour_mode": "WALK_TRANSIT", "tour_type": "shopping", "person_id": 1, "destination": 2}
+    tour = {"tour_mode": "WALK_TRANSIT", "tour_type": "shopping", "person_id": 1, "destination": 2, "station": None}
+    tour |= {"start": 12, "end": 13, "number_of_participants": 1}
     trip = {"trip_mode": "WALK_TRANSIT", "depart": 12, "outbound": True, "origin": 1, "destination": 2}
     rows = {
         "households": [{"household_id": 1, "home_zone_id": 1, "auto_ownership": 1}],
         "persons": [person],
         "tours": [
-            tour | {"tour_id": 1, "tour_category": "non_mandatory", "number_of_participants": 1},
+            tour | {"tour_id": 1, "tour_category": "non_mandatory"},
             tour | {"tour_id": 2, "tour_category": "joint", "number_of_participants": 3},
+            tour | {"tour_id": 3, "tour_category": "non_mandatory", "tour_mode": "PARK_RIDE", "station": 2},
         ],
-        "trips": [trip | {"trip_id": n, "tour_id": n} for n in (1, 2)],
+        "trips": [trip | {"trip_id": n, "tour_id": n} for n in (1, 2)]
+        + [trip | {"trip_id": 3, "tour_id": 3, "trip_mode": "PARK_RIDE", "destination": 3}],
     }
     for name, table in rows.items():
         pl.DataFrame(table).write_parquet(tables / f"synthetic_{name}.parquet")
-        (tmp_path / "survey/test").mkdir(parents=True, exist_ok=True)
-        pl.DataFrame(table).with_columns(weight=1.0).write_parquet(tmp_path / f"survey/test/{name}.parquet")
+        for folder in ("survey/test", "survey/inputs", "base_year"):
+            (tmp_path / folder).mkdir(parents=True, exist_ok=True)
+            pl.DataFrame(table).with_columns(weight=1.0).write_parquet(tmp_path / folder / f"{name}.parquet")
     monkeypatch.setattr(check, "HERE", tmp_path)
-    monkeypatch.setattr(check, "tickets", lambda book: pl.DataFrame({"group": ["8:30 to 15:00"], "seen": [4.0]}))
+    monkeypatch.setattr(check, "tickets", lambda book: pl.DataFrame({"group": ["8:30 to 15:00"], "seen": [6.0]}))
     none = pl.DataFrame(schema={"measure": pl.String, "group": pl.String, "seen": pl.Float64, "model": pl.Float64})
     for name in ("commutes", "cars"):
         monkeypatch.setattr(check, name, lambda project, run, work: none)
     found = check.compare(tmp_path / "run", tmp_path).filter(pl.col("measure") == "boardings a weekday")
-    assert found.filter(pl.col("group") == "8:30 to 15:00").select("seen", "model").row(0) == (4, 4)
+    assert found.filter(pl.col("group") == "8:30 to 15:00").select("seen", "model").row(0) == (6, 6)
+
+
+def test_who_takes_the_car_and_the_homes_with_more_out_than_they_own(scripts):
+    """Three homes with one car: two people take it at the same time, or one after the other, or once more from work. Only the first two have
+    a second driver, who goes along or takes the train."""
+    pytest.importorskip("aequilibrae")
+    import check
+
+    homes = pl.DataFrame({"household_id": [1, 2, 3], "auto_ownership": 1, "home_zone_id": 1, "weight": [2.0, 1.0, 1.0]})
+    people = pl.DataFrame({"person_id": [11, 12, 21, 22, 31], "household_id": [1, 1, 2, 2, 3]})
+    people = people.with_columns(licence=True, cdap_activity=pl.lit("M"), workplace_zone_id=1)
+    rows = [
+        (11, "mandatory", "DRIVEALONE", 8, 17),
+        (12, "non_mandatory", "SHARED2", 10, 12),
+        (21, "mandatory", "DRIVEALONE", 8, 12),
+        (22, "non_mandatory", "PARK_RIDE", 12, 15),
+        (31, "mandatory", "DRIVEALONE", 8, 17),
+        (31, "atwork", "DRIVEALONE", 12, 13),
+    ]
+    tours = pl.DataFrame(rows, schema=["person_id", "tour_category", "tour_mode", "start", "end"], orient="row")
+    tours = tours.with_columns(tour_id="start", tour_type=pl.lit("work"), destination=1, number_of_participants=1)
+    tables = {"households": homes, "persons": people, "tours": tours, "trips": pl.DataFrame({"tour_id": [8]})}
+    side = check.Side(tables, lambda a, b: pl.Series([1.0] * len(a)))
+    assert side.too_many_cars()["n"].to_list() == [0.5]
+    assert dict(side.takes_the_car().iter_rows()) == {"work": 1.0}
+    side.tours = side.tours.with_columns(
+        kind=pl.Series(["work", "escort"] * 3),
+        tour_mode=pl.col("tour_mode").replace("PARK_RIDE", "WALK_TRANSIT"),
+    )
+    assert dict(side.takes_the_car().iter_rows()) == {"work": 1.0, "escort": 2 / 3}  # by the homes' weights
 
 
 def _tours(*rows: tuple[int, str, str, str]) -> pl.DataFrame:
@@ -408,8 +458,9 @@ def _tours(*rows: tuple[int, str, str, str]) -> pl.DataFrame:
     columns = ["person_id", "tour_type", "tour_mode", "same"]
     tours = pl.DataFrame(rows, schema=columns, orient="row")
     return tours.with_columns(
-        HHID=pl.lit("a"), tour=pl.int_range(1, pl.len() + 1), sub=pl.lit(0), tour_category=pl.lit("non_mandatory")
-    )
+        HHID=pl.lit("a"), tour=pl.int_range(1, pl.len() + 1), sub=pl.lit(0), tour_category=pl.lit("non_mandatory"),
+        drove=pl.col("person_id") == 2,
+    )  # fmt: skip
 
 
 @pytest.mark.parametrize(
@@ -430,8 +481,23 @@ def test_who_made_a_tour_together(scripts, first, second, joint):
     assert len(tours) == (1 if joint else 2)
     assert who["person_id"].to_list() == ([1, 2] if joint else [])
     if joint:
-        assert tours.select("tour_category", "party").row(0) == ("joint", 2)
+        assert tours.select("tour_category", "party", "drove").row(0) == ("joint", 2, True)
         assert tours["tour_type"][0] != "escort"
+
+
+def test_who_is_driven_has_a_mode_of_their_own(scripts):
+    """Of a home of three, one has a licence. A tour together has a driver when one of them drove, whoever that was."""
+    import survey
+
+    people = pl.DataFrame(
+        {"person_id": [1, 2, 3], "household_id": 1, "licence": [True, False, True], "age": [40, 40, 7]}
+    )
+    own = [(1, "SHARED2", True), (1, "SHARED3", False), (2, "SHARED2", True), (3, "SHARED2", True), (2, "WALK", False)]
+    joint = [(2, "SHARED2", True), (2, "SHARED2", False)]
+    tours = pl.DataFrame(own + joint, schema=["person_id", "tour_mode", "drove"], orient="row")
+    tours = tours.with_columns(tour_category=pl.Series(["non_mandatory"] * len(own) + ["joint"] * len(joint)))
+    modes = survey.who_rides(tours, people)["tour_mode"].to_list()
+    assert modes == ["SHARED2", "RIDE", "RIDE", "RIDE", "WALK", "SHARED2", "RIDE"]
 
 
 def test_the_middle_of_a_suburb_is_no_address_in_any_spelling(scripts):
@@ -457,7 +523,7 @@ def test_a_tour_ends_in_the_hour_that_its_last_trip_leaves(scripts):
     legs = legs.with_columns(pl.lit(1).alias(c) for c in ("main_zone", "main_sa1", "CUMDIST"))
     legs = legs.with_columns(pl.lit("school").alias(c) for c in ("main_purpose", "purpose", "HHID", "DESTPLACE"))
     legs = legs.with_columns(pl.lit(False).alias(c) for c in ("main_vague", "vague", "loop"))
-    legs = legs.with_columns(trip_mode=pl.lit("WALK"), sub=pl.lit(0, pl.Int64))
+    legs = legs.with_columns(trip_mode=pl.lit("WALK"), drove=pl.lit(False), sub=pl.lit(0, pl.Int64))
     tours, trips = survey.assemble(legs, legs.head(0))
     assert tours.select("start", "end").rows() == [(8, 14)] and len(trips) == 2
 

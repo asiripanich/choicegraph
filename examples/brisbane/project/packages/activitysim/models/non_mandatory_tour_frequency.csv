@@ -86,6 +86,8 @@ female_maint,,0
 female_discr,,0
 home_worker,,0
 home_days,,0
+no_licence_escort,,0
+no_licence_other,,0
 no_cars_escort,,0
 no_cars_other,,0
 few_cars,,0
