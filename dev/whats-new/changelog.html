@@ -444,6 +444,7 @@ number of a group (<a class="reference internal" href="../one-group.html"><span 
 whole of SANDAG has 24,333 zones and 14,000 chunks, so that came to 2.7 GB for each process, and the run stopped there.</p></li>
 <li><p><strong>Processes that compile the same loop at the same moment no longer mix up what Numba keeps.</strong> The kept machine code of a skim lookup could then stand under the types of another, and every run stopped with
 <code class="docutils literal notranslate"><span class="pre">can't</span> <span class="pre">unbox</span> <span class="pre">array</span> <span class="pre">from</span> <span class="pre">PyObject</span> <span class="pre">into</span> <span class="pre">native</span> <span class="pre">value</span></code> until the cache folder was deleted. This was rare. A cache that is mixed up already mends itself: what does not fit is compiled again.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">list</span></code> shows the sample of the runs behind a question</strong>, such as <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME</span> <span class="pre">--parts</span></code>. It said <code class="docutils literal notranslate"><span class="pre">all</span></code> also where they had 1,000 households.</p></li>
 </ul>
 </section>
 <section id="id1">
