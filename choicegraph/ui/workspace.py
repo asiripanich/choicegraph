@@ -1014,6 +1014,8 @@ class Workspace:
     def _listed_at(self, pkg: "PackageDecl", step: "StepDecl") -> tuple | None:
         """Where package.yaml lists the step: ("steps", i), or ("steps", stage, i) when the list is by stage; None
         when project.yaml's steps: adds it."""
+        from .step_edits import label_of
+
         text = plain(read(self._list_file(pkg)))
         steps = (load_yaml(text) or {}).get("steps") or []
         places = (
@@ -1028,7 +1030,7 @@ class Workspace:
         lines = key_lines(text)
         here = [at for at in places if lines.get(at) == step.line and Path(str(step.file)) == self._list_file(pkg)]
         if len(here) > 1:  # several on one line: `[activitysim.cdap, activitysim.free_parking]`
-            here = [at for at in here if str(_at(raw, at)).rpartition(".")[2] == step.label]
+            here = [at for at in here if label_of(_at(raw, at)) == step.label.rpartition(".")[2]]
         return here[0] if len(here) == 1 else None
 
     def _in_place(self, loaded: _Loaded, package: str) -> bool:
@@ -1273,8 +1275,11 @@ class Workspace:
             if op == "take_out_step" and len(pkg.steps) == 1:
                 raise EditError(f"it is the only step of package {package}; take the package out of run: instead")
             if self._in_place(loaded, package):
+                from .step_edits import AS_A_BLOCK
+
                 at = self._listed_at(pkg, step)
-                assert at is not None
+                if at is None:
+                    raise EditError(AS_A_BLOCK)
                 to = None if op == "take_out_step" else int(args.get("to", index))
                 if len(at) == 3:  # by stage: the place in the stage's own list
                     _, stage, k = at
