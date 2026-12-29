@@ -3,6 +3,10 @@
 **Press Base map, on any map of the [browser app](ui.md), to see where the zones and the roads are.** The choice holds for every map: [where a scenario changes something](ui-map.md),
 [the roads and the transit lines](ui-roads.md) and [the day of a household](ui-results.md).
 
+```{raw} html
+:file: _generated/showcase/video-base-map.html
+```
+
 ![The Results tab on its map of Brisbane with the quiet map under it: pale water, parks and roads, the names of places over the blue suburbs, and the menu Base map with its five choices](ui-base-map.png)
 
 | Pick | What it is | Internet |
