@@ -55,6 +55,7 @@ utilities:
   - p.hours_9_half[segment] * (alt.duration == 19)
   - p.hours_10_to_11_half[segment] * (20 <= alt.duration <= 23)
   - p.hours_12_up[segment] * (alt.duration >= 24)
+  - p.whole_day[segment] * (15 <= alt.start <= 17 and 28 <= alt.end <= 31)   # from bell to bell, whenever they left home
   - p.km_start[segment] * (chooser.km_to_school * alt.start)
   - p.km_duration[segment] * (chooser.km_to_school * alt.duration)
   - p.parents_work_duration[segment] * (chooser.all_work * alt.duration)

@@ -89,11 +89,11 @@ early.
 - **Too few people worked in Ipswich and too many in the inner city.** The map knows places and not jobs. Now each area gets its share of
   workers from the census, by [shadow prices](models/shadow-pricing.md).
 
-- **Trips home came an hour late.** The survey says when somebody got home. In a run the hour that ends a tour is the one in which the last
+- **Trips home came an hour late.** The survey says when somebody got home. In a run a tour ends in the half hour in which the last
   trip *leaves*. So the trips of children leaving school at 14:45 came after 15:00. No fit can see this, because the survey agrees with itself.
   The trips by the hour, beside the survey's, showed it.
-- **Stops were chosen with the travel times of the evening.** A trip gets its hour after its stop has a place, so the model that places it read an
-  hour that was not there yet, and fell back on the last period. Now it reads the hours of the tour.
+- **Stops were chosen with the travel times of the evening.** A trip gets its time after its stop has a place, so the model that places it read a
+  time that was not there yet, and fell back on the last period. Now it reads the times of the tour.
 - **Park-and-ride drove almost the whole way.** The survey says 15 minutes to a station and 40 on board. The travel times said 33 and 2, because driving
   towards the city looked quicker than any train. No fit complained: the time by car took the blame. We found it by comparing the two parts with the survey.
 - **People drove without a licence.** One in 18 tours by a person driving alone was by somebody without one, and one in 600 in the survey. The fit learned how rarely
@@ -106,9 +106,9 @@ early.
   away from everybody's tours to make up for it. Now the two models that say who goes out, and what for, know the licence.
 - **People with a job who also study went to class about ten times too often.** The survey knows a school only of those who went there that day, and class was available only to people whose school is known. So
   of all who work and study, the fit saw nearly nobody who only went to work. Now what is available follows from who a person is, and never from what the survey saw them do.
-- **Children rode to school with nobody at the wheel.** A child chose to ride, and nobody of the home chose to drive. In the survey someone of the home drives in that hour for 96% of these rides, and in the run
+- **Children rode to school with nobody at the wheel.** A child chose to ride, and nobody of the home chose to drive. In the survey someone of the home drives at that time for 96% of these rides, and in the run
   it was 37%. Every fit was right, because each looks at one person at a time. Now [a parent really drives them](brisbane-lifts.md).
-- **One car was in two places.** Everybody chose a mode alone, so in 3% of the homes more cars were out at some hour than the home has, and in 1% of the survey's. No fit
+- **One car was in two places.** Everybody chose a mode alone, so in 3% of the homes more cars were out at once than the home has, and in 1% of the survey's. No fit
   can see it, because each looks at one person at a time. Now [the home shares its cars](brisbane-cars.md), and no home has one too many out.
 
 ## What the census can still test

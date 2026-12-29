@@ -74,6 +74,6 @@ A driver brings 0.39 passengers on average, and between 0.40 and 0.43 in the sur
 ## What it leaves out
 
 - **Who drives the passenger**, but for a child on the way to school or home, [who goes with a parent](brisbane-lifts.md). For other lifts the model doesn't pair the two. [Another example](brisbane-tasha.md) does.
-- **A car from work, or a friend's**, beside the home's own. In 1% of the survey's homes with a car more of them are out at some hour than the home owns, and in none of
+- **A car from work, or a friend's**, beside the home's own. In 1% of the survey's homes with a car more of them are out at once than the home owns, and in none of
   the run's. (Who has no car at home drives now and then, as in the survey.)
 - **Which car it is.** All cars of a home are the same here.

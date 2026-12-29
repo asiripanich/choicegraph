@@ -57,7 +57,7 @@ times. So a run of the calibrated models, which makes its own traffic, starts cl
 | `homes` | cars (to the census), who works at home and how often, how far work and school are | constants, and how a kilometre counts | 47 of 47 |
 | `rides` | [who drives the children](brisbane-lifts.md) to school, and home, at three ages | constants by who drives, on the way or only for it | 18 of 18 |
 | `day` | who goes to work, goes out or stays, how many tours for what | constants by kind of person and purpose | 57 of 57 |
-| `hours` | when tours leave, and leave for home | one number for each hour or group of hours | 159 of 168 |
+| `hours` | when tours leave, and leave for home | one number for each half hour or group of them | 159 of 168 |
 | `tours` | how far other tours go, and how all travel but the children whom a parent drives | constants by mode, and how a kilometre counts | 74 of 74 |
 | `trips` | stops on the way, and how each trip travels | constants by stop and mode | 47 of 49 |
 

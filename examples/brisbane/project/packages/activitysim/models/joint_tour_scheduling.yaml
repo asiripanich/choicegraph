@@ -16,6 +16,7 @@ prepare:
 keys:
   tour_type: {from: chooser.tour_type, values: [shopping, eatout, othmaint, social, othdiscr]}
 utilities:
+  - p.start_to_0430 * (alt.start <= 9)   # on top of the next: few go so early
   - p.start_to_0530[tour_type] * (alt.start <= 11)
   - p.start_0600_to_0630[tour_type] * (12 <= alt.start <= 13)
   - p.start_0700_to_0730[tour_type] * (14 <= alt.start <= 15)
