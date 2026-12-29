@@ -238,6 +238,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-network.html">Network</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-estimates.html">Estimates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-cars.html">Cars</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-calibration.html">Calibration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-roads.html">Traffic</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-reproduce.html">Reproduce</a></li>
@@ -492,7 +493,7 @@ figures, every decision and the time of each step.</p>
 </section>
 <section id="a-change-on-a-map">
 <h2>A change on a map<a class="headerlink" href="#a-change-on-a-map" title="Link to this heading">¶</a></h2>
-<p>A scenario adds 2,935 tours by bike. Where do these people live, and where do they go? The Results tab draws the change on your zones, or on suburbs,
+<p>A scenario adds 2,867 tours by bike. Where do these people live, and where do they go? The Results tab draws the change on your zones, or on suburbs,
 counties or any areas in a column of the zones: blue for more, orange for less, pale where it could be chance.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
@@ -983,12 +984,16 @@ as long as it takes and an icon for each mode.</p>
 </section>
 <section id="a-car-is-in-one-place-at-a-time">
 <h2>A car is in one place at a time<a class="headerlink" href="#a-car-is-in-one-place-at-a-time" title="Link to this heading">¶</a></h2>
-<p>The people of a home share its cars: each goes where the home gains the most, and whoever finds none chooses again.</p>
+<p>The people of a home share its cars: each goes where the home gains most, and whoever finds none chooses again.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../extensions/activitysim/household-cars.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/94b859c02a663f1985fc70653a1eb4c6d3150263/videos/household-cars.mp4" aria-label="Play the video: Cars of a household, 1:29">
 <img src="../_static/video/household-cars.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Cars of a household</strong> <span>1:29</span></figcaption></figure>
+<figure class="cg-clip">
+<a href="../brisbane-cars.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/7d01e70e854c7757123cbb0187a65de2e7dc6b75/videos/brisbane-cars.mp4" aria-label="Play the video: Whose car is it?, 1:06">
+<img src="../_static/video/brisbane-cars.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Whose car is it?</strong> <span>1:06</span></figcaption></figure>
 </div>
 <div class="cg-figure">
 <svg role="img" aria-label="Who gets a home&#x27;s only car" class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 306">
@@ -1042,7 +1047,8 @@ as long as it takes and an icon for each mode.</p>
   <text class="cg-sub" x="556" y="300" text-anchor="middle">18:00</text>
 </svg>
 </div>
-<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{cars:</span> <span class="pre">...}</span></code> on the tour mode choice (<a class="reference internal" href="../extensions/activitysim/household-cars.html"><span class="std std-doc">more</span></a>).</p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{cars:</span> <span class="pre">...}</span></code> on the tour mode choice (<a class="reference internal" href="../extensions/activitysim/household-cars.html"><span class="std std-doc">more</span></a>). In <a class="reference internal" href="../brisbane-cars.html"><span class="std std-doc">Brisbane</span></a> every car
+comes home.</p>
 </section>
 <section id="every-core-with-nothing-to-set">
 <h2>Every core, with nothing to set<a class="headerlink" href="#every-core-with-nothing-to-set" title="Link to this heading">¶</a></h2>
@@ -1145,8 +1151,8 @@ a planner expected.</p>
   <text x="360" y="234" text-anchor="middle" fill="var(--cg-ink, #17141f)">again, until under 1% of the car trips change</text>
 </svg>
 </div>
-<p><strong>For all 3.78 million people it takes 33 minutes and 4.0 GB of memory</strong> on 4 cores, and a car trip takes about as long as people
-said in the survey.</p>
+<p><strong>For all 3.78 million people it takes 32 minutes and 3.7 GB of memory</strong> on 4 cores, and a car trip takes about as long as people
+said.</p>
 <p><strong>Try it:</strong> <a class="reference internal" href="../brisbane-roads.html"><span class="std std-doc">Its own traffic</span></a>.</p>
 </section>
 <section id="brisbane-the-tasha-way">
@@ -1154,9 +1160,9 @@ said in the survey.</p>
 <p>A home plans its day together: what they do, who has the car, and who drives whom.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
-<a href="../brisbane-tasha.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/fdaf21c6d8e5e2d53c3d2da03c64c48e5cbbb13d/videos/brisbane-tasha.mp4" aria-label="Play the video: Brisbane, the TASHA way, 6:42">
+<a href="../brisbane-tasha.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/7b3e8b95d5949548707131b5bab02e4517fd813a/videos/brisbane-tasha.mp4" aria-label="Play the video: Brisbane, the TASHA way, 6:44">
 <img src="../_static/video/brisbane-tasha.jpg" alt="" width="1280" height="720" loading="lazy"></a>
-<figcaption><strong>Brisbane, the TASHA way</strong> <span>6:42</span></figcaption></figure>
+<figcaption><strong>Brisbane, the TASHA way</strong> <span>6:44</span></figcaption></figure>
 </div>
 <p><strong>Try it:</strong> <a class="reference internal" href="../brisbane-tasha.html"><span class="std std-doc">Brisbane, the TASHA way</span></a>.</p>
 </section>

@@ -238,6 +238,7 @@
 <li class="toctree-l2"><a class="reference internal" href="brisbane-network.html">Network</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-estimates.html">Estimates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-cars.html">Cars</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-calibration.html">Calibration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-roads.html">Traffic</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-reproduce.html">Reproduce</a></li>
@@ -988,7 +989,10 @@ than target rows, set limits, and read <a class="reference internal" href="calib
 <tr class="row-even"><td><p><strong>Shadow pricing by simulation</strong></p></td>
 <td><p>sends choosers of full zones to choose again, so the values the run drew are calibrated, and the probabilities say only how they answer a shift. It needs more passes and ends less exactly: the joint example with it took 6 passes and ended with 25 of 26 rows inside (165 s). The other shadow pricing methods are computed with the prices the run settled on. They have not been measured</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>A choice that a later step changes</strong></p></td>
+<tr class="row-odd"><td><p><strong>Cars that a home shares</strong>, and <a class="reference internal" href="extensions/activitysim/park-and-ride.html#when-a-lot-is-full"><span class="std std-ref">park-and-ride lots that fill up</span></a></p></td>
+<td><p>the tours that find none <a class="reference internal" href="extensions/activitysim/household-cars.html"><span class="std std-doc">choose again</span></a>, so here too the values the run drew are calibrated: how people travel in the end, not how they would with a car for everyone</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>A choice that a later step changes</strong></p></td>
 <td><p><a class="reference internal" href="#when-a-later-step-changes-the-choice">see above</a></p></td>
 </tr>
 </tbody>

@@ -238,6 +238,7 @@
 <li class="toctree-l2"><a class="reference internal" href="brisbane-network.html">Network</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-estimates.html">Estimates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-cars.html">Cars</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-calibration.html">Calibration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-roads.html">Traffic</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-reproduce.html">Reproduce</a></li>
@@ -431,8 +432,8 @@ the home plans its day together. <a class="reference external" href="https://git
 does that with choicegraph, for the people of <a class="reference internal" href="brisbane.html"><span class="std std-doc">Brisbane</span></a>.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/brisbane-tasha.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/fdaf21c6d8e5e2d53c3d2da03c64c48e5cbbb13d/videos/brisbane-tasha.mp4" aria-label="Video: Brisbane, the TASHA way, 6:42"></video>
-<figcaption><strong>Video, 6:42.</strong> A home plans its day together: what they do, who has the car, and who drives whom. How it works, step by step, and how close it comes. Made on a cloud machine with 4 cores and 16 GB, December 2026; the voice is computer-generated,
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/7b3e8b95d5949548707131b5bab02e4517fd813a/videos/brisbane-tasha.mp4" aria-label="Video: Brisbane, the TASHA way, 6:44"></video>
+<figcaption><strong>Video, 6:44.</strong> A home plans its day together: what they do, who has the car, and who drives whom. How it works, step by step, and how close it comes. Made on a cloud machine with 4 cores and 16 GB, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <div class="cg-figure">
@@ -497,7 +498,7 @@ survey.</p>
 <td><p>a planner in Python, and a model, <code class="docutils literal notranslate"><span class="pre">activity_place</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><strong>5. The cars</strong></p></td>
-<td><p>they go to the tours that make the utility of the whole home largest, by the rule of <a class="reference internal" href="extensions/activitysim/household-cars.html"><span class="std std-doc">Cars of a household</span></a></p></td>
+<td><p>they go to the tours that make the utility of the whole home largest, <a class="reference internal" href="brisbane-cars.html"><span class="std std-doc">as in the calibrated model</span></a></p></td>
 <td><p>a model, <code class="docutils literal notranslate"><span class="pre">take</span></code>, and Python</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>6. Lifts</strong></p></td>
@@ -517,71 +518,43 @@ their constants. What has to fit together, such as a day or the cars of a home, 
 <section id="what-it-gets-right-and-where-it-falls-short">
 <h2>What it gets right, and where it falls short<a class="headerlink" href="#what-it-gets-right-and-where-it-falls-short" title="Link to this heading">¶</a></h2>
 <div class="cg-figure">
-<svg role="img" aria-label="Of 1,000 homes, 6 have more cars out than they own in the survey, 21 when each person chooses alone, and 0.3 when the home plans together. Of 100 children driven to or from school, someone of the home drives at that hour for 98 in the survey, 37 when each person chooses alone, and 95 when the home plans together" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 194" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<svg role="img" aria-label="Of 100 children driven to or from school, someone of the home drives at that hour for 98 in the survey, 37 in the calibrated model and 95 in this example. For every 1,000 people a day, there are 118 tours only to take someone somewhere in the survey, 126 in the calibrated model and 142 in this example" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 194" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
 <rect width="720" height="194" rx="6" fill="var(--cg-paper, #ffffff)"/>
-<text class="cg-title" x="16" y="24">Can the day be lived?</text>
-<text x="16.0" y="52.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">Of 1,000 homes, those with</text>
-<text x="16.0" y="70.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">more cars out than they own</text>
+<text class="cg-title" x="16" y="24">Who drives whom</text>
+<text x="16.0" y="52.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">Of 100 children driven to or from school,</text>
+<text x="16.0" y="70.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">those whose driver can be someone of the home</text>
 <text x="16.0" y="107.0" text-anchor="start">Survey</text>
-<rect x="122" y="92" width="50.6" height="21" rx="3.0" fill="var(--cg-rest, #9a96a6)"/>
-<text x="179.6" y="107.0" text-anchor="start" fill="var(--cg-ink, #17141f)">6</text>
-<text x="16.0" y="137.0" text-anchor="start">Each alone</text>
-<rect x="122" y="122" width="180.0" height="21" rx="3.0" fill="var(--cg-focus-soft, #bda6f6)"/>
-<text x="309.0" y="137.0" text-anchor="start" fill="var(--cg-ink, #17141f)">21</text>
-<text x="16.0" y="167.0" text-anchor="start">Home together</text>
-<rect x="122" y="152" width="2.5" height="21" rx="1.3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="131.5" y="167.0" text-anchor="start" fill="var(--cg-ink, #17141f)">0.3</text>
-<text x="368.0" y="52.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">Of 100 children driven to or from school,</text>
-<text x="368.0" y="70.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">those whose driver can be someone of the home</text>
+<rect x="122" y="92" width="180.0" height="21" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="309.0" y="107.0" text-anchor="start" fill="var(--cg-ink, #17141f)">98</text>
+<text x="16.0" y="137.0" text-anchor="start">Calibrated</text>
+<rect x="122" y="122" width="68.7" height="21" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="197.7" y="137.0" text-anchor="start" fill="var(--cg-ink, #17141f)">37</text>
+<text x="16.0" y="167.0" text-anchor="start">This example</text>
+<rect x="122" y="152" width="175.4" height="21" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="304.4" y="167.0" text-anchor="start" fill="var(--cg-ink, #17141f)">95</text>
+<text x="368.0" y="52.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">For every 1,000 people a day, the tours</text>
+<text x="368.0" y="70.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">only to take someone somewhere</text>
 <text x="368.0" y="107.0" text-anchor="start">Survey</text>
-<rect x="474" y="92" width="180.0" height="21" rx="3.0" fill="var(--cg-rest, #9a96a6)"/>
-<text x="661.0" y="107.0" text-anchor="start" fill="var(--cg-ink, #17141f)">98</text>
-<text x="368.0" y="137.0" text-anchor="start">Each alone</text>
-<rect x="474" y="122" width="68.7" height="21" rx="3.0" fill="var(--cg-focus-soft, #bda6f6)"/>
-<text x="549.7" y="137.0" text-anchor="start" fill="var(--cg-ink, #17141f)">37</text>
-<text x="368.0" y="167.0" text-anchor="start">Home together</text>
-<rect x="474" y="152" width="175.9" height="21" rx="3.0" fill="var(--cg-focus, #6d28e8)"/>
-<text x="656.9" y="167.0" text-anchor="start" fill="var(--cg-ink, #17141f)">95</text>
+<rect x="474" y="92" width="150.0" height="21" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="631.0" y="107.0" text-anchor="start" fill="var(--cg-ink, #17141f)">118</text>
+<text x="368.0" y="137.0" text-anchor="start">Calibrated</text>
+<rect x="474" y="122" width="160.1" height="21" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="641.1" y="137.0" text-anchor="start" fill="var(--cg-ink, #17141f)">126</text>
+<text x="368.0" y="167.0" text-anchor="start">This example</text>
+<rect x="474" y="152" width="180.0" height="21" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="661.0" y="167.0" text-anchor="start" fill="var(--cg-ink, #17141f)">142</text>
 </svg>
 </div>
-<p>Both models are compared with homes of the survey that neither has seen. &quot;Each alone&quot; is the calibrated model, where every person picks how to
-travel without asking who has the car.</p>
-<div class="table-wrapper colwidths-auto docutils container">
-<table class="docutils align-default">
-<thead>
-<tr class="row-odd"><th class="head"><p>A person a day</p></th>
-<th class="head text-right"><p>Survey</p></th>
-<th class="head text-right"><p>Each alone</p></th>
-<th class="head text-right"><p>Home together</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>Tours</p></td>
-<td class="text-right"><p>1.07</p></td>
-<td class="text-right"><p>1.06</p></td>
-<td class="text-right"><p>1.11</p></td>
-</tr>
-<tr class="row-odd"><td><p>of them, only to take someone somewhere</p></td>
-<td class="text-right"><p>0.12</p></td>
-<td class="text-right"><p>0.12</p></td>
-<td class="text-right"><p>0.15</p></td>
-</tr>
-<tr class="row-even"><td><p>Trips</p></td>
-<td class="text-right"><p>2.43</p></td>
-<td class="text-right"><p>2.42</p></td>
-<td class="text-right"><p>2.52</p></td>
-</tr>
-</tbody>
-</table>
-</div>
+<p>Both models are compared with homes of the survey that neither has seen. Both share the cars of a home, so no home with a car has more out than it owns.
+But only here does somebody drive the child: the calibrated model knows that the child rides along, and not with whom.</p>
 <ul class="simple">
-<li><p><strong>It makes too many tours to drive someone.</strong> A parent who takes a child to a shop or to sport stays there too 9 times out of 10 in the survey,
-and 7 times out of 10 here. The others drive home, and come back.</p></li>
-<li><p><strong>How people travel and when they leave are further from the survey</strong>: the shares differ by 8% and 12%, where the calibrated model's differ by 7% and 9%.
-That one was calibrated in five stages, hours included, and this one in two.</p></li>
+<li><p><strong>It makes too many tours to drive someone.</strong> So people make 1.11 tours a day, and 1.07 in the survey. A parent who takes a child to a shop or to sport
+stays there too 9 times out of 10 in the survey, and 7 times out of 10 here. The others drive home, and come back.</p></li>
+<li><p><strong>When people leave is further from the survey</strong>: the shares of the hours differ by 12%, where the calibrated model's differ by 9%. That one was calibrated
+in five stages, hours included, and this one in two, without hours. How people travel is nearly as close: 7%, and 6% in the calibrated model.</p></li>
 <li><p><strong>Its cars don't go on the roads.</strong> It takes the travel times that people gave in the survey.</p></li>
 </ul>
-<p>All 3.78 million people take 4 minutes and 8.0 GB of memory on 4 cores. With <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">4</span> <span class="pre">--blocks</span> <span class="pre">16</span></code> it is 4.9 GB, and 26 seconds more.</p>
+<p>All 3.78 million people take under 4 minutes and 8.8 GB of memory on 4 cores. With <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">4</span> <span class="pre">--blocks</span> <span class="pre">16</span></code> it is 4.9 GB, and 23 seconds more.</p>
 </section>
 <section id="try-it">
 <h2>Try it<a class="headerlink" href="#try-it" title="Link to this heading">¶</a></h2>
@@ -646,7 +619,7 @@ them with the survey and with the calibrated model:</p>
 and then draws hours that suit the school.</p></li>
 <li><p><strong>Check what a long day at work leaves.</strong> In the survey, workers who are away for up to 4 hours do about one more thing for themselves. After 10 to 12 hours it is one in seven.
 Our first version hardly told them apart.</p></li>
-<li><p><strong>Look at whole days, not only at shares.</strong> Shares can be right while a car is in two places. <a class="reference external" href="https://github.com/asiripanich/choicegraph/blob/main/examples/brisbane/tasha/compare.py"><code class="docutils literal notranslate"><span class="pre">compare.py</span></code></a> counts the homes where that happens.</p></li>
+<li><p><strong>Look at whole days, not only at shares.</strong> Shares can be right while children ride to school and nobody drives them. <a class="reference external" href="https://github.com/asiripanich/choicegraph/blob/main/examples/brisbane/tasha/compare.py"><code class="docutils literal notranslate"><span class="pre">compare.py</span></code></a> counts how often that happens.</p></li>
 </ul>
 </section>
 <section id="read-more">

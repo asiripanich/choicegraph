@@ -238,6 +238,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-network.html">Network</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-estimates.html">Estimates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-cars.html">Cars</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-calibration.html">Calibration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-roads.html">Traffic</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../brisbane-reproduce.html">Reproduce</a></li>
@@ -430,10 +431,19 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>In the Brisbane example a home shares its cars, and every car comes home.</strong> A passenger has a tour mode of their own, <code class="docutils literal notranslate"><span class="pre">RIDE</span></code>, from what the survey says of who drove. A tour by park and ride leaves
+its car at one station and comes home by it (<code class="docutils literal notranslate"><span class="pre">STATION</span></code> in the travel times). The roads get one car for each trip that somebody drives, to a station too, in place of the people divided by 2 or 3.33.
+Adults without a licence go out less than others. Of 1,000 people, those with a job make 2.7 tours to class a day, and 1.0 to 1.5 in the survey. They made many more, as class was available only to people
+whose school the survey knows, and it knows only those who went.
+The example is estimated and calibrated again, and <code class="docutils literal notranslate"><span class="pre">check.py</span></code> compares who takes the car where a home has too few (<a class="reference internal" href="../brisbane-cars.html"><span class="std std-doc">Whose car is it?</span></a>).</p></li>
 <li><p><strong>A household shares its cars, so that none is in two places at once.</strong> <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{cars:</span> <span class="pre">{modes:</span> <span class="pre">[...]}}</span></code> on the tour mode choice of the ActivitySim extension says which modes take a car. Every
 tour first chooses as if one were there. Where a home has too few, the cars go to the tours that together gain the most by them, error terms included, and the others choose again without one.
 <code class="docutils literal notranslate"><span class="pre">tours.car_available</span></code> and <code class="docutils literal notranslate"><span class="pre">tours.car</span></code> say who had which. It needs <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> works out whether a car was left for a tour, so the survey need not say it
 (<a class="reference internal" href="../extensions/activitysim/household-cars.html"><span class="std std-doc">Cars of a household</span></a>).</p></li>
+<li><p><strong>A calibration of tour modes goes by the cars that the tours got.</strong> Where a home shares its cars, or a park-and-ride lot fills up, the tours that find none choose again. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span></code> counted
+what they would choose with a car for everyone, so the run it saved ended off its targets: 64% of Brisbane's tours to work by people driving alone, where the target is 67%. Now it calibrates the values that the
+run ends with, as it does with shadow prices found by simulation. The kind of a step says who chooses again, with <code class="docutils literal notranslate"><span class="pre">Kind.chooses_again</span></code>
+(<a class="reference internal" href="../calibration-file.html#all-limitations"><span class="std std-ref">All limitations</span></a>).</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> names each model that reads the logsum of a later one, where that one reads a column that only its own step fills.</strong> The run stopped at them one by one, as the column is blank until
 then.</p></li>
 <li><p><strong>The day of a household in the browser app draws a car once when one person hands it to another within the hour.</strong> The minutes of a trip are the page's own, and they could put the car in two places.</p></li>

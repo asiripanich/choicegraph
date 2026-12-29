@@ -238,6 +238,7 @@
 <li class="toctree-l2"><a class="reference internal" href="brisbane-network.html">Network</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-estimates.html">Estimates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-cars.html">Cars</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-calibration.html">Calibration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-roads.html">Traffic</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-reproduce.html">Reproduce</a></li>
@@ -495,8 +496,8 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <td><p><a class="reference internal" href="brisbane-estimates.html"><span class="std std-doc">The estimates</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><strong>5. Run</strong></p></td>
-<td><p>Households of the survey are repeated until they add up to the census of each zone: 3.78 million people. The models choose a day for each. A first run finds the faults that no fit shows.</p></td>
-<td><p><a class="reference internal" href="brisbane-run.html"><span class="std std-doc">The first run</span></a></p></td>
+<td><p>Households of the survey are repeated until they add up to the census of each zone: 3.78 million people. The models choose a day for each, and a home shares its cars. A first run finds the faults that no fit shows.</p></td>
+<td><p><a class="reference internal" href="brisbane-run.html"><span class="std std-doc">The first run</span></a>, <a class="reference internal" href="brisbane-cars.html"><span class="std std-doc">Whose car is it?</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>6. Calibrate</strong></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span></code> moves constants until a run does what the newest survey found. Then we test it on what it has not seen.</p></td>
@@ -516,7 +517,7 @@ are stand-ins, and no traffic count has tested it.</p>
 <section id="try-it">
 <h2>Try it<a class="headerlink" href="#try-it" title="Link to this heading">¶</a></h2>
 <p>You need a clone of the repository, 3 GB of disk and 16 GB of memory. The first command downloads 430 MB and makes all the tables in
-about 10 minutes. The second fits the mode choice models to 62,000 tours and 144,000 trips.</p>
+about 10 minutes. The second fits the mode choice models to 60,000 tours and 144,000 trips.</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="na">--extra</span> <span class="k">aequilibrae</span> <span class="na">--with</span> access-parser==0.0.6 <span class="na">--with</span> rdata==1.1.0 <span class="na">--with</span> fastexcel==0.22.0 \
     <span class="k">python</span> examples/brisbane/build.py
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> modes examples/brisbane/project
@@ -577,7 +578,7 @@ areas too large to tell a walk from a drive.</p>
 only those years.</p></li>
 <li><p><strong>Which years to keep.</strong> The newest, 2025 and 2026, are fitted on by nothing. They are for the calibration, and a third of them
 only for the test, because a model that is tested on what it was fitted to always looks good.</p></li>
-<li><p><strong>What to leave out.</strong> Children escorted to school by a parent, and the choice of a vehicle. Both can be added later.</p></li>
+<li><p><strong>What to leave out.</strong> Children escorted to school by a parent, and what type of vehicle a tour takes. Both can be added later.</p></li>
 <li><p><strong>How many zones.</strong> Small in a city centre and larger outside, about 2,100 in all, so that a walk to the shops still leaves the zone.</p></li>
 </ul>
 <div class="toctree-wrapper compound">

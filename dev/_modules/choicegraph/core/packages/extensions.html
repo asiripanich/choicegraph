@@ -237,6 +237,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../../../../brisbane-network.html">Network</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../brisbane-estimates.html">Estimates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../brisbane-cars.html">Cars</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../brisbane-calibration.html">Calibration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../brisbane-roads.html">Traffic</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../brisbane-reproduce.html">Reproduce</a></li>
@@ -555,7 +556,7 @@
 
 
 <span class="n">Touches</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Any</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span>
-<span class="n">WhyMeet</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Any</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span>
+<span class="n">Why</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Any</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span>
 
 
 <div class="viewcode-block" id="never">
@@ -646,6 +647,10 @@
 <span class="sd">    (or None), and `remake(step, model, choosers, options, labels)` adds the rows the step makes for these chooser</span>
 <span class="sd">    rows at these choices (as `run` logs them), random extras drawn as the run draws them, and returns their keys.</span>
 
+<span class="sd">    `chooses_again(model, options)` is for a plain kind that has some of its choosers choose again once all have chosen:</span>
+<span class="sd">    it says which ("the tours that find no car at home"), or None. The run then ends with other choices than the</span>
+<span class="sd">    probabilities of its model give, so a calibration goes by what the run ends with.</span>
+
 <span class="sd">    A kind whose choosers choose together (the members of a household) may give each chooser's own probabilities,</span>
 <span class="sd">    so that a calibration can work out a summary of the choosers' own choices: `marginals(step, model, compiled)`</span>
 <span class="sd">    returns (the choosers' keys, their probability of each alternative, the alternatives). Its compiled model then</span>
@@ -667,11 +672,12 @@
     <span class="n">before</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">logged</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">again</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">meets</span><span class="p">:</span> <span class="n">WhyMeet</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">meets</span><span class="p">:</span> <span class="n">Why</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">summed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="n">micro</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Any</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">made</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">remake</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">chooses_again</span><span class="p">:</span> <span class="n">Why</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">marginals</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -713,13 +719,22 @@
 <a class="viewcode-back" href="../../../../api/extend.html#choicegraph.extend.Kind.why_meet">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">why_meet</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">options</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Why households meet inside the step with this model and these settings ("" when they do not)."""</span>
-        <span class="n">why</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ask</span><span class="p">(</span><span class="s2">"meets"</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">options</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">why</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">why</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">SpecError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"meets() of kind </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_name</span><span class="si">!r}</span><span class="s2"> returned </span><span class="si">{</span><span class="n">why</span><span class="si">!r}</span><span class="s2">; it returns the reason households meet, or None"</span>
-            <span class="p">)</span>
-        <span class="k">return</span> <span class="n">why</span> <span class="ow">or</span> <span class="s2">""</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_said</span><span class="p">(</span><span class="s2">"meets"</span><span class="p">,</span> <span class="s2">"the reason households meet"</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">options</span><span class="p">)</span></div>
 
+
+<div class="viewcode-block" id="Kind.who_again">
+<a class="viewcode-back" href="../../../../api/extend.html#choicegraph.extend.Kind.who_again">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">who_again</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">options</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Which of the choosers choose again once all have, with this model and these settings ("" when none do)."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_said</span><span class="p">(</span><span class="s2">"chooses_again"</span><span class="p">,</span> <span class="s2">"which choosers choose again"</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">options</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">chooses_again</span> <span class="k">else</span> <span class="s2">""</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_said</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">hook</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">what</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">options</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The words that a function of the kind answers with, "" for None."""</span>
+        <span class="n">said</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ask</span><span class="p">(</span><span class="n">hook</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">options</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">said</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">said</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">SpecError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">hook</span><span class="si">}</span><span class="s2">() of kind </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_name</span><span class="si">!r}</span><span class="s2"> returned </span><span class="si">{</span><span class="n">said</span><span class="si">!r}</span><span class="s2">; it returns </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2">, or None"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">said</span> <span class="ow">or</span> <span class="s2">""</span>
 
 <div class="viewcode-block" id="Kind.why_micro">
 <a class="viewcode-back" href="../../../../api/extend.html#choicegraph.extend.Kind.why_micro">[docs]</a>

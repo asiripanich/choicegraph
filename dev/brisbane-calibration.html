@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Its own traffic" href="brisbane-roads.html"><link rel="prev" title="The first run" href="brisbane-run.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Its own traffic" href="brisbane-roads.html"><link rel="prev" title="Whose car is it?" href="brisbane-cars.html">
         <link rel="canonical" href="https://cg.amarin.dev/dev/brisbane-calibration.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
@@ -238,6 +238,7 @@
 <li class="toctree-l2"><a class="reference internal" href="brisbane-network.html">Network</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-estimates.html">Estimates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-cars.html">Cars</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Calibration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-roads.html">Traffic</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-reproduce.html">Reproduce</a></li>
@@ -455,9 +456,9 @@ Then the only fair question is how the model does on something that it was not a
 <section id="is-it-better">
 <h2>Is it better?<a class="headerlink" href="#is-it-better" title="Link to this heading">¶</a></h2>
 <p><strong>Yes, in 12 of the 14 things that we count.</strong> The other two (tours made together, and how far tours go that are not to work or school) are up to a
-point further off than before the calibration. In 13 of the 14 the run is now within a point of how close the rest of the survey is. The
-largest gain is how far from home people work: half of the tours to work go further than 12.6 km. The survey says 12.4, and the estimated
-models said 15.5.</p>
+point further off than before the calibration. In all 14 the run is now within a point of how close the rest of the survey is. The
+largest gain is how far from home people work: half of the tours to work go further than 12.5 km. The survey says 12.4, and the estimated
+models said 15.4.</p>
 <div class="cg-figure">
 <svg role="img" aria-label="For fourteen things that are counted, how much of the run differs from the households kept aside, before and after the calibration" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 446" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
 <rect width="720" height="446" rx="6" fill="var(--cg-paper, #ffffff)"/>
@@ -475,74 +476,74 @@ models said 15.5.</p>
 <path d="M690,82V414" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="2 4"/>
 <text x="690.0" y="430.0" text-anchor="middle" font-size="11">20%</text>
 <text x="16.0" y="103.5" text-anchor="start">days a week at home</text>
-<path d="M370.5,99.5L276.2,99.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<path d="M370.5,99.5L276.5,99.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
 <circle cx="370.5" cy="99.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
-<circle cx="276.2" cy="99.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<circle cx="276.5" cy="99.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
 <path d="M276.5,91.5v16" stroke="var(--cg-ink, #17141f)" stroke-width="2.5"/>
 <text x="16.0" y="126.5" text-anchor="start">distance to work</text>
-<path d="M481.5,122.5L278.0,122.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
-<circle cx="481.5" cy="122.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
-<circle cx="278.0" cy="122.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M474.8,122.5L275.1,122.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="474.8" cy="122.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="275.1" cy="122.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
 <path d="M278.1,114.5v16" stroke="var(--cg-ink, #17141f)" stroke-width="2.5"/>
 <text x="16.0" y="149.5" text-anchor="start">distance to school</text>
-<path d="M512.2,145.5L477.9,145.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
-<circle cx="512.2" cy="145.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
-<circle cx="477.9" cy="145.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M512.3,145.5L492.2,145.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="512.3" cy="145.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="492.2" cy="145.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
 <path d="M527.7,137.5v16" stroke="var(--cg-ink, #17141f)" stroke-width="2.5"/>
 <text x="16.0" y="172.5" text-anchor="start">work, other or home</text>
-<path d="M315.9,168.5L290.8,168.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
-<circle cx="315.9" cy="168.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
-<circle cx="290.8" cy="168.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M312.5,168.5L291.0,168.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="312.5" cy="168.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="291.0" cy="168.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
 <path d="M291.3,160.5v16" stroke="var(--cg-ink, #17141f)" stroke-width="2.5"/>
 <text x="16.0" y="195.5" text-anchor="start">tours to work and school</text>
-<path d="M329.1,191.5L280.3,191.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
-<circle cx="329.1" cy="191.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
-<circle cx="280.3" cy="191.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M259.0,191.5L252.6,191.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="259.0" cy="191.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="252.6" cy="191.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
 <path d="M252.9,183.5v16" stroke="var(--cg-ink, #17141f)" stroke-width="2.5"/>
 <text x="16.0" y="218.5" text-anchor="start">what other tours are for</text>
-<path d="M297.0,214.5L289.5,214.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
-<circle cx="297.0" cy="214.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
-<circle cx="289.5" cy="214.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M300.1,214.5L290.9,214.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="300.1" cy="214.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="290.9" cy="214.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
 <path d="M286.7,206.5v16" stroke="var(--cg-ink, #17141f)" stroke-width="2.5"/>
 <text x="16.0" y="241.5" text-anchor="start">tours made together</text>
-<path d="M269.0,237.5L272.5,237.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
-<circle cx="269.0" cy="237.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
-<circle cx="272.5" cy="237.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M267.5,237.5L272.7,237.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="267.5" cy="237.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="272.7" cy="237.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
 <path d="M274.2,229.5v16" stroke="var(--cg-ink, #17141f)" stroke-width="2.5"/>
 <text x="16.0" y="264.5" text-anchor="start">distance of other tours</text>
-<path d="M480.5,260.5L494.5,260.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
-<circle cx="480.5" cy="260.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
-<circle cx="494.5" cy="260.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M480.7,260.5L494.2,260.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="480.7" cy="260.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="494.2" cy="260.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
 <path d="M483.6,252.5v16" stroke="var(--cg-ink, #17141f)" stroke-width="2.5"/>
 <text x="16.0" y="287.5" text-anchor="start">hour a tour leaves</text>
-<path d="M466.8,283.5L428.0,283.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
-<circle cx="466.8" cy="283.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
-<circle cx="428.0" cy="283.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M439.4,283.5L425.9,283.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="439.4" cy="283.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="425.9" cy="283.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
 <path d="M423.5,275.5v16" stroke="var(--cg-ink, #17141f)" stroke-width="2.5"/>
 <text x="16.0" y="310.5" text-anchor="start">hour a tour ends</text>
-<path d="M503.8,306.5L443.6,306.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
-<circle cx="503.8" cy="306.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
-<circle cx="443.6" cy="306.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M482.2,306.5L443.3,306.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="482.2" cy="306.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="443.3" cy="306.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
 <path d="M446.7,298.5v16" stroke="var(--cg-ink, #17141f)" stroke-width="2.5"/>
 <text x="16.0" y="333.5" text-anchor="start">mode of a tour</text>
-<path d="M413.1,329.5L372.0,329.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
-<circle cx="413.1" cy="329.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
-<circle cx="372.0" cy="329.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
-<path d="M373.7,321.5v16" stroke="var(--cg-ink, #17141f)" stroke-width="2.5"/>
+<path d="M421.6,329.5L369.8,329.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="421.6" cy="329.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="369.8" cy="329.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M374.4,321.5v16" stroke="var(--cg-ink, #17141f)" stroke-width="2.5"/>
 <text x="16.0" y="356.5" text-anchor="start">stops on the way</text>
-<path d="M300.6,352.5L260.4,352.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
-<circle cx="300.6" cy="352.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
-<circle cx="260.4" cy="352.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M303.5,352.5L260.6,352.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="303.5" cy="352.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="260.6" cy="352.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
 <path d="M260.2,344.5v16" stroke="var(--cg-ink, #17141f)" stroke-width="2.5"/>
 <text x="16.0" y="379.5" text-anchor="start">mode of a trip</text>
-<path d="M284.0,375.5L265.5,375.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
-<circle cx="284.0" cy="375.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
-<circle cx="265.5" cy="375.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
-<path d="M261.8,367.5v16" stroke="var(--cg-ink, #17141f)" stroke-width="2.5"/>
+<path d="M290.2,375.5L284.9,375.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="290.2" cy="375.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="284.9" cy="375.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M281.7,367.5v16" stroke="var(--cg-ink, #17141f)" stroke-width="2.5"/>
 <text x="16.0" y="402.5" text-anchor="start">hour a trip leaves</text>
-<path d="M424.3,398.5L323.8,398.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
-<circle cx="424.3" cy="398.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
-<circle cx="323.8" cy="398.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M417.6,398.5L330.8,398.5" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="417.6" cy="398.5" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="330.8" cy="398.5" r="5" fill="var(--cg-focus, #6d28e8)"/>
 <path d="M315.3,390.5v16" stroke="var(--cg-ink, #17141f)" stroke-width="2.5"/>
 </svg>
 </div>
@@ -565,8 +566,8 @@ the ones kept aside, so this tests what people do, and not who they are.)</p>
 <path d="M40,121.4h664" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="2 4"/>
 <text x="34.0" y="125.4" text-anchor="end" font-size="11">10%</text>
 <path d="M40,220h664" stroke="var(--cg-edge, #c9c4d4)"/>
-<path d="M40.0,186.1L76.9,172.1L113.8,124.0L150.7,94.8L187.6,170.2L224.4,177.2L261.3,177.7L298.2,182.0L335.1,179.8L372.0,146.6L408.9,102.2L445.8,132.1L482.7,137.6L519.6,176.0L556.4,198.5L593.3,200.2L630.2,212.2L667.1,212.1L704.0,212.2" fill="none" stroke="var(--cg-rest, #9a96a6)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M40.0,189.9L76.9,169.5L113.8,107.0L150.7,82.2L187.6,173.4L224.4,178.5L261.3,177.6L298.2,183.0L335.1,182.0L372.0,132.9L408.9,97.9L445.8,132.7L482.7,146.3L519.6,187.8L556.4,202.4L593.3,204.6L630.2,215.5L667.1,215.3L704.0,215.1" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M40.0,185.5L76.9,171.4L113.8,122.7L150.7,94.0L187.6,170.7L224.4,177.9L261.3,178.4L298.2,182.7L335.1,180.5L372.0,147.1L408.9,101.6L445.8,131.9L482.7,136.7L519.6,176.1L556.4,198.8L593.3,200.7L630.2,212.4L667.1,212.3L704.0,212.4" fill="none" stroke="var(--cg-rest, #9a96a6)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M40.0,188.9L76.9,168.5L113.8,107.8L150.7,84.2L187.6,173.1L224.4,178.1L261.3,177.4L298.2,182.9L335.1,181.8L372.0,134.1L408.9,99.4L445.8,131.9L482.7,145.4L519.6,187.6L556.4,202.4L593.3,204.6L630.2,215.4L667.1,215.3L704.0,215.0" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M40.0,188.8L76.9,173.8L113.8,112.0L150.7,70.0L187.6,167.3L224.4,179.5L261.3,185.7L298.2,184.5L335.1,191.6L372.0,129.3L408.9,87.1L445.8,122.9L482.7,152.0L519.6,188.3L556.4,205.2L593.3,207.2L630.2,213.5L667.1,217.1L704.0,217.8" fill="none" stroke="var(--cg-ink, #17141f)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 5"/>
 <text x="76.9" y="237.0" text-anchor="middle" font-size="11">6:00</text>
 <text x="187.6" y="237.0" text-anchor="middle" font-size="11">9:00</text>
@@ -590,44 +591,44 @@ the ones kept aside, so this tests what people do, and not who they are.)</p>
 <rect x="306" y="38" width="11" height="11" rx="2" fill="var(--cg-focus, #6d28e8)"/>
 <text x="322.8" y="48.0" text-anchor="start">Calibrated</text>
 <path d="M16,240h688" stroke="var(--cg-edge, #c9c4d4)"/>
-<path d="M52.8,240.0V208.0q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-ink, #17141f)"/>
-<text x="62.8" y="201.0" text-anchor="middle" font-size="10.5">147</text>
-<path d="M74.8,240.0V196.4q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-rest, #9a96a6)"/>
-<text x="84.8" y="189.4" text-anchor="middle" font-size="10.5">196</text>
-<path d="M96.8,240.0V192.6q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="106.8" y="185.6" text-anchor="middle" font-size="10.5">212</text>
+<path d="M52.8,240.0V207.4q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-ink, #17141f)"/>
+<text x="62.8" y="200.4" text-anchor="middle" font-size="10.5">147</text>
+<path d="M74.8,240.0V192.9q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="84.8" y="185.9" text-anchor="middle" font-size="10.5">207</text>
+<path d="M96.8,240.0V191.7q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="106.8" y="184.7" text-anchor="middle" font-size="10.5">212</text>
 <text x="84.8" y="256.0" text-anchor="middle">To 8:30</text>
-<path d="M190.4,240.0V196.3q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-ink, #17141f)"/>
-<text x="200.4" y="189.3" text-anchor="middle" font-size="10.5">197</text>
-<path d="M212.4,240.0V197.2q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-rest, #9a96a6)"/>
-<text x="222.4" y="190.2" text-anchor="middle" font-size="10.5">193</text>
-<path d="M234.4,240.0V203.0q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="244.4" y="196.0" text-anchor="middle" font-size="10.5">169</text>
+<path d="M190.4,240.0V195.5q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-ink, #17141f)"/>
+<text x="200.4" y="188.5" text-anchor="middle" font-size="10.5">197</text>
+<path d="M212.4,240.0V198.9q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="222.4" y="191.9" text-anchor="middle" font-size="10.5">182</text>
+<path d="M234.4,240.0V201.9q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="244.4" y="194.9" text-anchor="middle" font-size="10.5">170</text>
 <text x="222.4" y="256.0" text-anchor="middle">8:30 to 15:00</text>
-<path d="M328.0,240.0V194.7q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-ink, #17141f)"/>
-<text x="338.0" y="187.7" text-anchor="middle" font-size="10.5">203</text>
-<path d="M350.0,240.0V183.3q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-rest, #9a96a6)"/>
-<text x="360.0" y="176.3" text-anchor="middle" font-size="10.5">251</text>
-<path d="M372.0,240.0V191.7q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="382.0" y="184.7" text-anchor="middle" font-size="10.5">216</text>
+<path d="M328.0,240.0V193.9q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-ink, #17141f)"/>
+<text x="338.0" y="186.9" text-anchor="middle" font-size="10.5">203</text>
+<path d="M350.0,240.0V183.4q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="360.0" y="176.4" text-anchor="middle" font-size="10.5">246</text>
+<path d="M372.0,240.0V189.7q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="382.0" y="182.7" text-anchor="middle" font-size="10.5">220</text>
 <text x="360.0" y="256.0" text-anchor="middle">15:00 to 19:00</text>
-<path d="M465.6,240.0V232.4q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-ink, #17141f)"/>
-<text x="475.6" y="225.4" text-anchor="middle" font-size="10.5">45</text>
-<path d="M487.6,240.0V235.1q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-rest, #9a96a6)"/>
-<text x="497.6" y="228.1" text-anchor="middle" font-size="10.5">33</text>
+<path d="M465.6,240.0V232.2q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-ink, #17141f)"/>
+<text x="475.6" y="225.2" text-anchor="middle" font-size="10.5">45</text>
+<path d="M487.6,240.0V236.8q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="497.6" y="229.8" text-anchor="middle" font-size="10.5">26</text>
 <path d="M509.6,240.0V238.1q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-focus, #6d28e8)"/>
 <text x="519.6" y="231.1" text-anchor="middle" font-size="10.5">20</text>
 <text x="497.6" y="256.0" text-anchor="middle">From 19:00</text>
-<path d="M603.2,240.0V102.4q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-ink, #17141f)"/>
-<text x="613.2" y="95.4" text-anchor="middle" font-size="10.5">592</text>
+<path d="M603.2,240.0V99.9q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-ink, #17141f)"/>
+<text x="613.2" y="92.9" text-anchor="middle" font-size="10.5">592</text>
 <path d="M625.2,240.0V83.0q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-rest, #9a96a6)"/>
-<text x="635.2" y="76.0" text-anchor="middle" font-size="10.5">673</text>
-<path d="M647.2,240.0V96.3q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="657.2" y="89.3" text-anchor="middle" font-size="10.5">617</text>
+<text x="635.2" y="76.0" text-anchor="middle" font-size="10.5">662</text>
+<path d="M647.2,240.0V92.4q0,-3.0,3.0,-3.0h14.0q3.0,0,3.0,3.0V240.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="657.2" y="85.4" text-anchor="middle" font-size="10.5">623</text>
 <text x="635.2" y="256.0" text-anchor="middle">The whole day</text>
 </svg>
 </div>
-<p><strong>The total is 4% too high</strong>: 617,000 boardings, and 592,000 by the tickets. Before the calibration it was 14% too high. But the day has the
+<p><strong>The total is 5% too high</strong>: 623,000 boardings, and 592,000 by the tickets. Before the calibration it was 12% too high. But the day has the
 wrong shape: too many board early, and too few in the middle of the day and in the evening. The survey has the same fault. It has 25% of its riders on
 transit between 8:30 and 15:00, and the tickets have 33%. A calibration to a survey copies what the survey misses, and only another
 source can show it. Visitors to the city are one group that no household survey asks.</p>
@@ -693,19 +694,19 @@ source can show it. Visitors to the city are one group that no household survey 
 <text x="482.0" y="104.0" text-anchor="end" font-size="11">100%</text>
 <text x="698.0" y="326.0" text-anchor="middle" font-size="11">100%</text>
 <path d="M488,310L698,100" stroke="var(--cg-ink, #17141f)" stroke-width="1.5"/>
-<circle cx="630.2" cy="175.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="630.2" cy="175.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="651.7" cy="159.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="630.7" cy="176.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="620.5" cy="184.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="599.6" cy="195.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="632.7" cy="172.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="632.7" cy="172.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="598.7" cy="203.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="615.9" cy="185.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="643.2" cy="165.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="643.2" cy="165.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="666.0" cy="148.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="645.5" cy="162.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="615.4" cy="191.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="598.7" cy="194.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="598.7" cy="194.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="564.3" cy="207.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="606.5" cy="194.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="623.6" cy="179.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
@@ -713,7 +714,7 @@ source can show it. Visitors to the city are one group that no household survey 
 <circle cx="615.8" cy="183.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="649.1" cy="153.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="602.4" cy="196.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="610.1" cy="189.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="610.1" cy="190.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="627.7" cy="172.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="645.3" cy="161.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="613.1" cy="185.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
@@ -723,19 +724,19 @@ source can show it. Visitors to the city are one group that no household survey 
 <circle cx="549.2" cy="228.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="620.7" cy="182.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="612.7" cy="189.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="595.0" cy="199.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="595.0" cy="199.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="589.4" cy="206.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="616.3" cy="187.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="616.3" cy="187.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="620.9" cy="179.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="610.2" cy="187.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="570.5" cy="210.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="596.7" cy="190.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="617.8" cy="178.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="563.2" cy="217.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="626.2" cy="175.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="626.2" cy="175.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="617.9" cy="189.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="595.5" cy="200.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="601.5" cy="198.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="601.5" cy="198.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="579.4" cy="200.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="574.1" cy="210.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="622.8" cy="177.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
@@ -754,9 +755,9 @@ source can show it. Visitors to the city are one group that no household survey 
 <circle cx="616.2" cy="181.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="612.8" cy="187.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="622.6" cy="177.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="601.0" cy="195.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="601.0" cy="195.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="649.4" cy="158.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="584.3" cy="205.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="584.3" cy="205.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="618.5" cy="180.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="592.9" cy="201.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="589.2" cy="202.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
@@ -773,7 +774,7 @@ source can show it. Visitors to the city are one group that no household survey 
 <circle cx="603.2" cy="192.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="614.8" cy="186.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="628.9" cy="177.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="623.1" cy="182.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="623.1" cy="182.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="620.5" cy="179.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="632.2" cy="174.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="649.1" cy="160.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
@@ -782,35 +783,35 @@ source can show it. Visitors to the city are one group that no household survey 
 <circle cx="634.5" cy="171.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="651.5" cy="154.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="622.4" cy="175.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="662.1" cy="148.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="662.1" cy="149.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="622.7" cy="172.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="595.8" cy="190.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="595.8" cy="190.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="581.6" cy="196.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="588.3" cy="199.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="566.4" cy="206.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="588.3" cy="199.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="566.4" cy="206.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="571.9" cy="206.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="585.0" cy="201.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="594.6" cy="197.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="599.8" cy="191.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="627.1" cy="173.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="627.1" cy="173.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="638.3" cy="158.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="516.5" cy="226.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="518.4" cy="237.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="571.2" cy="201.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="558.7" cy="217.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="557.0" cy="222.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="523.3" cy="223.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="523.3" cy="223.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="528.9" cy="213.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="550.6" cy="211.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="606.6" cy="190.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="596.5" cy="192.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="578.4" cy="204.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="614.0" cy="184.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="578.4" cy="204.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="614.0" cy="184.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="595.3" cy="191.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="614.5" cy="178.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="614.5" cy="178.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="570.8" cy="214.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="598.1" cy="189.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="589.4" cy="208.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="589.4" cy="208.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="574.9" cy="213.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="620.9" cy="175.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="575.4" cy="216.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
@@ -819,12 +820,12 @@ source can show it. Visitors to the city are one group that no household survey 
 <circle cx="591.3" cy="195.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="537.8" cy="226.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="608.6" cy="186.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="584.2" cy="201.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="584.2" cy="201.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="576.2" cy="204.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="611.6" cy="178.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="581.9" cy="203.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="620.2" cy="174.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="583.6" cy="197.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="583.6" cy="198.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="589.1" cy="195.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="564.9" cy="210.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="626.5" cy="181.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
@@ -841,7 +842,7 @@ source can show it. Visitors to the city are one group that no household survey 
 <circle cx="618.7" cy="183.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="577.9" cy="214.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="580.5" cy="216.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="571.0" cy="223.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="571.0" cy="223.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="618.1" cy="199.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="598.6" cy="209.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="649.1" cy="162.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
@@ -859,7 +860,7 @@ source can show it. Visitors to the city are one group that no household survey 
 <circle cx="651.6" cy="161.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="644.1" cy="163.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="632.2" cy="167.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="656.8" cy="155.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="656.8" cy="155.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="628.7" cy="172.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="627.7" cy="171.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="657.0" cy="147.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
@@ -869,15 +870,15 @@ source can show it. Visitors to the city are one group that no household survey 
 <circle cx="619.0" cy="181.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="603.8" cy="192.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="625.7" cy="184.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="593.9" cy="197.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="593.9" cy="197.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="612.0" cy="195.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="633.7" cy="176.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="645.5" cy="167.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="550.9" cy="227.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="550.9" cy="227.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="578.4" cy="212.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="625.0" cy="184.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="624.5" cy="190.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="579.8" cy="219.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="624.5" cy="190.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="579.8" cy="219.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="552.8" cy="223.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="560.2" cy="216.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="606.5" cy="190.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
@@ -885,10 +886,10 @@ source can show it. Visitors to the city are one group that no household survey 
 <circle cx="586.5" cy="211.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="613.0" cy="186.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="587.8" cy="204.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="626.1" cy="179.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="626.1" cy="179.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="617.8" cy="188.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="635.9" cy="168.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="598.6" cy="197.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="598.6" cy="197.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="601.2" cy="198.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="627.6" cy="182.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="593.6" cy="211.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
@@ -903,27 +904,27 @@ source can show it. Visitors to the city are one group that no household survey 
 <circle cx="585.8" cy="204.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="630.2" cy="181.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="613.9" cy="183.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="598.4" cy="199.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="598.4" cy="199.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="614.5" cy="187.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="631.0" cy="175.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="626.1" cy="169.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="651.7" cy="155.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="621.5" cy="180.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="586.3" cy="214.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="578.3" cy="206.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="578.3" cy="206.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="622.4" cy="179.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="612.2" cy="196.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="645.7" cy="163.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="645.7" cy="163.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="613.4" cy="196.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="611.9" cy="197.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="630.6" cy="170.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="617.5" cy="187.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="632.8" cy="182.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="632.8" cy="182.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="612.7" cy="193.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="672.1" cy="149.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="642.9" cy="175.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="642.9" cy="175.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="658.5" cy="159.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="661.3" cy="150.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="661.3" cy="150.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="670.3" cy="145.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="661.8" cy="162.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="663.0" cy="149.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
@@ -934,9 +935,9 @@ source can show it. Visitors to the city are one group that no household survey 
 <circle cx="601.9" cy="196.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="642.7" cy="172.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="592.4" cy="209.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="632.8" cy="178.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="632.8" cy="178.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="595.5" cy="209.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="578.6" cy="219.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="578.6" cy="219.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="628.2" cy="183.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="601.3" cy="207.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="611.2" cy="201.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
@@ -968,7 +969,7 @@ source can show it. Visitors to the city are one group that no household survey 
 <circle cx="662.5" cy="144.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="632.8" cy="170.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="664.0" cy="147.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="623.6" cy="175.4" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="623.6" cy="175.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="603.7" cy="195.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="603.2" cy="200.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="620.7" cy="175.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
@@ -980,15 +981,15 @@ source can show it. Visitors to the city are one group that no household survey 
 <circle cx="610.9" cy="196.0" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="627.3" cy="180.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="628.2" cy="172.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="608.4" cy="188.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="608.4" cy="188.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="619.9" cy="186.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="615.7" cy="195.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="615.7" cy="195.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="559.9" cy="226.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="609.3" cy="186.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="609.5" cy="197.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="605.8" cy="194.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="610.7" cy="187.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="625.3" cy="167.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="625.3" cy="167.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="607.1" cy="183.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="615.5" cy="193.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="612.9" cy="190.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
@@ -999,9 +1000,9 @@ source can show it. Visitors to the city are one group that no household survey 
 <circle cx="616.5" cy="182.3" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="605.6" cy="195.6" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="620.7" cy="187.5" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="622.7" cy="174.1" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="622.7" cy="174.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="633.8" cy="176.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
-<circle cx="615.7" cy="184.7" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
+<circle cx="615.7" cy="184.8" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="636.8" cy="160.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="645.7" cy="159.9" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
 <circle cx="631.8" cy="176.2" r="3" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.55"/>
@@ -1042,27 +1043,27 @@ times. So a run of the calibrated models, which makes its own traffic, starts cl
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">homes</span></code></p></td>
 <td><p>cars (to the census), who works at home and how often, how far work and school are</p></td>
 <td><p>constants, and how a kilometre counts</p></td>
-<td class="text-right"><p>44 of 47</p></td>
+<td class="text-right"><p>47 of 47</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">day</span></code></p></td>
 <td><p>who goes to work, goes out or stays, how many tours for what</p></td>
 <td><p>constants by kind of person and purpose</p></td>
-<td class="text-right"><p>52 of 57</p></td>
+<td class="text-right"><p>56 of 57</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">hours</span></code></p></td>
 <td><p>when tours leave, and leave for home</p></td>
 <td><p>one number for each hour or group of hours</p></td>
-<td class="text-right"><p>176 of 191</p></td>
+<td class="text-right"><p>156 of 168</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tours</span></code></p></td>
 <td><p>how far other tours go, and how all tours travel</p></td>
 <td><p>constants by mode, and how a kilometre counts</p></td>
-<td class="text-right"><p>76 of 76</p></td>
+<td class="text-right"><p>74 of 74</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">trips</span></code></p></td>
 <td><p>stops on the way, and how each trip travels</p></td>
 <td><p>constants by stop and mode</p></td>
-<td class="text-right"><p>50 of 53</p></td>
+<td class="text-right"><p>46 of 49</p></td>
 </tr>
 </tbody>
 </table>
@@ -1080,19 +1081,15 @@ times. So a run of the calibrated models, which makes its own traffic, starts cl
 </section>
 <section id="what-did-not-come-right">
 <h2>What did not come right<a class="headerlink" href="#what-did-not-come-right" title="Link to this heading">¶</a></h2>
-<p>26 of the 424 numbers stayed outside, and nothing that may move brings them all in. <code class="docutils literal notranslate"><span class="pre">calibrate</span></code> takes the smallest sum of squared gaps that it finds, so
+<p>16 of the 395 numbers stayed outside, and nothing that may move brings them all in. <code class="docutils literal notranslate"><span class="pre">calibrate</span></code> takes the smallest sum of squared gaps that it finds, so
 bringing one of them in would take others further from the survey. Most rest on few people or few hours. These say something:</p>
 <ul class="simple">
-<li><p><strong>Students who go to work.</strong> Of the university students who went to work or class on a day, one in four went to work, and almost nobody in
-the model. Of the students of 2017 to 2024 who had a workplace and a school to go to, nobody only worked, so the fit took it for something that does not
-happen. Their constants are shared with school pupils who may work. Only 75 students stand behind that one in four, so we did not give them
-their own.</p></li>
+<li><p><strong>Retired people go out a little too often.</strong> They make 0.58 tours of their own a day, and 0.50 in the survey. One number for each purpose moves
+the tours of all adults, and those of the others are where they should be.</p></li>
 <li><p><strong>Pick-ups at 13:00.</strong> The model has twice as many as the survey, because it has one number for 12:00 to 14:00.</p></li>
-<li><p><strong>Tours by park-and-ride and ridehail.</strong> Some of their trips are by another mode than in the survey. Few people in the survey go this way.</p></li>
-<li><p><strong>More cars out than there are.</strong> In 3% of the homes, at some hour more cars are away than the home has. In the survey it is under 1%. Each
-person chooses a mode alone, as in ActivitySim, and does not see that the car is taken.</p></li>
-<li><p><strong>Numbers that the survey hardly holds.</strong> <code class="docutils literal notranslate"><span class="pre">calibrate</span></code> warns of 31 of the 213 shifts, because the targets <a class="reference internal" href="calibration-targets.html#does-anything-hold-this-shift"><span class="std std-ref">would hardly show it</span></a> if they
-were far off. Most are for hours when few tours leave or end, and for places within 2 km. School tours that leave after 17:00 are 0.2% of all in the survey, and in the model
+<li><p><strong>Tours by kiss-and-ride, park-and-ride and ridehail.</strong> Some of their trips are by another mode than in the survey. Few people in the survey go this way.</p></li>
+<li><p><strong>Numbers that the survey hardly holds.</strong> <code class="docutils literal notranslate"><span class="pre">calibrate</span></code> warns of 45 of the 218 shifts, because the targets <a class="reference internal" href="calibration-targets.html#does-anything-hold-this-shift"><span class="std std-ref">would hardly show it</span></a> if they
+were far off. Most are for modes that few people take, for hours when few tours leave or end, and for places within 2 km. School tours that leave after 17:00 are 0.2% of all in the survey, and in the model
 almost none.</p></li>
 <li><p><strong>Transit by the hour</strong>, as the tickets show. We left it as it is, because the tickets are for the test.</p></li>
 </ul>
@@ -1145,10 +1142,13 @@ which we corrected, and then did everything again. No number was moved to fit th
 to one year and testing on the other. But the survey's two years differ from each other (44% and 39% of the households have one car), so
 that would have tested the survey and not the model.</p></li>
 <li><p><strong>Give each number the tolerance it deserves.</strong> One that rests on 70 people moves by chance, and a model that follows it learns noise.</p></li>
-<li><p><strong>Do not let a shift turn a sign around.</strong> Without a bound, some of ours made a longer way to school attractive.</p></li>
-<li><p><strong>Look at what moved a lot.</strong> A big shift is a message from a model. In our model one in four university students
-who went to work or class did both on that day, and in the survey one in 400. The fit had only seen the places that people went to
-that day, so it never learned how rare that is.</p></li>
+<li><p><strong>Leave out what nothing may move.</strong> How people travel on tours from work was a target of ours at first. The survey has 55 such tours, and none of
+the constants that may move is theirs. It ended a hair outside its tolerance. To win that hair, <code class="docutils literal notranslate"><span class="pre">calibrate</span></code> took six other constants to their limits.</p></li>
+<li><p><strong>Set limits.</strong> Without a bound, some of our shifts made a longer way to school attractive. And a mode's constant may move by 2 at most, so that a way of
+travel which few people of the survey chose stays a choice in your scenarios.</p></li>
+<li><p><strong>Look at what moved a lot.</strong> A big shift is a message from a model. One of ours took 4.4 from the constant of a day with both work and class,
+because the fit <a class="reference internal" href="brisbane-run.html#what-only-a-run-could-show"><span class="std std-ref">knew a school only of those who went there that day</span></a>. We repaired the model, and not only
+its constant.</p></li>
 </ul>
 </section>
 </section>
@@ -1167,14 +1167,14 @@ that day, so it never learned how rare that is.</p></li>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="brisbane-run.html">
+          <a class="prev-page" href="brisbane-cars.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">The first run</div>
+                <div class="title">Whose car is it?</div>
                 
               </div>
             </a>

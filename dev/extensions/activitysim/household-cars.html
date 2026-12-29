@@ -238,6 +238,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../../brisbane-network.html">Network</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../brisbane-estimates.html">Estimates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../brisbane-cars.html">Cars</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../brisbane-calibration.html">Calibration</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../brisbane-roads.html">Traffic</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../brisbane-reproduce.html">Reproduce</a></li>
@@ -582,7 +583,7 @@ them take one:</p>
 leave again at 16:00.</p></li>
 <li><p><strong>The others choose again, without a car.</strong> Their error terms stay, so each takes the next best.</p></li>
 </ol>
-<p>It costs little, as only homes with too few cars at some hour are worked out. In a trial with the <a class="reference internal" href="../../brisbane.html"><span class="std std-doc">Brisbane</span></a> model those
+<p>It costs little, as only homes with too few cars at some hour are worked out. In <a class="reference internal" href="../../brisbane-cars.html"><span class="std std-doc">Brisbane's model</span></a> those
 were 4 in 100, and 100,000 households took 0.3 seconds more, in a run of half a minute on 4 cores.</p>
 <p>The idea is that of Toronto's TASHA, where a home shares its cars so that its total utility is the largest
 (<a class="reference external" href="https://doi.org/10.1007/s11116-004-7962-3">Miller, Roorda and Carrasco, 2005</a>).</p>
@@ -598,14 +599,15 @@ mode, with <code class="docutils literal notranslate"><span class="pre">car</spa
 <details>
 <summary>A mode that holds drivers and passengers</summary>
 <p>A mode such as SHARED2 often holds both, and only the driver takes a car. If your survey says who drove, give the passengers a mode of
-their own, and list the modes of the drivers. If it doesn't, list only the modes that take a car for certain, such as driving alone and
+their own, as <a class="reference internal" href="../../brisbane-cars.html#drive-or-ride-along"><span class="std std-ref">Brisbane's model</span></a> does, and list the modes of the drivers. If it doesn't, list only the modes that take a car for certain, such as driving alone and
 park and ride.</p>
 </details>
 </section>
-<section id="estimate-it">
-<h2>Estimate it<a class="headerlink" href="#estimate-it" title="Link to this heading">¶</a></h2>
+<section id="estimate-and-calibrate-it">
+<h2>Estimate and calibrate it<a class="headerlink" href="#estimate-and-calibrate-it" title="Link to this heading">¶</a></h2>
 <p>A survey says who took a car, and from when to when. So <a class="reference internal" href="../../estimation.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code></span></a> works out whether one was left for
 each of the others, and the survey need not say it. Where it has a column <code class="docutils literal notranslate"><span class="pre">car_available</span></code> with a value, that value counts.</p>
+<p><a class="reference internal" href="../../calibration.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span></code></span></a> goes by how people travel once the cars are shared, not by who wished for one.</p>
 </section>
 <section id="what-it-leaves-out">
 <h2>What it leaves out<a class="headerlink" href="#what-it-leaves-out" title="Link to this heading">¶</a></h2>
@@ -677,7 +679,7 @@ each of the others, and the survey need not say it. Where it has a column <code 
 <li><a class="reference internal" href="#turn-it-on">Turn it on</a></li>
 <li><a class="reference internal" href="#what-the-tours-hold">What the tours hold</a></li>
 <li><a class="reference internal" href="#how-the-cars-are-shared">How the cars are shared</a></li>
-<li><a class="reference internal" href="#estimate-it">Estimate it</a></li>
+<li><a class="reference internal" href="#estimate-and-calibrate-it">Estimate and calibrate it</a></li>
 <li><a class="reference internal" href="#what-it-leaves-out">What it leaves out</a></li>
 </ul>
 </li>
