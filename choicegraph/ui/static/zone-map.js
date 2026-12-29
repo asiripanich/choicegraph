@@ -1251,7 +1251,7 @@ export function ZoneMap(props) {
   useEffect(() => setLost(false), [ground]);
   const without = kind === NONE ? "" : !globe ? `no map under the zones: ${unplaced || "they do not say where on the earth they are"}` :
     lost ? `no map under the zones: ${kind === STREETS ? "OpenStreetMap" : "its address"} does not answer. Is there a connection to the internet?` :
-    kind === STREETS || kind === OWN || quiet.asking || quiet.here ? "" : quiet.going ? "getting the quiet map of this region…" : "the quiet map of this region is not here yet: Base map gets it";
+    kind === STREETS || kind === OWN || quiet.asking || quiet.here ? "" : quiet.going ? "getting the quiet map of this region…" : !quiet.can ? "a browser tab can't fetch the quiet map" : "the quiet map of this region is not here yet: Base map gets it";
   // whose shapes they are, which are missing, and whose map lies under them
   const foot = [credit, ...[why, without].map((line) => line && line[0].toUpperCase() + line.slice(1))].filter(Boolean);
   if (ground && globe && ground.credit.text) foot.unshift(html`Map: ${ground.credit.href ? html`<a href=${ground.credit.href} target="_blank" rel="noreferrer">${ground.credit.text}</a>` : ground.credit.text}`);

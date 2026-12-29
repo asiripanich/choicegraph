@@ -4826,6 +4826,14 @@ def test_the_quiet_map_is_fetched_once_and_lies_under_the_zones_light_or_dark(sh
         (root / quiet.FILE).unlink(missing_ok=True)
 
 
+def test_a_browser_tab_does_not_say_that_it_gets_the_quiet_map(shaped, page):
+    no = {"here": None, "going": None, "failed": "", "can": False}  # what the app answers inside a tab
+    page.route("**/api/quiet?box=*", lambda route: route.fulfill(json=no))
+    go(page, shaped, "results?base=base&show=map&area=zones")
+    lies_under(page, "Quiet")
+    sees(page, "A browser tab can't fetch the quiet map", ".zm-credit")
+
+
 def test_a_map_from_an_address_of_ones_own(shaped, browser):
     asked = []
     window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
