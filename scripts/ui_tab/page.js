@@ -62,6 +62,23 @@ const ask = (what, given) => new Promise((yes, no) => {
 // ---------------------------------------------------------------------- the project as a file
 // The Files page of the app has a button for it too, where it finds this: a bar that was closed has none
 window.inTab = {
+  // the same page of the other versions of the docs site, which publish_docs.py lists in versions.json beside their folders.
+  // A page that is nowhere on such a site has none
+  async versions() {
+    const listed = await fetched(at("../../versions.json"));
+    if (!listed.ok) return [];
+    const all = (await listed.json()).filter((v) => v.app && v.name !== "stable");  // stable is a copy of the latest release
+    const latest = all.find((v) => v.name !== "dev")?.name;  // the releases stand newest first
+    const folder = new URL("..", document.baseURI).pathname.split("/").filter(Boolean).pop();
+    const here = folder === "stable" ? latest : folder;
+    if (!all.some((v) => v.name === here)) return [];
+    return all.map(({ name }) => ({
+      name,
+      here: name === here,
+      says: name === "dev" ? "not yet released" : name === latest ? "latest release" : "",
+      url: at(`../../${name}/in-your-browser/${location.search}`),
+    }));
+  },
   // folder: that of a project that the app made here from a scenario, which goes with this; without it, the project of the page
   async download(folder) {
     const { name, body } = await ask("zip", { folder });
