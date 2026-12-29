@@ -4,8 +4,8 @@
 
 SITE is the built html folder, PAGES the gh-pages checkout, NAME the folder to
 fill ("dev" or a release such as "0.1.0"). --stable also copies the site to
-"stable". Then versions.json (read by the version picker in every page) and the
-root redirect are rewritten. The site's address opens dev until 1.0 is released,
+"stable". Then versions.json (read by the version picker in every page, and by
+the app in a tab) and the root redirect are rewritten. The site's address opens dev until 1.0 is released,
 and stable from then on.
 """
 
@@ -50,6 +50,9 @@ def main() -> None:
     opens = names[0]
     labels = {"stable": "stable (latest release)", "dev": "dev (not yet released)"}
     versions = [{"name": n, "label": labels.get(n, n)} for n in names]
+    for version in versions:  # the page that runs the app in a tab offers those that have that page
+        if (args.pages / version["name"] / "in-your-browser" / "tab.json").is_file():
+            version["app"] = True
     (args.pages / "versions.json").write_text(json.dumps(versions, indent=1) + "\n", encoding="utf-8")
     (args.pages / "index.html").write_text(
         f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url={opens}/">'

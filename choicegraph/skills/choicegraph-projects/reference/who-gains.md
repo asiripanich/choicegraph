@@ -25,6 +25,7 @@ Everybody counts, also those who stay at home and lose nothing.
 
 All three are right, and they don't say the same. A model gives a dollar less weight for those who have more of them, so in dollars the wishes of rich people count for more. **A
 minute counts the same for everybody.** Look at the minutes and at the share of income before you call a scenario fair.
+Where some gain and others lose, all of them together can even lose money and gain time, as with cheaper transit and dearer driving at once. The page and the command then say both.
 
 ## Pick the groups
 

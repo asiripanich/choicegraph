@@ -9,8 +9,10 @@ import pytest
 
 import choicegraph as cg
 from choicegraph.cli import main
+from choicegraph.core.compare_benefits import lines
 from choicegraph.core.dashboard import benefits
 from choicegraph.core.dashboard.board import Board
+from choicegraph.core.reporting.colour import bare
 from choicegraph.errors import SpecError
 from choicegraph.ui.dashboard import SUPERSEDED, Dashboard
 from choicegraph.ui.workspace import Workspace
@@ -253,3 +255,26 @@ def test_the_command_tells_each_run_beside_the_one_that_its_scenario_starts_from
     assert money == pytest.approx([beside("base", "toll"), beside("toll", "both")], abs=1e-6)
     assert money[1] != pytest.approx(beside("base", "both"), abs=1e-3)
     assert main(["compare", "fewer", str(root), "--benefits"]) == 2  # nothing is left to tell
+
+
+@pytest.mark.parametrize(
+    "money, minutes, says",
+    [
+        (-0.0095, 1.164, "lose $0.01 a day on average, but gain 1.2 minutes."),
+        (0.31, -4.0, "gain $0.31 a day on average, but lose 4.0 minutes."),
+        (-4.08, -46.2, "lose $4.08 a day on average, worth 46 minutes."),
+        (0.002, 1.164, "neither gain nor lose a day on average, but gain 1.2 minutes."),
+        (-0.31, 0.01, "lose $0.31 a day on average."),
+        (0.31, None, "gain $0.31 a day on average."),
+        (None, -2.0, "lose 2.0 minutes a day on average."),
+    ],
+)
+def test_the_command_says_which_way_the_money_goes_and_which_way_the_minutes(city_, money, minutes, says):
+    """Money is worth less to those who have more of it, so all together can lose money and gain time."""
+    said = Board(city_).gains("base", ["toll"], run="toll")
+    for name, value in {"money": money, "minutes": minutes}.items():
+        said["total"][name] = {**said["total"][name], "value": value}
+    said |= {"in_money": money is not None, "groups": []}
+    out = "\n".join(map(bare, lines(said)))
+    assert f"Households {says}\n" in out
+    assert ("The two can differ" in out) == (", but" in says and "neither" not in says)

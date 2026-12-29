@@ -28,6 +28,7 @@ import { Legend } from "./sheet.js";
 import { StepPage } from "./step.js";
 import { SummaryPage } from "./summary-page.js";
 import "./typed.js";
+import { Version } from "./version.js";
 import { readWhole, WHOLE, wholeAddress, WholeModel } from "./whole-model.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
@@ -175,8 +176,15 @@ function App() {
     if (!where.id || !isStep(where.id)) return;
     let stop = false;  // a slow answer about the step before must not replace this one
     const q = `step?id=${encodeURIComponent(where.id)}` + (where.file ? `&file=${encodeURIComponent(where.file)}` : "");
+    const read = async () => {  // while an edit is on its way its answer comes first: what it wrote may be in this one already
+      for (;;) {
+        const s = await api(q), going = [...asked.current.values()];
+        if (stop || !going.length) return s;
+        await Promise.allSettled(going);
+      }
+    };
     // while a file does not read (it is being edited by hand) the step stays as it was, with any term being written
-    api(q).then((s) => { if (!stop) setStep((old) => s.unread && old && !old.error ? old : s); },
+    read().then((s) => { if (!stop) setStep((old) => s.unread && old && !old.error ? old : s); },
       (e) => {
         if (e.stopped) setStopped(true);
         if (!stop) setStep((old) => e.stopped && old && old.id === where.id ? old : { label: labelOf(where.id), error: String(e.message || e) });
@@ -380,7 +388,7 @@ function Top({ project, problems, screen, setScreen, open, stopped }) {
   const under = { calibration: "run", estimation: "run", summary: "results", against: "results" }[screen] || screen;  // where its way in is
   const tab = (id, name) => html`<button class="tab" aria-current=${under === id ? "page" : "false"} onClick=${() => setScreen(id)}>${name}</button>`;
   return html`<header class="top">
-    <span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span>
+    <span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span><${Version} version=${project.version} commit=${project.commit} />
     ${OTHERS ? html`<a class="others" href=${OTHERS} title="Open another project, or make one">Projects</a>` : null}<span class="proj">${project.name}</span>${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}
     <nav class="tabs" aria-label="Screens">${tab("project", "Project")}${tab("models", "Models")}${tab("scenarios", "Scenarios")}${tab("run", "Run")}${tab("results", "Results")}${tab("explain", "Explain")}</nav>
     <span class="right">${stopped ? null : project.error ? html`<span class="nofit">A file does not read</span>` :

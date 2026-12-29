@@ -473,6 +473,25 @@ def test_options_and_nests_are_moved_added_and_taken_out(app, page, city):
     sees(page, "Every step fits", "header")
 
 
+def test_what_an_edit_wrote_shows_with_its_answer_and_not_before(app, page):
+    """Else the options of a new nest are still picked while it shows, and the next move takes them along."""
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("navigation", name="Parts of the model").get_by_role("button", name="Nests").click()
+    for name in ("Walk", "Bike"):
+        page.locator(".lf", has_text=name).click()
+    page.get_by_label("New nest").fill("active")
+    answers = []
+    page.route("**/api/edit", lambda route: answers.append((route, route.fetch())))
+    with page.expect_response("**/api/step?*"):  # the page sees that the files changed, and reads the step again
+        page.get_by_role("button", name="Make a nest of them").click()
+    page.evaluate("() => new Promise((go) => setTimeout(go, 100))")
+    assert not page.locator('[data-nest="active"]').count()
+    ((route, answer),) = answers
+    route.fulfill(response=answer)
+    page.get_by_label("active, nest scale").wait_for()
+    assert not page.locator(".lf.on").count()
+
+
 def questions(page) -> list[str]:
     """What the page asks before it lets something go, from now on. The answer is always to stay."""
     asked: list[str] = []
@@ -935,6 +954,7 @@ def test_the_names_of_a_formula_show_in_words_as_names_or_as_the_text_of_the_fil
     how = page.get_by_role("group", name="How the names show")
     assert term.inner_text().split() == ["β", "b", "pass", "×", "transit", "pass"]
     term.locator(".pill").first.click()
+    page.locator(".sheet").focus()  # where Safari on a Mac puts the keyboard when a button is clicked
     how.get_by_role("button", name="Names").click()  # while it is written: that goes on
     page.locator(".fline .pill.mono", has_text="transit_pass").wait_for()
     how.get_by_role("button", name="Text").click()
@@ -2589,6 +2609,21 @@ def test_who_gains_is_told_by_group_and_by_where_they_live(tolled, page, width):
     page.reload()  # the address has it all
     card.get_by_role("listitem").filter(has_text="District").first.wait_for()
     assert page.evaluate("document.documentElement.scrollWidth") == width
+
+
+def test_who_gains_says_so_where_money_and_minutes_go_different_ways(tolled, page):
+    def turned(route):
+        said = route.fetch().json()
+        if "total" in said:
+            said["total"]["minutes"]["value"] = 1.164
+        route.fulfill(json=said)
+
+    page.route(re.compile("/gains"), turned)
+    go(page, tolled, "results?base=base&runs=toll&show=gains")
+    card = page.get_by_role("article", name="Who gains")
+    card.get_by_role("heading", name=re.compile(r"^Households lose \$")).wait_for()
+    assert "+1.2" in card.inner_text().split()
+    card.get_by_text("So all of them together lose money here, but gain time.").wait_for()
 
 
 def test_who_gains_needs_a_scenario_beside_the_base(tolled, page):
