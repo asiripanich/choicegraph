@@ -42,6 +42,7 @@ can change between releases, and no compatibility shims are kept.
 - **What an edit wrote shows in the browser app with its answer, not before it.** A new nest could show while the options that it was made of were still picked, so that the next move took them along and was refused.
 - **An edit in the browser app no longer gives way for a moment to what was read before it.** On a slow machine, an older answer could come after the next edit: the number that had just been typed jumped back, and an **Undo**
   pressed then said "the change is not there any more".
+- **The browser app opens a model whose alternatives are a grid of numbers**, such as `trip_departure_choice` of ActivitySim's model for Atlanta (`alternatives_from: {grid: ...}`). Its page said only `TypeError: unhashable type: 'dict'`.
 - **A term can be dragged to the top of the table in Firefox.** Held over the head of the table, it found no row to land before, for a head whose height is no whole number of pixels.
 - **In the Brisbane example a parent really drives the child to school.** Each child under 18 goes with a parent on the way to work, with a parent who drives only for it, or with nobody of the home,
   there and back. Two new models choose it, after the hours of the school and before the hours of work, so work fits around it, brothers and sisters share the car, and the car is out with that parent. For 93 of 100 rides of children to and from school someone of the home is on the road at that hour. It was 37, and the survey has 96.
