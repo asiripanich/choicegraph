@@ -243,6 +243,7 @@ def as_windows(monkeypatch):
     monkeypatch.setattr(files, "sys", SimpleNamespace(platform="win32"))
 
 
+_TRACE = open(f"/tmp/trace-{os.environ.get('PYTEST_XDIST_WORKER', 'main')}.txt", "w", encoding="utf-8")  # noqa: SIM115, S108
 _FULL_COLLECTIONS = {"cpu": 0.0, "start": 0.0}  # CPU seconds spent in full garbage collections so far
 
 
@@ -253,7 +254,11 @@ def _time_full_collections(phase: str, info: dict) -> None:
     if phase == "start":
         _FULL_COLLECTIONS["start"] = time.thread_time()
     else:
-        _FULL_COLLECTIONS["cpu"] += time.thread_time() - _FULL_COLLECTIONS["start"]
+        took = time.thread_time() - _FULL_COLLECTIONS["start"]
+        _FULL_COLLECTIONS["cpu"] += took
+        import threading
+
+        print(f"FULL {time.time():.2f} {took:.2f} s in {threading.current_thread().name}, {info}", file=_TRACE)
 
 
 gc.callbacks.append(_time_full_collections)
@@ -262,14 +267,8 @@ gc.callbacks.append(_time_full_collections)
 def _cpu_seconds() -> float:
     """CPU time used so far by this process (all threads) and the child processes it waited for, less the
     full garbage collections (their cost is the worker's heap, not the test that happened to set one off)."""
-    while True:
-        collections = _FULL_COLLECTIONS["cpu"]
-        t = os.times()  # makes a tuple, which can itself set off a collection: that one would only be in one of the two
-        if collections == _FULL_COLLECTIONS["cpu"]:
-            return t.user + t.system + t.children_user + t.children_system - collections
-
-
-_TRACE = open(f"/tmp/trace-{os.environ.get('PYTEST_XDIST_WORKER', 'main')}.txt", "w", encoding="utf-8")  # noqa: SIM115, S108
+    t = os.times()
+    return t.user + t.system + t.children_user + t.children_system - _FULL_COLLECTIONS["cpu"]
 
 
 def _by_thread() -> dict[str, float]:
@@ -315,7 +314,7 @@ def _measure_cpu(item, phase):
     _NOW["since"] = 0.0
     took = _cpu_seconds() - start
     setattr(item, f"stash_cpu_{phase}", took)
-    if _is_quick(item) and (took > 1.2 or time.time() - wall > 1.2):
+    if _is_quick(item) and (took > 1.2 or time.time() - wall > 1.2 or took < -0.2):
         now, after = os.times(), _by_thread()
         more = {name: round(cpu - threads.get(name, 0.0), 2) for name, cpu in after.items() if cpu - threads.get(name, 0.0) > 0.05}
         kids = now.children_user + now.children_system - times.children_user - times.children_system

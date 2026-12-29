@@ -94,7 +94,10 @@ jobs:
             {"os": "windows-latest", "python": "3.11", "part": "3/4"},
             {"os": "windows-latest", "python": "3.11", "part": "4/4"}
           ]' || '[
-            {"os": "ubuntu-latest", "python": "3.12", "part": "1/1"}
+            {"os": "ubuntu-latest", "python": "3.12", "part": "1/1", "copy": 1},
+            {"os": "ubuntu-latest", "python": "3.12", "part": "1/1", "copy": 2},
+            {"os": "ubuntu-latest", "python": "3.12", "part": "1/1", "copy": 3},
+            {"os": "ubuntu-latest", "python": "3.14", "part": "1/1", "copy": 1}
           ]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -156,7 +159,7 @@ jobs:
 
       - name: Where the time went
         if: ${{ !cancelled() }}
-        run: grep -h TOOK /tmp/trace-*.txt | sort; echo; for f in /tmp/trace-*.txt; do echo "== $f"; tail -c 60000 $f; done
+        run: for f in /tmp/trace-*.txt; do echo "== $f"; grep -c FULL $f; grep FULL $f | tail -25; done; grep -h TOOK /tmp/trace-*.txt | sort -k2 | tail -80; echo; for f in /tmp/trace-*.txt; do echo "== $f"; tail -c 40000 $f; done
 
       - name: Save compiled kernels
         if: ${{ false }}
