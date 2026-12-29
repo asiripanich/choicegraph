@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e5bed0d5c282e6f6f957b3b93239dc5809cd3a12">e5bed0d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e06bfe881672f6f8cd8a25d07cd1ab5b1419aea1">e06bfe8</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -557,6 +557,9 @@ It is one job, on Python 3.14, that also clicks through the browser app in WebKi
 To test a branch on macOS first, start the run by hand (Actions &gt; tests &gt; Run workflow). A release needs a green macOS job on its exact commit.
 For a pull request, the tests on Linux and Windows are split over two and four machines, so each job runs a part of them. <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">pytest</span> <span class="pre">--runslow</span> <span class="pre">--part</span> <span class="pre">2/4</span></code> runs the same part on yours.
 The browser app has jobs of its own on Linux and Windows (<code class="docutils literal notranslate"><span class="pre">browser.yml</span></code>).
+On a pull request the first job that fails stops the others of its workflow: lint and the tests are one workflow, the browsers another. GitHub shows a stopped job
+as cancelled, which is not a pass: repair the one that failed, or press &quot;Re-run failed jobs&quot;, which runs the stopped ones again too. On <code class="docutils literal notranslate"><span class="pre">main</span></code> every job goes on to
+the end. A new push to a pull request stops the round of the one before.
 <code class="docutils literal notranslate"><span class="pre">nightly.yml</span></code> fits the estimation example at night. It skips a night when nothing but documentation changed on <code class="docutils literal notranslate"><span class="pre">main</span></code> since the last
 run that passed, so a failed night is run again until it passes. You can also start it by hand (Actions &gt; nightly &gt; Run workflow).
 A pull request that changes only documentation gets the strict docs build, the lint and the tests that read the docs instead.
