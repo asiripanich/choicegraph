@@ -65,13 +65,13 @@ On other pages:
 Pick a step on the left. One table is its model:
 
 - **A row** is a term of the utility, **a column** is an option, and **a cell** is the coefficient. Blue makes the option more likely, orange less.
-- **The colour is what the term does**, not the sign of the number. It gets stronger up to the end of the scale above the table. A pale cell
+- **The colour is what the term does**, not the sign of the number. It gets stronger up to the end of the scale below the table. A pale cell
   multiplies an amount, such as minutes or dollars, so its size does not say how much it matters. A number that makes nothing more or
   less likely, such as a divisor, has no colour.
-- **The formula is under the name of its term.** Each name in it is a pill in plain words, with a colour for whose data it is. **Names** shows the names of
-  the files instead, and **Text** the text of the file.
+- **The formula is under the name of its term.** Each name in it is a pill in plain words, with a colour for whose data it is. The switch
+  beside **Term** shows the **Names** of the files instead, or their **Text**.
 - **Click the name of a term** to see what the names in its formula are. **Find** keeps the rows with a word.
-- **Buttons over the table** (Work, School, University) are the values of a coefficient key: pick the one to see.
+- **The violet button over the table** is the segment that you see, such as Purpose: Work. Its row has the others.
 - **A nest is one column** until you open it with ▸. **1 of 5** under a number says that only one option of the closed nest has one.
   A row with one number for every column shows it once, and says so when it is only for some.
 - **Fits** or **Does not fit** is what [`choicegraph lint`](cli.md#lint) says about the step. Click it to see why. **2 problems found**, at the top
@@ -164,7 +164,7 @@ data:
 ```
 
 `pills:` has the word or two that a name shows in inside a formula, and `whose:` what one row of a table is called there, a short form that may be typed for it, and
-its picture (`house`, `person`, `route`, `arrow`, `car`, `pin`, `clock` or `table`):
+its picture (`house`, `person`, `route`, `arrow`, `car`, `pin`, `pins`, `clock` or `table`):
 
 ```yaml
 pills:

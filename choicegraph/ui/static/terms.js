@@ -3,7 +3,7 @@
 // is whole, as with a number of the table; Escape drops it. On a phone it is a page of its own.
 import { html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import * as caret from "./caret.js";
-import { giveKeyboard, leave, useDraft, useTall } from "./common.js";
+import { giveKeyboard, leave, useDraft, useTall, usePhone } from "./common.js";
 import { calledAs } from "./lines.js";
 import { Icon } from "./pills.js";
 import { faults, fresh, nameFor, suggest } from "./suggest.js";
@@ -57,17 +57,6 @@ export function useWriting() {
     setHeld({ text: null, name: "", at: null, ed: null, typed: null, here: -1, called: null, naming: false, saving: null, tried: false, ...more });
   };
   return [held, open, shut];
-}
-
-const phone = matchMedia("(max-width: 760px)");
-function usePhone() {
-  const [is, set] = useState(phone.matches);
-  useEffect(() => {
-    const on = () => set(phone.matches);
-    phone.addEventListener("change", on);
-    return () => phone.removeEventListener("change", on);
-  }, []);
-  return is;
 }
 
 // What the line under a formula says: {how: "wait" while more is to come, "no" for a fault, "new" for a number that is made, or

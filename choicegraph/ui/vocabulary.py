@@ -41,7 +41,7 @@ ZONES = "zones"
 SKIMS, CONSTANTS, HERE = "skims", "constants", ""  # whose data a name is, where that is no table's
 _KEPT = {  # these look the same in every project
     ZONES: {"word": "zone", "icon": "pin", "tint": "zone"},
-    SKIMS: {"word": "travel", "icon": "clock", "tint": "travel"},
+    SKIMS: {"word": "travel", "icon": "pins", "tint": "travel"},
     CONSTANTS: {"word": "constant", "icon": "lock", "tint": "constant"},
     HERE: {"word": "worked out here", "icon": "spark", "tint": "here"},
 }
