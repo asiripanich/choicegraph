@@ -85,7 +85,9 @@ def opened(browser, site):
     pyodide = build.PYODIDE
     if own := os.environ.get("PYODIDE"):
         (folder / "pyodide").symlink_to(Path(own).resolve())
-        pyodide = "../pyodide/"
+        pyodide = "../../pyodide/"
+    versions = [{"name": name, "label": name, "app": name != "0.3.1"} for name in ("dev", "0.4.0", "0.3.1")]
+    (folder / "versions.json").write_text(json.dumps(versions))  # as publish_docs.py writes it, beside their folders
     window = browser.new_context(viewport={"width": 1440, "height": 900})
     page = window.new_page()
     page.set_default_timeout(20 * SECONDS)
@@ -94,8 +96,8 @@ def opened(browser, site):
     page.on("console", lambda m: wrong.append(f"console: {m.text}") if m.type == "error" else None)
 
     def go(*projects: Path):
-        build.build(folder / "app", *projects, pyodide=pyodide)
-        page.goto(f"{address}/app/index.html")
+        build.build(folder / "dev" / "in-your-browser", *projects, pyodide=pyodide)
+        page.goto(f"{address}/dev/in-your-browser/index.html")
         page.wait_for_selector(".in-tab:has-text('Everything runs in this tab'), .in-tab.wrong", timeout=120 * SECONDS)
         assert "Everything runs in this tab" in page.inner_text(".in-tab")
         page.wait_for_selector(".app")
@@ -132,6 +134,11 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
     project = day_project.make(tmp_path / "myregion")
     day_project.run(project)
     page = opened(project)
+    page.locator(".ver button").click()  # which version this is, and the others that have the page
+    others = page.get_by_role("region", name="Versions")
+    assert others.locator("a[href*='in-your-browser']").all_inner_texts() == ["0.4.0 ↗"]
+    assert others.locator("b").inner_text() == "✓ dev"
+    page.keyboard.press("Escape")
     page.get_by_label("Close this bar").click()
     assert not page.is_visible(".in-tab")
     page.evaluate("location.hash = 'run'")

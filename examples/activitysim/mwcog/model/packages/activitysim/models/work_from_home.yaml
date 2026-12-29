@@ -1,0 +1,26 @@
+# from ActivitySim's work_from_home.csv
+type: mnl
+unit: persons
+filter: chooser.is_worker
+prepare:
+  derived:
+    female_worker_with_preschool_child: SEX == False
+    nonworking_adult_in_hh: household.n_ptype_4_and_is_worker - (ptype == 4) > 0
+alternatives:
+- work_at_home
+- work_away_from_home
+utilities:
+- p.coef_work_from_home_constant[alt]
+- p.coef_full_time_worker[alt] * (chooser.pemploy == 1)
+- p.coef_female_worker[alt] * (chooser.SEX == 2)
+- p.coef_female_worker_preschool_child[alt] * chooser.female_worker_with_preschool_child
+- p.coef_access_to_workplaces[alt] * chooser.workplace_location_logsum
+- p.coef_non_working_adult_in_hh[alt] * chooser.nonworking_adult_in_hh
+- p.coef_education_ba_plus[alt] * 0
+- p.coef_low_income[alt] * (chooser.income < 30000)
+- p.coef_age_lt_35[alt] * (chooser.age < 35)
+- p.coef_age_35_to_45[alt] * (35 <= chooser.age <= 45)
+- p.coef_age_45_to_55[alt] * (45 <= chooser.age <= 55)
+- p.coef_age_55_to_65[alt] * (55 <= chooser.age <= 65)
+- p.coef_age_65_plus[alt] * (chooser.age > 65)
+- p.coef_calibration[alt]

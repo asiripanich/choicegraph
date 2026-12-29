@@ -1,0 +1,71 @@
+with:
+  logsum_as: workplace_location_logsum
+
+# from ActivitySim's workplace_location.csv
+type: mnl
+unit: persons
+filter: chooser.is_worker
+alternatives_from: zones
+od:
+  orig: chooser.home_zone_id
+  period: MD
+prepare:
+  derived:
+    tour_purpose: '''work'''
+    origin: home_zone_id
+    destination: home_zone_id
+    out_period: '''AM'''
+    in_period: '''PM'''
+    duration: 21
+    start: 9
+    end: 30
+    auto_ownership: household.auto_ownership_input
+    hhsize: household.hhsize
+    num_workers: household.num_workers
+    density_index: household.home_zone_id.density_index
+    number_of_participants: 1
+    parent_tour_mode: ''''''
+    is_mandatory: 'False'
+    is_joint: 'False'
+    is_atwork_subtour: 'False'
+    is_escort: 'False'
+    escortees_in_car: 0
+    free_parking_available: 'False'
+logsums:
+  tour_mode_choice: tour_mode_choice.yaml
+logsum_inputs:
+  tour_mode_choice:
+    tour_type: ''
+    is_tour: false
+    number_of_participants: 1
+sample:
+  size: 30
+  cap_at_available: true
+  leave_out:
+  - coef_dist_female
+utilities:
+- p.coef_dist * od.DIST
+- p.coef_dist_squared * min(max(od.DIST, 0), 30) ** 2
+- p.coef_dist_cubed * min(max(od.DIST, 0), 30) ** 3
+- p.coef_dist_logged * log(1 + od.DIST)
+- p.coef_dist_low_inc * ((chooser.income_segment == 1) * od.DIST)
+- p.coef_dist_med_inc * ((chooser.income_segment == 2) * od.DIST)
+- p.coef_dist_very_high_inc * ((chooser.income_segment == 4) * od.DIST)
+- p.coef_dist_female * ((chooser.female == True) * od.DIST)
+- p.coef_dist_part_time * ((chooser.pemploy == 2) * od.DIST)
+- p.coef_dist_student * ((chooser.is_student == True) * od.DIST)
+- p.coef_dist_young * ((chooser.young == True) * od.DIST)
+- p.coef_dist_old * ((chooser.old == True) * od.DIST)
+- p.coef_dist_zero_auto * ((household.auto_ownership_input == 0) * od.DIST)
+- |-
+  log(1 + p.size_INDEMP[income_segment] * dest.INDEMP + p.size_OFFEMP[income_segment] * dest.OFFEMP + p.size_OTHEMP[income_segment] * dest.OTHEMP + p.size_RETEMP[income_segment] * dest.RETEMP)
+- p.coef_mode_logsum * logsum.tour_mode_choice
+availability: dest.INDEMP + dest.OFFEMP + dest.OTHEMP + dest.RETEMP > 0
+keys:
+  income_segment:
+    from: chooser.income_segment
+    values:
+    - 1
+    - 2
+    - 3
+    - 4

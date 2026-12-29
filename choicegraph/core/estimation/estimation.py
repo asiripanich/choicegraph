@@ -69,7 +69,8 @@ from ..steps.step_context import StepContext
 from ..steps.steps import ModelStep, StepDecl
 from ..world.inputs import SAMPLE_OPTION, need_problems
 from ..world.model_files import model_files, read_model_files
-from . import bundle, estimate, together
+from . import bundle, estimate, specifications, together
+from .specifications import Specification
 from .turns import Turns, ends_of, fill_kept, fill_links, in_turn, kept, matched, telling, worked_out
 
 if TYPE_CHECKING:
@@ -253,6 +254,8 @@ class Survey:
     notes: list[str] = field(default_factory=list)  # what the bundles may get wrong
     missing: list[str] = field(default_factory=list)  # files of inputs: and skims: that are not there
     plan: estimate.Plan | None = None  # what is fitted, once there are no problems
+    specification: Specification | None = None  # the one that is fitted, None for the project's own model
+    plain: ProjectDecl | None = None  # the survey project without it
 
     @property
     def own(self) -> list[Layer]:
@@ -262,7 +265,8 @@ class Survey:
     def lines(self) -> list[str]:
         """What it would do, for people."""
         n = len(self.models)
-        out = [f"{self.estimation.name}: {n} model{'s' if n > 1 else ''} on the tables of {self.decl.root}"]
+        one = "" if self.specification is None else f", specification {self.specification.name}"
+        out = [f"{self.estimation.name}{one}: {n} model{'s' if n > 1 else ''} on the tables of {self.decl.root}"]
         out.append(f"  runs first: {', '.join(self.runs) or 'nothing'}")
         if (sample := self.decl.options.get(SAMPLE_OPTION)) is not None:
             source = self.decl.option_sources.get(SAMPLE_OPTION)
@@ -287,10 +291,14 @@ class Survey:
         return out
 
 
-def survey(root: str | Path, name: str) -> Survey:
-    """Read the estimation `name` of the project at `root` and its survey project, and check them without data."""
+def survey(root: str | Path, name: str, specification: str | None = None) -> Survey:
+    """Read the estimation `name` of the project at `root` and its survey project, and check them without data.
+    specification: one of its specifications, which both are read with (core.estimation.specifications)."""
     here = ProjectDecl.load(root)
     est = read(here.chain, name)
+    one = specifications.read(est, specification) if specification else None
+    if one is not None:
+        here = one.over(here)
     base = Path(root).resolve()
     decl = ProjectDecl.load(est.survey)
     wrong: list[Problem] = []
@@ -301,7 +309,9 @@ def survey(root: str | Path, name: str) -> Survey:
                 f"project's; give its project.yaml extends: with the way to {base}"
             )
         )
-    decl = surveys.as_survey(decl, surveys.own_layers(decl, here))
+    decl, plain = surveys.as_survey(decl, surveys.own_layers(decl, here)), None
+    if one is not None:
+        decl, plain = one.over(decl), decl
     packages: dict[str, tuple[str, ...]] = {}
     where: dict[str, tuple[str, str]] = {}  # model as written -> (package, step)
     names = {p: step_names(p, package_roots(decl.folders, p)) for p in decl.packages}
@@ -325,7 +335,7 @@ def survey(root: str | Path, name: str) -> Survey:
         else:
             packages[owners[0]] = (*packages.get(owners[0], ()), label)
             where[w.model] = owners[0], label
-    decl = replace(decl, estimated=packages)
+    decl, plain = replace(decl, estimated=packages), None if plain is None else replace(plain, estimated=packages)
     wrong += [
         Problem(f"{est.at('models', w)}: {label} is no model but a step that computes")
         for w, (package, label) in where.items()
@@ -333,7 +343,8 @@ def survey(root: str | Path, name: str) -> Survey:
     ]
     graph = describe(decl.root, decl=decl)
     decl = replace(decl, inputs=surveys.inputs_used(decl, surveys.own_layers(decl, here), graph))
-    found = Survey(est, here, decl, graph, problems=wrong)
+    plain = None if plain is None else replace(plain, inputs=decl.inputs)
+    found = Survey(est, here, decl, graph, problems=wrong, specification=one, plain=plain)
     if not wrong:
         found.problems = _spoilers(found) or _lacking(found)
     found.missing = [*map(str, files_to_get(decl, decl.inputs, decl.options)), *missing_skims(decl, decl.options)[1]]
@@ -810,7 +821,13 @@ class Done:
     folder: Path  # runs/<name>/estimation/
     written: list[bundle.Written]
     lots: list[estimate.Lot] = field(default_factory=list)  # what came of each fit, in order
-    scenario: Path | None = None  # the scenario of the new values
+    scenario: Path | None = None  # the scenario of the new values; of a specification, beside its results
+
+
+def results(root: str | Path, name: str, specification: str | None = None) -> Path:
+    """The folder of what a fit found: runs/<estimation>/estimation/, or runs/<estimation>/specifications/<its name>/."""
+    folder = runs.run_folder(root, name)
+    return folder / OUT if specification is None else folder / specifications.FOLDER / specification
 
 
 def write_bundles(found: Survey, root: str | Path, say: Callable[[str], None] = show) -> tuple[Path, list[Any]]:
@@ -826,7 +843,8 @@ def run(found: Survey, root: str | Path, say: Callable[[str], None] = show, fit:
     folder = runs.run_folder(root, est.name)
     if any((folder / marker).exists() for marker in runs.MARKERS):
         raise SpecError(f"{folder} is a saved run; give the estimation another name, or remove that run")
-    out, partial = folder / OUT, folder / f"{OUT}.partial"
+    out = results(root, est.name, None if found.specification is None else found.specification.name)
+    partial = out.with_name(f"{out.name}.partial")
     discard(partial)
     partial.mkdir(parents=True)
     done = Done(out, [])
@@ -852,10 +870,15 @@ def run(found: Survey, root: str | Path, say: Callable[[str], None] = show, fit:
         discard(partial / "state")
         discard(out)
         insist(lambda: partial.rename(out), partial)
+        if fit and found.specification is not None and all(lot.converged for lot in done.lots):
+            from . import writing  # it reads what this writes
+
+            done.scenario = writing.try_out(writing.fit_of(root, est.name, found.specification.name))
     finally:
         discard(partial)
-        if not any(folder.iterdir()):
-            folder.rmdir()
+        for empty in dict.fromkeys((out.parent, folder)):
+            if not any(empty.iterdir()):
+                empty.rmdir()
     return done
 
 

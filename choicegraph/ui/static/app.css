@@ -73,6 +73,16 @@ b, strong { font-weight: 600; }
 .top { flex: none; height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .mark { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg, #7b2ff7, #ff2e7e 60%, #ffb21e); }
 .brand { font-weight: 600; font-size: var(--t-head); }
+.ver { position: relative; margin-left: -4px; font-size: var(--t-small); color: var(--mut); }
+.ver > a { color: inherit; text-decoration: none; }
+.ver > a .sha { color: var(--acc); text-decoration: underline; }
+.ver .pop a { color: var(--acc); }
+.ver > button { border: 0; background: transparent; border-radius: 6px; padding: 2px 4px; font: inherit; color: inherit; }
+.ver > button:hover, .ver > button[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+.ver .pop { left: 0; right: auto; width: 260px; font-size: var(--t-body); color: var(--ink); }
+.ver ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.ver li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.ver .pop p { font-size: var(--t-small); }
 .proj { font-weight: 600; margin-left: 14px; }
 .others { margin-left: 14px; color: var(--mut); text-decoration: none; }
 .others:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
@@ -518,9 +528,10 @@ p.nbar { padding-top: 12px; }
 .savebar:has(> .says) { flex-wrap: wrap; row-gap: 4px; }
 .savebar > .says { flex: 1 0 100%; }
 .savebar > .legend + .right { margin-left: 0; }
+.savebar.dirty > .right { flex: none; }  /* the words and the legend give way: a button that moved when the legend came would miss a click */
 .page > .savebar { container-type: inline-size; }
 .savebar.dirty .far { display: none; }
-.savebar.dirty > .legend { flex: 1 1 0; height: 20px; overflow: hidden; flex-wrap: wrap; justify-content: flex-end; }  /* the room that the rest leaves, so that no button moves as it comes; what does not fit goes to a second line, out of sight */
+.savebar.dirty > .legend { flex: 0 9999 auto; height: 20px; overflow: hidden; flex-wrap: wrap; justify-content: flex-end; }  /* what does not fit goes to a second line, which is out of sight */
 .savebar.dirty > .legend::before { content: ""; height: 20px; }
 .savebar.dirty > .legend > .lgd { height: 20px; }
 .sheet .legend { display: none; margin: 0; padding: 12px 42px 0; }
@@ -1173,10 +1184,21 @@ details.summary summary { cursor: pointer; }
 }
 @media (max-width: 900px) {
   .page { scroll-padding-bottom: 88px; }  /* the bar in two lines */
+  .savebar.dirty > .right { flex: 0 1 auto; }
   .rail { width: 190px; }
   .top { height: auto; min-height: 52px; flex-wrap: wrap; padding: 6px 12px; }
   .ext { display: none; }
-  .brand:has(+ .others) { display: none; }  /* else the header takes a row more */
+  .brand:has(~ .others) { display: none; }  /* else the header takes a row more */
+}
+@media (max-width: 500px) {
+  .ver .sha { display: none; }  /* dev is the link to the commit, or opens the menu that says it */
+  .ver > a { color: var(--acc); text-decoration: underline; }
+  .top { position: relative; }
+  .ver:has(> button) { position: static; }
+  .ver .pop { left: 12px; right: 12px; top: 44px; width: auto; }
+}
+@media (max-width: 380px) {
+  .brand:has(~ .ver > button) { display: none; }  /* the mark stays; else the header takes a row more */
 }
 
 /* the Results screen: the runs, and how they went */

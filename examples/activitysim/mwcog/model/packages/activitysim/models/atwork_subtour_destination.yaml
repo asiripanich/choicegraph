@@ -1,0 +1,54 @@
+# from ActivitySim's atwork_subtour_destination.csv
+type: mnl
+unit: tours
+alternatives_from: zones
+od:
+  orig: chooser.origin
+  period: MD
+filter: chooser.tour_category == 'atwork'
+prepare:
+  derived:
+    tour_purpose: '''atwork'''
+    origin: person.workplace_zone_id
+    out_period: '''MD'''
+    in_period: '''MD'''
+    auto_ownership: person.household.auto_ownership
+    hhsize: person.household.hhsize
+    num_workers: person.household.num_workers
+    age: person.age
+    value_of_time: person.value_of_time
+    density_index: person.household.home_zone_id.density_index
+    parent_tour_mode: ''''''
+    is_mandatory: 'False'
+    is_joint: 'False'
+    is_atwork_subtour: 'False'
+    is_escort: 'False'
+    free_parking_available: 'False'
+    is_university: person.is_university
+logsums:
+  tour_mode_choice: tour_mode_choice.yaml
+logsum_inputs:
+  tour_mode_choice:
+    tour_type: ''
+    is_tour: false
+    number_of_participants: 1
+    duration: 2
+sample:
+  size: 30
+  cap_at_available: true
+utilities:
+- p.coef_dist_atwork * od.DIST
+- p.coef_dist_squared_atwork * od.DIST ** 2
+- p.coef_dist_cubed_atwork * od.DIST ** 3
+- p.coef_dist_logged_atwork * log(1 + od.DIST)
+- p.coef_dist_female_atwork * ((person.female == True) * od.DIST)
+- p.coef_dist_zero_auto_atwork * ((chooser.auto_ownership == 0) * od.DIST)
+- p.coef_calib_0_1_dist_atwork * (od.DIST > 0 and od.DIST <= 1)
+- p.coef_calib_1_3_dist_atwork * (od.DIST > 1 and od.DIST <= 3)
+- p.coef_calib_3_6_dist_atwork * (od.DIST > 3 and od.DIST <= 6)
+- p.coef_calib_6_10_dist_atwork * (od.DIST > 6 and od.DIST <= 10)
+- p.coef_calib_10_15_dist_atwork * (od.DIST > 10 and od.DIST <= 15)
+- p.coef_calib_15_pl_dist_atwork * (od.DIST > 15)
+- p.coef_size_variable_atwork * log(1 + p.size_OFFEMP * dest.OFFEMP + p.size_RETEMP * dest.RETEMP)
+- p.coef_mode_choice_logsum_atwork * logsum.tour_mode_choice
+availability: dest.OFFEMP + dest.RETEMP > 0

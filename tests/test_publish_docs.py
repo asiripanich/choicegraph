@@ -34,3 +34,15 @@ def test_the_site_opens_dev_until_1_0(tmp_path, before, publish, opens):
     assert names[0] == opens
     assert set(names) == {*before, publish[0], *(["stable"] if "--stable" in publish else [])}
     assert (pages / publish[0] / "index.html").read_text() == "new"
+
+
+def test_the_versions_that_have_the_app_in_a_tab_say_so(tmp_path):
+    site, pages = tmp_path / "site", tmp_path / "pages"
+    (site / "in-your-browser").mkdir(parents=True)
+    (site / "in-your-browser" / "tab.json").write_text("{}")
+    (pages / "0.3.1").mkdir(parents=True)
+
+    subprocess.run([sys.executable, SCRIPT, site, pages, "dev"], check=True)
+
+    versions = json.loads((pages / "versions.json").read_text())
+    assert {v["name"]: v.get("app", False) for v in versions} == {"dev": True, "0.3.1": False}

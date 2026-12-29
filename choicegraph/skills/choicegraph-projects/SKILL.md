@@ -16,14 +16,14 @@ Read a reference page when you need its rules, not all of them first:
   `steps:` for one step, `coefficients:` for a few values, `extends:` for another project's files.
 - `reference/run-output.md`: what is in a run's folder, what `save:` keeps, a run that failed; `reference/commands.md`: every command with its options.
 - `reference/inputs.md`: `inputs:`, adapters, random draws, runs on a sample, constants, input checks.
-- `reference/scenarios.md`: write a scenario, compare it, warm starts; `reference/future-years.md`: a year with its own people and roads, and its policies; `reference/one-group.md`: a change for some people alone;
+- `reference/scenarios.md`: write a scenario, compare it, warm starts; `reference/future-years.md`: a year with its own people and roads, and its policies; `reference/one-group.md`: a change for some people alone; `reference/other-terms.md`: a model with other terms;
   `reference/new-base.md`: make a scenario the project; `reference/segments.md`: compare runs for a part of the population; `reference/who-gains.md`: what a scenario is worth to people; `reference/how-sure.md`: the range of a change; `reference/studies.md`: many runs with uncertain numbers drawn.
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
 - `reference/calibration.md`: `choicegraph calibrate` step by step; `reference/calibration-targets.md`: targets from a survey or any number,
   how sure one is, several models, a loop; `reference/calibration-file.md`: every key of `calibration.yaml`, and how it works.
 - `reference/estimation.md`: fit coefficients to a survey's choices with `choicegraph estimate` (experimental);
-  `reference/estimation-models.md`: destinations, tour schedules, day patterns, joint tours, stops and vehicles.
+  `reference/estimation-models.md`: destinations, tour schedules, day patterns, joint tours, stops and vehicles; `reference/compare-specifications.md`: a model written in several ways, which one fits best, and making it the project's.
 - `reference/explain.md`: ask why choosers chose what they chose, what would change it, and what cannot be explained.
 - `reference/ui.md`: the browser app, `choicegraph ui` (experimental), and what it writes; `reference/ui-project.md`, `reference/ui-model.md`, `reference/ui-run.md`, `reference/ui-results.md`, `reference/ui-map.md`: its tabs, and a change on a map.
 
@@ -142,7 +142,7 @@ coefficients:
 ```
 
 It may also hold `inputs:`, `skims:` and `options:`, and start from another scenario with `extends: 2050`: write a future year once, with its own `inputs:` and
-`skims:`, and each policy of that year as a scenario that starts from it (`reference/future-years.md`). A policy for some people alone, such as free fares from age 65, goes under `groups:`: the name of a segment of `segments.yaml`, and its own `skims: {times: }` and `constants:` (`reference/one-group.md`). It cannot change the seed, method, steps, specs or household
+`skims:`, and each policy of that year as a scenario that starts from it (`reference/future-years.md`). A policy for some people alone, such as free fares from age 65, goes under `groups:`: the name of a segment of `segments.yaml`, and its own `skims: {times: }` and `constants:` (`reference/one-group.md`). To try other terms in a model, copy its spec and CSV into `scenarios/NAME/PACKAGE/models/`, change the copy, and name the folder with `specs: NAME` (`reference/other-terms.md`); compare a policy only with a run on the same model, so start the policy from that scenario. A scenario cannot change the seed, method, steps or household
 sample: that is another project, which `extends:` the base. `--scenario` also takes the path of a scenario file kept elsewhere, which ends in `.yaml`. When the user works from 2050 from now on, `choicegraph promote 2050 --keep-as today` makes it the project: every scenario keeps its numbers and the saved runs stay good. To give it away, or to change its model alone, `choicegraph new ../bay_2050 --from . --scenario 2050 --with-inputs` saves it as a project of its own (`reference/new-base.md`).
 
 1. `choicegraph lint . --scenario NAME`.
@@ -235,10 +235,10 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
    that read their logsum), and `parameters:` for the coefficients to fit unless a model has a `<spec>.parameters.yaml`
    beside it, as an imported one does.
 3. `choicegraph lint . --estimation NAME` loads no data and says what the survey lacks. Do what it says.
-4. `choicegraph estimate NAME`, then read `runs/NAME/estimation/report.md`: what was fitted, what was held and why, and the
-   choosers left out. Tell the user all three.
-5. Try the new values as the scenario `NAME_estimated` (`choicegraph run . --scenario NAME_estimated`).
-   `choicegraph estimate NAME --accept` makes them the project's own, and leaves their errors for a study: only when the user asks.
+4. `choicegraph estimate NAME`, then read `runs/NAME/estimation/report.md`: what was fitted, what was held and why, and the choosers left out. Tell the user all three.
+5. Try the new values as the scenario `NAME_estimated` (`choicegraph run . --scenario NAME_estimated`). `choicegraph estimate NAME --accept` makes them the project's own, and leaves their errors for a study: only when the user asks.
+6. To try another term, nest or attribute, `choicegraph estimate NAME --new SPEC` copies the model to `estimations/NAME/specifications/SPEC/`. Edit it there, fit it with `--specification SPEC`, and read `--compare SPEC`: log-likelihood, BIC and a test beside the project's model. Look at the signs too.
+   Only when the user asks: `--specification SPEC --accept` puts it in place of the project's model and lists what to fit, calibrate and run again, or `--keep-as SCENARIO` makes it a scenario (compare a policy only with a run of the same model).
 
 ## The browser app
 

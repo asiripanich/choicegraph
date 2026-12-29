@@ -211,7 +211,7 @@ def edited_between(a: Results, b: Results) -> list[str]:
             read[step] = [f for f in read[step] if f in sides[early.index(True)]]
             told = [t.partition("\n")[0] for t in told]
         settings[step] = told[0] != told[1]
-    # the coefficients files that a scenario changes rows of, which every model that reads one reads changed
+    # the coefficients files that a scenario changes rows of and its own specs, which every model that reads one reads changed
     changed = list(dict.fromkeys(f for side in (was, now) for f in side.get("changed", ())))
     out += [Path(f).name for f in changed if _differ(_copy(a, f), _copy(b, f))]
     for step, files in read.items():
@@ -256,10 +256,10 @@ def _says(layer: Scenario) -> tuple:
 
 
 def _copy(side: Results, file: str) -> str | None:
-    """The hash of the numbers of a package's coefficients file as the run's own config/ has it, which is without the rows that
-    a scenario changes; None for a package that comes with choicegraph, and for a run that keeps no config/."""
+    """The hash of a package's spec, or of the numbers of its coefficients file, as the run's own config/ has it, which is without
+    what a scenario changes; None for a package that comes with choicegraph, and for a run that keeps no config/."""
     path = side.folder / runs.CONFIG / "packages" / file
-    return digest_of(path, numbers=True) if path.is_file() else None
+    return digest_of(path, numbers=path.suffix == ".csv") if path.is_file() else None
 
 
 def _own_keys(side: Results, name: str, by: list[Scenario]) -> dict | None:

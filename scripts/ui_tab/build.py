@@ -49,6 +49,7 @@ import polars as pl
 from lacks import as_here  # found on the path set above
 
 import choicegraph
+from choicegraph import built
 
 OUT = ROOT / "docs" / "_generated" / "in-your-browser"  # conf.py serves docs/_generated
 PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/"
@@ -213,6 +214,9 @@ def pack_code(file: Path) -> None:
             "METADATA": about.read_text("METADATA") or about.read_text("PKG-INFO"),
             "entry_points.txt": about.read_text("entry_points.txt"),
         }
+        if commit := built.commit():  # not a release: as an install from git says it, which the app shows
+            vcs = {"vcs": "git", "commit_id": commit}
+            said["direct_url.json"] = json.dumps({"url": "https://github.com/asiripanich/choicegraph", "vcs_info": vcs})
         for name, text in said.items():
             z.writestr(f"choicegraph-{about.version}.dist-info/{name}", text or "")
         for name in ("tab.py", "lacks.py"):

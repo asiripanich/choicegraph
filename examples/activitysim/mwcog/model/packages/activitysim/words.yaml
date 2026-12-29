@@ -1,0 +1,21 @@
+# plain words for the browser app (`choicegraph ui`): the cost has a coefficient of its own in these models
+terms:
+  tour_mode_choice.coef_ivt: Travel time
+  tour_mode_choice.coef_ivt_2: Travel time 2
+  tour_mode_choice.coef_ivt_3: Travel time 3
+  tour_mode_choice.coef_ivt_4: Travel time 4
+  tour_mode_choice.coef_ivt_5: Travel time 5
+  tour_mode_choice.coef_ivt_6: Travel time 6
+  tour_mode_choice.coef_ivt_7: Travel time 7
+  tour_mode_choice.coef_ivt_8: Travel time 8
+  tour_mode_choice.coef_ivt_9: Travel time 9
+  tour_mode_choice.coef_ivt_10: Travel time 10
+  tour_mode_choice.coef_ivt_11: Travel time 11
+  tour_mode_choice.coef_ivt_12: Travel time 12
+  tour_mode_choice.coef_ivt_13: Travel time 13
+  tour_mode_choice.coef_ivt_14: Travel time 14
+  tour_mode_choice.coef_ivt_15: Travel time 15
+  tour_mode_choice.coef_ivt_16: Travel time 16
+  tour_mode_choice.coef_ivt_17: Travel time 17
+  tour_mode_choice.coef_ivt_18: Travel time 18
+  tour_mode_choice.coef_ivt_19: Travel time 19

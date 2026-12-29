@@ -58,6 +58,11 @@ this one**: the page then starts from a copy of the list, and nothing that was h
 
 The box at the top says whether it is ready to start, and what is wrong if not. Each edit is written at once, and comments in the file stay.
 
+## Try other terms
+
+**Specifications**, beside **Set-up**, has copies of the model with other terms or nests. Each is fitted to the same survey, to see which one explains best what people
+chose, and one of them can become your project's model: [Compare specifications](compare-specifications.md).
+
 ## Read what it found
 
 **Start the fit** takes seconds for a small model, and a minute or so for one with hundreds of numbers. The result then opens:

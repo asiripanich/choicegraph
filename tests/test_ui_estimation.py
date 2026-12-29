@@ -1,10 +1,6 @@
 """`choicegraph ui`: an estimation, from what it can be fitted to until its values are the project's own."""
 
-import json
-import shutil
-import sys
 import time
-from pathlib import Path
 
 import polars as pl
 import pytest
@@ -13,12 +9,8 @@ import choicegraph as cg
 from choicegraph._yaml import load_yaml
 from choicegraph.cli import main
 from choicegraph.core.settings.project_decl import ProjectDecl
-from choicegraph.ui.answers import Answers
-from choicegraph.ui.workspace import Workspace
+from estimation_app import App, Tab
 from surveydata import make_city, make_survey
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ui_tab"))
-import tab  # found on the path set above
 
 HOUSEHOLDS = 400
 OBSERVED = {"tour_mode": {"observed": "tours.said"}}
@@ -38,30 +30,6 @@ def tours(tmp_path_factory):
 def city(tours, tmp_path):
     make_survey(tmp_path / "survey", *tours, ", said, size")
     return make_city(tmp_path / "city", HOUSEHOLDS)
-
-
-class App:
-    """The app's answers, as the page gets them."""
-
-    def __init__(self, root):
-        self.root, self.answers = root, Answers(Workspace(root))
-
-    def ask(self, route, **query):
-        said = {k: v if isinstance(v, str) else json.dumps(v) for k, v in query.items()}
-        return self._read(self.answers.to_question(f"estimation/{route}", said))
-
-    def do(self, op, name="modes", **body):
-        return self._read(self.answers.to_order("estimation", {"op": op, "name": name, **body}))
-
-    def send(self, route, **body):
-        return self._read(self.answers.to_order(route, body))
-
-    @staticmethod
-    def _read(answer):
-        status, text = answer
-        json.loads(text, parse_constant=pytest.fail)  # no NaN, which a browser can't read
-        said = json.loads(text)
-        return said if status == 200 else said["error"]
 
 
 @pytest.fixture
@@ -242,29 +210,16 @@ def test_it_runs_in_a_process_of_its_own_and_can_be_stopped(app):
 def test_in_a_browser_tab_the_worker_of_a_run_does_the_fit(app, city, tmp_path, monkeypatch):
     """scripts/ui_tab/tab.py: no process is started there. The page takes the order to a worker, and what it says back."""
     new(app)
-    worker = shutil.copytree(city, tmp_path / "worker" / "city")
-    shutil.copytree(tmp_path / "survey", tmp_path / "worker" / "survey")
-    for name in ("stdout", "stderr"):
-        monkeypatch.setattr(sys, name, getattr(sys, name))  # which the command changes, as it does the folder
-    monkeypatch.chdir(tmp_path)
-    asked = []
-    there = tab.App(str(city), lambda **more: asked.append(more))
+    there = Tab(city, tmp_path / "worker", monkeypatch)
+    assert there.send("estimate", name="modes")["status"] == "running"
+    assert "still going" in there.send("run", name="beside") and len(there.asked) == 1
+    assert there.send("estimate", stop=True)["status"] == "stopped" and there.asked[1] == {"stop": 1}
+    there.app.runner.heard(1, {"text": "late", "code": 0})
+    assert "late" not in there.ask("going")["lines"]
 
-    def ask(route, body=None):
-        status, text = there.answer(route, {}, None if body is None else json.dumps(body))
-        return json.loads(text) if status == 200 else json.loads(text)["error"]
-
-    assert ask("estimate", {"name": "modes"})["status"] == "running"
-    assert "still going" in ask("run", {"name": "beside"}) and len(asked) == 1
-    assert ask("estimate", {"stop": True})["status"] == "stopped" and asked[1] == {"stop": 1}
-    there.runner.heard(1, {"text": "late", "code": 0})
-    assert "late" not in ask("estimation/going")["lines"]
-
-    assert ask("estimate", {"name": "modes"})["status"] == "running"
-    order = asked[-1]
-    argv = [str(worker) if a == str(there.runner.root) else a for a in order["argv"]]
-    tab.run(str(worker), argv, order["files"], order["gone"], lambda **said: there.runner.heard(order["run"], said))
-    now = ask("estimation/going")
+    assert there.send("estimate", name="modes")["status"] == "running"
+    there.work()
+    now = there.ask("going")
     assert now["status"] == "finished", now["lines"]
     assert "coefficients fitted" in "\n".join(now["lines"])
     assert (city / "runs/modes/estimation/report.md").is_file()

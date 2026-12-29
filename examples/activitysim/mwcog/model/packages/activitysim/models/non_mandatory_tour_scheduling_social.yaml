@@ -1,0 +1,99 @@
+use: non_mandatory_tour_scheduling
+
+# from ActivitySim's tour_scheduling_nonmandatory_social.csv
+type: mnl
+unit: tours
+filter: (chooser.tour_category == 'non_mandatory') and chooser.tour_type == 'social'
+alternatives_from: tdd_alts
+files:
+  tdd_alts: tour_departure_and_duration_alternatives.csv
+sequence:
+  rounds: tour_num
+  timetable: person
+  carry:
+  - start
+  - end
+  keep:
+  - start
+  - end
+  - duration
+prepare:
+  derived:
+    num_adults: person.household.num_adults
+    retired_adults_only_hh: person.household.retired_adults_only_hh
+    auto_ownership: person.household.auto_ownership
+    num_person_joint_tours: person.n_joint
+    origin_to_destination_distance: skim('SOV_DIST', 'MD', person.home_zone_id, destination)
+utilities:
+- |-
+  p.coef_social_person_less_than_18_years_old_duration_less_than_1_hr_30_minutes_linear * where(alt.duration < 3 and person.age < 18, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_social_person_less_than_18_years_old_duration_greater_than_1_hr_30_minutes_linear * where(alt.duration > 3 and person.age < 18, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_social_non_working_senior_or_retiree_duration_less_than_1_hr_30_minutes_linear * where(alt.duration < 3 and person.ptype == 5, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_social_retiree_or_non_working_senior_only_HH_duration_less_than_1_hr_30_minutes_linear * where(chooser.retired_adults_only_hh and alt.duration < 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_social_zero_auto_households_duration_less_than_1_hr_30_minutes_linear * where(chooser.auto_ownership == 0 and alt.duration < 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_social_zero_auto_households_duration_greater_than_1_hr_30_minutes_linear * where(chooser.auto_ownership == 0 and alt.duration > 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_social_number_of_auto_more_than_number_of_adults_duration_less_than_1_hr_30_minutes_linear * where((chooser.auto_ownership > 0 and chooser.auto_ownership > chooser.num_adults) and alt.duration < 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_social_number_of_auto_more_than_number_of_adults_duration_greater_than_1_hr_30_minutes_linear * where((chooser.auto_ownership > 0 and chooser.auto_ownership > chooser.num_adults) and alt.duration > 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_social_auto_distance_duration_less_than_1_hr_linear * where(alt.duration < 3, (where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0)) * chooser.origin_to_destination_distance, 0)
+- |-
+  p.coef_social_auto_distance_duration_greater_than_1_hr_linear * where(alt.duration > 3, (where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0)) * chooser.origin_to_destination_distance, 0)
+- |-
+  p.coef_social_time_pressure_duration_less_than_1_hr * (where(alt.duration < 3, min(3 - alt.duration, 47), 0) * (log(30 * (tt.longest_free / (1.0 + chooser.tour_count - chooser.tour_num))) / 2.302585092994046))
+- |-
+  p.coef_social_time_pressure_duration_greater_than_1_hr * (where(alt.duration > 3, min(alt.duration - 3, 47), 0) * (log(30 * (tt.longest_free / (1.0 + chooser.tour_count - chooser.tour_num))) / 2.302585092994046))
+- |-
+  p.coef_social_number_of_additional_individual_social_and_dicretionary_tours_duration_less_than_1_hr * where(alt.duration < 3, (where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0)) * person.num_add_soc_discr_tours, 0)
+- |-
+  p.coef_social_departure_constant_shift_for_every_30_minutes_before_8_30_am_linear * ((alt.start < 12) * (min(12 - alt.start, 48) * (alt.start < 12) + min(alt.start - 48, 48) * (alt.start > 48)))
+- p.coef_social_departure_constant_before_9_am * (alt.start < 13)
+- p.coef_social_departure_constant_9_am_to_9_30_am * (alt.start == 13)
+- |-
+  p.coef_social_departure_constant_shift_for_every_30_minutes_before_5_pm_linear * where(alt.start < 29, where(alt.start < 29, min(29 - alt.start, 8), 0) + where(alt.start > 34, min(alt.start - 34, 6), 0), 0)
+- p.coef_social_departure_constant_before_5_30_pm * (alt.start < 30)
+- p.coef_social_departure_constant_5_30_pm_to_6_pm * (alt.start == 30)
+- p.coef_social_departure_constant_6_pm_to_6_30_pm * (alt.start == 31)
+- p.coef_social_departure_constant_6_30_pm_to_7_pm * (alt.start == 32)
+- p.coef_social_departure_constant_7_pm_to_7_30_pm * (alt.start == 33)
+- p.coef_social_departure_constant_after_7_30_pm * (alt.start > 33)
+- |-
+  p.coef_social_departure_constant_shift_for_every_30_minutes_after_8_pm_linear * where(alt.start > 34, where(alt.start < 29, min(29 - alt.start, 8), 0) + where(alt.start > 34, min(alt.start - 34, 6), 0), 0)
+- p.coef_social_arrival_constant_3_pm_to_3_30_pm * (alt.end == 25)
+- p.coef_social_arrival_constant_3_30_pm_to_4_pm * (alt.end == 26)
+- p.coef_social_arrival_constant_4_pm_to_4_30_pm * (alt.end == 27)
+- p.coef_social_arrival_constant_5_pm_to_6_pm * (alt.end >= 29 and alt.end <= 30)
+- |-
+  p.coef_social_arrival_constant_shift_for_every_30_minutes_before_8_pm_linear * where(alt.end < 35, where(alt.end < 35, min(35 - alt.end, 48), 0) + where(alt.end > 40, min(alt.end - 40, 48), 0), 0)
+- p.coef_social_arrival_constant_before_8_30_pm * (alt.end < 36)
+- p.coef_social_arrival_constant_8_30_pm_to_9_pm * (alt.end == 36)
+- p.coef_social_arrival_constant_9_pm_to_9_30_pm * (alt.end == 37)
+- p.coef_social_arrival_constant_9_30_pm_to_10_pm * (alt.end == 38)
+- p.coef_social_arrival_constant_10_pm_to_10_30_pm * (alt.end == 39)
+- p.coef_social_arrival_constant_after_10_30_pm * (alt.end > 39)
+- |-
+  p.coef_social_arrival_constant_shift_for_every_30_minutes_after_11_pm_linear * where(alt.end > 40, where(alt.end < 35, min(35 - alt.end, 48), 0) + where(alt.end > 40, min(alt.end - 40, 48), 0), 0)
+- |-
+  p.coef_social_duration_constant_shift_for_every_30_minutes_less_than_2_hr_30_minutes_linear * where(alt.duration < 5, where(alt.duration < 5, min(5 - alt.duration, 47), 0) + where(alt.duration > 7, min(alt.duration - 7, 47), 0), 0)
+- p.coef_social_duration_constant_less_than_3_hours * (alt.duration < 6)
+- p.coef_social_duration_constant_3_hours * (alt.duration == 6)
+- p.coef_social_duration_constant_3_hrs_30_minutes * (alt.duration == 7)
+- p.coef_social_duration_constant_4_hours_or_more * (alt.duration > 7)
+- |-
+  p.coef_social_duration_constant_shift_for_every_30_minutes_more_than_4_hr_30_minutes_linear * where(alt.duration > 8, where(alt.duration < 5, min(5 - alt.duration, 47), 0) + where(alt.duration > 8, min(alt.duration - 8, 47), 0), 0)
+- p.coef_social_calibration_constant_duration_1 * (alt.duration == 0)
+- p.coef_social_calibration_constant_duration_2 * (alt.duration == 1)
+- p.coef_social_calibration_constant_duration_3 * (alt.duration == 2)
+- p.coef_social_calibration_constant_duration_4 * (alt.duration == 3)
+- p.coef_social_calibration_constant_duration_5 * (alt.duration == 4)
+- p.coef_social_calibration_constant_duration_6 * (alt.duration == 5)
+- p.coef_social_calibration_constant_duration_7 * (alt.duration == 6)
+- p.coef_social_calibration_constant_duration_8 * (alt.duration == 7)
+- p.coef_social_calibration_constant_duration_9 * (alt.duration == 8)
+availability: tt.fits

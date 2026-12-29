@@ -1,0 +1,256 @@
+# columns of the input tables (settings.yaml input_table_list) and what models write on them
+entities:
+  households:
+    key: household_id
+    attrs:
+      income: null
+      hhsize: null
+      HHT: null
+      auto_ownership_input: null
+      num_workers: null
+      hh_value_of_time_draw:
+        draw:
+          normal: hh_value_of_time
+      auto_ownership: null
+      joint_tour_frequency: null
+    derived:
+      income_in_thousands: max(income / 1000, 0)
+      income_segment: where(income_in_thousands <= 30, 1, where(income_in_thousands <= 60, 2, where(income_in_thousands
+        <= 100, 3, 4)))
+      median_value_of_time: where(income_segment == 1, 6.01, where(income_segment == 2, 8.81, where(income_segment
+        == 3, 10.44, where(income_segment == 4, 12.86, None))))
+      hh_value_of_time: min(max(exp(log(median_value_of_time * 0.684) + 0.85 * hh_value_of_time_draw), 1), 50)
+      num_non_workers: hhsize - num_workers
+      num_drivers: count(members, 16 <= age)
+      num_adults: count(members, adult)
+      num_children: count(members, not adult)
+      num_young_children: count(members, age <= 5)
+      num_children_5_to_15: count(members, 5 <= age and age <= 15)
+      num_children_16_to_17: count(members, 16 <= age and age <= 17)
+      num_college_age: count(members, 18 <= age and age <= 24)
+      num_young_adults: count(members, 25 <= age and age <= 34)
+      non_family: HHT == 4 or HHT == 5 or HHT == 6 or (HHT == 7)
+      family: HHT == 1 or HHT == 2 or HHT == 3
+      home_is_urban: home_zone_id.area_type < 4
+      home_is_rural: home_zone_id.area_type > 6
+      hh_work_auto_savings_ratio: sum(members, work_auto_savings_ratio)
+      num_under16_not_at_school: sum(members, under16_not_at_school)
+      num_travel_active: sum(members, travel_active)
+      num_travel_active_adults: sum(members, adult and travel_active)
+      num_travel_active_preschoolers: sum(members, ptype == 8 and travel_active)
+      num_travel_active_children: num_travel_active - num_travel_active_adults
+      num_travel_active_non_preschoolers: num_travel_active - num_travel_active_preschoolers
+      participates_in_jtf_model: num_travel_active > 1 and num_travel_active_non_preschoolers > 0
+      n_ptype_4: count(members, ptype == 4)
+      n_ptype_5: count(members, ptype == 5)
+      n_ptype_8: count(members, ptype == 8)
+      n_ptype_6: count(members, ptype == 6)
+      n_ptype_7: count(members, ptype == 7)
+      n_pemploy_1: count(members, pemploy == 1)
+      n_pemploy_2: count(members, pemploy == 2)
+      n_ptype_3: count(members, ptype == 3)
+      n_ptype_8_and_cdap_activity_H: count(members, ptype == 8 and cdap_activity == 'H')
+      n_ptype_7_and_cdap_activity_H: count(members, ptype == 7 and cdap_activity == 'H')
+      cdap_home_full_max3: min(max(count(members, pemploy == 1 and cdap_activity == 'H'), 0), 3)
+      cdap_home_part_max3: min(max(count(members, pemploy == 2 and cdap_activity == 'H'), 0), 3)
+      cdap_home_nonwork_max3: min(max(count(members, ptype == 4 and cdap_activity == 'H'), 0), 3)
+      cdap_home_retired_max3: min(max(count(members, ptype == 5 and cdap_activity == 'H'), 0), 3)
+      cdap_home_univ_driving_max3: min(max(count(members, (ptype == 3 or ptype == 6) and cdap_activity == 'H'),
+        0), 3)
+      cdap_home_nondriving_child_max3: min(max(count(members, (ptype == 7 or ptype == 8) and cdap_activity == 'H'),
+        0), 3)
+      cdap_nonmand_full_max3: min(max(count(members, pemploy == 1 and cdap_activity == 'N'), 0), 3)
+      cdap_nonmand_part_max3: min(max(count(members, pemploy == 2 and cdap_activity == 'N'), 0), 3)
+      cdap_nonmand_nonwork_max3: min(max(count(members, ptype == 4 and cdap_activity == 'N'), 0), 3)
+      cdap_nonmand_retired_max3: min(max(count(members, ptype == 5 and cdap_activity == 'N'), 0), 3)
+      cdap_nonmand_univ_driving_max3: min(max(count(members, (ptype == 3 or ptype == 6) and cdap_activity == 'N'),
+        0), 3)
+      cdap_nonmand_nondriving_child_max3: min(max(count(members, (ptype == 7 or ptype == 8) and cdap_activity ==
+        'N'), 0), 3)
+      cdap_mand_full_max3: min(max(count(members, pemploy == 1 and cdap_activity == 'M'), 0), 3)
+      cdap_mand_univ_driving_max3: min(max(count(members, (ptype == 3 or ptype == 6) and cdap_activity == 'M'),
+        0), 3)
+      cdap_mand_nondriving_child_max3: min(max(count(members, (ptype == 7 or ptype == 8) and cdap_activity == 'M'),
+        0), 3)
+      point_person: sum(members, where(PNUM == 1, person_id, 0))
+      n_ptype_1: count(members, ptype == 1)
+      n_ptype_2: count(members, ptype == 2)
+      num_hh_joint_tours: sum(members, num_joint_tours_led)
+      n_n_tour_category_joint: sum(members, n_tour_category_joint)
+      n_n_tour_category_joint_and_tour_type_shop: sum(members, n_tour_category_joint_and_tour_type_shoppi)
+      n_n_tour_category_joint_and_tour_type_eato: sum(members, n_tour_category_joint_and_tour_type_eatout)
+      n_n_tour_category_joint_and_tour_type_main: sum(members, n_tour_category_joint_and_tour_type_maint)
+      n_n_tour_category_joint_and_tour_type_soci: sum(members, n_tour_category_joint_and_tour_type_social)
+      n_n_tour_category_joint_and_tour_type_othd: sum(members, n_tour_category_joint_and_tour_type_othdis)
+      n_pstudent_3: count(members, pstudent != 3)
+      n_age_5: count(members, age < 5)
+      n_age_5_and_age_16: count(members, age >= 5 and age < 16)
+      n_age_16: count(members, age >= 16)
+      n_n_tour_type_shopping: sum(members, n_tour_type_shopping)
+      n_n_tour_type_othmaint: sum(members, n_tour_type_othmaint)
+  persons:
+    key: person_id
+    attrs:
+    - age
+    - PNUM
+    - sex
+    - pemploy
+    - ptype
+    - pstudent_input
+    - free_parking_at_work
+    - cdap_activity
+    - mandatory_tour_frequency
+    - non_mandatory_tour_frequency
+    derived:
+      age_16_to_19: 16 <= age <= 19
+      age_16_p: age >= 16
+      adult: age >= 18
+      male: sex == 1
+      female: sex == 2
+      has_non_worker: household.n_ptype_4 - (ptype == 4) > 0
+      has_retiree: household.n_ptype_5 - (ptype == 5) > 0
+      has_preschool_kid: household.n_ptype_8 - (ptype == 8) > 0
+      has_driving_kid: household.n_ptype_6 - (ptype == 6) > 0
+      has_school_kid: household.n_ptype_7 - (ptype == 7) > 0
+      has_full_time: household.n_pemploy_1 - (pemploy == 1) > 0
+      has_part_time: household.n_pemploy_2 - (pemploy == 2) > 0
+      has_university: household.n_ptype_3 - (ptype == 3) > 0
+      student_is_employed: (ptype == 3 or ptype == 6) and (pemploy == 1 or pemploy == 2)
+      nonstudent_to_school: (ptype == 1 or ptype == 2 or ptype == 4 or (ptype == 5)) and (pstudent_input == 1 or
+        pstudent_input == 2)
+      pstudent: where(age > 5, where(ptype != 6 and ptype != 7, where(ptype != 1, where(ptype != 3, pstudent_input,
+        2), 3), 1), 1)
+      is_student: where(age > 5, where(ptype != 6 and ptype != 7, where(ptype != 1, where(ptype != 3, pstudent_input,
+        2), 3), 1) == 1 or where(ptype != 6 and ptype != 7, where(ptype != 1, where(ptype != 3, pstudent_input,
+        2), 3), 1) == 2, True)
+      is_gradeschool: pstudent == 1 and age <= 14
+      is_highschool: pstudent == 1 and age > 14
+      is_university: pstudent == 2
+      school_segment: where(is_university, 3, where(is_highschool, 2, where(is_gradeschool, 1, 0)))
+      is_worker: pemploy == 1 or pemploy == 2
+      home_zone_id: household.home_zone_id
+      value_of_time: where(age >= 18, household.hh_value_of_time, household.hh_value_of_time * 0.667)
+      distance_to_school: where(school_zone_id >= 0, skim('DIST', 'MD', home_zone_id, school_zone_id), None)
+      roundtrip_auto_time_to_school: where(school_zone_id >= 0, skim('SOV_TIME', 'MD', home_zone_id, school_zone_id)
+        + skim('SOV_TIME', 'MD', school_zone_id, home_zone_id), 0)
+      distance_to_work: where(workplace_zone_id >= 0, skim('DIST', 'MD', home_zone_id, workplace_zone_id), None)
+      workplace_in_cbd: where(workplace_zone_id.area_type < 2, True, False)
+      work_zone_area_type: workplace_zone_id.area_type
+      roundtrip_auto_time_to_work: where(workplace_zone_id >= 0, skim('SOV_TIME', 'MD', home_zone_id, workplace_zone_id)
+        + skim('SOV_TIME', 'MD', workplace_zone_id, home_zone_id), 0)
+      work_auto_savings: where(is_worker, where(skim('WLK_TRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) /
+        100 > 0 and skim('WLK_TRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) / 100 > 0, min(skim('WLK_TRN_WLK_IVT',
+        'MD', home_zone_id, workplace_zone_id) / 100 + skim('WLK_TRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id)
+        / 100 + (skim('WLK_TRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) / 100 + skim('WLK_TRN_WLK_IWAIT',
+        'MD', workplace_zone_id, home_zone_id) / 100) + (skim('WLK_TRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id)
+        / 100 + skim('WLK_TRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) / 100) + (skim('WLK_TRN_WLK_WAUX',
+        'MD', home_zone_id, workplace_zone_id) / 100 + skim('WLK_TRN_WLK_WAUX', 'MD', workplace_zone_id, home_zone_id)
+        / 100) + (skim('WLK_TRN_WLK_WACC', 'MD', home_zone_id, workplace_zone_id) / 100 + skim('WLK_TRN_WLK_WACC',
+        'MD', workplace_zone_id, home_zone_id) / 100) + (skim('WLK_TRN_WLK_WEGR', 'MD', home_zone_id, workplace_zone_id)
+        / 100 + skim('WLK_TRN_WLK_WEGR', 'MD', workplace_zone_id, home_zone_id) / 100), where(60 * skim('DISTWALK',
+        'MD', home_zone_id, workplace_zone_id) / 3 > 0 and 60 * skim('DISTWALK', 'MD', workplace_zone_id, home_zone_id)
+        / 3 > 0, 60 * skim('DISTWALK', 'MD', home_zone_id, workplace_zone_id) / 3 + 60 * skim('DISTWALK', 'MD',
+        workplace_zone_id, home_zone_id) / 3, 999)), where(60 * skim('DISTWALK', 'MD', home_zone_id, workplace_zone_id)
+        / 3 > 0 and 60 * skim('DISTWALK', 'MD', workplace_zone_id, home_zone_id) / 3 > 0, 60 * skim('DISTWALK',
+        'MD', home_zone_id, workplace_zone_id) / 3 + 60 * skim('DISTWALK', 'MD', workplace_zone_id, home_zone_id)
+        / 3, 999)) - roundtrip_auto_time_to_work, 0)
+      work_auto_savings_ratio: min(max(work_auto_savings / 120.0, -1.0), 1.0)
+      travel_active: cdap_activity != 'H'
+      under16_not_at_school: (ptype == 7 or ptype == 8) and (cdap_activity == 'N' or cdap_activity == 'H')
+      has_preschool_kid_at_home: household.n_ptype_8_and_cdap_activity_H - (ptype == 8 and cdap_activity == 'H')
+        > 0
+      has_school_kid_at_home: household.n_ptype_7_and_cdap_activity_H - (ptype == 7 and cdap_activity == 'H') >
+        0
+      work_and_school_and_worker: mandatory_tour_frequency == 'work_and_school' and is_worker
+      work_and_school_and_student: mandatory_tour_frequency == 'work_and_school' and is_student
+      num_mand: count(tours, tour_category == 'mandatory')
+      num_work_tours: count(tours, tour_type == 'work')
+      num_joint_tours: count(joint_tours)
+      num_non_mand: count(tours, tour_category == 'non_mandatory')
+      num_escort_tours: count(tours, tour_type == 'escort')
+      num_eatout_tours: count(tours, tour_type == 'eatout')
+      num_shop_tours: count(tours, tour_type == 'shopping')
+      num_maint_tours: count(tours, tour_type == 'othmaint')
+      num_discr_tours: count(tours, tour_type == 'othdiscr')
+      num_social_tours: count(tours, tour_type == 'social')
+      num_non_escort_tours: num_non_mand - num_escort_tours
+      num_joint_tours_led: count(tours, tour_category == 'joint')
+      n_joint: count(joint_tours)
+      n_tour_category_joint: count(tours, tour_category == 'joint')
+      n_tour_category_joint_and_tour_type_shoppi: count(tours, tour_category == 'joint' and tour_type == 'shopping')
+      n_tour_category_joint_and_tour_type_eatout: count(tours, tour_category == 'joint' and tour_type == 'eatout')
+      n_tour_category_joint_and_tour_type_maint: count(tours, tour_category == 'joint' and tour_type == 'maint')
+      n_tour_category_joint_and_tour_type_social: count(tours, tour_category == 'joint' and tour_type == 'social')
+      n_tour_category_joint_and_tour_type_othdis: count(tours, tour_category == 'joint' and tour_type == 'othdiscr')
+      n_joint_tour_tour_type_othdiscr: count(joint_tours, tour.tour_type == 'othdiscr')
+      n_joint_tour_tour_type_othmaint_or_tour_tour_typ: count(joint_tours, tour.tour_type == 'othmaint' or tour.tour_type
+        == 'shopping' or tour.tour_type == 'eatout')
+      n_where_tour_category_atwork_where_tour_ty: count(tours, where(tour_category != 'atwork', where(tour_type
+        != 'school' or not person.is_university, tour_type, 'univ'), 'atwork') == 'school')
+      n_not_tour_category_joint_and_tour_type_sh: count(tours, not tour_category == 'joint' and tour_type == 'shopping')
+      n_not_tour_category_joint_and_tour_type_ot: count(tours, not tour_category == 'joint' and tour_type == 'othmaint')
+      n_not_tour_category_joint_and_tour_type_ea: count(tours, not tour_category == 'joint' and tour_type == 'eatout')
+      n_not_tour_category_joint_and_tour_type_so: count(tours, not tour_category == 'joint' and tour_type == 'social')
+      n_tour_type_shopping: count(tours, tour_type == 'shopping')
+      n_tour_type_othmaint: count(tours, tour_type == 'othmaint')
+  zones:
+    key: zone_id
+    attrs:
+    - TAZ
+    - DISTRICT
+    - SD
+    - county_id
+    - TOTHH
+    - TOTPOP
+    - TOTACRE
+    - RESACRE
+    - CIACRE
+    - TOTEMP
+    - AGE0519
+    - RETEMPN
+    - FPSEMPN
+    - HEREMPN
+    - OTHEMPN
+    - AGREMPN
+    - MWTEMPN
+    - PRKCST
+    - OPRKCST
+    - area_type
+    - HSENROLL
+    - COLLFTE
+    - COLLPTE
+    - TOPOLOGY
+    - TERMINAL
+    derived:
+      household_density: TOTHH / (RESACRE + CIACRE)
+      employment_density: TOTEMP / (RESACRE + CIACRE)
+      density_index: household_density * employment_density / max(household_density + employment_density, 1)
+  land_use_taz:
+    key: TAZ
+    attrs: []
+  tours:
+    key: tour_id
+    derived:
+      primary_purpose: where(tour_category != 'atwork', where(tour_type != 'school' or not person.is_university,
+        tour_type, 'univ'), 'atwork')
+  trips:
+    key: trip_id
+    derived:
+      primary_purpose: tour.primary_purpose
+      number_of_participants: tour.number_of_participants
+      tour_mode: tour.tour_mode
+      inbound: not outbound
+      depart_period: where(depart >= 3 and depart <= 5, 'EA', where(depart >= 6 and depart <= 9, 'AM', where(depart
+        >= 10 and depart <= 14, 'MD', where(depart >= 15 and depart <= 18, 'PM', 'EV'))))
+      minutes: where(trip_mode == 'WALK', skim('DISTWALK', 'MD', origin, destination) * 20, where(trip_mode == 'BIKE',
+        skim('DISTBIKE', 'MD', origin, destination) * 5, skim('SOV_TIME', 'MD', origin, destination)))
+      uses_car: trip_mode in ['DRIVEALONEFREE', 'DRIVEALONEPAY', 'DRIVE_LOC', 'DRIVE_LRF', 'DRIVE_EXP', 'DRIVE_HVY',
+        'DRIVE_COM'] or (tour.tour_category == 'joint' and trip_mode in ['SHARED2FREE', 'SHARED2PAY', 'SHARED3FREE',
+        'SHARED3PAY'])
+  tdd_alts:
+    key: tdd
+    derived:
+      duration: end - start
+      out_period: where(start <= 6, 'EA', where(start <= 11, 'AM', where(start <= 16, 'MD', where(start <= 20, 'PM',
+        'EV'))))
+      in_period: where(end <= 6, 'EA', where(end <= 11, 'AM', where(end <= 16, 'MD', where(end <= 20, 'PM', 'EV'))))

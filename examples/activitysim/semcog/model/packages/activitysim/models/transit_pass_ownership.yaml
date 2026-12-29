@@ -1,0 +1,27 @@
+# from ActivitySim's transit_pass_ownership.csv
+type: mnl
+unit: persons
+alternatives:
+- no_pass
+- pass
+utilities:
+- p.coef_ft_pass[alt] * (chooser.pemploy == 1)
+- p.coef_pt_pass[alt] * (chooser.pemploy == 2)
+- p.coef_un_pass[alt] * (chooser.ptype == 7)
+- p.coef_nw_pass[alt] * (chooser.ptype == 4)
+- p.coef_rt_pass[alt] * (chooser.ptype == 5)
+- p.coef_inc1_pass[alt] * (0 <= chooser.income <= 9000)
+- p.coef_inc2_pass[alt] * (10000 <= chooser.income <= 24000)
+- p.coef_inc3_pass[alt] * (25000 <= chooser.income <= 34000)
+- p.coef_inc4_pass[alt] * (35000 <= chooser.income <= 49000)
+- p.coef_inc10_pass[alt] * (chooser.income >= 250000)
+- p.coef_wrkamt_pas[alt] * (chooser.work_auto_savings * -1)
+- p.coef_subs_pas[alt] * (chooser.transit_pass_subsidy == True)
+- p.coef_pass_asc[alt]
+- p.coef_ft_asc[alt] * (chooser.ptype == 1)
+- p.coef_pt_asc[alt] * (chooser.ptype == 2)
+- p.coef_un_asc[alt] * (chooser.ptype == 3)
+- p.coef_na_asc[alt] * (chooser.ptype == 4 or chooser.ptype == 5)
+- p.coef_da_asc[alt] * (chooser.ptype == 6)
+- p.coef_nd_asc[alt] * (chooser.ptype == 7)
+- p.coef_ps_asc[alt] * (chooser.ptype == 8)

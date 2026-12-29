@@ -65,6 +65,16 @@ version from the whole one.
 4. **Ask why.** Under **Explain**, follow one household through its day on a map, and click a trip to see why it was chosen.
 5. **Keep it.** Press **Download this project** on the black bar.
 
+## Which version you are on
+
+Beside the name of the app stands its version: the number of a release, or **dev** and the commit that the page was built from. Click it to open the same page of another version.
+
+<img src="_static/in-your-browser-versions.png" width="520"
+  alt="The top of the app with its version menu open: dev, which is this one and not yet released, then 0.5.0, the latest release, and 0.4.0. Below them: each opens in a new tab, so your changes stay in this one">
+
+Each opens in a new tab, with the example as that version has it. Your changes stay in the tab where you made them. An installed app shows its version in the same place; to change it,
+[install](install.md) another one.
+
 (download-this-project)=
 ## Take your model home
 

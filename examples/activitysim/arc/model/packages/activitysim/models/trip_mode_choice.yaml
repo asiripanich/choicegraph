@@ -1,0 +1,510 @@
+# from ActivitySim's trip_mode_choice.csv
+type: nested_logit
+unit: trips
+od:
+  orig: chooser.origin
+  dest: chooser.destination
+  period: chooser.trip_period
+  back_period: chooser.trip_period
+prepare:
+  derived:
+    is_low_income: person.household.is_low_income
+    is_medium_income: person.household.is_medium_income
+    is_high_income: person.household.is_high_income
+    is_very_high_income: person.household.is_very_high_income
+    auto_ownership: person.household.auto_ownership
+    is_atwork_subtour: tour.tour_category == 'atwork'
+    parent_tour_mode: where(tour.tour_category == 'atwork', tour.parent_tour.tour_mode, '')
+    trip_period: |-
+      where(depart <= 6, 'EA', where(depart <= 14, 'AM', where(depart <= 24, 'MD', where(depart <= 32, 'PM', 'EV'))))
+    age: person.age
+    end: tour.end
+    number_of_participants: tour.number_of_participants
+    start: tour.start
+    tour_mode: tour.tour_mode
+keys:
+  primary_purpose:
+    from: chooser.primary_purpose
+    values:
+    - atwork
+    - eatout
+    - escort
+    - othdiscr
+    - othmaint
+    - school
+    - shopping
+    - social
+    - univ
+    - work
+attributes:
+  is_joint: chooser.number_of_participants > 1
+  i_tour_mode: |-
+    where(chooser.tour_mode == 'DRIVEALONEFREE', 1, where(chooser.tour_mode == 'DRIVEALONEPAY', 2, where(chooser.tour_mode == 'SHARED2FREE', 3, where(chooser.tour_mode == 'SHARED2PAY', 4, where(chooser.tour_mode == 'SHARED3FREE', 5, where(chooser.tour_mode == 'SHARED3PAY', 6, where(chooser.tour_mode == 'WALK', 7, where(chooser.tour_mode == 'BIKE', 8, where(chooser.tour_mode == 'WALK_ALLTRN', 9, where(chooser.tour_mode == 'WALK_PRMTRN', 10, where(chooser.tour_mode == 'PNR_ALLTRN', 11, where(chooser.tour_mode == 'PNR_PRMTRN', 12, where(chooser.tour_mode == 'KNR_ALLTRN', 13, where(chooser.tour_mode == 'KNR_PRMTRN', 14, where(chooser.tour_mode == 'SCHOOL_BUS', 15, 0 / 0)))))))))))))))
+  inbound: not chooser.outbound
+  org_park_rate: orig.PARKRATE
+  dest_park_rate: dest.PARKRATE
+  _parking_cost_org: |-
+    org_park_rate * 100 * where(chooser.primary_purpose == 'univ', 1.5, where(chooser.primary_purpose == 'school', 1.6, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'atwork', 0.9, 0.6))) / 2.0
+  _parking_cost_dest: |-
+    dest_park_rate * 100 * where(chooser.primary_purpose == 'univ', 1.5, where(chooser.primary_purpose == 'school', 1.6, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'atwork', 0.9, 0.6))) / 2.0
+  parking_cost: _parking_cost_org + _parking_cost_dest
+  c_cost: |-
+    where(chooser.primary_purpose == 'school', -0.0079, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0154, -0.02)) * chooser.is_low_income + where(chooser.primary_purpose == 'school', -0.0018, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0034, -0.0045)) * chooser.is_medium_income + where(chooser.primary_purpose == 'school', -0.0011, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0021, -0.0027)) * chooser.is_high_income + where(chooser.primary_purpose == 'school', -0.0011, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0021, -0.0027)) * chooser.is_very_high_income
+  _out_period: |-
+    chooser.trip_period == 'EA' or chooser.trip_period == 'AM' or chooser.trip_period == 'MD' or (chooser.trip_period == 0) or (chooser.trip_period == 1) or (chooser.trip_period == 2)
+  _in_period: |-
+    chooser.trip_period == 'MD' or chooser.trip_period == 'PM' or chooser.trip_period == 2 or (chooser.trip_period == 3)
+  walk_allTransit_ivt: |-
+    od.WLK_ALLTRN_WLK_LOCAL + c.expr * od.WLK_ALLTRN_WLK_XBUS + c.hrt * od.WLK_ALLTRN_WLK_HRT + c.brt * od.WLK_ALLTRN_WLK_BRT + c.lrt * od.WLK_ALLTRN_WLK_LRT + c.crl * od.WLK_ALLTRN_WLK_COMRAIL
+  walk_prmTransit_ivt: |-
+    od.WLK_PRMTRN_WLK_LOCAL + c.expr * od.WLK_PRMTRN_WLK_XBUS + c.hrt * od.WLK_PRMTRN_WLK_HRT + c.brt * od.WLK_PRMTRN_WLK_BRT + c.lrt * od.WLK_PRMTRN_WLK_LRT + c.crl * od.WLK_PRMTRN_WLK_COMRAIL
+  walk_allTransit_available: od.WLK_ALLTRN_WLK_LOCAL > 0
+  walk_prmTransit_available: walk_prmTransit_ivt > 0
+  pnr_allTransit_ivt_out: |-
+    _out_period * od.PNR_ALLTRN_WLK_LOCAL + _out_period * c.expr * od.PNR_ALLTRN_WLK_XBUS + _out_period * c.hrt * od.PNR_ALLTRN_WLK_HRT + _out_period * c.brt * od.PNR_ALLTRN_WLK_BRT + _out_period * c.lrt * od.PNR_ALLTRN_WLK_LRT + c.crl * od.PNR_ALLTRN_WLK_COMRAIL
+  pnr_allTransit_ivt_in: |-
+    _in_period * od.WLK_ALLTRN_PNR_LOCAL + _in_period * c.expr * od.WLK_ALLTRN_PNR_XBUS + _in_period * c.hrt * od.WLK_ALLTRN_PNR_HRT + _in_period * c.brt * od.WLK_ALLTRN_PNR_BRT + _in_period * c.lrt * od.WLK_ALLTRN_PNR_LRT + c.crl * od.WLK_ALLTRN_PNR_COMRAIL
+  pnr_allTransit_available_out: _out_period and od.PNR_ALLTRN_WLK_LOCAL > 0
+  pnr_allTransit_available_in: _in_period and od.WLK_ALLTRN_PNR_LOCAL > 0
+  pnr_prmTransit_ivt_out: |-
+    _out_period * od.PNR_PRMTRN_WLK_LOCAL + _out_period * c.expr * od.PNR_PRMTRN_WLK_XBUS + _out_period * c.hrt * od.PNR_PRMTRN_WLK_HRT + _out_period * c.brt * od.PNR_PRMTRN_WLK_BRT + _out_period * c.lrt * od.PNR_PRMTRN_WLK_LRT + c.crl * od.PNR_PRMTRN_WLK_COMRAIL
+  pnr_prmTransit_ivt_in: |-
+    _in_period * od.WLK_PRMTRN_PNR_LOCAL + _in_period * c.expr * od.WLK_PRMTRN_PNR_XBUS + _in_period * c.hrt * od.WLK_PRMTRN_PNR_HRT + _in_period * c.brt * od.WLK_PRMTRN_PNR_BRT + _in_period * c.lrt * od.WLK_PRMTRN_PNR_LRT + c.crl * od.WLK_PRMTRN_PNR_COMRAIL
+  pnr_prmTransit_available_out: pnr_prmTransit_ivt_out > 0
+  pnr_prmTransit_available_in: pnr_prmTransit_ivt_in > 0
+  knr_allTransit_ivt_out: |-
+    _out_period * od.KNR_ALLTRN_WLK_LOCAL + _out_period * c.expr * od.KNR_ALLTRN_WLK_XBUS + _out_period * c.hrt * od.KNR_ALLTRN_WLK_HRT + _out_period * c.brt * od.KNR_ALLTRN_WLK_BRT + _out_period * c.lrt * od.KNR_ALLTRN_WLK_LRT + c.crl * od.KNR_ALLTRN_WLK_COMRAIL
+  knr_allTransit_ivt_in: |-
+    _in_period * od.WLK_ALLTRN_KNR_LOCAL + _in_period * c.expr * od.WLK_ALLTRN_KNR_XBUS + _in_period * c.hrt * od.WLK_ALLTRN_KNR_HRT + _in_period * c.brt * od.WLK_ALLTRN_KNR_BRT + _in_period * c.lrt * od.WLK_ALLTRN_KNR_LRT + c.crl * od.WLK_ALLTRN_KNR_COMRAIL
+  knr_allTransit_available_out: _out_period and od.KNR_ALLTRN_WLK_LOCAL > 0
+  knr_allTransit_available_in: _in_period and od.WLK_ALLTRN_KNR_LOCAL > 0
+  knr_prmTransit_ivt_out: |-
+    _out_period * od.KNR_PRMTRN_WLK_LOCAL + _out_period * c.expr * od.KNR_PRMTRN_WLK_XBUS + _out_period * c.hrt * od.KNR_PRMTRN_WLK_HRT + _out_period * c.brt * od.KNR_PRMTRN_WLK_BRT + _out_period * c.lrt * od.KNR_PRMTRN_WLK_LRT + c.crl * od.KNR_PRMTRN_WLK_COMRAIL
+  knr_prmTransit_ivt_in: |-
+    _in_period * od.WLK_PRMTRN_KNR_LOCAL + _in_period * c.expr * od.WLK_PRMTRN_KNR_XBUS + _in_period * c.hrt * od.WLK_PRMTRN_KNR_HRT + _in_period * c.brt * od.WLK_PRMTRN_KNR_BRT + _in_period * c.lrt * od.WLK_PRMTRN_KNR_LRT + c.crl * od.WLK_PRMTRN_KNR_COMRAIL
+  knr_prmTransit_available_out: knr_prmTransit_ivt_out > 0
+  knr_prmTransit_available_in: knr_prmTransit_ivt_in > 0
+  school_mode_available: od.SOV_FREE_DISTANCE < 25.01
+  _area_type: dest.areatype
+  ruralDestination: _area_type == 7
+  time_out_school: chooser.start < 11
+  time_in_school: chooser.end < 28
+  sovpay_available: od.SOV_TOLL_TOLLDISTANCE > 0
+  hov2pay_available: od.HOV2_TOLL_TOLLDISTANCE > 0
+  hov3pay_available: od.HOV3_TOLL_TOLLDISTANCE > 0
+  walk_available: od.SOV_FREE_DISTANCE < 3.01
+  bike_available: od.SOV_FREE_DISTANCE < 8.01
+alternatives:
+- DRIVEALONEFREE
+- DRIVEALONEPAY
+- SHARED2FREE
+- SHARED2PAY
+- SHARED3FREE
+- SHARED3PAY
+- WALK
+- BIKE
+- WALK_ALLTRN
+- WALK_PRMTRN
+- PNR_ALLTRN
+- PNR_PRMTRN
+- KNR_ALLTRN
+- KNR_PRMTRN
+- SCHOOL_BUS
+utilities:
+- |-
+  p.SOVFREE_In_vehicle_time[alt] * (where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * od.SOV_FREE_TIME)
+- |-
+  p.SOVFREE_Operating_cost[alt] * (c_cost * (c.costPerMile * od.SOV_FREE_DISTANCE + 100 * od.SOV_FREE_TOLL))
+- p.SOVFREE_Parking_cost[alt] * (c_cost * parking_cost)
+- |-
+  p.HOV2FREE_In_vehicle_time[alt] * (where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * od.HOV2_FREE_TIME)
+- |-
+  p.HOV2FREE_Operating_cost[alt] * (c_cost * (c.costPerMile * od.HOV2_FREE_DISTANCE + 100 * od.HOV2_FREE_TOLL))
+- p.HOV2FREE_Parking_cost[alt] * (c_cost * parking_cost)
+- |-
+  p.HOV2FREE_In_vehicle_time_2[alt] * (where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * od.HOV3_FREE_TIME)
+- |-
+  p.HOV2FREE_Operating_cost_2[alt] * (c_cost * (c.costPerMile * od.HOV2_FREE_DISTANCE + 100 * od.HOV2_FREE_TOLL))
+- p.HOV2FREE_Parking_cost_2[alt] * (c_cost * parking_cost)
+- |-
+  p.SOVPAY_In_vehicle_time[alt] * (where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * od.SOV_TOLL_TIME * sovpay_available)
+- |-
+  p.SOVPAY_Operating_cost[alt] * (c_cost * (c.costPerMile * od.SOV_TOLL_DISTANCE + 100 * od.SOV_TOLL_TOLL) * sovpay_available)
+- p.SOVPAY_Pay_parking_cost[alt] * (c_cost * parking_cost * sovpay_available)
+- |-
+  p.SOVPAY_Constant[alt] * (sovpay_available * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', 0.0, 5.0))
+- |-
+  p.HOV2PAY_Pay_in_vehicle_time[alt] * (where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * od.HOV2_TOLL_TIME * hov2pay_available)
+- |-
+  p.HOV2PAY_Operating_cost[alt] * (c_cost * (c.costPerMile * od.HOV2_TOLL_DISTANCE + 100 * od.HOV2_TOLL_TOLL) * hov2pay_available)
+- p.HOV2PAY_Parking_cost[alt] * (c_cost * parking_cost * hov2pay_available)
+- |-
+  p.HOV2PAY_Constant[alt] * (hov2pay_available * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', 0.0, 5.0))
+- |-
+  p.HOV3_PAY_In_vehicle_time[alt] * (where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * od.HOV3_TOLL_TIME * hov3pay_available)
+- |-
+  p.HOV3_PAY_Operating_cost[alt] * (c_cost * (c.costPerMile * od.HOV3_TOLL_DISTANCE + 100 * od.HOV3_TOLL_TOLL) * hov3pay_available)
+- p.HOV3_PAY_Parking_cost[alt] * (c_cost * parking_cost * hov3pay_available)
+- |-
+  p.HOV3_PAY_Constant[alt] * (hov3pay_available * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', 0.0, 5.0))
+- |-
+  p.WALK_Time_up_to_2_3_mile[alt] * (where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.086751)) * min(od.SOV_FREE_DISTANCE * 60 / c.walkSpeed, c.walkThresh * 60 / c.walkSpeed) * walk_available)
+- |-
+  p.WALK_Time_beyond_2_3_mile[alt] * (where(chooser.primary_purpose == 'work', -0.092625, where(chooser.primary_purpose == 'univ', -0.0741, where(chooser.primary_purpose == 'school', -0.02544, -0.061047))) * max(od.SOV_FREE_DISTANCE * 60 / c.walkSpeed - c.walkThresh * 60 / c.walkSpeed, 0) * walk_available)
+- |-
+  p.BIKE_mode_time[alt] * (where(chooser.primary_purpose == 'work', -0.166725, where(chooser.primary_purpose == 'univ', -0.0741, where(chooser.primary_purpose == 'school', -0.02544, -0.061047))) * (od.SOV_FREE_DISTANCE * 60 / c.bikeSpeed) * bike_available)
+- |-
+  p.WLKALL_In_vehicle_time[alt] * (where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * walk_allTransit_ivt * walk_allTransit_available)
+- |-
+  p.WLKALL_First_wait_time_up_to_7_5_minutes[alt] * (where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * min(od.WLK_ALLTRN_WLK_IWAIT, c.firstWaitThresh) * walk_allTransit_available)
+- |-
+  p.WLKALL_First_wait_time_in_excess_of_7_5_minutes[alt] * (where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * max(od.WLK_ALLTRN_WLK_IWAIT - c.firstWaitThresh, 0) * walk_allTransit_available)
+- |-
+  p.WLKALL_Transfer_wait_time[alt] * (where(chooser.primary_purpose == 'school', -0.01908, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.055575, -0.048195)) * (od.WLK_ALLTRN_WLK_XWAIT + od.WLK_ALLTRN_WLK_XPEN) * walk_allTransit_available)
+- |-
+  p.WLKALL_Walk_time_up_to_2_3_mile[alt] * (where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.086751)) * min(od.WLK_ALLTRN_WLK_WALK, c.walkThresh * 60 / c.walkSpeed) * walk_allTransit_available)
+- |-
+  p.WLKALL_Walk_time_beyond_2_3_mile[alt] * (where(chooser.primary_purpose == 'work', -0.092625, where(chooser.primary_purpose == 'univ', -0.0741, where(chooser.primary_purpose == 'school', -0.02544, -0.061047))) * max(od.WLK_ALLTRN_WLK_WALK - c.walkThresh * 60 / c.walkSpeed, 0) * walk_allTransit_available)
+- p.WLKALL_Fare[alt] * (c_cost * od.WLK_ALLTRN_WLK_FARE * 100 * walk_allTransit_available)
+- |-
+  p.WLKPRM_In_vehicle_time[alt] * (where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * walk_prmTransit_ivt * walk_prmTransit_available)
+- |-
+  p.WLKPRM_First_wait_time_up_to_7_5_minutes[alt] * (where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * min(od.WLK_PRMTRN_WLK_IWAIT, c.firstWaitThresh) * walk_prmTransit_available)
+- |-
+  p.WLKPRM_First_wait_time_in_excess_of_7_5_minutes[alt] * (where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * max(od.WLK_PRMTRN_WLK_IWAIT - c.firstWaitThresh, 0) * walk_prmTransit_available)
+- |-
+  p.WLKPRM_Transfer_wait_time[alt] * (where(chooser.primary_purpose == 'school', -0.01908, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.055575, -0.048195)) * (od.WLK_PRMTRN_WLK_XWAIT + od.WLK_PRMTRN_WLK_XPEN) * walk_prmTransit_available)
+- |-
+  p.WLKPRM_Walk_time_up_to_2_3_mile[alt] * (where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.086751)) * min(od.WLK_PRMTRN_WLK_WALK, c.walkThresh * 60 / c.walkSpeed) * walk_prmTransit_available)
+- |-
+  p.WLKPRM_Walk_time_beyond_2_3_mile[alt] * (where(chooser.primary_purpose == 'work', -0.092625, where(chooser.primary_purpose == 'univ', -0.0741, where(chooser.primary_purpose == 'school', -0.02544, -0.061047))) * max(od.WLK_PRMTRN_WLK_WALK - c.walkThresh * 60 / c.walkSpeed, 0) * walk_prmTransit_available)
+- p.WLKPRM_Fare[alt] * (c_cost * od.WLK_PRMTRN_WLK_FARE * 100 * walk_prmTransit_available)
+- |-
+  p.PNRALL_Outbound_In_vehicle_time[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * pnr_allTransit_ivt_out * pnr_allTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRALL_Outbound_First_wait_time_up_to_7_5_minutes[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * min(od.PNR_ALLTRN_WLK_IWAIT, c.firstWaitThresh) * pnr_allTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRALL_Outbound_First_wait_time_in_excess_of_7_5_minutes[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * max(od.PNR_ALLTRN_WLK_IWAIT - c.firstWaitThresh, 0) * pnr_allTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRALL_Outbound_Transfer_wait_time[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.01908, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.055575, -0.048195)) * (od.PNR_ALLTRN_WLK_XWAIT + od.PNR_ALLTRN_WLK_XPEN) * pnr_allTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRALL_Outbound_Walk_time_up_to_2_3_mile[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.086751)) * min(od.PNR_ALLTRN_WLK_WALK, c.walkThresh * 60 / c.walkSpeed) * pnr_allTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRALL_Outbound_Walk_time_beyond_2_3_mile[alt] * (chooser.outbound * where(chooser.primary_purpose == 'work', -0.092625, where(chooser.primary_purpose == 'univ', -0.0741, where(chooser.primary_purpose == 'school', -0.02544, -0.061047))) * max(od.PNR_ALLTRN_WLK_WALK - c.walkThresh * 60 / c.walkSpeed, 0) * pnr_allTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRALL_Outbound_Transfer_penalty[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * 5 * (od.PNR_ALLTRN_WLK_BRDS > 1) * pnr_allTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRALL_Outbound_Drive_time[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.0254, where(chooser.primary_purpose == 'atwork', 0.0, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.0643))) * od.PNR_ALLTRN_WLK_AUTO * pnr_allTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRALL_Outbound_Cost[alt] * (chooser.outbound * c_cost * (od.PNR_ALLTRN_WLK_FARE * 100 + od.PNR_ALLTRN_WLK_AUTO * 20 / 60 * c.costPerMile) * pnr_allTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRALL_Inbound_In_vehicle_time[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * pnr_allTransit_ivt_in * pnr_allTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRALL_Inbound_First_wait_time_up_to_7_5_minutes[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * min(do.WLK_ALLTRN_PNR_IWAIT, c.firstWaitThresh) * pnr_allTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRALL_Inbound_First_wait_time_in_excess_of_7_5_minutes[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * max(do.WLK_ALLTRN_PNR_IWAIT - c.firstWaitThresh, 0) * pnr_allTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRALL_Inbound_Transfer_wait_time[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.01908, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.055575, -0.048195)) * (do.WLK_ALLTRN_PNR_XWAIT + do.WLK_ALLTRN_PNR_XPEN) * pnr_allTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRALL_Inbound_Walk_time_up_to_2_3_mile[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.086751)) * min(do.WLK_ALLTRN_PNR_WALK, c.walkThresh * 60 / c.walkSpeed) * pnr_allTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRALL_Inbound_Walk_time_beyond_2_3_mile[alt] * (inbound * where(chooser.primary_purpose == 'work', -0.092625, where(chooser.primary_purpose == 'univ', -0.0741, where(chooser.primary_purpose == 'school', -0.02544, -0.061047))) * max(do.WLK_ALLTRN_PNR_WALK - c.walkThresh * 60 / c.walkSpeed, 0) * pnr_allTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRALL_Inbound_Transfer_penalty[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * 5 * (do.WLK_ALLTRN_PNR_BRDS > 1) * pnr_allTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRALL_Inbound_Drive_time[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.0254, where(chooser.primary_purpose == 'atwork', 0.0, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.0643))) * do.WLK_ALLTRN_PNR_AUTO * pnr_allTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRALL_Inbound_Cost[alt] * (inbound * c_cost * (do.WLK_ALLTRN_PNR_FARE * 100 + do.WLK_ALLTRN_PNR_AUTO * 20 / 60 * c.costPerMile) * pnr_allTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRPRM_Outbound_In_vehicle_time[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * pnr_prmTransit_ivt_out * pnr_prmTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRPRM_Outbound_First_wait_time_up_to_7_5_minutes[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * min(od.PNR_PRMTRN_WLK_IWAIT, c.firstWaitThresh) * pnr_prmTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRPRM_Outbound_First_wait_time_in_excess_of_7_5_minutes[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * max(od.PNR_PRMTRN_WLK_IWAIT - c.firstWaitThresh, 0) * pnr_prmTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRPRM_Outbound_Transfer_wait_time[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.01908, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.055575, -0.048195)) * (od.PNR_PRMTRN_WLK_XWAIT + od.PNR_PRMTRN_WLK_XPEN) * pnr_prmTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRPRM_Outbound_Walk_time_up_to_2_3_mile[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.086751)) * min(od.PNR_PRMTRN_WLK_WALK, c.walkThresh * 60 / c.walkSpeed) * pnr_prmTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRPRM_Outbound_Walk_time_beyond_2_3_mile[alt] * (chooser.outbound * where(chooser.primary_purpose == 'work', -0.092625, where(chooser.primary_purpose == 'univ', -0.0741, where(chooser.primary_purpose == 'school', -0.02544, -0.061047))) * max(od.PNR_PRMTRN_WLK_WALK - c.walkThresh * 60 / c.walkSpeed, 0) * pnr_prmTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRPRM_Outbound_Transfer_penalty[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * 5 * (od.PNR_PRMTRN_WLK_XWAIT > 0) * pnr_prmTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRPRM_Outbound_Drive_time[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.0254, where(chooser.primary_purpose == 'atwork', 0.0, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.0643))) * od.PNR_PRMTRN_WLK_AUTO * pnr_prmTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRPRM_Outbound_Cost[alt] * (chooser.outbound * c_cost * (od.PNR_PRMTRN_WLK_FARE * 100 + od.PNR_PRMTRN_WLK_AUTO * 20 / 60 * c.costPerMile) * pnr_prmTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRPRM_Inbound_In_vehicle_time[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * pnr_prmTransit_ivt_in * pnr_prmTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRPRM_Inbound_First_wait_time_up_to_7_5_minutes[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * min(do.WLK_PRMTRN_PNR_IWAIT, c.firstWaitThresh) * pnr_prmTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRPRM_Inbound_First_wait_time_in_excess_of_7_5_minutes[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * max(do.WLK_PRMTRN_PNR_IWAIT - c.firstWaitThresh, 0) * pnr_prmTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRPRM_Inbound_Transfer_wait_time[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.01908, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.055575, -0.048195)) * (do.WLK_PRMTRN_PNR_XWAIT + do.WLK_PRMTRN_PNR_XPEN) * pnr_prmTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRPRM_Inbound_Walk_time_up_to_2_3_mile[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.086751)) * min(do.WLK_PRMTRN_PNR_WALK, c.walkThresh * 60 / c.walkSpeed) * pnr_prmTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRPRM_Inbound_Walk_time_beyond_2_3_mile[alt] * (inbound * where(chooser.primary_purpose == 'work', -0.092625, where(chooser.primary_purpose == 'univ', -0.0741, where(chooser.primary_purpose == 'school', -0.02544, -0.061047))) * max(do.WLK_PRMTRN_PNR_WALK - c.walkThresh * 60 / c.walkSpeed, 0) * pnr_prmTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRPRM_Inbound_Transfer_penalty[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * 5 * (do.WLK_PRMTRN_PNR_XWAIT > 0) * pnr_prmTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRPRM_Inbound_Drive_time[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.0254, where(chooser.primary_purpose == 'atwork', 0.0, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.0643))) * do.WLK_PRMTRN_PNR_AUTO * pnr_prmTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.PNRPRM_Inbound_Cost[alt] * (inbound * c_cost * ((do.WLK_PRMTRN_PNR_FARE * 100 + do.WLK_PRMTRN_PNR_AUTO) * 20 / 60 * c.costPerMile) * pnr_prmTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRALL_Outbound_In_vehicle_time[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * knr_allTransit_ivt_out * knr_allTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRALL_Outbound_First_wait_time_up_to_7_5_minutes[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * min(od.KNR_ALLTRN_WLK_IWAIT, c.firstWaitThresh) * knr_allTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRALL_Outbound_First_wait_time_in_excess_of_7_5_minutes[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * max(od.KNR_ALLTRN_WLK_IWAIT - c.firstWaitThresh, 0) * knr_allTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRALL_Outbound_Transfer_wait_time[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.01908, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.055575, -0.048195)) * (od.KNR_ALLTRN_WLK_XWAIT + od.KNR_ALLTRN_WLK_XPEN) * knr_allTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRALL_Outbound_Walk_time_up_to_2_3_mile[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.086751)) * min(od.KNR_ALLTRN_WLK_WALK, c.walkThresh * 60 / c.walkSpeed) * knr_allTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRALL_Outbound_Walk_time_beyond_2_3_mile[alt] * (chooser.outbound * where(chooser.primary_purpose == 'work', -0.092625, where(chooser.primary_purpose == 'univ', -0.0741, where(chooser.primary_purpose == 'school', -0.02544, -0.061047))) * max(od.KNR_ALLTRN_WLK_WALK - c.walkThresh * 60 / c.walkSpeed, 0) * knr_allTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRALL_Outbound_Drive_time[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.0318, where(chooser.primary_purpose == 'atwork', 0.0, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0926, -0.0803))) * od.KNR_ALLTRN_WLK_AUTO * knr_allTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRALL_Outbound_Cost[alt] * (chooser.outbound * c_cost * (od.KNR_ALLTRN_WLK_FARE * 100 + od.KNR_ALLTRN_WLK_AUTO * 20 / 60 * c.costPerMile) * knr_allTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRALL_Inbound_In_vehicle_time[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * knr_allTransit_ivt_in * knr_allTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRALL_Inbound_First_wait_time_up_to_7_5_minutes[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * min(do.WLK_ALLTRN_KNR_IWAIT, c.firstWaitThresh) * knr_allTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRALL_Inbound_First_wait_time_in_excess_of_7_5_minutes[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * max(do.WLK_ALLTRN_KNR_IWAIT - c.firstWaitThresh, 0) * knr_allTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRALL_Inbound_Transfer_wait_time[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.01908, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.055575, -0.048195)) * (do.WLK_ALLTRN_KNR_XWAIT + do.WLK_ALLTRN_KNR_XPEN) * knr_allTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRALL_Inbound_Walk_time_up_to_2_3_mile[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.086751)) * min(do.WLK_ALLTRN_KNR_WALK, c.walkThresh * 60 / c.walkSpeed) * knr_allTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRALL_Inbound_Walk_time_beyond_2_3_mile[alt] * (inbound * where(chooser.primary_purpose == 'work', -0.092625, where(chooser.primary_purpose == 'univ', -0.0741, where(chooser.primary_purpose == 'school', -0.02544, -0.061047))) * max(do.WLK_ALLTRN_KNR_WALK - c.walkThresh * 60 / c.walkSpeed, 0) * knr_allTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRALL_Inbound_Drive_time[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.0318, where(chooser.primary_purpose == 'atwork', 0.0, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0926, -0.0803))) * do.WLK_ALLTRN_KNR_AUTO * knr_allTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRALL_Inbound_Cost[alt] * (inbound * c_cost * (do.WLK_ALLTRN_KNR_FARE * 100 + do.WLK_ALLTRN_KNR_AUTO * 20 / 60 * c.costPerMile) * knr_allTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRPRM_Outbound_In_vehicle_time[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * knr_prmTransit_ivt_out * knr_prmTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRPRM_Outbound_First_wait_time_up_to_7_5_minutes[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * min(od.KNR_PRMTRN_WLK_IWAIT, c.firstWaitThresh) * knr_prmTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRPRM_Outbound_First_wait_time_in_excess_of_7_5_minutes[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * max(od.KNR_PRMTRN_WLK_IWAIT - c.firstWaitThresh, 0) * knr_prmTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRPRM_Outbound_Transfer_wait_time[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.01908, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.055575, -0.048195)) * (od.KNR_PRMTRN_WLK_XWAIT + od.KNR_PRMTRN_WLK_XPEN) * knr_prmTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRPRM_Outbound_Walk_time_up_to_2_3_mile[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.086751)) * min(od.KNR_PRMTRN_WLK_WALK, c.walkThresh * 60 / c.walkSpeed) * knr_prmTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRPRM_Outbound_Walk_time_beyond_2_3_mile[alt] * (chooser.outbound * where(chooser.primary_purpose == 'work', -0.092625, where(chooser.primary_purpose == 'univ', -0.0741, where(chooser.primary_purpose == 'school', -0.02544, -0.061047))) * max(od.KNR_PRMTRN_WLK_WALK - c.walkThresh * 60 / c.walkSpeed, 0) * knr_prmTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRPRM_Outbound_Drive_time[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.0318, where(chooser.primary_purpose == 'atwork', 0.0, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0926, -0.0803))) * od.KNR_PRMTRN_WLK_AUTO * knr_prmTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRPRM_Outbound_Cost[alt] * (chooser.outbound * c_cost * (od.KNR_PRMTRN_WLK_FARE * 100 + od.KNR_PRMTRN_WLK_AUTO * 20 / 60 * c.costPerMile) * knr_prmTransit_available_out * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRPRM_Inbound_In_vehicle_time[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * knr_prmTransit_ivt_in * knr_prmTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRPRM_Inbound_First_wait_time_up_to_7_5_minutes[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * min(do.WLK_PRMTRN_KNR_IWAIT, c.firstWaitThresh) * knr_prmTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRPRM_Inbound_First_wait_time_in_excess_of_7_5_minutes[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.06426)) * max(do.WLK_PRMTRN_KNR_IWAIT - c.firstWaitThresh, 0) * knr_prmTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRPRM_Inbound_Transfer_wait_time[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.01908, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.055575, -0.048195)) * (do.WLK_PRMTRN_KNR_XWAIT + do.WLK_PRMTRN_KNR_XPEN) * knr_prmTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRPRM_Inbound_Walk_time_up_to_2_3_mile[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.02544, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0741, -0.086751)) * min(do.WLK_PRMTRN_KNR_WALK, c.walkThresh * 60 / c.walkSpeed) * knr_prmTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRPRM_Inbound_Walk_time_beyond_2_3_mile[alt] * (inbound * where(chooser.primary_purpose == 'work', -0.092625, where(chooser.primary_purpose == 'univ', -0.0741, where(chooser.primary_purpose == 'school', -0.02544, -0.061047))) * max(do.WLK_PRMTRN_KNR_WALK - c.walkThresh * 60 / c.walkSpeed, 0) * knr_prmTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRPRM_Inbound_Drive_time[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.0318, where(chooser.primary_purpose == 'atwork', 0.0, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.0926, -0.0803))) * do.WLK_PRMTRN_KNR_AUTO * knr_prmTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.KNRPRM_Inbound_Cost[alt] * (inbound * c_cost * (do.WLK_PRMTRN_KNR_FARE * 100 + do.WLK_PRMTRN_KNR_AUTO * 20 / 60 * c.costPerMile) * knr_prmTransit_available_in * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.SCHOOL_Grade_school_pre_driver[alt] * (where(school_mode_available and chooser.age < 16, 1, 0) * 2.962 * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0) * (where(chooser.primary_purpose == 'school', 1.0, 0.0) == 1))
+- |-
+  p.SCHOOL_Grade_school_driver[alt] * (where(school_mode_available and chooser.age > 15, 1, 0) * 0.1473 * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0) * (where(chooser.primary_purpose == 'school', 1.0, 0.0) == 1))
+- |-
+  p.SCHOOL_Rural_exurban_destination[alt] * (where(school_mode_available and ruralDestination, 1, 0) * 1.34 * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0) * (where(chooser.primary_purpose == 'school', 1.0, 0.0) == 1))
+- |-
+  p.SCHOOL_O_d_distance_greater_than_10_miles[alt] * (where(school_mode_available and od.SOV_FREE_DISTANCE > 10, 1, 0) * -2.372 * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0) * (where(chooser.primary_purpose == 'school', 1.0, 0.0) == 1))
+- |-
+  p.SCHOOL_Depart_from_home_before_8_am[alt] * (where(school_mode_available and time_out_school, 1, 0) * 0.596 * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0) * (where(chooser.primary_purpose == 'school', 1.0, 0.0) == 1))
+- |-
+  p.SCHOOL_Return_to_home_before_5_pm[alt] * (where(school_mode_available and time_in_school, 1, 0) * 1.094 * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0) * (where(chooser.primary_purpose == 'school', 1.0, 0.0) == 1))
+- |-
+  p.SCHOOL_In_vehicle_time[alt] * (where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * (od.SOV_FREE_DISTANCE * 60 / c.schoolBusSpeed) * school_mode_available * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0) * (where(chooser.primary_purpose == 'school', 1.0, 0.0) == 1))
+- |-
+  p.SCHOOL_Out_of_vehicle_time[alt] * (where(chooser.primary_purpose == 'school', -0.02544, 0.0) * 10 * school_mode_available * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0) * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0) * (where(chooser.primary_purpose == 'school', 1.0, 0.0) == 1))
+- |-
+  p.HOV_tour_category_is_fully_joint[alt] * (((is_joint and chooser.number_of_participants == 2) and where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1) and where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0)
+- |-
+  p.PAYMODE_Constants[alt] * where(where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0, where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * where(chooser.primary_purpose == 'atwork', 0.0, -5.0), 0)
+- |-
+  p.MARTA_CONSTANT_Walk_All_Transit[alt] * (where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * min(od.WLK_ALLTRN_WLK_HRT, 15) * -1 * 0.1)
+- |-
+  p.MARTA_CONSTANT_Walk_Premium[alt] * (where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * min(od.WLK_PRMTRN_WLK_HRT, 15) * -1 * 0.1)
+- |-
+  p.MARTA_CONSTANT_PNR_All_Transit_Outbound_Leg_of_Tour[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * min(od.PNR_ALLTRN_WLK_HRT, 15) * -1 * 0.1 * (chooser.trip_period == 'EA' or chooser.trip_period == 'AM' or chooser.trip_period == 'MD') * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.MARTA_CONSTANT_PNR_All_Transit_Inbound_Leg_of_Tour[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * min(do.WLK_ALLTRN_PNR_HRT, 15) * -1 * 0.1 * (chooser.trip_period == 'PM' or chooser.trip_period == 'EV') * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.MARTA_CONSTANT_PNR_Premium_Outbound_Leg_of_Tour[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * min(od.PNR_PRMTRN_WLK_HRT, 15) * -1 * 0.1 * (chooser.trip_period == 'EA' or chooser.trip_period == 'AM' or chooser.trip_period == 'MD') * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.MARTA_CONSTANT_PNR_Premium_Inbound_Leg_of_Tour[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * min(do.WLK_PRMTRN_PNR_HRT, 15) * -1 * 0.1 * (chooser.trip_period == 'PM' or chooser.trip_period == 'EV') * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.MARTA_CONSTANT_KNR_All_Transit_Outbound_Leg_of_Tour[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * min(od.KNR_ALLTRN_WLK_HRT, 15) * -1 * 0.1 * (chooser.trip_period == 'EA' or chooser.trip_period == 'AM' or chooser.trip_period == 'MD') * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.MARTA_CONSTANT_KNR_All_Transit_Inbound_Leg_of_Tour[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * min(do.WLK_ALLTRN_KNR_HRT, 15) * -1 * 0.1 * (chooser.trip_period == 'PM' or chooser.trip_period == 'EV') * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.MARTA_CONSTANT_KNR_Premium_Outbound_Leg_of_Tour[alt] * (chooser.outbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * min(od.KNR_PRMTRN_WLK_HRT, 15) * -1 * 0.1 * (chooser.trip_period == 'EA' or chooser.trip_period == 'AM' or chooser.trip_period == 'MD') * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.MARTA_CONSTANT_KNR_Premium_Inbound_Leg_of_Tour[alt] * (inbound * where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * min(do.WLK_PRMTRN_KNR_HRT, 15) * -1 * 0.1 * (chooser.trip_period == 'PM' or chooser.trip_period == 'EV') * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0))
+- |-
+  p.Walk_Transit_Short_Distance_Disutility[alt] * (where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * min(max(-3 * od.SOV_FREE_DISTANCE + 40, 0), 30))
+- |-
+  p.DRIVE_PREMIUM_Constants[alt] * where(where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0, where(chooser.primary_purpose == 'school', -0.01272, where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ', -0.03705, -0.03213)) * where(chooser.primary_purpose == 'atwork', 0.0, -7.5), 0)
+- |-
+  p.TOURMODE_Shared_2_Free_Constants[alt] * (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 3)
+- |-
+  p.TOURMODE_Shared_2_Pay_Constants[alt] * (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 4)
+- |-
+  p.TOURMODE_Shared_3_Free_Constants[alt] * (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 5)
+- |-
+  p.TOURMODE_Shared_3_Pay_Constants[alt] * (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 6)
+- |-
+  p.TOURMODE_Bike_Constants[alt] * (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 8)
+- |-
+  p.TOURMODE_Walk_All_Transit_Constants[alt] * (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 9)
+- |-
+  p.TOURMODE_Walk_Premium_Constants[alt] * (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 10)
+- |-
+  p.TOURMODE_Shared_2_Free_Constants_2[alt] * (where(chooser.primary_purpose == 'univ', 1.0, 0.0) == 1 and i_tour_mode == 3)
+- |-
+  p.TOURMODE_Shared_2_Pay_Constants_2[alt] * (where(chooser.primary_purpose == 'univ', 1.0, 0.0) == 1 and i_tour_mode == 4)
+- |-
+  p.TOURMODE_Shared_3_Free_Constants_2[alt] * (where(chooser.primary_purpose == 'univ', 1.0, 0.0) == 1 and i_tour_mode == 5)
+- |-
+  p.TOURMODE_Shared_3_Pay_Constants_2[alt] * (where(chooser.primary_purpose == 'univ', 1.0, 0.0) == 1 and i_tour_mode == 6)
+- |-
+  p.TOURMODE_Bike_Constants_2[alt] * (where(chooser.primary_purpose == 'univ', 1.0, 0.0) == 1 and i_tour_mode == 8)
+- |-
+  p.TOURMODE_Walk_All_Transit_Constants_2[alt] * (where(chooser.primary_purpose == 'univ', 1.0, 0.0) == 1 and i_tour_mode == 9)
+- |-
+  p.TOURMODE_Walk_Premium_Constants_2[alt] * (where(chooser.primary_purpose == 'univ', 1.0, 0.0) == 1 and i_tour_mode == 10)
+- |-
+  p.TOURMODE_Shared_2_Free_Constants_3[alt] * (where(chooser.primary_purpose == 'school', 1.0, 0.0) == 1 and i_tour_mode == 3)
+- |-
+  p.TOURMODE_Shared_2_Pay_Constants_3[alt] * (where(chooser.primary_purpose == 'school', 1.0, 0.0) == 1 and i_tour_mode == 4)
+- |-
+  p.TOURMODE_Shared_3_Free_Constants_3[alt] * (where(chooser.primary_purpose == 'school', 1.0, 0.0) == 1 and i_tour_mode == 5)
+- |-
+  p.TOURMODE_Shared_3_Pay_Constants_3[alt] * (where(chooser.primary_purpose == 'school', 1.0, 0.0) == 1 and i_tour_mode == 6)
+- |-
+  p.TOURMODE_Bike_Constants_3[alt] * (where(chooser.primary_purpose == 'school', 1.0, 0.0) == 1 and i_tour_mode == 8)
+- |-
+  p.TOURMODE_Walk_All_Transit_Constants_3[alt] * (where(chooser.primary_purpose == 'school', 1.0, 0.0) == 1 and i_tour_mode == 9)
+- |-
+  p.TOURMODE_Walk_Premium_Constants_3[alt] * (where(chooser.primary_purpose == 'school', 1.0, 0.0) == 1 and i_tour_mode == 10)
+- |-
+  p.TOURMODE_School_Bus_Constants[alt] * (where(chooser.primary_purpose == 'school', 1.0, 0.0) == 1 and i_tour_mode == 15)
+- |-
+  p.TOURMODE_Shared_2_Free_Constants_4[alt] * ((where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1 and i_tour_mode == 3) and (not is_joint))
+- |-
+  p.TOURMODE_Shared_2_Pay_Constants_4[alt] * ((where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1 and i_tour_mode == 4) and (not is_joint))
+- |-
+  p.TOURMODE_Shared_3_Free_Constants_4[alt] * ((where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1 and i_tour_mode == 5) and (not is_joint))
+- |-
+  p.TOURMODE_Shared_3_Pay_Constants_4[alt] * ((where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1 and i_tour_mode == 6) and (not is_joint))
+- |-
+  p.TOURMODE_Bike_Constants_4[alt] * ((where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1 and i_tour_mode == 8) and (not is_joint))
+- |-
+  p.TOURMODE_Walk_All_Transit_Constants_4[alt] * ((where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1 and i_tour_mode == 9) and (not is_joint))
+- |-
+  p.TOURMODE_Walk_Premium_Constants_4[alt] * ((where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1 and i_tour_mode == 10) and (not is_joint))
+- |-
+  p.TOURMODE_Shared_2_Free_Constants_Joint_Tours[alt] * ((where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1 and i_tour_mode == 3) and is_joint)
+- |-
+  p.TOURMODE_Shared_2_Pay_Constants_Joint_Tours[alt] * ((where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1 and i_tour_mode == 4) and is_joint)
+- |-
+  p.TOURMODE_Shared_3_Free_Constants_Joint_Tours[alt] * ((where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1 and i_tour_mode == 5) and is_joint)
+- |-
+  p.TOURMODE_Shared_3_Pay_Constants_Joint_Tours[alt] * ((where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1 and i_tour_mode == 6) and is_joint)
+- |-
+  p.TOURMODE_Bike_Constants_Joint_Tours[alt] * ((where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1 and i_tour_mode == 8) and is_joint)
+- |-
+  p.TOURMODE_Walk_All_Transit_Constants_Joint_Tours[alt] * ((where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1 and i_tour_mode == 9) and is_joint)
+- |-
+  p.TOURMODE_Walk_Premium_Constants_Joint_Tours[alt] * ((where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1 and i_tour_mode == 10) and is_joint)
+- |-
+  p.TOURMODE_Shared_2_Free_Constants_5[alt] * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 1 and i_tour_mode == 3)
+- |-
+  p.TOURMODE_Shared_2_Pay_Constants_5[alt] * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 1 and i_tour_mode == 4)
+- |-
+  p.TOURMODE_Shared_3_Free_Constants_5[alt] * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 1 and i_tour_mode == 5)
+- |-
+  p.TOURMODE_Shared_3_Pay_Constants_5[alt] * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 1 and i_tour_mode == 6)
+- |-
+  p.TOURMODE_Bike_Constants_5[alt] * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 1 and i_tour_mode == 8)
+- |-
+  p.TOURMODE_Walk_All_Transit_Constants_5[alt] * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 1 and i_tour_mode == 9)
+- |-
+  p.TOURMODE_Walk_Premium_Constants_5[alt] * (where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 1 and i_tour_mode == 10)
+availability:
+  DRIVEALONEFREE: |-
+    not (i_tour_mode == 7) and not (i_tour_mode == 8) and not (i_tour_mode == 9) and not (i_tour_mode == 10) and not (i_tour_mode == 11) and not (i_tour_mode == 12) and not (i_tour_mode == 13) and not (i_tour_mode == 14) and not (i_tour_mode == 15) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (((is_joint and chooser.number_of_participants == 2) and where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1) and where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0) and not (((is_joint and chooser.number_of_participants > 2) and where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1) and where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0)
+  DRIVEALONEPAY: |-
+    not (i_tour_mode == 7) and not (i_tour_mode == 8) and not (i_tour_mode == 9) and not (i_tour_mode == 10) and not (i_tour_mode == 11) and not (i_tour_mode == 12) and not (i_tour_mode == 13) and not (i_tour_mode == 14) and not (i_tour_mode == 15) and not (sovpay_available == False) and not (sovpay_available and chooser.auto_ownership == 0) and not (sovpay_available and chooser.age < 16) and not (((is_joint and chooser.number_of_participants == 2) and where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1) and where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0) and not (((is_joint and chooser.number_of_participants > 2) and where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1) and where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0)
+  SHARED2FREE: |-
+    not (i_tour_mode == 1) and not (i_tour_mode == 2) and not (i_tour_mode == 7) and not (i_tour_mode == 8) and not (i_tour_mode == 11) and not (i_tour_mode == 12) and not (i_tour_mode == 13) and not (i_tour_mode == 14) and not (i_tour_mode == 15) and not (((is_joint and chooser.number_of_participants > 2) and where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1) and where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0)
+  SHARED2PAY: |-
+    not (i_tour_mode == 1) and not (i_tour_mode == 2) and not (i_tour_mode == 3) and not (i_tour_mode == 7) and not (i_tour_mode == 8) and not (i_tour_mode == 11) and not (i_tour_mode == 12) and not (i_tour_mode == 13) and not (i_tour_mode == 14) and not (i_tour_mode == 15) and not (hov2pay_available == False) and not (((is_joint and chooser.number_of_participants > 2) and where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school' or (chooser.primary_purpose == 'atwork'), 0.0, 1.0) == 1) and where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0)
+  SHARED3FREE: |-
+    not (i_tour_mode == 1) and not (i_tour_mode == 2) and not (i_tour_mode == 3) and not (i_tour_mode == 4) and not (i_tour_mode == 7) and not (i_tour_mode == 8) and not (i_tour_mode == 11) and not (i_tour_mode == 12) and not (i_tour_mode == 13) and not (i_tour_mode == 14) and not (i_tour_mode == 15)
+  SHARED3PAY: |-
+    not (i_tour_mode == 1) and not (i_tour_mode == 2) and not (i_tour_mode == 3) and not (i_tour_mode == 4) and not (i_tour_mode == 7) and not (i_tour_mode == 8) and not (i_tour_mode == 11) and not (i_tour_mode == 12) and not (i_tour_mode == 13) and not (i_tour_mode == 14) and not (i_tour_mode == 15) and not (hov3pay_available == False)
+  WALK: |-
+    not (i_tour_mode == 1) and not (i_tour_mode == 2) and not (i_tour_mode == 11) and not (i_tour_mode == 12) and not (i_tour_mode == 13) and not (i_tour_mode == 14) and not (i_tour_mode == 15) and not (i_tour_mode != 7 and walk_available == False)
+  BIKE: |-
+    not (i_tour_mode == 1) and not (i_tour_mode == 2) and not (i_tour_mode == 3) and not (i_tour_mode == 4) and not (i_tour_mode == 5) and not (i_tour_mode == 6) and not (i_tour_mode == 7) and not (i_tour_mode == 9) and not (i_tour_mode == 10) and not (i_tour_mode == 11) and not (i_tour_mode == 12) and not (i_tour_mode == 13) and not (i_tour_mode == 14) and not (i_tour_mode == 15) and not (i_tour_mode != 8 and bike_available == False)
+  WALK_ALLTRN: |-
+    not (i_tour_mode == 1) and not (i_tour_mode == 2) and not (i_tour_mode == 3) and not (i_tour_mode == 4) and not (i_tour_mode == 5) and not (i_tour_mode == 6) and not (i_tour_mode == 7) and not (i_tour_mode == 8) and not (i_tour_mode == 11) and not (i_tour_mode == 12) and not (i_tour_mode == 13) and not (i_tour_mode == 14) and not (i_tour_mode == 15) and not (walk_allTransit_available == False) and not (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 1) and not (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 2)
+  WALK_PRMTRN: |-
+    not (i_tour_mode == 1) and not (i_tour_mode == 2) and not (i_tour_mode == 3) and not (i_tour_mode == 4) and not (i_tour_mode == 5) and not (i_tour_mode == 6) and not (i_tour_mode == 7) and not (i_tour_mode == 8) and not (i_tour_mode == 11) and not (i_tour_mode == 12) and not (i_tour_mode == 13) and not (i_tour_mode == 14) and not (i_tour_mode == 15) and not (walk_prmTransit_available == False) and not (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 1) and not (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 2)
+  PNR_ALLTRN: |-
+    not (i_tour_mode == 1) and not (i_tour_mode == 2) and not (i_tour_mode == 3) and not (i_tour_mode == 4) and not (i_tour_mode == 5) and not (i_tour_mode == 6) and not (i_tour_mode == 7) and not (i_tour_mode == 8) and not (i_tour_mode == 9) and not (i_tour_mode == 10) and not (i_tour_mode == 13) and not (i_tour_mode == 14) and not (i_tour_mode == 15) and not (chooser.outbound and pnr_allTransit_available_out == False) and not ((inbound and pnr_allTransit_available_in == False) and where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0) and not (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 1) and not (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 2)
+  PNR_PRMTRN: |-
+    not (i_tour_mode == 1) and not (i_tour_mode == 2) and not (i_tour_mode == 3) and not (i_tour_mode == 4) and not (i_tour_mode == 5) and not (i_tour_mode == 6) and not (i_tour_mode == 7) and not (i_tour_mode == 8) and not (i_tour_mode == 9) and not (i_tour_mode == 10) and not (i_tour_mode == 13) and not (i_tour_mode == 14) and not (i_tour_mode == 15) and not ((chooser.outbound and pnr_prmTransit_available_out == False) and where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0) and not ((inbound and pnr_prmTransit_available_in == False) and where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0) and not (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 1) and not (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 2)
+  KNR_ALLTRN: |-
+    not (i_tour_mode == 1) and not (i_tour_mode == 2) and not (i_tour_mode == 3) and not (i_tour_mode == 4) and not (i_tour_mode == 5) and not (i_tour_mode == 6) and not (i_tour_mode == 7) and not (i_tour_mode == 8) and not (i_tour_mode == 9) and not (i_tour_mode == 10) and not (i_tour_mode == 11) and not (i_tour_mode == 12) and not (i_tour_mode == 15) and not ((chooser.outbound and knr_allTransit_available_out == False) and where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0) and not ((inbound and knr_allTransit_available_in == False) and where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0) and not (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 1) and not (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 2)
+  KNR_PRMTRN: |-
+    not (i_tour_mode == 1) and not (i_tour_mode == 2) and not (i_tour_mode == 3) and not (i_tour_mode == 4) and not (i_tour_mode == 5) and not (i_tour_mode == 6) and not (i_tour_mode == 7) and not (i_tour_mode == 8) and not (i_tour_mode == 9) and not (i_tour_mode == 10) and not (i_tour_mode == 11) and not (i_tour_mode == 12) and not (i_tour_mode == 15) and not ((chooser.outbound and knr_prmTransit_available_out == False) and where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0) and not ((inbound and knr_prmTransit_available_in == False) and where(chooser.primary_purpose == 'atwork', 1.0, 0.0) == 0) and not (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 1) and not (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 2)
+  SCHOOL_BUS: |-
+    not (i_tour_mode == 1) and not (i_tour_mode == 2) and not (i_tour_mode == 3) and not (i_tour_mode == 4) and not (i_tour_mode == 5) and not (i_tour_mode == 6) and not (i_tour_mode == 7) and not (i_tour_mode == 8) and not (i_tour_mode == 9) and not (i_tour_mode == 10) and not (i_tour_mode == 11) and not (i_tour_mode == 12) and not (i_tour_mode == 13) and not (i_tour_mode == 14) and not (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 1) and not (where(chooser.primary_purpose == 'work', 1.0, 0.0) == 1 and i_tour_mode == 2)
+nests:
+  DRIVEALONE:
+  - DRIVEALONEFREE
+  - DRIVEALONEPAY
+  SHAREDRIDE2:
+  - SHARED2FREE
+  - SHARED2PAY
+  SHAREDRIDE3:
+  - SHARED3FREE
+  - SHARED3PAY
+  AUTO:
+  - DRIVEALONE
+  - SHAREDRIDE2
+  - SHAREDRIDE3
+  NONMOTORIZED:
+  - WALK
+  - BIKE
+  WALKACCESS:
+  - WALK_ALLTRN
+  - WALK_PRMTRN
+  PNRACCESS:
+  - PNR_ALLTRN
+  - PNR_PRMTRN
+  KNRACCESS:
+  - KNR_ALLTRN
+  - KNR_PRMTRN
+  TRANSIT:
+  - WALKACCESS
+  - PNRACCESS
+  - KNRACCESS
+  SCHOOL:
+  - SCHOOL_BUS

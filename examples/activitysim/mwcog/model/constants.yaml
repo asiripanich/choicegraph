@@ -1,0 +1,13 @@
+# named constants from the ActivitySim model yamls' CONSTANTS (import_report.md lists what was left out)
+walkThresh_trip_mode_choice: 1.0  # trip_mode_choice
+walkSpeed: 3.0  # tour_mode_choice
+bikeSpeed: 12.0  # tour_mode_choice
+max_walk_distance: 3  # trip_destination
+max_bike_distance: 8  # trip_destination
+walktimelong_multiplier: 5  # trip_mode_choice
+biketimelong_multiplier: 5  # trip_mode_choice
+xfers_wlk_multiplier: 5  # trip_mode_choice
+xfers_drv_multiplier: 15  # trip_mode_choice
+density_index_multiplier: -5  # trip_mode_choice
+I_WALK_MODE: 4  # trip_mode_choice
+I_BIKE_MODE: 5  # trip_mode_choice

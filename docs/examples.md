@@ -70,7 +70,8 @@ transit in every pass, shadow prices, the traffic that households don't make, an
 **What it shows.** The models of MTC, ARC, MWCOG, PSRC, SEMCOG and SANDAG, each on the small sample of its region that ActivitySim ships.
 [ActivitySim's models](activitysim-models.md) shows them side by side.
 
-**What to look at.** `WORK/NAME`, the project that `build.py` makes: its `import_report.md`, and the specs in `packages/activitysim/models/`.
+**What to look at.** `WORK/NAME`, the project that `build.py` makes: its `import_report.md`, and the specs in `packages/activitysim/models/`. The same
+files, without the data, are in the repository as `examples/activitysim/NAME/model/` ([read them on GitHub](activitysim-models.md#read-a-model-without-building-it)).
 
 **How to run it.** `NAME` is `mtc`, `mtc-extended`, `arc`, `mwcog`, `psrc`, `semcog` or `sandag`:
 

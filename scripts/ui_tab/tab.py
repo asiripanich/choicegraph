@@ -111,7 +111,7 @@ class Mirror:
 
     def for_a_run(self, *names: str) -> dict[str, Any]:
         """{files, gone}: what a run needs, which begins with the files that the page came with but no saved runs. It gets those of these
-        names: its own, which it replaces or carries on, and the one that the run of a scenario starts from."""
+        names: its own, which it replaces or carries on, the one that the run of a scenario starts from, and one that holds its scenario."""
         self.known = self._now()
         saved = {path: Path(path).parts[1] for path in {**self.first, **self.known} if Path(path).parts[0] == RUNS}
         before = {path: about for path, about in self.first.items() if path not in saved}
@@ -172,7 +172,9 @@ class TabRunner(Runner):
     def _begin(self, job: Job, out: IO[bytes]) -> Going:  # type: ignore[override]
         (name,) = job.command.makes
         self.estimation = None
-        self.hand(job.command.argv, name, *(names[0] for names in job.command.bases.values()))
+        saved = Path(str(self.root), RUNS)  # a try of a specification runs a scenario that its fit left in a saved run
+        given = [Path(a).relative_to(saved).parts[0] for a in job.command.argv if Path(a).is_relative_to(saved)]
+        self.hand(job.command.argv, name, *(names[0] for names in job.command.bases.values()), *given)
         return Going()
 
     def _watch(self, job: Job) -> None:

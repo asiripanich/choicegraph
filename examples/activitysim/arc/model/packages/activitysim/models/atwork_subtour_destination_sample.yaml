@@ -1,0 +1,12 @@
+# from ActivitySim's atwork_subtour_destination_sample.csv
+type: mnl
+unit: tours
+alternatives_from: zones
+od:
+  orig: chooser.origin
+  period: MD
+utilities:
+- -0.2 * od.SOV_FREE_DISTANCE__MD
+- |-
+  log(1 + p.size_N4445 * dest.N4445 + p.size_N54 * dest.N54 + p.size_N62 * dest.N62 + p.size_N72 * dest.N72 + p.size_N81 * dest.N81)
+availability: dest.N4445 + dest.N54 + dest.N62 + dest.N72 + dest.N81 > 0

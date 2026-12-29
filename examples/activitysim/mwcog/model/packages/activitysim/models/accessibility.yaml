@@ -1,0 +1,53 @@
+# from ActivitySim's accessibility.csv
+type: mnl
+unit: zones
+od:
+  orig: chooser.zone_id
+  period: MD
+attributes:
+  auPkRetail:
+    jobs_auPkRetail: dest.RETEMP * exp((od.SOV_TIME__AM + do.SOV_TIME__PM) * -0.05)
+  auPkTotal:
+    jobs_auPkTotal: dest.TOTEMP * exp((od.SOV_TIME__AM + do.SOV_TIME__PM) * -0.05)
+  auOpRetail:
+    jobs_auOpRetail: dest.RETEMP * exp((od.SOV_TIME__MD + do.SOV_TIME__MD) * -0.05)
+  auOpTotal:
+    jobs_auOpTotal: dest.TOTEMP * exp((od.SOV_TIME__MD + do.SOV_TIME__MD) * -0.05)
+  trPkRetail:
+    jobs_trPkRetail: |-
+      dest.RETEMP * ((od.WK_TRN_WK_TOTIVT__AM + 2.0 * (od.WK_TRN_WK_IWAIT__AM + od.WK_TRN_WK_XWAIT__AM + od.WK_TRN_WK_WACC_EGR__AM + od.WK_TRN_WK_WAUX__AM) > 0 and od.WK_TRN_WK_TOTIVT__PM + 2.0 * (od.WK_TRN_WK_IWAIT__PM + od.WK_TRN_WK_XWAIT__PM + od.WK_TRN_WK_WACC_EGR__PM + od.WK_TRN_WK_WAUX__PM) > 0) * exp((od.WK_TRN_WK_TOTIVT__AM + 2.0 * (od.WK_TRN_WK_IWAIT__AM + od.WK_TRN_WK_XWAIT__AM + od.WK_TRN_WK_WACC_EGR__AM + od.WK_TRN_WK_WAUX__AM) + (od.WK_TRN_WK_TOTIVT__PM + 2.0 * (od.WK_TRN_WK_IWAIT__PM + od.WK_TRN_WK_XWAIT__PM + od.WK_TRN_WK_WACC_EGR__PM + od.WK_TRN_WK_WAUX__PM))) * -0.05))
+  trPkTotal:
+    jobs_trPkTotal: |-
+      dest.TOTEMP * ((od.WK_TRN_WK_TOTIVT__AM + 2.0 * (od.WK_TRN_WK_IWAIT__AM + od.WK_TRN_WK_XWAIT__AM + od.WK_TRN_WK_WACC_EGR__AM + od.WK_TRN_WK_WAUX__AM) > 0 and od.WK_TRN_WK_TOTIVT__PM + 2.0 * (od.WK_TRN_WK_IWAIT__PM + od.WK_TRN_WK_XWAIT__PM + od.WK_TRN_WK_WACC_EGR__PM + od.WK_TRN_WK_WAUX__PM) > 0) * exp((od.WK_TRN_WK_TOTIVT__AM + 2.0 * (od.WK_TRN_WK_IWAIT__AM + od.WK_TRN_WK_XWAIT__AM + od.WK_TRN_WK_WACC_EGR__AM + od.WK_TRN_WK_WAUX__AM) + (od.WK_TRN_WK_TOTIVT__PM + 2.0 * (od.WK_TRN_WK_IWAIT__PM + od.WK_TRN_WK_XWAIT__PM + od.WK_TRN_WK_WACC_EGR__PM + od.WK_TRN_WK_WAUX__PM))) * -0.05))
+  trOpRetail:
+    jobs_trOpRetail: |-
+      dest.RETEMP * ((od.WK_TRN_WK_TOTIVT__MD + 2.0 * (od.WK_TRN_WK_IWAIT__MD + od.WK_TRN_WK_XWAIT__MD + od.WK_TRN_WK_WACC_EGR__MD + od.WK_TRN_WK_WAUX__MD) > 0 and do.WK_TRN_WK_TOTIVT__MD + 2.0 * (do.WK_TRN_WK_IWAIT__MD + do.WK_TRN_WK_XWAIT__MD + do.WK_TRN_WK_WACC_EGR__MD + do.WK_TRN_WK_WAUX__MD) > 0) * exp((od.WK_TRN_WK_TOTIVT__MD + 2.0 * (od.WK_TRN_WK_IWAIT__MD + od.WK_TRN_WK_XWAIT__MD + od.WK_TRN_WK_WACC_EGR__MD + od.WK_TRN_WK_WAUX__MD) + (do.WK_TRN_WK_TOTIVT__MD + 2.0 * (do.WK_TRN_WK_IWAIT__MD + do.WK_TRN_WK_XWAIT__MD + do.WK_TRN_WK_WACC_EGR__MD + do.WK_TRN_WK_WAUX__MD))) * -0.05))
+  trOpTotal:
+    jobs_trOpTotal: |-
+      dest.TOTEMP * ((od.WK_TRN_WK_TOTIVT__MD + 2.0 * (od.WK_TRN_WK_IWAIT__MD + od.WK_TRN_WK_XWAIT__MD + od.WK_TRN_WK_WACC_EGR__MD + od.WK_TRN_WK_WAUX__MD) > 0 and do.WK_TRN_WK_TOTIVT__MD + 2.0 * (do.WK_TRN_WK_IWAIT__MD + do.WK_TRN_WK_XWAIT__MD + do.WK_TRN_WK_WACC_EGR__MD + do.WK_TRN_WK_WAUX__MD) > 0) * exp((od.WK_TRN_WK_TOTIVT__MD + 2.0 * (od.WK_TRN_WK_IWAIT__MD + od.WK_TRN_WK_XWAIT__MD + od.WK_TRN_WK_WACC_EGR__MD + od.WK_TRN_WK_WAUX__MD) + (do.WK_TRN_WK_TOTIVT__MD + 2.0 * (do.WK_TRN_WK_IWAIT__MD + do.WK_TRN_WK_XWAIT__MD + do.WK_TRN_WK_WACC_EGR__MD + do.WK_TRN_WK_WAUX__MD))) * -0.05))
+  nmRetail:
+    jobs_nmRetail: dest.RETEMP * ((od.DISTWALK + do.DISTWALK <= 3.0) * exp((od.DISTWALK + do.DISTWALK) * -1.0))
+  nmTotal:
+    jobs_nmTotal: dest.TOTEMP * ((od.DISTWALK + do.DISTWALK <= 3.0) * exp((od.DISTWALK + do.DISTWALK) * -1.0))
+alternatives:
+- auPkRetail
+- auPkTotal
+- auOpRetail
+- auOpTotal
+- trPkRetail
+- trPkTotal
+- trOpRetail
+- trOpTotal
+- nmRetail
+- nmTotal
+utilities:
+- jobs_auPkRetail
+- jobs_auPkTotal
+- jobs_auOpRetail
+- jobs_auOpTotal
+- jobs_trPkRetail
+- jobs_trPkTotal
+- jobs_trOpRetail
+- jobs_trOpTotal
+- jobs_nmRetail
+- jobs_nmTotal

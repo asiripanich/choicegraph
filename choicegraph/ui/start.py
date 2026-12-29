@@ -24,6 +24,7 @@ from collections.abc import Callable, Mapping
 from contextlib import suppress
 from pathlib import Path
 
+from .. import built
 from .._yaml import load_yaml
 from ..errors import SpecError
 
@@ -83,7 +84,7 @@ class Start:
     def ask(self, route: str, query: Mapping[str, str]) -> object:
         match route:
             case "start":
-                return {"here": _shown(self.here), "recent": self._recent(), "starters": _starters()}
+                return {"here": _shown(self.here), "recent": self._recent(), "starters": _starters(), **built.said()}
             case "start/folder":
                 return _folder(self._path(query.get("path", "")))
         return None

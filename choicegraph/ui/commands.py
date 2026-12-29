@@ -28,6 +28,8 @@ What the form sends (POST run):
     calibration, name, sample, passes, cores, options, resume    `choicegraph calibrate` instead
     find         `choicegraph find` instead: {what, low, high, until, value, is, within, runs, again}
     split        {run, base, again}: `choicegraph compare RUN --parts` instead, asked for in Results
+    tries        {estimation, specification}, sample: the project with a specification of an estimation that was fitted, which
+                 changes nothing in it; the project as it is goes first when it has no run to compare with
 """
 
 from __future__ import annotations
@@ -181,6 +183,8 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
         return [_find(root, args["find"], several)]
     if args.get("split"):
         return [_split(root, dict(args["split"]), several)]
+    if args.get("tries"):
+        return _tried(root, args)
     if _text(args, "from"):
         return [_carried_on(root, args, several)]
     things = [BASE] if args.get("things") is None else list(dict.fromkeys(args["things"]))
@@ -212,7 +216,7 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
     if mode not in ("", "micro", "fractional"):
         raise SpecError(f"Choices: micro or fractional, not {mode!r}")
     start = _value(args, "start") if of["scenario"] else ""
-    if start and start != COLD and not _finished(runs.run_folder(root, _name(start))):
+    if start and start != COLD and not finished(runs.run_folder(root, _name(start))):
         raise SpecError(f"Scenarios start from: runs/{start} is no run that finished")
     much = {"--sample": _sample(args), "--seed": _whole(args, "seed", "Random seed", 0)}
     if seeds > 1:
@@ -270,7 +274,7 @@ def _read_against(root: Path, decl: ProjectDecl, made: set[str]) -> list[str]:
     """The names of the runs that a scenario's run can stand beside, the nearest first: those that have finished or that go before it
     (made), else the project's own."""
     names = warm.bases(decl)
-    return [n for n in names if n in made or _finished(runs.run_folder(root, n))] or names[-1:]
+    return [n for n in names if n in made or finished(runs.run_folder(root, n))] or names[-1:]
 
 
 def _above(decl: ProjectDecl) -> list[str]:
@@ -415,6 +419,35 @@ def _split(root: Path, args: dict, several: bool) -> Command:
     )
 
 
+def tried_as(estimation: str, specification: str) -> str:
+    """What the run is called in which a specification of an estimation is tried: as the scenario beside its results."""
+    return f"{estimation}_{specification}"
+
+
+def _tried(root: Path, args: dict) -> list[Command]:
+    """`choicegraph run --scenario` with the scenario that the fit of a specification left beside its results."""
+    from ..core.estimation import writing
+
+    name, one = (_value(args["tries"], key) for key in ("estimation", "specification"))
+    file = writing.try_out(writing.fit_of(root, name, one))
+    decl = ProjectDecl.load(root, scenario=file)
+    run, base = _name(runs.saved_as(decl, None)), warm.bases(decl)[0]
+    words = _flags({"--sample": _sample(args)})
+    short = file.relative_to(root).as_posix() if file.is_relative_to(root) else str(file)
+    way = (run,) if runs.run_folder(root, run).exists() else ()
+    its = Command(
+        ("run", str(root), "--scenario", str(file), *words),
+        {run: f"scenario/{run}"},
+        _typed(["run", ".", "--scenario", short, *words]),
+        way=way,
+        bases={run: [base]},
+    )
+    if finished(runs.run_folder(root, base)):
+        return [its]
+    way = (base,) if runs.run_folder(root, base).exists() else ()
+    return [Command(("run", str(root), *words), {base: BASE}, _typed(["run", ".", *words]), way=way), its]
+
+
 # ---------------------------------------------------------------------------- what the form shows
 def plan(root: Path, args: dict, several: bool = True) -> dict:
     """What Start would do with the form as it stands: {commands, runs: how many, saves: {what: its name in runs/}, way: the saved
@@ -430,7 +463,7 @@ def plan(root: Path, args: dict, several: bool = True) -> dict:
         "saves": saves,
         "way": [name for c in commands for name in c.way],
         "free": free_name(root),
-        "no_base": any(not _finished(runs.run_folder(root, base)) for base in lacks),
+        "no_base": any(not finished(runs.run_folder(root, base)) for base in lacks),
         "lone": {name: scenario for c in commands for name, scenario in c.lone.items()},
         "studies": {
             thing.partition("/")[2]: {"runs": c.count + c.kept, "kept": c.kept, "changed": c.changed}
@@ -441,7 +474,7 @@ def plan(root: Path, args: dict, several: bool = True) -> dict:
     }
 
 
-def _finished(folder: Path) -> bool:
+def finished(folder: Path) -> bool:
     for marker in ("run.json", seeds.FILE):
         try:
             return runs.said(folder / marker).get("status") == "finished"
