@@ -62,7 +62,7 @@ export function Cell({ r, every, c, k, columns, first, hot, fresh, at, changes, 
   const heal = () => { put(c, r, ""); setTurn(turn + 1); focusOn(() => own.current && own.current.querySelector("input")); };
   return html`<div class=${`scn-cell ${bandOf(r, columns, k)}${from && from === hot ? " lit" : ""}${fresh ? " fresh" : ""}${edge}`} role="cell" data-from=${from || null} ref=${own}><div class="scn-in">
     <${Box} key=${turn} value=${cell ? cell.text : ""} save=${(v) => put(c, r, v)} aria-label=${label} placeholder=${study ? LIKE[r.part] || RANGE : theirs ? theirs.text : r.unit === "times" && !(r.group && every) ? "1" : usual} class=${list || r.part === "skim files" ? "mono" : ""}
-      data-row=${r.id} data-column=${c.id} inputmode=${r.control.kind === "number" && !study ? "decimal" : null} title=${cell ? cell.note || null : theirs ? `From ${theirs.from}` : null} ...${list ? { list } : {}} />
+      data-row=${r.id} data-column=${c.id} inputmode=${r.control.kind === "number" && !study ? "decimal" : null} number=${r.control.kind === "number" && !study ? String : null} title=${cell ? cell.note || null : theirs ? `From ${theirs.from}` : null} ...${list ? { list } : {}} />
     ${list ? html`<datalist id=${list}>${(r.control.choices || []).map((f) => html`<option value=${f}></option>`)}</datalist>` : null}
     ${cell && cell.called ? html`<small>${cell.note}</small>` : holds ? html`<small class="scn-holds" title=${holds}>${holds}</small>` : null}
     ${theirs ? html`<small class="scn-from-it">from ${soft(theirs.from)}</small>` : null}

@@ -3324,7 +3324,10 @@ def test_the_numbers_of_two_keys_are_a_table_of_one_scenario_at_a_time(app, page
     bus = cell(table, "asc for Low, Bus", "short_walks")
     page.wait_for_function("() => document.activeElement.value === '3'")
     assert [h.strip() for h in table.locator("thead th").all_inner_texts()] == ["Low", "High", "Any other"]
-    types(page, bus, "4")
+    page.keyboard.press("Escape")
+    bus.click()
+    page.keyboard.type("4")  # over the 3, not after it
+    page.keyboard.press("Enter")
     once(page, lambda: "asc[low/bus]: 4" in file.read_text(encoding="utf-8").replace("'", ""))
 
     table.get_by_role("button", name="Low", exact=True).click()  # the whole column

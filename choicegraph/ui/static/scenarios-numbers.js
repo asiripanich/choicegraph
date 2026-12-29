@@ -15,6 +15,7 @@ const ANY = "*";
 
 export const saidBy = (r, id) => r.numbers.said && r.numbers.said[id] || EMPTY;
 const liveOf = ({ names, off }) => names.map((_, k) => k).filter((k) => !off.includes(k) || off.length === names.length);
+const short = (v) => v.trim() === "" || Number.isNaN(Number(v)) ? v : fmt(Number(v));  // as it stands in a table
 const nameOf = (r, k) => r.numbers.names[k];
 const isTable = (r) => r.numbers.keys.length > 1;
 // which number it is, in words: "2 cars", or "School, Bike"
@@ -146,7 +147,7 @@ function Whole({ r, live, c, k, columns, first: begins, hot, fresh, at, changes,
   return html`<div class=${`scn-cell ${bandOf(r, columns, k)}${from && from === hot ? " lit" : ""}${fresh ? " fresh" : ""}${begins ? " first" : ""}`} role="cell" data-from=${from || null} ref=${me} onBlurCapture=${(e) => { if (e.target.tagName === "INPUT") setAsked(false); }}><div class="scn-in">
     ${mixed ? html`<button class="num-mixed" aria-label=${`${said} of ${r.name} in ${c.name}`} onClick=${() => open(c.id, its[0])}><b>${said}</b>${isOpen ? null : html`<small>${its.slice(0, 3).map((x) => `${wordsOf(r, x)}: ${texts(x)}`).join("; ")}${its.length > 3 ? "; …" : ""}${below}</small>`}</button>
         ${isOpen && !study && every ? html`<small class="num-all"><button class="link" onClick=${() => setAsked(true)}>One value for all</button></small>` : null}` :
-      html`<${Box} value=${cell ? value : ""} save=${save} inputmode=${study ? null : "decimal"} aria-label=${label} placeholder=${study ? RANGE : value || `one value for all ${n}`} title=${cell && cell.note || null} data-row=${r.id} data-column=${c.id} />
+      html`<${Box} value=${cell ? value : ""} save=${save} inputmode=${study ? null : "decimal"} number=${study ? null : String} aria-label=${label} placeholder=${study ? RANGE : value || `one value for all ${n}`} title=${cell && cell.note || null} data-row=${r.id} data-column=${c.id} />
         ${cell && cell.called ? html`<small>${cell.note}</small>` : value ? html`<small>for all ${n} numbers</small>` : null}`}
     ${!cell && from ? html`<small class="scn-from-it">from ${soft(from)}</small>` : null}
     ${mine.length ? html`<${Undo} its=${mine} says=${mine.length === 1 && mine[0].was !== null && value ? `was ${mine[0].was}` : cell && value ? "new" : "changed"} label=${label} undo=${undo} />` : null}</div>
@@ -224,7 +225,7 @@ function Table({ r, live, columns, on: c, show, change, each, tell }) {
   };
   const cell = (k, i, q) => {
     const text = own[k] === undefined ? "" : textOf(own[k]), has = hasOf(r, c.id, k), from = saidBy(r, c.id).theirs[k], { all: together } = saidBy(r, c.id);
-    return html`<${Box} key=${`${c.id} ${k}`} value=${text} placeholder=${study ? "" : fmt(Number(has))} title=${from ? `${has}, from ${from[1]}` : `${numbers.base[k]} in the project`} save=${(v) => each(c, v, k)} inputmode=${study ? null : "decimal"} readonly=${Boolean(together)}
+    return html`<${Box} key=${`${c.id} ${k}`} value=${text} placeholder=${study ? "" : fmt(Number(has))} title=${from ? `${has}, from ${from[1]}` : `${text ? `${text}. ` : ""}${numbers.base[k]} in the project`} save=${(v) => each(c, v, k)} inputmode=${study ? null : "decimal"} number=${study ? null : short} readonly=${Boolean(together)}
       aria-label=${`${r.name} for ${wordsOf(r, k)} in ${c.name}`} data-row=${alone(r, k).id} data-column=${c.id} data-line=${i} data-head=${q} onPasteCapture=${(e) => { if (!study) paste(e, i, q); }} />`;
   };
   const looks = (k, i, q) => `${own[k] !== undefined ? "own" : saidBy(r, c.id).theirs[k] ? "theirs" : ""}${many && inside(i, q) ? " in" : ""}`;
