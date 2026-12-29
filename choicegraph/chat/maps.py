@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 ROADS, TRANSIT = "roads", "transit"
 DAY = "all"  # the whole day, in an address
-SAID = 12  # names in a refusal
+SAID = 6  # names in one sentence
 
 
 @dataclass(frozen=True)
@@ -52,7 +52,10 @@ def page(dashboard: "Dashboard", roads: "Roads", run: str, base: str, asked: Ask
     return "#results?" + urlencode({k: v for k, v in state.items() if v}), said
 
 
-def _network(roads: "Roads", base: str, run: str, asked: Asked) -> tuple[dict[str, str], str]:
+def network(roads: "Roads", base: str, run: str, asked: Asked) -> tuple[Mapping, Mapping]:
+    """What the runs put on the network (ui.network), and its roads or its lines. run: "" for the base alone."""
+    if asked.change and not run:
+        raise SpecError(f"{base} stands beside no other run, so there is no change to show: leave change out")
     view, onto = roads.view(base, run, anyway=False), asked.show
     if view["refused"]:
         raise SpecError(f"{run} can't stand beside {base}: {view['refused']}")
@@ -60,7 +63,13 @@ def _network(roads: "Roads", base: str, run: str, asked: Asked) -> tuple[dict[st
     if its is None:
         why = view["why"] or f"{base} put no trips on {'roads' if onto == ROADS else 'transit lines'}"
         raise SpecError(f"there is no map of the {'roads' if onto == ROADS else 'transit lines'}: {why}")
-    time, when = _time(view["periods"], asked.time)
+    return view, its
+
+
+def _network(roads: "Roads", base: str, run: str, asked: Asked) -> tuple[dict[str, str], str]:
+    onto = asked.show
+    view, its = network(roads, base, run, asked)
+    time, when = period(view["periods"], asked.time)
     found = {
         "show": "roads",
         "what": "" if onto == ROADS else TRANSIT,
@@ -76,25 +85,26 @@ def _network(roads: "Roads", base: str, run: str, asked: Asked) -> tuple[dict[st
         return found, f"the map of {what}{when}"
     runs = (run, base) if asked.change else (run or base,)
     if onto == ROADS:
-        link, name = _road(its, asked.named, runs)
+        link, name = road_of(its, asked.named, runs)
         return {**found, "pick": f"link:{link}"}, f"the map of {what}{when}, at {name}"
-    line, name = _line(its["lines"], asked.named, runs)
+    line, name = line_of(its["lines"], asked.named, runs)
     return {**found, "pick": f"line:{line}"}, f"the map of {what}{when}, at the line {name}"
 
 
-def _time(periods: Sequence[Mapping[str, str]], asked: str) -> tuple[str, str]:
+def period(periods: Sequence[Mapping[str, str]], asked: str) -> tuple[str, str]:
     """A period as the address has it, and in words."""
     if not asked:
         return "", ""
     if asked.casefold() in (DAY, "day", "whole day"):
         return DAY, " over the whole day"
-    for period in periods:
-        if asked.casefold() in (period["name"].casefold(), period["said"].casefold()):
-            return period["name"], f" in {period['said']}"
+    for each in periods:
+        if asked.casefold() in (each["name"].casefold(), each["said"].casefold()):
+            said = each["said"]
+            return each["name"], f" in {said}" if said == said.upper() else f" in the {said.lower()}"
     raise SpecError(f"no time {asked!r}: {', '.join(p['name'] for p in periods)}, or {DAY} for the whole day")
 
 
-def _road(roads: Mapping, asked: str, runs: tuple[str, ...]) -> tuple[int, str]:
+def road_of(roads: Mapping, asked: str, runs: tuple[str, ...]) -> tuple[int, str]:
     """The link of a road, by the name of the road or by its own number, and what the road is called. Of a road of many links, and of
     several roads whose names hold the words, the link that carries most over the day, or of two runs the one that changes most."""
     ids, names, called = roads["id"], roads["names"], roads["name"]
@@ -109,7 +119,7 @@ def _road(roads: Mapping, asked: str, runs: tuple[str, ...]) -> tuple[int, str]:
     return ids[most], names[called[most]] + _others(names, which, called[most])
 
 
-def _line(lines: Mapping, asked: str, runs: tuple[str, ...]) -> tuple[str, str]:
+def line_of(lines: Mapping, asked: str, runs: tuple[str, ...]) -> tuple[str, str]:
     """The id of a transit line, by its name or id, and what it is called: of several whose names hold the words the one with most riders,
     or of two runs the one that changes most."""
     ids, names = lines["id"], lines["name"]
@@ -170,7 +180,10 @@ def _meant(asked: str, names: Sequence[str]) -> list[int]:
     asks = set(re.findall(r"[^\s,;:()/]+", asked.casefold()))
     if not asks:
         return []
-    return [k for k, w in enumerate(words) if asks <= w] or [k for k, n in enumerate(low) if all(a in n for a in asks)]
+    if whole := [k for k, w in enumerate(words) if asks <= w]:
+        return whole
+    bare = [re.sub(r"\W", "", name) for name in low]  # I80 is I-80
+    return [k for k, name in enumerate(bare) if all(re.sub(r"\W", "", a) in name for a in asks)]
 
 
 def _one(asked: str, names: Sequence[str]) -> int:
@@ -194,4 +207,4 @@ def _none(asked: str, names: Sequence[str], what: str) -> NoReturn:
 def _some(names: Iterable[str]) -> str:
     every = list(names)
     more = f" and {len(every) - SAID} more" if len(every) > SAID else ""
-    return ", ".join(every[:SAID]) + more
+    return "; ".join(every[:SAID]) + more

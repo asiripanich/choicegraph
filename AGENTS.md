@@ -143,7 +143,7 @@ Slow tests of one file that share a module fixture which runs a whole model are 
 ```
 benchmarks/                                          # activitysim and aequilibrae comparisons, and kernels (step timing, parity), with results
 choicegraph/                                         # package root: spec compiler, engines (NumPy reference, generated Numba logsum kernels), skim store, CLI
-choicegraph/chat/                                    # `choicegraph mcp`: a project for an AI chat over the Model Context Protocol. server.py has the tools and is the only file that imports the SDK (an extra); chart.html is the chart that a chat app shows
+choicegraph/chat/                                    # `choicegraph mcp`: a project for an AI chat over the Model Context Protocol. server.py has the tools and is the only file that imports the SDK (an extra); chart.html and map.html are what a chat app shows, and page.py puts the parts of the browser app that draw a map into the second
 choicegraph/core/                                    # A project and its run: what its files declare, the tables, the steps, and what a run leaves.
 choicegraph/core/calibration/                        # A calibration: passes of a run from a checkpoint, the solve that moves the shifts, and its report.
 choicegraph/core/choices/                            # Running a choice model on rows of choosers: in chunks, in rounds, among entities, with shadow prices.

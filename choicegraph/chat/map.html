@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>choicegraph map</title>
+<style>
+:root { --t-small: 12px; --t-body: 14px; --ink: #17171c; --mut: #5d5f6b; --line: #e3e3e9; --edge: #cfd0d9; --edge-strong: #8d8f9d; --soft: #f6f6f8; --acc: #6420d8;
+  --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; --out: #17171c; --out-mut: #5d5f6b; --out-line: #d9d9e0; --out-on: #17171c; --out-on-text: #fff; color-scheme: light; }
+:root[data-theme=dark] { --out: #ececf1; --out-mut: #a5a7b4; --out-line: #44454f; --out-on: #ececf1; --out-on-text: #17171c; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { font: 14px/1.4 var(--sans); color: var(--out); }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+#main { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; }
+.full #main { height: 100vh; }
+h1 { font-size: 15px; font-weight: 600; margin: 0; }
+p { margin: 0; color: var(--out-mut); font-size: 12.5px; }
+.top { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
+.asks { display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.asks > div { display: inline-flex; border: 1px solid var(--out-line); border-radius: 8px; overflow: hidden; }
+.asks button, .act { border: 0; background: transparent; padding: 4px 10px; font-size: 12.5px; color: var(--out-mut); }
+.asks button + button { border-left: 1px solid var(--out-line); }
+.asks button[aria-pressed=true] { background: var(--out-on); color: var(--out-on-text); }
+.act { flex: none; border: 1px solid var(--out-line); border-radius: 8px; color: var(--out); white-space: nowrap; }
+.box { position: relative; height: 420px; border: 1px solid var(--out-line); border-radius: 10px; overflow: hidden; color: var(--ink); }
+.full .box { flex: 1; height: auto; min-height: 0; }
+.wait .box { opacity: .55; }
+.foot { display: flex; gap: 10px; align-items: center; justify-content: space-between; min-height: 40px; }
+.foot b { font-weight: 600; }
+.acts { display: flex; gap: 6px; flex: none; }
+.here { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 12.5px; align-items: center; color: var(--out-mut); }
+.here button { border: 1px solid var(--out-line); border-radius: 8px; background: transparent; padding: 2px 8px; color: var(--out); }
+.here button span { color: var(--out-mut); }
+.ckeys { display: flex; flex-direction: column; gap: 6px; padding: 7px 10px; font-size: 12px; line-height: 1.3; background: rgba(255, 255, 255, .95); border: 1px solid var(--line); border-radius: 8px; }
+.ckeys > div { display: flex; align-items: flex-start; gap: 7px; }
+.cramp { display: inline-flex; }
+.cramp > span { position: relative; width: 38px; }
+.cramp i { display: block; height: 12px; margin-top: 2px; }
+.cramp b { position: absolute; left: 100%; top: 15px; transform: translateX(-50%); font-weight: 400; color: var(--mut); white-space: nowrap; }
+.ckeys > div:has(b) { padding-bottom: 14px; }
+.cnet-kinds { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.cnet-kinds > span { display: inline-flex; align-items: center; gap: 5px; }
+.cnet-kinds i { width: 16px; height: 5px; border-radius: 3px; }
+.cnet-wide { color: var(--mut); align-items: center !important; }
+.cnet-wide svg { fill: var(--edge-strong); flex: none; }
+@media (max-width: 560px) { .box { height: 340px; } .ckeys { font-size: 11px; } .cramp > span { width: 30px; } }
+/* THE SHEETS OF THE APP */
+</style>
+</head>
+<body>
+<main id="main"></main>
+<script>
+// The map that `choicegraph mcp` sends with the answer of network_map, for chat apps that show one (the MCP Apps extension). It is the map of
+// the part Roads and transit of the Results screen, with the same code (chat/page.py puts it in). It asks the server for another time of day or
+// for the browser app, through the chat app, and nothing else: only the streets come from OpenStreetMap, once somebody turns them on.
+"use strict";
+// THE PARTS OF THE APP
+import { html, render, useEffect, useMemo, useState } from "./vendor/preact-htm.js";
+import { change, Key, kindsOf, looks, OTHER, percent } from "./network-look.js";
+import { drawing, network } from "./network-map.js";
+import { signed, whole } from "./numbers.js";
+import { ZoneMap } from "./zone-map.js";
+
+const host = window.parent, main = document.getElementById("main");
+let context = {}, able = {}, told = 0, answers = 0;
+
+// ---- the app around it: JSON-RPC over postMessage
+const waiting = new Map();
+let last = 0;
+const send = (message) => host.postMessage({ jsonrpc: "2.0", ...message }, "*");
+const ask = (method, params) => new Promise((done, failed) => { waiting.set(++last, { done, failed }); send({ id: last, method, params }); });
+const call = async (name, given) => {
+  const answer = await ask("tools/call", { name, arguments: given });
+  if (answer.isError) throw new Error((answer.content || []).map((c) => c.text || "").join(" ") || "The answer did not come.");
+  return answer;
+};
+
+// ---- the data: whole numbers, each as its difference from the one before (network.py: pack)
+function unpack(text) {
+  const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0)), out = [];
+  for (let at = 0, before = 0; at < bytes.length;) {
+    let v = 0, times = 1, byte;
+    do { byte = bytes[at++]; v += (byte & 127) * times; times *= 128; } while (byte > 127);
+    out.push(before += v % 2 ? -(v + 1) / 2 : v / 2);
+  }
+  return out;
+}
+
+function read(d) {
+  const from = unpack(d.from), more = unpack(d.to), now = unpack(d.now), was = d.was ? unpack(d.was).map((v, i) => v + now[i]) : null;
+  const its = network({ x: unpack(d.x), y: unpack(d.y) }, from, from.map((v, i) => v + more[i])), types = Object.keys(d.types || {}), type = d.type ? unpack(d.type).map((k) => types[k]) : null;
+  const named = d.name ? unpack(d.name) : null, id = d.id ? unpack(d.id) : null;
+  const name = (i) => type ? d.types[type[i]] : named && d.names[named[i]] || `Road ${id[i]}`;
+  const kinds = type ? kindsOf(d.types, type, was || now, its.long) : [], full = d.full ? unpack(d.full) : null;
+  const size = (i) => was ? Math.abs(now[i] - was[i]) : now[i], largest = [], [, low, , high] = its.box, near = (a, b) => Math.hypot(its.ax[a] - its.ax[b], its.ay[a] - its.ay[b]) < (high - low) / 8;
+  if (!type) for (const i of now.map((_, k) => k).sort((a, b) => size(b) - size(a)).slice(0, 400)) if (largest.length < NAMED && !largest.some((k) => name(k) === name(i) || near(k, i))) largest.push(i);
+  return { d, its, now, was, full, id, type, kinds, name, largest, ...looks({ now, was, full, kinds, type }) };
+}
+
+// ---- the page
+const NAMED = 5;  // roads with their names on the map, not two that are close together
+const PAD = { left: 24, top: 24, right: 24, bottom: 24 }, NEAR = { left: 60, top: 90, right: 60, bottom: 60 };
+
+function Page({ data, dress }) {
+  const [now, setNow] = useState(data), [wait, setWait] = useState(false), [wrong, setWrong] = useState(""), [opened, setOpened] = useState("");
+  const m = useMemo(() => read(now), [now]), { d, its } = m;
+  // at: the road or piece that was clicked, by its id, so that it stays at another time of day; line: a whole line; aim: whether the map goes there
+  const [at, setAt] = useState(() => d.pick && d.pick.id !== undefined ? d.pick.id : null), [line, setLine] = useState(() => d.pick && d.pick.line ? d.pick : null), [aim, setAim] = useState(!!d.pick), [here, setHere] = useState(null);
+  const placeOf = useMemo(() => new Map(m.id.map((id, i) => [id, i])), [m]), places = (ids) => ids.map((id) => placeOf.get(id)).filter((i) => i !== undefined);
+  const marked = useMemo(() => line ? places(line.pieces) : at === null ? [] : places([at]), [m, at, line]), one = !line && marked.length ? marked[0] : -1;
+  const says = (i) => [m.name(i), d.change ? `${signed(m.moved[i], 0)} ${d.things} (${percent(change(m.was[i], m.now[i]))})` : !m.now[i] ? `fewer than 20 ${d.things}` : `${whole(m.now[i])} ${d.things}${m.full ? `, ${m.full[i]}% full` : ""}`,
+    m.was && d.change ? `${d.base}: ${whole(m.was[i])}\n${d.run}: ${whole(m.now[i])}` : ""].filter(Boolean).join("\n");
+  const lines = useMemo(() => drawing(its, { look: (i) => m.look(i) || (marked.includes(i) ? { size: 0, colour: OTHER, over: 0 } : null), marked, says, go: (i) => { setAt(m.id[i]); setLine(null); setAim(false); } }), [m, marked]);
+  const zones = useMemo(() => ({ ids: [], names: [], points: { x: [], y: [] }, shapes: null, credit: "", why: "", unplaced: "", unit: d.unit, globe: d.globe, places: d.places, box: its.box }), [m]);
+  // the names of the largest, or of what was clicked, as a map without streets says little of where it is
+  const scene = () => (one >= 0 ? [one] : line ? [] : m.largest).map((i) => ({ kind: "label", at: [(its.ax[i] + its.bx[i]) / 2, (its.ay[i] + its.by[i]) / 2], text: m.name(i), main: i === one }));
+  const ends = useMemo(() => marked.flatMap((i) => [[its.ax[i], its.ay[i]], [its.bx[i], its.by[i]]]), [marked]), frame = aim && ends.length ? ends : null;
+  const given = { run: d.run, against: d.base, show: d.what, time: d.time, change: d.change };
+  const about = { run: d.run, against: d.base, time: d.time };
+  useEffect(() => {  // the lines on the piece that was clicked
+    setHere(null);
+    if (!m.type || one < 0 || !able.serverTools) return;
+    let left = false;
+    call("lines_here", { ...about, piece: m.id[one] }).then((r) => { if (!left) setHere(r.structuredContent.lines); }).catch(() => {});
+    return () => { left = true; };
+  }, [m, one]);
+  const other = async (what) => {
+    setWait(true); setWrong("");
+    const same = !what.show, named = what.named || (!same ? "" : line ? line.line : one >= 0 && !m.type ? String(m.id[one]) : "");  // what was picked stays at another time
+    try {
+      const next = (await call("network_map", { ...given, ...what, named })).structuredContent;
+      setLine(next.pick && next.pick.line ? next.pick : null);
+      if (!same || what.named) setAt(null);
+      setAim(!!what.named || same && aim);
+      setNow(next);
+    } catch (e) { setWrong(e.message); }
+    setWait(false);
+  };
+  const open = async () => {
+    setOpened("Opening…"); setWrong("");
+    const { against, ...rest } = given;
+    try { await call("open_app", { ...rest, named: line ? line.line : one >= 0 && !m.type ? String(m.id[one]) : "" }); setOpened("Opened in your browser"); } catch (e) { setOpened(""); setWrong(e.message); }
+  };
+  const things = d.what === "roads" ? "roads" : "pieces of lines", tools = !!able.serverTools;
+  const numbers = (l) => d.change ? `${signed(l.now - l.was, 0)} (${percent(change(l.was, l.now))})` : whole(l.now);
+  const pick = (what, on, label) => html`<button aria-pressed=${on} disabled=${wait} onClick=${() => on || other(what)}>${label}</button>`;
+  return html`<div class="top"><div><h1>${d.change ? `How the ${d.what === "roads" ? "traffic" : "ridership"} changes` : d.what === "roads" ? "What the roads carry" : "What the transit lines carry"}, ${d.said === d.said.toUpperCase() ? d.said : d.said.toLowerCase()}</h1>
+      <p>${d.project ? `${d.project}: ` : ""}${d.change ? `${d.run} beside ${d.base}` : d.run}</p></div>
+      ${(context.availableDisplayModes || []).includes("fullscreen") ? html`<button class="act" onClick=${() => ask("ui/request-display-mode", { mode: dress === "fullscreen" ? "inline" : "fullscreen" }).then((r) => got({ displayMode: r.mode })).catch(() => {})}>${dress === "fullscreen" ? "Back to the chat" : "Larger"}</button>` : null}</div>
+    ${tools ? html`<div class="asks">
+      ${d.can.roads && d.can.transit ? html`<div role="group" aria-label="What to see">${pick({ show: "roads" }, d.what === "roads", "Roads")}${pick({ show: "transit" }, d.what === "transit", "Transit")}</div>` : null}
+      ${d.base ? html`<div role="group" aria-label="What the map says">${pick({ change: false }, !d.change, d.what === "roads" ? "How full" : "Riders")}${pick({ change: true }, d.change, "Change")}</div>` : null}
+      <div role="group" aria-label="Time of day">${d.periods.map((p) => pick({ time: p.name }, d.time === p.name, p.said))}${pick({ time: "all" }, d.time === "all", "Whole day")}</div></div>` : null}
+    <div class="box"><${ZoneMap} zones=${zones} lines=${lines} scene=${scene} pad=${frame ? NEAR : PAD} frame=${frame} frameKey=${frame ? line ? line.line : `at ${at}` : ""} says=${`Map of the ${d.what}. The answer beside it names the largest.`}>
+      <${Key} words=${{ compared: d.change, onLines: d.what !== "roads", things: d.things }} kinds=${m.kinds} most=${m.most} /><//></div>
+    <div class="foot">${wrong ? html`<p role="alert">${wrong}</p>` : line ? html`<div><b>${line.name}</b><p>${line.type}${line.now === null ? "" : `, ${numbers(line)} boardings`}</p></div>`
+      : one >= 0 ? html`<div><b>${m.name(one)}</b><p>${says(one).split("\n").slice(1).join(", ")}</p>${here && here.length ? html`<div class="here">${here.slice(0, 6).map((l) => html`<button key=${l.id} disabled=${wait} onClick=${() => other({ named: l.id })}>${l.name} <span>${numbers(l)}</span></button>`)}${here.length > 6 ? html`<span>and ${here.length - 6} more</span>` : null}</div>` : null}</div>`
+      : html`<p>${its.n < d.all ? `The ${whole(its.n)} ${things} that ${d.change ? "change or carry" : "carry"} most, of ${whole(d.all)}.` : ""} Click one for its numbers.</p>`}
+      <div class="acts">${marked.length ? html`<button class="act" onClick=${() => { setAt(null); setLine(null); setAim(false); }}>Show all</button>` : null}
+      ${tools ? html`<button class="act" onClick=${open}>${opened || "Open in the app"}</button>` : null}</div></div>`;
+}
+
+let data = null;
+function draw() {
+  document.documentElement.classList.toggle("full", context.displayMode === "fullscreen");
+  if (data && data.from) render(html`<${Page} key=${answers} data=${data} dress=${context.displayMode} />`, main);
+}
+
+function got(given) {
+  context = { ...context, ...given };
+  const dark = context.theme ? context.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  draw();
+}
+
+function size() {
+  if (context.displayMode === "fullscreen") return;
+  const height = Math.ceil(main.getBoundingClientRect().height);
+  if (height !== told) send({ method: "ui/notifications/size-changed", params: { width: Math.ceil(document.documentElement.clientWidth), height: told = height } });
+}
+
+window.addEventListener("message", (event) => {
+  const m = event.data;
+  if (event.source !== host || !m || m.jsonrpc !== "2.0") return;
+  if (!m.method && waiting.has(m.id)) {
+    const { done, failed } = waiting.get(m.id);
+    waiting.delete(m.id);
+    if (m.error) failed(new Error(m.error.message)); else done(m.result || {});
+  } else if (m.method === "ui/notifications/tool-result") {
+    data = m.params?.structuredContent || null;
+    answers++;
+    draw();
+  } else if (m.method === "ui/notifications/host-context-changed") {
+    got(m.params);
+  } else if (m.method && m.id !== undefined) {  // ping, and the app that closes the map
+    const known = ["ping", "ui/resource-teardown"].includes(m.method);
+    send(known ? { id: m.id, result: {} } : { id: m.id, error: { code: -32601, message: `no method ${m.method}` } });
+  }
+});
+ask("ui/initialize", { protocolVersion: "2026-01-26", appInfo: { name: "choicegraph", version: "1" }, appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] } }).then((answer) => {
+  able = answer.hostCapabilities || {};
+  got(answer.hostContext);
+  send({ method: "ui/notifications/initialized", params: {} });
+  new ResizeObserver(() => requestAnimationFrame(size)).observe(main);
+});
+</script>
+</body>
+</html>

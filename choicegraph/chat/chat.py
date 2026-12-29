@@ -15,7 +15,7 @@ from ..ui.dashboard import Dashboard
 from ..ui.households import Households
 from ..ui.network import Roads
 from ..ui.workspace import Workspace, shorter
-from . import about, app, change, maps, results
+from . import about, app, change, maps, network, results
 
 WAIT = 25.0  # seconds that run_scenario and run_status wait for a run to end: a chat gives a tool about a minute
 LOOK = 0.25  # seconds between two looks at a run
@@ -50,6 +50,14 @@ class Chat:
 
     def coefficients(self, model: str) -> str:
         return about.coefficients(self.workspace, model)
+
+    def network(self, run: str, against: str, asked: maps.Asked) -> network.Drawn:
+        """The roads or the transit lines of a run beside another, or beside the one that it is read against."""
+        return network.drawn(self.roads, run, against or results.base_of(self.dashboard, run), asked)
+
+    def lines_here(self, run: str, against: str, time: str, piece: int) -> dict:
+        """The transit lines on one piece of the map, which somebody clicked."""
+        return network.lines_at(self.roads, run, against or results.base_of(self.dashboard, run), piece, time)
 
     def results(self, run: str, against: str = "", table: str = "", segment: str = "") -> results.Told:
         return results.told(self.dashboard, run, against, table, segment)

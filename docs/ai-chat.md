@@ -24,6 +24,26 @@ And under it, the chart:
 A dot is the change, and its line is the range where the change lies 95 times in 100. A hollow dot could be chance. The numbers are those
 of the [browser app](ui.md), from a real run of the MTC starter. The words are the AI's own, so they differ each time.
 
+## Roads and lines on a map
+
+Ask about traffic or riders, and the map comes into the chat: *Which roads are full in the morning? Which lines gain riders?*
+
+![MAPALT](_static/chat-map.png)
+
+| Do this | To |
+| --- | --- |
+| Zoom with the wheel or two fingers, and drag | look closer |
+| Click a road | read what it carries, and how full it is |
+| Click a transit line | see which lines run there, then pick one to follow it |
+| Press **Roads**, **Change** or a time of day | see another map, without a new question |
+| Press **Streets** | lay the map of OpenStreetMap under it |
+| Press **Larger** | fill the window |
+| Press **Open in the app** | go to the same place in the [browser app](ui-roads.md), with who uses it and where they live |
+
+- **The colours are those of the [browser app](ui-roads.md)**: a wider line carries more, and a darker one is fuller. For a change, blue is more and orange is less.
+- **It shows the 5,000 or so roads that carry or change the most**, as a chat has little room. The app has them all.
+- **Your runs must put their trips on roads or lines**, and the project must say where the nodes are. [Roads and transit](ui-roads.md) says how.
+
 ## Connect it
 
 Install choicegraph with what the protocol needs, then start the command once by hand, in a terminal:
@@ -86,7 +106,8 @@ $ choicegraph mcp models/bay-area --name bay-area
 | How does that differ by income? | reads another table of the same run |
 | How far is it? Stop it. | follows a long run, or stops one that the chat started |
 | Open it in the app | starts the [browser app](ui.md) on your computer and opens your browser on the results of that run |
-| Show me I-80 on the map | opens it on the [map of the roads](ui-roads.md), at that road ([more](#straight-to-a-map)) |
+| Which roads are full? Which lines gain riders? | shows [a map in the chat](#roads-and-lines-on-a-map) |
+| Show me I-80 in the app | opens the browser app on its [map of the roads](ui-roads.md), at that road ([more](#straight-to-a-map)) |
 
 **Say which numbers you mean** when you know them. The chat has to tell you each number before and after, so read that line first: it shows
 whether it understood you.
@@ -103,18 +124,17 @@ The chat is quick for a question. The [browser app](ui.md) shows what the chat n
 
 ### Straight to a map
 
-Ask for a road, a transit line or a place, and the app opens on the map of just that:
+Ask for a road, a transit line or a place in the app, and it opens on the map of just that:
 
 | You ask | The app opens on |
 | --- | --- |
-| Which roads are full in the morning? | the [map of the roads](ui-roads.md), in the morning peak |
-| Show me I-80 east | the same map, close to that road, with what it carries |
-| Which lines gain riders? | the map of the transit lines, coloured by how the run differs from its base |
-| Where do more people take transit? | the [map of the areas](ui-map.md) where they live |
+| Open the roads of the morning peak | the [map of the roads](ui-roads.md) at that time |
+| Show me I-80 east in the app | the same map, close to that road, with what it carries |
+| Show me in the app where more people take transit | the [map of the areas](ui-map.md) where they live |
 
 - **Say a road or a line as you know it**, or by its number. When the words fit several, the map goes to the one that carries most, and the chat names the others.
 - **The chat says so when there is no map**, such as for a run that put no trips on roads. [Roads and transit](ui-roads.md) says what a project needs for one.
-- The numbers of the map stay in the app. The AI only learns which map it opened.
+- **The AI only learns which map it opened**, and none of its numbers.
 
 ## Where the chart shows
 
@@ -122,12 +142,12 @@ The chart needs a program that supports [MCP Apps](https://github.com/modelconte
 
 | | What you see |
 | --- | --- |
-| A program with MCP Apps, such as VS Code with GitHub Copilot, Cursor or Goose | choicegraph's own chart, in the chat |
+| A program with MCP Apps, such as VS Code with GitHub Copilot, Cursor or Goose | choicegraph's own chart and map, in the chat |
 | The Claude desktop app | the same chart. If it is missing, update the app: some older versions [left it out](https://github.com/anthropics/claude-ai-mcp/issues/1243) of an ordinary chat |
 | A terminal, such as Claude Code, and every other program | the same numbers as text |
 
 Which programs support it changes often, and choicegraph's chart has not been tried in each of them. Where there is no chart, ask the AI to draw one: choicegraph's answer tells
-it how, with a dot and a range for each change, so it means the same everywhere.
+it how, with a dot and a range for each change, so it means the same everywhere. In place of a map, it can open the browser app.
 
 ## What it can't do
 
@@ -140,10 +160,10 @@ it how, with a dot and a range for each change, so it means the same everywhere.
 ## What the AI sees
 
 The answers go to the company behind your AI program, like all that you type there. They hold totals, shares, and the names and
-values of the settings. They never hold:
+values of the settings. A [map](#roads-and-lines-on-a-map) holds roads and lines with their names, places and what they carry in all. They never hold:
 
 - a household, a person or a zone, or a table by zone
-- a count under 20
+- a count under 20, or a road that fewer than 20 vehicles use
 - the name of the project's folder or a path on your computer. The AI knows a project only by the `--name` that you gave it. When a run fails, the chat only learns at which step, as the message could quote your data
 
 It does send the descriptions that you wrote for constants, scenarios and segments. Ask your organisation first if those are confidential.

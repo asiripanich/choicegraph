@@ -10,7 +10,8 @@
 // Under them all lie the streets of OpenStreetMap, once somebody turns them on: streets.js, by the `globe` of the zones.
 //
 // A zone with a shape is an area. One without is a circle in its colour, or only a dot while it has none. Where no zone has a place,
-// `zones.box` is what there is to see: [left, bottom, right, top].
+// `zones.box` is what there is to see: [left, bottom, right, top]. `zones.places`, if it is given, has the names that are written on the ground in
+// place of those of the zones: [{name, x, y, n}], n: how many zones it is of, those with the most first.
 //
 // Two canvases lie on each other: the ground (the zones and the names of places) is drawn when the view or a colour changes, the
 // items of scene() also each time the clock ticks, without rendering anything in Preact.
@@ -71,7 +72,7 @@ function geometry(zones) {
   return measured.get(zones);
 }
 
-function measure({ ids, names, points, shapes, box: given }) {
+function measure({ ids, names, points, shapes, box: given, places: known }) {
   const n = ids.length, x = new Float64Array(n).fill(NaN), y = new Float64Array(n).fill(NaN), here = [], box = nowhere();
   for (let i = 0; i < n; i++) {
     if (!isPoint([points.x[i], points.y[i]])) continue;  // a zone that has no point is not drawn
@@ -91,7 +92,7 @@ function measure({ ids, names, points, shapes, box: given }) {
     grow(box, areas[i].box[2], areas[i].box[3]);
   }
   const land = shapes && landOf(edges), all = here.length ? box : given || [-gap, -gap, gap, gap];
-  return { x, y, here, near, gap, areas, land, box: all, places: places(here, x, y, names) };
+  return { x, y, here, near, gap, areas, land, box: all, places: known || places(here, x, y, names) };
 }
 
 // How far each zone is from its nearest neighbour, taken in the order of x, so that only the few beside it are looked at
