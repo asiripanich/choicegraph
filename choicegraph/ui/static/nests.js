@@ -83,7 +83,7 @@ export function Nests({ step, edit, changes }) {
 // what can be done with the options and nests that are picked
 function Picked({ model, tree, chosen, move, edit, clear }) {
   const [name, setName] = useState("");
-  useDraft(name.trim() || null, "nest");
+  const sent = useDraft(name.trim() || null, "nest");
   const nests = nestsIn(tree);
   if (!chosen.length) return html`<p class="nbar mut sm">Click an option or a nest to move it, or drag it onto a nest. Click several to make a nest of them.</p>`;
   const nameOf = (code) => (nests.find((n) => n.code === code) || model.options.find((o) => o.code === code)).name;
@@ -91,7 +91,7 @@ function Picked({ model, tree, chosen, move, edit, clear }) {
   const around = new Set(chosen.map(parentOf));
   const inside = new Set(chosen.flatMap((code) => { const n = nests.find((o) => o.code === code); return n ? [code, ...nestsIn(n).map((o) => o.code)] : []; }));
   const places = [...nests.filter((n) => !inside.has(n.code)), { code: "", name: "no nest" }].filter((n) => !(around.size === 1 && around.has(n.code)));
-  const make = async () => { if (name.trim() && await edit("add_nest", { name: name.trim(), members: chosen })) { setName(""); clear(); } };
+  const make = async () => { if (name.trim() && await sent(edit("add_nest", { name: name.trim(), members: chosen }))) { setName(""); clear(); } };
   const nest = chosen.length === 1 && nests.find((n) => n.code === chosen[0]);
   return html`<div class="nbar row-gap" role="region" aria-label="What is picked"><b>${chosen.map(nameOf).join(", ")}</b>
     ${places.length ? html`<label class="sm">Move to <select value="?" onChange=${(e) => move(chosen, e.target.value)}><option value="?" disabled>choose a nest</option>${places.map((n) => html`<option value=${n.code}>${n.name}${n.code && n.code !== n.name ? ` (${n.code})` : ""}</option>`)}</select></label>` : null}
