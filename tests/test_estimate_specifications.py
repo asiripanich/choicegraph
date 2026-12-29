@@ -3,6 +3,7 @@ project (core.estimation: specifications, comparison, writing, overview)."""
 
 import json
 import math
+import os
 import shutil
 from pathlib import Path
 
@@ -100,6 +101,24 @@ def test_one_that_holds_the_other_is_told_by_a_ratio_and_others_by_closeness(cit
     apart = compared(city, None, "other")
     assert apart.test == comparison.CLOSENESS and apart.better is None
     assert compared(city, "other", None).value == pytest.approx(-apart.value)
+
+
+def test_one_who_asks_while_it_is_kept_finds_it_whole(city, monkeypatch):
+    """The page asks for the list and for the pair at once. Each finds what the other keeps whole, or not yet."""
+    one, two = (estimation.results(city, "modes", name) for name in ("no_nest", None))
+    want, seen = comparison.beside(one, two), []
+    monkeypatch.setattr(comparison, "beside", lambda *folders: want)
+    fsync = os.fsync
+
+    def halfway(file):  # its text is written, and it is not in its place yet
+        monkeypatch.setattr(os, "fsync", fsync)
+        seen.append(comparison.saved(one, two, city / "kept"))
+        fsync(file)
+
+    monkeypatch.setattr(os, "fsync", halfway)
+    seen += [comparison.saved(one, two, city / "kept") for _ in range(2)]
+    assert seen == [want] * 3
+    assert [f.name for f in (city / "kept").iterdir()] == [f"{one.name}__{two.name}.json"]
 
 
 def test_a_model_written_another_way_says_the_same(city):
