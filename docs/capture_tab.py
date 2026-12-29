@@ -97,6 +97,7 @@ def versions(browser: Browser, address: str, out: Path) -> None:
     page = browser.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2)
     page.set_default_timeout(60_000)
     opened(page, address)
+    page.get_by_label("Close this bar").click()
     page.locator(".ver button").click()
     page.get_by_role("region", name="Versions").get_by_text("latest release").wait_for()
     page.wait_for_timeout(500)
