@@ -946,6 +946,18 @@ def test_the_names_of_a_formula_show_in_words_as_names_or_as_the_text_of_the_fil
     assert term.inner_text() == "p.b_pass * transit_pass"
 
 
+def test_a_skim_shows_two_pins_in_a_line_that_is_no_higher_for_them(app, page):
+    go(page, app, "travel.tour_mode")
+    page.locator(".row .pill.w-travel").first.wait_for()
+    pills = page.evaluate("""() => [...document.querySelectorAll(".row .pill")].filter((e) => e.querySelector(".pic")).map((e) => {
+        const [pill, drawn, words] = [e, e.querySelector("path"), e.lastElementChild].map((x) => x.getBoundingClientRect());
+        return { skim: e.matches(".w-travel"), wide: drawn.width > 12, high: Math.round(pill.height),
+          room: Math.min(drawn.left - pill.left, words.left - drawn.right, drawn.top - pill.top, pill.bottom - drawn.bottom) };
+    })""")
+    assert [x["wide"] for x in pills] == [x["skim"] for x in pills] and {x["skim"] for x in pills} == {True, False}
+    assert len({x["high"] for x in pills}) == 1 and min(x["room"] for x in pills) > 1
+
+
 def test_every_formula_of_a_starter_is_the_same_once_it_is_typed_letter_by_letter(starter, page):
     go(page, starter)
     page.get_by_role("navigation", name="Screens").wait_for()
