@@ -5,6 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The four MTC examples are in one folder, `examples/mtc`.** `mtc_small` is now `examples/mtc/loop`, `mtc_region` is `examples/mtc/loop-region`, `mtc_estimation` is `examples/mtc/estimate`
+  and `mtc_segments` is `examples/mtc/shares`. The new [`examples/README.md`](examples/README.md) says which example to open for what. A run of the small loop is now of a project named
+  `loop`, and of the fractional one `shares`. No choice changes.
 - **An AI chat shows roads and transit lines on a map.** Ask which roads are full or which lines gain riders, and a map comes into the chat of a program that can show one: zoom it, click a road or a line, and pick
   another time of day. It has the look of the browser app's own, and no numbers by zone or of fewer than 20 vehicles or riders ([Roads and lines on a map](docs/ai-chat.md#roads-and-lines-on-a-map)).
 - **An AI chat opens the browser app straight on a map.** Ask it for a road, a transit line or where people change, and the app opens on that map, close to the road or line, in the time of day that you named

@@ -9,7 +9,7 @@ the congested times go back to the models, until under 1% of the car trips move.
 :file: _generated/showcase/video-loop.html
 ```
 
-`examples/mtc_region` is ActivitySim's prototype_mtc_full example (1,454 zones) on choicegraph's models. The run simulates 50,000
+`examples/mtc/loop-region` is ActivitySim's prototype_mtc_full example (1,454 zones) on choicegraph's models. The run simulates 50,000
 households (131,787 people), a random 1.7% of the region's 2.88 million.
 
 It runs from a clone of the repository, because the example folders are not in the pip package. To run the MTC models alone, from
@@ -51,7 +51,7 @@ You need Python 3.11 or newer, a clone of the repository and AequilibraE (on a M
 
 ```console
 $ uv sync --extra aequilibrae
-$ uv run python examples/mtc_region/build.py WORK --households 50000
+$ uv run python examples/mtc/loop-region/build.py WORK --households 50000
 ```
 
 `--households` is the sample's size (`all` for the 2.88 million) and `--passes` the loop's most passes (10 by
@@ -68,7 +68,7 @@ The output on this page is from a run of this project (`docs/capture_mtc_loop.py
 
 ## 1. The setting files
 
-`build.py` writes `WORK/project`, which [`extends:`](concepts/changing-a-project.md#extending-another-project) `examples/mtc_small` and holds
+`build.py` writes `WORK/project`, which [`extends:`](concepts/changing-a-project.md#extending-another-project) `examples/mtc/loop` and holds
 only what the region changes. That one extends the [MTC starter project](extensions/activitysim/index.md) (33 models, with
 their specs and coefficients) and adds the loop and the road assignment.
 
@@ -88,12 +88,12 @@ or more people with a worker, unless `--explain` picks another.
 :caption: WORK/project/project.yaml
 ```
 
-**`examples/mtc_small/project.yaml`** is what it extends. It adds the road network's files to the starter's `inputs:`, and gives the
+**`examples/mtc/loop/project.yaml`** is what it extends. It adds the road network's files to the starter's `inputs:`, and gives the
 order of the run:
 
-```{literalinclude} ../examples/mtc_small/project.yaml
+```{literalinclude} ../examples/mtc/loop/project.yaml
 :language: yaml
-:caption: examples/mtc_small/project.yaml
+:caption: examples/mtc/loop/project.yaml
 ```
 
 **`packages/aequilibrae/entities.yaml`** adds the columns of the road network to the extension's `links` table, which has a row
@@ -101,9 +101,9 @@ for each direction of a road: its free-flow time, its capacity, the delay curve'
 whether it may use the link. The `links` entry under `inputs:` fills the table, and the one Python function it names cuts the
 network to the zones the run has (all 1,454 here, so it keeps all 33,815 links):
 
-```{literalinclude} ../examples/mtc_small/adapters.py
+```{literalinclude} ../examples/mtc/loop/adapters.py
 :language: python
-:caption: examples/mtc_small/adapters.py
+:caption: examples/mtc/loop/adapters.py
 :start-at: "def region_links"
 ```
 
@@ -118,19 +118,19 @@ accessibility to trip mode choice, and 4 that write the outputs. The package kno
 - `road_trips` sums the drivers' trips into matrices.
 - `assign` assigns them. It takes the settings of `free_flow` (`like: free_flow`) and writes one skim for each name a class gives.
 
-```{literalinclude} ../examples/mtc_small/packages/aequilibrae/package.yaml
+```{literalinclude} ../examples/mtc/loop/packages/aequilibrae/package.yaml
 :language: yaml
-:caption: examples/mtc_small/packages/aequilibrae/package.yaml
+:caption: examples/mtc/loop/packages/aequilibrae/package.yaml
 ```
 
-```{literalinclude} ../examples/mtc_small/packages/aequilibrae/models/free_flow.yaml
+```{literalinclude} ../examples/mtc/loop/packages/aequilibrae/models/free_flow.yaml
 :language: yaml
-:caption: examples/mtc_small/packages/aequilibrae/models/free_flow.yaml
+:caption: examples/mtc/loop/packages/aequilibrae/models/free_flow.yaml
 ```
 
-```{literalinclude} ../examples/mtc_small/packages/aequilibrae/models/assign.yaml
+```{literalinclude} ../examples/mtc/loop/packages/aequilibrae/models/assign.yaml
 :language: yaml
-:caption: examples/mtc_small/packages/aequilibrae/models/assign.yaml
+:caption: examples/mtc/loop/packages/aequilibrae/models/assign.yaml
 ```
 
 `classes.yaml` beside them has the six classes of driver: the modes each sums, its cost, the links closed to it and the skims it
@@ -154,7 +154,7 @@ computes that one term of the utilities, and the kernel everything around it.
 ## 3. Draw it
 
 ```console
-$ choicegraph graph examples/mtc_small -o mtc_small.html
+$ choicegraph graph examples/mtc/loop -o loop.html
 ```
 
 Open the page in a browser, and click a step to see what feeds it and what it feeds.
@@ -310,22 +310,22 @@ modes = project.log.view("tour_mode_choice")  # key, tour_mode_choice, prob
 - **Memory grows with the households** in a run of one piece. A large run goes
   [in blocks](workers-memory-chunks.md#what-a-run-picks) by itself. All 2.9 million households took
   76 minutes and 6.5 GB on 4 cores with `--workers 4 --blocks 12`
-  ([figures](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region)).
+  ([figures](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop-region#the-whole-region)).
 - **School and workplace location run without shadow pricing** unless `build.py` is given `--shadow-pricing`. With it the
   loop still settles in four passes, and zones get the workers and pupils they have room for. ActivitySim's methods can be
   named instead, but on a sample the loop does not settle with them
-  ([figures](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#with-shadow-pricing)).
+  ([figures](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop-region#with-shadow-pricing)).
 - **Trucks, commercial vehicles and trips from outside the region are left out**, unless `build.py` is given `--other-traffic`
   ([the run beside the traffic counts](bay-area-counts.md) has them). The roads use MTC's 2015
   network with one `bpr` delay curve (MTC uses Akcelik's off the freeways).
 
 ## The small version
 
-`examples/mtc_small` is the same project on ActivitySim's prototype_mtc example: 25 zones of downtown San Francisco and
+`examples/mtc/loop` is the same project on ActivitySim's prototype_mtc example: 25 zones of downtown San Francisco and
 5,000 households. It downloads 22 MB, takes a little over a minute on 4 cores once its kernels are compiled, peaks near 1 GB, and
 settles in three passes. Unlike the region's run it also assigns transit riders. Its traffic is scaled up by 120 more to load the
-roads, so it shows that the parts fit together and says nothing about San Francisco. [Examples](examples.md#mtc_small) has the commands and the
-expected output. `examples/mtc_region` extends it, so a change to it is a change to this one.
+roads, so it shows that the parts fit together and says nothing about San Francisco. [Examples](examples.md#mtcloop) has the commands and the
+expected output. `examples/mtc/loop-region` extends it, so a change to it is a change to this one.
 
 ## Other ways to run
 

@@ -1,4 +1,4 @@
-"""What the tests of examples/mtc_region share: its build.py, loaded as a module, as it is no part of the package."""
+"""What the tests of examples/mtc/loop-region share: its build.py, loaded as a module, as it is no part of the package."""
 
 import importlib.util
 import sys
@@ -18,4 +18,4 @@ def load(name: str, path: Path):
     return module
 
 
-build = load("mtc_region_build", ROOT / "examples" / "mtc_region" / "build.py")
+build = load("mtc_region_build", ROOT / "examples" / "mtc" / "loop-region" / "build.py")

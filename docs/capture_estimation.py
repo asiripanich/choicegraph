@@ -3,7 +3,7 @@
     python docs/capture_estimation.py DATA SKIMS OUT_DIR
 
 DATA holds the Bay Area's households, persons and land_use tables and SKIMS its skim store (skims/), as
-`python examples/mtc_region/build.py WORK --households 5000` makes them. The docs build has neither, so the chart is
+`python examples/mtc/loop-region/build.py WORK --households 5000` makes them. The docs build has neither, so the chart is
 kept in docs/estimation_output/ and made again with this script when the fit or its report changes.
 
 The survey is made up so that the answer is known: a run of the MTC starter with other tour mode coefficients (`TRUTH`)

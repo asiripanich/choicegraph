@@ -61,7 +61,7 @@ self-hosted one, because a PR from a fork runs them. The kernel cache comes from
 `scripts/ui_tab/` runs the app inside a browser tab with no server, on Pyodide: `tab.py` has the app and a run in a worker each (on a phone one worker does both, for its memory), `lacks.py` what stands in for what
 Python lacks there (threads, Parquet), `page.js` and `worker.js` join them, and `build.py` makes the page of the docs. `tests/test_ui_tab.py` tests it without a browser and
 `tests/test_browser_tab.py` in one (it downloads Python, or takes it from the folder in `PYODIDE`). A new option of `write_parquet` or `read_parquet` in the core goes in `lacks.py` too. Python is 32-bit in a tab, so a whole-number NumPy array that meets an Int64 column needs `dtype=np.int64`.
-`nightly.yml` fits the 24 models of `examples/mtc_estimation` at night when code changed: `tests/test_example_mtc_estimation.py` has the log-likelihoods it expects and the command.
+`nightly.yml` fits the 24 models of `examples/mtc/estimate` at night when code changed: `tests/test_example_mtc_estimation.py` has the log-likelihoods it expects and the command.
 Every run, PR or main, runs every test (`pytest -q --runslow`): a PR on Python 3.11, split over several machines (`--part`), main and a run started by hand on 3.11 to 3.14 (Windows: 3.11 and 3.14). macOS has one job, on 3.14, on main and in a run started by hand but not on a PR, as GitHub is short of Macs: start one by hand on the branch of a change that is about macOS, and look at main's run after a merge. Locally, run only the quick relevant tests.
 
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
@@ -107,7 +107,7 @@ To compare two refs on speed and memory, run `benchmarks/run_region.sh --old ori
 rather than writing a harness; it makes the worktrees, runs cold and interleaved warm runs on the data pack and writes the tables and charts.
 A change that stores, copies or keeps data runs `benchmarks/memory/` (README: what holds a run's memory) and
 `uv run pytest --runbenchmark tests/test_memory_held.py`, whose ceilings it lowers, and records the figures in its PR.
-Try the CLI on `examples/mtc_small` (`lint` and `graph` need no data; `run` needs the data its README sets up).
+Try the CLI on `examples/mtc/loop` (`lint` and `graph` need no data; `run` needs the data its README sets up).
 To get the MTC region's data (skim store, households, network, ActivitySim env lock) from a prebuilt data pack, run `CHOICEGRAPH_DATA_PACK=<pack folder> scripts/data_pack.sh use ~/data`; its header says how and how to build a pack.
 What runs, and in which order, is `Project.plan` (`core/packages/runplan.py`): one flat list of steps with the loops over them, made
 from `run:` (entries `package`, `package.stage`, `loop:`; a loop is declared only there, never in a package.yaml; `run:` may name several flows, and `--flow` takes one). Walk it;
@@ -124,7 +124,7 @@ Tables a run writes for other tools are one such step, `write_tables` (`core/ste
 A model kind binds models only through `step.chunks`/`step.row_chunks`, or `step.all_at_once(reason)`; a bind
 outside core's chunker inside a model step stops the run (`engine.BIND_GATE`, `tests/test_core_bind_gate.py`).
 Tests read the small test city in `tests/data/city` (`copy_city`, and `copy_loop` for a demand and supply loop, in
-`tests/citydata.py`), never `examples/` and never a download. The MTC starter and `examples/mtc_small`'s loop are run whole on a checked-in slice
+`tests/citydata.py`), never `examples/` and never a download. The MTC starter and `examples/mtc/loop`'s loop are run whole on a checked-in slice
 of prototype_mtc (`tests/data/mtc`, helpers in `tests/mtcdata.py`, `tests/test_mtc_slice.py`), and the importer tests read ActivitySim's configs in
 `tests/data/asim_configs`. `tests/data/asim_estimation` is the survey, cut small, on which two models are fitted beside ActivitySim's published estimates. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
 A test that needs a tiny project of its own writes it with `write_project` (`tests/projects.py`); one that several test files run is a module
@@ -173,7 +173,7 @@ choicegraph/machine/                                 # The machine a run is on: 
 choicegraph/skills/                                  # agent skills that ship in the package (SKILL.md by hand, reference/ by scripts/update_skills.py)
 choicegraph/ui/                                      # `choicegraph ui`: a local browser app over a project's files (stdlib server, workspace, each model as one table with plain names, line edits, the list of changes with undo and revert, step settings and moves, a loop's limits, every scenario side by side in one sheet with the studies as columns of ranges, a study run and followed, setting a calibration or an estimation up and accepting it, making a summary, run start/watch/stop, results and compare, static/ page with vendored Preact + htm)
 docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/
-examples/                                            # the example projects: mtc_region (the whole Bay Area, 50,000 households) is the one the docs' loop walkthrough runs; mtc_small is its 25-zone base, which it extends
+examples/                                            # the example projects: mtc/loop-region (the whole Bay Area, 50,000 households) is the one the docs' loop walkthrough runs; mtc/loop is its 25-zone base, which it extends; README.md says which to open
 examples/activitysim/                                # ActivitySim's models of six regions: build.py NAME WORK downloads one with its data, imports it (sandag: copies the starter) and lays NAME/ over it; NAME/model/ is that project without its data, to read, written by model_files.py (run it after an importer change: a test fails while they differ, never edit them); docs/activitysim-models.md shows them, from what docs/capture_activitysim_model.py keeps
 examples/brisbane/                                   # a new city from open data (South East Queensland), explained in docs/brisbane*.md: build.py downloads the files of sources.csv (and warns when one is newer than its checksum), makes zones, network, skims, synthetic people, jobs, the roads that a run loads (loads.py), other traffic (traffic.py) and survey tables, with --estimate fits every model again and with --calibrate moves the constants again; check.py compares a run with the survey households, tickets and census that nothing was calibrated to; docs/capture_brisbane.py draws its charts
 examples/brisbane/calibrated/                        # the same models with constants moved to the survey of 2025-26: five calibrations whose targets targets.py counts, in the order of build.py's STAGES. Its run is a loop with the roads; the calibrations take the flow `models`, without it
@@ -181,11 +181,11 @@ examples/brisbane/project/                           # the city's models, its ei
 examples/brisbane/survey/                            # the travel survey as a project, which the estimations read
 examples/brisbane/tasha/                             # the same people the way TASHA models them (docs/brisbane-tasha.md): activities put into a day (day.py), the home's cars shared by the extension's cars.py, lifts by a driver of the home (household.py), four models of its own; days.py makes what it draws from, compare.py sets it beside the survey and calibrated/
 examples/brisbane/tasha/survey/                      # the survey's days as activities, which its estimations read
-examples/mtc_estimation/                             # `choicegraph estimate` on the survey of ActivitySim's estimation example: build.py downloads it, imports the configs and makes project/ and survey/ (docs/capture_estimation_example.py draws the docs' chart)
-examples/mtc_estimation/survey/                      # the survey's settings, and the adapters that make ActivitySim's survey files what the models read; build.py copies them beside project/
-examples/mtc_region/                                 # mtc_small for all 1,454 zones, the docs' MTC loop example: build.py downloads the data and makes the project, with a household count and a loop pass limit (docs/mtc-loop.md)
-examples/mtc_segments/                               # a fractional run: prototype_mtc's households as weighted segments, the MTC car ownership and the expected households by zone; the example of docs/concepts/micro-fractional.md (needs data)
-examples/mtc_small/                                  # prototype_mtc's 5,000 households with an AequilibraE road assignment loop: the small version, and the project mtc_region extends (needs data and a download)
+examples/mtc/estimate/                               # `choicegraph estimate` on the survey of ActivitySim's estimation example: build.py downloads it, imports the configs and makes project/ and survey/ (docs/capture_estimation_example.py draws the docs' chart)
+examples/mtc/estimate/survey/                        # the survey's settings, and the adapters that make ActivitySim's survey files what the models read; build.py copies them beside project/
+examples/mtc/loop-region/                            # mtc/loop for all 1,454 zones, the docs' MTC loop example: build.py downloads the data and makes the project, with a household count and a loop pass limit (docs/mtc-loop.md)
+examples/mtc/loop/                                   # prototype_mtc's 5,000 households with an AequilibraE road assignment loop: the small version, and the project mtc/loop-region extends (needs data and a download)
+examples/mtc/shares/                                 # a fractional run: prototype_mtc's households as weighted segments, the MTC car ownership and the expected households by zone; the example of docs/concepts/micro-fractional.md (needs data)
 examples/own_code/                                   # the MTC starter with a project Python step (cars_per_worker), summaries and the pip extension cg_av (kind av.target_share, AV ownership); its README has the commands (needs data)
 scripts/                                             # repository tooling, such as update_agents_md.py
 scripts/ui_tab/brisbane/                             # the second project of that page: a small Brisbane, 327 suburbs and 5,000 homes; build.py adds its data (fetched, not in the repo) and the models of examples/brisbane/calibrated

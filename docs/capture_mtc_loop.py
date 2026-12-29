@@ -2,7 +2,7 @@
 
     python docs/capture_mtc_loop.py WORK OUT_DIR [KEEP_DIR]
 
-WORK is the folder `python examples/mtc_region/build.py WORK --households 50000` made: the project,
+WORK is the folder `python examples/mtc/loop-region/build.py WORK --households 50000` made: the project,
 the road network table and the cache that holds the network's nodes. The docs build can't do this
 itself, because it needs the data, the download and about ten minutes, so the output is kept in
 docs/mtc_loop_output/ and made again with this script when the example changes.

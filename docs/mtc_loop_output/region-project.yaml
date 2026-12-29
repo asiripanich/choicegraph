@@ -1,5 +1,5 @@
 name: mtc_region
-extends: examples/mtc_small
+extends: examples/mtc/loop
 inputs:
   links:
     file: WORK/links.parquet

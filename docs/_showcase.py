@@ -8,7 +8,7 @@ conf.py calls `build()`. It writes into docs/_generated/showcase/:
     video-*.html, videos.html, videos-app.html  the videos, from the table in docs/_videos.py
     workflow.html, loop.html, run-flow.html, choice-log.html and the rest  the diagrams in docs/_static/, as figures
 
-Output that needs a run of examples/mtc_region (its data and a download, about ten minutes) is
+Output that needs a run of examples/mtc/loop-region (its data and a download, about ten minutes) is
 kept in docs/mtc_loop_output/ and made again with docs/capture_mtc_loop.py. Pictures of numbers are drawn from the output
 that a page shows, so the two agree: explain from the answers kept there (docs/_explain_figures.py), scenarios and
 segments from docs/compare_output/ (docs/_compare_figures.py), studies from docs/study_output/ (docs/_study_figures.py), the

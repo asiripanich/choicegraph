@@ -13,8 +13,8 @@
 ## Open it
 
 ```console
-$ choicegraph ui examples/mtc_small
-choicegraph ui: /home/you/choicegraph/examples/mtc_small
+$ choicegraph ui examples/mtc/loop
+choicegraph ui: /home/you/choicegraph/examples/mtc/loop
 open http://127.0.0.1:52817/?token=...
 ```
 

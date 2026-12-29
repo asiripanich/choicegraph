@@ -1,4 +1,4 @@
-"""examples/mtc_segments: the car ownership of weighted segments of the MTC households, in a fractional run. Run on the
+"""examples/mtc/shares: the car ownership of weighted segments of the MTC households, in a fractional run. Run on the
 checked-in slice of prototype_mtc (200 households, tests/data/mtc), with no download."""
 
 import shutil
@@ -12,14 +12,14 @@ import choicegraph
 from choicegraph.cli import main
 from mtcdata import copy_slice
 
-EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "mtc_segments"
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "mtc" / "shares"
 STARTER = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
 MODELS = Path("packages/activitysim/models")
 
 
 def _run(folder: Path, data: Path, one_by_one: bool = False) -> Path:
     """A copy of the example, run on the slice; the folder of its summaries. one_by_one: every household its own row."""
-    project = folder / "mtc_segments"
+    project = folder / "shares"
     shutil.copytree(EXAMPLE, project, ignore=shutil.ignore_patterns("__pycache__", "inputs", "runs"))
     if one_by_one:
         text = (project / "project.yaml").read_text(encoding="utf-8")

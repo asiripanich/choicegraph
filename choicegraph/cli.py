@@ -1,13 +1,13 @@
 """The choicegraph command.
 
-choicegraph graph   examples/mtc_small                  # Mermaid text to stdout
-choicegraph graph   examples/mtc_small -o mtc_small.html    # an interactive page, with lint and Mermaid
-choicegraph graph   examples/mtc_small -o mtc_small.svg     # also .dot, .json, .mmd, .md
-choicegraph lint    examples/mtc_small
-choicegraph config  examples/mtc_small                  # what project.yaml resolves to, and which file each value came from
-choicegraph compile examples/mtc_small                  # build the kernels the models need, before the runs
-choicegraph run     examples/mtc_small              # the run order in project.yaml; saved to examples/mtc_small/runs/base
-choicegraph run     examples/mtc_small --mode fractional
+choicegraph graph   examples/mtc/loop                  # Mermaid text to stdout
+choicegraph graph   examples/mtc/loop -o loop.html         # an interactive page, with lint and Mermaid
+choicegraph graph   examples/mtc/loop -o loop.svg          # also .dot, .json, .mmd, .md
+choicegraph lint    examples/mtc/loop
+choicegraph config  examples/mtc/loop                  # what project.yaml resolves to, and which file each value came from
+choicegraph compile examples/mtc/loop                  # build the kernels the models need, before the runs
+choicegraph run     examples/mtc/loop              # the run order in project.yaml; saved to examples/mtc/loop/runs/base
+choicegraph run     examples/mtc/loop --mode fractional
 choicegraph new     my_project --from mtc              # a project with all the files of the MTC starter, yours to edit
 choicegraph copy    tour_mode_choice                   # one step's files, into the project this folder is in
 choicegraph list                                       # the saved runs of the project this folder is in
@@ -18,8 +18,8 @@ choicegraph explain base tour_mode_choice --where household=72220
 choicegraph explain runs/base tour_mode_choice --what-if parking=2   # who switches, with the same random draws
 choicegraph explain runs/base tour_mode_choice --shares
 choicegraph explain runs/base tour_mode_choice --shares --analytic   # against the model's probabilities
-choicegraph coefficients examples/mtc_small/packages/activitysim/models/auto_ownership.yaml coef_asc
-choicegraph schema  examples/mtc_small --vscode         # JSON Schemas for editors, and VS Code's setting
+choicegraph coefficients examples/mtc/loop/packages/activitysim/models/auto_ownership.yaml coef_asc
+choicegraph schema  examples/mtc/loop --vscode         # JSON Schemas for editors, and VS Code's setting
 """
 
 from __future__ import annotations

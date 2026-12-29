@@ -1,4 +1,4 @@
-"""Draw what the policies did, for docs/bay-area-policies.md: the runs of examples/mtc_region/policies.py beside the base run.
+"""Draw what the policies did, for docs/bay-area-policies.md: the runs of examples/mtc/loop-region/policies.py beside the base run.
 
     uv run python benchmarks/aequilibrae/policy_charts.py WORK OUT [--small RESULTS]
 
@@ -17,7 +17,7 @@ from pathlib import Path
 import polars as pl
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "docs"), str(ROOT / "examples" / "mtc_region")]
+sys.path[:0] = [str(ROOT / "docs"), str(ROOT / "examples" / "mtc" / "loop-region")]
 import network
 from _look import FONT, token
 from check_policies import EXPECTED, GEARY, NOT_DRIVING, TRANSIT, figures

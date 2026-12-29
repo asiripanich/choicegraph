@@ -1,12 +1,12 @@
-"""examples/mtc_region/policies.py: what each policy does to the data it is given, on tables made up here."""
+"""examples/mtc/loop-region/policies.py: what each policy does to the data it is given, on tables made up here."""
 
 import polars as pl
 import pytest
 
 from region_project import ROOT, load
 
-policies = load("mtc_region_policies", ROOT / "examples" / "mtc_region" / "policies.py")
-check = load("mtc_region_check_policies", ROOT / "examples" / "mtc_region" / "check_policies.py")
+policies = load("mtc_region_policies", ROOT / "examples" / "mtc" / "loop-region" / "policies.py")
+check = load("mtc_region_check_policies", ROOT / "examples" / "mtc" / "loop-region" / "check_policies.py")
 
 LAND_USE = pl.DataFrame(
     {"TAZ": [1, 2, 3], "COUNTY": [1, 1, 4], "area_type": [0, 3, 1], "TOTHH": [10, 20, 30], "TOTPOP": [20, 40, 60]}
@@ -98,5 +98,5 @@ def test_us_101_gets_a_lane_between_the_two_cities_only():
 
 
 def test_every_scenario_has_an_expected_result():
-    source = (ROOT / "examples" / "mtc_region" / "policies.py").read_text(encoding="utf-8")
+    source = (ROOT / "examples" / "mtc" / "loop-region" / "policies.py").read_text(encoding="utf-8")
     assert all(f'"{name}": {{' in source for name in check.EXPECTED) and len(check.EXPECTED) == 17
