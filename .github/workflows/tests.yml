@@ -123,5 +123,5 @@ jobs:
           uv run --group browser playwright install webkit
           uv run --group browser pytest -q -n 0 --browser webkit tests/test_browser.py -k "browser_lost or streets_lie or streets_are_dark or quiet_map_is or address_of_ones or tab_does_not" || true
           cat trial.py >> tests/test_browser.py
-          for i in 1 2; do uv run --group browser pytest -q -s -n 0 --browser webkit tests/test_browser.py -k trial_mac || true; done
+          for k in "None" "OpenStreetMap" "Quiet" "Quiet, dark"; do KIND="$k" perl -e 'alarm 100; exec @ARGV' uv run --group browser pytest -q -s -n 0 --browser webkit tests/test_browser.py -k trial_mac || true; done
 

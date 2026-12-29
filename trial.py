@@ -18,16 +18,17 @@ def test_trial_mac(shaped, browser, monkeypatch):
         file.write_bytes(gzip.compress(f"{json.dumps({'release': 'x', 'box': around, 'streets': True, 'credit': quiet.CREDIT})}\n{json.dumps(layers)}".encode()))
 
     monkeypatch.setattr(quiet, "get", get)
-    for kind in ("None", "OpenStreetMap", "Quiet", "Quiet, dark"):
+    import os
+    for kind in (os.environ["KIND"],):
         window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
         window.route("https://tile.openstreetmap.org/**", lambda r: r.fulfill(body=picture((90, 90, 90)), content_type="image/png"))
         page = window.new_page()
         page.set_default_timeout(PATIENCE)
         go(page, shaped, "results?base=base&show=map&area=zones")
         page.get_by_role("article", name="Map").wait_for()
-        if kind == "Quiet":
+        if kind.startswith("Quiet"):
             page.get_by_role("button", name="Base map").click()
-            page.get_by_role("radio", name="Quiet", exact=True).check()
+            page.get_by_role("radio", name=kind, exact=True).check()
             page.get_by_role("button", name="Get the map").click()
             page.get_by_text("Kept with the project, and works without the internet.").wait_for()
             page.keyboard.press("Escape")
@@ -42,4 +43,8 @@ def test_trial_mac(shaped, browser, monkeypatch):
         page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
         page.wait_for_timeout(1500)
         tell("back at the page")
+        if kind == "None":
+            png = base64.b64encode(page.locator(".zm-items").screenshot()).decode()
+            for i in range(0, len(png), 4000):
+                print(f"PNG after {i // 4000:04} {png[i : i + 4000]}")
         window.close()
