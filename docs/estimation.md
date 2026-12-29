@@ -44,7 +44,7 @@ $ choicegraph estimate modes my_project --accept          # make them the projec
 | day patterns, or who goes on a joint tour | [Choices made together](estimation-models.md#choices-made-together) |
 | vehicle types, or the vehicle of a tour | [Vehicles](estimation-models.md#vehicles) |
 
-To see a fit before you write your own, run [`examples/mtc_estimation`](examples.md#mtc_estimation): it fetches a survey and
+To see a fit before you write your own, run [`examples/mtc/estimate`](examples.md#mtcestimate): it fetches a survey and
 fits 24 models in about a minute and a half.
 
 ## Estimate a model
@@ -438,7 +438,7 @@ line the two agree:
   So they check the tool, and say nothing about how far people travel.
 - **Tour and trip modes** are not in the chart. ActivitySim's tool fits them a little differently from how ActivitySim runs them.
   With the same model and the same coefficients the two agree within 0.005 standard errors.
-  [The example's README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_estimation#readme) says what differs.
+  [The example's README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/estimate#readme) says what differs.
 - ActivitySim made this survey with a model run. It checks the tool, not how San Francisco travels.
 
 </details>

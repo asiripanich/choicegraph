@@ -1,6 +1,6 @@
 """A project: packages on one world, run for one year.
 
-    cg = choicegraph.open("examples/mtc_small")
+    cg = choicegraph.open("examples/mtc/loop")
     cg.simulate()                      # the packages of run:, in order
     cg.explain("tour_mode_choice", option="WALK")
 

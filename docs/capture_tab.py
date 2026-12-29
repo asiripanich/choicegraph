@@ -2,7 +2,7 @@
 
     uv run --group browser python docs/capture_tab.py DATA OUT_DIR [CHROMIUM]
 
-DATA is the folder with the inputs of examples/mtc_small (its README fetches them), and CHROMIUM a browser to use instead of Playwright's own. The page
+DATA is the folder with the inputs of examples/mtc/loop (its README fetches them), and CHROMIUM a browser to use instead of Playwright's own. The page
 is made as the docs make it (scripts/ui_tab/build.py), and Python comes from its address on the web, about 40 MB. Two runs are made in the tab, in
 about 3 minutes.
 """

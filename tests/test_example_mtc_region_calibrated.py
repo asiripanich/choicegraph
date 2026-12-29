@@ -11,7 +11,7 @@ from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.spec_files import load_sample_spec, load_spec
 from region_project import ROOT, build, load
 
-targets = load("mtc_region_targets", ROOT / "examples" / "mtc_region" / "targets.py")
+targets = load("mtc_region_targets", ROOT / "examples" / "mtc" / "loop-region" / "targets.py")
 PURPOSES = {ours: theirs for theirs, ours in targets.PURPOSES.items()}
 
 

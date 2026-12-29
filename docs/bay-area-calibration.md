@@ -107,7 +107,7 @@ You need a clone of the repository (`uv sync --extra aequilibrae`), about 10 GB 
 calibrated models at once:
 
 ```console
-$ uv run python examples/mtc_region/build.py WORK --calibrated --shadow-pricing --other-traffic --transit
+$ uv run python examples/mtc/loop-region/build.py WORK --calibrated --shadow-pricing --other-traffic --transit
 $ uv run choicegraph run WORK/project --name calibrated
 ```
 
@@ -115,10 +115,10 @@ $ uv run choicegraph run WORK/project --name calibrated
 <summary>Calibrate them again</summary>
 
 ```console
-$ uv run --with openpyxl python examples/mtc_region/targets.py WORK/project calibrated --cache WORK/cache
+$ uv run --with openpyxl python examples/mtc/loop-region/targets.py WORK/project calibrated --cache WORK/cache
 $ uv run choicegraph calibrate places WORK/project             # about 5 minutes
 $ uv run choicegraph calibrate places WORK/project --accept
-$ uv run --with openpyxl python examples/mtc_region/targets.py WORK/project places --cache WORK/cache
+$ uv run --with openpyxl python examples/mtc/loop-region/targets.py WORK/project places --cache WORK/cache
 $ uv run choicegraph calibrate tours WORK/project              # about 15 minutes
 $ uv run choicegraph calibrate tours WORK/project --accept
 $ uv run choicegraph calibrate trips WORK/project              # about 5 minutes
@@ -142,7 +142,7 @@ targets: tour_modes: 93 of 93 target rows inside
 targets: trip_modes: 42 of 42 target rows inside
 ```
 
-[`calibrated/`](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#calibrated-to-the-regions-surveys) holds the three
+[`calibrated/`](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop-region#calibrated-to-the-regions-surveys) holds the three
 calibrations and the constants they found.
 
 </details>

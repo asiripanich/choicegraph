@@ -2,7 +2,7 @@
 
     uv run --group browser --extra aequilibrae python docs/capture_counts.py EXAMPLE OUT_DIR PROJECT [CHROMIUM]
 
-EXAMPLE is examples/mtc_small with its data (see its README), and PROJECT where a copy of it is made ready by capture_calibration_counts.py, whose counts
+EXAMPLE is examples/mtc/loop with its data (see its README), and PROJECT where a copy of it is made ready by capture_calibration_counts.py, whose counts
 are made up from a run. That is made once, with the run `base` beside it, in about five minutes. CHROMIUM is a browser to use instead of Playwright's own.
 """
 

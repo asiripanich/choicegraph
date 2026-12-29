@@ -3,7 +3,7 @@
 
     uv run python docs/capture_agent_skills.py DATA
 
-DATA is the folder with the inputs of examples/mtc_small (its README fetches them): 5,000 households in 25 zones. An agent wrote the answers; what it
+DATA is the folder with the inputs of examples/mtc/loop (its README fetches them): 5,000 households in 25 zones. An agent wrote the answers; what it
 changed is written here again, file by file, and run, so the numbers of a new version are found without an agent. It takes about 5 minutes on 4 cores.
 """
 

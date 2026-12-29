@@ -1,7 +1,7 @@
 """The MTC starter and its demand and supply loop, run whole on a checked-in slice of prototype_mtc.
 
 tests/data/mtc holds 25 zones and 200 households (see its README.md), so CI runs every step of the starter and the
-loop of examples/mtc_small with no download. The loop runs on a small invented road network, not MTC's."""
+loop of examples/mtc/loop with no download. The loop runs on a small invented road network, not MTC's."""
 
 import re
 import shutil
@@ -141,14 +141,12 @@ def test_in_two_blocks_the_starter_makes_the_same_tables(starter_run, data, tmp_
 
 
 def test_the_loop_runs_a_pass_on_the_slice(data, tmp_path):
-    """examples/mtc_small, one pass, on the slice and a small invented road network: the empty roads give the skims,
+    """examples/mtc/loop, one pass, on the slice and a small invented road network: the empty roads give the skims,
     the demand models run on them, the car trips are assigned, and the final tables come out. In two blocks,
     where the step after the loop makes a column that a summary reads; test_ext_aequilibrae.py runs loops in one piece."""
     pytest.importorskip("aequilibrae")
-    project = tmp_path / "mtc_small"
-    shutil.copytree(
-        ROOT / "examples/mtc_small", project, ignore=shutil.ignore_patterns("__pycache__", "inputs", "runs")
-    )
+    project = tmp_path / "loop"
+    shutil.copytree(ROOT / "examples/mtc/loop", project, ignore=shutil.ignore_patterns("__pycache__", "inputs", "runs"))
     text = (project / "project.yaml").read_text()
     assert "max_iterations: 10" in text
     (project / "project.yaml").write_text(text.replace("max_iterations: 10", "max_iterations: 1"))

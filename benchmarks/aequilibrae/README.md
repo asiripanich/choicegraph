@@ -5,8 +5,8 @@ choicegraph's ActivitySim models making the trips and AequilibraE assigning them
 own 2015 road network. The congested times go back to the models until the trips settle.
 
 Two example projects hold the loop, and their READMEs say how to run it:
-[`examples/mtc_small`](../../examples/mtc_small/README.md) on the 25 zones and
-[`examples/mtc_region`](../../examples/mtc_region/README.md) on a sample of the whole region.
+[`examples/mtc/loop`](../../examples/mtc/loop/README.md) on the 25 zones and
+[`examples/mtc/loop-region`](../../examples/mtc/loop-region/README.md) on a sample of the whole region.
 This folder keeps the scripts that make their data (`network.py`, `transit.py`, `region.py`, `other_traffic.py`),
 the scripts that put a run beside what was observed ([below](#beside-what-was-observed)), the checks of the network, and the
 figures of the loop's first runs.
@@ -15,7 +15,7 @@ figures of the loop's first runs.
 
 2026-12-14, in a Linux container on a laptop that was doing other work, so read the times
 as rough. `results/mtc_sample.json` and `results/mtc_full_roads.json` hold every number. The
-script that made these runs is gone: `examples/mtc_small` scales its trips as the second column
+script that made these runs is gone: `examples/mtc/loop` scales its trips as the second column
 does, and as the first with `scale: 9.7486` in its `assign.yaml`.
 
 | | sample's trips | 120 times the trips |
@@ -45,11 +45,11 @@ does, and as the first with `scale: 9.7486` in its `assign.yaml`.
 ## The whole region
 
 `region.py` draws a sample of households from ActivitySim's full MTC example (1,454 zones,
-2.9 million households). `examples/mtc_region/build.py` calls it, and makes a project that
+2.9 million households). `examples/mtc/loop-region/build.py` calls it, and makes a project that
 scales the sample's trips to every household:
 
 ```bash
-python examples/mtc_region/build.py WORK --households 30000 --passes 2   # downloads 1.0 GB once
+python examples/mtc/loop-region/build.py WORK --households 30000 --passes 2   # downloads 1.0 GB once
 choicegraph run WORK/project --out WORK/run
 ```
 
@@ -84,12 +84,12 @@ and 15 GB (`results/mtc_region_30k.json`):
 
 | script | what it does |
 | --- | --- |
-| `other_traffic.py` | the trucks, and the cars and trucks from outside the region, by MTC's equations; `examples/mtc_region/build.py --other-traffic` calls it |
+| `other_traffic.py` | the trucks, and the cars and trucks from outside the region, by MTC's equations; `examples/mtc/loop-region/build.py --other-traffic` calls it |
 | `counts.py` | matches the weekday counts of Caltrans's detectors, as MTC publishes them, to the links of `network.py`: 953 links, 52% of the freeway miles |
 | `compare_counts.py` | one or more runs over the counts, by time of day, county, road, bridge and county line, and for large trucks |
 | `compare_shares.py` | runs beside the trips by mode that MTC calibrates to, the transit trips of its on-board surveys, the boardings of each transit operator, and where people live and work |
 | `count_charts.py` | the charts and the map of the docs page |
-| `policy_charts.py` | the charts and maps of what the projects and policies of `examples/mtc_region` did |
+| `policy_charts.py` | the charts and maps of what the projects and policies of `examples/mtc/loop-region` did |
 | `calibration_chart.py` | the [targets](../../docs/bay-area-targets.md) of a [calibrated](../../docs/bay-area-calibration.md) project beside two of its runs |
 
 What `counts.py` drops and why, and what `other_traffic.py` had to assume, stand in the scripts. Two separate reviews checked them

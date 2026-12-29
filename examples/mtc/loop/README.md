@@ -7,17 +7,17 @@ transit skims of MTC's 2015 transit lines, whose buses slow down with the traffi
 transit trips are assigned to the lines, to count each line's riders. It is the MTC
 starter project (`choicegraph/extensions/activitysim/projects/mtc`) with the loop added,
 so the models, specs and coefficients are the starter's: the project `extends: activitysim/mtc` and holds only the
-files below that differ (`choicegraph lint --verbose examples/mtc_small` lists them, `choicegraph config examples/mtc_small` says which file each setting comes from).
+files below that differ (`choicegraph lint --verbose examples/mtc/loop` lists them, `choicegraph config examples/mtc/loop` says which file each setting comes from).
 
 ```bash
 uv sync --extra aequilibrae
 B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
-(mkdir -p examples/mtc_small/inputs && cd examples/mtc_small/inputs &&
+(mkdir -p examples/mtc/loop/inputs && cd examples/mtc/loop/inputs &&
   curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx)
-(cd examples/mtc_small/inputs && curl -fsSL --remote-name-all "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities/geographies/bayarea_rtaz1454_rev1_WGS84.{shp,dbf,prj}")
-uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_small/inputs/network/links.parquet
-uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/inputs/network
-uv run choicegraph run examples/mtc_small --name mtc_small
+(cd examples/mtc/loop/inputs && curl -fsSL --remote-name-all "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities/geographies/bayarea_rtaz1454_rev1_WGS84.{shp,dbf,prj}")
+uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc/loop/inputs/network/links.parquet
+uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc/loop/inputs/network
+uv run choicegraph run examples/mtc/loop --name loop
 ```
 
 On a Mac, run `brew install libomp` first. The downloads are 4.7 MB of example data, 3 MB for the shapes of the
@@ -28,7 +28,7 @@ transit skims, 15 s a pass, and 8 s for the transit assignment), and peaks near 
 loop stops after three passes, when under 1% of the car trips moved. Every pass chooses the long-term choices
 again (accessibility, school and work location, car ownership, vehicles) on the latest
 skims, as MTC's Travel Model One does in each feedback pass; on this small sample almost no
-one changes ([the walkthrough](../../docs/mtc-loop.md#6-see-the-loop-settle) shows a run of the region).
+one changes ([the walkthrough](../../../docs/mtc-loop.md#6-see-the-loop-settle) shows a run of the region).
 
 ## What differs from the MTC starter project
 
@@ -43,17 +43,17 @@ one changes ([the walkthrough](../../docs/mtc-loop.md#6-see-the-loop-settle) sho
 | `packages/aequilibrae/entities.yaml` | adds the transit lines' minutes between vehicles in each period (`headway_EA` to `headway_EV`), and a bus's street and delay (`road_link`, `delay`), to the extension's `transit_segments` table |
 | `project.yaml` | `run:`: the empty roads, then a `loop:` over every stage of activitysim but its outputs, then the assignment; after the loop the transit assignment, then the outputs. `inputs:` adds the two transit tables |
 | `project.yaml` | `steps:` takes the shadow pricing out of the two location models (it needs more choosers per zone than a sample has); every other step is the starter's, with no copy of its `package.yaml` |
-| `scenarios/dearer_driving.yaml` | a [scenario](../../docs/scenarios.md): driving at 25 cents a mile instead of 18.29; run it with `--scenario dearer_driving` |
-| `studies/fares_and_fuel.yaml` | a [study](../../docs/studies.md): fares, the cost of driving and the coefficient of travel time are uncertain; `choicegraph study fares_and_fuel` |
-| `segments.yaml` | two [segments](../../docs/segments.md), households under $50,000 and households without a car: `choicegraph compare dearer_driving --segment low_income` |
+| `scenarios/dearer_driving.yaml` | a [scenario](../../../docs/scenarios.md): driving at 25 cents a mile instead of 18.29; run it with `--scenario dearer_driving` |
+| `studies/fares_and_fuel.yaml` | a [study](../../../docs/studies.md): fares, the cost of driving and the coefficient of travel time are uncertain; `choicegraph study fares_and_fuel` |
+| `segments.yaml` | two [segments](../../../docs/segments.md), households under $50,000 and households without a car: `choicegraph compare dearer_driving --segment low_income` |
 
 ## The map
 
-`choicegraph ui examples/mtc_small` draws the day of a household on MTC's own zones (its [Explain](../../docs/ui-results.md#explain) tab).
+`choicegraph ui examples/mtc/loop` draws the day of a household on MTC's own zones (its [Explain](../../../docs/ui-results.md#explain) tab).
 The shapefile in `inputs/` is Travel Model One's, with all 1,454 zones of the Bay Area, of which these 25 are the first, and `map:` in the starter's
 `project.yaml` names it. No run reads the file, so runs that you already have show the map too.
 
-The script that builds the roads also writes `nodes.parquet`, the places of their nodes, for [the map of the roads and the transit lines](../../docs/ui-roads.md).
+The script that builds the roads also writes `nodes.parquet`, the places of their nodes, for [the map of the roads and the transit lines](../../../docs/ui-roads.md).
 
 ## The traffic is scaled by 120
 

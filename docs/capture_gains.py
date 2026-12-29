@@ -5,7 +5,7 @@ command prints of it (docs/compare_output/benefits.txt).
 
 DATA holds `region-50k/` and `skims/`, as `scripts/data_pack.sh use DATA` copies them, and CHROMIUM is a browser to use instead of
 Playwright's own. The runs are made in PROJECT, a new folder that ends in the name that the app shows, in about 3 minutes on 4 cores. A
-PROJECT that is there already is only photographed. The shapes of the zones are those of examples/mtc_small (its README fetches them).
+PROJECT that is there already is only photographed. The shapes of the zones are those of examples/mtc/loop (its README fetches them).
 """
 
 import os
@@ -20,7 +20,7 @@ from playwright.sync_api import sync_playwright
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 
-SHAPES = Path(__file__).resolve().parents[1] / "examples/mtc_small/inputs/bayarea_rtaz1454_rev1_WGS84.shp"
+SHAPES = Path(__file__).resolve().parents[1] / "examples/mtc/loop/inputs/bayarea_rtaz1454_rev1_WGS84.shp"
 RUN = "dearer_driving"
 PROJECT = f"""\
 name: bay_area

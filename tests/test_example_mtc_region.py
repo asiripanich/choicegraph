@@ -1,4 +1,4 @@
-"""examples/mtc_region: builds a copy of examples/mtc_small for the whole region from data it is
+"""examples/mtc/loop-region: builds a copy of examples/mtc/loop for the whole region from data it is
 given. These tests make the data up; the real download is never part of a test."""
 
 import sys
@@ -28,7 +28,7 @@ def test_project_reads_the_given_folders_and_holds_only_what_it_changes_of_the_l
     project = _project(tmp_path)
     top = yaml.safe_load((project / "project.yaml").read_text(encoding="utf-8"))
     assert top["name"] == "mtc_region" and top["save"] == {"reasons": "none"}
-    assert top["extends"] == str(ROOT / "examples" / "mtc_small")
+    assert top["extends"] == str(ROOT / "examples" / "mtc" / "loop")
     here = yaml.safe_load((project / "local.yaml").read_text(encoding="utf-8"))
     assert here == {
         "inputs_dir": str(tmp_path / "data"),
@@ -43,7 +43,7 @@ def test_project_reads_the_given_folders_and_holds_only_what_it_changes_of_the_l
         "local.yaml",
         "project.yaml",
     ]
-    assert [layer.folder.name for layer in extends.resolve(project).chain] == ["project", "mtc_small", "mtc"]
+    assert [layer.folder.name for layer in extends.resolve(project).chain] == ["project", "loop", "mtc"]
 
 
 def test_transit_is_left_out_unless_asked_for(tmp_path):
@@ -122,7 +122,7 @@ def test_the_loop_stops_at_the_passes_asked_for(tmp_path):
     (loop,) = [e["loop"] for e in run if isinstance(e, dict)]
     assert loop["max_iterations"] == 6 and loop["name"] == "demand_supply"
     assert (
-        yaml.safe_load((ROOT / "examples" / "mtc_small" / "project.yaml").read_text(encoding="utf-8"))["run"][1][
+        yaml.safe_load((ROOT / "examples" / "mtc" / "loop" / "project.yaml").read_text(encoding="utf-8"))["run"][1][
             "loop"
         ]["max_iterations"]
         == 10

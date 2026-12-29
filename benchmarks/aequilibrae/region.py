@@ -1,5 +1,5 @@
 """A random sample of households from ActivitySim's full MTC example, as a project's data folder (Parquet files:
-households, persons and land_use). examples/mtc_region, benchmarks/kernels and scripts/data_pack.sh use it.
+households, persons and land_use). examples/mtc/loop-region, benchmarks/kernels and scripts/data_pack.sh use it.
 
     python benchmarks/aequilibrae/region.py CACHE_DIR OUT --households 30000   # or `all` for every household
 
