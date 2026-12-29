@@ -894,7 +894,7 @@ VIDEOS = (
         "1:01",
         "ai-chat",
         "Ask which lines gain riders if fares are halved, and the map comes into the chat: zoom it, click a line, or go on in the app.",
-        commit="3d117de88a6cb89135235483b8d01c2161761ba3",
+        commit="c6c05422da530fff4652574e547adf043ae73631",
         group="videos-app",
         section="#roads-and-lines-on-a-map",
     ),
