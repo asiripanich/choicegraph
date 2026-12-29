@@ -216,6 +216,7 @@ def test_a_saved_run_has_its_group_and_no_column_of_it(city, capsys):
     assert both.height == logged.height > 20 and max(near) < 1e-4
 
 
+@pytest.mark.slow  # up to 6 s of CPU time on a slow machine
 def test_the_blocks_of_a_run_know_who_is_in_the_group(city):
     package = city / "packages" / "travel" / "package.yaml"
     text = package.read_text(encoding="utf-8")
@@ -257,6 +258,7 @@ def test_two_scenarios_that_differ_in_a_group_are_two(city):
     assert a == b != c
 
 
+@pytest.mark.slow  # up to 6 s of CPU time on a slow machine
 def test_who_gains_is_told_for_a_group_as_for_all(city):
     write(city, "for_all", **CHANGE)
     write(city, "for_group", groups={"everyone": CHANGE})
@@ -269,6 +271,7 @@ def test_who_gains_is_told_for_a_group_as_for_all(city):
     assert told[0].height > 1 and told[0].equals(told[1])
 
 
+@pytest.mark.slow  # up to 6 s of CPU time on a slow machine
 def test_who_gains_starts_with_the_groups_of_the_scenario(city, capsys):
     people = {"older": {"persons": "age >= 50"}, "poor": {"households": "income < 40000"}}
     (city / "segments.yaml").write_text(yaml.safe_dump(people), encoding="utf-8")
