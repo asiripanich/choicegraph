@@ -124,6 +124,36 @@ def test_no_random_day_has_two_trips_at_once_or_one_outside_its_hour():
             assert arrive > leave and (leg.takes is None or abs(arrive - leave - max(1, leg.takes)) <= 0.5), (seed, k)
 
 
+def test_who_rides_in_one_car_leaves_and_arrives_at_one_minute():
+    """However many trips the driver and the children have in that hour, before the ride and after it."""
+    for seed in range(200):
+        r = random.Random(seed)
+        legs, days, rides = dict[int, Leg](), [list[int]() for _ in range(3)], list[list[int]]()
+        for hour in sorted(r.choices(range(6, 20), k=8)):
+            who = r.sample(days, r.choice([1, 1, 2, 3]))
+            ride = r.sample(range(len(legs), len(legs) + 3), len(who))  # a trip for each of them, in any order
+            legs |= {
+                k: Leg(60 * hour, r.choice([None, 12.0]) if len(who) == 1 else 25.0)
+                for k in range(len(legs), len(legs) + 3)
+            }
+            for day, key in zip(who, ride):
+                day.append(key)
+            rides.append(ride)
+        at = placed(legs, days, rides)
+        assert all(len({at[key] for key in ride}) == 1 for ride in rides), seed
+        assert all(at[b].leave >= at[a].arrive + STAY for day in days for a, b in zip(day, day[1:])), seed
+
+
+def test_rides_that_no_car_can_make_at_once_stay_apart():
+    """Two trips that somebody makes one after the other, or that others make in turns."""
+    legs = {k: Leg(8 * 60, 10.0) for k in range(4)}
+    assert placed(legs, [[0, 1], [2, 3]], [[0, 1]]) == placed(legs, [[0, 1], [2, 3]])
+    at = placed(
+        legs, [[0, 1], [2, 3]], [[0, 3], [1, 2]]
+    )  # the first of one is the last of the other, and the other way round
+    assert at[0] == at[3] and at[1].leave >= at[0].arrive + STAY and at[3].leave >= at[2].arrive + STAY
+
+
 def test_trips_of_no_known_length_all_fit_into_their_hour():
     for n in (3, 6, 11):
         at = placed({k: Leg(8 * 60) for k in range(n)}, [list(range(n))])
@@ -241,6 +271,33 @@ def test_a_car_is_back_before_somebody_else_takes_it(folder):
     two, one = day("two", "where(tour_id == 720, 2, 1)"), day("one", "where(tour_category == 'atwork', 0, 1)")
     assert at(two, 7201).leave < at(two, 7103).arrive  # each with a car of their own
     assert at(one, 7201).leave >= at(one, 7103).arrive + STAY and wrong_with(one) == []
+
+
+def with_riders(folder: Path, name: str, riders: str, hour: int, *trips: int) -> OpenRun:
+    """A copy of the run with the children in the car of its trips, and with these trips in this hour."""
+    derived = f"{MINUTES}      escort_participants: {riders}\n"
+    run = another(folder, name, entities=(MINUTES, derived))
+    depart = pl.when(pl.col("trip_id").is_in(trips)).then(hour).otherwise("depart")
+    file = run / "state/world/entity/trips.parquet"
+    rewrite(file, lambda df: df.with_columns(depart=depart.cast(df["depart"].dtype)))
+    return OpenRun(run)
+
+
+def test_a_child_who_is_driven_leaves_and_arrives_with_the_driver(folder):
+    """The run has a trip for each of them, and nothing but the children in the car says that it is one ride."""
+    apart = day_of(with_riders(folder, "apart", "where(trip_id < 0, '73', '')", 15, 7202, 7302), FAMILY)
+    assert at(apart, 7202) != at(apart, 7302)
+    ride = day_of(with_riders(folder, "ride", "where(trip_id in [7202, 7302], '73', '')", 15, 7202, 7302), FAMILY)
+    assert at(ride, 7202) == at(ride, 7302) and wrong_with(ride) == []
+    assert ride.stays[72][2].start == ride.stays[73][2].start == at(ride, 7202).arrive
+    check_the_cars_away(ride)
+
+
+def test_who_brings_children_home_in_the_hour_of_another_tour_does_it_last(folder):
+    run = with_riders(folder, "last", "where(trip_id == 9102, '73', '')", 14, 9111, 9112, 9101, 9102)
+    assert day_of(run, TWO_TOURS).order[91] == [9111, 9112, 9101, 9102]
+    run = with_riders(folder, "first", "where(trip_id == 9112, '73', '')", 14, 9111, 9112, 9101, 9102)
+    assert day_of(run, TWO_TOURS).order[91] == [9101, 9102, 9111, 9112]
 
 
 def test_a_household_read_on_its_own_is_that_of_the_whole_run(folder, run):

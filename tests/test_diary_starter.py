@@ -60,6 +60,7 @@ def test_the_days_of_a_whole_model_hold_together(run, folder):
     trips = {row["trip_id"]: row for row in whole.iter_rows(named=True)}
     homes = run.columns.stored("households", "household_id")
     assert homes is not None and homes.len() == 200
+    rides = defaultdict[tuple, set](set)
     for household in homes.sort()[::5]:
         day = read(run, run.household(household))
         assert wrong_with(day) == [] and day.notes == [] and len(day.stays) == len(day.people) >= 1
@@ -68,6 +69,9 @@ def test_the_days_of_a_whole_model_hold_together(run, folder):
             same = trips[trip.id]
             assert trip.minutes == pytest.approx(same["minutes"]) and trip.uses_car == same["uses_car"]
             assert trip.mode == same["trip_mode"] and trip.clock == same["depart"] and trip.who
+            if same["escort_participants"]:  # the driver and the children are at one place at one minute
+                rides[same["bundle"], same["escort_participants"], same["destination"]].add(trip.at)
+    assert rides and all(len(minutes) == 1 for minutes in rides.values())
 
 
 def test_every_model_is_worked_out_again_from_the_rows_of_one_household(run):

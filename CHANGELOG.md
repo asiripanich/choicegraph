@@ -24,6 +24,8 @@ can change between releases, and no compatibility shims are kept.
   The estimation page of the app does all of it under **Specifications**, and tries one in a run first ([Compare specifications](docs/compare-specifications.md)).
 - **Two specifications beside each other on the page of an estimation no longer stop now and then with an error.** The page asks for the list and for a pair at the same moment, and one could read the kept comparison while the other was still
   writing it. It is now written beside its place and put there whole.
+- **A parent and the children in the car are drawn together under Explain.** A run knows the hour of a trip, and the page picks the minute. It did so for each person alone, so a mother left at 6:05 and the son she
+  drives to school at 6:40. They now leave and arrive at the same minute on the timeline, on the map and as the day plays, also in the runs that you have. No result changes.
 - **A scenario can bring its own copy of a model.** `specs: car_nest` names a folder beside the scenario's file, laid out as the project's `packages/`, with the specs and coefficients that the run reads in place of the
   project's: another term, another nest or another attribute. Every step and logsum that reads the model gets it, the saved run keeps it, and a scenario that starts from it has it too, so a policy is compared on the
   same model. The steps stay the project's ([With terms of its own](docs/other-terms.md)).
