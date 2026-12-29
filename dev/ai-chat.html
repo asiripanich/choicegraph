@@ -431,8 +431,8 @@ your computer to the Claude desktop app, Claude Code, an editor or any other pro
 <a class="reference external" href="https://modelcontextprotocol.io">Model Context Protocol</a>. There is no key to get and no website to sign in to.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/ask-from-an-ai-chat.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/3d893f14e05591dd1a80427cdf008bfe859ba953/videos/ask-from-an-ai-chat.mp4" aria-label="Video: Ask your model from an AI chat, 1:40"></video>
-<figcaption><strong>Video, 1:40.</strong> What if transit cost half as much? An AI chat writes the scenario, runs the model on your computer and shows the chart. Recorded with the development version, December 2026; the voice is computer-generated,
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/187e30dfe8039c96ad1ef6ad720ecb2e43b1dd01/videos/ask-from-an-ai-chat.mp4" aria-label="Video: Ask your model from an AI chat, 1:51"></video>
+<figcaption><strong>Video, 1:51.</strong> What if transit cost half as much? An AI chat writes the scenario, runs the model on your computer and shows the chart. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <div class="cg-figure">
@@ -507,6 +507,67 @@ of the <a class="reference internal" href="ui.html"><span class="std std-doc">br
 </div>
 <p>From then on the program starts the command by itself. Your project needs its <a class="reference internal" href="models/inputs.html"><span class="std std-doc">inputs</span></a> in place, as for any run.</p>
 </section>
+<section id="several-projects">
+<h2>Several projects<a class="headerlink" href="#several-projects" title="Link to this heading">¶</a></h2>
+<p>Give each project a short name when you connect it, and one chat can use them all:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">mcp</span> models/brisbane <span class="na">--name</span> brisbane
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">mcp</span> models/bay-area <span class="na">--name</span> bay-area
+</pre></div>
+</div>
+<div class="cg-figure">
+<svg role="img" aria-label="You ask what happens in brisbane if transit costs half as much. The chat goes to choicegraph-brisbane alone, which runs the project in models/brisbane. choicegraph-bay-area, beside it, is not asked. Every answer starts with the name of its project" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 174" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+  <text class="cg-title" x="0" y="16">One chat</text><text class="cg-title" x="262" y="16">A connection for each project</text><text class="cg-title" x="560" y="16">Your projects</text>
+  <rect x="0.5" y="32" width="200" height="140" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="16" y="62">“In <tspan font-weight="600">brisbane</tspan>, what if</text><text x="16" y="80">transit cost half as</text><text x="16" y="98">much?”</text><text x="16" y="132">Name none, and the chat</text><text x="16" y="150">asks which one</text>
+  <rect x="262" y="32" width="236" height="64" rx="8" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-name" x="278" y="59">choicegraph-brisbane</text><text x="278" y="80">“Project brisbane: ...”</text>
+  <rect x="262" y="108" width="236" height="64" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="278" y="135">choicegraph-bay-area</text><text x="278" y="156">is not asked</text>
+  <path d="M212 56H243" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M250 56l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <path d="M250 74H219" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M212 74l8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <path d="M510 56H541" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M548 56l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <path d="M548 74H517" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M510 74l8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <rect x="560" y="32" width="199.5" height="64" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="576" y="59">models/brisbane</text><text x="576" y="80">its own scenarios and runs</text>
+  <rect x="560" y="108" width="199.5" height="64" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="576" y="135">models/bay-area</text><text x="576" y="156">stays as it is</text>
+</svg>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>You ask</p></th>
+<th class="head"><p>The AI</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>In brisbane, what if transit cost half as much?</p></td>
+<td><p>runs that project only</p></td>
+</tr>
+<tr class="row-odd"><td><p>Try the same in both</p></td>
+<td><p>runs one after the other, and compares the changes</p></td>
+</tr>
+<tr class="row-even"><td><p>What if transit cost half as much?</p></td>
+<td><p>asks which project you mean</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><p><strong>The name is on everything</strong>: the connection, each answer and each chart. Scenarios and runs stay in their own project.</p></li>
+<li><p>In the settings file of the Claude desktop app, the projects stand side by side inside one <code class="docutils literal notranslate"><span class="pre">mcpServers</span></code>:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"mcpServers"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"choicegraph-brisbane"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="p">,</span><span class="w"> </span><span class="nt">"args"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"..."</span><span class="p">]},</span>
+<span class="w">    </span><span class="nt">"choicegraph-bay-area"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="p">,</span><span class="w"> </span><span class="nt">"args"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"..."</span><span class="p">]}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+</li>
+<li><p><strong>Runs share the memory of your computer</strong>, so the AI is told to run one project at a time.</p></li>
+</ul>
+</section>
 <section id="what-to-ask">
 <h2>What to ask<a class="headerlink" href="#what-to-ask" title="Link to this heading">¶</a></h2>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -569,7 +630,7 @@ whether it understood you.</p>
 <td><p>choicegraph's own chart, in the chat</p></td>
 </tr>
 <tr class="row-odd"><td><p>The Claude desktop app</p></td>
-<td><p>the same chart. Some versions leave it out of an ordinary chat (<a class="reference external" href="https://github.com/anthropics/claude-ai-mcp/issues/1243">a report</a>)</p></td>
+<td><p>the same chart. If it is missing, update the app: some older versions <a class="reference external" href="https://github.com/anthropics/claude-ai-mcp/issues/1243">left it out</a> of an ordinary chat</p></td>
 </tr>
 <tr class="row-even"><td><p>A terminal, such as Claude Code, and every other program</p></td>
 <td><p>the same numbers as text</p></td>
@@ -597,7 +658,7 @@ values of the settings. They never hold:</p>
 <ul class="simple">
 <li><p>a household, a person or a zone, or a table by zone</p></li>
 <li><p>a count under 20</p></li>
-<li><p>the project's name or a path on your computer. When a run fails, the chat only learns at which step, as the message could quote your data</p></li>
+<li><p>the name of the project's folder or a path on your computer. The AI knows a project only by the <code class="docutils literal notranslate"><span class="pre">--name</span></code> that you gave it. When a run fails, the chat only learns at which step, as the message could quote your data</p></li>
 </ul>
 <p>It does send the descriptions that you wrote for constants, scenarios and segments. Ask your organisation first if those are confidential.</p>
 </section>
@@ -668,6 +729,7 @@ This page is for asking questions of a project that already runs. You can have b
 <li><a class="reference internal" href="#">Ask from an AI chat</a><ul>
 <li><a class="reference internal" href="#what-you-get">What you get</a></li>
 <li><a class="reference internal" href="#connect-it">Connect it</a></li>
+<li><a class="reference internal" href="#several-projects">Several projects</a></li>
 <li><a class="reference internal" href="#what-to-ask">What to ask</a></li>
 <li><a class="reference internal" href="#open-it-in-the-app">Open it in the app</a></li>
 <li><a class="reference internal" href="#where-the-chart-shows">Where the chart shows</a></li>
