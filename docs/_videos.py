@@ -863,6 +863,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "brisbane-tab",
+        "Try Brisbane in your browser",
+        "1:10",
+        "in-your-browser",
+        "Pick Brisbane on the page that runs in your browser: follow a home's day, try a later start for high schools, and estimate on a travel survey.",
+        commit="e1e06004548799ef74d69aaa9560e93864812d67",
+        section="#two-examples",
+        group="videos-app",
+    ),
+    Video(
         "download-this-project",
         "Take your model home from the browser",
         "0:50",

@@ -28,7 +28,9 @@ are stand-ins, and no traffic count has tested it.
 
 ## Try it
 
-You need a clone of the repository, 3 GB of disk and 16 GB of memory. The first command downloads 430 MB and makes all the tables in
+**Without installing anything:** [a small Brisbane runs in your browser](in-your-browser.md#two-examples), with whole suburbs as zones and 5,000 homes.
+
+The whole one needs a clone of the repository, 3 GB of disk and 16 GB of memory. The first command downloads 430 MB and makes all the tables in
 about 10 minutes. The second fits the mode choice models to 59,000 tours and 113,000 trips.
 
 ```console

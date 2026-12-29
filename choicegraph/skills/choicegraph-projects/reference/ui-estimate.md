@@ -13,6 +13,8 @@ found, and makes the new numbers your model's own. No file to write, but for the
 | a survey: who chose what, one row for each choice | an estimation, on this page |
 | totals: how many should drive, or work in each county | [a calibration](ui-run.md#a-calibration) |
 
+**No survey at hand?** [Brisbane in your browser](https://cg.amarin.dev/stable/in-your-browser.html#two-examples) has one, and two estimations to press **Start the fit** on.
+
 You need [a project of the survey](estimation.md#1-make-a-project-of-the-survey) beside yours: a folder with the survey's tables and a short `project.yaml` that
 `extends:` your project. The app finds it.
 

@@ -11,6 +11,7 @@ from a policy, future years beside today, answers in an AI chat](../_static/what
 
 | Release | In one line |
 | --- | --- |
+| [**0.8**](0.8.md), not released yet | Try Brisbane in your browser, and estimate there on a real travel survey. |
 | [**0.6**](0.6.md), not released yet | A policy can be for some people alone. In the Brisbane example a parent really drives the child to school, and a policy for schools changes the parents' day and the traffic. |
 | [**0.5**](0.5.md), 29 December 2026 | Change the whole model in the browser app, see who gains from a scenario, and get a range on every forecast. Ask it from an AI chat. |
 | [**0.4**](0.4.md), 28 December 2026 | A map from the zone file that you have, with the streets under it, a model that runs inside a browser tab, blocks for each step, and repairs. |
@@ -40,6 +41,7 @@ Watch what it is for in one minute, then follow the [quickstart](../quickstart.m
 ```{toctree}
 :hidden:
 
+0.8 <0.8>
 0.6 <0.6>
 0.5 <0.5>
 0.4 <0.4>

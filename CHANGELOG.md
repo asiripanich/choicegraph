@@ -5,6 +5,10 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The page that runs in your browser has a second example, Brisbane.** The list **Example** on the black bar picks it: 327 suburbs and 5,000 homes, with the calibrated models of `examples/brisbane`, three policies to
+  try, and two estimations on 5,000 homes of the travel survey. It leaves out the traffic on the roads, and too few people walk there ([Two examples](docs/in-your-browser.md#two-examples)).
+  `python examples/brisbane/small.py` cuts its data from the whole example.
+- **Estimate it works in that page.** An estimation could not start inside a browser tab, where no program starts another. It now runs beside the app, as a run does. A CSV file of 1 MB or more stopped the app there, and is read.
 - **In the Brisbane example a parent really drives the child to school.** Each child under 18 goes with a parent on the way to work, with a parent who drives only for it, or with nobody of the home,
   there and back. Two new models choose it, after the hours of the school and before the hours of work, so work fits around it, brothers and sisters share the car, and the car is out with that parent. For 93 of 100 rides of children to and from school someone of the home is on the road at that hour. It was 37, and the survey has 96.
   The example is estimated and calibrated again, with a stage of its own for these rides ([Who takes the children to school?](docs/brisbane-lifts.md)).

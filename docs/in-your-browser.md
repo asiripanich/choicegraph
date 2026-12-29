@@ -3,18 +3,62 @@
 Open one page, change a number and run a real model, without installing anything. Python itself runs in the page, so there is no server and
 nothing you do is sent anywhere. (**Streets**, a button on the map of a household, asks openstreetmap.org for pictures of that place once you turn it on.)
 
-<p><a class="reference external" href="in-your-browser/index.html"><b>Open choicegraph in your browser</b></a> (it downloads about 40 MB and starts in some
+<p><a class="reference external" href="in-your-browser/index.html"><b>Open choicegraph in your browser</b></a>, or go
+<a class="reference external" href="in-your-browser/index.html?example=brisbane"><b>straight to Brisbane</b></a> (it downloads about 40 MB and starts in some
 10 seconds)</p>
 
 <a href="in-your-browser/index.html"><img src="_static/in-your-browser.png" width="100%"
   alt="The Results screen inside a browser tab, under a black bar that says that everything runs in this tab: a run with a change beside the run without it"></a>
 
-It is [the browser app](ui.md) as you would have it on your computer, with ActivitySim's example for the San Francisco Bay Area: 25 zones, 5,000 made-up
-households and 45 steps. A saved run, `base`, is there to look at first.
+It is [the browser app](ui.md) as you would have it on your computer, with an example project. A saved run, `base`, is there to look at first.
 
 ```{raw} html
 :file: _generated/showcase/video-in-your-browser.html
 ```
+
+(two-examples)=
+## Two examples
+
+Pick one from the list **Example** on the black bar. The page fetches the data of that one alone.
+
+| | San Francisco Bay Area | Brisbane |
+| --- | --- | --- |
+| **What it is** | ActivitySim's example | South East Queensland, [from open data](brisbane.md) |
+| **Zones and homes** | 25 zones, 5,000 made-up homes | 327 suburbs, 5,000 made-up homes |
+| **To try** | 45 steps that ActivitySim has too | [who drives the children to school](brisbane-lifts.md), and [estimating](estimation.md) on 5,000 homes of a travel survey |
+
+```{raw} html
+:file: _generated/showcase/video-brisbane-tab.html
+```
+
+<img src="_static/in-your-browser-brisbane.png" width="100%"
+  alt="Brisbane inside the browser tab, picked from the list Example on the black bar: a map of the suburbs with the day of two adults of Annerley, who both work in the city">
+
+**Brisbane is small here, so use it to learn and not to forecast.** Its zones are whole suburbs, where the [example itself](brisbane.md) has 2,121 small ones, and its cars
+stay off the roads, so no trip gets slower. **Too few people walk:** 5 of 100 tours, and 7 in the whole example, because a suburb is too large for a short walk to show. The share of
+every other mode stays within about 1 of 100.
+
+To estimate there, open **Run**, **Estimate it**, pick `long_term` or `rides`, and press **Start the fit**. Each takes about 15 seconds. The example's other seven estimations are left
+out: that of the modes had not ended after two and a half minutes in a browser.
+
+<details>
+<summary>Whose data Brisbane is made from</summary>
+
+All of it was changed on the way: sampled, repeated and joined to suburbs.
+
+| Data | Publisher | Licence |
+| --- | --- | --- |
+| Travel survey, and the timetable of Translink | © State of Queensland (Department of Transport and Main Roads) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Census of 2021 and its areas | Australian Bureau of Statistics | CC BY 4.0 |
+| People in 2025 | Queensland Government Statistician's Office | CC BY 4.0 |
+| Jobs by suburb | Brisbane City Council | CC BY 4.0 |
+| Roads and paths, behind the times by car and on foot | © OpenStreetMap contributors, through the Overture Maps Foundation | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), and so are the travel times made from them |
+| Schools, shops and other places | Overture Maps Foundation | [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/) |
+
+[sources.csv](https://github.com/asiripanich/choicegraph/blob/main/examples/brisbane/sources.csv) has every address, and `python examples/brisbane/small.py` cuts the small
+version from the whole one.
+
+</details>
 
 ## A change, start to finish
 
@@ -34,7 +78,7 @@ households and 45 steps. A saved run, `base`, is there to look at first.
 ![In the browser tab you change the model. Download this project gives myregion.zip, with the project and all your changes. Unzipped on your
 computer it is the same project, and makes the same choices](_static/in-your-browser-download.svg)
 
-**Download this project** is on the black bar, and under **Project**, **Files**. The zip has every file of the project as you left it, about 2.4 MB in all. On a computer with
+**Download this project** is on the black bar, and under **Project**, **Files**. The zip has every file of the project as you left it, about 2.4 MB in all, or 6 MB for Brisbane. On a computer with
 [choicegraph installed](install.md):
 
 ```bash
@@ -59,25 +103,26 @@ worker, which does the run and sends its progress and results back. Stopping the
 | **Results** | worked out in the page | worked out on your computer |
 | **What you can change** | everything the app can change | everything |
 | **To start** | about 40 MB, some 10 seconds | an install |
-| **One run of this example** | about half a minute | about 10 seconds, after the first |
+| **One run of an example** | about half a minute | about 10 seconds, after the first |
 
 ## What to know
 
 - **A reload forgets.** Your changes and runs last as long as the page is open. To keep your changes, [download the project](#download-this-project).
 - **It needs memory:** while a run goes, about 1.4 GB in Chrome and 2.2 GB in Safari. Use a recent Chrome, Edge, Firefox or Safari.
 - **On a phone or a tablet** the app takes less, about 1 GB in Chrome and 1.7 GB in Safari, and waits while a run goes: the black bar names the step it is at, and a run can't be stopped.
-  We tried it on an iPhone. A phone ends a page that takes too much memory, so an older one may not finish a run.
+  We tried the Bay Area on an iPhone, and Brisbane only at the size of a phone, where it took less memory. A phone ends a page that takes too much memory, so an older one may not finish a run.
 
   <img src="_static/in-your-browser-phone.png" width="520" alt="The Run screen on a phone: while a run goes, the black bar names the step it is at; after it, the finished run is under the form">
 
 - **The choices are the same** as those of an installed choicegraph: a test holds every share of all 45 steps to them.
-- **What is left out:** a run uses one core, so Memory and Workers stay empty, and there is no road assignment. The project is the example; you can't bring your
+- **What is left out:** a run uses one core, so Memory and Workers stay empty, and there is no road assignment. The project is one of the two examples; you can't bring your
   own files yet.
 
 <details>
 <summary>How it is made</summary>
 
 Python, NumPy and Polars are those of [Pyodide](https://pyodide.org), which the page fetches from the network of jsDelivr. A browser has no Numba, no threads and no Parquet
-there, so NumPy works out the utilities and tables are kept as Arrow. `python scripts/ui_tab/build.py` makes the page, and the docs site makes it again at every build.
+there, so NumPy works out the utilities and tables are kept as Arrow. `python scripts/ui_tab/build.py` makes the page, and the docs site makes it again at every build, with the models as they are then. Brisbane's
+data come from one small file, whose checksum the build compares.
 
 </details>
