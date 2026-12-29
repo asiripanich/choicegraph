@@ -110,6 +110,26 @@ def brisbane(browser: Browser, address: str, out: Path) -> None:
     page.close()
 
 
+def washington(browser: Browser, address: str, out: Path) -> None:
+    """One of ActivitySim's examples: where more people work at home, in a run of the scenario that it comes with."""
+    page = browser.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2)
+    page.set_default_timeout(60_000)
+    opened(page, f"{address}?example=mwcog")
+    page.evaluate("location.hash = 'run'")
+    page.get_by_label("more_home_working").check()
+    page.get_by_label("The project as it is").uncheck()
+    page.get_by_role("button", name="Start the run").click()
+    ended(page, "more_home_working")
+    page.evaluate("location.hash = 'results?base=base&runs=more_home_working&show=map&open=work_from_home'")
+    page.locator("label:has(> span:text-is('Count')) select").select_option(label="Yes")
+    page.get_by_role("application", name="Map of People: Yes").wait_for()
+    page.mouse.move(2, 855)
+    page.wait_for_timeout(2500)
+    page.screenshot(path=out / "_static/in-your-browser-washington.png")
+    print("in-your-browser-washington")
+    page.close()
+
+
 def versions(browser: Browser, address: str, out: Path) -> None:
     """The menu of the versions beside the name of the app, at the top left."""
     page = browser.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2)
@@ -141,6 +161,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         browser = p.chromium.launch(executable_path=chromium)
         versions(browser, address, out)
         brisbane(browser, address, out)
+        washington(browser, address, out)
         more_bikes(browser, address, out)
         on_a_phone(browser, address, out)
         browser.close()

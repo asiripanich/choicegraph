@@ -25,6 +25,7 @@ import yaml
 from .._yaml import load_yaml
 from ..core.packages.decl import HOUSEHOLDS, PERSONS
 from ..errors import DataError, SpecError
+from ..machine.files import insist
 from . import files
 from .edits import EditError
 from .words import Words, plain_name
@@ -375,7 +376,7 @@ class Dashboard:
             if after.strip():
                 files.write(path, files.as_was(held, after))
             else:
-                path.unlink()
+                insist(path.unlink, path.parent)
         return out
 
     def save(
@@ -405,7 +406,7 @@ class Dashboard:
         path = self.workspace.root / segments.FILE
         try:
             return (load_yaml(files.plain(files.read(path))) or {}).keys() if path.is_file() else ()
-        except (yaml.YAMLError, AttributeError):
+        except (yaml.YAMLError, AttributeError, FileNotFoundError):  # taken out since
             return ()
 
     def _project(self) -> tuple[Declarations, dict[str, set[str]]]:
