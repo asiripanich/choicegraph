@@ -9229,7 +9229,7 @@ function standing(m, picked, far) {
 }
 
 export function drawGraph(root, data, { picked = null, onPick = () => {}, open = null, opens = () => true, marks = {}, parts = {} } = {}) {
-  let m = read(data);
+  let m = read(data), drawn = JSON.stringify([data, marks]);
   let far = false, full = false;
   const names = el("datalist", { id: "g-names" });
   const find = el("input", { type: "search", className: "g-find", placeholder: "Find a step or table", ariaLabel: "Find a step or table", list: "g-names", spellcheck: false });
@@ -9380,7 +9380,10 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
     panel.classList.toggle("g-full", full);
     const more = el("button", { className: "g-more", ariaExpanded: full, onclick: () => { full = !full; show(); } }, full ? "Less" : "Details");  // on a phone
     if (!n) {
-      if (parts.home) { panel.replaceChildren(parts.home); return; }
+      if (parts.home) {  // one that is there stays in the page: put back, it would lose the keyboard, and a click that is on its way
+        if (panel.firstChild !== parts.home) panel.replaceChildren(parts.home);
+        return;
+      }
       const feet = [`${plural(m.steps.length, "step")} in ${plural(m.stages.length, "stage")}.`, "Read down the columns: that is the order the steps run in. The colour before a step is the table that it writes.", "Pick a step to see what feeds it and what it feeds, or a table above to see who writes and reads it."];
       panel.replaceChildren(el("h3", {}, "The model"), ...feet.map((t) => el("p", {}, t)));
       return;
@@ -9481,7 +9484,11 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
       const at = row.getBoundingClientRect(), room = draw.getBoundingClientRect();
       if (at.top < room.top + 60 || at.bottom > room.bottom - 30) draw.scrollBy({ top: at.top - room.top - room.height / 2, behavior: "smooth" });
     },
-    update: (fresh, wrong = {}) => { m = read(fresh); marks = wrong; fill(); build(); pick(picked, false, false); },
+    update: (fresh, wrong = {}) => {
+      const now = JSON.stringify([fresh, wrong]);
+      if (now === drawn) return;  // most edits change nothing here, and what is drawn again loses a click that is on its way
+      drawn = now; m = read(fresh); marks = wrong; fill(); build(); pick(picked, false, false);
+    },
     stop: () => sized.disconnect(),
   };
 }
