@@ -32,7 +32,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
-      fail-fast: false
+      fail-fast: ${{ github.event_name == 'pull_request' }}  # as in tests.yml: main goes on to the end
       matrix:
         include:
           - { os: ubuntu-latest, browser: chrome, at_once: 3 }   # Chrome and Edge are on GitHub's machines already

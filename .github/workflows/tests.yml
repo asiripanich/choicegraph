@@ -32,37 +32,8 @@ jobs:
   # runs these workflows, and code from a fork must not run on a machine we own. Caches
   # (uv's and choicegraph's compiled kernels) come from actions/cache, whose entries a pull
   # request can read from main but cannot write for main.
-  lint:
-    name: lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
-        with:
-          python-version: "3.11"
-          enable-cache: true
-
-      - name: Install
-        run: uv sync --locked
-
-      - name: Lint
-        run: uv run ruff check .
-
-      - name: Format check
-        run: uv run ruff format --check .
-
-      - name: Type check
-        run: uv run mypy
-
-      - name: Type check as on Windows  # which has no os.getuid, fcntl, resource and the like
-        run: uv run mypy --platform win32
-
   test:
-    name: ${{ matrix.os }} / Python ${{ matrix.python }}${{ matrix.part != '1/1' && format(' / part {0}', matrix.part) || '' }}
+    name: ${{ matrix.part == 'lint' && 'lint' || format('{0} / Python {1}{2}', matrix.os, matrix.python, matrix.part != '1/1' && format(' / part {0}', matrix.part) || '') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -76,7 +47,11 @@ jobs:
       # that imports AequilibraE (650 modules) pays for it, over the limit of a quick test on macOS.
       UV_COMPILE_BYTECODE: 1
     strategy:
-      fail-fast: false
+      # On a pull request the first job that fails stops the others, which GitHub then shows as cancelled: they did not pass.
+      # "Re-run failed jobs" runs them again too. Lint is one of these jobs, not a job of its own, because fail-fast reaches
+      # only the jobs of one matrix: so it stops the tests without making them wait for it. Main and a run started by hand
+      # go on to the end, to show every failure.
+      fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
         # A pull request runs the floor in pyproject.toml, in parts on several machines at once (--part in tests/conftest.py),
         # to answer soon: more parts on Windows, whose machines are slower. Nobody waits for main, so it takes one machine for
@@ -87,6 +62,7 @@ jobs:
         # supports a new Python some months after its release, so add a version here once Numba has wheels for it.
         include: >-
           ${{ fromJSON(github.event_name == 'pull_request' && '[
+            {"os": "ubuntu-latest", "python": "3.11", "part": "lint"},
             {"os": "ubuntu-latest", "python": "3.11", "part": "1/2"},
             {"os": "ubuntu-latest", "python": "3.11", "part": "2/2"},
             {"os": "windows-latest", "python": "3.11", "part": "1/4"},
@@ -94,6 +70,7 @@ jobs:
             {"os": "windows-latest", "python": "3.11", "part": "3/4"},
             {"os": "windows-latest", "python": "3.11", "part": "4/4"}
           ]' || '[
+            {"os": "ubuntu-latest", "python": "3.11", "part": "lint"},
             {"os": "ubuntu-latest", "python": "3.11", "part": "1/1"},
             {"os": "ubuntu-latest", "python": "3.12", "part": "1/1"},
             {"os": "ubuntu-latest", "python": "3.13", "part": "1/1"},
@@ -115,6 +92,22 @@ jobs:
       - name: Install
         run: uv sync --locked
 
+      - name: Lint
+        if: matrix.part == 'lint'
+        run: uv run ruff check .
+
+      - name: Format check
+        if: matrix.part == 'lint'
+        run: uv run ruff format --check .
+
+      - name: Type check
+        if: matrix.part == 'lint'
+        run: uv run mypy
+
+      - name: Type check as on Windows  # which has no os.getuid, fcntl, resource and the like
+        if: matrix.part == 'lint'
+        run: uv run mypy --platform win32
+
       # It has no macOS wheels, so it is compiled as docs/extensions/aequilibrae.md says. uv's cache keeps what was built.
       - name: Install AequilibraE on macOS
         if: runner.os == 'macOS'
@@ -126,6 +119,7 @@ jobs:
       # than on Windows choicegraph refuses a kernel folder that is not private to its user, so the folder is made 0700 after
       # the restore. They are saved when a test fails too, so that the push that repairs it does not compile them again.
       - name: Name the kernel cache
+        if: matrix.part != 'lint'
         id: name
         shell: bash
         run: echo "prefix=kernels-${{ runner.os }}-${{ matrix.python }}" >> "$GITHUB_OUTPUT"; echo "part=${PART/\//of}" >> "$GITHUB_OUTPUT"
@@ -133,6 +127,7 @@ jobs:
           PART: ${{ matrix.part }}
 
       - name: Restore compiled kernels
+        if: matrix.part != 'lint'
         id: kernels
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -143,12 +138,13 @@ jobs:
             ${{ steps.name.outputs.prefix }}-1of1-
 
       - name: Make the kernel cache private
-        if: runner.os != 'Windows'
+        if: runner.os != 'Windows' && matrix.part != 'lint'
         run: mkdir -p "$CHOICEGRAPH_CACHE" && chmod 0700 "$CHOICEGRAPH_CACHE"
 
       # ActivitySim's source package, for the test that holds examples/activitysim/*/model against the import: from PyPI
       # once, then from GitHub's cache.
       - name: Keep ActivitySim's source package
+        if: matrix.part != 'lint'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .activitysim_source
@@ -157,6 +153,7 @@ jobs:
 
       # A test that takes 5 minutes hangs: its process then says where each thread stands and ends, and pytest names the test.
       - name: Run tests
+        if: matrix.part != 'lint'
         run: uv run pytest -q --runslow
         env:
           PYTEST_ADDOPTS: --part ${{ matrix.part }} -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true
@@ -170,7 +167,7 @@ jobs:
           PYTEST_ADDOPTS: -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true
 
       - name: Save compiled kernels
-        if: ${{ !cancelled() && steps.kernels.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && matrix.part != 'lint' && steps.kernels.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .choicegraph_cache

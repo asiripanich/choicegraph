@@ -37,6 +37,7 @@ from choicegraph.errors import SpecError
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.child import refuse_beside
 from choicegraph.ui.estimating import Estimating
+from choicegraph.ui.left_out import NOTE
 from choicegraph.ui.runner import Job, Runner
 from choicegraph.ui.workspace import Workspace
 
@@ -45,7 +46,8 @@ Post = Callable[
 ]  # hands named things to the page: texts, numbers, and files as {path: (its bytes, when it was written)}
 STOPPED = 130  # the code of a command that Ctrl-C ended
 RUNS = "runs"  # the folder of the saved runs
-MADE_AGAIN = frozenset({RUNS, ".choicegraph", "__pycache__"})  # folders that no zip has: a run makes what is in them
+MADE_AGAIN = frozenset({RUNS, ".choicegraph", "__pycache__"})  # folders that no zip has: a run makes what is in them,
+# but for the app's note of the steps that were taken out (NOTE)
 
 
 def unpack(stored: bytes, root: str, runs: bool) -> None:
@@ -69,6 +71,8 @@ def zipped(root: Path) -> bytes:
             inside[:] = sorted(set(inside) - MADE_AGAIN - stores)
             for name in sorted(names):
                 whole.write(here / name, root.name / (here / name).relative_to(root))
+        if (root / NOTE).is_file():
+            whole.write(root / NOTE, root.name / NOTE)
     return out.getvalue()
 
 
