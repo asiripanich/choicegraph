@@ -879,13 +879,18 @@ def add_mcp(commands: argparse._SubParsersAction) -> None:
     )
     p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     p.add_argument("--flow", help="the flow of run: to use, by name (default: the first one in project.yaml)")
+    p.add_argument(
+        "--name",
+        default="",
+        help="what you call the project in the chat, such as brisbane, when you connect several; the AI sees it",
+    )
     p.set_defaults(fn=cmd_mcp)
 
 
 def cmd_mcp(args) -> int:
     from .chat.connect import serve  # here: the other commands do without it
 
-    return serve(args.project or ".", flow=args.flow)
+    return serve(args.project or ".", flow=args.flow, name=args.name)
 
 
 def add_lint(commands: argparse._SubParsersAction) -> None:

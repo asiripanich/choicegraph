@@ -106,7 +106,7 @@ options:
 ### choicegraph mcp
 
 ```text
-usage: choicegraph mcp [-h] [--flow FLOW] [project]
+usage: choicegraph mcp [-h] [--flow FLOW] [--name NAME] [project]
 
 Let an AI program on this computer use a project: it reads totals, writes new scenarios and runs
 them. The program starts this command by itself; type it in a terminal to read how to connect one.
@@ -117,6 +117,8 @@ positional arguments:
 options:
   -h, --help   show this help message and exit
   --flow FLOW  the flow of run: to use, by name (default: the first one in project.yaml)
+  --name NAME  what you call the project in the chat, such as brisbane, when you connect several;
+               the AI sees it
 ```
 
 ### choicegraph lint

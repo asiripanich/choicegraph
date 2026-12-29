@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -21,7 +22,9 @@ from choicegraph.machine.shared_log import open_shared
 from choicegraph.machine.spawn import alive
 from choicegraph.skimstore import SkimStore, SkimStoreWriter, sync_store
 from choicegraph.twozone import SmallZones, SmallZonesWriter
-from citydata import copy_loop
+from choicegraph.ui.answers import Answers
+from choicegraph.ui.workspace import Workspace
+from citydata import copy_city, copy_loop
 
 
 @pytest.fixture
@@ -43,6 +46,24 @@ def test_windows_moves_a_folder_once_the_stores_open_in_it_are_closed(tmp_path, 
     monkeypatch.setattr(files, "_WAITS", (0.0, 0.0))
     with pytest.raises(PermissionError):
         files.insist(act, tmp_path / "another run")  # the store in the way is not in this folder
+
+
+def test_the_app_reads_a_file_again_that_windows_replaces_at_that_moment(tmp_path, monkeypatch):
+    spec, read = copy_city(tmp_path / "city") / "packages/travel/models/tour_mode.yaml", Path.read_bytes
+    refused = []
+
+    def as_windows(path):
+        if path.name == spec.name and not refused:
+            refused.append(path)
+            raise PermissionError(13, "Permission denied")
+        return read(path)
+
+    answers = Answers(Workspace(tmp_path / "city"))
+    answers.to_question("steps", {})  # it has read the project
+    monkeypatch.setattr(Path, "read_bytes", as_windows)
+    monkeypatch.setattr(files, "sys", SimpleNamespace(platform="win32"))
+    status, text = answers.to_question("step", {"id": "travel.tour_mode"})
+    assert refused and status == 200, text
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows also says so of a file that is open, and tries again")
