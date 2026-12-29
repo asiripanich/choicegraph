@@ -452,6 +452,59 @@ def test_options_and_nests_are_moved_added_and_taken_out(app, page, city):
     sees(page, "Every step fits", "header")
 
 
+def questions(page) -> list[str]:
+    """What the page asks before it lets something go, from now on. The answer is always to stay."""
+    asked: list[str] = []
+    page.on("dialog", lambda question: (asked.append(question.message), question.dismiss()))
+    return asked
+
+
+def test_a_form_can_be_left_while_it_is_saved_but_not_once_it_is_refused(app, page, city):
+    asked = questions(page)
+    go(page, app, "travel.tour_mode")
+    parts = page.get_by_role("navigation", name="Parts of the model")
+
+    def add(option: str) -> None:
+        parts.get_by_role("button", name="Alternatives").click()
+        page.get_by_role("button", name="Add an option").click()
+        page.locator("input:focus").wait_for()
+        page.keyboard.type(option)
+        page.get_by_role("button", name="Add", exact=True).click()
+
+    with held_back(page, "/api/edit"):  # each click comes before the answer to the one before it
+        add("e_bike")
+        page.get_by_role("button", name="Take out Ferry").click()
+        parts.get_by_role("button", name="Nests").click()
+        for name in ("Walk", "Bike"):
+            page.locator(".lf", has_text=name).click()
+        page.get_by_label("New nest").fill("active")
+        page.get_by_role("button", name="Make a nest of them").click()
+        parts.get_by_role("button", name="Utility").click()
+        parts.locator("[aria-current=true]", has_text="Utility").wait_for()
+    page.locator(".savebar").get_by_text("saving").wait_for(state="detached")
+    said = (city / "packages/travel/models/tour_mode.yaml").read_text(encoding="utf-8")
+    for line in ("alternatives: [drive_alone, shared_ride, train, bus, walk, bike, e_bike]", "  active: [walk, bike]"):
+        assert f"{line}\n" in said
+    assert not asked
+    add("bus")  # there is one
+    page.get_by_role("alert").wait_for()
+    parts.get_by_role("button", name="Nests").click()
+    assert asked == ["The option you are writing is not saved. Leave it?"]
+    assert page.get_by_role("button", name="Add", exact=True).is_visible()
+
+
+def test_a_new_table_opens_with_no_question(app, page, city):
+    asked = questions(page)
+    go(page, app, "project/tables/persons")
+    page.get_by_role("button", name="Add a table").click()
+    new = page.get_by_role("group", name="A new table")
+    new.get_by_label("Name").fill("firms")
+    new.get_by_label("Key column").fill("firm_id")
+    page.keyboard.press("Enter")
+    page.wait_for_url("**#project/tables/firms")
+    assert not asked and "firm_id" in (city / "packages/travel/entities.yaml").read_text(encoding="utf-8")
+
+
 def with_settings(city: Path, settings: str) -> Path:
     """Give the step travel.accessibility settings. Returns the file they are in."""
     package = city / "packages/travel/package.yaml"

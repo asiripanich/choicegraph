@@ -92,7 +92,7 @@ function NewThing({ what, names, fields, save }) {
   const box = useRef(null), open = form !== null;
   useLayoutEffect(() => { if (open) { box.current.scrollIntoView({ block: "nearest" }); box.current.querySelector("input").focus(); } }, [open]);
   const typed = form ? fields.filter(([, , choices]) => !choices).map(([k]) => form[k]).join("") : "";
-  useDraft(typed.trim() ? typed : null, what);
+  const sent = useDraft(typed.trim() ? typed : null, what);
   if (!form) return html`<div class="sadd"><button class="btn" onClick=${() => setForm(Object.fromEntries(fields.map(([k, , choices]) => [k, choices ? choices[0][0] : ""])))}>Add a ${what}</button></div>`;
   const name = form.name.trim();
   const bad = !name ? "" : what !== "check" && !/^[^\W\d]\w*$/.test(name) ? "A name has letters, digits and _ only, and starts with a letter." : names.includes(name) ? `${name} is there already.` : "";
@@ -100,7 +100,7 @@ function NewThing({ what, names, fields, save }) {
   const put = async () => {
     if (!ready) return;
     setBusy(true);
-    const done = await save({ ...form, name });
+    const done = await sent(save({ ...form, name }));
     setBusy(false);
     if (done) setForm(null);
   };
