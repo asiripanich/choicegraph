@@ -29,7 +29,7 @@ class Process:
         return self.code
 
     def wait(self):
-        self.over.wait(20)
+        self.over.wait()
         return self.code
 
     def end(self, code=0):
@@ -71,6 +71,7 @@ class Queue:
 
 @pytest.fixture
 def queue(tmp_path, monkeypatch):
+    before = set(threading.enumerate())
     root = copy_city(tmp_path / "city")
     (root / "scenarios").mkdir()
     for name in ("a", "b"):
@@ -90,7 +91,15 @@ def queue(tmp_path, monkeypatch):
             job.proc.end(130)
 
     monkeypatch.setattr("choicegraph.ui.runner.interrupt.stop", stop)
-    return out
+    yield out
+    # Nothing goes on after the test. A command that waited would begin for real, as the patches are undone by then, and the
+    # CPU time of its process would be charged to the test that runs as it ends (tests/conftest.py).
+    with out.runner._lock:
+        out.runner._leave()
+    for job in out.runner.jobs:
+        if job.going():
+            job.proc.end()
+    out.until(lambda: not any(t.name.startswith("choicegraph-ui-") for t in set(threading.enumerate()) - before))
 
 
 ALL = {"things": ["base", "scenario/a", "scenario/b", "study/sure"]}
