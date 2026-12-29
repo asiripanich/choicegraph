@@ -914,7 +914,7 @@ VIDEOS = (
         "1:02",
         "in-your-browser",
         "Pick one of ActivitySim's five examples on the page that runs in your browser, read Washington's model, and run its policy.",
-        commit="0000000000000000000000000000000000000000",
+        commit="d229fee087f8eb63cea2b598f9b5fe028101fc32",
         section="#activitysims-examples",
         group="videos-app",
     ),
