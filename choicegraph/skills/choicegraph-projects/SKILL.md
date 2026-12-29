@@ -215,9 +215,8 @@ its valid range by itself), and leave time and cost as they were estimated. What
 
 **Traffic counts** are a target too, in a project with a road assignment: `counts: FILE.csv` in place of `summary:`, with `link_id`, `count` (vehicles in the
 whole period), optional `period`, `error` (`5%`) and your own columns, and `by: [line, period]` to add rows up. It needs `link: {target: TARGET, where:
-{period: AM}, direction: down}` on the constants that move it (each pass runs the loop whole). Move a few constants, never the trip matrix, beside the
-survey's targets, and keep some counts back in a second target with `objective: false`: **tell the user whether the gap there got smaller too**
-(`reference/calibration-counts.md`).
+{period: AM}, direction: down}` on the constants that move it (each pass runs the loop whole). Move a few constants, never the trip matrix. Keep some counts
+back in a second target with `objective: false`, and **tell the user if the gap there shrank too** (`reference/calibration-counts.md`).
 
 In a project with a demand and supply loop, any other target's pass holds the road and transit times fixed. Run the loop first and lay its newest skims over
 the project's (`skims: [skims.omx, ../runs/NAME/state/skims/iter_NN]`, a path from the folder of the skims), then calibrate with `run: {flow: NAME}`, a flow
