@@ -133,9 +133,10 @@ def hours_in_cars(kids: pl.DataFrame) -> pl.DataFrame:
     kids = kids.with_columns(start=pl.when(pl.col("there") > 0).then(of_car).otherwise("start"))
     took = kids.filter(pl.col("there") > 0).group_by("household", back="there").agg(took=pl.col("start").first())
     kids = kids.join(took, on=["household", "back"], how="left", maintain_order="left")
-    of_car = pl.max_horizontal(pl.col("end").first(), pl.col("start").max(), pl.col("took").first())
+    car = ["household", "back"]
+    of_car = pl.max_horizontal(pl.col("end", "took").first().over(car), pl.col("start").max().over(car))
     alone = pl.max_horizontal("start", "end")
-    kids = kids.with_columns(end=pl.when(pl.col("back") > 0).then(of_car.over("household", "back")).otherwise(alone))
+    kids = kids.with_columns(end=pl.when(pl.col("back") > 0).then(of_car).otherwise(alone))
     return kids.drop("took")
 
 
