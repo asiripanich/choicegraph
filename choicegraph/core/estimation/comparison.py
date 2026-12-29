@@ -32,6 +32,7 @@ import polars as pl
 from ...engine import ALT_COLUMN
 from ...errors import SpecError
 from ...machine.files import insist, write_whole
+from ..reporting.words import percent
 from .bundle import FILE as BUNDLE, Bundle
 from .estimate import FIT, LIKELIHOOD, read_cells
 from .fit import Data
@@ -79,7 +80,7 @@ class Compared:
         if self.test == SAME:
             return f"{what}: the two say the same of every choice"
         assert self.chance is not None
-        chance = "less than 0.1%" if self.chance < 0.001 else f"{100 * self.chance:.2g}%"
+        chance = "less than 0.1%" if self.chance < 0.001 else percent(self.chance)
         seen = f"chance alone makes as large a difference in {chance} of surveys"
         if self.better is None:
             return f"{what}: the survey can't tell which is better ({seen})"
