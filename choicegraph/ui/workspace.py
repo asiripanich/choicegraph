@@ -1157,9 +1157,13 @@ class Workspace:
     def step_edit(self, step_id: str, op: str, args: dict) -> dict:
         """A change of a step's settings or of its place in its package (step_edits.py), written, and the step as
         it now reads (None when it was taken out)."""
+        from .left_out import note
+
         with self._at_once():  # from reading the files to writing them, so two edits at once are both kept
             made = self._put_back(step_id) if op == "put_back_step" else self._plan_step_edit(step_id, op, args)
             lost = self._loses(step_id, made) if made.path.name == "project.yaml" else None
+            if op == "take_out_step" and made.path.name != "project.yaml" and made.before is not None:
+                note(self.root, step_id, plain(made.before))  # first, so that no step goes without its Put back
             self._write_if_it_loads([made], self.session.write)
             if made.path.name == "project.yaml":
                 self.session.nulled.pop(step_id, None)
@@ -1168,8 +1172,6 @@ class Workspace:
                     self.session.lost[step_id] = lost
                 if op == "take_out_step":
                     self.session.nulled[step_id] = made
-            elif op == "take_out_step" and made.before is not None:
-                self.session.taken_out[step_id] = plain(made.before)
         loaded = self.state().loaded
         there = op != "take_out_step" and (loaded is None or step_id in loaded.ids)
         return {"step": self.step(step_id) if there else None, "changes": self.changes()}
