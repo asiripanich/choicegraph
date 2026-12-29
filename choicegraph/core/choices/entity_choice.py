@@ -320,8 +320,10 @@ def choose(ctx: StepContext, model: EntityChoice, compiled: CompiledModel) -> Ch
         ids = alternatives[ctx.project.declarations.entities[model.alternatives].key].to_numpy()
         return ChoiceResult.empty(model.name, model.chooser, ctx.mode, alternatives=model.alternatives, alt_ids=ids)
     if model.shadow_pricing is None:  # in chunks of choosers that fit the step's chunk_mb
-        chunks = bound_chunks(compiled, data, choosers)
-        return ChoiceResult.joined([_choices(model, bound, ctx.streams, ctx.mode) for bound in chunks])
+        parts: list[ChoiceResult] = []
+        for bound in bound_chunks(compiled, data, choosers):
+            parts.append(_choices(model, bound, ctx.streams, ctx.mode).after(parts[0] if parts else None))
+        return ChoiceResult.joined(parts)
     with all_at_once("shadow pricing needs every chooser's utilities"):
         bound = compiled.bind(data, choosers)
         found = prices(model, bound, alternatives, how, _start(ctx.iteration_before(model.name), bound.alt_ids))

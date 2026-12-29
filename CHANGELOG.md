@@ -78,6 +78,8 @@ can change between releases, and no compatibility shims are kept.
 - **Skims larger than the memory wait less for the disk.** Before a compiled model computes a chunk of choosers, choicegraph asks for the parts of the skims that the chunk reads, so that the disk brings them in
   together, and no longer reads whole matrices that cannot stay in memory. On the whole of SANDAG, whose skims are 50 GB, a machine of 17 GB with four blocks at once computes a chunk of the scheduling of work tours in about 5 s in place of 50. The results are the same. Not on Windows
   ([Skims larger than the memory](docs/develop/skims.md#skims-larger-than-the-memory)).
+- **A choice among tens of thousands of zones no longer takes more memory with each chunk of choosers.** Each chunk kept a list of every zone until the step ended. The parking location of the
+  whole of SANDAG has 24,333 zones and 14,000 chunks, so that came to 2.7 GB for each process, and the run stopped there.
 - **`activitysim.disaggregate_accessibility` divides its work among the processes of a run.** Each of them worked out every origin zone, so four processes took four times the memory, and the whole of SANDAG stopped in this step
   with the default settings. Each takes a share of the origins now, and the nearest origin zone is looked up only for homes in a zone that is none. The results are the same.
 - **`choicegraph status` no longer calls a run stale when a setting says the same in other words**: the patterns of `times:` or the keys of `rename:` in another order, or a skim times 1. A run
