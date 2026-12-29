@@ -10,6 +10,9 @@ the new trips on the roads, and looks again, until the model has as many vehicle
 The project needs a [road assignment](https://cg.amarin.dev/stable/extensions/aequilibrae.html), alone or in a [demand and supply loop](loops.md).
 [Calibration](calibration.md) shows the first steps, which are the same for every target.
 
+**Tried on made-up counts only so far**, in [a trial whose answer is known](#a-trial-where-the-answer-is-known). No real city has been calibrated to its counts with
+it yet.
+
 ## Write it
 
 **1. The counts**, in a CSV beside `calibration.yaml`, a row for each link and period that somebody counted:

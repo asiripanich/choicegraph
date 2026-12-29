@@ -31,7 +31,7 @@ can change between releases, and no compatibility shims are kept.
   number of a group ([For one group of people](docs/one-group.md)).
 - **`choicegraph calibrate` can aim at traffic counts**: `counts: FILE.csv` under a target, with a row for each link and period, stands beside the vehicles that the road
   assignment puts there. `by:` adds the rows up, such as over a line across several roads, `error` says how sure a count is, and `objective: false` keeps some counts back to see whether the
-  model came nearer to them too ([Calibrate to traffic counts](docs/calibration-counts.md)).
+  model came nearer to them too ([Calibrate to traffic counts](docs/calibration-counts.md)). Tried on made-up counts only so far.
 - **A calibration whose passes run a loop** with the calibrated model as its first step stopped after the first pass: "stopped inside a loop before ...". It runs.
 - **A choice among tens of thousands of zones no longer takes more memory with each chunk of choosers.** Each chunk kept a list of every zone until the step ended. The parking location of the
   whole of SANDAG has 24,333 zones and 14,000 chunks, so that came to 2.7 GB for each process, and the run stopped there.
