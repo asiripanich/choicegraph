@@ -142,8 +142,7 @@ coefficients:
 ```
 
 It may also hold `inputs:`, `skims:` and `options:`, and start from another scenario with `extends: 2050`: write a future year once, with its own `inputs:` and
-`skims:`, and each policy of that year as a scenario that starts from it (`reference/future-years.md`). A policy for some people alone, such as free fares from age 65, goes under `groups:`: the name of a segment
-of `segments.yaml`, and its own `skims: {times: }` and `constants:` (`reference/one-group.md`). It cannot change the seed, method, steps, specs or household
+`skims:`, and each policy of that year as a scenario that starts from it (`reference/future-years.md`). A policy for some people alone, such as free fares from age 65, goes under `groups:`: the name of a segment of `segments.yaml`, and its own `skims: {times: }` and `constants:` (`reference/one-group.md`). It cannot change the seed, method, steps, specs or household
 sample: that is another project, which `extends:` the base. `--scenario` also takes the path of a scenario file kept elsewhere, which ends in `.yaml`. When the user works from 2050 from now on, `choicegraph promote 2050 --keep-as today` makes it the project: every scenario keeps its numbers and the saved runs stay good. To give it away, or to change its model alone, `choicegraph new ../bay_2050 --from . --scenario 2050 --with-inputs` saves it as a project of its own (`reference/new-base.md`).
 
 1. `choicegraph lint . --scenario NAME`.
