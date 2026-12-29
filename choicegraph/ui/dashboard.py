@@ -211,6 +211,8 @@ class Dashboard:
         """What one of the runs is worth to the people of what it stands beside, as Board.gains says it, with plain words for its groups
         and areas. asks: run, by, map (1: by where they live), area and zones (1: the zones as they are), those that the page has; page, asked:
         as for `view`."""
+        from ..core.dashboard.gains import THEIRS
+
         page = f"{page} gains"
         self._newest[page] = max(asked, self._newest.get(page, 0))
 
@@ -225,7 +227,7 @@ class Dashboard:
             filters,
             anyway,
             asks.get("run", ""),
-            by=(of, column) if column else None,
+            by=(of, column) if column or of == THEIRS else None,
             on_map=asks.get("map") == "1",
             area="" if asks.get("zones") == "1" else asks.get("area") or None,
             given_up=given_up,
@@ -239,7 +241,11 @@ class Dashboard:
         for column in out["can_by"]:
             says = column["says"] or words.columns.get(f"{column['table']}.{column['column']}", "")
             column["says"] = says if len(says) <= SHORT else ""
-        if by := out["by"]:
+        if (by := out["by"]) and by["table"] == THEIRS:
+            by["said"] = "changed for"
+            for group in out["groups"]:
+                group["said"] = group.get("name") or "Everybody else"
+        elif by:
             by["said"] = words.columns.get(f"{by['table']}.{by['column']}") or plain_name(by["column"])
             sign = out["currency"] if "dollars" in by["unit"].split() else ""  # year-2000 dollars
             for group in out["groups"]:

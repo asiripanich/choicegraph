@@ -222,6 +222,14 @@ def test_the_file_of_a_run_holds_what_it_drew_over_what_the_scenario_changes(cit
     )
 
 
+def test_the_file_of_a_run_has_the_groups_of_the_scenario(city):
+    said = {"old": {"constants": {"walk_limit": 1}, "skims": {"times": {"*_fare": 0}}}}
+    (city / "scenarios/older.yaml").write_text(yaml.safe_dump({"groups": said}))
+    s = study(city, {"constants": {"walk_limit": HALF}})
+    files, _ = Changes.of(s, ProjectDecl.load(city, scenario="older"), SKIMS).files({"walk_limit": 0.5}, "r_001", "")
+    assert yaml.safe_load(files["r_001.yaml"])["groups"] == said
+
+
 def test_what_an_input_is_in_the_project(city):
     s = study(
         city,

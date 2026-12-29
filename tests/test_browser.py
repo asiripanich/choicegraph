@@ -295,6 +295,27 @@ def test_the_graph_of_a_starter_lights_what_is_linked(starter, page):
     assert ("g-in" in lit("auto ownership"), "g-off" in lit("tour mode choice")) == (True, True)
 
 
+def test_a_scrollbar_that_comes_with_the_columns_of_the_graph_is_no_error(starter, page):
+    """In a narrower graph the steps stand in fewer columns, which may be too high for it: the scrollbar then changes its width
+    once more. The browser gives an error for a size that changes while it tells of one."""
+    go(page, starter, "run")
+    page.get_by_role("button", name=re.compile("^tour mode choice,")).wait_for()
+    seen = page.evaluate("""async () => {
+      const seen = [], graph = document.querySelector(".g-draw"), bar = document.createElement("style");
+      const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done))));
+      const sized = async (width, height) => { Object.assign(graph.style, { width: `${width}px`, height: `${height}px` }); await frames(); };
+      addEventListener("error", (e) => seen.push(e.message));
+      bar.textContent = ".g-draw::-webkit-scrollbar { width: 15px; }";  // one that takes room, also where they lie over the page
+      document.head.append(bar);
+      Object.assign(graph.style, { flex: "none", alignSelf: "flex-start" });
+      await sized(955, 100);
+      const high = graph.scrollHeight;  // of three columns
+      for (const less of [10, 30, 50]) for (const width of [1395, 955, 1395]) await sized(width, high - less);
+      return seen;
+    }""")
+    assert seen == []
+
+
 def test_a_number_that_is_typed_is_in_the_file_until_it_is_undone(app, page, city):
     csv = city / CSV
     was = csv.read_bytes()
@@ -3016,6 +3037,43 @@ def test_a_scenario_follows_the_one_that_it_starts_from_until_it_has_its_own_val
     page.locator(".scn-cell.theirs").wait_for(state="detached")
     sees(page, "shorter starts from the project now.", ".savebar")
     assert file.read_text(encoding="utf-8") == "constants: {}\n"
+
+
+def test_a_change_is_for_one_group_of_people_and_results_show_them_first(app, page, city):
+    file = city / "scenarios/short_walks.yaml"
+    (city / "segments.yaml").write_text(
+        "older: {description: people of 50 or more, persons: age >= 50}\ngrown_up: {persons: age >= 18}\n",
+        encoding="utf-8",
+    )
+    go(page, app, "scenarios")
+    page.get_by_label("Who walk_limit changes for").select_option("older")
+    box = cell(page, "walk_limit for older", "short_walks")
+    page.wait_for_function("() => document.activeElement.dataset.row === 'constants/walk_limit@older'")
+    assert box.get_attribute("placeholder") == "0.5"  # as everybody in this scenario
+    types(page, box, "0.1")
+    sees(
+        page, "walk_limit for older in short_walks has its own value now, 0.1. The others stay as they are.", ".savebar"
+    )
+    rows = page.locator(".scn-row.group")
+    rows.get_by_label("Who walk_limit changes for").select_option("grown_up")
+    types(page, cell(page, "walk_limit for grown_up", "short_walks"), "0.2")
+    sees(page, "Who is also in older has the number of older.", ".scn-note")
+    said = (
+        {"walk_limit": 0.5},
+        {"older": {"constants": {"walk_limit": 0.1}}, "grown_up": {"constants": {"walk_limit": 0.2}}},
+    )
+    assert yaml.safe_load(file.read_text(encoding="utf-8")) == {"constants": said[0], "groups": said[1]}
+    page.get_by_role("button", name="Undo walk_limit for grown_up in short_walks").click()
+    page.get_by_role("button", name="Take out the row").click()
+    rows.nth(1).wait_for(state="detached")
+    assert "grown_up" not in file.read_text(encoding="utf-8")
+
+    assert main(["run", str(city), "--scenario", "short_walks", "-q"]) in (0, None)
+    page.get_by_role("navigation", name="Screens").get_by_role("button", name="Results").click()
+    sees(page, "short_walks changes something for older alone.", ".cwho-theirs")
+    page.get_by_role("button", name="See these people").click()
+    page.locator(".cwho-theirs").wait_for(state="detached")
+    assert page.get_by_label("Saved segment").input_value() == "older"
 
 
 def test_what_starts_from_a_deleted_scenario_keeps_its_numbers_or_goes_too(app, page, city):

@@ -88,6 +88,9 @@ class Touched:
     pointed: Names = field(default_factory=set)
     # what a model whose logsum it reads asks of its choosers, and they have stored: (the file of its spec, table, column)
     by_logsum: set[tuple[Path, str, str]] = field(default_factory=set)
+    constants: set[str] = field(
+        default_factory=set
+    )  # those of constants.yaml that its specs and its code read as c.NAME
 
     def read(self, where: str, names: Iterable[str]) -> None:
         self.reads |= {(where, n) for n in names}

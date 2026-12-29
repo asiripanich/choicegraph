@@ -40,7 +40,7 @@ from ...yaml_lines import key_lines
 from ..packages.depends import ALL
 from ..tables.constants import Constants
 from ..world.catalog import Scaling, by_name, parse_catalog
-from . import coefficient_rows, options
+from . import coefficient_rows, groups, options
 from .coefficient_rows import OFF, Cell, Given, Named
 from .covariance import Covariance
 from .project_decl import ProjectDecl
@@ -241,6 +241,7 @@ class Changes:
         out["inputs"] = dict(scenario.inputs) if scenario is not None else {}
         out["skims"] = self._skims(draws)
         out["options"] = given
+        out[groups.KEY] = {} if scenario is None else groups.written(scenario.groups, self.named)
         said = {k: v for k, v in out.items() if v and k != "description"}
         digest = hashlib.sha256("\0".join([*texts.values(), yaml.safe_dump(said)]).encode()).hexdigest()[:16]
         said = {"description": description, **said}

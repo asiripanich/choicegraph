@@ -28,6 +28,7 @@ this one inherit, and Numba's config when Numba is loaded already).
 
 from __future__ import annotations
 
+import itertools
 import os
 import stat
 import sys
@@ -125,6 +126,45 @@ def lock(name: str, waiting=None) -> Iterator[None]:
     rest. `waiting()` is called once if the lock is taken already, before the wait."""
     with lock_file(folder() / "kernels" / f"{name}.lock", waiting):
         yield
+
+
+def guard_saves() -> None:
+    """Make Numba safe to use by several processes at once on a cold cache. A module that has functions with `cache=True` calls
+    this before it defines them.
+
+    Numba keeps an index for each function, which says for each types of its arguments the number of a file of machine code. It
+    reads the index, takes the next number, writes the index and then the file, with no lock. So two processes that save one
+    function for different types in the same instant take the same number, and the index may then name the machine code of other
+    types. Numba does not look: called with it, a function fails ("can't unbox array") or, where the types have the same size,
+    gives wrong numbers. Here a save holds a lock, and it writes the file before the index that names it, so that whoever reads
+    the index finds what it says. A load takes no machine code of other types: the function compiles again, which mends the cache."""
+    try:
+        from numba.core.caching import IndexDataCacheFile as Kept
+        from numba.core.typing.templates import Signature
+    except ImportError:  # a later Numba that keeps them another way
+        return
+    needed = "load", "_load_index", "_save_index", "_save_data", "_data_name"
+    if getattr(Kept, "guarded", False) or not all(hasattr(Kept, name) for name in needed):
+        return
+    plain_load = Kept.load
+
+    def save(self, key, data) -> None:
+        with lock_file(Path(f"{self._index_path}.lock")):
+            index = self._load_index()
+            new = key not in index
+            if new:
+                taken = set(index.values())
+                index[key] = next(name for i in itertools.count(1) if (name := self._data_name(i)) not in taken)
+            self._save_data(index[key], data)
+            if new:
+                self._save_index(index)
+
+    def load(self, key):
+        found = plain_load(self, key)
+        made_for = next((x.args for x in found or () if isinstance(x, Signature)), None)
+        return None if made_for is not None and tuple(made_for) != tuple(key[0]) else found
+
+    Kept.save, Kept.load, Kept.guarded = save, load, True  # type: ignore[method-assign, attr-defined]
 
 
 def setup() -> Path:

@@ -9,9 +9,10 @@
       better transit: ["*_FAR", "*_TOTIVT"]
 
 Each thing that the scenario's file gives is a line of its own: a constant, a value of a model's coefficients, its CSV of them, a
-pattern of `skims: times:`, the skim files, the file of a table, an option. A line is a part by itself, called as the file names it,
+pattern of `skims: times:`, the skim files, the file of a table, an option, and each number of a group of people. A line is a part by itself, called as the file names it,
 unless `parts:` puts it in one. There it is named by its last word, or in full where that is not enough: `constants.costPerMile`,
-`coefficients.tour_mode_choice.coef_ivt[work]`, `skims.times.*_FAR`. A heading or a model stands for all under it.
+`coefficients.tour_mode_choice.coef_ivt[work]`, `skims.times.*_FAR`. What changes for a group alone is called `*_FAR for over_65`, or
+in full `groups.over_65.skims.times.*_FAR`. A heading, a model or a group stands for all under it.
 
 `Parts.files` is the scenario file with some of the parts alone. With all of them it says what the scenario says, and with none of
 them what the project does. A constant, an option or a factor that repeats the project's own number changes nothing, so it is no part,
@@ -39,6 +40,7 @@ KEY = "parts"
 WHOLE, TOGETHER = "all", "together"  # what the results call all of the parts, and what none of them did by itself
 MOST = 6  # parts: with more, each has too little to say, and they take many runs
 CONSTANTS, COEFFICIENTS, INPUTS, SKIMS, OPTIONS = "constants", "coefficients", "inputs", "skims", "options"
+GROUPS = "groups"
 TIMES, FILE = "times", "file"
 
 At = tuple[str, ...]  # where a line stands: its heading first
@@ -61,11 +63,14 @@ class Line:
         """What it is called where nothing else is: the skim files have no name of their own, and a CSV has its model's."""
         if self.at == (SKIMS,):
             return "skim files"
+        if self.at[0] == GROUPS:
+            return f"{self.at[-1]} for {self.at[1]}"
         return self.at[1] if self.at[0] == COEFFICIENTS and self.at[-1] == FILE else self.at[-1]
 
     def under(self, name: str) -> bool:
-        """Whether a heading, or a model, stands for it with all else under it."""
-        return self.name.startswith(f"{name}.") or name in self.at[1:-1]
+        """Whether a heading, a model or a group stands for it with all else under it."""
+        inner = self.at[1:2] if self.at[0] == GROUPS else self.at[1:-1]
+        return self.name.startswith(f"{name}.") or name in inner
 
 
 @dataclass(frozen=True)
@@ -150,6 +155,14 @@ class Parts:
                 said.setdefault(COEFFICIENTS, {})[model] = kept
         if (skims := self._skims(raw.get(SKIMS), out)) is not None:
             said[SKIMS] = skims
+        for group, body in (raw.get(GROUPS) or {}).items():  # in their order: of two, the first counts
+            constants = {
+                k: v for k, v in (body.get(CONSTANTS) or {}).items() if (GROUPS, group, CONSTANTS, k) not in out
+            }
+            times = _apart(body.get(SKIMS))[1]
+            times = {p: x for p, x in times.items() if (GROUPS, group, SKIMS, TIMES, p) not in out}
+            if kept := ({CONSTANTS: constants} if constants else {}) | ({SKIMS: {TIMES: times}} if times else {}):
+                said.setdefault(GROUPS, {})[group] = kept
         listed = [p.name for p in self.parts if p.name in those]
         said = {"description": f"of {self.scenario.name}: {', '.join(listed) or 'nothing'}", **said}
         return {f"{name}.yaml": yaml.safe_dump(said, sort_keys=False, width=120, allow_unicode=True), **texts}
@@ -190,6 +203,11 @@ def lines_of(scenario: Scenario, base: ProjectDecl) -> list[Line]:
     for name, value in (raw.get(OPTIONS) or {}).items():
         if base.options.get(name) != value:
             out.append(Line((OPTIONS, str(name)), _short(value)))
+    for group, body in (raw.get(GROUPS) or {}).items():
+        for name, value in (body.get(CONSTANTS) or {}).items():
+            out.append(Line((GROUPS, group, CONSTANTS, name), _short(value)))
+        for pattern, factor in _apart(body.get(SKIMS))[1].items():
+            out.append(Line((GROUPS, group, SKIMS, TIMES, pattern), f"times {factor:g}"))
     return out
 
 

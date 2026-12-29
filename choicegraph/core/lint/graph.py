@@ -51,7 +51,7 @@ from ..packages.depends import (
 )
 from ..packages.extensions import package_roots
 from ..packages.runplan import DEFAULT_FLOW, RunPlan, make_run_plan
-from ..settings import coefficient_rows, extends, segments
+from ..settings import coefficient_rows, extends, groups, segments
 from ..settings.options import problems as option_problems
 from ..settings.project_decl import ProjectDecl
 from ..steps.step_checks import BAD_SPEC, StepChecks, known, read_at, read_code, these
@@ -119,6 +119,9 @@ class SystemGraph:
     notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
     # those of them that a run says too: a changed coefficient row that may be misspelt (coefficient_rows.new_keys)
     said_by_run: list[str] = field(default_factory=list)
+    of_groups: list[groups.Note] = field(
+        default_factory=list
+    )  # what to know of the groups of the scenario, also in notes
     to_get: list[ToGet] = field(default_factory=list)  # what a run needs and does not find on this machine
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents
     made: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns its steps make ("*": any table's)
@@ -329,7 +332,8 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
     )
     if whole:
         g.report(*input_problems(pdecl.inputs, decl, pdecl.folders, all_options, pdecl.input_places))
-        g.report(*segments.lint(pdecl.chain, decl, made))
+        wrong = groups.wrong_segments(decl, pdecl, made)
+        g.report(*(wrong.get(p, p) for p in segments.lint(pdecl.chain, decl, made)))
         g.constants_read |= segments.constants_read(pdecl.chain)
         g.report(*packages_never_run(pdecl.config, names))
         g.notes += missing_skims(pdecl, all_options)[1]
@@ -372,6 +376,12 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
     _check_loops(g)
     _check_order(g, decl, checks)
     _check_logsums(g, pdecl, checks)
+    if decl.own is not None:
+        problems, notes = groups.lint(decl, pdecl, [t for t in g.touched if t.in_plan], lambda t: g.nodes[t.step].label)
+        g.report(*problems)
+        g.of_groups = notes
+        g.said_by_run += map(str, notes)
+        g.notes += map(str, notes)
     g.to_get = to_get(g, decl, pdecl, all_options)
     g.needs = [replace(n, first=g.nodes[n.first].label) for n in needed_from_inputs(decl, g.touched)]
     if whole:
@@ -411,6 +421,10 @@ def _load(g: SystemGraph, pdecl: ProjectDecl, names: list[str]) -> tuple[Declara
             wrong = [p for p in wrong if p not in same]
             wrong.append(f"package {name}: {why}")
     g.report(*wrong)
+    try:
+        groups.apply(decl, pdecl)
+    except SpecError as exc:
+        g.report(str(exc))
     return decl, list(failed)
 
 
@@ -621,7 +635,10 @@ def _skim_problems(g: SystemGraph, options: dict, pdecl, checks: Collection[Step
     if not stores or not all((s / "manifest.json").exists() for s in stores):
         return out
     have = held_skims(stores).union(*written.values())
-    out += [Problem(p) for p in pdecl.scaling.problems(have)] if pdecl.scaling is not None else []
+    of_groups = [] if pdecl.scenario is None else [group.scaling for group in pdecl.scenario.groups.values()]
+    out += [
+        Problem(p) for scaling in (pdecl.scaling, *of_groups) if scaling is not None for p in scaling.problems(have)
+    ]
     readers: dict[str, list[StepChecks]] = {}  # skim -> the steps that read it
     for c in checks:
         for where, name in c.touched.reads:

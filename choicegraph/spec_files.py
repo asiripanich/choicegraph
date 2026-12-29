@@ -20,6 +20,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, TypeVar
 
+from . import own_numbers
 from .errors import SpecError
 from .spec import _ALTERNATIVES, ChoiceModel, own_sample, parse_spec
 from .spec_tree import ALT
@@ -53,7 +54,7 @@ def reused(kind: str, path: Path, load: Callable[[], T], *how: Any) -> T:
     cache = _loaded.get()
     if cache is None:
         return load()
-    key = (kind, path.resolve(), *how)
+    key = (kind, path.resolve(), own_numbers.now(), *how)
     if key not in cache:
         cache[key] = load()
     return cache[key]
@@ -169,11 +170,13 @@ def _kept_spec(path: Path, filter: str | None, name: str | None, folders: tuple[
         # with the nearer places that have no such table yet: one made there is then read
         return [path, *dict.fromkeys(_candidates(path, lookup.named, folders))]
 
-    key = ("spec", str(path.resolve()), filter, name, tuple(str(f) for f in folders))
+    own = own_numbers.now()
+    key = ("spec", str(path.resolve()), filter, name, tuple(str(f) for f in folders), own)
     model = kept(key, lambda: _of_content(path, filter, name, folders), files)
     model = copy.copy(model)  # callers may point their copy at other coefficients
     object.__setattr__(model, "_parsed", (key, tuple(files(model))))
     object.__setattr__(model, "folders", folders)
+    object.__setattr__(model, "own", own)
     if model.coefficients:
         object.__setattr__(model, "coefficients", str(named_file(path, model.coefficients, folders)))
     if model.logsums:
@@ -194,7 +197,7 @@ def _of_content(path: Path, filter: str | None, name: str | None, folders: tuple
     """The spec parsed, or what a file with the same name and content gave: every saved run has its own copy of the
     project's specs, and a process that compares runs reads them all."""
     digest = file_digest(path)
-    same = (digest, path.stem, filter, name)
+    same = (digest, path.stem, filter, name, own_numbers.now())
     model = _BY_CONTENT.get(same)
     if model is None:
         model = _load_spec(path, filter, name, folders)
@@ -305,12 +308,14 @@ def _load_spec(path: Path, filter: str | None, name: str | None, folders: tuple[
             raw = {**raw, "filter": f"({own}) and ({filter})" if own is not None else filter}
         if name is not None:
             raw = {**raw, "model": name}
-        return parse_spec(raw, lambda file: named_file(path, file, folders))
+        own = own_numbers.now()
+        reader = own.of(str(raw.get("unit"))) if own is not None else None
+        return parse_spec(raw, lambda file: named_file(path, file, folders), reader)
 
 
 def load_logsum_spec(model: ChoiceModel, name: str) -> ChoiceModel:
     """The model a spec names under logsums: as `name`. One spec may serve two logsums (to and from a stop)."""
-    sub = load_spec(_there(model, f"logsums.{name}", model.logsums[name]), name=name, folders=model.folders)
+    sub = _named_spec(model, f"logsums.{name}", model.logsums[name], name)
     if sub.sample:
         raise SpecError(
             f"{model.name}: logsums: {name}: {Path(model.logsums[name]).name} has a sample:, but a logsum read by "
@@ -319,18 +324,19 @@ def load_logsum_spec(model: ChoiceModel, name: str) -> ChoiceModel:
     return sub
 
 
-def _there(model: ChoiceModel, key: str, path: str | Path) -> str | Path:
-    """The path of a spec that a spec names, which must be there."""
+def _named_spec(model: ChoiceModel, key: str, path: str | Path, name: str | None = None) -> ChoiceModel:
+    """A spec that a spec names, which must be there, looked up in the same folders and with the same numbers of a group."""
     if not Path(path).is_file():
         raise SpecError(f"{model.name}.{key}: {path} not found")
-    return path
+    with own_numbers.reading(model.own):
+        return load_spec(path, name=name, folders=model.folders)
 
 
 def load_via_spec(model: ChoiceModel) -> ChoiceModel:
     """The model a spec names under logsum_via:, checked to choose a zone as od.via."""
     if model.logsum_via is None:
         raise SpecError(f"{model.name} has no logsum_via: to load")
-    sub = load_spec(_there(model, "logsum_via", model.logsum_via), folders=model.folders)
+    sub = _named_spec(model, "logsum_via", model.logsum_via)
     where = f"{model.name}: logsum_via: {Path(model.logsum_via).name}"
     if not sub.alternatives_from or sub.od.get("via") != ALT:
         raise SpecError(f"{where} must choose the via zone: a spec with alternatives_from: zones and od.via: alt")
@@ -349,7 +355,7 @@ def load_sample_spec(model: ChoiceModel) -> ChoiceModel:
         if (parsed := getattr(model, "_parsed", None)) is not None:  # compiled once for its file's content (`kept`)
             object.__setattr__(sub, "_parsed", ((*parsed[0], "sample"), parsed[1]))
         return sub
-    sub = load_spec(_there(model, "sample", model.sample.spec), folders=model.folders)
+    sub = _named_spec(model, "sample", model.sample.spec)
     where = f"{model.name}: sample: {Path(model.sample.spec).name}"
     if sub.choosers != model.choosers or sub.alternatives_from != model.alternatives_from:
         raise SpecError(

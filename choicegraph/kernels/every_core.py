@@ -17,6 +17,9 @@ from typing import Any
 
 import numba
 
+from .cache import guard_saves
+
+guard_saves()
 _turn = threading.Lock()  # held while a loop is on every core
 
 

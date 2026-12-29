@@ -18,7 +18,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-from ..core.settings import coefficient_rows, extends, scenarios
+from ..core.settings import coefficient_rows, extends, groups, scenarios
 from ..core.settings.coefficient_rows import FILE, edited
 from ..core.settings.project_decl import ProjectDecl
 from ..core.tables import constants as constants_file
@@ -94,6 +94,11 @@ def swap(files: Files, root: Path, name: str, keep: str = "", follow: Collection
         raise EditError(why)
     columns = columns_of(files.folder)
     scenario = next(column for column in columns if column.name == name)
+    if of := scenario.raw.get(groups.KEY):
+        raise EditError(
+            f"{name} changes things for a group of people alone ({', '.join(of)}), which only a scenario can: a project is the "
+            "same for everybody"
+        )
     Swap(files, root, scenario, keep, was, its).write()
     if _is_of(scenario, files.folder):
         for rel in (scenario.rel, *(f"{FOLDER}/{f}" for f in sheet._own_csvs(columns, scenario))):

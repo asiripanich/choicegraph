@@ -1,7 +1,7 @@
 // Who and what the Results screen counts: a box for each level with the rows that are kept and its filters, the editor
 // that writes a filter, and the lines a named segment adds to segments.yaml.
 import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { api, soft } from "./common.js";
+import { and, api, soft } from "./common.js";
 import { between, chips, chipText, delta, joined, levelName, line, Mark, oneOf, rowsOf, sameFilters, whole, words } from "./compare-numbers.js";
 
 const q = encodeURIComponent;
@@ -36,13 +36,15 @@ function learn(key, v) {
 // ---------------------------------------------------------------------- the segment and its levels
 // run: the base, and made: when it was made, which tells one from the run that had its name before
 // short: the levels stay folded until they are asked for, and the filters are said in one line
-export function Who({ run, made, levels, columns, filters, segments, fresh, wrong, setFilters, saving, setSaving, onSaved, short }) {
+// changed: {a segment: the runs shown that change something for these people alone}, whom to look at first
+export function Who({ run, made, levels, columns, filters, segments, changed = {}, fresh, wrong, setFilters, saving, setSaving, onSaved, short }) {
   const [unfolded, unfold] = useState(false);
   const [edit, setEdit] = useState(null);  // {table, at}: the filter being written; at -1 for a new one
   const [more, setMore] = useState(false);
   const back = useRef(null);  // where the focus goes when the editor closes
   const some = Object.keys(filters).length > 0;
   const named = some ? segments.find((s) => sameFilters(s.filters, filters)) : null;
+  const theirs = segments.filter((s) => changed[s.name]);
   const from = useRef(null);  // the segment that was picked: filters that are changed after it may take its place
   if (!some) from.current = null; else if (named) from.current = named;
   const change = (next) => { setEdit(null); setSaving(false); setFilters(next); };
@@ -75,13 +77,17 @@ export function Who({ run, made, levels, columns, filters, segments, fresh, wron
       <label><span class="sr-only">Saved segment</span><select class="mono" value=${!some ? "" : named ? named.name : "?"} title=${named && named.description || null}
         onChange=${(e) => { const s = segments.find((x) => x.name === e.target.value); change(s ? s.filters : {}); }}>
         <option value="">everyone</option>${some && !named ? html`<option value="?">unsaved filters</option>` : null}
-        ${segments.map((s) => html`<option value=${s.name}>${s.name}</option>`)}</select></label>
+        ${theirs.length ? html`<optgroup label="Changed for them alone">${theirs.map((s) => html`<option value=${s.name}>${s.name}</option>`)}</optgroup>` : null}
+        ${segments.filter((s) => !theirs.includes(s)).map((s) => html`<option value=${s.name}>${s.name}</option>`)}</select></label>
       ${some && !named ? html`<button class="btn strong" aria-expanded=${saving} onClick=${() => setSaving(!saving)}>Save as segment</button>` : null}
       ${named && named.own ? html`<button class="link" aria-expanded=${saving} aria-label=${`Change the segment ${named.name}`} onClick=${() => setSaving(!saving)}>Change</button>` : null}
       ${some ? html`<button class="link" onClick=${(e) => { e.currentTarget.closest(".cwho-head").querySelector("select").focus(); change({}); }}>Clear filters</button>` : null}
       ${short ? html`<button class="btn" aria-expanded=${!folded} onClick=${() => { setEdit(null); unfold(folded); }}>${folded ? "Change the filters" : "Fold the filters"}</button>` : null}
       ${folded ? null : html`<span class="mut sm right">A filter narrows its own level and the ones after it.</span>`}
     </div>
+    ${!some && theirs.length ? html`<p class="sm cwho-theirs">${and([...new Set(theirs.flatMap((s) => changed[s.name]))].map((n) => html`<span class="mono">${soft(n)}</span>`))}${" "}
+      ${new Set(theirs.flatMap((s) => changed[s.name])).size > 1 ? "change" : "changes"} something for ${theirs.length > 1 ? "some people" : html`<b>${soft(theirs[0].name)}</b>`} alone.
+      ${theirs.map((s) => html` <button class="link" key=${s.name} onClick=${() => change(s.filters)}>See ${theirs.length > 1 ? soft(s.name) : "these people"}</button>`)}</p>` : null}
     ${folded ? some ? html`<p class="sm mono">${Object.entries(filters).map(([table, text]) => html`<span key=${table}>${table}: ${soft(text)}</span>`)}</p>` : null : html`<div class=${`clevels${longest > 24 ? " long" : ""}`} style=${{ "--n": main.length }}>${main.map(box)}</div>`}
     ${folded ? null : rest.length ? html`<div class="clevels small" aria-label="More tables">${rest.map((l) => box(l, 0))}</div>` : null}
     ${folded ? null : hidden.length ? html`<button class="link sm cmoretables" aria-expanded=${more} onClick=${() => setMore(!more)}>${more ? "Fewer tables" : `More tables: ${hidden.map((l) => rowsOf(l.table)).join(", ")}`}</button>` : null}

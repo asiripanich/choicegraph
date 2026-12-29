@@ -70,6 +70,22 @@ def test_the_starter_runs_every_step_on_the_slice(starter_run):
     assert set(trips["tour_id"]) <= set(tours["tour_id"])
 
 
+def test_free_transit_from_age_65_changes_no_home_without_a_person_of_that_age(starter_run, data, tmp_path):
+    project = copy_starter(tmp_path / "mtc")
+    (project / "segments.yaml").write_text("over_65: {persons: age >= 65}\n", encoding="utf-8")
+    (project / "scenarios").mkdir(exist_ok=True)
+    text = 'groups: {over_65: {skims: {times: {"*_FAR": 0}}}}\n'
+    (project / "scenarios/free_over_65.yaml").write_text(text, encoding="utf-8")
+    _run(project, data, "--scenario", "free_over_65", "--name", "base")
+    homes, persons, tours, trips = (_final(project, name) for name in FINAL)
+    old = set(persons.filter(pl.col("age") >= 65)["household_id"])
+    assert 0 < len(old) < homes.height
+    others = ~pl.col("household_id").is_in(list(old))
+    for name, table in zip(FINAL, (homes, persons, tours, trips), strict=True):
+        assert table.filter(others).equals(_final(starter_run, name).filter(others)), name
+    assert not trips.equals(_final(starter_run, "final_trips"))
+
+
 @pytest.mark.filterwarnings("ignore:.* has its utilities computed on the tables as the run ended")
 def test_a_finished_run_goes_through_the_rounds_of_its_scheduling_models_again(starter_run):
     """renumber_tours has numbered the tours again since: the numbers that the models read come from the log."""

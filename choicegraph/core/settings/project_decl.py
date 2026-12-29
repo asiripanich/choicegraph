@@ -20,7 +20,7 @@ from ..tables import constants as constants_file
 from ..tables.constants import Constants
 from ..world.catalog import Entry, Scaling, parse_catalog, take_scaling
 from ..world.inputs import SAMPLE_OPTION, InputDecl, change_to, changed, parse_inputs
-from . import coefficient_rows, extends, local, options as project_options, scenarios
+from . import coefficient_rows, extends, groups, local, options as project_options, scenarios
 from .extends import Layer
 from .fetch import KEY as FETCH, Fetch, parse as parse_fetch
 from .options import KERNELS_OPTION
@@ -300,6 +300,7 @@ class ProjectDecl:
         if set(decl.packages) == set(self.packages):
             for problem in self.unknown_rows(decl.packages):
                 raise SpecError(problem)
+        groups.apply(decl, self)
         return decl
 
 

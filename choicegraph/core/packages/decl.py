@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, cast
 from ..._near import near
 from ...errors import SpecError, not_imported
 from ...narrow import WEIGHT
+from ...own_numbers import OwnNumbers
 from ...spec import ChoiceModel
 from ...spec_files import file_names
 from ...yaml_lines import key_lines, shown
@@ -65,6 +66,8 @@ class EntityDecl:
     packages: list[str] = field(default_factory=list)
     checks: list[CheckDecl] = field(default_factory=list)  # formulas every loaded row should meet
     not_imported: list[str] = field(default_factory=list)  # rows of ActivitySim's annotate files that are left to write
+    # the derived columns that hold the numbers of the scenario's groups (core.settings.groups): no table written has them
+    of_groups: set[str] = field(default_factory=set)
 
     @property
     def columns(self) -> list[str]:
@@ -104,6 +107,7 @@ class StepDecl:
     stage: str = ""  # the stage it belongs to
     folder: str = ""  # the package's folder its settings' file names start from: "models/" for models/<step>.yaml
     folders: tuple[Path, ...] = ()  # where the package's files are looked up, nearest first: its spec's files too
+    own: OwnNumbers | None = None  # what the scenario's groups read of their own (core.settings.groups)
 
     @property
     def at(self) -> str:
@@ -391,6 +395,9 @@ class Declarations:
         default_factory=set
     )  # names of the constants (c.name) the formulas read, after `check`
     method: str = "eet"  # the project's: how choices are drawn, with explicit error terms or monte_carlo
+    own: OwnNumbers | None = (
+        None  # what the scenario's groups read of their own, None without groups (core.settings.groups)
+    )
 
     def add(self, pkg: PackageDecl) -> None:
         if pkg.name in self.packages:
@@ -506,7 +513,9 @@ class Declarations:
                     "delete not_imported:"
                 )
             known = set(e.columns) | set(e.derived) | {link.name for link in self.one_links(e.name)}
-            formulas = [(d, src) for d, src in e.derived.items()]
+            for d in e.of_groups:  # what is wrong with these is said at the scenario's line (core.settings.groups.lint)
+                self.constants_read |= cexpr.constants_read(cexpr.parse(e.derived[d]))
+            formulas = [(d, src) for d, src in e.derived.items() if d not in e.of_groups]
             formulas += [(f"checks[{i}]", c.that) for i, c in enumerate(e.checks)]
             for d, src in formulas:
                 at = partial(

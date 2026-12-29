@@ -601,13 +601,17 @@ class StepChecks:
         path = self.pkg.find(f"{function.rpartition('.')[0]}.py")
         if path is not None:
             told = {str(v) for v in leaves(self.step.options)}
-            self.g.constants_read |= constants_read(path, self.g.constants.names(), told)
+            self._note_constants(constants_read(path, self.g.constants.names(), told))
+
+    def _note_constants(self, names: set[str]) -> None:
+        self.touched.constants |= names
+        self.g.constants_read |= names
 
     def note_constants(self, model) -> None:
         """What the model reads of constants.yaml, kept for the note about constants nothing reads. An unknown name in
         a formula (prepare:, filters) is a problem here; one in a spec is raised when it compiles, with the nearest name."""
         for name, formula in constants_of(model):
-            self.g.constants_read.add(name)
+            self._note_constants({name})
             if formula and name not in self.g.constants:
                 self.report(
                     f"{self.where}: {formula!r} reads c.{name}, which constants.yaml does not have{self.g.constants.near(name)}"
@@ -745,7 +749,7 @@ class StepChecks:
                 continue
             detail.append(f"logsum of {name}")
             self._check_compiles(sub, model.logsums[name], f"{where} {model.name}: logsums: {name}")
-            self.g.constants_read |= {constant for constant, _ in constants_of(sub)}
+            self._note_constants({constant for constant, _ in constants_of(sub)})
             self.g.make_details.append(partial(self._logsum_without_kernel, where, model, name, sub))
             as_chooser = ChoiceModel(sub.name, model.choosers, sub.alternatives)
             dest = sub.od.get("dest")  # filled with each candidate destination
@@ -781,7 +785,7 @@ class StepChecks:
             self.report(f"{where} {model.name}: logsum_via: {exc}")
             return None
         self._check_compiles(lots, model.logsum_via, f"{where} {model.name}: logsum_via")
-        self.g.constants_read |= {constant for constant, _ in constants_of(lots)}
+        self._note_constants({constant for constant, _ in constants_of(lots)})
         return lots
 
     def _check_compiles(self, sub: ChoiceModel, path: str | Path, where: str) -> None:
@@ -898,7 +902,7 @@ class StepChecks:
         if model.sample.spec is None:
             return
         self._check_compiles(sub, model.sample.spec, f"{self.where} {model.name}: sample")
-        self.g.constants_read |= {constant for constant, _ in constants_of(sub)}
+        self._note_constants({constant for constant, _ in constants_of(sub)})
         self.check_refs(f"{self.where} {model.name} sample", sub, set(sub.requires()))
         self.check_logsums(self.where, sub, [], (model.name,))
 

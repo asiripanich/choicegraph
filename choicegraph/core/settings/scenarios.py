@@ -15,6 +15,8 @@
     # skims: {times: {"*_FAR": 1.2}}        # some of them read times a number (core.world.catalog.Scaling)
     options:
       parking_cost: high                         # a data option
+    groups:                                      # changes for a segment of segments.yaml alone (core.settings.groups)
+      over_65: {skims: {times: {"*_FAR": 0}}}
     parts:                                       # names for what it changes, to tell what did what (core.settings.parts)
       dearer driving: costPerMile
 
@@ -35,7 +37,7 @@ runs its parent's scenarios.
 
 `extends:` names one scenario of `scenarios/` that this one starts from, and which may start from another. Its file is
 then read first and this one over it, as one scenario is over the project: a constant by its name and the key of its table,
-a coefficient by its row, an entry of `inputs:` key by key, an option by its name, a skim's number by the nearest pattern
+a coefficient by its row, a group by its name and what it changes, an entry of `inputs:` key by key, an option by its name, a skim's number by the nearest pattern
 that fits it. The nearest file that names the skims' stores names all of them, and no number of `times:` below it counts.
 So 2050 is one file with that year's people, land use and skims, and a policy in 2050 one with the policy alone.
 """
@@ -54,7 +56,8 @@ from ..._yaml import load_yaml, read_yaml, to_yaml
 from ...errors import SpecError
 from ...yaml_lines import key_lines
 from ..world.catalog import Scaling, take_scaling
-from . import coefficient_rows, extends, parts
+from . import coefficient_rows, extends, groups, parts
+from .groups import Group
 from .options import refuse_settings
 
 if TYPE_CHECKING:
@@ -64,7 +67,7 @@ if TYPE_CHECKING:
 FOLDER = "scenarios"
 SUFFIX = ".yaml"
 EXTENDS = "extends"  # the key that names the scenario one starts from
-KEYS = ("description", EXTENDS, "constants", "coefficients", "inputs", "skims", "options", "parts")
+KEYS = ("description", EXTENDS, "constants", "coefficients", "inputs", "skims", "options", "groups", "parts")
 _NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
 _STRUCTURE = "a change of structure is a project of its own that extends: this one"
 # keys of project.yaml a scenario may not hold, and why
@@ -98,6 +101,7 @@ class Scenario:
     parts: dict[str, tuple[str, ...]] = field(default_factory=dict)  # a name -> the changes that it stands for
     extends: str | None = None  # the scenario it starts from, None for the project
     layers: tuple[Scenario, ...] = ()  # what each file says by itself, the farthest first and its own last
+    groups: dict[str, Group] = field(default_factory=dict)  # what changes for a segment alone, the first in front
 
     @property
     def label(self) -> str:
@@ -249,8 +253,8 @@ def _read(path: Path, given: str) -> Scenario:
         return found
 
     rows = coefficient_rows.parse(raw.get(coefficient_rows.KEY) or {}, path.absolute(), where, csv)
-    line = key_lines(path.read_text(encoding="utf-8")).get(("skims", "times"), 1)
-    skims, scaling = take_scaling(raw.get("skims"), f"{where}:{line}")
+    lines = key_lines(path.read_text(encoding="utf-8"))
+    skims, scaling = take_scaling(raw.get("skims"), f"{where}:{lines.get(('skims', 'times'), 1)}")
     return Scenario(
         name,
         path.absolute(),  # the current folder may change
@@ -264,6 +268,7 @@ def _read(path: Path, given: str) -> Scenario:
         dict(raw.get("options") or {}),
         parts.parse(raw.get(parts.KEY), where),
         None if below is None else str(below),  # 2050 is a number to YAML, and a name here
+        groups=groups.parse(raw.get(groups.KEY), where, lines),
     )
 
 
@@ -305,7 +310,7 @@ def _kept_together(layers: list[Scenario]) -> None:
 
 def _as_one(layers: list[Scenario]) -> Scenario:
     """What the last of these changes in the project, with all that those below it change."""
-    out = replace(layers[0], constants={}, inputs={}, options={}, rows=[], scaling=None)
+    out = replace(layers[0], constants={}, inputs={}, options={}, rows=[], scaling=None, groups={})
     for own in layers:
         constants = dict(out.constants)
         for name, value in own.constants.items():
@@ -322,6 +327,7 @@ def _as_one(layers: list[Scenario]) -> Scenario:
             skims=skims,
             scaling=scaling,
             options={**out.options, **own.options},
+            groups=groups.laid_over(own.groups, out.groups),
         )
     return replace(out, layers=tuple(layers))
 
