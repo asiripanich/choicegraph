@@ -1,8 +1,8 @@
 # Where each stop of a tour is, between where the trip starts and where this half of the tour ends.
 unit: trips
 alternatives_from: zones
-# od: the trip's origin to each zone; dp.: each zone to the half tour's end
-od: {orig: chooser.origin, primary: chooser.tour_leg_dest, period: chooser.trip_period}
+# od: where the trip starts to each zone; dp.: each zone to where this half of the tour ends
+od: {orig: chooser.from_zone, primary: chooser.to_zone, period: chooser.trip_period}
 logsums: {mode_out: trip_mode_choice.yaml, mode_back: trip_mode_choice.yaml}
 sample: {size: 30}
 prepare:
@@ -10,8 +10,11 @@ prepare:
     # the hour that this half of the tour starts or ends in: trips get their own hours later, in trip_scheduling
     hour: where(outbound, tour.start, tour.end)
     trip_period: where(hour < 6, 'EA', where(hour < 9, 'AM', where(hour < 15, 'MD', where(hour < 19, 'PM', 'EV'))))
+    # a tour by park and ride makes its stops by car, between home and the station
+    from_zone: where(tour_mode == 'PARK_RIDE' and not outbound and first, station, origin)
+    to_zone: where(tour_mode == 'PARK_RIDE' and outbound, station, tour_leg_dest)
     on_foot_or_bike: tour.on_foot_or_bike
-    by_transit: tour.by_transit
+    by_transit: tour.by_transit and tour_mode != 'PARK_RIDE'
 
 keys:
   tour_purpose: {from: chooser.primary_purpose, values: [work, school, univ, escort, shopping, eatout, othmaint, social, othdiscr, atwork]}
@@ -37,5 +40,5 @@ labels:
 availability: >-
   dest.in_use and not (chooser.tour_mode == 'WALK' and max(od.WALK_DIST, dp.WALK_DIST) >= 10)
 logsum_inputs:
-  # the way to each zone, and from there to the half tour's end
-  mode_back: {origin: alt.zone_id}
+  # the way to each zone, and from there to the half tour's end, as its last trip
+  mode_back: {origin: alt.zone_id, first: false, last: true}

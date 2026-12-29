@@ -1,31 +1,32 @@
                         [2mproject[0m   [2m90 in 100 runs lie between[0m   [2mmoved most by[0m
 [1mtrips_by_mode (share)[0m
-  DRIVEALONE              0.459   0.452 and 0.465              transit times 53%, estimated coefficients 37%
-  SHARED2                0.2318   0.2269 and 0.2349            estimated coefficients 66%, transit times 24%
-  SHARED3                0.1575   0.1539 and 0.1611            estimated coefficients 88%, transit times 11%
-  WALK                   0.0761   0.0732 and 0.0801            estimated coefficients 73%, car times 27%
-  WALK_TRANSIT            0.030   0.023 and 0.037              transit times 67%, estimated coefficients 32%
-  BIKE                   0.0141   0.0126 and 0.0153            estimated coefficients 100%
+  DRIVEALONE              0.463   0.457 and 0.468              estimated coefficients 66%, transit times 27%
+  SHARED2                0.2264   0.2219 and 0.2309            estimated coefficients 74%, car times 15%
+  SHARED3                0.1611   0.1593 and 0.1657            estimated coefficients 98%
+  WALK                   0.0745   0.0714 and 0.0771            estimated coefficients 78%, car times 21%
+  WALK_TRANSIT            0.030   0.025 and 0.037              estimated coefficients 58%, transit times 37%
+  BIKE                   0.0135   0.0124 and 0.0149            estimated coefficients 100%
 [2m  and 4 more[0m
-[1mdays_at_home (share)[0m
-  No_Telecommute          0.703   0.697 and 0.709              estimated coefficients 100%
-  2_days_week            0.1075   0.1035 and 0.1119            estimated coefficients 100%
-  1_day_week             0.0849   0.0810 and 0.0891            estimated coefficients 95%
-  3_days_week            0.0650   0.0616 and 0.0686            estimated coefficients 100%
-  4_days_week            0.0395   0.0375 and 0.0425            estimated coefficients 96%
+[1mown_tours_for (share)[0m
+  escort                  0.374   0.368 and 0.379              estimated coefficients 96%
+  othdiscr               0.2290   0.2240 and 0.2339            estimated coefficients 100%
+  shopping               0.1837   0.1793 and 0.1878            estimated coefficients 94%
+  othmaint               0.1380   0.1347 and 0.1407            estimated coefficients 100%
+  social                 0.0386   0.0370 and 0.0408            estimated coefficients 100%
+  eatout                 0.0372   0.0356 and 0.0392            estimated coefficients 100%
 [2mmore tables: 3 more by name and 13 by zone, by hour or by two columns; every table is in ranges/[0m
-[2m2 of 495 results are the same in every run, and are left out[0m
+[2m2 of 502 results are the same in every run, and are left out[0m
 
 [1mfaster_transit beside the base, same draws[0m
                          [2mproject[0m   [2m90 in 100 runs lie between[0m                           [2mmoved most by[0m
 [1mtrips_by_mode (share)[0m
-  WALK_TRANSIT           +0.0085   [32m+0.0071 and +0.0093[0m          up in 60 of 60 runs     estimated coefficients 50%, transit times 45%
-  DRIVEALONE             -0.0075   [31m-0.0080 and -0.0062[0m          down in 60 of 60 runs   estimated coefficients 62%, transit times 36%
-  SHARED2               -0.00240   [31m-0.00275 and -0.00183[0m        down in 60 of 60 runs   estimated coefficients 87%, transit times 10%
-  PARK_RIDE             +0.00179   [32m+0.00133 and +0.00216[0m        up in 60 of 60 runs     estimated coefficients 83%, car times 15%
-  SHARED3               -0.00112   [31m-0.00156 and -0.00083[0m        down in 60 of 60 runs   estimated coefficients 100%
-  KISS_RIDE             +0.00128   [32m+0.00076 and +0.00127[0m        up in 60 of 60 runs     estimated coefficients 96%
+  WALK_TRANSIT           +0.0073   [32m+0.0062 and +0.0088[0m          up in 60 of 60 runs     estimated coefficients 88%
+  DRIVEALONE             -0.0051   [31m-0.0061 and -0.0041[0m          down in 60 of 60 runs   estimated coefficients 80%, transit times 14%
+  SHARED2                -0.0024   [31m-0.0031 and -0.0021[0m          down in 60 of 60 runs   estimated coefficients 100%
+  PARK_RIDE             +0.00204   [32m+0.00173 and +0.00255[0m        up in 60 of 60 runs     estimated coefficients 100%
+  SHARED3               -0.00151   [31m-0.00214 and -0.00132[0m        down in 60 of 60 runs   estimated coefficients 100%
+  KISS_RIDE             +0.00066   [32m+0.00063 and +0.00098[0m        up in 60 of 60 runs     estimated coefficients 100%
 [2m  and 4 more[0m
-[2m4 of 495 results do not change in any run, and are left out[0m
+[2m5 of 502 results do not change in any run, and are left out[0m
 
 the results as a page: [36mexamples/brisbane/calibrated/runs/how_sure.models/report.html[0m

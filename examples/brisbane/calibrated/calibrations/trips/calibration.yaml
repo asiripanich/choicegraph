@@ -8,6 +8,8 @@ targets:
 parameters:
   - {name: a first stop, rows: {stop_frequency: "first_out|first_back"}, group: name}
   - {name: more stops, rows: {stop_frequency: "second_out|second_back|both"}, group: name}
-  - {name: on a tour of two, rows: {trip_mode_choice: "asc[SHARED2/DRIVEALONE|SHARED2]"}, group: alt}
-  - {name: on a tour of three, rows: {trip_mode_choice: "asc[SHARED3/DRIVEALONE|SHARED2|SHARED3]"}, group: alt}
+  # every trip of a tour by car is by car, but for a walk within a zone: how many are in it, against one of them
+  - {name: on a tour of two, rows: {trip_mode_choice: "asc[SHARED2/SHARED2]"}}
+  - {name: on a tour of three, rows: {trip_mode_choice: "asc[SHARED3/SHARED2|SHARED3]"}, group: alt}
+  - {name: on a tour as a passenger, rows: {trip_mode_choice: "asc[RIDE/SHARED3]"}}
   - {name: on a tour by transit, rows: {trip_mode_choice: "asc[WALK_TRANSIT/SHARED2|SHARED3|WALK|WALK_TRANSIT]"}, group: alt}

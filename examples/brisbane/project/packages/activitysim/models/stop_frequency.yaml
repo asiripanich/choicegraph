@@ -57,6 +57,7 @@ utilities:
 - p.other_tours * (stops * chooser.other_tours)
 - p.on_foot_or_bike * (stops * chooser.on_foot_or_bike)
 - p.by_transit * (stops * chooser.by_transit)
-- p.shared_car * (stops * (chooser.tour_mode == 'SHARED2' or chooser.tour_mode == 'SHARED3'))
+- p.park_ride * (stops * (chooser.tour_mode == 'PARK_RIDE'))   # beside by_transit: its stops are by car
+- p.shared_car * (stops * (chooser.tour_mode == 'SHARED2' or chooser.tour_mode == 'SHARED3' or chooser.tour_mode == 'RIDE'))
 - p.out_7_to_8 * (out * chooser.out_7_to_8)
 - p.back_after_18 * (back * chooser.back_after_18)

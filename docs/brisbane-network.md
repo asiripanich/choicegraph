@@ -23,6 +23,10 @@ what people took over it, 1.14 times at night to 1.37 in the evening peak. The c
 The model's travel times leave them out, as the constants of its modes stand for them. How the time grows with distance was not fitted, and
 it agrees.
 
+**Park and ride has one station** for each home and place to go, the one that makes the way there and the way back together the quickest. So
+[the car is where its driver left it](brisbane-cars.md#every-car-comes-home). A minute of driving counts like four on the train, for full car parks and the traffic
+towards the city. With that, half of the survey's park-and-ride tours would drive less than 5.7 km to the station, and they did 5.5.
+
 The models are estimated on these times. In a run of the calibrated models, [its own trips make the traffic](brisbane-roads.md), and only the night's
 number is left.
 
