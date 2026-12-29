@@ -128,8 +128,8 @@ warning: the shift walk rests on few observations: work_modes fewer cars than wo
 ```
 
 **Does it help?** We drew eight surveys of 400 work tours from a run with six known shifts, and calibrated to each survey with
-and without `n`. With it, the shifts ended nearer the right ones in seven of the eight, and less than half as far off overall
-(0.40 against 0.91). Without it, the calibration chased the few people who walked.
+and without `n`. With it, the shifts ended nearer the right ones in seven of the eight, and a third as far off overall
+(0.38 against 1.13). Without it, the calibration chased the few people who walked.
 
 
 <details>
