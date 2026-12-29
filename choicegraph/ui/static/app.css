@@ -520,7 +520,7 @@ p.nbar { padding-top: 12px; }
 .savebar > .legend + .right { margin-left: 0; }
 .page > .savebar { container-type: inline-size; }
 .savebar.dirty .far { display: none; }
-.savebar.dirty > .legend { flex: 0 9999 auto; height: 20px; overflow: hidden; flex-wrap: wrap; justify-content: flex-end; }  /* what does not fit goes to a second line, which is out of sight */
+.savebar.dirty > .legend { flex: 1 1 0; height: 20px; overflow: hidden; flex-wrap: wrap; justify-content: flex-end; }  /* the room that the rest leaves, so that no button moves as it comes; what does not fit goes to a second line, out of sight */
 .savebar.dirty > .legend::before { content: ""; height: 20px; }
 .savebar.dirty > .legend > .lgd { height: 20px; }
 .sheet .legend { display: none; margin: 0; padding: 12px 42px 0; }

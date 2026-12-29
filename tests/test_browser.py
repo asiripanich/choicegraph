@@ -3660,8 +3660,13 @@ def test_a_calibration_is_set_up_run_accepted_and_taken_back_with_no_file_opened
     page.get_by_role("button", name="Accept these numbers").click()
     page.get_by_text("The project now has these numbers").wait_for()
     assert (city / CSV).read_text() != before and not (city / "scenarios" / "more_train.yaml").exists()
-    page.get_by_role("button", name="Models").click()
-    page.get_by_role("button", name="Revert all").click()
+    revert = page.get_by_role("button", name="Revert all")
+    with held_back(page, r"/api/step\?"):
+        page.get_by_role("button", name="Models").click()
+        place = revert.bounding_box()
+    page.locator(".savebar > .legend").wait_for()
+    assert revert.bounding_box() == place  # what the colours mean takes the room that is left
+    revert.click()
     page.get_by_text("Everything is back as it was").wait_for()
     assert (city / CSV).read_text() == before
 
