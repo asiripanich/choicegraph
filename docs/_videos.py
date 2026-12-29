@@ -515,6 +515,17 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "numbers-of-a-coefficient",
+        "Change each number of a coefficient",
+        "0:55",
+        "ui-scenarios",
+        "On the Scenarios tab, open the row of a coefficient with several numbers: type in the ones that differ, change a whole column at once, or paste a block.",
+        "Recorded with the development version, December 2026, with a small copy of the Bay Area example",
+        commit="6c5a1a9c7d514292d600cc45b6faceb8db787689",
+        section="#the-numbers-of-one-coefficient",
+        group="videos-app",
+    ),
+    Video(
         "a-tree-of-scenarios",
         "A tree of scenarios",
         "1:01",

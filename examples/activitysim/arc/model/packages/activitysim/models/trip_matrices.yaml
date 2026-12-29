@@ -1,0 +1,37 @@
+# One class a matrix, as write_trip_matrices.yaml and its preprocessor make them: counting people, or vehicles where
+# occupancy (people per vehicle) is given.
+od_matrices: {from: trips, mode_column: trip_mode, weight: number_of_participants, origin: origin, destination: destination,
+  period: depart_period}
+classes:
+  DRIVEALONEFREE:
+    modes: [DRIVEALONEFREE]
+  DRIVEALONEPAY:
+    modes: [DRIVEALONEPAY]
+  SHARED2FREE:
+    modes: [SHARED2FREE]
+    occupancy: {SHARED2FREE: 2.0}
+  SHARED2PAY:
+    modes: [SHARED2PAY]
+    occupancy: {SHARED2PAY: 2.0}
+  SHARED3FREE:
+    modes: [SHARED3FREE]
+    occupancy: {SHARED3FREE: 3.33}
+  SHARED3PAY:
+    modes: [SHARED3PAY]
+    occupancy: {SHARED3PAY: 3.33}
+  WALK:
+    modes: [WALK]
+  BIKE:
+    modes: [BIKE]
+  WALK_ALLTRN:
+    modes: [WALK_ALLTRN]
+  WALK_PRMTRN:
+    modes: [WALK_PRMTRN]
+  PNR_ALLTRN:
+    modes: [PNR_ALLTRN]
+  PNR_PRMTRN:
+    modes: [PNR_PRMTRN]
+  KNR_ALLTRN:
+    modes: [KNR_ALLTRN]
+  KNR_PRMTRN:
+    modes: [KNR_PRMTRN]

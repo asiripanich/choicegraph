@@ -1,5 +1,5 @@
 """Take the pictures of the browser app that docs/ui.md, docs/ui-start.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-studies.md, docs/ui-run.md, docs/ui-results.md,
-docs/ui-whole-model.md, docs/import-check.md and docs/cli.md show. docs/capture_app.py says which these are, and which script takes the others.
+docs/ui-whole-model.md and docs/import-check.md show (docs/ui*.png but those of the Results tab: docs/capture_compare.py takes most of them).
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]
 
@@ -300,11 +300,9 @@ def runs(camera: Camera, project: Path) -> None:
     text = (project / "project.yaml").read_text(encoding="utf-8")
     (project / "project.yaml").write_text(text.replace("{here}/../..", str(LOOP.parent.parent)), encoding="utf-8")
     runner = camera.serve(project).runner
-    saved_graph(camera, project)
     camera.go("run:", height=850)
     page.get_by_label("Most passes of loop demand_supply").wait_for()
     camera.shoot("ui-arrange")
-    the_loop(camera)
     camera.go("add:", height=700)
     page.get_by_role("button", name="Add: Yes or no").click()
     page.get_by_label("Its name").fill("owns_ebike")
@@ -386,32 +384,6 @@ def few_need(camera: Camera, project: Path, data: Path) -> None:
     page.get_by_text("--base last_week --mode fractional").wait_for()
     page.get_by_role("button", name="Start the run").scroll_into_view_if_needed()
     camera.shoot("ui-run-rare")
-
-
-def the_loop(camera: Camera) -> None:
-    """The page of a loop beside the run order, with a limit that was changed."""
-    page = camera.page
-    camera.go("loop:demand_supply", height=560)
-    type_number(page, "Most passes of loop demand_supply", "6")
-    page.evaluate("document.activeElement.blur()")
-    page.get_by_text("under 1%").first.wait_for()
-    page.wait_for_timeout(700)
-    page.screenshot(path=camera.out / "ui-loop.png", clip={"x": 0, "y": 52, "width": 1000, "height": 440})
-    print("ui-loop")
-    page.get_by_role("button", name="Revert all").click()
-    page.get_by_role("button", name="Revert only what changed since").click()  # not what the example itself changes
-    page.get_by_text("at most 10 passes").first.wait_for()
-
-
-def saved_graph(camera: Camera, project: Path) -> None:
-    """The page that Save as a page makes of the graph, with a table picked."""
-    page, file = camera.page, project.parent / "graph.html"
-    command(project, "graph", ".", "-o", str(file)).wait()
-    page.set_viewport_size({"width": 1360, "height": 800})
-    page.goto(file.as_uri())
-    page.get_by_role("button", name="households", exact=True).first.click()
-    page.get_by_role("heading", name="households").wait_for()
-    camera.shoot("ui-graph-table")
 
 
 def saved_tables(camera: Camera, project: Path) -> None:
@@ -553,13 +525,13 @@ coefficients:
 
 
 def scenarios(camera: Camera, project: Path) -> None:
-    """The Scenarios tab: the tree of four, one of which was just changed, and what a new row can be of."""
+    """The Scenarios tab: the tree of four, one of which was just changed, what a new row can be of, and each number of a coefficient."""
     page = camera.page
     shutil.copytree(LOOP, project, ignore=shutil.ignore_patterns("runs", "studies", ".choicegraph"))
     for name, text in {"faster_transit": FASTER, "faster_and_dearer": DEARER_TOO, "work_on_the_train": PATIENT}.items():
         (project / f"scenarios/{name}.yaml").write_text(text, encoding="utf-8")
     camera.serve(project)
-    camera.go("scenarios", height=670)
+    camera.go("scenarios", height=640)
     type_number(page, "*_TOTIVT in faster_transit", "0.75")
     page.get_by_text("faster_and_dearer and work_on_the_train follow.").wait_for()
     page.get_by_role("heading", name="Scenarios").click()
@@ -568,11 +540,29 @@ def scenarios(camera: Camera, project: Path) -> None:
     page.get_by_role("button", name="Change something else").click()
     page.get_by_role("button", name="A coefficient").click()
     page.get_by_label("The model").select_option("tour_mode_choice")
-    page.get_by_label("Find", exact=True).fill("ivt")
-    page.get_by_role("button", name=re.compile("^coef_ivt")).click()
-    page.set_viewport_size({"width": 1360, "height": 910})
+    page.get_by_label("Find", exact=True).fill("auto_")
+    page.set_viewport_size({"width": 1360, "height": 860})
     page.mouse.move(0, 0)
     camera.shoot("ui-scenarios-add")
+    page.get_by_role("button", name=re.compile("^ASC_auto_deficient")).click()
+    page.get_by_role("button", name="Show the 192 numbers").click()
+    table = page.get_by_role("region", name="The numbers of ASC_auto_deficient")
+    table.get_by_role("button", name="work_on_the_train").click()
+    type_number(page, "ASC_auto_deficient for Work, Walk in work_on_the_train", "2.6")
+    type_number(page, "ASC_auto_deficient for School, Bike in work_on_the_train", "0.4")
+    table.get_by_role("button", name="School", exact=True).click()
+    table.get_by_label("A value for all of them").fill("×0.9")
+    page.set_viewport_size({"width": 1360, "height": 1800})  # all of the table
+    page.wait_for_timeout(1700)
+    table.screenshot(path=camera.out / "ui-scenarios-table.png")
+    page.get_by_role("button", name="Close the 192 numbers").click()
+    page.get_by_role("button", name="Show the 10 numbers").click()
+    type_number(page, "coef_ivt for School in work_on_the_train", "-0.018")
+    page.get_by_role("heading", name="Scenarios").click()
+    page.set_viewport_size({"width": 1360, "height": 1000})
+    page.wait_for_timeout(1700)
+    page.locator(".num-of").evaluate("e => window.scrollBy(0, e.getBoundingClientRect().top - 330)")
+    camera.shoot("ui-scenarios-numbers")
 
 
 DEARER = "description: driving costs 25 cents a mile\nconstants:\n  costPerMile: 25\n"

@@ -1,0 +1,658 @@
+# from ActivitySim's tour_scheduling_nonmandatory.csv
+type: mnl
+unit: tours
+filter: chooser.tour_category == 'non_mandatory'
+alternatives_from: tdd_alts
+files:
+  tdd_alts: tour_departure_and_duration_alternatives.csv
+sequence:
+  rounds: tour_num
+  timetable: person
+  carry:
+  - start
+  - end
+  keep:
+  - start
+  - end
+  - duration
+prepare:
+  derived:
+    num_children: person.household.num_children
+    retired_adults_only_hh: person.household.retired_adults_only_hh
+    auto_ownership: person.household.auto_ownership
+    num_person_joint_tours: person.n_joint
+    origin_to_destination_distance: skim('SOV_FREE_DISTANCE', 'MD', person.home_zone_id, destination)
+utilities:
+- p.coef_escort_mode_choice_logsum * where(chooser.tour_type == 'escort', 0, 0)
+- |-
+  p.coef_escort_distance_to_destination_duration_less_than_30_minutes * where(chooser.tour_type == 'escort' and alt.duration < 1, chooser.origin_to_destination_distance * (where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0)), 0)
+- |-
+  p.coef_escort_distance_to_destination_duration_greater_than_30_minutes * where(chooser.tour_type == 'escort' and alt.duration > 1, chooser.origin_to_destination_distance * (where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0)), 0)
+- |-
+  p.coef_escort_fulltime_worker_departure_after_8_am_linear * where((chooser.tour_type == 'escort' and person.ptype == 1) and alt.start > 10, where(alt.start <= 10, min(10 - alt.start, 7), 0) + where(alt.start > 10, min(alt.start - 10, 35), 0), 0)
+- |-
+  p.coef_escort_fulltime_worker_departure_after_3_am_linear * where((chooser.tour_type == 'escort' and person.ptype == 1) and alt.start > 24, where(alt.start <= 24, min(24 - alt.start, 3), 0) + where(alt.start > 24, min(alt.start - 24, 9), 0), 0)
+- |-
+  p.coef_escort_fulltime_worker_duration_less_than_30_minutes * where((chooser.tour_type == 'escort' and person.ptype == 1) and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_fulltime_worker_duration_greater_than_30_minutes * where((chooser.tour_type == 'escort' and person.ptype == 1) and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_university_student_duration_less_than_30_minutes * where((chooser.tour_type == 'escort' and person.ptype == 3) and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_non_driving_age_student_duration_greater_than_30_minutes * where((chooser.tour_type == 'escort' and (person.ptype == 7 or person.ptype == 8)) and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_driving_age_student_duration_less_than_30_minutes * where((chooser.tour_type == 'escort' and person.ptype == 6) and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_driving_age_student_duration_greater_than_30_minutes * where((chooser.tour_type == 'escort' and person.ptype == 6) and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_pre_school_kid_duration_greater_than_30_minutes * where((chooser.tour_type == 'escort' and person.ptype == 8) and alt.duration < 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_med_high_income_duration_greater_than_30_minutes * where((chooser.tour_type == 'escort' and person.is_income_60K_to_120K) and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_households_with_no_kids_departure_before_7_30_am * where((chooser.tour_type == 'escort' and chooser.num_children == 0) and alt.start < 10, where(alt.start <= 10, min(10 - alt.start, 7), 0) + where(alt.start > 10, min(alt.start - 10, 35), 0), 0)
+- |-
+  p.coef_escort_households_with_no_kids_departure_after_8_00_am * where((chooser.tour_type == 'escort' and chooser.num_children == 0) and alt.start > 10, where(alt.start <= 10, min(10 - alt.start, 7), 0) + where(alt.start > 10, min(alt.start - 10, 35), 0), 0)
+- |-
+  p.coef_escort_households_with_no_kids_departure_before_2_30_pm * where((chooser.tour_type == 'escort' and chooser.num_children == 0) and alt.start < 24, where(alt.start <= 24, min(24 - alt.start, 3), 0) + where(alt.start > 24, min(alt.start - 24, 9), 0), 0)
+- |-
+  p.coef_escort_households_with_no_kids_departure_after_3_00_pm * where((chooser.tour_type == 'escort' and chooser.num_children == 0) and alt.start > 24, where(alt.start <= 24, min(24 - alt.start, 3), 0) + where(alt.start > 24, min(alt.start - 24, 9), 0), 0)
+- |-
+  p.coef_escort_households_with_no_kids_arrival_before_8_am * where((chooser.tour_type == 'escort' and chooser.num_children == 0) and alt.end < 11, where(alt.end <= 11, min(11 - alt.end, 7), 0) + where(alt.end > 11, min(alt.end - 11, 35), 0), 0)
+- |-
+  p.coef_escort_households_with_no_kids_arrival_after_8_30_am * where((chooser.tour_type == 'escort' and chooser.num_children == 0) and alt.end > 11, where(alt.end <= 11, min(11 - alt.end, 7), 0) + where(alt.end > 11, min(alt.end - 11, 35), 0), 0)
+- |-
+  p.coef_escort_households_with_no_kids_arrival_before_3_pm * where((chooser.tour_type == 'escort' and chooser.num_children == 0) and alt.end < 25, where(alt.end <= 25, min(25 - alt.end, 3), 0) + where(alt.end > 25, min(alt.end - 25, 9), 0), 0)
+- |-
+  p.coef_escort_households_with_no_kids_arrival_after_3_30_pm * where((chooser.tour_type == 'escort' and chooser.num_children == 0) and alt.end > 25, where(alt.end <= 25, min(25 - alt.end, 3), 0) + where(alt.end > 25, min(alt.end - 25, 9), 0), 0)
+- |-
+  p.coef_escort_pre_school_child_in_hh_with_mandatory_tour_departure_after_8_am * where(chooser.tour_type == 'escort' and person.has_pre_school_child_with_mandatory > 0, where(alt.start <= 10, min(10 - alt.start, 7), 0) + where(alt.start > 10, min(alt.start - 10, 35), 0), 0)
+- |-
+  p.coef_escort_pre_school_child_in_hh_with_mandatory_tour_departure_after_3_pm * where((chooser.tour_type == 'escort' and person.has_pre_school_child_with_mandatory > 0) and alt.start > 24, where(alt.start <= 24, min(24 - alt.start, 3), 0) + where(alt.start > 24, min(alt.start - 24, 9), 0), 0)
+- |-
+  p.coef_escort_pre_school_child_in_hh_with_mandatory_tour_arrival_before_8_am * where((chooser.tour_type == 'escort' and person.has_pre_school_child_with_mandatory > 0) and alt.end < 11, where(alt.end <= 11, min(11 - alt.end, 7), 0) + where(alt.end > 11, min(alt.end - 11, 35), 0), 0)
+- |-
+  p.coef_escort_pre_school_child_in_hh_with_mandatory_tour_arrival_before_3_pm * where((chooser.tour_type == 'escort' and person.has_pre_school_child_with_mandatory > 0) and alt.end < 25, where(alt.end <= 25, min(25 - alt.end, 3), 0) + where(alt.end > 25, min(alt.end - 25, 9), 0), 0)
+- |-
+  p.coef_escort_driving_age_school_child_in_hh_with_mandatory_tour_departure_after_8_am * where((chooser.tour_type == 'escort' and person.has_driving_age_child_with_mandatory > 0) and alt.start > 10, where(alt.start <= 10, min(10 - alt.start, 7), 0) + where(alt.start > 10, min(alt.start - 10, 35), 0), 0)
+- |-
+  p.coef_escort_driving_age_school_child_in_hh_with_mandatory_tour_arrival_after_8_30_am * where((chooser.tour_type == 'escort' and person.has_driving_age_child_with_mandatory > 0) and alt.end > 11, where(alt.end <= 11, min(11 - alt.end, 7), 0) + where(alt.end > 11, min(alt.end - 11, 35), 0), 0)
+- |-
+  p.coef_escort_driving_age_school_child_in_hh_with_mandatory_tour_arrival_after_3_30_pm * where((chooser.tour_type == 'escort' and person.has_driving_age_child_with_mandatory > 0) and alt.end > 25, where(alt.end <= 25, min(25 - alt.end, 3), 0) + where(alt.end > 25, min(alt.end - 25, 9), 0), 0)
+- |-
+  p.coef_escort_number_of_autos_greater_than_number_of_adults_duration_greater_than_30_minutes * where(((chooser.tour_type == 'escort' and chooser.auto_ownership > 0) and chooser.auto_ownership > person.num_adults) and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_number_of_individual_tours_duration_greater_than_30_minutes * where((chooser.tour_type != 'escort' and person.num_non_escort_tours > 0) and alt.duration > 1, where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0), 0)
+- |-
+  p.coef_escort_number_of_joint_tours_duration_greater_than_30_minutes * where(chooser.tour_type == 'escort' and alt.duration > 1, (where(alt.duration <= 1, min(1 - alt.duration, 0), 0) + where(alt.duration > 1, min(alt.duration - 1, 47), 0)) * person.num_joint_tours, 0)
+- |-
+  p.coef_escort_departure_constant_shift_for_every_30_minutes_before_6_30_am_linear * where(chooser.tour_type == 'escort' and alt.start < 8, where(alt.start < 8, min(8 - alt.start, 4), 0) + where(alt.start > 13, min(alt.start - 13, 28), 0), 0)
+- p.coef_escort_departure_constant_before_7_am * (chooser.tour_type == 'escort' and alt.start < 9)
+- |-
+  p.coef_escort_departure_constant_7_am_to_7_30_am * (chooser.tour_type == 'escort' and alt.start == 9)
+- |-
+  p.coef_escort_departure_constant_7_30_am_to_8_am * (chooser.tour_type == 'escort' and alt.start == 10)
+- |-
+  p.coef_escort_departure_constant_8_am_to_8_30_am * (chooser.tour_type == 'escort' and alt.start == 11)
+- |-
+  p.coef_escort_departure_constant_8_30_am_to_9_am * (chooser.tour_type == 'escort' and alt.start == 12)
+- p.coef_escort_departure_constant_after_9_am * (chooser.tour_type == 'escort' and alt.start > 12)
+- |-
+  p.coef_escort_departure_constant_1_30_pm_to_2_pm * (chooser.tour_type == 'escort' and alt.start == 22)
+- |-
+  p.coef_escort_departure_constant_2_pm_to_2_30_pm * (chooser.tour_type == 'escort' and alt.start == 23)
+- |-
+  p.coef_escort_departure_constant_2_30_pm_to_3_pm * (chooser.tour_type == 'escort' and alt.start == 24)
+- |-
+  p.coef_escort_departure_constant_3_pm_to_3_30_pm * (chooser.tour_type == 'escort' and alt.start == 25)
+- p.coef_escort_departure_constant_after_3_30_pm * (chooser.tour_type == 'escort' and alt.start > 25)
+- |-
+  p.coef_escort_departure_constant_shift_for_every_30_minutes_after_9_30_am_linear * where(chooser.tour_type == 'escort' and alt.start > 13, where(alt.start < 8, min(8 - alt.start, 4), 0) + where(alt.start > 13, min(alt.start - 13, 28), 0), 0)
+- |-
+  p.coef_escort_departure_constant_shift_for_every_30_minutes_after_4_pm_linear * where(chooser.tour_type == 'escort' and alt.start > 26, where(alt.start < 0, min(0 - alt.start, 48), 0) + where(alt.start > 26, min(alt.start - 26, 15), 0), 0)
+- |-
+  p.coef_escort_arrival_constant_shift_for_every_30_minutes_before_6_30_am_linear * where(chooser.tour_type == 'escort' and alt.end < 8, where(alt.end < 8, min(8 - alt.end, 2), 0) + where(alt.end > 13, min(alt.end - 13, 30), 0), 0)
+- p.coef_escort_arrival_constant_before_7_am * (chooser.tour_type == 'escort' and alt.end < 9)
+- p.coef_escort_arrival_constant_7_am_to_7_30_am * (chooser.tour_type == 'escort' and alt.end == 9)
+- p.coef_escort_arrival_constant_7_30_am_to_8_am * (chooser.tour_type == 'escort' and alt.end == 10)
+- p.coef_escort_arrival_constant_8_am_to_8_30_am * (chooser.tour_type == 'escort' and alt.end == 11)
+- p.coef_escort_arrival_constant_8_30_am_to_9_am * (chooser.tour_type == 'escort' and alt.end == 12)
+- p.coef_escort_arrival_constant_after_9_am * (chooser.tour_type == 'escort' and alt.end > 12)
+- p.coef_escort_arrival_constant_2_30_pm_to_3_pm * (chooser.tour_type == 'escort' and alt.end == 24)
+- p.coef_escort_arrival_constant_3_pm_to_3_30_pm * (chooser.tour_type == 'escort' and alt.end == 25)
+- p.coef_escort_arrival_constant_3_30_pm_to_4_pm * (chooser.tour_type == 'escort' and alt.end == 26)
+- p.coef_escort_arrival_constant_4_pm_to_4_30_pm * (chooser.tour_type == 'escort' and alt.end == 27)
+- p.coef_escort_arrival_constant_after_4_30_pm * (chooser.tour_type == 'escort' and alt.end > 27)
+- |-
+  p.coef_escort_arrival_constant_shift_for_every_30_minutes_after_9_30_am_linear * where(chooser.tour_type == 'escort' and alt.end > 13, where(alt.end < 8, min(8 - alt.end, 2), 0) + where(alt.end > 13, min(alt.end - 13, 30), 0), 0)
+- |-
+  p.coef_escort_arrival_constant_shift_for_every_30_minutes_after_5_pm_linear * where(chooser.tour_type == 'escort' and alt.end > 28, where(alt.end < 0, min(0 - alt.end, 48), 0) + where(alt.start > 28, min(alt.end - 28, 15), 0), 0)
+- p.coef_escort_duration_constant_0_hour * (chooser.tour_type == 'escort' and alt.duration == 0)
+- p.coef_escort_duration_constant_30_minutes * (chooser.tour_type == 'escort' and alt.duration == 1)
+- p.coef_escort_duration_constant_1_hour * (chooser.tour_type == 'escort' and alt.duration == 2)
+- |-
+  p.coef_escort_duration_constant_1_hour_30_minutes * (chooser.tour_type == 'escort' and alt.duration == 3)
+- p.coef_escort_duration_constant_2_hours * (chooser.tour_type == 'escort' and alt.duration == 4)
+- |-
+  p.coef_escort_duration_constant_longer_than_2_hours * (chooser.tour_type == 'escort' and alt.duration > 4)
+- |-
+  p.coef_escort_calibration_constant_duration_1 * (chooser.tour_type == 'escort' and alt.duration == 0)
+- |-
+  p.coef_escort_calibration_constant_duration_2 * (chooser.tour_type == 'escort' and alt.duration == 1)
+- p.coef_escort_calibration_constant_departure_9 * (chooser.tour_type == 'escort' and alt.start == 9)
+- |-
+  p.coef_escort_calibration_constant_departure_10 * (chooser.tour_type == 'escort' and alt.start == 10)
+- |-
+  p.coef_escort_calibration_constant_departure_23 * (chooser.tour_type == 'escort' and alt.start == 23)
+- |-
+  p.coef_escort_calibration_constant_departure_24 * (chooser.tour_type == 'escort' and alt.start == 24)
+- |-
+  p.coef_shoppping_driving_age_student_duration_greater_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'shopping') and alt.duration > 2) and person.ptype == 6, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_shoppping_full_time_worker_duration_greater_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'shopping') and alt.duration > 2) and person.ptype == 1, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_shoppping_non_driving_student_duration_greater_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'shopping') and alt.duration > 2) and (person.ptype == 7 or person.ptype == 8), where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_shoppping_pre_school_child_duration_less_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'shopping') and alt.duration < 2) and person.ptype == 8, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_shoppping_part_time_worker_duration_less_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'shopping') and alt.duration < 2) and person.ptype == 2, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_shopping_part_time_worker_duration_greater_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'shopping') and alt.duration > 2) and person.ptype == 2, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_shopping_retired_duration_less_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'shopping') and alt.duration < 2) and person.ptype == 5, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_shopping_retired_duration_greater_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'shopping') and alt.duration > 2) and person.ptype == 5, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_shopping_university_student_duration_greater_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'shopping') and alt.duration > 2) and person.ptype == 3, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_shopping_female_duration_less_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'shopping') and alt.duration < 2) and person.is_female, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_shopping_female_duration_greater_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'shopping') and alt.duration > 2) and person.is_female, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_shopping_low_income_duration_greater_than_1_hour_30_minutes * where((chooser.tour_type == 'shopping' and person.is_income_less25K) and alt.duration > 2, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_shopping_medium_income_duration_less_than_1_hour_30_minutes * where((chooser.tour_type == 'shopping' and person.is_income_25K_to_60K) and alt.duration < 2, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_shopping_medium_high_income_duration_greater_than_1_hour_30_minutes * where((chooser.tour_type == 'shopping' and person.is_income_60K_to_120K) and alt.duration > 2, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_shopping_distance_duration_less_than_1_hour_30_minutes * where(chooser.tour_type == 'shopping' and alt.duration < 2, (where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0)) * chooser.origin_to_destination_distance, 0)
+- |-
+  p.coef_shopping_distance_duration_greater_than_1_hour_30_minutes * where(chooser.tour_type == 'shopping' and alt.duration > 2, (where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0)) * chooser.origin_to_destination_distance, 0)
+- |-
+  p.coef_shopping_time_pressure_duration_greater_than_1_hour_30_minutes * where(chooser.tour_type == 'shopping' and alt.duration > 2, min(alt.duration - 2, 26) * (log(30 * (tt.remaining / (1.0 + chooser.tour_count - chooser.tour_num))) / 2.302585092994046), 0)
+- |-
+  p.coef_shopping_number_of_additional_individual_shop_and_maint_tours_duration_less_than_1_hour_30_minutes * where((chooser.tour_category != 'joint' and chooser.tour_type == 'shopping') and alt.duration < 2, (where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0)) * person.num_add_shop_maint_tours, 0)
+- |-
+  p.coef_shopping_number_of_additional_individual_shop_and_maint_tours_duration_greater_than_1_hour_30_minutes * where((chooser.tour_category != 'joint' and chooser.tour_type == 'shopping') and alt.duration > 2, (where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0)) * person.num_add_shop_maint_tours, 0)
+- |-
+  p.coef_shopping_departure_constant_shift_for_every_30_minutes_before_8_30_am_linear * where(chooser.tour_type == 'shopping' and alt.start < 12, where(alt.start < 12, min(12 - alt.start, 7), 0) + where(alt.start > 17, min(alt.start - 17, 24), 0), 0)
+- |-
+  p.coef_shopping_departure_constant_shift_for_every_30_minutes_before_8_30_am_square_root * (chooser.tour_type == 'shopping' and alt.start < 12)
+- |-
+  p.coef_shopping_departure_constant_before_9_am * (chooser.tour_type == 'shopping' and alt.start < 13)
+- |-
+  p.coef_shopping_departure_constant_9_am_to_9_30_am * (chooser.tour_type == 'shopping' and alt.start == 13)
+- |-
+  p.coef_shopping_departure_constant_9_30_am_to_10_am * (chooser.tour_type == 'shopping' and alt.start == 14)
+- |-
+  p.coef_shopping_departure_constant_10_am_to_10_30_am * (chooser.tour_type == 'shopping' and alt.start == 15)
+- |-
+  p.coef_shopping_departure_constant_10_30_am_to_11_00_am * (chooser.tour_type == 'shopping' and alt.start == 16)
+- |-
+  p.coef_shopping_departure_constant_after_11_am * (chooser.tour_type == 'shopping' and alt.start > 16)
+- |-
+  p.coef_shopping_departure_constant_shift_for_every_30_minutes_after_11_30_am_linear * where(chooser.tour_type == 'shopping' and alt.start > 17, where(alt.start < 12, min(12 - alt.start, 7), 0) + where(alt.start > 17, min(alt.start - 17, 24), 0), 0)
+- |-
+  p.coef_shopping_departure_constant_shift_for_every_30_minutes_after_11_30_am_squared * where(chooser.tour_type == 'shopping' and alt.start > 17, (where(alt.start < 12, min(12 - alt.start, 7), 0) + where(alt.start > 17, min(alt.start - 17, 24), 0)) ** 2, 0)
+- |-
+  p.coef_shopping_arrival_constant_shift_for_every_30_minutes_before_12_pm_linear * where(chooser.tour_type == 'shopping' and alt.end < 19, where(alt.end < 19, min(19 - alt.end, 10), 0) + where(alt.end > 38, min(alt.end - 38, 5), 0), 0)
+- |-
+  p.coef_shopping_arrival_constant_before_12_30_pm * (chooser.tour_type == 'shopping' and alt.end < 20)
+- |-
+  p.coef_shopping_arrival_constant_12_30_pm_to_3_pm * ((chooser.tour_type == 'shopping' and alt.end >= 20) and alt.end <= 24)
+- |-
+  p.coef_shopping_arrival_constant_3_pm_to_3_30_pm * (chooser.tour_type == 'shopping' and alt.end == 25)
+- |-
+  p.coef_shopping_arrival_constant_3_30_pm_to_4_pm * (chooser.tour_type == 'shopping' and alt.end == 26)
+- |-
+  p.coef_shopping_arrival_constant_4_pm_to_4_30_pm * (chooser.tour_type == 'shopping' and alt.end == 27)
+- |-
+  p.coef_shopping_arrival_constant_4_30_pm_to_5_pm * (chooser.tour_type == 'shopping' and alt.end == 28)
+- |-
+  p.coef_shopping_arrival_constant_5_pm_to_5_30_pm * (chooser.tour_type == 'shopping' and alt.end == 29)
+- |-
+  p.coef_shopping_arrival_constant_5_30_pm_to_7_pm * ((chooser.tour_type == 'shopping' and alt.end >= 30) and alt.end <= 32)
+- |-
+  p.coef_shopping_arrival_constant_7_pm_to_9_30_pm * ((chooser.tour_type == 'shopping' and alt.end >= 33) and alt.end <= 37)
+- p.coef_shopping_arrival_constant_after_9_30_pm * (chooser.tour_type == 'shopping' and alt.end > 37)
+- |-
+  p.coef_shopping_arrival_constant_shift_for_every_30_minutes_after_10_pm_linear * where(chooser.tour_type == 'shopping' and alt.end > 38, where(alt.end < 19, min(19 - alt.end, 10), 0) + where(alt.end > 38, min(alt.end - 38, 5), 0), 0)
+- p.coef_shopping_duration_constant_0_hr * (chooser.tour_type == 'shopping' and alt.duration == 0)
+- |-
+  p.coef_shopping_duration_constant_30_minutes * (chooser.tour_type == 'shopping' and alt.duration == 1)
+- p.coef_shopping_duration_constant_1_hr * (chooser.tour_type == 'shopping' and alt.duration == 2)
+- |-
+  p.coef_shopping_duration_constant_1_hour_30_minutes * (chooser.tour_type == 'shopping' and alt.duration == 3)
+- p.coef_shopping_duration_constant_2_hrs * (chooser.tour_type == 'shopping' and alt.duration == 4)
+- |-
+  p.coef_shopping_duration_constant_longer_than_2_hrs * (chooser.tour_type == 'shopping' and alt.duration > 4)
+- |-
+  p.coef_shopping_duration_constant_duration_greater_than_2_hr_30_minutes_linear * where(chooser.tour_type == 'shopping' and alt.duration > 5, where(alt.duration < 0, min(0 - alt.duration, 47), 0) + where(alt.duration > 5, min(alt.duration - 5, 26), 0), 0)
+- |-
+  p.coef_shopping_duration_constant_duration_greater_than_2_hr_30_minutes_square_root * where(chooser.tour_type == 'shopping' and alt.duration > 5, (where(alt.duration < 0, min(0 - alt.duration, 47), 0) + where(alt.duration > 5, min(alt.duration - 5, 26), 0)) ** 0.5, 0)
+- |-
+  p.coef_shopping_calibration_constant_duration_1 * (chooser.tour_type == 'shopping' and alt.duration == 0)
+- |-
+  p.coef_shopping_calibration_constant_duration_2 * (chooser.tour_type == 'shopping' and alt.duration == 1)
+- |-
+  p.coef_shopping_calibration_constant_duration_3 * (chooser.tour_type == 'shopping' and alt.duration == 2)
+- |-
+  p.coef_maintenance_driving_age_student_duration_greater_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'othmaint') and alt.duration > 2) and person.ptype == 6, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_maintenance_full_time_worker_duration_greater_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'othmaint') and alt.duration > 2) and person.ptype == 1, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_maintenance_non_driving_student_duration_greater_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'othmaint') and alt.duration > 2) and (person.ptype == 7 or person.ptype == 8), where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_maintenance_pre_school_child_duration_less_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'othmaint') and alt.duration < 2) and person.ptype == 8, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_maintenance_part_time_worker_duration_less_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'othmaint') and alt.duration < 2) and person.ptype == 2, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_maintenance_part_time_worker_duration_greater_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'othmaint') and alt.duration > 2) and person.ptype == 2, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_maintenance_retired_duration_less_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'othmaint') and alt.duration < 2) and person.ptype == 1, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_maintenance_retired_duration_greater_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'othmaint') and alt.duration > 2) and person.ptype == 5, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_maintenance_university_student_duration_greater_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'othmaint') and alt.duration > 2) and person.ptype == 3, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_maintenance_female_duration_less_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'othmaint') and alt.duration < 2) and person.is_female, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_maintenance_female_duration_greater_than_1_hour_30_minutes * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'othmaint') and alt.duration > 2) and person.is_female, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_maintenance_low_income_duration_greater_than_1_hour_30_minutes * where((chooser.tour_type == 'othmaint' and person.is_income_less25K) and alt.duration > 2, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_maintenance_medium_income_duration_less_than_1_hour_30_minutes * where((chooser.tour_type == 'othmaint' and person.is_income_25K_to_60K) and alt.duration < 2, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_maintenance_medium_income_duration_greater_than_1_hour_30_minutes * where((chooser.tour_type == 'othmaint' and person.is_income_25K_to_60K) and alt.duration > 2, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_maintenance_medium_high_income_duration_greater_than_1_hour_30_minutes * where((chooser.tour_type == 'othmaint' and person.is_income_60K_to_120K) and alt.duration > 2, where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_maintenance_distance_duration_less_than_1_hour_30_minutes * where(chooser.tour_type == 'othmaint' and alt.duration < 2, (where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0)) * chooser.origin_to_destination_distance, 0)
+- |-
+  p.coef_maintenance_distance_duration_greater_than_1_hour_30_minutes * where(chooser.tour_type == 'othmaint' and alt.duration > 2, (where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0)) * chooser.origin_to_destination_distance, 0)
+- |-
+  p.coef_maintenance_time_pressure_duration_greater_than_1_hour_30_minutes * where(chooser.tour_type == 'othmaint' and alt.duration > 2, min(alt.duration - 2, 26) * (log(30 * (tt.remaining / (1.0 + chooser.tour_count - chooser.tour_num))) / 2.302585092994046), 0)
+- |-
+  p.coef_maintenance_number_of_additional_individual_shop_and_maint_tours_duration_less_than_1_hour_30_minutes * where((chooser.tour_category != 'joint' and chooser.tour_type == 'othmaint') and alt.duration < 2, min(2 - alt.duration, 1) * (log(30 * (tt.remaining / (1.0 + chooser.tour_count - chooser.tour_num))) / 2.302585092994046), 0)
+- |-
+  p.coef_maintenance_number_of_additional_individual_shop_and_maint_tours_duration_greater_than_1_hour_30_minutes * where((chooser.tour_category != 'joint' and chooser.tour_type == 'othmaint') and alt.duration > 2, (where(alt.duration <= 2, min(2 - alt.duration, 1), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0)) * person.num_add_shop_maint_tours, 0)
+- |-
+  p.coef_maintenance_departure_constant_shift_for_every_30_minutes_before_7_30_am_linear * where(chooser.tour_type == 'othmaint' and alt.start < 10, where(alt.start < 10, min(10 - alt.start, 7), 0) + where(alt.start > 17, min(alt.start - 17, 24), 0), 0)
+- |-
+  p.coef_maintenance_departure_constant_shift_for_every_30_minutes_before_7_30_am_square_root * where(chooser.tour_type == 'othmaint' and alt.start < 10, (where(alt.start < 10, min(10 - alt.start, 7), 0) + where(alt.start > 17, min(alt.start - 17, 24), 0)) ** 0.5, 0)
+- |-
+  p.coef_maintenance_departure_constant_before_8_am * (chooser.tour_type == 'othmaint' and alt.start < 11)
+- |-
+  p.coef_maintenance_departure_constant_8_am_to_8_30_am * (chooser.tour_type == 'othmaint' and alt.start == 11)
+- |-
+  p.coef_maintenance_departure_constant_8_30_am_to_9_00_am * (chooser.tour_type == 'othmaint' and alt.start == 12)
+- |-
+  p.coef_maintenance_departure_constant_9_am_to_9_30_am * (chooser.tour_type == 'othmaint' and alt.start == 13)
+- |-
+  p.coef_maintenance_departure_constant_9_30_am_to_10_am * (chooser.tour_type == 'othmaint' and alt.start == 14)
+- |-
+  p.coef_maintenance_departure_constant_10_am_to_10_30_am * (chooser.tour_type == 'othmaint' and alt.start == 15)
+- |-
+  p.coef_maintenance_departure_constant_10_30_am_to_11_am * (chooser.tour_type == 'othmaint' and alt.start == 16)
+- |-
+  p.coef_maintenance_departure_constant_after_11_am * (chooser.tour_type == 'othmaint' and alt.start > 16)
+- |-
+  p.coef_maintenance_departure_constant_shift_for_every_30_minutes_after_11_30_am_linear * where(chooser.tour_type == 'othmaint' and alt.start > 17, where(alt.start < 10, min(10 - alt.start, 7), 0) + where(alt.start > 17, min(alt.start - 17, 24), 0), 0)
+- |-
+  p.coef_maintenance_departure_constant_shift_for_every_30_minutes_after_11_30_am_squared * where(chooser.tour_type == 'othmaint' and alt.start > 17, (where(alt.start < 10, min(10 - alt.start, 7), 0) + where(alt.start > 17, min(alt.start - 17, 24), 0)) ** 2, 0)
+- |-
+  p.coef_maintenance_arrival_constant_shift_for_every_30_minutes_before_10_am_linear * where(chooser.tour_type == 'othmaint' and alt.end < 15, where(alt.end < 15, min(15 - alt.end, 9), 0) + where(alt.end > 28, min(alt.end - 28, 16), 0), 0)
+- |-
+  p.coef_maintenance_arrival_constant_before_10_30_am * (chooser.tour_type == 'othmaint' and alt.end < 16)
+- |-
+  p.coef_maintenance_arrival_constant_10_30_am_to_11_am * (chooser.tour_type == 'othmaint' and alt.end == 16)
+- |-
+  p.coef_maintenance_arrival_constant_11_am_to_11_30_am * (chooser.tour_type == 'othmaint' and alt.end == 17)
+- |-
+  p.coef_maintenance_arrival_constant_11_30_am_to_1_30_pm * ((chooser.tour_type == 'othmaint' and alt.end >= 18) and alt.end <= 21)
+- |-
+  p.coef_maintenance_arrival_constant_1_30_pm_to_2_30_pm * ((chooser.tour_type == 'othmaint' and alt.end >= 22) and alt.end <= 23)
+- |-
+  p.coef_maintenance_arrival_constant_2_30_pm_to_4_pm * ((chooser.tour_type == 'othmaint' and alt.end >= 24) and alt.end <= 26)
+- |-
+  p.coef_maintenance_arrival_constant_4_pm_to_4_30_pm * (chooser.tour_type == 'othmaint' and alt.end == 27)
+- |-
+  p.coef_maintenance_arrival_constant_after_4_30_pm * (chooser.tour_type == 'othmaint' and alt.end > 27)
+- |-
+  p.coef_maintenance_arrival_constant_shift_for_every_30_minutes_after_5_pm_linear * where(chooser.tour_type == 'othmaint' and alt.end > 28, where(alt.end < 15, min(15 - alt.end, 9), 0) + where(alt.end > 28, min(alt.end - 28, 16), 0), 0)
+- p.coef_maintenance_duration_constant_0_hr * (chooser.tour_type == 'othmaint' and alt.duration == 0)
+- |-
+  p.coef_maintenance_duration_constant_30_minutes * (chooser.tour_type == 'othmaint' and alt.duration == 1)
+- |-
+  p.coef_maintenance_duration_constant_longer_than_30_minutes * (chooser.tour_type == 'othmaint' and alt.duration > 1)
+- |-
+  p.coef_maintenance_duration_constant_duration_greater_than_1_hr_linear * where(chooser.tour_type == 'othmaint' and alt.duration > 2, where(alt.duration < 0, min(0 - alt.duration, 47), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0), 0)
+- |-
+  p.coef_maintenance_duration_constant_duration_greater_than_1_hr_square_root * where(chooser.tour_type == 'othmaint' and alt.duration > 2, (where(alt.duration < 0, min(0 - alt.duration, 47), 0) + where(alt.duration > 2, min(alt.duration - 2, 26), 0)) ** 0.5, 0)
+- |-
+  p.coef_maintenance_calibration_constant_duration_1 * (chooser.tour_type == 'othmaint' and alt.duration == 0)
+- |-
+  p.coef_maintenance_calibration_constant_duration_2 * (chooser.tour_type == 'othmaint' and alt.duration == 1)
+- |-
+  p.coef_maintenance_calibration_constant_duration_3 * (chooser.tour_type == 'othmaint' and alt.duration == 2)
+- |-
+  p.coef_maintenance_calibration_constant_duration_4 * (chooser.tour_type == 'othmaint' and alt.duration == 3)
+- |-
+  p.coef_maintenance_calibration_constant_duration_5 * (chooser.tour_type == 'othmaint' and alt.duration == 4)
+- |-
+  p.coef_eatout_distance_to_destination_duration_less_than_1_hr * where(chooser.tour_type == 'eatout' and alt.duration < 2, (where(alt.duration <= 2, min(2 - alt.duration, 47), 0) + where(alt.duration > 2, min(alt.duration - 2, 14), 0)) * chooser.origin_to_destination_distance, 0)
+- |-
+  p.coef_eatout_distance_to_destination_duration_greater_than_1_hr * where(chooser.tour_type == 'eatout' and alt.duration > 2, (where(alt.duration <= 2, min(2 - alt.duration, 47), 0) + where(alt.duration > 2, min(alt.duration - 2, 14), 0)) * chooser.origin_to_destination_distance, 0)
+- |-
+  p.coef_eatout_low_income_duration_less_than_1_hr * where((chooser.tour_type == 'eatout' and person.is_income_less25K) and alt.duration < 2, where(alt.duration <= 2, min(2 - alt.duration, 47), 0) + where(alt.duration > 2, min(alt.duration - 2, 14), 0), 0)
+- |-
+  p.coef_eatout_medium_income_duration_less_than_1_hr * where((chooser.tour_type == 'eatout' and person.is_income_25K_to_60K) and alt.duration < 2, where(alt.duration <= 2, min(2 - alt.duration, 47), 0) + where(alt.duration > 2, min(alt.duration - 2, 14), 0), 0)
+- |-
+  p.coef_eatout_zeroauto_HH_duration_greater_than_1_hr * where((chooser.tour_type == 'eatout' and chooser.auto_ownership == 0) and alt.duration > 2, where(alt.duration <= 2, min(2 - alt.duration, 47), 0) + where(alt.duration > 2, min(alt.duration - 2, 14), 0), 0)
+- |-
+  p.coef_eatout_university_student_departure_after_7_pm_linear * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.start > 32) and person.ptype == 3, where(alt.start <= 32, min(32 - alt.start, 29), 0) + where(alt.start > 32, min(alt.start - 32, 8), 0), 0)
+- |-
+  p.coef_eatout_female_duration_less_than_1_hr * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.duration < 2) and person.is_female, where(alt.duration <= 2, min(2 - alt.duration, 47), 0) + where(alt.duration > 2, min(alt.duration - 2, 14), 0), 0)
+- |-
+  p.coef_eatout_female_duration_greater_than_1_hr * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.duration > 2) and person.is_female, where(alt.duration <= 2, min(2 - alt.duration, 47), 0) + where(alt.duration > 2, min(alt.duration - 2, 14), 0), 0)
+- |-
+  p.coef_eatout_time_pressure_departure_before_6_30_pm * where((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.start < 32, min(32 - alt.start, 29) * (log(30 * (tt.remaining / (1.0 + chooser.tour_count - chooser.tour_num))) / 2.302585092994046), 0)
+- |-
+  p.coef_eatout_time_pressure_duration_less_than_1_hr * where((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.duration < 2, min(2 - alt.duration, 47) * (log(30 * (tt.remaining / (1.0 + chooser.tour_count - chooser.tour_num))) / 2.302585092994046), 0)
+- |-
+  p.coef_eatout_departure_constant_7_30_am_to_9_am * (((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.start >= 10) and alt.start <= 12)
+- |-
+  p.coef_eatout_departure_constant_10_30_am_to_11_am * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.start == 16)
+- |-
+  p.coef_eatout_departure_constant_11_am_to_11_30_am * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.start == 17)
+- |-
+  p.coef_eatout_departure_constant_11_30_am_to_12_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.start == 18)
+- |-
+  p.coef_eatout_departure_constant_12_pm_to_12_30_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.start == 19)
+- |-
+  p.coef_eatout_departure_constant_12_30_pm_to_1_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.start == 20)
+- |-
+  p.coef_eatout_departure_constant_1_pm_to_1_30_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.start == 21)
+- |-
+  p.coef_eatout_departure_constant_shift_for_every_30_minutes_before_5_30_pm_linear * where((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.start < 31, where(alt.start < 30, min(30 - alt.start, 27), 0) + where(alt.start > 34, min(alt.start - 34, 6), 0), 0)
+- |-
+  p.coef_eatout_departure_constant_before_6_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.start < 31)
+- |-
+  p.coef_eatout_departure_constant_6_pm_to_6_30_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.start == 31)
+- |-
+  p.coef_eatout_departure_constant_6_30_pm_to_7_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.start == 32)
+- |-
+  p.coef_eatout_departure_constant_7_pm_to_7_30_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.start == 33)
+- |-
+  p.coef_eatout_departure_constant_after_7_30_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.start > 33)
+- |-
+  p.coef_eatout_departure_constant_shift_for_every_30_minutes_after_8_pm_linear * where((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.start > 34, where(alt.start < 30, min(30 - alt.start, 27), 0) + where(alt.start > 34, min(alt.start - 34, 6), 0), 0)
+- |-
+  p.coef_eatout_arrival_constant_9_30_am_to_11_am * (((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.end >= 14) and alt.end <= 16)
+- |-
+  p.coef_eatout_arrival_constant_12_30_pm_to_1_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.end == 20)
+- |-
+  p.coef_eatout_arrival_constant_1_pm_to_1_30_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.end == 21)
+- |-
+  p.coef_eatout_arrival_constant_1_30_pm_to_2_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.end == 22)
+- |-
+  p.coef_eatout_arrival_constant_2_pm_to_2_30_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.end == 23)
+- |-
+  p.coef_eatout_arrival_constant_2_30_pm_to_3_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.end == 24)
+- |-
+  p.coef_eatout_arrival_constant_shift_for_every_30_minutes_before_6_pm_linear * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.end < 31)
+- |-
+  p.coef_eatout_arrival_constant_before_6_30_pm * where((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.end < 32, where(alt.end < 31, min(31 - alt.end, 24), 0) + where(alt.end > 37, min(alt.end - 37, 48), 0), 0)
+- |-
+  p.coef_eatout_arrival_constant_6_30_pm_to_7_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.end == 32)
+- |-
+  p.coef_eatout_arrival_constant_7_pm_to_7_30_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.end == 33)
+- |-
+  p.coef_eatout_arrival_constant_7_30_pm_to_8_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.end == 34)
+- |-
+  p.coef_eatout_arrival_constant_8_pm_to_8_30_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.end == 35)
+- |-
+  p.coef_eatout_arrival_constant_8_30_pm_to_9_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.end == 36)
+- |-
+  p.coef_eatout_arrival_constant_after_9_pm * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.end > 36)
+- |-
+  p.coef_eatout_arrival_constant_shift_for_every_30_minutes_after_9_30_pm_linear * where((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.end > 37, where(alt.end < 31, min(31 - alt.end, 24), 0) + where(alt.end > 37, min(alt.end - 37, 48), 0), 0)
+- |-
+  p.coef_eatout_duration_constant_0_hour * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.duration == 0)
+- |-
+  p.coef_eatout_duration_constant_30_minutes * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.duration == 1)
+- |-
+  p.coef_eatout_duration_constant_1_hour * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.duration == 2)
+- |-
+  p.coef_eatout_duration_constant_1_hour_30_minutes * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.duration == 3)
+- |-
+  p.coef_eatout_duration_constant_2_hours * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.duration == 4)
+- |-
+  p.coef_eatout_duration_constant_2_hour_30_minutes_or_more * ((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.duration > 4)
+- |-
+  p.coef_eatout_duration_constant_shift_for_every_30_minutes_more_than_3_hrs_linear * where((chooser.tour_category != 'joint' and chooser.tour_type == 'eatout') and alt.duration > 5, where(alt.duration < 0, min(0 - alt.duration, 47), 0) + where(alt.duration > 5, min(alt.duration - 5, 11), 0), 0)
+- |-
+  p.coef_eatout_calibration_constant_duration_1 * (chooser.tour_type == 'eatout' and alt.duration == 0)
+- |-
+  p.coef_eatout_calibration_constant_duration_2 * (chooser.tour_type == 'eatout' and alt.duration == 1)
+- |-
+  p.coef_eatout_calibration_constant_duration_3 * (chooser.tour_type == 'eatout' and alt.duration == 2)
+- |-
+  p.coef_eatout_calibration_constant_duration_4 * (chooser.tour_type == 'eatout' and alt.duration == 3)
+- p.coef_eatout_calibration_constant_departure_1 * (chooser.tour_type == 'eatout' and alt.start == 1)
+- p.coef_eatout_calibration_constant_departure_2 * (chooser.tour_type == 'eatout' and alt.start == 2)
+- p.coef_eatout_calibration_constant_departure_3 * (chooser.tour_type == 'eatout' and alt.start == 3)
+- |-
+  p.coef_eatout_calibration_constant_departure_17 * (chooser.tour_type == 'eatout' and alt.start == 17)
+- |-
+  p.coef_eatout_calibration_constant_departure_18 * (chooser.tour_type == 'eatout' and alt.start == 18)
+- |-
+  p.coef_eatout_calibration_constant_departure_19 * (chooser.tour_type == 'eatout' and alt.start == 19)
+- |-
+  p.coef_eatout_calibration_constant_departure_20 * (chooser.tour_type == 'eatout' and alt.start == 20)
+- |-
+  p.coef_eatout_calibration_constant_departure_21 * (chooser.tour_type == 'eatout' and alt.start == 21)
+- |-
+  p.coef_social_person_less_than_18_years_old_duration_less_than_1_hr_30_minutes_linear * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'social') and alt.duration < 3) and person.age < 18, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_social_person_less_than_18_years_old_duration_greater_than_1_hr_30_minutes_linear * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'social') and alt.duration > 3) and person.age < 18, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_social_non_working_senior_or_retiree_duration_less_than_1_hr_30_minutes_linear * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'social') and alt.duration < 3) and person.ptype == 5, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_social_retiree_or_non_working_senior_only_HH_duration_less_than_1_hr_30_minutes_linear * where((chooser.retired_adults_only_hh and chooser.tour_type == 'social') and alt.duration < 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_social_zero_auto_households_duration_less_than_1_hr_30_minutes_linear * where((chooser.tour_type == 'social' and chooser.auto_ownership == 0) and alt.duration < 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_social_zero_auto_households_duration_greater_than_1_hr_30_minutes_linear * where((chooser.tour_type == 'social' and chooser.auto_ownership == 0) and alt.duration > 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_social_number_of_auto_more_than_number_of_adults_duration_less_than_1_hr_30_minutes_linear * where(((chooser.tour_type == 'social' and chooser.auto_ownership > 0) and chooser.auto_ownership > person.num_adults) and alt.duration < 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_social_number_of_auto_more_than_number_of_adults_duration_greater_than_1_hr_30_minutes_linear * where(((chooser.tour_type == 'social' and chooser.auto_ownership > 0) and chooser.auto_ownership > person.num_adults) and alt.duration > 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_social_auto_distance_duration_less_than_1_hr_linear * (where(chooser.tour_type == 'social' and alt.duration < 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0) * chooser.origin_to_destination_distance)
+- |-
+  p.coef_social_auto_distance_duration_greater_than_1_hr_linear * (where(chooser.tour_type == 'social' and alt.duration > 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0) * chooser.origin_to_destination_distance)
+- |-
+  p.coef_social_time_pressure_duration_less_than_1_hr * (where((chooser.tour_category != 'joint' and chooser.tour_type == 'social') and alt.duration < 3, min(3 - alt.duration, 47), 0) * (log(30 * (tt.remaining / (1.0 + chooser.tour_count - chooser.tour_num))) / 2.302585092994046))
+- |-
+  p.coef_social_time_pressure_duration_greater_than_1_hr * (where((chooser.tour_category != 'joint' and chooser.tour_type == 'social') and alt.duration > 3, min(alt.duration - 3, 47), 0) * (log(30 * (tt.remaining / (1.0 + chooser.tour_count - chooser.tour_num))) / 2.302585092994046))
+- |-
+  p.coef_social_number_of_additional_individual_social_and_dicretionary_tours_duration_less_than_1_hr * where((chooser.tour_category != 'joint' and chooser.tour_type == 'social') and alt.duration < 3, (where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0)) * person.num_add_soc_discr_tours, 0)
+- |-
+  p.coef_social_departure_constant_shift_for_every_30_minutes_before_8_30_am_linear * (chooser.tour_type == 'social' and (alt.start < 12) * (min(12 - alt.start, 48) * (alt.start < 48) + min(alt.start - 48, 48) * (alt.start > 48)) % 2 == 1)
+- p.coef_social_departure_constant_before_9_am * (chooser.tour_type == 'social' and alt.start < 13)
+- |-
+  p.coef_social_departure_constant_9_am_to_9_30_am * (chooser.tour_type == 'social' and alt.start == 13)
+- |-
+  p.coef_social_departure_constant_shift_for_every_30_minutes_before_5_pm_linear * where(alt.start < 29, where(alt.start < 29, min(29 - alt.start, 8), 0) + where(alt.start > 34, min(alt.start - 34, 6), 0), 0)
+- p.coef_social_departure_constant_before_5_30_pm * (chooser.tour_type == 'social' and alt.start < 30)
+- |-
+  p.coef_social_departure_constant_5_30_pm_to_6_pm * (chooser.tour_type == 'social' and alt.start == 30)
+- |-
+  p.coef_social_departure_constant_6_pm_to_6_30_pm * (chooser.tour_type == 'social' and alt.start == 31)
+- |-
+  p.coef_social_departure_constant_6_30_pm_to_7_pm * (chooser.tour_type == 'social' and alt.start == 32)
+- |-
+  p.coef_social_departure_constant_7_pm_to_7_30_pm * (chooser.tour_type == 'social' and alt.start == 33)
+- p.coef_social_departure_constant_after_7_30_pm * (chooser.tour_type == 'social' and alt.start > 33)
+- |-
+  p.coef_social_departure_constant_shift_for_every_30_minutes_after_8_pm_linear * where(alt.start > 34, where(alt.start < 29, min(29 - alt.start, 8), 0) + where(alt.start > 34, min(alt.start - 34, 6), 0), 0)
+- p.coef_social_arrival_constant_3_pm_to_3_30_pm * (chooser.tour_type == 'social' and alt.end == 25)
+- p.coef_social_arrival_constant_3_30_pm_to_4_pm * (chooser.tour_type == 'social' and alt.end == 26)
+- p.coef_social_arrival_constant_4_pm_to_4_30_pm * (chooser.tour_type == 'social' and alt.end == 27)
+- |-
+  p.coef_social_arrival_constant_5_pm_to_6_pm * ((chooser.tour_type == 'social' and alt.end >= 29) and alt.end <= 30)
+- |-
+  p.coef_social_arrival_constant_shift_for_every_30_minutes_before_8_pm_linear * where(chooser.tour_type == 'social' and alt.end < 35, where(alt.end < 35, min(35 - alt.end, 48), 0) + where(alt.end > 40, min(alt.end - 40, 48), 0), 0)
+- p.coef_social_arrival_constant_before_8_30_pm * (chooser.tour_type == 'social' and alt.end < 36)
+- p.coef_social_arrival_constant_8_30_pm_to_9_pm * (chooser.tour_type == 'social' and alt.end == 36)
+- p.coef_social_arrival_constant_9_pm_to_9_30_pm * (chooser.tour_type == 'social' and alt.end == 37)
+- p.coef_social_arrival_constant_9_30_pm_to_10_pm * (chooser.tour_type == 'social' and alt.end == 38)
+- p.coef_social_arrival_constant_10_pm_to_10_30_pm * (chooser.tour_type == 'social' and alt.end == 39)
+- p.coef_social_arrival_constant_after_10_30_pm * (chooser.tour_type == 'social' and alt.end > 39)
+- |-
+  p.coef_social_arrival_constant_shift_for_every_30_minutes_after_11_pm_linear * where(chooser.tour_type == 'social' and alt.end > 40, where(alt.end < 35, min(35 - alt.end, 48), 0) + where(alt.end > 40, min(alt.end - 40, 48), 0), 0)
+- |-
+  p.coef_social_duration_constant_shift_for_every_30_minutes_less_than_2_hr_30_minutes_linear * where((chooser.tour_category != 'joint' and chooser.tour_type == 'social') and alt.duration < 5, where(alt.duration < 5, min(5 - alt.duration, 47), 0) + where(alt.duration > 7, min(alt.duration - 7, 47), 0), 0)
+- |-
+  p.coef_social_duration_constant_less_than_3_hours * ((chooser.tour_category != 'joint' and chooser.tour_type == 'social') and alt.duration < 6)
+- |-
+  p.coef_social_duration_constant_3_hours * ((chooser.tour_category != 'joint' and chooser.tour_type == 'social') and alt.duration == 6)
+- |-
+  p.coef_social_duration_constant_3_hrs_30_minutes * ((chooser.tour_category != 'joint' and chooser.tour_type == 'social') and alt.duration == 7)
+- |-
+  p.coef_social_duration_constant_4_hours_or_more * ((chooser.tour_category != 'joint' and chooser.tour_type == 'social') and alt.duration > 7)
+- |-
+  p.coef_social_duration_constant_shift_for_every_30_minutes_more_than_4_hr_30_minutes_linear * where((chooser.tour_category != 'joint' and chooser.tour_type == 'social') and alt.duration > 8, where(alt.duration < 5, min(5 - alt.duration, 47), 0) + where(alt.duration > 8, min(alt.duration - 8, 47), 0), 0)
+- |-
+  p.coef_social_calibration_constant_duration_1 * (chooser.tour_type == 'social' and alt.duration == 0)
+- |-
+  p.coef_social_calibration_constant_duration_2 * (chooser.tour_type == 'social' and alt.duration == 1)
+- |-
+  p.coef_social_calibration_constant_duration_3 * (chooser.tour_type == 'social' and alt.duration == 2)
+- |-
+  p.coef_social_calibration_constant_duration_4 * (chooser.tour_type == 'social' and alt.duration == 3)
+- |-
+  p.coef_social_calibration_constant_duration_5 * (chooser.tour_type == 'social' and alt.duration == 4)
+- |-
+  p.coef_social_calibration_constant_duration_6 * (chooser.tour_type == 'social' and alt.duration == 5)
+- |-
+  p.coef_social_calibration_constant_duration_7 * (chooser.tour_type == 'social' and alt.duration == 6)
+- |-
+  p.coef_social_calibration_constant_duration_8 * (chooser.tour_type == 'social' and alt.duration == 7)
+- |-
+  p.coef_social_calibration_constant_duration_9 * (chooser.tour_type == 'social' and alt.duration == 8)
+- |-
+  p.coef_discretionary_person_less_than_18_years_old_duration_less_than_1_hr_30_minutes_linear * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'othdiscr') and alt.duration < 3) and person.age < 18, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_discretionary_person_less_than_18_years_old_duration_greater_than_1_hr_30_minutes_linear * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'othdiscr') and alt.duration > 3) and person.age < 18, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_discretionary_non_working_senior_retiree_duration_less_than_1_hr_30_minutes_linear * where(((chooser.tour_category != 'joint' and chooser.tour_type == 'othdiscr') and alt.duration < 3) and person.ptype == 5, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_discretionary_retiree_non_working_senior_only_HH_duration_1_hr_30_minutes_linear * where((chooser.retired_adults_only_hh and chooser.tour_type == 'othdiscr') and alt.duration < 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_discretionary_zero_auto_households_duration_less_than_1_hr_30_minutes_linear * where((chooser.auto_ownership == 0 and chooser.tour_type == 'othdiscr') and alt.duration < 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_discretionary_zero_auto_households_duration_greater_than_1_hr_30_minutes_linear * where((chooser.auto_ownership == 0 and chooser.tour_type == 'othdiscr') and alt.duration > 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_discretionary_number_of_auto_more_than_number_of_adults_duration_less_than_1_hr_30_minutes_linear * where(((chooser.auto_ownership > 0 and chooser.tour_type == 'othdiscr') and chooser.auto_ownership > person.num_adults) and alt.duration < 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_discretionary_number_of_auto_more_than_number_of_adults_duration_greater_than_1_hr_30_minutes_linear * where(((chooser.auto_ownership > 0 and chooser.tour_type == 'othdiscr') and chooser.auto_ownership > person.num_adults) and alt.duration > 3, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_discretionary_auto_distance_duration_less_than_1_hr_linear * where((chooser.tour_type == 'othdiscr') * (alt.duration < 3) * chooser.origin_to_destination_distance, where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0), 0)
+- |-
+  p.coef_discretionary_auto_distance_duration_greater_than_1_hr_linear * where(chooser.tour_type == 'othdiscr' and alt.duration > 3, (where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0)) * chooser.origin_to_destination_distance, 0)
+- |-
+  p.coef_discretionary_time_pressure_duration_less_than_1_hr * (where((chooser.tour_category != 'joint' and chooser.tour_type == 'othdiscr') and alt.duration < 3, min(3 - alt.duration, 47), 0) * (log(30 * (tt.remaining / (1.0 + chooser.tour_count - chooser.tour_num))) / 2.302585092994046))
+- |-
+  p.coef_discretionary_time_pressure_duration_greater_than_1_hr * where((chooser.tour_category != 'joint' and chooser.tour_type == 'othdiscr') and alt.duration > 3, min(alt.duration - 3, 47) * (log(30 * (tt.remaining / (1.0 + chooser.tour_count - chooser.tour_num))) / 2.302585092994046), 0)
+- |-
+  p.coef_discretionary_number_of_additional_individual_social_and_dicretionary_tours_duration_less_than_1_hr * where((chooser.tour_category != 'joint' and chooser.tour_type == 'othdiscr') and alt.duration < 3, (where(alt.duration <= 3, min(3 - alt.duration, 47), 0) + where(alt.duration > 3, min(alt.duration - 3, 47), 0)) * person.num_add_soc_discr_tours, 0)
+- |-
+  p.coef_discretionary_departure_constant_shift_for_every_30_minutes_before_7_30_pm_linear * where(chooser.tour_type == 'othdiscr' and alt.start < 9, where(alt.start < 9, min(9 - alt.start, 48), 0) + where(alt.start > 48, min(alt.start - 48, 48), 0), 0)
+- |-
+  p.coef_discretionary_departure_constant_before_7_30_am * (chooser.tour_type == 'othdiscr' and alt.start < 10)
+- |-
+  p.coef_discretionary_departure_constant_7_30_am_to_8_am * (chooser.tour_type == 'othdiscr' and alt.start == 10)
+- |-
+  p.coef_discretionary_departure_constant_8_am_to_8_30_am * (chooser.tour_type == 'othdiscr' and alt.start == 11)
+- |-
+  p.coef_discretionary_departure_constant_8_30_am_to_9_am * (chooser.tour_type == 'othdiscr' and alt.start == 12)
+- |-
+  p.coef_discretionary_departure_constant_9_am_to_9_30_am * (chooser.tour_type == 'othdiscr' and alt.start == 13)
+- |-
+  p.coef_discretionary_departure_constant_9_30_am_to_10_am * (chooser.tour_type == 'othdiscr' and alt.start == 14)
+- |-
+  p.coef_discretionary_departure_constant_10_am_to_10_30_am * (chooser.tour_type == 'othdiscr' and alt.start == 15)
+- |-
+  p.coef_discretionary_departure_constant_shift_for_every_30_minutes_before_4_30_pm_linear * where(chooser.tour_type == 'othdiscr' and alt.start < 28, where(alt.start < 28, min(28 - alt.start, 8), 0) + where(alt.start > 33, min(alt.start - 33, 6), 0), 0)
+- |-
+  p.coef_discretionary_departure_constant_before_5_pm * (chooser.tour_type == 'othdiscr' and alt.start < 29)
+- |-
+  p.coef_discretionary_departure_constant_5_pm_to_5_30_pm * (chooser.tour_type == 'othdiscr' and alt.start == 29)
+- |-
+  p.coef_discretionary_departure_constant_5_30_pm_to_6_pm * (chooser.tour_type == 'othdiscr' and alt.start == 30)
+- |-
+  p.coef_discretionary_departure_constant_6_pm_to_6_30_pm * (chooser.tour_type == 'othdiscr' and alt.start == 31)
+- |-
+  p.coef_discretionary_departure_constant_6_30_pm_to_7_pm * (chooser.tour_type == 'othdiscr' and alt.start == 32)
+- |-
+  p.coef_discretionary_departure_constant_after_7_pm * (chooser.tour_type == 'othdiscr' and alt.start > 32)
+- |-
+  p.coef_discretionary_departure_constant_shift_for_every_30_minutes_after_7_30_pm_linear * where(chooser.tour_type == 'othdiscr' and alt.start > 33, where(alt.start < 28, min(28 - alt.start, 8), 0) + where(alt.start > 33, min(alt.start - 33, 6), 0), 0)
+- |-
+  p.coef_discretionary_arrival_constant_shift_for_every_30_minutes_before_6_pm_linear * where(chooser.tour_type == 'othdiscr' and alt.end < 31, where(alt.end < 31, min(31 - alt.end, 48), 0) + where(alt.end > 37, min(alt.end - 37, 48), 0), 0)
+- |-
+  p.coef_discretionary_arrival_constant_before_6_30_pm * (chooser.tour_type == 'othdiscr' and alt.end < 32)
+- |-
+  p.coef_discretionary_arrival_constant_6_30_pm_to_7_pm * (chooser.tour_type == 'othdiscr' and alt.end == 32)
+- |-
+  p.coef_discretionary_arrival_constant_7_pm_to_7_30_pm * (chooser.tour_type == 'othdiscr' and alt.end == 33)
+- |-
+  p.coef_discretionary_arrival_constant_7_30_pm_to_8_pm * (chooser.tour_type == 'othdiscr' and alt.end == 34)
+- |-
+  p.coef_discretionary_arrival_constant_8_pm_to_8_30_pm * (chooser.tour_type == 'othdiscr' and alt.end == 35)
+- |-
+  p.coef_discretionary_arrival_constant_8_30_pm_to_9_pm * (chooser.tour_type == 'othdiscr' and alt.end == 36)
+- |-
+  p.coef_discretionary_arrival_constant_after_9_pm * (chooser.tour_type == 'othdiscr' and alt.end > 36)
+- |-
+  p.coef_discretionary_arrival_constant_shift_for_every_30_minutes_after_9_30_pm_linear * where(chooser.tour_type == 'othdiscr' and alt.end > 37, where(alt.end < 31, min(31 - alt.end, 48), 0) + where(alt.end > 37, min(alt.end - 37, 48), 0), 0)
+- |-
+  p.coef_discretionary_duration_constant_0_hour * ((chooser.tour_category != 'joint' and chooser.tour_type == 'othdiscr') and alt.duration == 0)
+- |-
+  p.coef_discretionary_duration_constant_30_minutes * ((chooser.tour_category != 'joint' and chooser.tour_type == 'othdiscr') and alt.duration == 1)
+- |-
+  p.coef_discretionary_duration_constant_1_hour * ((chooser.tour_category != 'joint' and chooser.tour_type == 'othdiscr') and alt.duration == 2)
+- |-
+  p.coef_discretionary_duration_constant_1_hr_30_minutes * ((chooser.tour_category != 'joint' and chooser.tour_type == 'othdiscr') and alt.duration == 3)
+- |-
+  p.coef_discretionary_duration_constant_2_hours * ((chooser.tour_category != 'joint' and chooser.tour_type == 'othdiscr') and alt.duration == 4)
+- |-
+  p.coef_discretionary_duration_constant_2_hr_30_minutes * ((chooser.tour_category != 'joint' and chooser.tour_type == 'othdiscr') and alt.duration == 5)
+- |-
+  p.coef_discretionary_duration_constant_3_hours_or_more * ((chooser.tour_category != 'joint' and chooser.tour_type == 'othdiscr') and alt.duration > 5)
+- |-
+  p.coef_discretionary_duration_constant_shift_for_every_30_minutes_more_than_3_hrs_linear * where((chooser.tour_category != 'joint' and chooser.tour_type == 'othdiscr') and alt.duration > 6, where(alt.duration < 0, min(0 - alt.duration, 47), 0) + where(alt.duration > 6, min(alt.duration - 6, 47), 0), 0)
+- |-
+  p.coef_discretionary_calibration_constant_duration_4 * (chooser.tour_type == 'othdiscr' and alt.duration == 3)
+- |-
+  p.coef_discretionary_calibration_constant_duration_5 * (chooser.tour_type == 'othdiscr' and alt.duration == 4)
+- |-
+  p.coef_discretionary_calibration_constant_departure_29 * (chooser.tour_type == 'othdiscr' and alt.start == 29)
+- |-
+  p.coef_discretionary_calibration_constant_departure_30 * (chooser.tour_type == 'othdiscr' and alt.start == 30)
+- |-
+  p.coef_discretionary_calibration_constant_departure_31 * (chooser.tour_type == 'othdiscr' and alt.start == 31)
+- |-
+  p.coef_discretionary_calibration_constant_departure_32 * (chooser.tour_type == 'othdiscr' and alt.start == 32)
+availability: tt.fits

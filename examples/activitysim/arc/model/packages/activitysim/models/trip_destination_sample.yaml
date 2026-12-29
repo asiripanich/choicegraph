@@ -1,0 +1,41 @@
+# from ActivitySim's trip_destination_sample.csv
+type: mnl
+unit: trips
+alternatives_from: zones
+od:
+  orig: chooser.origin
+  primary: chooser.tour_leg_dest
+  period: chooser.trip_period
+  via: chooser.tour_leg_dest
+utilities:
+- -0.255 * (od.SOV_FREE_DISTANCE + dp.SOV_FREE_DISTANCE)
+- |-
+  log(1 + p.size_EnrollDS[purpose] * dest.EnrollDS + p.size_EnrollPD[purpose] * dest.EnrollPD + p.size_N11[purpose] * dest.N11 + p.size_N21[purpose] * dest.N21 + p.size_N22[purpose] * dest.N22 + p.size_N23[purpose] * dest.N23 + p.size_N313233[purpose] * dest.N313233 + p.size_N42[purpose] * dest.N42 + p.size_N4445[purpose] * dest.N4445 + p.size_N4849[purpose] * dest.N4849 + p.size_N51[purpose] * dest.N51 + p.size_N52[purpose] * dest.N52 + p.size_N53[purpose] * dest.N53 + p.size_N54[purpose] * dest.N54 + p.size_N55[purpose] * dest.N55 + p.size_N56[purpose] * dest.N56 + p.size_N61[purpose] * dest.N61 + p.size_N62[purpose] * dest.N62 + p.size_N71[purpose] * dest.N71 + p.size_N72[purpose] * dest.N72 + p.size_N81[purpose] * dest.N81 + p.size_N92[purpose] * dest.N92 + p.size_hshld[purpose] * dest.hshld + p.size_univ[purpose] * dest.univ)
+availability: |-
+  where(chooser.purpose == 'work', dest.N11 + dest.N21 + dest.N22 + dest.N23 + dest.N313233 + dest.N42 + dest.N4445 + dest.N4849 + dest.N51 + dest.N52 + dest.N53 + dest.N54 + dest.N55 + dest.N56 + dest.N61 + dest.N62 + dest.N71 + dest.N72 + dest.N81 + dest.N92 + dest.hshld, where(chooser.purpose == 'escort', dest.N61 + dest.hshld, where(chooser.purpose == 'shopping', dest.N4445 + dest.hshld, where(chooser.purpose == 'eatout', dest.N72 + dest.hshld, where(chooser.purpose == 'othmaint', dest.N62 + dest.N81 + dest.hshld, where(chooser.purpose == 'social', dest.N71 + dest.hshld, where(chooser.purpose == 'othdiscr', dest.N71 + dest.N72 + dest.N81 + dest.hshld, where(chooser.purpose == 'univ', dest.univ, dest.EnrollDS + dest.EnrollPD)))))))) > 0 and not (chooser.tour_mode == 'WALK' and od.SOV_FREE_DISTANCE > c.max_walk_distance) and not (chooser.tour_mode == 'WALK' and dp.SOV_FREE_DISTANCE > c.max_walk_distance) and not (chooser.tour_mode == 'BIKE' and od.SOV_FREE_DISTANCE > c.max_bike_distance) and not (chooser.tour_mode == 'BIKE' and dp.SOV_FREE_DISTANCE > c.max_bike_distance) and not (where((chooser.tour_mode == 'WALK_ALLTRN' or chooser.tour_mode == 'WALK_PRMTRN') and (((od.WLK_ALLTRN_WLK_IVT > 0 and od.SOV_FREE_DISTANCE > 3) and dp.WLK_ALLTRN_WLK_IVT > 0) and dp.SOV_FREE_DISTANCE > 3 or (((od.WLK_ALLTRN_WLK_IVT > 0 and od.SOV_FREE_DISTANCE > 3) and dp.WLK_ALLTRN_WLK_IVT > 0) and dp.SOV_FREE_DISTANCE > 3)), 1, 0))
+keys:
+  primary_purpose:
+    from: chooser.primary_purpose
+    values:
+    - work
+    - univ
+    - school
+    - escort
+    - shopping
+    - eatout
+    - othmaint
+    - social
+    - othdiscr
+    - atwork
+  purpose:
+    from: chooser.purpose
+    values:
+    - work
+    - escort
+    - shopping
+    - eatout
+    - othmaint
+    - social
+    - othdiscr
+    - univ
+    - school

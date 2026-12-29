@@ -1,0 +1,58 @@
+# from ActivitySim's accessibility.csv
+type: mnl
+unit: zones
+od:
+  orig: chooser.zone_id
+  period: MD
+attributes:
+  auPkRetail:
+    jobs_auPkRetail: dest.e05_retail * exp((od.SOV_TIME__AM + do.SOV_TIME__PM) * -0.05)
+  auPkTotal:
+    jobs_auPkTotal: dest.tot_emp * exp((od.SOV_TIME__AM + do.SOV_TIME__PM) * -0.05)
+  auOpRetail:
+    jobs_auOpRetail: dest.e05_retail * exp((od.SOV_TIME__MD + do.SOV_TIME__MD) * -0.05)
+  auOpTotal:
+    jobs_auOpTotal: dest.tot_emp * exp((od.SOV_TIME__MD + do.SOV_TIME__MD) * -0.05)
+  trPkRetail:
+    jobs_trPkRetail: |-
+      dest.e05_retail * ((od.WLK_TRN_IVT__AM + 2.0 * (od.WLK_TRN_IWAIT__AM + od.WLK_TRN_XWAIT__AM + od.WLK_TRN_WACC__AM + od.WLK_TRN_WAUX__AM + od.WLK_TRN_WEGR__AM) > 0 and do.WLK_TRN_IVT__PM + 2.0 * (do.WLK_TRN_IWAIT__PM + do.WLK_TRN_XWAIT__PM + do.WLK_TRN_WACC__PM + do.WLK_TRN_WAUX__PM + do.WLK_TRN_WEGR__PM) > 0) * exp((od.WLK_TRN_IVT__AM + 2.0 * (od.WLK_TRN_IWAIT__AM + od.WLK_TRN_XWAIT__AM + od.WLK_TRN_WACC__AM + od.WLK_TRN_WAUX__AM + od.WLK_TRN_WEGR__AM) + (do.WLK_TRN_IVT__PM + 2.0 * (do.WLK_TRN_IWAIT__PM + do.WLK_TRN_XWAIT__PM + do.WLK_TRN_WACC__PM + do.WLK_TRN_WAUX__PM + do.WLK_TRN_WEGR__PM))) * -0.05))
+  trPkTotal:
+    jobs_trPkTotal: |-
+      dest.tot_emp * ((od.WLK_TRN_IVT__AM + 2.0 * (od.WLK_TRN_IWAIT__AM + od.WLK_TRN_XWAIT__AM + od.WLK_TRN_WACC__AM + od.WLK_TRN_WAUX__AM + od.WLK_TRN_WEGR__AM) > 0 and do.WLK_TRN_IVT__PM + 2.0 * (do.WLK_TRN_IWAIT__PM + do.WLK_TRN_XWAIT__PM + do.WLK_TRN_WACC__PM + do.WLK_TRN_WAUX__PM + do.WLK_TRN_WEGR__PM) > 0) * exp((od.WLK_TRN_IVT__AM + 2.0 * (od.WLK_TRN_IWAIT__AM + od.WLK_TRN_XWAIT__AM + od.WLK_TRN_WACC__AM + od.WLK_TRN_WAUX__AM + od.WLK_TRN_WEGR__AM) + (do.WLK_TRN_IVT__PM + 2.0 * (do.WLK_TRN_IWAIT__PM + do.WLK_TRN_XWAIT__PM + do.WLK_TRN_WACC__PM + do.WLK_TRN_WAUX__PM + do.WLK_TRN_WEGR__PM))) * -0.05))
+  trPKHH:
+    jobs_trPKHH: |-
+      dest.tot_hhs * ((od.WLK_TRN_IVT__AM + 2.0 * (od.WLK_TRN_IWAIT__AM + od.WLK_TRN_XWAIT__AM + od.WLK_TRN_WACC__AM + od.WLK_TRN_WAUX__AM + od.WLK_TRN_WEGR__AM) > 0 and do.WLK_TRN_IVT__PM + 2.0 * (do.WLK_TRN_IWAIT__PM + do.WLK_TRN_XWAIT__PM + do.WLK_TRN_WACC__PM + do.WLK_TRN_WAUX__PM + do.WLK_TRN_WEGR__PM) > 0) * exp((od.WLK_TRN_IVT__AM + 2.0 * (od.WLK_TRN_IWAIT__AM + od.WLK_TRN_XWAIT__AM + od.WLK_TRN_WACC__AM + od.WLK_TRN_WAUX__AM + od.WLK_TRN_WEGR__AM) + (do.WLK_TRN_IVT__PM + 2.0 * (do.WLK_TRN_IWAIT__PM + do.WLK_TRN_XWAIT__PM + do.WLK_TRN_WACC__PM + do.WLK_TRN_WAUX__PM + do.WLK_TRN_WEGR__PM))) * -0.05))
+  trOpRetail:
+    jobs_trOpRetail: |-
+      dest.e05_retail * ((od.WLK_TRN_IVT__MD + 2.0 * (od.WLK_TRN_IWAIT__MD + od.WLK_TRN_XWAIT__MD + od.WLK_TRN_WACC__MD + od.WLK_TRN_WAUX__MD + od.WLK_TRN_WEGR__MD) > 0 and do.WLK_TRN_IVT__MD + 2.0 * (do.WLK_TRN_IWAIT__MD + do.WLK_TRN_XWAIT__MD + do.WLK_TRN_WACC__MD + do.WLK_TRN_WAUX__MD + do.WLK_TRN_WEGR__MD) > 0) * exp((od.WLK_TRN_IVT__MD + 2.0 * (od.WLK_TRN_IWAIT__MD + od.WLK_TRN_XWAIT__MD + od.WLK_TRN_WACC__MD + od.WLK_TRN_WAUX__MD + od.WLK_TRN_WEGR__MD) + (do.WLK_TRN_IVT__MD + 2.0 * (do.WLK_TRN_IWAIT__MD + do.WLK_TRN_XWAIT__MD + do.WLK_TRN_WACC__MD + do.WLK_TRN_WAUX__MD + do.WLK_TRN_WEGR__MD))) * -0.05))
+  trOpTotal:
+    jobs_trOpTotal: |-
+      dest.tot_emp * ((od.WLK_TRN_IVT__MD + 2.0 * (od.WLK_TRN_IWAIT__MD + od.WLK_TRN_XWAIT__MD + od.WLK_TRN_WACC__MD + od.WLK_TRN_WAUX__MD + od.WLK_TRN_WEGR__MD) > 0 and do.WLK_TRN_IVT__MD + 2.0 * (do.WLK_TRN_IWAIT__MD + do.WLK_TRN_XWAIT__MD + do.WLK_TRN_WACC__MD + do.WLK_TRN_WAUX__MD + do.WLK_TRN_WEGR__MD) > 0) * exp((od.WLK_TRN_IVT__MD + 2.0 * (od.WLK_TRN_IWAIT__MD + od.WLK_TRN_XWAIT__MD + od.WLK_TRN_WACC__MD + od.WLK_TRN_WAUX__MD + od.WLK_TRN_WEGR__MD) + (do.WLK_TRN_IVT__MD + 2.0 * (do.WLK_TRN_IWAIT__MD + do.WLK_TRN_XWAIT__MD + do.WLK_TRN_WACC__MD + do.WLK_TRN_WAUX__MD + do.WLK_TRN_WEGR__MD))) * -0.05))
+  nmRetail:
+    jobs_nmRetail: dest.e05_retail * ((od.DISTWALK + do.DISTWALK <= 3.0) * exp((od.DISTWALK + do.DISTWALK) * -1.0))
+  nmTotal:
+    jobs_nmTotal: dest.tot_emp * ((od.DISTWALK + do.DISTWALK <= 3.0) * exp((od.DISTWALK + do.DISTWALK) * -1.0))
+alternatives:
+- auPkRetail
+- auPkTotal
+- auOpRetail
+- auOpTotal
+- trPkRetail
+- trPkTotal
+- trPKHH
+- trOpRetail
+- trOpTotal
+- nmRetail
+- nmTotal
+utilities:
+- jobs_auPkRetail
+- jobs_auPkTotal
+- jobs_auOpRetail
+- jobs_auOpTotal
+- jobs_trPkRetail
+- jobs_trPkTotal
+- jobs_trPKHH
+- jobs_trOpRetail
+- jobs_trOpTotal
+- jobs_nmRetail
+- jobs_nmTotal

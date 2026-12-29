@@ -1,0 +1,149 @@
+# from ActivitySim's joint_tour_participation.csv
+type: mnl
+unit: joint_tour_participants
+prepare:
+  python: windows.participant_overlaps
+  adds:
+  - time_window_overlap_adult
+  - time_window_overlap_child
+  - time_window_overlap_adult_child
+  derived:
+    adult: person.adult
+    num_adults: person.num_adults
+    travel_active: person.travel_active
+    num_children: person.household.num_children
+    num_travel_active_adults: person.household.num_travel_active_adults
+    num_travel_active_children: person.household.num_travel_active_children
+    num_hh_joint_tours: person.household.num_hh_joint_tours
+    log_time_window_overlap_adult: log(1 + time_window_overlap_adult)
+    log_time_window_overlap_child: log(1 + time_window_overlap_child)
+    log_time_window_overlap_adult_child: log(1 + time_window_overlap_adult_child)
+    person_is_full: person.ptype == 1
+    person_is_part: person.ptype == 2
+    person_is_univ: person.ptype == 3
+    person_is_nonwork: person.ptype == 4
+    person_is_driving: person.ptype == 6
+    person_is_school: person.ptype == 7
+    person_is_preschool: person.ptype == 8
+    tour_type_is_eat: tour.tour_type == 'eat'
+    tour_type_is_disc: tour.tour_type == 'disc'
+    tour_composition_is_adults: tour.composition == 'adults'
+    tour_composition_is_children: tour.composition == 'children'
+    tour_composition_is_mixed: tour.composition == 'mixed'
+    home_is_urban: person.is_urban
+    home_is_suburban: person.is_suburban
+    high_income: where(person.household.income_in_thousands > 50, True, False)
+    more_cars_than_workers: person.household.auto_ownership > person.num_workers
+alternatives:
+- participate
+- not_participate
+utilities:
+- |-
+  p.Dummy_for_full_time_worker_in_mixed_party[alt] * (chooser.person_is_full and chooser.tour_composition_is_mixed)
+- |-
+  p.Dummy_for_part_time_worker_in_adult_party[alt] * (chooser.person_is_part and chooser.tour_composition_is_adults)
+- |-
+  p.Dummy_for_part_time_worker_in_mixed_party[alt] * (chooser.person_is_part and chooser.tour_composition_is_mixed)
+- |-
+  p.Dummy_for_university_student_in_mixed_party[alt] * (chooser.person_is_univ and chooser.tour_composition_is_mixed)
+- |-
+  p.Dummy_for_nonworker_in_adult_party[alt] * (chooser.person_is_nonwork and chooser.tour_composition_is_adults)
+- |-
+  p.Dummy_for_nonworker_in_mixed_party[alt] * (chooser.person_is_nonwork and chooser.tour_composition_is_mixed)
+- |-
+  p.Dummy_for_preschool_child_in_children_party[alt] * (chooser.person_is_preschool and chooser.tour_composition_is_children)
+- |-
+  p.Dummy_for_preschool_child_in_mixed_party[alt] * (chooser.person_is_preschool and chooser.tour_composition_is_mixed)
+- |-
+  p.Dummy_for_pre_driving_school_child_in_children_party[alt] * (chooser.person_is_school and chooser.tour_composition_is_children)
+- |-
+  p.Dummy_for_pre_driving_school_child_in_mixed_party[alt] * (chooser.person_is_school and chooser.tour_composition_is_mixed)
+- |-
+  p.Dummy_for_driving_school_child_in_children_party[alt] * (chooser.person_is_driving and chooser.tour_composition_is_children)
+- |-
+  p.Dummy_for_driving_school_child_in_mixed_party[alt] * (chooser.person_is_driving and chooser.tour_composition_is_mixed)
+- |-
+  p.Dummy_for_full_time_worker_on_eating_out_joint_tour[alt] * (chooser.person_is_full and chooser.tour_type_is_eat)
+- |-
+  p.Dummy_for_full_time_worker_on_discretionary_joint_tour[alt] * (chooser.person_is_full and chooser.tour_type_is_disc)
+- |-
+  p.Dummy_for_part_time_worker_on_eating_out_joint_tour[alt] * (chooser.person_is_part and chooser.tour_type_is_eat)
+- |-
+  p.Dummy_for_part_time_worker_on_discretionary_joint_tour[alt] * (chooser.person_is_part and chooser.tour_type_is_disc)
+- |-
+  p.Dummy_for_university_student_on_eating_out_joint_tour[alt] * (chooser.person_is_univ and chooser.tour_type_is_eat)
+- |-
+  p.Dummy_for_non_worker_on_eating_out_joint_tour[alt] * (chooser.person_is_nonwork and chooser.tour_type_is_eat)
+- |-
+  p.Dummy_for_non_worker_on_discretionary_joint_tour[alt] * (chooser.person_is_nonwork and chooser.tour_type_is_disc)
+- |-
+  p.Dummy_for_preschool_child_on_eating_out_joint_tour[alt] * (chooser.person_is_preschool and chooser.tour_type_is_eat)
+- |-
+  p.Dummy_for_preschool_child_on_discretionary_joint_tour[alt] * (chooser.person_is_preschool and chooser.tour_type_is_disc)
+- |-
+  p.Dummy_for_pre_driving_school_child_on_eating_out_joint_tour[alt] * (chooser.person_is_school and chooser.tour_type_is_eat)
+- |-
+  p.Dummy_for_pre_driving_school_child_on_discretionary_joint_tour[alt] * (chooser.person_is_school and chooser.tour_type_is_disc)
+- |-
+  p.Dummy_for_driving_school_child_on_eating_out_joint_tour[alt] * (chooser.person_is_driving and chooser.tour_type_is_eat)
+- |-
+  p.Dummy_for_driving_school_child_on_discretionary_joint_tour[alt] * (chooser.person_is_driving and chooser.tour_type_is_disc)
+- |-
+  p.Dummy_for_urban_area_for_adult_in_mixed_party[alt] * ((chooser.home_is_urban and chooser.adult) and chooser.tour_composition_is_mixed)
+- |-
+  p.Dummy_for_urban_area_for_child_in_children_party[alt] * ((chooser.home_is_urban and (not chooser.adult)) and chooser.tour_composition_is_children)
+- |-
+  p.Dummy_for_urban_area_for_child_in_mixed_party[alt] * ((chooser.home_is_urban and (not chooser.adult)) and chooser.tour_composition_is_mixed)
+- |-
+  p.Dummy_for_suburban_area_for_adult_in_mixed_party[alt] * ((chooser.home_is_suburban and chooser.adult) and chooser.tour_composition_is_mixed)
+- |-
+  p.Dummy_for_high_car_ownership_for_adult_in_adult_party[alt] * ((chooser.adult and chooser.more_cars_than_workers) and chooser.tour_composition_is_adults)
+- |-
+  p.Dummy_for_high_car_ownership_for_adult_in_mixed_party[alt] * ((chooser.adult and chooser.more_cars_than_workers) and chooser.tour_composition_is_mixed)
+- |-
+  p.Dummy_for_high_car_ownership_for_child_in_children_party[alt] * ((not chooser.adult and chooser.more_cars_than_workers) and chooser.tour_composition_is_children)
+- |-
+  p.Dummy_for_high_car_owenrship_for_child_in_mixed_party[alt] * ((not chooser.adult and chooser.more_cars_than_workers) and chooser.tour_composition_is_mixed)
+- |-
+  p.Dummy_for_high_income_for_adult_in_adult_party[alt] * ((chooser.adult and chooser.high_income) and chooser.tour_composition_is_adults)
+- |-
+  p.Dummy_for_high_income_for_adult_in_mixed_party[alt] * ((chooser.adult and chooser.high_income) and chooser.tour_composition_is_mixed)
+- |-
+  p.Dummy_for_high_income_for_child_in_children_party[alt] * ((not chooser.adult and chooser.high_income) and chooser.tour_composition_is_children)
+- |-
+  p.Dummy_for_high_income_for_child_in_mixed_party[alt] * ((not chooser.adult and chooser.high_income) and chooser.tour_composition_is_mixed)
+- |-
+  p.No_of_HH_joint_tours_for_adult_in_adult_party[alt] * ((chooser.adult and chooser.tour_composition_is_adults) * chooser.num_hh_joint_tours)
+- |-
+  p.No_of_HH_joint_tours_for_adult_in_mixed_party[alt] * ((chooser.adult and chooser.tour_composition_is_mixed) * chooser.num_hh_joint_tours)
+- |-
+  p.No_of_HH_joint_tours_for_child_in_children_party[alt] * ((not chooser.adult and chooser.tour_composition_is_children) * chooser.num_hh_joint_tours)
+- |-
+  p.No_of_HH_joint_tours_for_child_in_mixed_party[alt] * ((not chooser.adult and chooser.tour_composition_is_mixed) * chooser.num_hh_joint_tours)
+- |-
+  p.No_of_other_HH_adults_for_adult_in_adult_party[alt] * ((chooser.adult and chooser.tour_composition_is_adults) * (chooser.num_adults - 1))
+- |-
+  p.No_of_other_HH_adults_for_adult_in_mixed_party[alt] * ((chooser.adult and chooser.tour_composition_is_mixed) * (chooser.num_adults - 1))
+- |-
+  p.No_of_other_HH_children_for_child_in_children_party[alt] * ((not chooser.adult and chooser.tour_composition_is_children) * (chooser.num_children - 1))
+- |-
+  p.No_of_other_HH_children_for_child_in_mixed_party[alt] * ((not chooser.adult and chooser.tour_composition_is_mixed) * (chooser.num_children - 1))
+- |-
+  p.Log_of_max_window_overlap_between_the_adult_and_other_adults_for_adult_party[alt] * ((chooser.adult and chooser.tour_composition_is_adults) * chooser.log_time_window_overlap_adult)
+- |-
+  p.Log_of_max_window_overlap_between_the_adult_and_children_for_mixed_party[alt] * ((chooser.adult and chooser.tour_composition_is_mixed) * chooser.log_time_window_overlap_adult_child)
+- |-
+  p.Log_of_max_window_overlap_between_the_child_and_adults_for_mixed_party[alt] * ((not chooser.adult and chooser.tour_composition_is_mixed) * chooser.log_time_window_overlap_adult_child)
+- |-
+  p.Log_of_max_window_overlap_between_the_child_and_other_children_for_children_party[alt] * ((not chooser.adult and chooser.tour_composition_is_children) * chooser.log_time_window_overlap_child)
+- |-
+  p.Calibration_Disutility_for_a_person_to_participate_in_an_adult_only_JT[alt] * chooser.tour_composition_is_adults
+- |-
+  p.Calibration_Disutility_for_a_person_to_participate_in_a_children_only_JT[alt] * chooser.tour_composition_is_children
+- |-
+  p.Calibration_Disutility_for_a_person_to_participate_in_a_mixed_JT[alt] * chooser.tour_composition_is_mixed
+availability:
+  participate: |-
+    not (chooser.adult and chooser.tour_composition_is_children) and not (not chooser.adult and chooser.tour_composition_is_adults) and not (not chooser.travel_active)
+  not_participate: |-
+    not (((chooser.adult and chooser.travel_active) and chooser.tour_composition_is_adults) and chooser.num_travel_active_adults < 3) and not (((chooser.adult and chooser.travel_active) and chooser.tour_composition_is_mixed) and chooser.num_travel_active_adults < 2) and not (((not chooser.adult and chooser.travel_active) and chooser.tour_composition_is_children) and chooser.num_travel_active_children < 3) and not (((not chooser.adult and chooser.travel_active) and chooser.tour_composition_is_mixed) and chooser.num_travel_active_children < 2)

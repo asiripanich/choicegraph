@@ -1,0 +1,70 @@
+# from ActivitySim's workplace_location.csv
+type: mnl
+unit: persons
+filter: chooser.is_worker
+alternatives_from: zones
+od:
+  orig: chooser.home_zone_id
+  period: MD
+prepare:
+  derived:
+    income_segment: household.income_segment
+    tour_purpose: '''work'''
+    origin: home_zone_id
+    destination: home_zone_id
+    out_period: '''AM'''
+    in_period: '''PM'''
+    duration: 9
+    start: 8
+    end: 17
+    auto_ownership: household.auto_ownership_input
+    hhsize: household.hhsize
+    num_workers: household.num_workers
+    density_index: household.home_zone_id.density_index
+    number_of_participants: 1
+    parent_tour_mode: ''''''
+    is_mandatory: 'False'
+    is_joint: 'False'
+    is_atwork_subtour: 'False'
+    is_escort: 'False'
+    escortees_in_car: 0
+    free_parking_available: 'False'
+    sov_auto_op_cost: c.costPerMile
+    sr2_auto_op_cost: c.costPerMile
+    sr3p_auto_op_cost: c.costPerMile
+logsums:
+  tour_mode_choice: tour_mode_choice.yaml
+logsum_inputs:
+  tour_mode_choice:
+    number_of_participants: 1
+    num_escortees: 0
+sample:
+  size: 30
+  cap_at_available: true
+shadow_pricing:
+  method: simulation
+  max_iterations: 10
+  fail_threshold: 1
+  segment: chooser.income_segment
+  supply: dest.TOTEMP_scaled
+utilities:
+- p.coef_dist_0_1 * min(max(od.DIST, 0), 1)
+- p.coef_dist_1_2 * min(max(od.DIST - 1, 0), 1)
+- p.coef_dist_2_5 * min(max(od.DIST - 2, 0), 3)
+- p.coef_dist_5_15 * min(max(od.DIST - 5, 0), 10)
+- p.coef_dist_15_up * max(od.DIST - 15.0, 0)
+- p.coef_dist_0_5_high * ((household.income_segment >= c.WORK_HIGH_SEGMENT_ID) * min(od.DIST, 5))
+- p.coef_dist_5_up_high * ((household.income_segment >= c.WORK_HIGH_SEGMENT_ID) * max(od.DIST - 5, 0))
+- |-
+  log(1 + p.size_AGREMPN_scaled[income_segment] * dest.AGREMPN_scaled + p.size_FPSEMPN_scaled[income_segment] * dest.FPSEMPN_scaled + p.size_HEREMPN_scaled[income_segment] * dest.HEREMPN_scaled + p.size_MWTEMPN_scaled[income_segment] * dest.MWTEMPN_scaled + p.size_OTHEMPN_scaled[income_segment] * dest.OTHEMPN_scaled + p.size_RETEMPN_scaled[income_segment] * dest.RETEMPN_scaled)
+- p.coef_mode_logsum * logsum.tour_mode_choice
+availability: |-
+  dest.AGREMPN_scaled + dest.FPSEMPN_scaled + dest.HEREMPN_scaled + dest.MWTEMPN_scaled + dest.OTHEMPN_scaled + dest.RETEMPN_scaled > 0
+keys:
+  income_segment:
+    from: chooser.income_segment
+    values:
+    - 1
+    - 2
+    - 3
+    - 4

@@ -1,0 +1,54 @@
+# from ActivitySim's atwork_subtour_destination.csv
+type: mnl
+unit: tours
+alternatives_from: zones
+od:
+  orig: chooser.origin
+  period: MD
+filter: chooser.tour_category == 'atwork'
+prepare:
+  derived:
+    tour_purpose: '''atwork'''
+    origin: person.workplace_zone_id
+    out_period: '''MD'''
+    in_period: '''MD'''
+    auto_ownership: person.household.auto_ownership
+    hhsize: person.household.hhsize
+    num_workers: person.household.num_workers
+    value_of_time: person.value_of_time
+    density_index: person.household.home_zone_id.density_index
+    parent_tour_mode: ''''''
+    is_mandatory: 'False'
+    is_joint: 'False'
+    is_atwork_subtour: 'False'
+    is_escort: 'False'
+    free_parking_available: 'False'
+    age: person.age
+    income: person.household.income
+    is_university: person.is_university
+    umich_student: person.umich_student
+    umich_worker: person.umich_worker
+logsums:
+  tour_mode_choice: tour_mode_choice.yaml
+logsum_inputs:
+  tour_mode_choice:
+    tour_type: ''
+    is_tour: false
+    number_of_participants: 1
+    ptype: 1
+    transit_pass_ownership: 0
+    transit_pass_subsidy: 0
+    duration: 0
+sample:
+  size: 30
+  cap_at_available: true
+utilities:
+- p.coef_dist_atwork * od.DIST
+- p.coef_dist_squared_atwork * min(max(od.DIST, 0), 20) ** 2
+- p.coef_dist_cubed_atwork * min(max(od.DIST, 0), 20) ** 3
+- p.coef_dist_logged_atwork * log(1 + od.DIST)
+- |-
+  p.coef_size_variable_atwork * log(1 + p.size_e04_whole * dest.e04_whole + p.size_e05_retail * dest.e05_retail + p.size_e09_finan * dest.e09_finan + p.size_e12_admsvc * dest.e12_admsvc + p.size_e13_edusvc * dest.e13_edusvc + p.size_e14_medfac * dest.e14_medfac + p.size_e15_hospit * dest.e15_hospit + p.size_e18_pubadm * dest.e18_pubadm + p.size_tot_hhs * dest.tot_hhs)
+- p.coef_mode_choice_logsum_atwork * logsum.tour_mode_choice
+availability: |-
+  dest.e04_whole + dest.e05_retail + dest.e09_finan + dest.e12_admsvc + dest.e13_edusvc + dest.e14_medfac + dest.e15_hospit + dest.e18_pubadm + dest.tot_hhs > 0

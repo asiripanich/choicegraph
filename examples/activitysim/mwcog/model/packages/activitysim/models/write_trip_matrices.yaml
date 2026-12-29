@@ -1,0 +1,10 @@
+with:
+  tables:
+    auto_trips_{period}.omx: {DRIVEALONE: DRIVEALONE, SHARED2: SHARED2, SHARED3: SHARED3}
+    nm_trips_{period}.omx: {WALK: WALK, BIKE: BIKE}
+    trn_trips_{period}.omx: {WALK_AB: WALK_AB, WALK_BM: WALK_BM, WALK_MR: WALK_MR, WALK_CR: WALK_CR, PNR_AB: PNR_AB,
+      PNR_BM: PNR_BM, PNR_MR: PNR_MR, PNR_CR: PNR_CR, KNR_AB: KNR_AB, KNR_BM: KNR_BM, KNR_MR: KNR_MR, PNRE_AB: PNRE_AB,
+      PNRE_BM: PNRE_BM, PNRE_MR: PNRE_MR, PNRE_CR: PNRE_CR, KNRE_AB: KNRE_AB, KNRE_BM: KNRE_BM, KNRE_MR: KNRE_MR}
+    sb_trips_{period}.omx: {SCHOOLBUS: SCHOOLBUS}
+  periods: {AM: am, MD: md, PM: pm, NT: nt}
+  named: '{table}'

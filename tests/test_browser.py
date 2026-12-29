@@ -943,6 +943,23 @@ def test_the_names_of_a_formula_show_in_words_as_names_or_as_the_text_of_the_fil
     assert term.inner_text() == "p.b_pass * transit_pass"
 
 
+def test_what_the_colours_mean_does_not_move_revert_all_when_it_comes(app, page):
+    go(page, app, "travel.tour_mode")
+    page.get_by_label(re.compile("^B pass")).first.click()
+    page.keyboard.type("1.1")
+    page.keyboard.press("Enter")
+    sees(page, "1 number changed", ".savebar")
+    page.locator(".savebar .legend").wait_for()
+    with_it, without = page.evaluate("""() => {
+        const bar = document.querySelector(".savebar"), left = () => bar.querySelector(".right").lastElementChild.getBoundingClientRect().left;
+        bar.querySelector(".mut").textContent = "in 1 model, in scenario more_train and in calibration more_train";
+        const there = left();
+        bar.querySelector(".legend").remove();
+        return [there, left()];
+    }""")
+    assert with_it == without
+
+
 def test_the_segments_have_their_name_and_the_names_of_formulas_their_switch_in_the_head_of_the_table(starter, page):
     go(page, starter, "activitysim.tour_mode_choice")
     how, purposes = page.get_by_role("group", name="How the names show"), page.get_by_role("group", name="Purpose")
@@ -3298,6 +3315,122 @@ def test_a_calibration_is_a_scenario_that_leads_to_its_report(calibrated, page):
     sees(page, "From the calibration modes")
     page.get_by_role("button", name="See it, and accept").first.click()
     page.get_by_role("button", name="Accept these numbers").wait_for()
+
+
+def test_a_coefficient_has_one_value_for_all_its_numbers_or_each_its_own(app, page, city):
+    """In a scenario: wtp_ivt has a number for each of three options."""
+    file = city / "scenarios/short_walks.yaml"
+    given = lambda: yaml.safe_load(file.read_text(encoding="utf-8")).get("coefficients")
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="Change something else").click()
+    page.get_by_role("button", name="A coefficient").click()
+    page.get_by_label("Find", exact=True).fill("wtp_ivt")
+    page.get_by_role("button", name=re.compile("^wtp_ivt")).click()
+    every = cell(page, "All 3 numbers of wtp_ivt", "short_walks")
+    every.wait_for()
+    here = "(at) => document.activeElement && document.activeElement.getAttribute('aria-label') === at"
+    page.wait_for_function(here, arg="All 3 numbers of wtp_ivt in short_walks")
+    sees(page, "A value here is for all 3 numbers.", ".scn-tip")
+    types(page, every, "0.1")
+    sees(page, "all 3 numbers are 0.1 now.", ".savebar")
+    once(page, given, lambda got: got == {"tour_mode": {"wtp_ivt[*]": 0.1}})
+
+    every.click()
+    page.get_by_role("button", name="Give each its own value").click()
+    page.wait_for_function(here, arg="wtp_ivt for Train in short_walks")
+    page.keyboard.type("0.3")
+    page.keyboard.press("Enter")  # to the next one
+    page.wait_for_function(here, arg="wtp_ivt for Bus in short_walks")
+    sees(page, "wtp_ivt in short_walks, Train: 0.3 now. It was 0.1. The other numbers stay as they are.", ".savebar")
+    once(page, given, lambda got: got == {"tour_mode": {"wtp_ivt[*]": 0.1, "wtp_ivt[train]": 0.3}})
+    sees(page, "all 3 changed", ".num-mixed")
+    page.keyboard.type("x0.5")
+    page.keyboard.press("ArrowDown")
+    sees(page, "Bus: 0.05 now.", ".savebar")
+    cell(page, "wtp_ivt for Ferry", "short_walks").focus()
+    clipped(page, "paste", "0.7\n0.8\n")
+    sees(page, "there are not so many from here on. Nothing changed.", ".savebar")
+    types(page, cell(page, "wtp_ivt for Ferry", "short_walks"), "")
+    sees(page, "Ferry: as in the project again, 0.12.", ".savebar")
+    once(page, given, lambda got: got == {"tour_mode": {"wtp_ivt[train]": 0.3, "wtp_ivt[bus]": 0.05}})
+
+    page.get_by_role("button", name="Close the 3 numbers").click()
+    sees(page, "Train: 0.3; Bus: 0.05", ".num-mixed")
+    page.get_by_role("button", name=re.compile("^2 of 3 changed")).click()
+    page.wait_for_function(here, arg="wtp_ivt for Train in short_walks")
+    page.get_by_role("button", name="One value for all").click()
+    page.wait_for_function(here, arg="All 3 numbers of wtp_ivt in short_walks")
+    page.keyboard.type("0.2")
+    page.keyboard.press("Enter")
+    once(page, given, lambda got: got == {"tour_mode": {"wtp_ivt[*]": 0.2}})
+    sees(page, "all 3 numbers are 0.2 now.", ".savebar")
+    page.get_by_role("button", name="Undo All 3 numbers of wtp_ivt in short_walks").click()
+    once(page, given, lambda got: got is None)
+
+
+def test_the_numbers_of_two_keys_are_a_table_of_one_scenario_at_a_time(app, page, city):
+    file, rows = city / "scenarios/short_walks.yaml", city / "scenarios/short_walks_tour_mode.csv"
+    file.write_text("coefficients: {tour_mode: {'asc[low/bus]': 3}}\n", encoding="utf-8")
+    (city / "scenarios/shorter.yaml").write_text("extends: short_walks\n", encoding="utf-8")
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="1 of 10 changed of asc in short_walks").click()
+    table = page.get_by_role("region", name="The numbers of asc")
+    bus = cell(table, "asc for Low, Bus", "short_walks")
+    page.wait_for_function("() => document.activeElement.value === '3'")
+    assert [h.strip() for h in table.locator("thead th").all_inner_texts()] == ["Low", "High", "Any other"]
+    page.keyboard.press("Escape")
+    bus.click()
+    page.keyboard.type("4")  # over the 3, not after it
+    page.keyboard.press("Enter")
+    once(page, lambda: "asc[low/bus]: 4" in file.read_text(encoding="utf-8").replace("'", ""))
+
+    table.get_by_role("button", name="Low", exact=True).click()  # the whole column
+    sees(page, "3 numbers", ".num-bar")
+    table.get_by_label("A value for all of them").fill("x2")
+    table.get_by_role("button", name="Change all 3").click()
+    sees(page, "3 numbers are changed.", ".savebar")
+    for option, now in {"Shared ride": "-3", "Train": "0.2", "Bus": "8"}.items():
+        assert cell(table, f"asc for Low, {option}", "short_walks").input_value() == now
+    train, high = cell(table, "asc for any other, Train", "short_walks"), page.locator(".num-table td.none").first
+    assert high.is_visible()  # there is no number for high incomes and trains
+    walk = cell(table, "asc for any other, Walk", "short_walks")
+    a, b = train.bounding_box(), walk.bounding_box()
+    page.mouse.move(a["x"] + 9, a["y"] + 9)
+    page.mouse.down()
+    page.mouse.move(b["x"] + 9, b["y"] - 9)
+    page.mouse.move(b["x"] + 9, b["y"] + 9)
+    page.mouse.up()
+    sees(page, "4 numbers", ".num-bar")
+    table.get_by_label("A value for all of them").fill("0")
+    page.keyboard.press("Enter")
+    once(
+        page, lambda: rows.exists() and "asc,*/train,0\n" in rows.read_text(encoding="utf-8")
+    )  # its name is of several
+    sees(page, "4 numbers are changed.", ".savebar")
+    table.get_by_role("button", name="shorter").click()
+    theirs = cell(table, "asc for Low, Bus", "shorter")
+    assert (theirs.input_value(), theirs.get_attribute("title")) == ("", "8, from short_walks")
+    table.get_by_role("button", name="short_walks").click()
+    table.get_by_label("Only what is changed").check()
+    assert table.locator("tbody tr").count() == 5 and table.locator("thead th").count() == 2
+    table.get_by_role("button", name="Low", exact=True).click()
+    table.get_by_role("button", name="As in the project again").click()
+    sees(page, "3 numbers are as in the project again.", ".savebar")
+    page.get_by_role("button", name="Revert all").click()
+
+
+def test_the_numbers_of_a_coefficient_on_a_phone(app, page, city):
+    (city / "scenarios/short_walks.yaml").write_text(
+        "coefficients: {tour_mode: {'asc[low/bus]': 3, 'wtp_ivt[*]': 1}}\n", encoding="utf-8"
+    )
+    page.set_viewport_size({"width": 390, "height": 800})
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="1 of 10 changed of asc in short_walks").click()
+    page.get_by_role("region", name="The numbers of asc").wait_for()
+    page.get_by_role("button", name="Show the 3 numbers").click()
+    types(page, cell(page, "wtp_ivt for Bus", "short_walks"), "0.5")
+    once(page, lambda: "wtp_ivt[bus]" in (city / "scenarios/short_walks.yaml").read_text(encoding="utf-8"))
+    assert page.evaluate("() => document.documentElement.scrollWidth") == 390
 
 
 def test_scenarios_on_a_phone_keep_the_names_in_sight(app, page, city):

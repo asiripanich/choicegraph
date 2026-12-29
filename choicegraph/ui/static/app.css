@@ -518,6 +518,7 @@ p.nbar { padding-top: 12px; }
 .savebar:has(> .says) { flex-wrap: wrap; row-gap: 4px; }
 .savebar > .says { flex: 1 0 100%; }
 .savebar > .legend + .right { margin-left: 0; }
+.savebar.dirty > .right { flex: none; }  /* the words and the legend give way: a button that moved when the legend came would miss a click */
 .page > .savebar { container-type: inline-size; }
 .savebar.dirty .far { display: none; }
 .savebar.dirty > .legend { flex: 0 9999 auto; height: 20px; overflow: hidden; flex-wrap: wrap; justify-content: flex-end; }  /* what does not fit goes to a second line, which is out of sight */
@@ -1173,6 +1174,7 @@ details.summary summary { cursor: pointer; }
 }
 @media (max-width: 900px) {
   .page { scroll-padding-bottom: 88px; }  /* the bar in two lines */
+  .savebar.dirty > .right { flex: 0 1 auto; }
   .rail { width: 190px; }
   .top { height: auto; min-height: 52px; flex-wrap: wrap; padding: 6px 12px; }
   .ext { display: none; }

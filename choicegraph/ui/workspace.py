@@ -70,6 +70,7 @@ OPS = {
         ),
         "scenario_sheet",
     ),
+    "set_numbers": "scenario_numbers",
     "keep_found": "find",
 }
 
