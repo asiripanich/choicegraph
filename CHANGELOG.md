@@ -8,6 +8,13 @@ can change between releases, and no compatibility shims are kept.
 - **The four MTC examples are in one folder, `examples/mtc`.** `mtc_small` is now `examples/mtc/loop`, `mtc_region` is `examples/mtc/loop-region`, `mtc_estimation` is `examples/mtc/estimate`
   and `mtc_segments` is `examples/mtc/shares`. The new [`examples/README.md`](examples/README.md) says which example to open for what. A run of the small loop is now of a project named
   `loop`, and of the fractional one `shares`. No choice changes.
+- **The Explain tab of the browser app begins with what a choice became, where a later step changed it.** A child whom a parent drives to school stood under the heading **School bus**, the mode that the child's own trip had chosen,
+  while the timeline showed a car. The heading is now **Shared car, 2**, with why it changed, and below it stands what the child would have chosen alone, with its chance. It is the same for a place, an hour or a number of stops,
+  and a trip leads to the choice of its place also where that was changed. A project says why its own step changes a choice under `changes:` of its `words.yaml` ([One choice](docs/ui-results.md#one-choice)).
+- **`choicegraph explain` says what a choice became, where a later step changed it.** It said that this child took the school bus, and nothing of the car. The answer now begins with what the run ended with and the step that did it. An answer
+  about many choices, `--shares` too, has a note with how many of them a later step changed ([When a later step changed the choice](docs/explain.md#when-a-later-step-changed-the-choice)).
+- **The mandatory tour steps have a group of their own.** In the Brisbane example and the MTC and SANDAG starters, how many work and school tours a person makes, and when, moved from the stage `daily_pattern` to
+  `mandatory_tours`; `daily_pattern` holds the day pattern (`cdap`) alone, so a `run:` that names `activitysim.daily_pattern` by itself runs only that. No result changes.
 - **An AI chat shows roads and transit lines on a map.** Ask which roads are full or which lines gain riders, and a map comes into the chat of a program that can show one: zoom it, click a road or a line, and pick
   another time of day. It has the look of the browser app's own, and no numbers by zone or of fewer than 20 vehicles or riders ([Roads and lines on a map](docs/ai-chat.md#roads-and-lines-on-a-map)).
 - **An AI chat opens the browser app straight on a map.** Ask it for a road, a transit line or where people change, and the app opens on that map, close to the road or line, in the time of day that you named
@@ -19,15 +26,24 @@ can change between releases, and no compatibility shims are kept.
   try, and two estimations on 5,000 homes of the travel survey. It leaves out the traffic on the roads, and too few people walk there ([Two examples](docs/in-your-browser.md#two-examples)).
   `python examples/brisbane/small.py` cuts its data from the whole example.
 - **Estimate it works in that page.** An estimation could not start inside a browser tab, where no program starts another. It now runs beside the app, as a run does. A CSV file of 1 MB or more stopped the app there, and is read.
+- **Who gains works in that page**, for the scenarios of both examples, with the numbers of an installed choicegraph. It said "emscripten does not support processes", as it starts a second Python on a computer. In a narrow window
+  the black bar no longer takes half of the page.
 - **Several ways to write a model can be fitted to one survey and compared, and one of them made the project's.** A *specification* is a copy of a model with other terms, nests or attributes, in
   `estimations/NAME/specifications/`. `choicegraph estimate NAME --new SPEC` makes one, `--specification SPEC` fits it, and `--compare` says which explains better what people chose, with BIC and a test (a likelihood ratio when one is a
   special case of the other, else Vuong's test). `--specification SPEC --accept` puts it in place of the project's model, keeps the old one, and lists what to fit, calibrate and run again. `--keep-as SCENARIO` makes it a scenario.
   The estimation page of the app does all of it under **Specifications**, and tries one in a run first ([Compare specifications](docs/compare-specifications.md)).
+- **Two specifications beside each other on the page of an estimation no longer stop now and then with an error.** The page asks for the list and for a pair at the same moment, and one could read the kept comparison while the other was still
+  writing it. It is now written beside its place and put there whole.
+- **A parent and the children in the car are drawn together under Explain.** A run knows the hour of a trip, and the page picks the minute. It did so for each person alone, so a mother left at 6:05 and the son she
+  drives to school at 6:40. They now leave and arrive at the same minute on the timeline, on the map and as the day plays, also in the runs that you have. No result changes.
 - **A scenario can bring its own copy of a model.** `specs: car_nest` names a folder beside the scenario's file, laid out as the project's `packages/`, with the specs and coefficients that the run reads in place of the
   project's: another term, another nest or another attribute. Every step and logsum that reads the model gets it, the saved run keeps it, and a scenario that starts from it has it too, so a policy is compared on the
   same model. The steps stay the project's ([With terms of its own](docs/other-terms.md)).
 - **`choicegraph compare NAME --benefits` says which way the money goes and which way the minutes.** Where some gain and others lose, all together can lose money and gain time, as money is worth less to those
   who have more of it. It said "lose $0.01 a day on average, worth 1.2 minutes" where they gain 1.2 minutes. The page **Who gains** of the browser app had the sign right, and now says it in words too.
+- **The browser app says "Taken out of the run" only of a step that you took out.** A project that looked like the MTC starter, such as Brisbane, had steps of that starter there which it never had. They are under
+  **Add a step**, now also those that need no file, such as `school_escort_tour_modes`. The app keeps a note of what it took out of a package of your own (`.choicegraph/taken_out.json`), so **Put back** is there after a
+  restart, with the place that the step had ([Settings and run order](docs/ui.md#settings-and-run-order)).
 - **The browser app says which version it is, and the app in your browser opens the others.** Beside its name stands the number of a release, or `dev` and the commit, linked to it on GitHub. In the app in your browser a click on it
   lists the releases that have that page. Each opens in a new tab, so what you changed stays ([Which version you are on](docs/in-your-browser.md#which-version-you-are-on)).
 - **The Scenarios tab of the browser app changes each number of a coefficient.** A coefficient with several numbers, such as one for each purpose, is one row: type one value for all of them, or open the row and
@@ -41,8 +57,13 @@ can change between releases, and no compatibility shims are kept.
   **Words**, **Names** and **Text** are a small grey switch in the head of the table, beside **Term**, and stay in sight as the table scrolls. What the colours mean stands in the bar under the table. On a phone each kind of
   segment is one row that scrolls sideways ([Reading a model](docs/ui.md#reading-a-model)).
 - **What an edit wrote shows in the browser app with its answer, not before it.** A new nest could show while the options that it was made of were still picked, so that the next move took them along and was refused.
+- **A click made right after an edit is not lost in the browser app.** On a slow machine the keyboard could go back to what was edited while the next button was being pressed, such as **Delete**: its form
+  closed and nothing happened.
+- **A click on a grey decision says why it can't be shown.** In **What they could choose**, **On a map** and **What did what** of the browser app the reason was only in the small text that shows when the mouse rests on the name
+  ([What people could choose](docs/ui-results.md#what-people-could-choose)).
 - **An edit in the browser app no longer gives way for a moment to what was read before it.** On a slow machine, an older answer could come after the next edit: the number that had just been typed jumped back, and an **Undo**
   pressed then said "the change is not there any more".
+- **The browser app opens a model whose alternatives are a grid of numbers**, such as `trip_departure_choice` of ActivitySim's model for Atlanta (`alternatives_from: {grid: ...}`). Its page said only `TypeError: unhashable type: 'dict'`.
 - **A term can be dragged to the top of the table in Firefox.** Held over the head of the table, it found no row to land before, for a head whose height is no whole number of pixels.
 - **In the Brisbane example a parent really drives the child to school.** Each child under 18 goes with a parent on the way to work, with a parent who drives only for it, or with nobody of the home,
   there and back. Two new models choose it, after the hours of the school and before the hours of work, so work fits around it, brothers and sisters share the car, and the car is out with that parent. For 93 of 100 rides of children to and from school someone of the home is on the road at that hour. It was 37, and the survey has 96.
@@ -76,6 +97,10 @@ can change between releases, and no compatibility shims are kept.
   wrote `same_county`. A name that the app makes up begins with `coef_` where the others do, and no longer with `dist_` or `size_`.
 - **A skim has a picture of its own in a formula:** two pins and the way between them, as it says something of the way from one zone to another. It had a clock, also where it is a distance or a cost.
 - **The small buttons under a formula that is being written show all of their word.** Under **Go on with**, ×, +, − and / were cut off on the right, and `and` and `or` read `a..` and `o`.
+- **The panel of a person on Explain always says the time that the clock shows.** A time set in the instant that the panel opened was missed: the clock said 4:00, and the panel where the person is at 8:44, until the clock moved
+  again.
+- **A calibration stopped with Ctrl-C at an unlucky moment can always be carried on.** Stopped in the instant that it wrote the scenario of a pass, it left an empty `scenarios/NAME.yaml`. Every later calibration of that name,
+  and `--resume`, then said that the project has a scenario of its own there, until the file was deleted.
 - **`choicegraph list` shows the sample of the runs behind a question**, such as `choicegraph compare NAME --parts`. It said `all` also where they had 1,000 households.
 
 ## 0.5.0 (2026-12-29)

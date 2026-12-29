@@ -248,9 +248,9 @@ A piece of a line whose `road_link` names a link of the road network takes that 
 `delay` (the minutes a bus adds to a car's), so buses on streets slow down with the traffic; other pieces keep
 their `minutes`. Each class in each period is a run of optimal strategies to every zone, so the skims cost about
 1 s a class and period on 25 zones and about 9 s on 4 cores on MTC's 1,454 zones (MTC's 1,369 lines): five classes
-in five periods take 4 to 6 minutes on the region, before the loop. A pass then works out only the periods whose buses changed
+in five periods take about 7 minutes on the region, before the loop. A pass then works out only the periods whose buses changed
 (`skim_again`, below). Each class and period is written as soon as it is
-found, so the skims never sit in memory together (the region run peaks at 2.6 GB with 50,000 households).
+found, so the skims never sit in memory together (the region run peaks at 3.6 GB with 50,000 households).
 
 Only the buses that share roads with cars change from pass to pass, and in quiet periods and later passes they hardly do.
 With `skim_again: 1`, a period keeps the skims it has until some line takes over a minute more or less than when they were
@@ -265,7 +265,7 @@ line by less than this, set it to 0 in both.
 
 The picture is of the Bay Area with 50,000 households: the four passes skim 9 periods between them.
 
-With both, the start of the roads and the skims kept, the whole loop on that run takes 6 minutes with roads only, and 32 minutes with
+With both, the start of the roads and the skims kept, the whole loop on that run takes 6 minutes with roads only, and 39 minutes with
 transit.
 
 ## Transit assignment

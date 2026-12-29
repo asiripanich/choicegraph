@@ -5,18 +5,19 @@ calibrating home_6
   note: home_all_day is counted from each rerun, up to cdap, the last step that changes what it reads. It has drawing noise, and what a shift does to it is learned from pass to pass. Expect more passes
 pass 1: 0 of 1 target rows inside, the furthest gap at 3.80 tolerances (0.1 s)
   counted: home_all_day is 0.041 against 0.06
-  solved in 0.0 s (0 model calls): expects the furthest gap at 0.13 tolerances
-pass 2: 0 of 1 target rows inside, the furthest gap at 2.36 tolerances (0.1 s)
-  counted: home_all_day is 0.0482 against 0.06
+  solved in 0.0 s (0 model calls): expects the furthest gap at 0.17 tolerances
+pass 2: 0 of 1 target rows inside, the furthest gap at 2.44 tolerances (0.1 s)
+  counted: home_all_day is 0.0478 against 0.06
   solved in 0.0 s (0 model calls): expects the furthest gap at 0.03 tolerances
-pass 3: 0 of 1 target rows inside, the furthest gap at 9.24 tolerances (0.1 s)
-  counted: home_all_day is 0.1062 against 0.06
-  solved in 0.0 s (0 model calls): expects the furthest gap at 0.02 tolerances
+pass 3: 0 of 1 target rows inside, the furthest gap at 10.84 tolerances (0.1 s)
+  counted: home_all_day is 0.1142 against 0.06
+  solved in 0.0 s (0 model calls): expects the furthest gap at 0.04 tolerances
 pass 4: 1 of 1 target rows inside, the furthest gap at 0.96 tolerances (0.1 s)
   counted: home_all_day is 0.0552 against 0.06
-pass 4 is kept and run to the end, the run that is saved (11.1 s)
-done in 19.5 s after 4 passes: 1 of 1 target rows inside (every calibrated target row is inside its tolerance)
-  home together: +0.5335
+  measured how far the targets hold each shift in 0.0 s
+pass 4 is kept and run to the end, the run that is saved (13.5 s)
+done in 27.2 s after 4 passes: 1 of 1 target rows inside (every calibrated target row is inside its tolerance)
+  home together: +0.5325
 saved the calibrated run to myregion/runs/home_6; what the calibration did is in myregion/runs/home_6/calibration/report.html
 as the saved run drew them (a drawn value differs from its expected one by drawing noise):
   targets: home_all_day: 1 of 1 target rows inside
@@ -29,18 +30,19 @@ calibrating home_8
   note: home_all_day is counted from each rerun, up to cdap, the last step that changes what it reads. It has drawing noise, and what a shift does to it is learned from pass to pass. Expect more passes
 pass 1: 0 of 1 target rows inside, the furthest gap at 7.80 tolerances (0.1 s)
   counted: home_all_day is 0.041 against 0.08
-  solved in 0.0 s (0 model calls): expects the furthest gap at 0.11 tolerances
-pass 2: 0 of 1 target rows inside, the furthest gap at 1.68 tolerances (0.1 s)
-  counted: home_all_day is 0.0716 against 0.08
-  solved in 0.0 s (0 model calls): expects the furthest gap at 0.09 tolerances
-pass 3: 0 of 1 target rows inside, the furthest gap at 3.00 tolerances (0.1 s)
-  counted: home_all_day is 0.095 against 0.08
-  solved in 0.0 s (0 model calls): expects the furthest gap at 0.21 tolerances
+  solved in 0.0 s (0 model calls): expects the furthest gap at 0.15 tolerances
+pass 2: 0 of 1 target rows inside, the furthest gap at 1.76 tolerances (0.1 s)
+  counted: home_all_day is 0.0712 against 0.08
+  solved in 0.0 s (0 model calls): expects the furthest gap at 0.10 tolerances
+pass 3: 0 of 1 target rows inside, the furthest gap at 3.12 tolerances (0.1 s)
+  counted: home_all_day is 0.0956 against 0.08
+  solved in 0.0 s (0 model calls): expects the furthest gap at 0.22 tolerances
 pass 4: 1 of 1 target rows inside, the furthest gap at 0.04 tolerances (0.1 s)
-  counted: home_all_day is 0.0798 against 0.08
-pass 4 is kept and run to the end, the run that is saved (11.0 s)
-done in 19.5 s after 4 passes: 1 of 1 target rows inside (every calibrated target row is inside its tolerance)
-  home together: +0.7680
+  counted: home_all_day is 0.0802 against 0.08
+  measured how far the targets hold each shift in 0.0 s
+pass 4 is kept and run to the end, the run that is saved (13.0 s)
+done in 26.8 s after 4 passes: 1 of 1 target rows inside (every calibrated target row is inside its tolerance)
+  home together: +0.7698
 saved the calibrated run to myregion/runs/home_8; what the calibration did is in myregion/runs/home_8/calibration/report.html
 as the saved run drew them (a drawn value differs from its expected one by drawing noise):
   targets: home_all_day: 1 of 1 target rows inside
@@ -53,17 +55,19 @@ calibrating home_2
   note: home_all_day is counted from each rerun, up to cdap, the last step that changes what it reads. It has drawing noise, and what a shift does to it is learned from pass to pass. Expect more passes
 pass 1: 0 of 1 target rows inside, the furthest gap at 4.20 tolerances (0.1 s)
   counted: home_all_day is 0.041 against 0.02
-  solved in 0.0 s (0 model calls): expects the furthest gap at 0.03 tolerances
+  solved in 0.0 s (0 model calls): expects the furthest gap at 0.02 tolerances
 pass 2: 0 of 1 target rows inside, the furthest gap at 3.20 tolerances (0.1 s)
   counted: home_all_day is 0.036 against 0.02
   solved in 0.0 s (0 model calls): expects the furthest gap at 0.15 tolerances
 pass 3: 0 of 1 target rows inside, the furthest gap at 2.68 tolerances (0.1 s)
   counted: home_all_day is 0.0334 against 0.02
   solved in 0.0 s (0 model calls): expects the furthest gap at 1.92 tolerances
-pass 4: 0 of 1 target rows inside, the furthest gap at 2.64 tolerances (0.1 s)
+pass 4: 0 of 1 target rows inside, the furthest gap at 2.64 tolerances (0.2 s)
   counted: home_all_day is 0.0332 against 0.02
-pass 4 is kept and run to the end, the run that is saved (11.5 s)
-done in 20.0 s after 4 passes: 0 of 1 target rows inside (a shift is at its limit and the others can do no more)
+  measured how far the targets hold each shift in 0.0 s
+pass 4 is kept and run to the end, the run that is saved (14.0 s)
+warning: the targets barely hold 1 of the 1 shifts: home together (-5, could be 10 off). Such a shift could be that far from its value, the others making up for it, before the target rows came out one tolerance further off. Add a target that tells it from the others, give its cells one shift with others, or leave it out
+done in 27.8 s after 4 passes: 0 of 1 target rows inside (a shift is at its limit and the others can do no more)
   home together: -5.0000 (at its limit)
 saved the calibrated run to myregion/runs/home_2; what the calibration did is in myregion/runs/home_2/calibration/report.html
 as the saved run drew them (a drawn value differs from its expected one by drawing noise):

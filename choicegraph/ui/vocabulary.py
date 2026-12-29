@@ -196,10 +196,16 @@ class Vocabulary:
                 out[table] = {**look, "tint": str(n) if n <= TINTS else "here"}
             else:  # a table that only lists what can be chosen, or looked up
                 out[table] = {**look, "word": "option", "tint": "option"}
-        options = self.raw.get("alternatives_from")
+        options = self.options
         if options and options not in out:  # entities.yaml does not declare it yet
-            out[str(options)] = {"word": "option", "short": "", "icon": "table", "tint": "option"}
+            out[options] = {"word": "option", "short": "", "icon": "table", "tint": "option"}
         return out
+
+    @property
+    def options(self) -> str | None:
+        """The table that the alternatives are rows of. A spec may write them out instead, as a grid of numbers."""
+        table = self.raw.get("alternatives_from")
+        return table if isinstance(table, str) else None
 
     def owner(self, found: "Meaning", far: int = 0) -> str:
         """The table whose data a name is: of a column its own, or that of the column it is by a new name; of a formula the one
@@ -209,7 +215,7 @@ class Vocabulary:
         if found.kind == "constant":
             return CONSTANTS
         if found.kind == "alternative's column":
-            return str(self.raw.get("alternatives_from") or HERE)
+            return self.options or HERE
         if found.column is not None:
             other = self._other(found) if far < _FAR else None
             return self.owner(other, far + 1) if other is not None else found.column[0]
@@ -318,9 +324,9 @@ class Vocabulary:
             says, which = _WAYS[leg]
             alone = leg == "od" and not {*legs} & self.read - {leg}
             out.append(Place(leg, SKIMS, [leg], says, leg in ("od", "do") or leg in self.read, "" if alone else which))
-        options = raw.get("alternatives_from")
+        options = self.options
         if options in self.entities and options != ZONES:
-            out.append(Place("alt", str(options), ["alt"], "the option", True))
+            out.append(Place("alt", options, ["alt"], "the option", True))
         if isinstance(raw.get("logsums"), dict):
             out.append(Place("logsum", HERE, ["logsum"], "the logsum of another choice", True))
         if isinstance(raw.get("sequence"), dict) and raw["sequence"].get("timetable"):

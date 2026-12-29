@@ -1704,7 +1704,7 @@ def cmd_explain(args) -> int:
         show(why_words.against_the_model(table))
         return 0
     if args.shares:
-        show(why_words.shares(project.log._names(args.model), q.shares()))
+        show(why.shares(project, q))
         return 0
     where = {k: v for k, v in filters.items() if k != "model"}
     show(why.explain(project, args.model, args.top, args.detail, change or bool(args.what_if), **where).marked)

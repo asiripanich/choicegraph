@@ -61,7 +61,7 @@ version from the whole one.
 
 1. **Change a number.** Under **Models**, open any step and click a number, such as the one for bikes in `tour_mode_choice`.
 2. **Run it.** Under **Run**, press **Start the run**. Every household chooses again, in about half a minute.
-3. **Compare.** Under **Results**, tick your run beside `base`: who changed, and to what.
+3. **Compare.** Under **Results**, tick your run beside `base`: who changed, and to what. For a scenario, [**Who gains**](who-gains.md) says it in money or minutes, after some seconds the first time.
 4. **Ask why.** Under **Explain**, follow one household through its day on a map, and click a trip to see why it was chosen.
 5. **Keep it.** Press **Download this project** on the black bar.
 
@@ -119,11 +119,11 @@ worker, which does the run and sends its progress and results back. Stopping the
 - **On a phone or a tablet** the app takes less, about 1 GB in Chrome and 1.7 GB in Safari, and waits while a run goes: the black bar names the step it is at, and a run can't be stopped.
   We tried the Bay Area on an iPhone, and Brisbane only at the size of a phone, where it took less memory. A phone ends a page that takes too much memory, so an older one may not finish a run.
 
-  <img src="_static/in-your-browser-phone.png" width="520" alt="The Run screen on a phone: while a run goes, the black bar names the step it is at; after it, the finished run is under the form">
+  <img src="_static/in-your-browser-phone.png" width="520" alt="The Run screen on a phone: while a run goes, the black bar names the step it is at; after it, run-2 is finished, and each step has its time">
 
 - **The choices are the same** as those of an installed choicegraph: a test holds every share of all 45 steps to them.
-- **What is left out:** a run uses one core, so Memory and Workers stay empty, and there is no road assignment. The project is one of the two examples; you can't bring your
-  own files yet.
+- **What is left out:** a run uses one core, so the form has no **Memory, cores, checkpoints**, and there is no road assignment. What makes many runs needs choicegraph on a computer: studies, other
+  seeds, [the value that meets a goal](find-a-value.md), and which change of a scenario did what. The project is one of the two examples; you can't bring your own files yet.
 
 <details>
 <summary>How it is made</summary>

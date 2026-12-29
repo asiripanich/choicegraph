@@ -5,8 +5,8 @@
   [1mcoef_ivt   [0m  10 numbers of tour_mode_choice  sd 10%
 100 draws, for the project and for free_transit: 203 runs, saved to runs/fares_and_fuel
 [1mbase_000[0m, the project as it is; how far it is: [36mruns/fares_and_fuel/runs/base_000/run.log[0m
-base_000: [1;32mfinished[0m in 22 s, 0.5 GB
-4 runs at once (0.5 GB each estimated, in 10.8 GB), 1 of 4 cores each; 202 to go
-1 of 202 runs done, [36mabout 34 min left[0m
+base_000: [1;32mfinished[0m in 19 s, 0.5 GB
+4 runs at once (0.5 GB each estimated, in 14.5 GB), 1 of 4 cores each; 202 to go
+1 of 202 runs done, [36mabout 19 min left[0m
 ...
-198 of 202 runs done, [36mabout 21 s left[0m
+199 of 202 runs done, [36mabout 22 s left[0m

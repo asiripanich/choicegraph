@@ -4,6 +4,7 @@ import polars as pl
 import pytest
 
 import choicegraph
+import day_project
 import sequence_project
 import shadow_project
 from choicegraph import DataError, SpecError
@@ -279,3 +280,56 @@ def test_an_answer_is_marked_for_colour_and_reads_the_same_without(plain):
         assert told.marked != told.text == bare(told.marked)
     took = plain.log.models["tour_mode"].labels[plain.log.choices("tour_mode")["option"][0]]
     assert mark("taken", took) in plain.explain("tour_mode", key=key).marked
+
+
+@pytest.fixture(scope="module")
+def changed(tmp_path_factory):
+    """A run whose later steps changed what its models chose (day_project.AFTER)."""
+    return day_project.run(day_project.make_changed(tmp_path_factory.mktemp("changed") / "project"))
+
+
+def test_a_choice_that_a_later_step_changed_begins_with_what_it_became(changed):
+    project = choicegraph.load(changed)
+    said = {
+        ("trip_mode_choice", 7101): "Trip 7101 ended with BUS: a later step, by_ferry, changed the choice.",
+        ("workplace_location", 71): "Person 71 ended with zone 15: a later step, moves_job, changed the choice.",
+        (
+            "tour_scheduling",
+            710,
+        ): "Tour 710 ended with 47: a later step, looks or earlier, changed the choice.",
+    }
+    for (model, key), first in said.items():
+        for how in ({}, {"detail": True}, {"what_if": True}):
+            lines = project.explain(model, key=key, **how).text.splitlines()
+            assert lines[0] == first and lines[1].startswith("It first took ")
+            assert not any("Note: a later step" in line for line in lines)
+    assert "ended with" not in project.explain("trip_mode_choice", key=7102).text  # one that nothing changed
+
+
+def test_several_choices_say_how_many_a_later_step_changed(changed, capsys):
+    project = choicegraph.load(changed)
+    chose = project.log.choices("trip_mode_choice")
+    after = chose.join(project.view("trips"), left_on="key", right_on="trip_id")
+    took = project.log._names("trip_mode_choice").option
+    other = [
+        key for key, option, mode in after.select("key", "option", "trip_mode").iter_rows() if took(option) != mode
+    ]
+    assert sorted(other) == [7101, 7103]
+    note = f"Note: a later step (by_ferry) changed 2 of these {chose.height} choices afterwards; the answer is about what the model chose."
+    for how in ({}, {"what_if": True}):
+        assert note in project.explain("trip_mode_choice", **how).text
+    assert main(["explain", str(changed), "trip_mode_choice", "--shares"]) == 0
+    assert note in capsys.readouterr().out
+    lines = project.explain("trip_mode_choice", tour=710).text.splitlines()
+    assert ["ended with BUS" in line for line in lines if line.startswith("  trip")] == [True, False, True]
+    assert "changed 2 of these 3 choices" in lines[-1]
+
+
+def test_a_model_that_cannot_be_called_says_that_its_choice_was_changed(changed, monkeypatch):
+    def refuse(*args, **kw):
+        raise SpecError("it has no spec of its own")
+
+    project = choicegraph.load(changed)
+    monkeypatch.setattr(type(project), "model", refuse)
+    text = project.explain("trip_mode_choice", key=7101).text
+    assert "Note: a later step (by_ferry) changed this choice to BUS afterwards;" in text

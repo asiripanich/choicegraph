@@ -157,8 +157,8 @@ $ choicegraph compare dearer_driving
 dearer_driving beside base
 
                               base  dearer_driving           change               range
-seconds                       20.4            22.9    +2.5 (+12.3%)                   -  
-peak memory (GB)             0.485           0.479   -0.006 (-1.2%)                   -  
+seconds                       16.1            18.4    +2.3 (+14.3%)                   -  
+peak memory (GB)             0.474           0.468   -0.006 (-1.3%)                   -  
 trips in the matrices       35,716          35,754    +37.8 (+0.1%)                   - *
 tours                       18,868          18,855      -13 (-0.1%)      -0.2% to +0.1% ?
 trips                       47,279          47,192      -87 (-0.2%)     -0.3% to -0.04%  

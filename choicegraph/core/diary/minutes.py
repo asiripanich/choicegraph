@@ -3,14 +3,15 @@
 A run gives every trip an hour, and no minute. To draw a day, each trip gets one here: late enough to come after the trip
 before it, with its travel time and a few minutes in between, and early enough to leave room for those that follow in the
 same hour. Within what is left the place comes from the trip's own number, so that a household looks the same each
-time it is opened, and not everybody leaves on the hour.
+time it is opened, and not everybody leaves on the hour. Trips that are made in one car, the driver's and those of who rides
+along, leave and arrive at the same minute.
 
 Trips that do not fit in their hour spill into the next, and are marked late.
 """
 
 from __future__ import annotations
 
-from collections.abc import Collection, Hashable, Mapping, Sequence
+from collections.abc import Collection, Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 STAY = 4  # minutes at a place, at the least
@@ -35,8 +36,20 @@ class Placed:
     late: bool = False  # it leaves after its hour is over
 
 
-def placed(legs: Mapping[int, Leg], days: Collection[Sequence[int]]) -> dict[int, Placed]:
-    """Each leg's minutes. days: the legs of each person, in the order they are made; one made together is in several."""
+def placed(
+    legs: Mapping[int, Leg], days: Collection[Sequence[int]], together: Iterable[Sequence[int]] = ()
+) -> dict[int, Placed]:
+    """Each leg's minutes. days: the legs of each person, in the order they are made; one made together is in several.
+    together: legs that are apart in the run and made in one car, all from the same hour."""
+    one = _as_one(legs, days, together)
+    its = {
+        key: max((legs[k] for k in legs if one[k] == key), key=lambda leg: leg.takes or 0) for key in {*one.values()}
+    }
+    at = _placed(its, [[one[key] for key in day] for day in days])
+    return {key: at[one[key]] for key in legs}
+
+
+def _placed(legs: Mapping[int, Leg], days: Collection[Sequence[int]]) -> dict[int, Placed]:
     takes = {key: leg.takes for key, leg in legs.items() if leg.takes is not None}
     takes = {**_nominal(legs, days), **takes}
     pairs = list(dict.fromkeys((a, b) for day in days for a, b in zip(day, day[1:])))
@@ -61,6 +74,28 @@ def placed(legs: Mapping[int, Leg], days: Collection[Sequence[int]]) -> dict[int
         leave = round(early + (late - early) * (0.2 + 0.55 * _part(key)))
         out[key] = Placed(leave, max(leave + 1, round(leave + takes[key])), early > leg.start + leg.slot - 1)
     return out
+
+
+def _as_one(legs: Iterable[int], days: Collection[Sequence[int]], together: Iterable[Sequence[int]]) -> dict[int, int]:
+    """Each leg -> the one that stands for all that are made with it. Two stay apart where somebody makes a leg after the one
+    and before the other, as nobody can do that in one car."""
+    one = {key: key for key in legs}
+
+    def comes_after(a: int, b: int) -> bool:
+        todo, seen = [a], {a}
+        while todo:
+            key = todo.pop()
+            then = {one[y] for day in days for x, y in zip(day, day[1:]) if one[x] == key} - seen
+            seen |= then
+            todo += then
+        return b in seen
+
+    for first, *others in together:
+        for other in others:
+            a, b = sorted((one[first], one[other]))
+            if not comes_after(a, b) and not comes_after(b, a):
+                one = {key: a if its == b else its for key, its in one.items()}
+    return one
 
 
 def _nominal(legs: Mapping[int, Leg], days: Collection[Sequence[int]]) -> dict[int, float]:

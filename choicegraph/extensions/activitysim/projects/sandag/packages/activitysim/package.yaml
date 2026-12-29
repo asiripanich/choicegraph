@@ -6,8 +6,9 @@ steps:
               external_workplace_location, school_location, workplace_location, transit_pass_subsidy,
               transit_pass_ownership, initialize_vehicles, vehicle_type_choice, scale_operating_cost,
               transponder_ownership, free_parking, telecommute_frequency, telecommute_status]
-  daily_pattern: [cdap, mandatory_tour_frequency, mandatory_tour_scheduling_work,
-                  mandatory_tour_scheduling_school, mandatory_tour_scheduling_univ]
+  daily_pattern: [cdap]
+  mandatory_tours: [mandatory_tour_frequency, mandatory_tour_scheduling_work, mandatory_tour_scheduling_school,
+                    mandatory_tour_scheduling_univ]
   school_escorting: [school_escort_participants, school_escorting_outbound, school_escorting_inbound,
                      school_escorting_outbound_cond, school_escort_tours]
   joint_tours: [joint_tour_frequency_composition, external_joint_tour_identification, joint_tour_participation,

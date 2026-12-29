@@ -7,7 +7,8 @@ steps:
   accessibility: [accessibility_peak, accessibility_offpeak]
   long_term: [school_location, workplace_location, auto_ownership, free_parking]
   vehicles: [initialize_vehicles, vehicle_type_choice]
-  daily_pattern: [cdap, mandatory_tour_frequency, mandatory_tour_scheduling_work, mandatory_tour_scheduling_school]
+  daily_pattern: [cdap]
+  mandatory_tours: [mandatory_tour_frequency, mandatory_tour_scheduling_work, mandatory_tour_scheduling_school]
   school_escorting: [school_escort_participants, school_escorting_outbound, school_escorting_inbound,
                      school_escorting_outbound_cond, school_escort_tours]
   joint_tours: [joint_tour_frequency, joint_tour_composition, joint_tour_participation, joint_tour_destination,

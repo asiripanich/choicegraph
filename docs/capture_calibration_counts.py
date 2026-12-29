@@ -121,7 +121,8 @@ def choicegraph(*words: str) -> str:
     return run.stdout
 
 
-def main(project: Path, out: Path) -> None:
+def ready(project: Path) -> None:
+    """The project with the run `truth`, the counts made up from it, and the calibration to them."""
     settings = project / "project.yaml"
     text = settings.read_text(encoding="utf-8")
     if FLOW not in text:  # the loop with the roads alone, as the first flow, beside the example's own
@@ -136,6 +137,10 @@ def main(project: Path, out: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     counts(project, folder)
     (folder / "calibration.yaml").write_text(CALIBRATION, encoding="utf-8")
+
+
+def main(project: Path, out: Path) -> None:
+    ready(project)
     printed = choicegraph("calibrate", "roads", str(project)).replace(str(project), "PROJECT")
     out.mkdir(parents=True, exist_ok=True)
     (out / "roads.txt").write_text(printed, encoding="utf-8")

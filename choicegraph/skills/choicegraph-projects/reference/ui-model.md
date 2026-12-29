@@ -184,7 +184,7 @@ starter, this project, or the standard value that holds when nobody says another
 **Add a step**, over the run order on the **Models** tab, puts a model or a calculation into the run, after the step that you pick. There are three places to take one from.
 
 - **A new one.** Pick its kind and give it a name. The app writes its files with one term or an even share in them, and opens its page for you to fill in.
-- **Ready, and not in the run.** The starter has it, or it is a file of your own `models/` folder. One that you took out is here too.
+- **Ready, and not in the run.** The starter has it, or it is a file of your own `models/` folder. One that you took out has **Put back** instead.
 - **From another starter.** Its files are copied into your project.
 
 | A new one | What each row gets | It starts with |

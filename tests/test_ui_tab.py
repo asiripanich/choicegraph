@@ -84,6 +84,7 @@ def test_a_zip_has_the_project_without_what_a_run_makes_again(tmp_path):
     root = tmp_path / "myregion"
     files = {"project.yaml", "scenarios/a.yaml", "inputs/skims.omx", "inputs/zones.csv", "inputs/own/manifest.json"}
     again = {"runs/base/run.json", "inputs/skims/manifest.json", "inputs/skims/skims.bin", ".choicegraph/kept"}
+    files.add(".choicegraph/taken_out.json")  # which steps the app took out, so that they can be put back there
     for name in files | again:
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(name)
@@ -153,6 +154,14 @@ def test_a_run_from_the_tab_ends_as_one_of_the_app_does(two_sides):
     beside = ask(app, "dashboard", base="base", runs="again", filters="{}")
     values = [r["values"] for p in beside["panels"] for r in p["alternatives"] if "again" in r["values"]]
     assert values and all(v["again"] == v[""] for v in values)
+
+
+def test_a_command_that_needs_a_process_says_that_a_tab_has_none(two_sides):
+    app, _, _ = two_sides
+    against = app.answers.workspace.against
+    with pytest.raises(SpecError, match="a browser tab has one process: .* choicegraph on your own computer"):
+        against.begin("", ["compare", "activitysim"], "")
+    assert against.status()["status"] == "none"
 
 
 def test_a_run_that_is_stopped_is_over_whatever_it_still_says(two_sides):

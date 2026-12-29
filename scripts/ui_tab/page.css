@@ -3,7 +3,7 @@ body { display: flex; flex-direction: column; }
 #app { flex: 1; min-height: 0; }
 .app { height: 100%; }
 .in-tab { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 6px 16px; background: var(--ink); color: #fff; font-size: var(--t-body); }
-.in-tab p { flex: 1; margin: 0; }
+.in-tab p { flex: 1 1 340px; margin: 0; }  /* a line of its own before it gets narrower */
 .in-tab b { margin-right: 8px; padding: 1px 8px; border-radius: 9px; background: #fff; color: var(--ink); font-weight: 600; }
 .in-tab a { color: #fff; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .in-tab .shut { width: 28px; height: 28px; margin: -4px -8px -4px 0; border: 0; border-radius: 6px; background: none; color: inherit; font: var(--t-title)/1 system-ui, sans-serif; cursor: pointer; }
