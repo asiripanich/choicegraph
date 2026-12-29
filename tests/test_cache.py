@@ -1,10 +1,15 @@
 """The one cache folder (choicegraph.kernels.cache) and the threads of the kernels."""
 
 import ast
+import importlib
 import os
 import stat
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from choicegraph.kernels import cache, runtime
@@ -149,3 +154,64 @@ def test_pools_are_kept_by_thread_count_and_stopped_cleanly():
     again = runtime._pool(2)  # starts a new one
     assert again is not two and again.submit(sum, [4]).result() == 4
     runtime.shutdown()
+
+
+KEPT = """
+import numba
+
+@numba.njit(cache=True)
+def add_one(x, out):
+    for i in range(len(x)):
+        out[i] = x[i] + 1
+"""
+
+
+def test_saves_of_one_function_at_once_do_not_mix_up_its_types(tmp_path):
+    """Two processes (here two threads, each with an index of its own) save a function for two types in the same instant. Numba
+    by itself gives both the same file, so that one of them is found under the types of the other."""
+    cache.guard_saves()
+    from numba import float32, float64, int32
+    from numba.core.caching import IndexDataCacheFile
+
+    def late(do, seconds):
+        def wait(*args):
+            time.sleep(seconds)
+            return do(*args)
+
+        return wait
+
+    def save(kind, index: float, data: float) -> None:
+        kept = IndexDataCacheFile(str(tmp_path), "add_one", "the time of its source")
+        kept._save_index, kept._save_data = late(kept._save_index, index), late(kept._save_data, data)
+        kept.save(((kind,), "this machine"), (f"machine code for {kind}", float64(kind)))
+
+    with ThreadPoolExecutor(2) as pool:
+        # numba's order would be: both read the index, float32 writes it, int32 writes it and its code, float32 writes its code
+        list(pool.map(save, (float32, int32), (0.05, 0.1), (0.15, 0.0)))
+    kept = IndexDataCacheFile(str(tmp_path), "add_one", "the time of its source")
+    for kind in (float32, int32):
+        assert kept.load(((kind,), "this machine"))[0] == f"machine code for {kind}"
+
+
+def test_machine_code_kept_for_other_types_is_not_used(tmp_path, monkeypatch):
+    """A cache that was mixed up before: the function compiles again, and the cache is right from then on."""
+    cache.guard_saves()
+    import numba
+
+    monkeypatch.setattr(numba.config, "CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.syspath_prepend(tmp_path)
+    (tmp_path / "kept_mixed.py").write_text(KEPT)
+
+    def add_one(kind: str) -> tuple[list[float], int]:
+        monkeypatch.delitem(sys.modules, "kept_mixed", raising=False)
+        made = importlib.import_module("kept_mixed").add_one
+        out = np.zeros(3)
+        made(np.arange(3).astype(kind), out)
+        return out.tolist(), sum(made.stats.cache_misses.values())
+
+    right = [1.0, 2.0, 3.0]
+    assert add_one("float32") == add_one("int32") == (right, 1)
+    one, two = sorted((tmp_path / "cache").rglob("*.nbc"))
+    one.write_bytes(two.read_bytes())
+    assert add_one("float32") == (right, 1)
+    assert add_one("float32") == add_one("int32") == (right, 0)
