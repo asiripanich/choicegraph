@@ -242,7 +242,7 @@ VIDEOS = (
         "brisbane-tasha",
         "A home plans its day together: what they do, who has the car, and who drives whom. How it works, step by step, and how close it comes.",
         "Made on a cloud machine with 4 cores and 16 GB, December 2026",
-        commit="@@COMMIT@@",
+        commit="8a84f41de841ae24fb6ad459787b10feda91d4e1",
     ),
     Video(
         "how-sure-is-a-target",
@@ -338,7 +338,7 @@ VIDEOS = (
         "brisbane-lifts",
         "A home in Brisbane with one car and two parents who work: who drives the children, what the survey says, and what a policy for schools changes.",
         "Made on a cloud machine with 4 cores and 16 GB, December 2026",
-        commit="@@COMMIT@@",
+        commit="8a84f41de841ae24fb6ad459787b10feda91d4e1",
     ),
     Video(
         "estimate-day",
