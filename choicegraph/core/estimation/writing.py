@@ -27,6 +27,7 @@ import yaml
 from ..._yaml import compose, load_yaml, to_yaml
 from ...engine import load_coefficients
 from ...errors import ChoicegraphError, SpecError
+from ...machine.files import insist
 from ..project import Project
 from ..settings import coefficient_rows, covariance, parameters, scenarios
 from ..settings.fitted import NOT_THERE, Edits, check, joined, table_of
@@ -214,7 +215,7 @@ class Replacing:
 
         def right() -> None:
             for path in gone:
-                path.unlink()
+                insist(path.unlink, path.parent)
             try:
                 self.right()
             except BaseException:

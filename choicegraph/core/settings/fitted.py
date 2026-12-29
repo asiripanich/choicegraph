@@ -345,7 +345,7 @@ class Accepting:
         self.edits.write(self.right)
         self.held.clear()
         for path, data in self.also.items():
-            path.unlink(missing_ok=True)
+            insist(partial(path.unlink, missing_ok=True), path.parent)
             if data is not None:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
