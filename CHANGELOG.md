@@ -52,7 +52,7 @@ can change between releases, and no compatibility shims are kept.
   pressed then said "the change is not there any more".
 - **A term can be dragged to the top of the table in Firefox.** Held over the head of the table, it found no row to land before, for a head whose height is no whole number of pixels.
 - **In the Brisbane example a parent really drives the child to school.** Each child under 18 goes with a parent on the way to work, with a parent who drives only for it, or with nobody of the home,
-  there and back. Two new models choose it, after the hours of the school and before the hours of work, so work fits around it, brothers and sisters share the car, and the car is out with that parent. For 93 of 100 rides of children to and from school someone of the home is on the road at that hour. It was 37, and the survey has 96.
+  there and back. Two new models choose it, after the hours of the school and before the hours of work, so work fits around it, brothers and sisters share the car, and the car is out with that parent. For 92 of 100 rides of children to and from school someone of the home is on the road at that time. It was 37, and the survey has 96.
   The example is estimated and calibrated again, with a stage of its own for these rides ([Who takes the children to school?](docs/brisbane-lifts.md)).
 - **Two policies for schools to try in Brisbane.** `walk_to_school_km` keeps the pupils who live nearer than that out of the car, and `primary_schools_later` and `high_schools_later` move the school day of these schools by 15 minutes to an hour.
   A file of zones, `school_times`, moves it for some schools only. `calibrated/scenarios/` has one of each ([What a planner can try](docs/brisbane-lifts.md#what-a-planner-can-try)).

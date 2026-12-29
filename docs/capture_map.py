@@ -55,6 +55,7 @@ def main(project: Path, run: str, out: Path, chromium: str | None = None) -> Non
         for _ in range(2):
             page.mouse.wheel(0, -400)
         page.mouse.move(0, 0)
+        page.evaluate("document.activeElement.blur()")  # no ring around the button that was pressed last
         page.wait_for_timeout(2000)  # the map is painted
         path = out / "ui-map.png"
         page.locator("main").screenshot(path=path)
@@ -65,6 +66,7 @@ def main(project: Path, run: str, out: Path, chromium: str | None = None) -> Non
         smaller(out / "ui-base-map.png")
         page.get_by_role("radio", name="Quiet, dark").check()
         page.keyboard.press("Escape")
+        page.evaluate("document.activeElement.blur()")
         page.wait_for_timeout(2000)
         card.screenshot(path=out / "ui-base-map-dark.png")
         smaller(out / "ui-base-map-dark.png")
