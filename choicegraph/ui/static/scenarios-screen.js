@@ -2,15 +2,18 @@
 // project's own value first. A cell is what the scenario says: typing writes it to the scenario's file, and emptying it takes it
 // out, so that it is as the scenario has it that this one starts from, or as the project has it (ui/scenario_sheet.py). The
 // scenarios stand as a tree, and a value as a band over all that have it (scenarios-tree.js). The studies stand after them
-// (scenarios-study.js).
+// (scenarios-study.js). A row with its cells is in scenarios-row.js, and the row of a coefficient with several numbers in
+// scenarios-numbers.js.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { and, api, Box, focusOn, kept, sentence, soft, useAway, useKept } from "./common.js";
 import { SomethingElse } from "./scenarios-add.js";
 import { DeleteIt, Menu, Name, NewScenario, Runs, StartFrom } from "./scenarios-forms.js";
+import { Numbers, saidBy, toldOf } from "./scenarios-numbers.js";
 import { OwnProject, ownProject } from "./scenarios-own.js";
 import { MakeProject, NotNow, promotion } from "./scenarios-promote.js";
-import { begun, isStudy, LIKE, pathIn, RANGE, Saved, StudyHead, StudySettings, Ways } from "./scenarios-study.js";
-import { bandOf, edited, everyone, forGroup, Legend, Lines, ownerOf, Tip, underTheirs, valueOf } from "./scenarios-tree.js";
+import { Row } from "./scenarios-row.js";
+import { begun, isStudy, Saved, StudyHead, StudySettings, Ways } from "./scenarios-study.js";
+import { edited, everyone, forGroup, Legend, Lines, underTheirs } from "./scenarios-tree.js";
 
 const MANY = 12;  // the rows of one part, or of one model, that show without being asked for
 const REST = 600;  // milliseconds that the typing rests before the saved runs are asked for: each answer takes about a second
@@ -19,10 +22,6 @@ const PARTS = { inputs: DATA, "skim files": DATA, skims: "Skims, read times a nu
 const partOf = (row) => `${row.part === "skim files" ? "inputs" : row.part}/${row.model}`;
 // the changes of the project, so that what an edit did is said until something else changes
 const signOf = (changes) => JSON.stringify(changes.groups.flatMap((g) => g.items.map((c) => [c.id, c.now])));
-
-// what the bar lists about one cell: the change of its key, or of those under it
-const changesOf = (changes, file, path) => changes.groups.flatMap((g) => g.items).filter((c) =>
-  c.key && c.file === file && path.every((k, i) => String(c.key[i]) === String(k)));
 
 // post: sends an edit; promote: makes a scenario the project; undo: takes changes back; run(column): the run form with the scenario, or the study; report(run): that run's results;
 // bar(says): the bar at the bottom, with what the last edit did; find(name): to the page that finds the value a scenario needs, or to one
@@ -102,7 +101,26 @@ export function ScenariosScreen({ changes, post, promote, undo, reads, open, run
     await mine;
     if (going.current.get(id) === mine) going.current.delete(id);
   };
-  const keep = (row) => setMore([...(kept.get("scenarios rows") || []).filter((r) => r.id !== row.id), { ...row, cells: {}, below: {} }]);
+  // the same of the numbers of a coefficient that has several: args is {all: a value} or {values: {a number: its value}}
+  const change = async (column, row, args) => {
+    const id = `${column.id} ${row.id}`;
+    lately.current = column.id;
+    const one = async (before) => {
+      await before;
+      const sheet = newest.current, now = sheet.rows.find((x) => x.id === row.id) || row, { names } = now.numbers, { own } = saidBy(now, column.id);
+      const gone = !Object.values(args.values || { all: args.all }).some(Boolean) && !Object.keys(now.cells).some((c) => c !== column.id);
+      if (gone) keep(now);
+      const its = args.values ? Object.keys(args.values) : names;
+      const out = await send({ op: "set_numbers", column: column.id, row: row.id, ...args, was: Object.fromEntries(its.map((n) => [n, own[names.indexOf(n)] || ""])) });
+      if (out && out.sheet) tell(out, toldOf(now, out.sheet.rows.find((x) => x.id === row.id) || { ...now, numbers: { ...now.numbers, said: {} } }, out.sheet.columns, column, args));
+    };
+    const mine = one(going.current.get(id));
+    going.current.set(id, mine);
+    await mine;
+    if (going.current.get(id) === mine) going.current.delete(id);
+  };
+  const say = (words) => setSaid({ row: "", its: [], words, at: edits.current, sign: signOf(latest.current) });
+  const keep = (row) => setMore([...(kept.get("scenarios rows") || []).filter((r) => r.id !== row.id), { ...row, cells: {}, below: {}, ...(row.numbers ? { numbers: { ...row.numbers, said: {} } } : {}) }]);
   const drop = (row) => setMore(more.filter((r) => r.id !== row.id));
   const cellOf = (row, column) => at.current && [...at.current.querySelectorAll("[data-row]")].find((c) => c.dataset.row === row && c.dataset.column === column);
   const add = (row) => {  // the keyboard goes to an empty cell of it
@@ -168,12 +186,13 @@ export function ScenariosScreen({ changes, post, promote, undo, reads, open, run
   const [unfolded, setUnfolded] = useKept("scenarios unfolded", []);  // the long parts whose rows show
   const isFolded = (id, its) => its.length > MANY && !unfolded.includes(id);
   const fold = (id) => setUnfolded(unfolded.includes(id) ? unfolded.filter((p) => p !== id) : [...unfolded, id]);
+  const [opened, setOpened] = useKept("scenarios numbers", {});  // the coefficients whose numbers show -> the column that their table is of
   const columns = sheet ? [...sheet.columns, ...(draft && !sheet.columns.some((c) => c.id === `study/${draft}`) ? [begun(draft)] : [])] : [];
   const depths = columns.filter((c) => !isStudy(c)).map((c) => c.depth);
   const bare = columns.length > 0 && !rows.length;  // a first scenario, which changes nothing yet
   const first = columns.find(isStudy);  // where the studies begin
   const setting = (c) => async (row, value) => Boolean(await send({ op: "set_study", column: c.id, path: row.path, value, was: row.written ? row.value : null }));
-  const opened = form && form.settings && columns.find((c) => c.id === form.settings);
+  const settled = form && form.settings && columns.find((c) => c.id === form.settings);
   const adding = form && form.kind;
   const says = said && said.sign === signOf(changes) ? html`${said.words}${outOfDate(columns.filter((c) => said.its.includes(c.name) && c.runs.length), runs, said.at)}` : null;
   const grid = { gridTemplateColumns: `var(--what) var(--base) repeat(${columns.length}, minmax(var(--cell), var(--most)))` };
@@ -189,9 +208,9 @@ export function ScenariosScreen({ changes, post, promote, undo, reads, open, run
         <div class="scn-row scn-abouts" role="row" style=${grid}><span class="scn-what" role="cell"></span><div class="scn-about base" role="cell">
             <${Box} tag="textarea" rows="2" data-words class="scn-says" aria-label="What the project is" placeholder="What is it?" value=${sheet.says} save=${(value) => send({ op: "describe_scenario", column: "project", value })} /></div>
           ${columns.map((c) => html`<${About} key=${c.id} c=${c} first=${c === first} why=${why[c.id]} runs=${(runs[c.name] || {}).its} send=${send} run=${run} find=${find} report=${report}>
-            ${isStudy(c) ? html`<${StudyHead} c=${c} set=${setting(c)} opened=${opened === c} more=${() => setForm(opened === c ? null : { settings: c.id })} />` : null}<//>`)}</div>
+            ${isStudy(c) ? html`<${StudyHead} c=${c} set=${setting(c)} opened=${settled === c} more=${() => setForm(settled === c ? null : { settings: c.id })} />` : null}<//>`)}</div>
         ${[...parts].map(([id, its]) => html`<${Part} key=${id} rows=${its} columns=${columns} grid=${grid} folded=${isFolded(id, its)} fold=${() => fold(id)} step=${its[0].step} open=${open}>
-          ${(r) => html`<${Row} key=${r.id} r=${r} columns=${columns} first=${first} grid=${grid} fresh=${says && said.row === r.id ? said.its : []} changes=${changes} put=${put} undo=${undo} drop=${() => drop(r)} groups=${sheet.offers.groups} addFor=${addFor} every=${everyone(rows, r)} note=${notes[r.id]} />`}<//>`)}
+          ${(r) => html`<${r.numbers ? Numbers : Row} key=${r.id} r=${r} ...${r.numbers ? { shown: opened[r.id], show: (column) => setOpened({ ...opened, [r.id]: column }), change: (c, args) => change(c, r, args), tell: say, latest: () => lately.current } : {}} columns=${columns} first=${first} grid=${grid} fresh=${says && said.row === r.id ? said.its : []} changes=${changes} put=${put} undo=${undo} drop=${() => drop(r)} groups=${sheet.offers.groups} addFor=${addFor} every=${everyone(rows, r)} note=${notes[r.id]} />`}<//>`)}
         ${rows.length && depths.length && sheet.offers.coefficients.length && !rows.some((r) => r.part === "coefficients") ? html`<${Same} grid=${grid} columns=${columns} change=${() => { kept.set("scenarios kind", "coefficients"); setForm(null); setTimeout(() => setForm("row")); }} />` : null}
         </div>` : html`<div class="scn-none"><p><b>There is no scenario yet.</b> A scenario is a small file of what differs from the project: a price, a skim that is read 20% faster, the people and the roads of another year. Another scenario can start from it, and the project itself stays as it is.</p>
         <p>A study says which numbers nobody knows exactly, and by how much they may be off. It runs the project many times and tells how far the results can move.</p></div>`}
@@ -201,7 +220,7 @@ export function ScenariosScreen({ changes, post, promote, undo, reads, open, run
           <button class="btn" disabled=${Boolean(draft)} title=${draft ? `Give ${draft} a range first` : ""} onClick=${() => setForm({ kind: "study" })}>New study</button>
           ${columns.length ? html`<button class=${`btn${bare && !form ? " strong" : ""}`} aria-expanded=${form === "row" ? "true" : "false"} onClick=${() => setForm(form === "row" ? null : "row")}>Change something${bare ? "" : " else"}</button>` : null}
           ${sheet.finds ? html`<button class="btn" title="The value of one number at which a result is what you want" onClick=${() => find()}>Find a value</button>` : null}`}</div>
-      ${opened ? html`<${StudySettings} c=${opened} set=${setting(opened)} changes=${changes} undo=${undo} close=${() => setForm(null)} />` : null}
+      ${settled ? html`<${StudySettings} c=${settled} set=${setting(settled)} changes=${changes} undo=${undo} close=${() => setForm(null)} />` : null}
       ${form === "row" ? html`<${SomethingElse} ranges=${columns.every(isStudy)} offers=${sheet.offers} there=${rows.map((r) => r.id)} add=${add} close=${() => setForm(null)} />` : null}
     </div>` : error ? null : html`<p class="loading">Reading the scenarios…</p>`}
     ${gone ? html`<${DeleteIt} c=${gone} go=${(more) => { setGone(null); remove(gone, more); }} close=${() => { setGone(null); back(gone); }} />` : null}
@@ -238,60 +257,6 @@ function Same({ grid, columns, change }) {
   return html`<div class="scn-row scn-part open" role="row" style=${grid}><span class="scn-what" role="rowheader"><button class="scn-fold" aria-expanded=${open ? "true" : "false"} onClick=${() => setOpen(!open)}>Coefficients</button>: as the project has them, in every scenario</span>
       <span role="cell"></span>${columns.map(() => html`<span role="cell"></span>`)}</div>
     ${open ? html`<div class="scn-same" role="row"><p role="cell">No scenario changes one. Calibrate the project again, and every scenario takes the new values. <button class="link" onClick=${change}>Change one in a scenario</button></p></div>` : null}`;
-}
-
-// Who a change is for: everybody, or a segment of the project. Another one gets a row of its own for the same thing
-function WhoFor({ r, groups, pick }) {
-  const said = (g) => g.not ? `${g.name}: ${g.not}` : g.says ? `${g.name}: ${g.says}` : g.name;
-  const [at, setAt] = useState(0);  // the box goes back to what this row is for
-  const to = (e) => { const group = e.target.value; setAt(at + 1); if (group !== r.group) pick(group); };
-  return html`<label class=${`scn-for${r.group ? " some" : ""}`}><span class="sr-only">Who ${r.name} changes for</span><span class="scn-for-said" aria-hidden="true">${r.group ? html`For ${soft(r.group)}` : "For everybody"}</span>
-    <select key=${at} value=${r.group || ""} onChange=${to}><option value="">For everybody</option>
-      ${groups.map((g) => html`<option value=${g.name} disabled=${Boolean(g.not)}>${said(g)}</option>`)}
-      ${r.group && !groups.some((g) => g.name === r.group) ? html`<option value=${r.group}>${r.group}</option>` : null}
-      ${groups.length ? null : html`<option value="?" disabled>To pick a group, save one as a segment on the Results tab</option>`}</select></label>`;
-}
-
-// drop: takes out a row that no scenario has a cell in; fresh: the scenarios whose value the last edit changed; addFor(row, group): a row
-// for the same thing and other people; every: of a row for a group, that for everybody; note: what goes on with everybody's number
-function Row({ r, columns, first, grid, fresh, changes, put, undo, drop, groups, addFor, every, note }) {
-  const [hot, setHot] = useState("");  // the scenario whose band the pointer or the keyboard is on
-  const [at, setAt] = useState(null);  // the column whose cell has the keyboard
-  const on = (e) => { const cell = e.target.closest(".scn-cell"); setHot(cell ? cell.dataset.from || "" : ""); return cell; };
-  const files = r.part === "inputs" || r.part === "skim files";
-  return html`<div class=${`scn-row${r.group ? " group" : ""}`} role="row" style=${grid} onPointerOver=${on} onPointerLeave=${() => setHot("")} onFocusCapture=${(e) => { const cell = on(e); setAt(cell && e.target.dataset.column || null); }} onBlurCapture=${() => { setAt(null); setHot(""); }}>
-    <div class="scn-what" role="rowheader"><span class="mono">${soft(r.name)}</span>${r.says ? html`<small>${r.says}</small>` : null}
-      ${r.there ? null : html`<small class="warn">The project has no such ${r.part === "constants" ? "constant" : r.part === "coefficients" ? "coefficient" : r.part === "inputs" ? "table" : "option"}.</small>`}
-      ${r.whose ? html`<${WhoFor} r=${r} groups=${groups} pick=${(group) => addFor(r, group)} />` : null}
-      ${note ? html`<small class="scn-note">${sentence(note)}</small>` : null}
-      ${Object.keys(r.cells).length ? null : html`<button class="link sm" onClick=${drop}>Take out the row</button>`}</div>
-    ${r.group ? html`<div class="scn-base" role="cell">${every ? html`<small>as everybody</small>` : html`<span>${r.unit === "times" ? "times " : ""}${r.base}</span><small>for everybody</small>`}</div>` : html`<div class="scn-base" role="cell"><span class=${files ? "mono" : ""} title=${r.base}>${r.unit === "times" ? "times " : ""}${files ? soft(r.base) : r.base}</span>${r.unit && r.unit !== "times" ? html`<small>${r.unit}</small>` : null}${r.holds ? html`<small>${r.holds}</small>` : null}</div>`}
-    ${columns.map((c, k) => html`<${Cell} key=${c.id} r=${r} every=${every} c=${c} k=${k} columns=${columns} first=${c === first} hot=${hot} fresh=${fresh.includes(c.name)} at=${at === c.id} changes=${changes} put=${put} undo=${undo} />`)}</div>`;
-}
-
-function Cell({ r, every, c, k, columns, first, hot, fresh, at, changes, put, undo }) {
-  const cell = r.cells[c.id], study = isStudy(c), not = (r.not || {})[c.kind];
-  const theirs = cell || study ? null : (r.below || {})[c.id];  // what the scenario that it starts from says
-  const [turn, setTurn] = useState(0);  // the box is another one once what was typed in it is dropped
-  const own = useRef(null);
-  const edge = first ? " first" : "";
-  if (not && !cell) return html`<div class=${`scn-cell not${edge}`} role="cell" title=${sentence(not)}><span class="unseen">${sentence(not)}</span></div>`;
-  const mine = changesOf(changes, cell ? cell.file : c.file, cell ? cell.path : pathIn(r, c));
-  const [one] = mine;
-  const list = r.control.kind === "file" ? `files ${r.id}` : null;
-  const label = `${r.name}${r.group ? ` for ${r.group}` : ""} in ${c.name}`;
-  const usual = r.group && every ? valueOf(every, c.id) : r.base;  // what these people have where nothing is said of them
-  const was = !one ? "" : mine.length > 1 || one.now !== null && one.was === null ? cell ? "new" : "changed" : one.was === null ? "new" : `was ${one.was}`;
-  const from = ownerOf(r, c.id), holds = (cell || theirs || {}).holds;
-  const heal = () => { put(c, r, ""); setTurn(turn + 1); focusOn(() => own.current && own.current.querySelector("input")); };
-  return html`<div class=${`scn-cell ${bandOf(r, columns, k)}${from && from === hot ? " lit" : ""}${fresh ? " fresh" : ""}${edge}`} role="cell" data-from=${from || null} ref=${own}><div class="scn-in">
-    <${Box} key=${turn} value=${cell ? cell.text : ""} save=${(v) => put(c, r, v)} aria-label=${label} placeholder=${study ? LIKE[r.part] || RANGE : theirs ? theirs.text : r.unit === "times" && !(r.group && every) ? "1" : usual} class=${list || r.part === "skim files" ? "mono" : ""}
-      data-row=${r.id} data-column=${c.id} inputmode=${r.control.kind === "number" && !study ? "decimal" : null} title=${cell ? cell.note || null : theirs ? `From ${theirs.from}` : null} ...${list ? { list } : {}} />
-    ${list ? html`<datalist id=${list}>${(r.control.choices || []).map((f) => html`<option value=${f}></option>`)}</datalist>` : null}
-    ${cell && cell.called ? html`<small>${cell.note}</small>` : holds ? html`<small class="scn-holds" title=${holds}>${holds}</small>` : null}
-    ${theirs ? html`<small class="scn-from-it">from ${soft(theirs.from)}</small>` : null}
-    ${mine.length ? html`<span class="scn-was"><span>${was.length > 30 ? "changed" : was}</span><button class="link" aria-label=${`Undo ${label}`} onClick=${() => undo({ items: mine.map((x) => x.id), made_here: mine.some((x) => x.here) })}>Undo</button></span>` : null}</div>
-    ${at && !study ? html`<${Tip} r=${r} c=${c} columns=${columns} heal=${heal} />` : null}</div>`;
 }
 
 const ofAnother = (c) => !c.owned ? "It is of a project that this one extends." : "";
