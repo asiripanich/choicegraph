@@ -125,6 +125,7 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
   const reaches = [["Direct", false], ["All the way", true]].map(([name, on]) => el("button", { ariaPressed: on === far, onclick: () => { far = on; for (const b of reaches) b.ariaPressed = b.textContent === name; light(); } }, name));
   const key = el("div", { className: "g-key", role: "group", ariaLabel: "Tables" });
   const draw = el("div", { className: "g-draw" });
+  const wide = el("div");  // as wide as there is room for the cards, and of no height
   const panel = el("div", { className: "g-panel", role: "region", ariaLabel: "What is picked" });
   root.classList.add("graph");
   root.replaceChildren(
@@ -185,7 +186,7 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
       on.dataset.id = t;
       return on;
     }), ...(m.steps.some((s) => !m.main.get(s.id)) ? [el("span", {}, square(), "other")] : []));
-    draw.replaceChildren(...m.data.loops.map(about), ...(parts.under ? [parts.under] : []), page);
+    draw.replaceChildren(wide, ...m.data.loops.map(about), ...(parts.under ? [parts.under] : []), page);
     if (ran) tell();
     light();
     if (focused) rows.get(focused)?.focus({ preventScroll: true });
@@ -356,12 +357,13 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
     if (now !== narrow || !page) { narrow = now; build(); }
     else lay();
   }
-  // in the next frame: drawing here can change the size again, which browsers report as an error
+  // In the next frame: drawing here can change the size again, which browsers report as an error. They do so too when a height changes twice
+  // in a frame, so only the width is watched.
   const sized = new ResizeObserver(() => requestAnimationFrame(() => { if (draw.isConnected) size(); }));
   fill();
   size();
   pick(picked, true, false);
-  sized.observe(draw);
+  sized.observe(wide);
   document.fonts?.ready.then(lay);  // the page's own font moves the steps
   return {
     find: (text) => { find.value = text; search(); },

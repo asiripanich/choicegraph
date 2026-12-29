@@ -1987,6 +1987,30 @@ def test_on_a_phone_the_form_of_a_run_opens_over_the_graph(app, page):
     page.get_by_role("region", name="Its times").wait_for()
 
 
+def test_the_graph_draws_again_for_another_width_and_minds_no_height(app, page):
+    """A height that changes again in the same frame is an error of the page, if something there watches it."""
+    page.set_viewport_size({"width": 390, "height": 800})
+    go(page, app, "run")
+    page.get_by_role("button", name=re.compile("^tour mode,")).locator(".g-time").wait_for()
+    twice = """() => new Promise((done) => {
+        const said = [], graph = document.querySelector(".g-draw"), under = document.createElement("div");
+        const eye = new ResizeObserver(() => {
+            if (!under.style.height) return;  // the first word, of the size as it is
+            eye.disconnect();
+            under.style.height = "80px";
+            setTimeout(() => done(said), 100);
+        });
+        addEventListener("error", (e) => said.push(e.message));
+        graph.parentElement.after(under);
+        eye.observe(graph);
+        setTimeout(() => { under.style.height = "40px"; }, 100);
+    })"""
+    assert page.evaluate(twice) == []
+    page.evaluate("() => { document.querySelector('.g-cards').id = 'narrow'; }")
+    page.set_viewport_size({"width": 1440, "height": 800})
+    page.wait_for_function("() => document.querySelector('.g-cards:not(#narrow)')")
+
+
 def test_on_a_phone_what_a_run_prints_takes_the_place_of_the_graph(app, page):
     page.set_viewport_size({"width": 402, "height": 620})  # an iPhone, less the bars of Safari
     go(page, app, "run/travel.tour_mode?of=base")
