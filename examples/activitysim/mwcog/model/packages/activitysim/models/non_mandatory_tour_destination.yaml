@@ -1,0 +1,68 @@
+# from ActivitySim's non_mandatory_tour_destination.csv
+type: mnl
+unit: tours
+alternatives_from: zones
+od:
+  orig: chooser.origin
+  period: MD
+filter: chooser.tour_category == 'non_mandatory'
+prepare:
+  derived:
+    tour_purpose: tour_type
+    origin: person.TAZ
+    out_period: |-
+      where(tour_type == 'shopping', 'MD', where(tour_type == 'othmaint', 'MD', where(tour_type == 'othdiscr', 'PM', where(tour_type == 'eatout', 'PM', where(tour_type == 'social', 'PM', 'AM')))))
+    in_period: |-
+      where(tour_type == 'shopping', 'MD', where(tour_type == 'othmaint', 'MD', where(tour_type == 'othdiscr', 'NT', where(tour_type == 'eatout', 'NT', where(tour_type == 'social', 'NT', 'AM')))))
+    duration: |-
+      where(tour_type == 'shopping', 4, where(tour_type == 'othmaint', 4, where(tour_type == 'othdiscr', 5, where(tour_type == 'eatout', 5, where(tour_type == 'social', 5, 1)))))
+    auto_ownership: person.household.auto_ownership
+    hhsize: person.household.hhsize
+    num_workers: person.household.num_workers
+    age: person.age
+    value_of_time: person.value_of_time
+    density_index: person.household.home_zone_id.density_index
+    parent_tour_mode: ''''''
+    is_mandatory: 'False'
+    is_joint: 'False'
+    is_atwork_subtour: 'False'
+    is_escort: 'False'
+    free_parking_available: 'False'
+    is_university: person.is_university
+logsums:
+  tour_mode_choice: tour_mode_choice.yaml
+logsum_inputs:
+  tour_mode_choice:
+    tour_type: ''
+    is_tour: false
+    number_of_participants: 1
+sample:
+  size: 30
+  cap_at_available: true
+utilities:
+- p.dist[tour_type] * od.DIST
+- p.dist_squared[tour_type] * min(max(od.DIST, 0), 20) ** 2
+- p.dist_cubed[tour_type] * min(max(od.DIST, 0), 20) ** 3
+- p.coef_dist_squared_othmaint[tour_type] * min(max(od.DIST, 0), 15) ** 2
+- p.dist_logged[tour_type] * log(1 + od.DIST)
+- p.dist_young[tour_type] * ((person.young == True) * od.DIST)
+- p.dist_female[tour_type] * ((person.female == True) * od.DIST)
+- p.dist_part_time[tour_type] * ((person.pemploy == 2) * od.DIST)
+- p.dist_hh_child[tour_type] * ((person.hh_child > 0) * od.DIST)
+- p.coef_dist_zero_auto_othdiscr[tour_type] * ((chooser.auto_ownership == 0) * od.DIST)
+- p.dist_very_high[tour_type] * ((person.income_segment == 4) * od.DIST)
+- |-
+  log(1 + p.size_G9_12[tour_type] * dest.G9_12 + p.size_GC_Acres[tour_type] * dest.GC_Acres + p.size_HH[tour_type] * dest.HH + p.size_INDEMP[tour_type] * dest.INDEMP + p.size_K_8[tour_type] * dest.K_8 + p.size_OFFEMP[tour_type] * dest.OFFEMP + p.size_OTHEMP[tour_type] * dest.OTHEMP + p.size_Park_Acres[tour_type] * dest.Park_Acres + p.size_RETEMP[tour_type] * dest.RETEMP)
+- p.Mode_choice_logsum[tour_type] * logsum.tour_mode_choice
+availability: |-
+  where(chooser.tour_type == 'escort', dest.G9_12 + dest.HH + dest.INDEMP + dest.K_8 + dest.OFFEMP + dest.OTHEMP + dest.RETEMP, where(chooser.tour_type == 'shopping', dest.OFFEMP + dest.RETEMP, where(chooser.tour_type == 'eatout', dest.HH + dest.OTHEMP + dest.RETEMP, where(chooser.tour_type == 'othmaint', dest.HH + dest.INDEMP + dest.OFFEMP + dest.OTHEMP + dest.RETEMP, where(chooser.tour_type == 'social', dest.HH + dest.RETEMP, dest.GC_Acres + dest.HH + dest.OFFEMP + dest.OTHEMP + dest.Park_Acres + dest.RETEMP))))) > 0
+keys:
+  tour_type:
+    from: chooser.tour_type
+    values:
+    - escort
+    - shopping
+    - eatout
+    - othmaint
+    - social
+    - othdiscr

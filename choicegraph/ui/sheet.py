@@ -337,7 +337,7 @@ def lay_out(
         out.update(shape="value", columns=[{"id": "value", "name": "Value", "short": "Value"}])
     picks = [k for k in keys if k is not down]
     out["picks"] = [
-        {"key": k.names[0], "name": plain_name(k.names[0].rpartition(".")[2]),
+        {"key": k.names[0], "name": words.key(k.names[0]),
          "options": [_option(v, k, words) for v in k.values]}
         for k in picks
     ]  # fmt: skip
@@ -475,6 +475,7 @@ def _blocks(view: ModelView, words: Words) -> dict | None:
             order = sorted({*values, *off}, key=lambda v: (words.place(str(v), column) or 0, str(v)))
             return {
                 "key": column,
+                "name": words.key(column),
                 "options": [{"id": v, "name": words.name(str(v), column)} for v in order],
                 "of": values,
                 "off": off,
@@ -629,6 +630,7 @@ def _shares(
         items.append(
             {
                 "name": name,
+                "said": words.key(name),
                 "key": key,
                 "end": None if end is None else ("low", "high")[end],
                 "source": part.text if part else key,

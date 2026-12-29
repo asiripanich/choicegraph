@@ -1,0 +1,59 @@
+# from ActivitySim's workplace_location.csv
+type: mnl
+unit: persons
+filter: chooser.is_worker
+alternatives_from: zones
+od:
+  orig: chooser.home_zone_id
+  period: MD
+prepare:
+  derived:
+    income_segment: household.income_segment
+    tour_purpose: '''work'''
+    origin: home_zone_id
+    destination: home_zone_id
+    out_period: '''AM'''
+    in_period: '''PM'''
+    duration: 9
+    start: 8
+    end: 17
+    auto_ownership: household.auto_ownership_input
+    hhsize: household.hhsize
+    num_workers: household.num_workers
+    density_index: household.home_zone_id.density_index
+    number_of_participants: 1
+    parent_tour_mode: ''''''
+    is_mandatory: 'False'
+    is_joint: 'False'
+    is_atwork_subtour: 'False'
+    is_escort: 'False'
+    escortees_in_car: 0
+    free_parking_available: 'False'
+logsums:
+  tour_mode_choice: tour_mode_choice.yaml
+logsum_inputs:
+  tour_mode_choice:
+    number_of_participants: 1
+sample:
+  size: 30
+  cap_at_available: true
+utilities:
+- p.coef_dist_0_1 * min(max(od.DIST, 0), 1)
+- p.coef_dist_1_2 * min(max(od.DIST - 1, 0), 1)
+- p.coef_dist_2_5 * min(max(od.DIST - 2, 0), 3)
+- p.coef_dist_5_15 * min(max(od.DIST - 5, 0), 10)
+- p.coef_dist_15_up * max(od.DIST - 15.0, 0)
+- p.coef_dist_0_5_high * ((household.income_segment >= c.WORK_HIGH_SEGMENT_ID) * min(od.DIST, 5))
+- p.coef_dist_5_up_high * ((household.income_segment >= c.WORK_HIGH_SEGMENT_ID) * max(od.DIST - 5, 0))
+- |-
+  log(1 + p.size_AGREMPN[income_segment] * dest.AGREMPN + p.size_FPSEMPN[income_segment] * dest.FPSEMPN + p.size_HEREMPN[income_segment] * dest.HEREMPN + p.size_MWTEMPN[income_segment] * dest.MWTEMPN + p.size_OTHEMPN[income_segment] * dest.OTHEMPN + p.size_RETEMPN[income_segment] * dest.RETEMPN)
+- p.coef_mode_logsum * logsum.tour_mode_choice
+availability: dest.AGREMPN + dest.FPSEMPN + dest.HEREMPN + dest.MWTEMPN + dest.OTHEMPN + dest.RETEMPN > 0
+keys:
+  income_segment:
+    from: chooser.income_segment
+    values:
+    - 1
+    - 2
+    - 3
+    - 4

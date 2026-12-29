@@ -1,0 +1,20 @@
+# from ActivitySim's school_location_sample.csv
+type: mnl
+unit: persons
+alternatives_from: zones
+od:
+  orig: chooser.home_zone_id
+  period: MD
+utilities:
+- -0.2 * od.SOV_FREE_DISTANCE__MD
+- |-
+  log(1 + p.size_EnrollDS[school_segment] * dest.EnrollDS + p.size_EnrollPD[school_segment] * dest.EnrollPD + p.size_N61[school_segment] * dest.N61 + p.size_univ[school_segment] * dest.univ)
+availability: |-
+  where(chooser.school_segment == 3, dest.N61 + dest.univ, where(chooser.school_segment == 2, dest.EnrollDS, dest.EnrollPD)) > 0
+keys:
+  school_segment:
+    from: chooser.school_segment
+    values:
+    - 3
+    - 2
+    - 1

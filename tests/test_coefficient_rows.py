@@ -326,6 +326,25 @@ def test_a_value_for_several_numbers_leaves_what_is_switched_off(tmp_path, paren
     assert ("asc", "high", "bike", 0.5) in table_of(one)
 
 
+def test_the_more_exact_of_two_values_counts_in_any_order(tmp_path, parent):
+    def rows(name: str, given: dict, csv: str = "") -> set[tuple]:
+        child = child_of(parent, tmp_path / name, {"tour_mode": given})
+        (child / "more.csv").write_text(f"name,index,value\n{csv}")
+        assert describe(child).problems == []
+        return set(table_of(child))
+
+    whole, one = {"asc[*/train]": 0.5}, {"asc[low/train]": 0.2}
+    all_, low = rows("all", whole), ("asc", "low", "train", 0.5)
+    want = all_ - {low} | {(*low[:3], 0.2)}
+    assert low in all_ and rows("after", whole | one) == rows("before", one | whole) == want
+    three = rows("three", one | {"asc[*/*]": 0.5, "asc[low/*]": 0.3})
+    assert {("low", "train", 0.2), ("low", "bus", 0.3), ("*", "bus", 0.5)} < {row[1:] for row in three}
+    # the name alone is of the numbers that are left, when these are one
+    assert rows("name", {"mu[pt]": 0.9, "mu": 0.5}) >= {("mu", "auto", "", 0.5), ("mu", "pt", "", 0.9)}
+    # a row of the CSV beside them is as exact as can be
+    assert rows("csv", {"file": "more.csv", **whole}, "asc,low/train,0.2\n") == want
+
+
 @pytest.mark.parametrize(
     ("body", "line", "says"),
     [
@@ -338,7 +357,11 @@ def test_a_value_for_several_numbers_leaves_what_is_switched_off(tmp_path, paren
         ("tour_mode:\n    b_pass: 1\n    asc: 1", 5, "name one, or asc[*/*] for all of them"),
         ("tour_mode:\n    b_*: 1", 4, "b_one_car[drive_alone] -0.4 ...): name one\n"),
         ("tour_mode:\n    b_cost[: 1", 4, "is a name, or name[key]"),
-        ("tour_mode:\n    mu[*]: 0.5\n    mu[pt]: 0.6", 5, "given twice, by tour_mode: mu[*] and by tour_mode: mu[pt]"),
+        (
+            "tour_mode:\n    asc[low/*]: 0.5\n    asc[*/bus]: 0.6",
+            5,
+            "given twice, by tour_mode: asc[low/*] and by tour_mode: asc[*/bus]",
+        ),
         ("tour_mode: {asc[low/train]: 1}", 3, "; between { and } a name with [ ] needs quotes, or give it a line"),
         ("tour_mode: {b_cost: 1, mu[*]: 1}", 3, "; between { and } a name with [ ] needs quotes, or give it a line"),
         ("tour_mode: {b_cost: null}", 3, "expected a number, got empty"),

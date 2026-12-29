@@ -1,0 +1,137 @@
+# from ActivitySim's joint_tour_frequency.csv
+type: mnl
+unit: households
+filter: chooser.participates_in_jtf_model
+od:
+  orig: chooser.home_zone_id
+files:
+  jtf_alts: joint_tour_frequency_alternatives.csv
+prepare:
+  python: windows.household_overlaps
+  adds:
+  - time_window_overlap_adult
+  - time_window_overlap_child
+  - time_window_overlap_adult_child
+  derived:
+    income_between_50_and_100: hincp / 1.03154279 > 50000 and hincp / 1.03154279 <= 100000
+    income_greater_than_100: hincp / 1.03154279 > 100000
+    income_missing: '0'
+    home_is_urban: is_urban
+    log_time_window_overlap_adult: log(1 + time_window_overlap_adult)
+    log_time_window_overlap_child: log(1 + time_window_overlap_child)
+    log_time_window_overlap_adult_child: log(1 + time_window_overlap_adult_child)
+    non_motorized_retail_accessibility: home_zone_id.nmRetail
+alternatives:
+- 0_tours
+- 1_Shop
+- 1_Main
+- 1_Eat
+- 1_Visit
+- 1_Disc
+- 2_SS
+- 2_SM
+- 2_SE
+- 2_SV
+- 2_SD
+- 2_MM
+- 2_ME
+- 2_MV
+- 2_MD
+- 2_EE
+- 2_EV
+- 2_ED
+- 2_VV
+- 2_VD
+- 2_DD
+utilities:
+- p.Constant[alt]
+- p.HOME_Full_time_worker[alt] * chooser.cdap_home_full_max3
+- p.HOME_Part_time_worker[alt] * chooser.cdap_home_part_max3
+- p.HOME_Homemaker[alt] * chooser.cdap_home_nonwork_max3
+- p.HOME_Retiree[alt] * chooser.cdap_home_retired_max3
+- p.HOME_University_driving_student[alt] * chooser.cdap_home_univ_driving_max3
+- p.HOME_Pre_driving_pre_school[alt] * chooser.cdap_home_nondriving_child_max3
+- p.SHOPPING_Full_time_worker_non_mandatory_patterns[alt] * chooser.cdap_nonmand_full_max3
+- p.SHOPPING_Part_time_worker_non_mandatory_patterns[alt] * chooser.cdap_nonmand_part_max3
+- p.SHOPPING_Homemaker_non_mandatory_patterns[alt] * chooser.cdap_nonmand_nonwork_max3
+- p.SHOPPING_Retiree_non_mandatory_patterns[alt] * chooser.cdap_nonmand_retired_max3
+- |-
+  p.SHOPPING_University_driving_student_non_mandatory_patterns[alt] * chooser.cdap_nonmand_univ_driving_max3
+- |-
+  p.SHOPPING_Pre_driving_pre_school_non_mandatory_patterns[alt] * chooser.cdap_nonmand_nondriving_child_max3
+- p.SHOPPING_Full_time_worker_mandatory_patterns[alt] * chooser.cdap_mand_full_max3
+- p.SHOPPING_Log_of_maximum_overlap_across_adults[alt] * chooser.log_time_window_overlap_adult
+- |-
+  p.SHOPPING_Log_of_maximum_overlap_across_adults_and_children[alt] * chooser.log_time_window_overlap_adult_child
+- p.SHOPPING_Log_of_maximum_overlap_across_children[alt] * chooser.log_time_window_overlap_child
+- |-
+  p.SHOPPING_HH_has_autos_but_fewer_cars_than_drivers[alt] * (chooser.auto_ownership > 0 and chooser.auto_ownership < chooser.num_drivers)
+- p.SHOPPING_HH_has_more_autos_than_workers[alt] * (chooser.auto_ownership > chooser.num_workers)
+- p.MAINTENANCE_Full_time_worker_non_mandatory_patterns[alt] * chooser.cdap_nonmand_full_max3
+- p.MAINTENANCE_Part_time_worker_non_mandatory_patterns[alt] * chooser.cdap_nonmand_part_max3
+- p.MAINTENANCE_Homemaker_non_mandatory_patterns[alt] * chooser.cdap_nonmand_nonwork_max3
+- p.MAINTENANCE_Retiree_non_mandatory_patterns[alt] * chooser.cdap_nonmand_retired_max3
+- |-
+  p.MAINTENANCE_University_driving_student_non_mandatory_patterns[alt] * chooser.cdap_nonmand_univ_driving_max3
+- |-
+  p.MAINTENANCE_Pre_driving_pre_school_non_mandatory_patterns[alt] * chooser.cdap_nonmand_nondriving_child_max3
+- p.MAINTENANCE_Full_time_worker_mandatory_patterns[alt] * chooser.cdap_mand_full_max3
+- p.MAINTENANCE_Driving_student_mandatory_patterns[alt] * chooser.cdap_mand_univ_driving_max3
+- |-
+  p.MAINTENANCE_Pre_driving_pre_school_mandatory_patterns[alt] * chooser.cdap_mand_nondriving_child_max3
+- p.MAINTENANCE_Log_of_maximum_overlap_across_adults[alt] * chooser.log_time_window_overlap_adult
+- |-
+  p.MAINTENANCE_Log_of_maximum_overlap_across_adults_and_children[alt] * chooser.log_time_window_overlap_adult_child
+- p.MAINTENANCE_Log_of_maximum_overlap_across_children[alt] * chooser.log_time_window_overlap_child
+- |-
+  p.MAINTENANCE_HH_has_autos_but_fewer_cars_than_drivers[alt] * (chooser.auto_ownership > 0 and chooser.auto_ownership < chooser.num_drivers)
+- p.EATING_OUT_Full_time_worker_non_mandatory_patterns[alt] * chooser.cdap_nonmand_full_max3
+- p.EATING_OUT_Part_time_worker_non_mandatory_patterns[alt] * chooser.cdap_nonmand_part_max3
+- p.EATING_OUT_Homemaker_non_mandatory_patterns[alt] * chooser.cdap_nonmand_nonwork_max3
+- p.EATING_OUT_Retiree_non_mandatory_patterns[alt] * chooser.cdap_nonmand_retired_max3
+- |-
+  p.EATING_OUT_University_driving_student_non_mandatory_patterns[alt] * chooser.cdap_nonmand_univ_driving_max3
+- |-
+  p.EATING_OUT_Pre_driving_pre_school_non_mandatory_patterns[alt] * chooser.cdap_nonmand_nondriving_child_max3
+- p.EATING_OUT_Log_of_maximum_overlap_across_adults[alt] * chooser.log_time_window_overlap_adult
+- p.EATING_OUT_Log_of_maximum_overlap_across_children[alt] * chooser.log_time_window_overlap_child
+- p.EATING_OUT_Income_50_100k[alt] * chooser.income_between_50_and_100
+- p.EATING_OUT_Income_100k[alt] * chooser.income_greater_than_100
+- p.EATING_OUT_HH_has_more_autos_than_workers[alt] * (chooser.auto_ownership > chooser.num_workers)
+- |-
+  p.EATING_OUT_Zonal_walk_accessibility_to_retail_employment[alt] * chooser.non_motorized_retail_accessibility
+- p.VISITING_Full_time_worker_non_mandatory_patterns[alt] * chooser.cdap_nonmand_full_max3
+- p.VISITING_Part_time_worker_non_mandatory_patterns[alt] * chooser.cdap_nonmand_part_max3
+- p.VISITING_Homemaker_non_mandatory_patterns[alt] * chooser.cdap_nonmand_nonwork_max3
+- p.VISITING_Retiree_non_mandatory_patterns[alt] * chooser.cdap_nonmand_retired_max3
+- |-
+  p.VISITING_University_driving_student_non_mandatory_patterns[alt] * chooser.cdap_nonmand_univ_driving_max3
+- |-
+  p.VISITING_Pre_driving_pre_school_non_mandatory_patterns[alt] * chooser.cdap_nonmand_nondriving_child_max3
+- p.VISITING_Maximum_overlap_across_adults[alt] * chooser.time_window_overlap_adult
+- p.VISITING_Maximum_overlap_across_adults_and_children[alt] * chooser.time_window_overlap_adult_child
+- p.VISITING_Maximum_overlap_across_children[alt] * chooser.time_window_overlap_child
+- p.VISITING_No_autos_in_hh[alt] * (chooser.auto_ownership == 0)
+- p.DISCRETIONARY_Full_time_worker_non_mandatory_patterns[alt] * chooser.cdap_nonmand_full_max3
+- p.DISCRETIONARY_Part_time_worker_non_mandatory_patterns[alt] * chooser.cdap_nonmand_part_max3
+- p.DISCRETIONARY_Homemaker_non_mandatory_patterns[alt] * chooser.cdap_nonmand_nonwork_max3
+- p.DISCRETIONARY_Retiree_non_mandatory_patterns[alt] * chooser.cdap_nonmand_retired_max3
+- |-
+  p.DISCRETIONARY_University_driving_student_non_mandatory_patterns[alt] * chooser.cdap_nonmand_univ_driving_max3
+- |-
+  p.DISCRETIONARY_Pre_driving_pre_school_non_mandatory_patterns[alt] * chooser.cdap_nonmand_nondriving_child_max3
+- p.DISCRETIONARY_Driving_student_mandatory_patterns[alt] * chooser.cdap_mand_univ_driving_max3
+- |-
+  p.DISCRETIONARY_Pre_driving_pre_school_mandatory_patterns[alt] * chooser.cdap_mand_nondriving_child_max3
+- p.DISCRETIONARY_Log_of_maximum_overlap_across_adults[alt] * chooser.log_time_window_overlap_adult
+- |-
+  p.DISCRETIONARY_Log_of_maximum_overlap_across_adults_and_children[alt] * chooser.log_time_window_overlap_adult_child
+- p.DISCRETIONARY_Log_of_maximum_overlap_across_children[alt] * chooser.log_time_window_overlap_child
+- p.DISCRETIONARY_Income_50_100k[alt] * chooser.income_between_50_and_100
+- p.DISCRETIONARY_Income_100k[alt] * chooser.income_greater_than_100
+- p.DISCRETIONARY_No_autos_in_hh[alt] * (chooser.auto_ownership == 0)
+- p.Calibration_constant[alt]
+- p.Calibration_constant_HHSIZE3[alt] * where(chooser.hhsize == 3, 1, 0)
+- p.Calibration_constant_HHSIZE4[alt] * where(chooser.hhsize == 4, 1, 0)
+- p.Calibration_constant_HHSIZE5[alt] * where(chooser.hhsize == 5, 1, 0)
+- p.Calibration_constant_HHSIZE6[alt] * where(chooser.hhsize > 5, 1, 0)
