@@ -1,4 +1,4 @@
-"""The test city with a toll on every kilometre that is driven, or with every fare doubled, and what its model says of the worth of a
+"""The test city with a toll on every kilometre that is driven, with every fare doubled, or with work only up to 40, and what its model says of the worth of a
 dollar and a minute (`benefits:`), for who gains from a scenario."""
 
 import runpy
@@ -48,11 +48,16 @@ def make(root: Path) -> Path:
     district = '"zone_id": ZONES, "district": (ZONES - 401) // 5 + 1,'
     edit(root / "data.py", ('    world.use_skims(_skims(dist), "zones")\n', ""), ('"zone_id": ZONES,', district))
     edit(root / "packages/travel/entities.yaml", ("[parking_cost, is_cbd]", "[parking_cost, is_cbd, district]"))
-    (root / "constants.yaml").write_text("toll: 0\n", encoding="utf-8")
+    licensed = "      licensed_adult:"
+    edit(root / "packages/travel/entities.yaml", (licensed, f"      of_working_age: age < c.retire_at\n{licensed}"))
+    edit(root / "packages/travel/steps.py", ('(pl.col("age") < 67)', 'pl.col("of_working_age")'))
+    (root / "constants.yaml").write_text("toll: 0\nretire_at: 67\n", encoding="utf-8")
     (root / "scenarios").mkdir()
     for name, change in {
         "toll": f"constants: {{toll: {TOLL}}}",
         "fares": "skims: {times: {'*_fare': 2}}",
+        "retired": "constants: {retire_at: 40}",
+        "both": f"constants: {{toll: {TOLL}, retire_at: 40}}",
         "tastes": "coefficients: {tour_mode: tastes.csv}",
     }.items():
         (root / "scenarios" / f"{name}.yaml").write_text(f"{change}\n", encoding="utf-8")

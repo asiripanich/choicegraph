@@ -65,6 +65,8 @@ CHANGED = "coefficients/tour_mode.csv"
 def page(browser):
     """A new window. The test fails if the page had an error, or asked anything of another machine. Name it after the app,
     so that it closes first: an open page keeps asking a server that has gone."""
+    from playwright.sync_api import Error as PlaywrightError
+
     window = browser.new_context(viewport={"width": 1440, "height": 900})
     page = window.new_page()
     page.set_default_timeout(PATIENCE)
@@ -75,11 +77,16 @@ def page(browser):
         if message.type == "error" and "status of 409" not in message.text:
             wrong.append(f"console: {message.text} {message.location}")
 
+    went_wrong: list = []  # answers that say why the app itself failed, which the browser's own line does not
+    page.on("response", lambda r: went_wrong.append(r) if r.status == 500 else None)
     page.on("pageerror", lambda e: None if CUT_OFF.search(str(e)) else wrong.append(f"error: {e}"))
     page.on("console", heard)
     page.on("request", lambda r: wrong.append(f"asked {r.url}") if not r.url.startswith(OURS) else None)
     yield page
     print(page.url, page.inner_text("body"), sep="\n")  # pytest shows it when the test failed
+    for answer in went_wrong:
+        with suppress(PlaywrightError):  # the browser may have let go of it
+            wrong.append(f"{answer.url} said {answer.text()}")
     window.close()
     assert wrong == []
 
@@ -114,7 +121,8 @@ def tolled(tmp_path_factory):
     """The test city as it is, and with a toll on what is driven."""
     root = toll_city.make(tmp_path_factory.mktemp("tolled") / "city")
     toll_city.run(root, "base")
-    toll_city.run(root, "toll", "toll")
+    for name in ("toll", "retired", "both"):
+        toll_city.run(root, name, name)
     yield from served(root)
 
 
@@ -2752,6 +2760,17 @@ def test_who_gains_is_told_by_group_and_by_where_they_live(tolled, page, width):
     page.reload()  # the address has it all
     card.get_by_role("listitem").filter(has_text="District").first.wait_for()
     assert page.evaluate("document.documentElement.scrollWidth") == width
+
+
+def test_who_gains_names_what_its_amounts_do_not_count(tolled, page):
+    go(page, tolled, "results?base=base&runs=retired&show=gains")
+    page.get_by_role("heading", name="Who gains can't be told").wait_for()
+    page.get_by_text("only other steps read retire_at").wait_for()
+    assert page.get_by_text("neither gain nor lose").count() == 0
+    go(page, tolled, "results?base=base&runs=both&show=gains")
+    card = page.get_by_role("article", name="Who gains")
+    card.get_by_role("heading", name=re.compile(r"^Households lose \$")).wait_for()
+    card.get_by_text("retire_at is not in these numbers").wait_for()
 
 
 def test_who_gains_says_so_where_money_and_minutes_go_different_ways(tolled, page):

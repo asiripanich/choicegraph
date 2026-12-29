@@ -33,7 +33,7 @@ def city(tmp_path):
     """The test city with its skims in a store, c.walk_limit in its mode spec, and segments to change things for."""
     city = make(tmp_path / "city")
     edit(city / MODEL, ("od.dist <= 3", "od.dist <= c.walk_limit"))
-    (city / "constants.yaml").write_text("toll: 0\nwalk_limit: 3\nfares: {train: 1.0, bus: 0.8}\n", encoding="utf-8")
+    edit(city / "constants.yaml", ("toll: 0\n", "toll: 0\nwalk_limit: 3\nfares: {train: 1.0, bus: 0.8}\n"))
     (city / "segments.yaml").write_text(SEGMENTS, encoding="utf-8")
     return city
 

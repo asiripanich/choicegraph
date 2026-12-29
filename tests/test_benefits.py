@@ -10,8 +10,9 @@ import pytest
 import choicegraph as cg
 from choicegraph.cli import main
 from choicegraph.core.compare_benefits import lines
-from choicegraph.core.dashboard import apart, benefits
+from choicegraph.core.dashboard import apart, benefits, uncounted
 from choicegraph.core.dashboard.board import Board
+from choicegraph.core.packages.depends import Touched
 from choicegraph.core.reporting.colour import bare
 from choicegraph.errors import SpecError
 from choicegraph.ui.dashboard import SUPERSEDED, Dashboard
@@ -34,6 +35,8 @@ def more_runs(city_, tmp_path_factory):
     root = shutil.copytree(city_, tmp_path_factory.mktemp("others") / "city")
     run(root, "tastes", "tastes")
     run(root, "fewer", homes=100)
+    for name in ("retired", "both"):
+        run(root, name, name)
     edit(root / "project.yaml", ("method: eet", "method: monte_carlo"))
     run(root, "drawn")
     edit(root / MODEL, (BLOCK, ""))
@@ -183,6 +186,32 @@ def test_the_screen_says_groups_and_areas_in_words_and_drops_a_question_that_nob
 def test_it_says_why_nothing_can_be_said(more_runs, asks, why):
     said = Board(more_runs).gains(asks.get("base", "base"), [asks["run"]], run=asks["run"], anyway=[asks["run"]])
     assert why in said["why"] and "total" not in said
+
+
+def test_a_change_that_the_model_does_not_read_is_named_and_never_shown_as_a_0(more_runs, capsys):
+    """Who retires earlier makes no tour to work, and the tours of the others are as good as they were."""
+    said = Board(more_runs).gains("base", ["retired"], run="retired")
+    assert "total" not in said and "only other steps read retire_at" in said["why"]
+    toll, both = (Board(more_runs).gains("base", [name], run=name) for name in ("toll", "both"))
+    assert not toll["uncounted"] and both["uncounted"].startswith("retire_at is not in these numbers")
+    capsys.readouterr()
+    assert main(["compare", "both,retired", str(more_runs), "--base", "base", "--benefits"]) == 1
+    out = " ".join(bare(capsys.readouterr().out).split())
+    assert "a day on average, worth" in out and "note: retire_at is not in these numbers" in out
+    assert "not shown: retired: the benefit counts what changes for tours in tour_mode" in out
+    assert not (more_runs / "runs/retired/compare/benefits.csv").exists()
+
+
+def test_what_makes_the_skims_of_the_model_counts_and_what_makes_its_people_does_not():
+    zones, roads, homes, mode = (
+        Touched("zones", "p", reads={("zones", "jobs")}, writes={("zones", "parking")}),
+        Touched("roads", "p", reads={("zones", "parking"), ("trips", "*")}, writes={("skims", "*")}),
+        Touched("homes", "p", reads={("zones", "jobs")}, writes={("trips", "zone")}),
+        Touched("mode", "p", reads={("skims", "car_time"), ("trips", "zone")}, writes={("log", "mode")}),
+    )
+    steps = [zones, roads, homes, mode]
+    count = uncounted._that_count(steps, {t.step: t.reads for t in steps}, "mode", {"skims", "zones"})
+    assert count == {"mode", "roads", "zones"}
 
 
 def test_the_list_of_runs_says_which_can_tell_who_gains(more_runs):

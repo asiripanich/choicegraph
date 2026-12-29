@@ -1,13 +1,15 @@
-"""Make the page that runs the browser app in a tab, with no server: Python, choicegraph and two example projects.
+"""Make the page that runs the browser app in a tab, with no server: Python, choicegraph and seven example projects.
 
     python scripts/ui_tab/build.py                       into docs/_generated/in-your-browser, served at in-your-browser/ of the docs
     python scripts/ui_tab/build.py OUT --inputs FOLDER   with the input files that this folder has, and the others fetched
     python scripts/ui_tab/build.py OUT --brisbane FILE   with Brisbane's data from this file, not fetched
+    python scripts/ui_tab/build.py OUT --cache FOLDER    with ActivitySim's source package from this folder, or fetched into it
     python scripts/ui_tab/build.py OUT --pyodide ADDRESS with Pyodide from there, such as a copy beside the page
 
 The page opens with myregion, which is project/ beside this file: the MTC starter with ActivitySim's 25 zones and 5,000 households.
-In its bar a visitor picks the other one, brisbane: the models of examples/brisbane/calibrated as they are now, with the files of
+In its bar a visitor picks another one. brisbane is the models of examples/brisbane/calibrated as they are now, with the files of
 brisbane/ beside this one and the small data that examples/brisbane/small.py cuts. Those data are fetched, as main holds none.
+The other five are examples of ActivitySim's own, made by agencies.py from its source package.
 Each comes with one saved run, `base`, made here, so that there are results to look at before a visitor runs anything.
 
     index.html, static/   the app's own page, as its server gives it
@@ -36,7 +38,9 @@ import time
 import urllib.request
 import zipfile
 from collections.abc import Iterator, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
+from functools import partial
 from importlib.metadata import distribution
 from pathlib import Path
 from urllib.parse import urljoin
@@ -45,8 +49,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 
+import agencies  # this and lacks are found on the path set above
 import polars as pl
-from lacks import as_here  # found on the path set above
+from lacks import as_here
 
 import choicegraph
 from choicegraph import built
@@ -77,6 +82,7 @@ EXAMPLES = {
         "Brisbane",
         "A small Brisbane: 327 suburbs, 5,000 homes, no road traffic and too few walks.",
     ),
+    **agencies.EXAMPLES,
 }
 TOKEN = "tab"
 
@@ -229,6 +235,14 @@ def run(project: Path) -> None:
     subprocess.run([sys.executable, "-c", plain, "run", str(project), "--name", RUN], check=True)
 
 
+def make_agency(name: str, within: Path, examples: Path) -> Path:
+    """One of ActivitySim's examples with its saved run."""
+    project = within / name
+    agencies.make(name, project, examples, [within / "myregion" / "inputs" / part for part in SHAPEFILE])
+    run(project)
+    return project
+
+
 def as_in_a_tab(project: Path) -> None:
     """Change a project's files to those that the tab's Python reads: tables as Arrow, and the folder it is in there."""
     for path in project.rglob("*"):
@@ -256,7 +270,9 @@ def build(out: Path, *projects: Path, pyodide: str = PYODIDE) -> None:
         with tarfile.open(out / stored, "w:gz") as tar:  # it keeps when a file was written, to a part of a second
             tar.add(project, ".")
         name, says = EXAMPLES.get(project.name, (project.name, ""))
-        examples.append({"id": project.name, "name": name, "says": says, "stored": stored, "project": said_as(project)})
+        group = agencies.GROUP if project.name in agencies.EXAMPLES else ""
+        said = {"id": project.name, "name": name, "group": group, "says": says}
+        examples.append({**said, "stored": stored, "project": said_as(project)})
     about = {"pyodide": pyodide, "code": "code.zip", "examples": examples}
     (out / "tab.json").write_text(json.dumps(about), encoding="utf-8")
 
@@ -268,6 +284,7 @@ if __name__ == "__main__":
     )
     ap.add_argument("--inputs", type=Path, help="a folder that has some of the Bay Area's input files already")
     ap.add_argument("--brisbane", type=Path, metavar="FILE", help="what examples/brisbane/small.py made")
+    ap.add_argument("--cache", type=Path, help="where ActivitySim's source package is, or goes (55 MB)")
     ap.add_argument(
         "--pyodide", default=PYODIDE, help="the folder of Pyodide's files, on the web or relative to the page"
     )
@@ -284,6 +301,9 @@ if __name__ == "__main__":
         (
             brisbane / "inputs" / "skims.omx"
         ).unlink()  # the store that the run made has the same numbers, and is the smaller
-        build(args.out.resolve(), bay_area, brisbane, pyodide=args.pyodide)
+        source = agencies.source((args.cache or within / "cache").resolve(), within / "source")
+        with ProcessPoolExecutor() as pool:
+            others = list(pool.map(partial(make_agency, within=within, examples=source), agencies.HOMES))
+        build(args.out.resolve(), bay_area, brisbane, *others, pyodide=args.pyodide)
     size = sum(p.stat().st_size for p in args.out.rglob("*") if p.is_file())
     print(f"the page is in {args.out}: {size / 1e6:.0f} MB")

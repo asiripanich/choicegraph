@@ -168,6 +168,10 @@ image, `![what it shows](../_static/NAME.svg)`: the build puts it into the page,
 them from `docs/_look.py`: `token("focus")`. For a picture in the README, which has no style sheet, `alone(svg, dark=True)` writes the
 colours out.
 
+**A label over lines or on a map** needs an outline in the colour of the page, or the lines cut through it. Draw it as two texts, the outline below and the
+label on top: `over(label)` in `docs/_look.py` does it. Don't use one text with `paint-order="stroke"`. Safari draws that letter by letter, and the
+outline of each letter covers a part of the one before it: "drives" looks like "dr ves" on an iPhone.
+
 Look at it in both themes before you open the pull request, and check that no text runs out of its box.
 
 </details>

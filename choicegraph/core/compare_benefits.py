@@ -90,6 +90,8 @@ def lines(said: Mapping, segment: str | None = None) -> list[str]:
         out.append(
             "The two can differ: money is worth less to those who have more of it, and a minute counts the same for all."
         )
+    if said["uncounted"]:
+        out.append(note(said["uncounted"]))
     if one["low"] is not None:
         between = " and ".join(_amount(said, measure, v) for v in (one["low"], one["high"]))
         out.append(f"Chance leaves it between {between}, 95 times in 100.")

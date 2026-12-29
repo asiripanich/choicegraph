@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **Roads and transit has its map also where the network is much larger than the model.** `examples/mtc/loop` has 25 zones of downtown San Francisco and the roads of the whole Bay Area, and the browser app said that the nodes
+  "are not where the zones are", as most of them are far from any zone. It now asks whether the zones have nodes near them, so a file in other coordinates is still refused.
 - **The four MTC examples are in one folder, `examples/mtc`.** `mtc_small` is now `examples/mtc/loop`, `mtc_region` is `examples/mtc/loop-region`, `mtc_estimation` is `examples/mtc/estimate`
   and `mtc_segments` is `examples/mtc/shares`. The new [`examples/README.md`](https://github.com/asiripanich/choicegraph/tree/main/examples#readme) says which example to open for what. A run of the small loop is now of a project named
   `loop`, and of the fractional one `shares`. No choice changes.
@@ -22,10 +24,16 @@ can change between releases, and no compatibility shims are kept.
 - **A quiet map under every map of the browser app.** **Base map** takes the place of **Streets** and offers five: none, a quiet map in light or dark, OpenStreetMap, or the address of a map
   of your own. The quiet one is cut once from the open files of Overture Maps and kept in the project's folder (`.choicegraph/quiet_map.json.gz`), so it works without the internet after that.
   No result changes ([A map under the results](docs/ui-base-map.md)).
+- **The page that runs in your browser has five of ActivitySim's own examples.** The list **Example** on the black bar has San Francisco with vehicles, Atlanta, Washington, Seattle and Southeast Michigan, each with 2,000 or 5,000 homes and
+  a policy to try. Each is a small part of its region and says nothing about the whole ([ActivitySim's examples](docs/in-your-browser.md#activitysims-examples)).
+- **The app no longer answers with an error while a file of the project changes.** On Windows it now and then said "Internal Server Error", as it read a file in the instant in which an edit, an undo or a fit replaced it or took it out. It now looks again.
 - **The page that runs in your browser has a second example, Brisbane.** The list **Example** on the black bar picks it: 327 suburbs and 5,000 homes, with the calibrated models of `examples/brisbane`, three policies to
-  try, and two estimations on 5,000 homes of the travel survey. It leaves out the traffic on the roads, and too few people walk there ([Two examples](docs/in-your-browser.md#two-examples)).
+  try, and two estimations on 5,000 homes of the travel survey. It leaves out the traffic on the roads, and too few people walk there ([Seven examples](docs/in-your-browser.md#two-examples)).
   `python examples/brisbane/small.py` cuts its data from the whole example.
 - **Estimate it works in that page.** An estimation could not start inside a browser tab, where no program starts another. It now runs beside the app, as a run does. A CSV file of 1 MB or more stopped the app there, and is read.
+- **Who gains names what its amounts don't count.** They come from the mode choice of trips, so a policy that acts on another choice alone, such as Brisbane's `walk_to_school` (who may be driven) and `high_schools_later` (when school
+  starts), read "Households neither gain nor lose". The page and `choicegraph compare NAME --benefits` now say that this can't be told, and which change it is. A scenario that also changes a cost or a time keeps its amounts, with
+  a line above them for what is left out ([What only another choice reads](docs/who-gains.md#what-only-another-choice-reads)).
 - **Who gains works in that page**, for the scenarios of both examples, with the numbers of an installed choicegraph. It said "emscripten does not support processes", as it starts a second Python on a computer. In a narrow window
   the black bar no longer takes half of the page.
 - **The results of the Brisbane example change: its day counts in half hours, and its mode choice is better in two ways.** A tour leaves in one of 40 half hours, and a school that starts 30 minutes later moves the whole

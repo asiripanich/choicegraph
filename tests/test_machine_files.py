@@ -66,6 +66,29 @@ def test_the_app_reads_a_file_again_that_windows_replaces_at_that_moment(tmp_pat
     assert refused and status == 200, text
 
 
+@pytest.mark.parametrize("error", [PermissionError(13, "Permission denied"), FileNotFoundError(2, "No such file")])
+def test_a_question_is_answered_when_a_file_changes_under_it(tmp_path, monkeypatch, error):
+    """However it reads the file: an undo, an edit or a fit may replace it or take it out at that moment."""
+    answers, asked = Answers(Workspace(copy_city(tmp_path / "city"))), []
+
+    def runs():
+        asked.append(1)
+        if len(asked) == 1:
+            raise error
+        return {"runs": []}
+
+    monkeypatch.setattr(answers.workspace, "runs", runs)
+    monkeypatch.setattr(files, "sys", SimpleNamespace(platform="win32"))
+    assert answers.to_question("runs", {})[0] == 200
+
+
+def test_a_question_about_a_file_that_stays_away_says_so(tmp_path, monkeypatch):
+    answers = Answers(Workspace(copy_city(tmp_path / "city")))
+    monkeypatch.setattr(answers.workspace, "runs", (tmp_path / "gone.csv").read_bytes)
+    status, text = answers.to_question("runs", {})
+    assert status == 500 and "gone.csv" in text
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows also says so of a file that is open, and tries again")
 def test_no_right_to_a_file_is_an_error_at_once(tmp_path, store):
     tries = []

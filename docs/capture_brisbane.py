@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import openmatrix
 import polars as pl
-from _look import FONT, token
+from _look import FONT, over, token
 
 from choicegraph.core.estimation.bundle import Bundle
 from choicegraph.engine import load_coefficients
@@ -149,14 +149,7 @@ def maps(zones: pl.DataFrame, skims) -> None:
         ("Ipswich", 452, 6925),
     ):
         px, py = 16 + 6 + (east - x.min() / 1000) * scale, 66 + (y.max() / 1000 - north) * scale
-        out.append(
-            text(
-                px + 28,
-                py,
-                name,
-                more=f' fill="{token("ink")}" font-size="12" paint-order="stroke" stroke="{token("paper")}" stroke-width="3"',
-            )
-        )
+        out.append(over(text(px + 28, py, name, more=f' fill="{token("ink")}" font-size="12"'), 3))
     for i, (name, colour) in enumerate([*zip(names, ramp, strict=True), ("no transit in reach", token("rest-soft"))]):
         out += [f'<circle cx="532" cy="{150 + 24 * i}" r="5.5" fill="{colour}"/>', text(546, 154 + 24 * i, name)]
     height = 66 + (y.max() - y.min()) / 1000 * scale + 16
@@ -544,7 +537,7 @@ def day(name: str, title: str, said: list[str], rows: dict[str, Row], lifts: lis
     out = legend({"out with the car": MODEL, "out without it": NEAR, "at home": token("wash")})
     out += [text(x(h), 78, f"{h}:00", "middle", ' font-size="11"') for h in range(6, 23, 2)]
     out += [f'<path d="M{x(h):.1f},86V{high}" stroke="{token("line")}"/>' for h in range(6, 23, 2)]
-    beside = f' font-size="12" fill="{token("ink")}" stroke="{token("paper")}" stroke-width="5" paint-order="stroke"'
+    beside = f' font-size="12" fill="{token("ink")}"'
     top = {of: 96 + 52 * i for i, of in enumerate(rows)}
     last = max((top[child] for _, child, _ in lifts), default=0)  # the lines of the lifts go down to this bar
     for of, times in rows.items():
@@ -562,7 +555,7 @@ def day(name: str, title: str, said: list[str], rows: dict[str, Row], lifts: lis
             left = min(lines) + 7 if lines else x(start)
             right = max(lines) if len(set(lines)) > 1 else x(after)
             fits = [said for said in words if 6.3 * len(said) < right - left]
-            out.append(text(left, y + 33, (fits or words)[0], more=beside))
+            out.append(over(text(left, y + 33, (fits or words)[0], more=beside), 5))
     for driver, child, hour in lifts:  # a line from the one's bar to the other's, with a dot in each
         at = x(hour)
         out.append(

@@ -81,6 +81,7 @@ What to keep in mind:
 
 - **The first policy is assumed, not predicted.** It says that no pupil of five or older who lives so near goes by car, and asks what follows. Somebody walks with
   the small ones, and the model doesn't count that parent's time.
+- **[Who gains](who-gains.md#what-only-another-choice-reads) can't weigh the two policies for schools.** It counts what changes for a trip as it picks its mode, and they change who drives and when school starts.
 - **A school day moves in steps of 15 minutes, up to an hour, start and end together.** The model counts in half hours, so 30 minutes move everybody who starts with the bell by one, and 15 minutes move those who leave late in theirs. At which minute pupils leave today is from the survey. A whole hour rests
   on little evidence: hardly any pupil leaves at nine today, so how homes manage then is barely known.
 - **The roads are worked out for the whole morning at once, 6 to 9.** So the run says how many more cars set out from 8 to 9, but not how much slower the roads

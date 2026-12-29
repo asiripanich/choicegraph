@@ -28,23 +28,23 @@
 <text x="16.0" y="110.0" text-anchor="start" font-weight="600" fill="var(--cg-ink, #17141f)">Ann</text>
 <rect x="96.0" y="96" width="603.0" height="18" rx="4" fill="var(--cg-wash, #f3edfe)"/>
 <rect x="196.5" y="96" width="233.5" height="18" rx="4" fill="var(--cg-focus, #6d28e8)"/>
-<text x="211.9" y="129.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="5" paint-order="stroke">work, by way of the school</text>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 5px; stroke-linejoin: round" x="211.9" y="129.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">work, by way of the school</text><text x="211.9" y="129.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">work, by way of the school</text>
 <text x="16.0" y="162.0" text-anchor="start" font-weight="600" fill="var(--cg-ink, #17141f)">Aged 7</text>
 <rect x="96.0" y="148" width="603.0" height="18" rx="4" fill="var(--cg-wash, #f3edfe)"/>
 <rect x="196.5" y="148" width="233.5" height="18" rx="4" fill="var(--cg-focus-soft, #bda6f6)"/>
-<text x="211.9" y="181.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="5" paint-order="stroke">school, Ann drives, Grange</text>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 5px; stroke-linejoin: round" x="211.9" y="181.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">school, Ann drives, Grange</text><text x="211.9" y="181.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">school, Ann drives, Grange</text>
 <text x="16.0" y="214.0" text-anchor="start" font-weight="600" fill="var(--cg-ink, #17141f)">Aged 12</text>
 <rect x="96.0" y="200" width="603.0" height="18" rx="4" fill="var(--cg-wash, #f3edfe)"/>
 <rect x="196.5" y="200" width="233.5" height="18" rx="4" fill="var(--cg-focus-soft, #bda6f6)"/>
-<text x="196.5" y="233.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="5" paint-order="stroke">school, Ann drives, Grange</text>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 5px; stroke-linejoin: round" x="196.5" y="233.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">school, Ann drives, Grange</text><text x="196.5" y="233.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">school, Ann drives, Grange</text>
 <text x="16.0" y="266.0" text-anchor="start" font-weight="600" fill="var(--cg-ink, #17141f)">Ben</text>
 <rect x="96.0" y="252" width="603.0" height="18" rx="4" fill="var(--cg-wash, #f3edfe)"/>
 <rect x="163.0" y="252" width="300.5" height="18" rx="4" fill="var(--cg-focus-soft, #bda6f6)"/>
-<text x="163.0" y="285.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="5" paint-order="stroke">work, by transit, Chermside</text>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 5px; stroke-linejoin: round" x="163.0" y="285.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">work, by transit, Chermside</text><text x="163.0" y="285.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">work, by transit, Chermside</text>
 <text x="16.0" y="318.0" text-anchor="start" font-weight="600" fill="var(--cg-ink, #17141f)">Their car</text>
 <rect x="96.0" y="304" width="603.0" height="18" rx="4" fill="var(--cg-wash, #f3edfe)"/>
 <rect x="196.5" y="304" width="233.5" height="18" rx="4" fill="var(--cg-focus, #6d28e8)"/>
-<text x="196.5" y="337.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="5" paint-order="stroke">with Ann</text>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 5px; stroke-linejoin: round" x="196.5" y="337.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">with Ann</text><text x="196.5" y="337.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">with Ann</text>
 <path d="M204.9,105V209" stroke="var(--cg-ink, #17141f)" stroke-width="1.5"/>
 <circle cx="204.9" cy="105" r="4" fill="var(--cg-ink, #17141f)"/>
 <circle cx="204.9" cy="209" r="4" fill="var(--cg-ink, #17141f)"/>

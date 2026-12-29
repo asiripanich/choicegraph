@@ -234,9 +234,10 @@ def test_every_view_of_a_scenarios_results_is_worked_out_in_the_tab(opened, tmp_
 def test_another_example_is_a_page_of_its_own_with_its_own_data(opened, tmp_path):
     asked = []
     opened.page.on("request", lambda r: asked.append(r.url.rpartition("/")[2]))
-    page = opened(*(day_project.make(tmp_path / name) for name in ("myregion", "brisbane")))
+    page = opened(*(day_project.make(tmp_path / name) for name in ("myregion", "brisbane", "arc")))
     bar, chosen = page.locator(".in-tab"), page.get_by_label("Example")
-    assert chosen.locator("option").all_inner_texts() == ["San Francisco Bay Area", "Brisbane"]
+    assert chosen.locator("option").all_inner_texts() == ["San Francisco Bay Area", "Brisbane", "Atlanta"]
+    assert chosen.locator('optgroup[label="ActivitySim\'s examples"] option').all_inner_texts() == ["Atlanta"]
     assert "small Brisbane" not in bar.inner_text() and "brisbane.tar.gz" not in asked
 
     page.evaluate("location.hash = 'travel.trip_mode_choice'")

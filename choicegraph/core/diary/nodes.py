@@ -84,16 +84,24 @@ def _on(places: Places, degrees: bool, x: np.ndarray, y: np.ndarray) -> tuple[np
 
 
 def _check_near(places: Places, x: np.ndarray, y: np.ndarray, file: str) -> None:
-    """Refuse nodes in other coordinates than the zones: most of them would be far outside."""
+    """Refuse nodes in other coordinates than the zones: most zones would have none near them. A network may reach far beyond the
+    zones, as that of a region does for a model of its centre."""
     if places.x is None or places.y is None:
         return
-    inside = np.ones(len(x), bool)
-    for values, zones in ((x, places.x), (y, places.y)):
-        known = [v for v in zones if v is not None]
-        low, high = min(known), max(known)
-        room = high - low or np.inf
-        inside &= (values > low - room) & (values < high + room)
-    if inside.sum() < len(x) / 2:
+    zones = np.array(
+        [(a, b) for a, b in zip(places.x, places.y, strict=True) if a is not None and b is not None], float
+    )
+    low = zones.min(axis=0)
+    size = float((zones.max(axis=0) - low).max())
+    if not size:
+        return  # one point says nothing of how far is far
+    # squares about as wide as a zone, on a map with many zones a tenth of it: near is the zone's own square, or one that touches it
+    across = min(np.sqrt(len(zones)), 10.0)
+    cells = lambda points: np.floor((points - low) / size * across)
+    around = cells(np.column_stack([x, y]))
+    around = np.unique(around[((around >= -1) & (around <= across + 1)).all(axis=1)], axis=0)
+    near = (np.abs(cells(zones)[:, None] - around[None]) <= 1).all(axis=2).any(axis=1)
+    if near.mean() < 0.5:
         raise DataError(
             f"the nodes of {file} are not where the zones are: give them lon and lat, or x and y as the zones have them"
         )
