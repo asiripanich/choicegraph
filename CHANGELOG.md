@@ -51,6 +51,8 @@ can change between releases, and no compatibility shims are kept.
   trips take 4 s in place of 69, and every choice is the same. `choicegraph compile` makes the code for them ahead ([Two zone levels](docs/develop/skims.md#two-zone-levels)).
 - **Accessibility with two zone levels takes a tenth of the time.** What is between large zones is worked out once for each pair of them, not of small zones, with the same numbers. SEMCOG's, with 28,637 small zones, took
   16 minutes and takes 1 ([Two zone levels](docs/develop/skims.md#two-zone-levels)).
+- **`activitysim.disaggregate_accessibility` divides its work among the processes of a run.** Each of them worked out every origin zone, so four processes took four times the memory, and the whole of SANDAG stopped in this step
+  with the default settings. Each takes a share of the origins now, and the nearest origin zone is looked up only for homes in a zone that is none. The results are the same.
 - **`choicegraph status` no longer calls a run stale when a setting says the same in other words**: the patterns of `times:` or the keys of `rename:` in another order, or a skim times 1. A run
   saved before this is called stale once.
 - **`choicegraph lint` reads the file of every scenario**, also without `--scenario`, and reports one that can't be read or that starts from a scenario that is not there.
