@@ -1,15 +1,18 @@
-"""Take the pictures of saved runs in the browser app: docs/ui-results.png, docs/ui-results-how.png, docs/ui-compare.png and docs/ui-compare-panels.png.
+"""Take the pictures of saved runs in the browser app that docs/ui-results.md shows: docs/ui-results.png, docs/ui-results-how.png and docs/ui-compare*.png.
 
     uv run --group browser python docs/capture_compare.py DATA OUT_DIR PROJECT [CHROMIUM]
 
 DATA holds `region-5k/` and `skims/`, as `scripts/data_pack.sh use DATA` copies them, and CHROMIUM is a browser to use instead of
-Playwright's own. The runs are those of docs/capture_scenarios.py, with eight draws of its study: they are made in PROJECT, a new folder that ends
-in the name that the app shows, in about 5 minutes on 4 cores. A PROJECT that is there already is only photographed.
+Playwright's own. The runs are those of docs/capture_scenarios.py, with forty draws of its study and twenty of one that varies the cost of driving
+alone: they are made in PROJECT, a new folder that ends in the name that the app shows, in about 15 minutes on 4 cores. A PROJECT that is there
+already is only photographed.
 """
 
+import re
 import subprocess
 import sys
 import threading
+from collections.abc import Callable
 from pathlib import Path
 
 from capture_scenarios import PROJECT, SCENARIOS, SEGMENT, STUDY
@@ -18,12 +21,21 @@ from playwright.sync_api import Page, sync_playwright
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 
+FUEL = """\
+description: and if only the price of fuel is uncertain?
+runs: 20
+scenarios: [free_transit]
+vary:
+  constants:
+    costPerMile: {from: -20%, to: +50%}
+"""
 RUNS = (
     "run",
     f"run --scenario {','.join(SCENARIOS)}",
     "run --seeds 4 --name base_seeds",
     "run --scenario dearer_driving --seeds 4 --name dearer_seeds",
-    "study fares_and_fuel --runs 8",
+    "study fares_and_fuel --runs 40",
+    "study fuel_only",
 )
 
 
@@ -33,6 +45,7 @@ def make(project: Path, data: Path) -> None:
         "local.yaml": f"inputs_dir: {data / 'region-5k'}\nskims_dir: {data}\n",
         "segments.yaml": SEGMENT,
         "studies/fares_and_fuel.yaml": STUDY,
+        "studies/fuel_only.yaml": FUEL,
         **{f"scenarios/{name}.yaml": text for name, text in SCENARIOS.items()},
     }.items():
         (project / name).parent.mkdir(parents=True, exist_ok=True)
@@ -67,6 +80,32 @@ def pictures(page: Page, address: str, out: Path) -> None:
     page.locator(".cresult:not(.cdim)").first.wait_for()
     page.locator(".cbarrow").evaluate("e => e.scrollIntoView({block: 'start'})")
     shoot("ui-compare-panels")
+    counties(page, out, go)
+    both = "results?base=base&runs=fares_and_fuel,fuel_only"
+    for name, more in (("ui-compare-uncertain", ""), ("ui-compare-study", "&open=trip_mode_choice")):
+        go(both + more)
+        page.locator(".cresult:not(.cdim)").first.wait_for()
+        shoot(name)
+    go(f'{both}&open=trip_mode_choice&view=values&row=nest:["TRANSIT"]')
+    page.locator("section.cevery-run").wait_for()
+    row = page.locator(".cvalues .crow.copens", has_text=re.compile("^Transit")).first
+    row.evaluate("e => { e.style.scrollMarginTop = '260px'; e.scrollIntoView({block: 'start'}); }")
+    shoot("ui-compare-runs")
+
+
+def counties(page: Page, out: Path, go: Callable[[str], None]) -> None:
+    """The filter on where households live, with two of the nine counties ticked."""
+    go("results?base=base&runs=dearer_driving")
+    page.locator(".cresult:not(.cdim)").first.wait_for()
+    page.get_by_role("button", name="Add a filter on households").click()
+    page.get_by_placeholder("Find a column").fill("county")
+    page.locator(".ccol-pick", has_text="county_id").first.click()
+    for name in ("Alameda", "Contra Costa"):
+        page.get_by_role("checkbox", name=re.compile(name)).check()
+    page.get_by_text(re.compile("^Keeps [0-9]")).wait_for()
+    page.wait_for_timeout(1500)
+    page.locator(".cwho").screenshot(path=out / "ui-compare-filter.png")
+    print("ui-compare-filter")
 
 
 def main(data: Path, out: Path, project: Path, chromium: str | None = None) -> None:

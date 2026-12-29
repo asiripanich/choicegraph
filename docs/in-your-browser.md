@@ -119,11 +119,11 @@ worker, which does the run and sends its progress and results back. Stopping the
 - **On a phone or a tablet** the app takes less, about 1 GB in Chrome and 1.7 GB in Safari, and waits while a run goes: the black bar names the step it is at, and a run can't be stopped.
   We tried the Bay Area on an iPhone, and Brisbane only at the size of a phone, where it took less memory. A phone ends a page that takes too much memory, so an older one may not finish a run.
 
-  <img src="_static/in-your-browser-phone.png" width="520" alt="The Run screen on a phone: while a run goes, the black bar names the step it is at; after it, the finished run is under the form">
+  <img src="_static/in-your-browser-phone.png" width="520" alt="The Run screen on a phone: while a run goes, the black bar names the step it is at; after it, run-2 is finished, and each step has its time">
 
 - **The choices are the same** as those of an installed choicegraph: a test holds every share of all 45 steps to them.
-- **What is left out:** a run uses one core, so Memory and Workers stay empty, and there is no road assignment. What makes many runs needs choicegraph on a computer: studies, other seeds,
-  [the value that meets a goal](find-a-value.md), and which change of a scenario did what. The project is one of the two examples; you can't bring your own files yet.
+- **What is left out:** a run uses one core, so the form has no **Memory, cores, checkpoints**, and there is no road assignment. What makes many runs needs choicegraph on a computer: studies, other
+  seeds, [the value that meets a goal](find-a-value.md), and which change of a scenario did what. The project is one of the two examples; you can't bring your own files yet.
 
 <details>
 <summary>How it is made</summary>

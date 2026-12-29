@@ -9,6 +9,7 @@ $ choicegraph compare free_and_fast --parts
 
 [2m                                                      dearer                                faster[0m
 [2m                    base              all            driving       free transit            transit[0m
+trips in the…    356,869            [32m+0.5% *[0m                [2m-  [0m                [2m-  [0m                [2m-  [0m
 tours            190,252      [31m-0.2% ±0.05  [0m     [31m-0.03% ±0.02  [0m      [31m-0.2% ±0.03  [0m     [31m-0.03% ±0.01  [0m
 trips            476,946       [31m-1.0% ±0.1  [0m      [31m-0.2% ±0.03  [0m      [31m-0.6% ±0.04  [0m      [31m-0.1% ±0.01  [0m
 person_tours     195,149      [31m-0.2% ±0.05  [0m     [31m-0.02% ±0.02  [0m      [31m-0.2% ±0.03  [0m     [31m-0.03% ±0.01  [0m
@@ -84,6 +85,7 @@ trips_per_ho…       9.78       [31m-0.9% ±0.1  [0m      [31m-0.2% ±0.03  
 [2m? marks a change that may be chance: other random numbers, and other households like these, would[0m
 [2m  leave it in a range that has 0 in it (95 times in 100, worked out from how differently these[0m
 [2m  households changed)[0m
+[2m* has no range, as the households alone can't tell it[0m
 [2mchance is all that these ranges hold, and not how sure the coefficients and the inputs are:[0m
 [2m  choicegraph study makes the range of those[0m
 [2m40 more tables changed, and 4 did not[0m

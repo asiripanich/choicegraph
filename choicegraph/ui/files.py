@@ -15,12 +15,11 @@ from __future__ import annotations
 import difflib
 import os
 import re
-import secrets
 from collections.abc import Collection, Iterator
 from pathlib import Path
 
 from ..errors import SpecError
-from ..machine.files import insist
+from ..machine.files import insist, write_whole
 
 MARK = "\ufeff"  # what Excel writes in front of "CSV UTF-8"
 # the folders of a project that hold no settings, and the files elsewhere in it that are settings
@@ -56,23 +55,11 @@ def may_write(path: Path) -> None:
 
 
 def write(path: Path, text: str) -> None:
-    """Write the file whole or not at all: a new file beside it takes its place once it is on the disk, so a full disk
-    or a stop halfway leaves the old one. It keeps the file's mode, and a link still leads to the same file. A read-only
-    file is refused."""
+    """Write the file whole or not at all (`write_whole`). A link still leads to the same file. A read-only file is
+    refused."""
     path = path.resolve()
     may_write(path)
-    new = path.with_name(f".{path.name}.{secrets.token_hex(4)}.tmp")
-    try:
-        with new.open("xb") as f:
-            f.write(text.encode("utf-8"))
-            f.flush()
-            os.fsync(f.fileno())
-        if path.exists():
-            new.chmod(path.stat().st_mode & 0o7777)
-        insist(lambda: os.replace(new, path), path.parent)
-    except BaseException:
-        new.unlink(missing_ok=True)
-        raise
+    write_whole(path, text)
 
 
 def plain(text: str) -> str:

@@ -134,11 +134,16 @@ export function makeClock(t) {
 
 // what of(clock) gives, for words that follow a clock: rendered again only when it changes, at most five times a second
 export function useClock(clock, of) {
-  const [, show] = useState(null);
-  const now = useRef(of);
+  const [, draw] = useState(null);
+  const now = useRef(of), says = of(clock), drawn = useRef(says);
   now.current = of;
-  useEffect(() => clock.slowly(() => show(now.current(clock))), [clock]);
-  return of(clock);
+  drawn.current = says;
+  useEffect(() => {
+    const hear = () => { if (now.current(clock) !== drawn.current) draw({}); };
+    hear();  // the clock may have been set after this was drawn and before it could be heard
+    return clock.slowly(hear);
+  }, [clock]);
+  return says;
 }
 
 // ---------------------------------------------------------------------- the timeline
