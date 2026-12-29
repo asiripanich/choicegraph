@@ -43,6 +43,7 @@ No starter chooses otherwise than with 0.5.0. This does:
 - **A model of persons can read the logsum of a model of tours for each of its alternatives.** With `logsums:` and an input that differs by alternative it stopped with `KeyError: 'tours'`.
 - **What they could choose opens on the decision with the most rules on who has an option.** A rule that holds for many options counts once. It counted the options, so a model such as `stop_frequency`, with fifteen options
   under three rules, came before the choice of a mode.
+- **The small buttons under a formula that is being written show all of their word.** Under **Go on with**, ×, +, − and / were cut off on the right, and `and` and `or` read `a..` and `o`.
 - **`choicegraph list` shows the sample of the runs behind a question**, such as `choicegraph compare NAME --parts`. It said `all` also where they had 1,000 households.
 
 ## 0.5.0 (2026-12-29)
