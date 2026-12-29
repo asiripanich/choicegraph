@@ -45,9 +45,10 @@ def here(monkeypatch):
 
     def work(args, given_up):
         found = benefits.worked_out(*map(benefits.Path, args[:2]))
-        monkeypatch.setattr(benefits.sys, "argv", ["", *args])
-        monkeypatch.setattr(benefits, "worked_out", lambda *a: found)
-        benefits._main()
+        with monkeypatch.context() as its:
+            its.setattr(benefits.sys, "argv", ["", *args])
+            its.setattr(benefits, "worked_out", lambda *a: found)
+            benefits._main()
         return True
 
     monkeypatch.setattr(benefits, "_in_its_own_process", work)
@@ -235,3 +236,20 @@ def test_the_command_prints_and_writes_them(city_, monkeypatch, capsys):
     assert table["households"][0] == table["households"][1:].sum() == 600
     assert main(["compare", "toll", "--by", "households.cars"]) == 2
     assert "--benefits" in capsys.readouterr().err
+
+
+def test_the_command_tells_each_run_beside_the_one_that_its_scenario_starts_from(city_, tmp_path, capsys):
+    """Dearer fares where there is a toll already; and a town of other people, whom nobody can be asked for."""
+    root = shutil.copytree(city_, tmp_path / "city")
+    (root / "scenarios/both.yaml").write_text("extends: toll\nskims: {times: {'*_fare': 2}}\n", encoding="utf-8")
+    run(root, "both", "both")
+    run(root, "fewer", "toll", homes=100)
+    beside = lambda base, *names: Board(root).gains(base, list(names), run=names[-1])["total"]["money"]["value"]
+    capsys.readouterr()
+    assert main(["compare", "toll,both,fewer", str(root), "--benefits"]) == 1
+    out = " ".join(capsys.readouterr().out.split())
+    assert "not shown: fewer: this follows each person from one run to the other, and fewer has other households" in out
+    money = [pl.read_csv(root / f"runs/{name}/compare/benefits.csv")["money"][0] for name in ("toll", "both")]
+    assert money == pytest.approx([beside("base", "toll"), beside("toll", "both")], abs=1e-6)
+    assert money[1] != pytest.approx(beside("base", "both"), abs=1e-3)
+    assert main(["compare", "fewer", str(root), "--benefits"]) == 2  # nothing is left to tell

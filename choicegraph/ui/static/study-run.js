@@ -18,7 +18,7 @@ export function StudyDraws({ name, alone, reads, change }) {
   const table = html`<table class="rs-varies"><thead><tr><th>varies</th><th>in the project</th><th>drawn</th></tr></thead>
       <tbody>${what.varies.map((v) => html`<tr key=${v.name}><td class="mono">${soft(v.name)}</td><td>${v.own}</td><td>${v.range}</td></tr>`)}</tbody></table>
     <p>${plural(what.draws, "draw")} of ${what.varies.length === 1 ? "this number" : "these numbers"}, for the project${what.scenarios.map((s) => html` and for <span class="mono">${soft(s)}</span>`)}, and the same once with nothing drawn: ${plural(what.runs, "run")}.</p>
-    ${what.notes.map((n) => html`<p class="mut sm">${sentence(n)}.</p>`)}
+    ${what.notes.map((n) => html`<p class="mut sm">${sentence(n, what.scenarios)}</p>`)}
     <p><button class="slink" onClick=${change}>Change ${name}</button></p>`;
   return html`<details class="rs" open=${alone}><summary>What <span class="mono">${soft(name)}</span> draws</summary>${table}</details>`;
 }

@@ -19,7 +19,7 @@ from choicegraph.ui.changes import (
     where_it_stood,
     without,
 )
-from choicegraph.ui.edits import EditError, edit_terms
+from choicegraph.ui.edits import EditError, edit_lines, edit_terms
 from choicegraph.ui.step_edits import add_to_stage, apart, reorder, reorder_stage, set_step_with, together
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
@@ -107,6 +107,29 @@ def test_a_copied_term_goes_and_the_one_it_was_made_from_stays_as_it_is_written(
     (b, c, d) = changes_between(base, now, ".yaml")
     assert without(base, now, ".yaml", [b.id, c.id, d.id]) == base
     assert without(base, now, ".yaml", [b.id, c.id]) == base.replace("p.d", "p.d * 2")
+
+
+def test_a_term_that_is_switched_off_or_on_is_said_to_be_and_goes_back_as_it_was():
+    base = SPEC.replace("- p.b * y", "- >-  # per y\n    p.b\n    * y")
+    off = edit_lines(base, "switch_off", [{"index": 1}])
+    (c,) = changes_between(base, off, ".yaml")
+    assert (c.name, c.was, c.now, c.nothing) == ("term 2", "p.b * y", None, "switched off")
+    assert without(base, off, ".yaml", [c.id]) == base
+    (c,) = changes_between(off, base, ".yaml")  # and one that the starter has switched off
+    assert (c.name, c.was, c.now, c.nothing) == ("term 2", None, "p.b * y", "switched off")
+    assert without(off, base, ".yaml", [c.id]) == off
+
+    more = edit_terms(edit_lines(off, "switch_off", [{"index": 0}]), "add_term", 0, "p.d * w", None)
+    a, b, d = changes_between(base, more, ".yaml")
+    assert [(c.was, c.now, c.nothing) for c in (a, b, d)] == [
+        ("p.a * x", None, "switched off"), ("p.b * y", None, "switched off"), (None, "p.d * w", ""),
+    ]  # fmt: skip
+    assert without(base, more, ".yaml", [a.id, b.id, d.id]) == base
+    changed = edit_terms(base, "set_term", 1, "p.b * z", None)
+    (c,) = changes_between(base, edit_lines(changed, "switch_off", [{"index": 1}]), ".yaml")
+    assert (c.was, c.now, c.nothing) == ("p.b * y", None, "switched off")  # its text was changed first
+    (c,) = changes_between(base, edit_terms(base, "delete_term", 1, None, None), ".yaml")
+    assert (c.was, c.now, c.nothing) == ("p.b * y", None, "")
 
 
 def test_a_row_that_was_gone_goes_back_under_the_comment_it_stood_under():
@@ -400,8 +423,23 @@ def test_a_term_that_is_deleted_and_typed_again_elsewhere_is_no_change(ws):
     (item,) = items_of(ws)
     assert (item["was"], item["now"]) == (None, "p.b_pass * x")
     ws.undo({"items": [item["id"]]})
-    assert Counter(terms_of(ws)) == Counter(starter) and items_of(ws) == []
-    assert not (ws.root / SPEC_FILE).exists()  # it says what the starter's does
+    assert terms_of(ws) == [starter[0], *starter[2:], starter[1]] and items_of(ws) == []  # where it was typed
+
+
+def test_a_term_that_is_moved_is_no_change_and_stays_where_it_is_when_another_change_goes_back(ws):
+    starter = terms_of(ws)
+    ws.edit(MODE, None, "move_terms", {"terms": [{"index": 5}], "beside": 0})
+    moved_ = [starter[5], *starter[:5]]
+    assert terms_of(ws) == moved_ and items_of(ws) == [] and terms_of(Workspace(ws.root)) == moved_
+    ws.edit(MODE, None, "set_term", {"index": 4, "text": "p.b_pass * transit_pass * 2"})
+    ws.edit(MODE, None, "switch_off", {"terms": [{"index": 1}]})
+    changed, off = sorted(items_of(ws), key=lambda c: c["nothing"])
+    assert (off["was"], off["now"], off["nothing"]) == (starter[0], None, "switched off")
+    ws.undo({"items": [changed["id"]]})
+    ws.undo({"items": [off["id"]]})
+    assert terms_of(ws) == moved_ and items_of(ws) == []
+    ws.edit(MODE, None, "move_terms", {"terms": [{"index": 0}], "beside": 5, "after": True})
+    assert terms_of(ws) == starter and not (ws.root / SPEC_FILE).exists()  # it says what the starter's does
 
 
 def test_a_change_beside_a_term_that_moved_is_said_and_taken_back_alone(ws):
@@ -1598,6 +1636,39 @@ def check_one_undo(ws: Workspace, r: random.Random, city: Path) -> None:
         assert len(where) <= 1 and (c["kind"] not in ("number", "row") or where <= {c["name"]}), (c, differ)
     ws.undo({"bring_back": True})
     assert (files_in(ws.root), items_of(ws)) == (files, items)
+
+
+def random_line(ws: Workspace, r: random.Random) -> None:
+    """A term or two moved, switched off or on, or taken out while they are off."""
+    model = ws.step(MODE)["model"]
+    n, off = len(model["terms"]), len(model["off"])
+
+    def some(count: int) -> list[dict]:
+        return [{"index": i} for i in r.sample(range(count), min(count, r.choice([1, 1, 2])))]
+
+    op, args = r.choice(
+        [
+            ("switch_off", {"terms": some(n)}),
+            ("switch_on", {"terms": some(off)}),
+            ("delete_off", {"terms": some(off)}),
+            ("move_terms", {"terms": some(n), "beside": r.randrange(n), "after": r.random() < 0.5}),
+        ]
+    )
+    try:
+        ws.edit(MODE, None, op, args)
+    except EditError:  # there is none that is off, or it is moved beside itself
+        pass
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_an_undo_is_exact_among_terms_that_are_moved_and_switched_off_and_on(tmp_path, ws, seed):
+    city, r = tmp_path / "city", random.Random(seed)
+    for _ in range(6):
+        r.choice([random_line, random_line, random_edit])(ws, r)
+        check_one_undo(ws, r, city)
+    if items_of(ws):
+        ws.undo({"all": True})
+    assert items_of(ws) == [] and held_in(ws.root, city) == held_in(city, city)
 
 
 # seeds whose walks have caught a term listed twice, an old value back unasked and a hand edit taken for the app's

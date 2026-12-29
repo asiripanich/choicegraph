@@ -288,6 +288,48 @@ def test_the_server_answers_as_the_protocol_has_it(ran):
     assert "do not draw them again" in drawn.content[0].text
 
 
+@pytest.mark.slow
+@shares_the_runs
+def test_each_of_several_projects_says_which_it_is(ran):
+    """A chat may have the servers of several projects: every tool, answer, refusal and chart of one with a name has it."""
+    from mcp import Client
+    from mcp.client import advertise
+
+    from choicegraph.chat.server import build
+
+    async def talk(name):
+        draws = advertise("io.modelcontextprotocol/ui", {"mimeTypes": ["text/html;profile=mcp-app"]})
+        async with Client(build(ran[0], name), extensions=[draws]) as client:
+            tools = (await client.list_tools()).tools
+            asked = ("about_project", {}), ("results", {"run": "dearer"}), ("results", {"run": "x"}), ("run_status", {"run": "dearer"})  # fmt: skip
+            number = {"name": "x", "description": "x", "changes": [{"id": "constants/fuel", "value": 18.29}]}
+            assert "leaves constants/fuel" in (await client.call_tool("write_scenario", number)).content[0].text
+            return client.server_info.name, tools, [await client.call_tool(tool, args) for tool, args in asked]
+
+    server, tools, answers = asyncio.run(talk("brisbane"))
+    assert server == "choicegraph-brisbane"
+    assert all(
+        t.description.startswith("Of the project brisbane. ") and t.title.startswith("brisbane: ") for t in tools
+    )
+    texts = [a.content[0].text for a in answers]
+    assert all("Project brisbane\n" in text for text in texts) and answers[2].is_error
+    assert "If there are several and they name none, ask which" in texts[0]
+    assert answers[1].structured_content["title"] == "brisbane: dearer beside base"
+    assert not any(SECRET in text for text in texts)
+    server, tools, answers = asyncio.run(talk(""))
+    assert server == "choicegraph" and "Of the project" not in tools[0].description
+    assert answers[0].content[0].text == ran[0].about_project()
+
+
+def test_several_projects_are_connected_side_by_side(tmp_path):
+    said = connect.setup(tmp_path, name="bay-area")
+    assert '"choicegraph-bay-area": {' in said and "claude mcp add choicegraph-bay-area -- " in said
+    assert '"--name",\n        "bay-area"' in said and "--name bay-area" in said
+    for wrong in ("bay area", "-x", "a" * 25, "กรุงเทพ"):
+        with pytest.raises(ChoicegraphError, match="up to 24 letters"):
+            connect.serve(tmp_path, name=wrong)
+
+
 def test_a_person_who_starts_it_reads_how_to_connect_a_program(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
     root = make(tmp_path)

@@ -698,6 +698,10 @@ class World:
         self._changed()
 
     # ---------------------------------------------------------------- reads
+    def _size(self, name: str) -> int:
+        """How many rows a table has; 0 while it has none."""
+        return self._rows[name].height if name in self._rows else 0
+
     def snapshot(self) -> Snapshot:
         """The tables as they stand: the same snapshot until a table is written or models read other skims."""
         if not self._skims.same_as(self.skim_catalog):

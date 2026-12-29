@@ -69,6 +69,13 @@ def meets(model, options: dict) -> str | None:
     return "park and ride lot capacity" if "pnr" in options else None
 
 
+def chooses_again(model, options) -> str | None:
+    """Which tours the run has choose again: what they chose first is gone."""
+    if "cars" in options:
+        return "the tours that find no car at home"
+    return "the tours that find a full park and ride lot" if "pnr" in options else None
+
+
 def micro(model, options) -> str:
     if "cars" in options:
         return "a tour has a car or has none"
@@ -87,4 +94,5 @@ KIND = Kind(
     fills=fills,
     meets=meets,
     micro=micro,
+    chooses_again=chooses_again,
 )

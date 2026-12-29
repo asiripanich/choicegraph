@@ -130,8 +130,8 @@ What it checks:
 - **The names**: entities, links, attributes, measures, and the columns that specs and Python steps read. It reads the source of
   a Python step and does not run it.
 - **Mistakes that look fine and quietly do nothing.** Steps that no flow runs are a problem. These are notes: a coefficient row
-  that no term reads, and, in a project that extends another, a spec or a CSV of coefficients that nothing reads and a folder of
-  `packages/` with nearly the name of a package that runs. So is a scheduling model with no
+  or a name under [`labels:`](models/spec.md#labels) that no term reads, and, in a project that extends another, a spec or a
+  CSV of coefficients that nothing reads and a folder of `packages/` with nearly the name of a package that runs. So is a scheduling model with no
   [`keep:`](models/group-and-scheduling.md) whose choosers have columns for the times it chooses.
 - **The files that are there.** Lint reads the header of each file under `inputs:` and the list of matrices of each
   [skim store](skims.md), and names the [columns](models/inputs.md#what-the-models-need-from-inputs), tables and skims that a step
@@ -326,9 +326,9 @@ $ choicegraph compare dearer_driving --benefits
 | give | to compare |
 | --- | --- |
 | `dearer_driving` | with `runs/base`, or the run of the scenario that it [starts from](future-years.md#run-and-compare), or the one that `run --base` gave it |
-| `a,b,c` | [several runs](scenarios.md#several-scenarios-at-once) in one table, a column each |
+| `a,b,c` | [several runs](scenarios.md#several-scenarios-at-once) in one table, a column each, with the change from its own base |
 | `STUDY` | a [study](studies.md): its own runs of the project and of its scenarios, each result with its range |
-| `--base b2` | with `runs/b2`. `--base STUDY/base_000` is a study's own run of the project as it is |
+| `--base b2` | with `runs/b2`, all of them when you give several. `--base STUDY/base_000` is a study's own run of the project as it is |
 | `--segment low_income` | a [segment](segments.md) of the project's `segments.yaml` |
 | `--models` | what every model chose too, of one run; several runs, a segment and a study have it anyway |
 | `--benefits` | [who gains](who-gains.md), in dollars and minutes a day, by income. `--by persons.age` takes other groups. It takes about a minute for 50,000 households |
@@ -887,6 +887,7 @@ same command by itself and talks to it over standard input and output. Nothing l
 
 | option | meaning |
 |---|---|
+| `--name NAME` | what you call the project in the chat, such as `brisbane`, when you connect [several](ai-chat.md#several-projects): up to 24 letters, digits, `-` and `_` |
 | `--flow NAME` | another [flow of `run:`](concepts/packages.md#the-order-of-the-run) than the first |
 
 [Ask from an AI chat](ai-chat.md) shows what to ask, and what the AI gets to see.

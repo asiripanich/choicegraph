@@ -238,11 +238,11 @@ VIDEOS = (
     Video(
         "brisbane-tasha",
         "Brisbane, the TASHA way",
-        "6:42",
+        "6:44",
         "brisbane-tasha",
         "A home plans its day together: what they do, who has the car, and who drives whom. How it works, step by step, and how close it comes.",
         "Made on a cloud machine with 4 cores and 16 GB, December 2026",
-        commit="fdaf21c6d8e5e2d53c3d2da03c64c48e5cbbb13d",
+        commit="7b3e8b95d5949548707131b5bab02e4517fd813a",
     ),
     Video(
         "how-sure-is-a-target",
@@ -324,6 +324,14 @@ VIDEOS = (
         commit="94b859c02a663f1985fc70653a1eb4c6d3150263",
     ),
     Video(
+        "brisbane-cars",
+        "Whose car is it?",
+        "1:06",
+        "brisbane-cars",
+        "A home near Brisbane with two drivers and one car: who takes it, how it comes home, and what the survey says.",
+        commit="7d01e70e854c7757123cbb0187a65de2e7dc6b75",
+    ),
+    Video(
         "estimate-day",
         "Fit a whole day to your survey",
         "1:48",
@@ -378,6 +386,16 @@ VIDEOS = (
         "Drag over them and multiply, fill, or paste them back from a spreadsheet, and take it back whole.",
         commit="7890169e0d1aee148332ac84b61bbfafbbb87ca1",
         section="#change-many-numbers-at-once",
+        group="videos-app",
+    ),
+    Video(
+        "term-lines",
+        "Move, copy and switch off terms",
+        "1:02",
+        "ui-model",
+        "Drag a term by its name, copy it with a number of its own, or switch it off and see what it does.",
+        commit="c50a69e676c00fea8827807f89e04b54dc130465",
+        section="#move-copy-and-switch-off-terms",
         group="videos-app",
     ),
     Video(
@@ -515,6 +533,16 @@ VIDEOS = (
         "When 2050 is what you work from: the tree turns, every number and every saved run stays, and one Undo takes it back. Or 2050 goes into a folder of its own.",
         "Recorded with the development version, December 2026, with a made-up 2050",
         commit="37345c138980b7a841c381df3404ffd0237fa8d5",
+    ),
+    Video(
+        "policy-beside-its-year",
+        "Compare a policy with its own year",
+        "1:23",
+        "future-years",
+        "Dearer driving in 2050 seems to bring more traffic, until you put it beside 2050 and not beside today. The Results tab and the command do so by themselves.",
+        "Recorded with the development version, December 2026, with a made-up 2050",
+        commit="b5a6b5356f1545ed7be93a44e8421ff39f7d672f",
+        section="#in-the-browser-app",
     ),
     Video(
         "how-sure-is-your-forecast",
@@ -781,10 +809,10 @@ VIDEOS = (
     Video(
         "ask-from-an-ai-chat",
         "Ask your model from an AI chat",
-        "1:40",
+        "1:51",
         "ai-chat",
         "What if transit cost half as much? An AI chat writes the scenario, runs the model on your computer and shows the chart.",
-        commit="3d893f14e05591dd1a80427cdf008bfe859ba953",
+        commit="187e30dfe8039c96ad1ef6ad720ecb2e43b1dd01",
         group="videos-app",
     ),
     Video(

@@ -248,6 +248,7 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .tr > * { border-right: 1px solid var(--thin); min-width: 0; }
 .tr > *:first-child, .tr > *:last-child { border-right-color: transparent; }
 .th { position: sticky; top: 0; z-index: 3; background: #fff; font-size: var(--t-small); color: var(--mut); border-bottom-color: var(--edge); align-items: end; }
+[data-own], [data-own] > .row { scroll-margin-top: 52px; }  /* a row that is brought into sight is not under the heads */
 .th > * { padding: 7px 8px; }
 .th > :first-child { align-self: stretch; }
 .th > .bt { align-self: stretch; display: flex; align-items: flex-end; }
@@ -324,6 +325,23 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .row > .rh, .sub > .subname, .th > .bt, .plain > .tl, .cbars > .barsay { position: sticky; left: 34px; z-index: 1; background: #fff; }
 .tr > .stick { position: sticky; z-index: 1; background: #fff; }
 .row.sel > .rn, .row.sel > .rh { background: var(--acc-bg); }
+/* a row that the mouse takes along by its name, and the line where it would go (lines.js) */
+[data-own] { position: relative; }
+[data-own].dragging { opacity: .45; }
+[data-own].drop::before { content: ""; position: absolute; z-index: 2; left: 0; right: 0; top: -1px; height: 2px; background: var(--acc); pointer-events: none; }
+[data-own].drop.after::before { top: auto; bottom: 0; }
+/* where it went is lit for a moment */
+[data-own].landed > .row > .rn, [data-own].landed > .row > .rh { animation: landed 1.8s ease-out; }
+@keyframes landed { from, 30% { background: #e3d4fb; } }
+/* a term that is switched off: in grey, with nothing to edit */
+.offh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; padding: 6px 10px 3px 8px; }
+.offr .tl { color: var(--mut); }
+.offr .chip { padding-top: 0; padding-bottom: 0; }
+.offr .raw::before { content: "# "; }
+.offr .fx, .offr .raw { filter: grayscale(1); opacity: .85; }
+.offr .ft { cursor: default; }
+.offr .ft:hover .fx, .offr .ft:hover .raw { outline: 0; background: transparent; }
+.still { justify-content: flex-end; padding-right: 11px; font-size: var(--t-body); font-variant-numeric: tabular-nums; color: var(--mut); }
 .det { background: var(--acc-bg); padding: 4px 20px 12px 42px; border-bottom: 1px solid #ded0f7; }
 .det.new { padding-top: 12px; }
 .dl { display: flex; align-items: baseline; gap: 16px; }
@@ -672,7 +690,8 @@ details.summary summary { cursor: pointer; }
 .cruns > .csmall { margin-bottom: 8px; }
 .cbase-pick { display: flex; align-items: center; gap: 8px; font-size: var(--t-small); color: var(--mut); margin-bottom: 8px; }
 .cbase-pick span { flex: none; }
-.cbase-pick select { flex: 1; min-width: 0; color: var(--ink); }
+.cbase-pick select { flex: 1; min-width: 0; min-height: 31px; color: var(--ink); }  /* as high with a run's name as with "the one each starts from" */
+.cbase-pick.can { flex-direction: column; align-items: stretch; gap: 3px; }  /* its longest choice needs the whole width */
 .crunlist { max-height: 46vh; overflow: auto; margin: 0 -6px; }
 .crun { display: flex; align-items: flex-start; gap: 8px; padding: 5px 6px; border-radius: 7px; cursor: pointer; font-size: var(--t-body); line-height: 1.35; }
 .crun:hover { background: var(--hover); }
@@ -792,6 +811,7 @@ details.summary summary { cursor: pointer; }
 .cheadrow.clear .cnum { font-weight: 600; color: var(--ink); }
 .crange { font-size: var(--t-small); color: var(--mut); font-variant-numeric: tabular-nums; font-weight: 400; }
 .cheadrow .crange { margin-left: auto; font-size: var(--t-small); }
+.cheadrow + .cbig { margin-top: 9px; }
 .csame { margin-top: 10px; }
 
 /* its bar of views and marks */
@@ -824,6 +844,7 @@ details.summary summary { cursor: pointer; }
 .crow.data:hover, .crow.data:focus-visible { background: var(--soft); }
 .crow > .cnum { text-align: right; }
 .crow > .ccol { font-size: var(--t-small); line-height: 1.25; overflow-wrap: anywhere; }
+.ccol small { display: block; font-size: var(--t-small); color: var(--mut); }
 .chead-by { font-size: var(--t-small); line-height: 1.25; overflow-wrap: anywhere; }
 .cellip { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cname { line-height: 1.25; overflow-wrap: anywhere; min-width: 0; }
@@ -864,6 +885,7 @@ details.summary summary { cursor: pointer; }
 .ctable tbody th.cnest { font-weight: 600; }
 .ctable tbody th.cunder { padding-left: 14px; }
 .ctable .cchange { padding: 0; }
+.ctable .cnext { border-left: 1px solid var(--line); padding-left: 12px; }  /* where what stands beside another run begins */
 .cpanel.open .cchart, .cpanel.open .cvalues { overflow-x: auto; }
 
 /* what the studies take as uncertain, and a row in every run behind it */
@@ -912,6 +934,7 @@ details.summary summary { cursor: pointer; }
 
 .ctip { position: fixed; z-index: 20; pointer-events: none; background: #fff; border: 1px solid var(--ink); border-radius: 9px; padding: 9px 12px; font-size: var(--t-small); box-shadow: 0 10px 26px rgba(20, 20, 40, .14); }
 .ctip > p { margin-bottom: 4px; }
+.ctiprow + p { margin-top: 7px; }
 .ctiprow { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 0 7px; align-items: baseline; padding: 3px 0; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .ctiprow .mono { font-size: var(--t-small); overflow-wrap: anywhere; }
 .ctiprow > .mut { grid-column: 2 / -1; }
@@ -1114,6 +1137,7 @@ details.summary summary { cursor: pointer; }
   .savebar { position: sticky; bottom: 0; z-index: 4; flex-wrap: wrap; }
 }
 @media (max-width: 900px) {
+  .page { scroll-padding-bottom: 88px; }  /* the bar in two lines */
   .rail { width: 190px; }
   .top { height: auto; min-height: 52px; flex-wrap: wrap; padding: 6px 12px; }
   .ext { display: none; }

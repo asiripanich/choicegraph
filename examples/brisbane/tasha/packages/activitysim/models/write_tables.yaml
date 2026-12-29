@@ -26,7 +26,7 @@ persons:
 tours:
   file: synthetic_tours
   only: true
-  columns: [tour_id, person, parent_tour, tour_category, tour_type, number_of_participants, tour_origin, destination, start, end, leaves, returns, takes, tour_mode]
+  columns: [tour_id, person, parent_tour, tour_category, tour_type, number_of_participants, tour_origin, destination, start, end, leaves, returns, takes, tour_mode, station]
 trips:
   file: synthetic_trips
   only: true

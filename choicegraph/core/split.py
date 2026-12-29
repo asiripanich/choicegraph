@@ -179,7 +179,7 @@ def compared(board: Board, base: str, split: Split, segment: str | None = None) 
     view = board.look(base, list(split.runs), asked.filters if asked else {}, sums=of)
     rows = {}
     if asked is None:
-        each = compare_table.region({run: region(board, base, run) for run in split.runs})
+        each = compare_table.region({run: region(board, base, run) for run in split.runs}, base)
         rows = {name: _added(row, of) for name, row in each.items()}
     return Compared(view, asked, {}, not_reached(view, asked), region=rows)
 

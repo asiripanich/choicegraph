@@ -10,8 +10,8 @@ survey of 2025 and 2026 is the base year: it goes to WORK/base_year, and no mode
 so the numbers differ a little from ours. `--copies` says where older files are that you kept: a folder or a web address.
 
 `--estimate` fits every model from its starting values in the order they need each other, in a copy of the project under WORK, and
-says how far the result is from the values in `project/coefficients/`. About 7 minutes. `--calibrate` does the same with the
-calibrations and `calibrated/coefficients/`, from the values in `project/`. About 56 minutes."""
+says how far the result is from the values in `project/coefficients/`. About 8 minutes. `--calibrate` does the same with the
+calibrations and `calibrated/coefficients/`, from the values in `project/`. About 65 minutes."""
 
 from __future__ import annotations
 

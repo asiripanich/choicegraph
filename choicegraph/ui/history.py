@@ -34,6 +34,7 @@ from .changes import (
     moved,
     moved_since,
     origins,
+    reordered,
     same,
     step_names,
     where_it_stood,
@@ -229,6 +230,7 @@ def changes(ws: "Workspace") -> list[Item]:
                     held=held if here and older else None, since=[p.id for p in part] if here else [],
                     table=shown if path.suffix == ".csv" else "", cells=_cells(c),
                     key=list(c.at) if c.kind == "entry" else None, added=c.kind == "entry" and c.was is None,
+                    nothing=c.nothing,
                 )
             )  # fmt: skip
     out += _number_items(ws, loaded)
@@ -670,6 +672,8 @@ def take_back(
         if whole and path == ws.root / PROJECT and not every:  # nor is a move of another step, listed or not, of these
             then, now_ = (list(entries_of(ws, loaded, t)) for t in (original or "", text))
             whole = moved(then, now_) <= {i.steps[0] for i in mine}
+        if whole and wanted is not None and path.suffix == ".yaml":  # a term that was moved stays where it is
+            whole = not reordered(plain(original or ""), plain(text))
         if made_here:
             as_it_was = whole and _all_since(ws, loaded, path, mine)
         else:

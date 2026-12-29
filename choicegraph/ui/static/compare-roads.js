@@ -108,8 +108,9 @@ function using(each, periods, time, at, n) {
 const averageOf = (group, view, run, time) => ((group.share || {})[run] || {})[time < 0 ? "all" : view.periods[time].name] || 0;
 
 // ---------------------------------------------------------------------- the screen
-// others: the runs beside the base that put trips on a network; run: the one of them that is asked for; asks: what the address says
-export function OnRoads({ base, others, run, asks, found, go, slot, anyway }) {
+// others: the runs that put trips on a network and stand beside another; run: the one of them that is asked for; base: what that one stands beside,
+// which may be one of them too; first: the base of all that have none of their own; asks: what the address says
+export function OnRoads({ base, first, others, run, asks, found, go, slot, anyway }) {
   const { view, fresh, error, ground } = found;
   const wait = !error && !(fresh && (ground.fresh || ground.error || view.own || view.why));
   return html`
@@ -117,10 +118,10 @@ export function OnRoads({ base, others, run, asks, found, go, slot, anyway }) {
     ${wait ? html`<${Working}>Reading what every road and line carries…<//>` : null}
     ${view && !error && (!wait || ground.view) ? html`<div class=${wait ? "cresult cdim" : "cresult"} inert=${wait}>${view.why ? html`<section class="ccard cstate"><h2>There is no map of the roads yet</h2><p>${sentence(view.why)}</p>
         <p class="mut">What the roads and lines carried in all is under What they chose.</p></section>`
-      : html`<${Card} key=${view.base} view=${view} ground=${ground.view} base=${view.base} run=${view.run} wanted=${run} others=${others} asks=${asks} go=${go} slot=${slot} anyway=${anyway} />`}</div>` : null}`;
+      : html`<${Card} key=${view.base} view=${view} ground=${ground.view} base=${view.base} run=${view.run} first=${first} wanted=${run} others=${others} asks=${asks} go=${go} slot=${slot} anyway=${anyway} />`}</div>` : null}`;
 }
 
-function Card({ view, ground, base, run, wanted, others, asks, go, slot, anyway }) {
+function Card({ view, ground, base, run, first, wanted, others, asks, go, slot, anyway }) {
   const roads = useMemo(() => layer(view, view.roads), [view]), transit = useMemo(() => layer(view, view.transit), [view]);
   const onLines = !roads || asks.what === "transit" && !!transit, it = onLines ? transit : roads;
   const usual = useMemo(() => busiest(view, roads, base), [view]);
@@ -198,9 +199,10 @@ function Card({ view, ground, base, run, wanted, others, asks, go, slot, anyway 
         ${splits.length ? html`<button aria-pressed=${!!group} onClick=${() => go({ see: "who" })}>Who uses it</button>` : null}${run ? html`<button aria-pressed=${compared} onClick=${() => go({ see: "change" })}>Change from ${base}</button>` : null}</div>` : null}
       ${group && !live ? html`<label class="cask-one"><span>Group</span><select value=${`${group.by}:${group.value}`} onChange=${(e) => go({ who: e.target.value })}>${splits.map((s) =>
         html`<optgroup key=${s.by} label=${s.said}>${s.values.map((v) => html`<option key=${v.value} value=${`${s.by}:${v.value}`}>${v.said}</option>`)}</optgroup>`)}</select></label>` : null}
-      ${run && (!compared || others.length > 1) ? html`<div class="cask-one"><span>${compared ? "In" : "The map shows"}</span><div class="cviews" role="group" aria-label="Which run">${[...(compared ? [] : [base]), ...others].map((r) =>
-        html`<button key=${r} class="mono" aria-pressed=${r === shown} onClick=${() => go({ of: r === base ? "" : r })}>${r}</button>`)}</div></div>` : null}
+      ${run && (!compared || others.length > 1) ? html`<div class="cask-one"><span>${compared ? "In" : "The map shows"}</span><div class="cviews" role="group" aria-label="Which run">${[...(compared ? [] : [first]), ...others].map((r) =>
+        html`<button key=${r} class="mono" aria-pressed=${r === shown} onClick=${() => go({ of: r === first ? "" : r })}>${r}</button>`)}</div></div>` : null}
     </div>
+    ${compared && view.households ? html`<p class="mut chomes">${sentence(view.households, [base, run])}</p>` : null}
     ${view.refused ? html`<div class="cwarned" role="note"><p>${sentence(view.refused, [base, wanted])} <button class="link" onClick=${() => go({ anyway: [...asks.anyway, wanted] })}>Show ${wanted} all the same</button></p></div>` : null}
     <article class="ccard cmap" aria-label="Map of the network">
       <div class="cmap-both"><div>

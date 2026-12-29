@@ -10,6 +10,7 @@ import pytest
 
 import choicegraph
 from choicegraph import DataError
+from choicegraph.cli import main
 from choicegraph.core.choices.skip import NONE, SkipLimit, parse_skip_limit
 from choicegraph.data import DataContext
 from choicegraph.engine import SAMPLE_KEY, compile_model
@@ -255,10 +256,21 @@ def test_a_run_that_carries_on_from_a_checkpoint_counts_the_households_skipped_b
     whole.simulate()
     whole.save(tmp_path / "whole")
     rest.finish().save(tmp_path / "rest")
-    said = [json.loads((tmp_path / run / "run.json").read_text())["skipped"] for run in ("whole", "rest")]
-    assert said[0] == said[1] == {"households": 3, "share": 0.3, "total": 10.0}
+    for run in ("whole", "rest"):
+        said = json.loads((tmp_path / run / "run.json").read_text())
+        assert (said["households"], said["skipped"]) == (10, {"households": 3, "share": 0.3, "total": 10.0})
     lists = [pl.read_parquet(tmp_path / run / "outputs" / "skipped_households.parquet") for run in ("whole", "rest")]
     assert lists[0].equals(lists[1]) and lists[0]["model"].to_list() == ["choose", "choose", "after"]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("blocks", ["1", "3"])
+def test_a_run_says_how_many_households_it_began_with(tmp_path, blocks):
+    project = make(tmp_path / "p", "skip_failed_households: 3\n")
+    out = tmp_path / "run"
+    assert main(["run", str(project), "--out", str(out), "-q", "--no-compile", "--blocks", blocks]) == 0
+    said = json.loads((out / "run.json").read_text())
+    assert (said["households"], said["skipped"]["households"]) == (10, 2)
 
 
 def test_a_rule_is_counted_over_the_places_that_a_chooser_drew():

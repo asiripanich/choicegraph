@@ -24,7 +24,7 @@ WALK_KMH, TO_BUS, TO_TRAIN, CHANGE = 4.8, 1.2, 2.0, 0.5  # the farthest walks to
 FELT = {"walk": 2, "wait": 2, "transfer": 5}  # a minute's walk or wait feels like two on board, a change like five
 STATIONS = "train", "ferry"  # what people drive to
 # A minute driving to a station feels like this many on board. Large, as it stands for all that keeps people from driving on towards the
-# city: traffic and full car parks. With 4, half of the survey's park-and-ride tours drive less than 5.4 km, and the survey says 5.5
+# city: traffic and full car parks. With 4, half of the survey's park-and-ride tours drive less than 5.7 km, and the survey says 5.5
 DRIVE_FEELS = 4
 
 
@@ -69,22 +69,36 @@ def lines(segments: pl.DataFrame, walks: pl.DataFrame, zones: np.ndarray):
         yield period, found
 
 
-def through(drive: np.ndarray, ride: dict[str, np.ndarray], stations: np.ndarray, back: bool) -> dict[str, np.ndarray]:
-    """Drive from home to the best station and ride from there (`back`: ride to the station and drive home). `stations` are the
-    zones that have one."""
-    turn = (lambda m: m.T) if back else (lambda m: m)
-    drive, ride = turn(drive), {k: turn(m) for k, m in ride.items()}
-    felt = ride["ride"] + 2 * ride["wait"] + 2 * ride["walk"] + 5 * (ride["boards"] - 1)
-    felt = np.where(ride["boards"] > 0, felt, np.inf).astype(np.float32)
-    n = len(drive)
-    best, at = np.full((n, n), np.inf, np.float32), np.zeros((n, n), np.int32)
+def best_station(
+    drive: dict[str, np.ndarray], ride: dict[str, dict[str, np.ndarray]], stations: np.ndarray
+) -> np.ndarray:
+    """The station that people of each zone (a row) leave their car at for each place they go to (a column), as its row; -1 where no
+    line goes. It is the best one for a day at work, there in the morning peak and back in the evening. A tour has one station, whenever it
+    goes and comes back: the car is where it was left. `stations` are the rows of the zones that have one."""
+
+    def felt(ride: dict[str, np.ndarray]) -> np.ndarray:
+        minutes = ride["ride"] + FELT["wait"] * ride["wait"] + FELT["walk"] * ride["walk"]
+        minutes = minutes + FELT["transfer"] * (ride["boards"] - 1)
+        return np.where(ride["boards"] > 0, minutes, np.inf).astype(np.float32)
+
+    there, back = felt(ride["AM"]), felt(ride["PM"])
+    by_car = (DRIVE_FEELS * (drive["AM"] + drive["PM"].T)).astype(np.float32)  # from home and home again
+    best, at = np.full(by_car.shape, np.inf, np.float32), np.full(by_car.shape, -1)
     for k in stations:
-        cost = (DRIVE_FEELS * drive[:, k, None]).astype(np.float32) + felt[k]
+        cost = by_car[:, k, None] + (there[k] + back[:, k])
         better = cost < best
         best[better], at[better] = cost[better], k
-    rows, columns = np.arange(n)[:, None], np.arange(n)[None]
-    out = {"DRIVE": drive[rows, at], **{k.upper(): m[at, columns] for k, m in ride.items()}}
-    return {k: turn(np.where(np.isfinite(best), m, 0)) for k, m in out.items()}
+    return at
+
+
+def through(drive: np.ndarray, ride: dict[str, np.ndarray], at: np.ndarray, back: bool) -> dict[str, np.ndarray]:
+    """Drive from home to the station `at` and ride from there (`back`: ride to it and drive home), in one period of the day."""
+    turn = (lambda m: m.T) if back else (lambda m: m)
+    drive, ride = turn(drive), {k: turn(m) for k, m in ride.items()}
+    homes, places = np.arange(len(at))[:, None], np.arange(len(at))[None]
+    out = {"DRIVE": drive[homes, at], **{k.upper(): m[at, places] for k, m in ride.items()}}
+    goes = (at >= 0) & (out["BOARDS"] > 0)
+    return {k: turn(np.where(goes, m, 0)) for k, m in out.items()}
 
 
 def make(zones: pl.DataFrame, links: pl.DataFrame, segments: pl.DataFrame, walks: pl.DataFrame, out: Path):
@@ -105,16 +119,20 @@ def make(zones: pl.DataFrame, links: pl.DataFrame, segments: pl.DataFrame, walks
         stops = np.union1d(trains["from_node"].to_numpy(), trains["to_node"].to_numpy())
         near = t.walks(walks, ids, stops, 60.0, 1.0, 0.0).access[0]  # zones with a station within a kilometre's walk
         stations = np.searchsorted(ids, np.unique(near))
+        drive = {period: by_car["time"] * slower for period, slower in SLOWER.items()}
+        rides = {}
         for period, m in lines(segments, walks, ids):
-            minutes = by_car["time"] * SLOWER[period]
-            put(f"CAR_TIME__{period}", minutes)
+            put(f"CAR_TIME__{period}", drive[period])
             ride = {"ride": m["in_vehicle"], "wait": m["first_wait"] + m["transfer_wait"],
                     "walk": m["access"] + m["egress"] + m["transfer_walk"], "boards": m["boardings"]}  # fmt: skip
+            rides[period] = {k: v.astype(np.float32) for k, v in ride.items()}
             for k, v in ride.items():
                 put(f"TRANSIT_{k.upper()}__{period}", v)
+            say(f"transit {period}: {(ride['boards'] > 0).mean():.0%} of zone pairs")
+        at = best_station(drive, rides, stations)
+        put("STATION", np.where(at >= 0, ids[at], 0))  # the zone to leave the car in, 0 for none
+        for period in PERIODS:
             for name, back in (("PARK_OUT", False), ("PARK_BACK", True)):
-                for k, v in through(minutes, ride, stations, back).items():
+                for k, v in through(drive[period], rides[period], at, back).items():
                     put(f"{name}_{k}__{period}", v)
-            say(
-                f"transit {period}: {(ride['boards'] > 0).mean():.0%} of zone pairs, {len(stations)} zones with a station"
-            )
+        say(f"park and ride at {len(stations)} zones with a station: {(at >= 0).mean():.0%} of zone pairs")

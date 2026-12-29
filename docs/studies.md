@@ -163,6 +163,8 @@ That range is often much narrower than the results' own, as most of what is unce
 :file: _generated/showcase/study-pairs.html
 ```
 
+A scenario that [starts from another one](future-years.md), as a policy of 2050 does, is taken beside that one. Name both under `scenarios:`, else its change holds that of 2050 too.
+
 The study's folder holds the rest:
 
 | In `runs/NAME/` | |
@@ -213,7 +215,7 @@ then shows the study as one entry: the project's own value in every table, its r
 
 ### The columns of the files
 
-`ranges/<table>.csv` has a row for the base, for each scenario and for each scenario's change (`free_transit beside base`):
+`ranges/<table>.csv` has a row for the base, for each scenario and for each scenario's change (`free_transit beside base`, `2050_dearer_driving beside 2050`):
 
 | Column | |
 | --- | --- |
@@ -230,7 +232,7 @@ input which does nothing would stay under in 19 of 20 studies.
 
 ## What the range is, and is not
 
-- **Every run has the same households and the same random draws**, so runs differ only by the inputs. (A
+- **Every draw has the same households and the same random numbers**, so the draws differ only by the inputs. (A
   [loop](models/loops.md) stops when it is close enough, which leaves small differences of its own.) A study doesn't
   measure chance: [`choicegraph compare`](how-sure.md#chance-shown-by-itself) does, from one run of each side.
 - **It is the range of your inputs' doubt.** What the study doesn't vary counts as certain, also [the model itself](how-sure.md#the-model-itself-in-no-range).

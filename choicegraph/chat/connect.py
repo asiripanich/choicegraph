@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shlex
 import shutil
 import subprocess
@@ -14,9 +15,16 @@ from ..errors import SpecError
 from .chat import Chat
 
 NAME = "choicegraph"  # what the AI program calls the server
+# of a name: the names of the tools hold it, and some programs take only these characters, and 64 of them in all
+_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,23}")
 
 
-def serve(project: str | Path, flow: str | None = None) -> int:
+def called(name: str) -> str:
+    """What the AI program calls the server of the project that the person calls by this name, "" for the only one."""
+    return f"{NAME}-{name}" if name else NAME
+
+
+def serve(project: str | Path, flow: str | None = None, name: str = "") -> int:
     """Answer an AI program until it closes the input; a person who starts the command in a terminal reads how to connect one."""
     try:
         from .server import build
@@ -24,23 +32,25 @@ def serve(project: str | Path, flow: str | None = None) -> int:
         raise SpecError(
             f'needs the Python SDK of the Model Context Protocol: pip install "choicegraph[mcp]" ({exc})'
         ) from None
+    if name and not _NAME.fullmatch(name):
+        raise SpecError(f"--name {name}: up to 24 letters, digits, - and _, such as brisbane")
     root = Path(project).resolve()
     chat = Chat(root, flow)
     if sys.stdin.isatty():
-        show(setup(root, flow))
+        show(setup(root, flow, name))
     else:
         try:
-            build(chat).run()
+            build(chat, name).run()
         finally:
             chat.app.close()
     return 0
 
 
-def setup(root: Path, flow: str | None = None) -> str:
+def setup(root: Path, flow: str | None = None, name: str = "") -> str:
     """How to connect an AI program: what a person sees who starts the command in a terminal."""
     own = shutil.which("choicegraph", path=str(Path(sys.executable).parent))
     command = [own] if own else [sys.executable, "-m", "choicegraph"]
-    argv = [*command, "mcp", str(root), *(["--flow", flow] if flow else [])]
+    argv = [*command, "mcp", str(root), *(["--name", name] if name else []), *(["--flow", flow] if flow else [])]
     typed = subprocess.list2cmdline(argv) if sys.platform == "win32" else shlex.join(argv)
     entry = {"command": argv[0], "args": argv[1:]}
     return "\n".join(
@@ -49,12 +59,15 @@ def setup(root: Path, flow: str | None = None) -> str:
             "",
             mark("strong", "Claude desktop app")
             + ": Settings > Developer > Edit Config, put this in the file, and start the app again",
-            json.dumps({"mcpServers": {NAME: entry}}, indent=2),
+            json.dumps({"mcpServers": {called(name): entry}}, indent=2),
             "",
             mark("strong", "Claude Code") + ": type this in the folder that you work in",
-            f"claude mcp add {NAME} -- {typed}",
+            f"claude mcp add {called(name)} -- {typed}",
             "",
             mark("strong", "Another program") + ": add a local (stdio) server with this command",
             typed,
+            "",
+            mark("strong", "Several projects")
+            + ": give each a short name with --name, such as --name brisbane, and add what each command prints. The AI sees the names.",
         ]
     )
