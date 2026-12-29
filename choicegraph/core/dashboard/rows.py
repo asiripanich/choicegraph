@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import Any
 
@@ -76,10 +76,21 @@ class Shown:
     base: list[Table]  # the base's, one for each seed; []: the base has no such panel
     columns: list[Column]
     counts: bool = False  # its rows are shown by their counts, also where the panel has shares
+    # a run that a column stands beside, and that is neither the base nor a column -> its tables, whose values are in the rows
+    others: Mapping[str, list[Table]] = field(default_factory=dict)
 
     @property
     def tables(self) -> list[Table]:
-        return [*self.base, *(t for c in self.columns for pair in c.pairs for t in pair if t is not None)]
+        pairs = (t for c in self.columns for pair in c.pairs for t in pair if t is not None)
+        return [*self.base, *pairs, *(t for its in self.others.values() for t in its)]
+
+    def rows_in(self, run: str) -> int | None:
+        """How many rows are behind it in the base (BASE_SIDE), or in another run that a column stands beside; None: it can't tell."""
+        tables = self.base if run == BASE_SIDE else self.others.get(run)
+        if tables is None:
+            tables = [now for c in self.columns if c.name == run for _, now in c.pairs if now is not None]
+        counts = [t.rows for t in tables if t.rows is not None]
+        return round(sum(counts) / len(counts)) if counts else None
 
     def value(self, values: list[str]) -> str:
         """Which of the numbers of a row is shown."""
@@ -170,6 +181,7 @@ def made(shown: Shown) -> dict | str:
         else _Numbers(BASE_SIDE, np.full(len(rows), np.nan))
     )
     own, *each = (_possible(n, value) for n in (own, *(_numbers(c, grid, keys) for c in columns)))
+    each += [_possible(_several(n, grid.lines(its), grid.lots(its)), value) for n, its in shown.others.items()]
     first = _first(own.value, each)
     if s.kind == "bins":
         first.sort()  # a gap in them is easier to read than bins out of order
@@ -191,7 +203,7 @@ def made(shown: Shown) -> dict | str:
         "one": not keys and len(rows) == 1,
     }
     if nests is not None:
-        out["groups"] = _groups(panel, {at: parts(at) for at in rows}, nests, grid, base, columns)
+        out["groups"] = _groups(panel, {at: parts(at) for at in rows}, nests, grid, shown)
     out["biggest"] = {n.name: big for n in each if (big := _biggest_of(out["groups"], out["alternatives"], n.name))}
     return out
 
@@ -415,10 +427,11 @@ def one_row(
     each: Mapping[str, Sequence[Pair]],
     lots: Mapping[str, Sequence[tuple[np.ndarray, np.ndarray]]],
     weights: Mapping[str, Sequence[float] | None] | None = None,
+    others: Mapping[str, Sequence[Number]] | None = None,
 ) -> dict:
     """One number of a run, such as how many rows are kept, as {values, changes} of a panel's row are. own: in each of the
     base's runs; each: column -> in the base's run and its own, pair by pair, `lots` the same of each lot of households, and
-    `weights` as a Column has them."""
+    `weights` as a Column has them; others: as Shown has them, in each of their runs."""
 
     def line(numbers: Sequence[Number]) -> np.ndarray:
         return np.array([[math.nan if n is None else n] for n in numbers], dtype=float)
@@ -429,6 +442,7 @@ def one_row(
         columns.append(
             _beside(name, line([a for a, _ in p]), line([b for _, b in p]), before, after, (weights or {}).get(name))
         )
+    columns += [_Numbers(name, _mean(line(numbers))) for name, numbers in (others or {}).items()]
     row = _row(0, (), [], _Numbers(BASE_SIDE, _mean(line(own))), columns)
     return {"values": row["values"], "changes": row["changes"]}
 
@@ -565,8 +579,7 @@ def _groups(
     parts: Mapping[tuple, list[str]],
     nests: list,
     grid: _Grid,
-    base: Sequence[Table],
-    columns: Sequence[Column],
+    shown: Shown,
 ) -> list[dict]:
     """A row for each nest: the shares of its alternatives added up in every run, and those put beside each other as any
     row is. An alternative in no nest is a group of its own. parts: of the panel's rows; nests: the nest of each."""
@@ -586,9 +599,10 @@ def _groups(
     def lots(tables: Sequence[Table | None]) -> Lots:
         return [None if a is None else a @ inside for a in grid.lots(tables)]
 
+    base = shown.base
     own = _several(BASE_SIDE, added(base), lots(base)) if base else _Numbers(BASE_SIDE, np.full(len(groups), math.nan))
     each = []
-    for c in columns:
+    for c in shown.columns:
         was, now = [a for a, _ in c.pairs], [b for _, b in c.pairs]
         found = _beside(c.name, added(was), added(now), lots(was), lots(now), c.weights)
 
@@ -604,6 +618,7 @@ def _groups(
             found = _within(found, _mean(added(was)), placed(c.ranges, c.nests), c.of_change)
         of_nests = placed(c.of_value if c.of_change else c.ranges, c.nests_of_value if c.of_change else c.nests)
         each.append(_spanned(found, of_nests))
+    each += [_several(name, added(its), lots(its)) for name, its in shown.others.items()]
     own, *each = (_possible(n, grid.value) for n in (own, *each))
     return [_row(k, g, alone.get(g) or [_text(x) for x in g], own, each) for k, g in enumerate(groups)]
 

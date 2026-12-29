@@ -8,8 +8,8 @@
                      │  each: its numbers are read, then its folder is thinned
                 ranges/, effects.csv, report.html
 
-Every run is `choicegraph run` with a scenario file of its own (core.settings.drawn), so all have the same households and
-the same luck, and differ by what was drawn. The draws of a study with N runs are the first N of those with more, so
+Every run is `choicegraph run` with a scenario file of its own (core.settings.drawn), so those of a scenario have the same
+households and the same luck, and differ by what was drawn. The draws of a study with N runs are the first N of those with more, so
 `--runs` adds runs to the ones there.
 
 runs/NAME/ keeps the runs that finished (core.saved.study_runs), and the command given again makes the others. Runs of
@@ -45,6 +45,7 @@ from .panels.kept import filters_of
 from .reporting.colour import mark, show
 from .reporting.words import note
 from .saved import runs, study_runs
+from .saved.beside import other_households, said_of_households
 from .saved.results import Results
 from .saved.study_ranges import Found, Grid, beside, changes, numbers, ranges, shares_within
 from .saved.study_runs import FIRST
@@ -481,7 +482,7 @@ def _tell(plan: Plan, kept: dict, args) -> int:
 
 
 def results(plan: Plan, there: list[Planned]) -> dict[str, Found]:
-    """The ranges of the base, of each scenario and of its changes beside the base, written to the study's folder."""
+    """The ranges of the base, of each scenario and of its changes beside what it starts from, written to the study's folder."""
     files: dict[str, dict[int, Path]] = {BASE: {}}
     for run in there:  # base_again, when there is one, comes after base_000 and is draw 0 in its place
         path = study_runs.run_folder(plan.folder, run.name) / study_runs.NUMBERS
@@ -497,8 +498,11 @@ def results(plan: Plan, there: list[Planned]) -> dict[str, Found]:
     for scenario in plan.study.scenarios:
         if scenario in each:
             found[scenario] = ranges(each[scenario], inputs(each[scenario]))
-            both = changes(each[scenario], each[BASE])
-            found[beside(scenario)] = ranges(both, inputs(both))
+            before = study_runs.base_of(plan.extends, scenario, each)
+            both = changes(each[scenario], each[before])
+            pair = [_first_of(files[name], study_results.called(name)) for name in (before, scenario)]
+            note_ = said_of_households([(pair[0], pair[1])]) if other_households(*pair) else ""
+            found[beside(scenario, before)] = replace(ranges(both, inputs(both)), note=note_)
     study_results.write(found, plan.folder)
     own = {i: base.own(i) for i in plan.study.inputs}
     about: study_results.About = {
@@ -516,6 +520,12 @@ def results(plan: Plan, there: list[Planned]) -> dict[str, Found]:
     ]
     pl.concat(every).sink_parquet(plan.folder / study_runs.VALUES)
     return found
+
+
+def _first_of(files: dict[int, Path], name: str) -> Results:
+    """The run of the first draw of these, {draw: its numbers}, under this name."""
+    run = Results.of(files[min(files)].parent, "a study")
+    return Results(run.folder, {**run.meta, "name": name})
 
 
 def _own(value: object) -> float | str:

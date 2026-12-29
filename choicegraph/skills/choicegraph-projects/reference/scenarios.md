@@ -199,6 +199,8 @@ The printed table starts with the totals. Then come the summaries that changed m
   `05` is shown as 5.
 - **Vehicle distance** needs `distance:` among the [road assignment's](https://cg.amarin.dev/stable/extensions/aequilibrae.html) `links:` settings, and is in the unit
   of that column (miles on MTC's roads).
+- **[Another year](future-years.md#run-and-compare) has other households**, and a note says how many. Totals hold that difference; shares, and numbers per household or
+  person, do not.
 - **Runs of another sample or another seed** are refused, because most of the change would be the sample's or the draws'.
   `--anyway` compares them all the same. When the runs differ in an option, a flow or their packages, or the project was edited
   between them, a `note:` line says so.
@@ -207,7 +209,7 @@ The printed table starts with the totals. Then come the summaries that changed m
 
 ### Several scenarios at once
 
-Give the runs with commas between them, and each has a column for its change:
+Give the runs with commas between them, and each has a column for its change from its base:
 
 
 ```console

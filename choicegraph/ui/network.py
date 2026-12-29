@@ -42,7 +42,8 @@ class Roads:
     def view(self, base: str, run: str, anyway: bool) -> dict:
         """The network with what it carries in the base and in the run beside it (run: "" for the base alone). `nodes`, x and y,
         are on the map that `map` answers for the base; where the zones have no points they have one of their own (`own`).
-        A run of other people is not shown unless it is asked for `anyway`, and `refused` says why."""
+        A run of other people is not shown unless it is asked for `anyway`, and `refused` says why. households: what to know of the
+        run's, where they are others than the base's."""
         from ..core.dashboard import network
         from ..core.saved.beside import OtherPeople
 
@@ -56,6 +57,7 @@ class Roads:
             "base": base,
             "run": "" if refused else run,
             "refused": refused,
+            "households": self.dashboard.board.households(base, run, anyway) if run and not refused else "",
             "periods": [{"name": p, "said": plain_value(words, p, p, "period")} for p in found.periods],
             "totals": found.totals,
             "why": "",

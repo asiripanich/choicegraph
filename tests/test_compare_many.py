@@ -86,7 +86,6 @@ def test_which_base_and_which_runs(city, capsys):
     shutil.copytree(runs / "short_walks", runs / "third")
     edit_meta(runs / "third", base_run="runs/short_walks")
     for asked, says in (
-        (["short_walks,third"], "these runs have different base runs (base of short_walks, short_walks of third)"),
         (["base,short_walks"], "is the run itself; give --base another run, or leave base out"),
         (["short_walks,nope"], "has no run named nope"),
         ([","], "name the runs to compare"),
@@ -94,7 +93,12 @@ def test_which_base_and_which_runs(city, capsys):
         capsys.readouterr()
         assert main(["compare", *asked, str(city)]) == 2
         assert says in capsys.readouterr().err
-    assert main(["compare", "short_walks,third", str(city), "--base", "base"]) == 0
+    head = lambda *more: [
+        main(["compare", "short_walks,third", str(city), *more]),
+        capsys.readouterr().out.splitlines()[0],
+    ]
+    assert head() == [0, "short_walks beside base; third beside short_walks"]
+    assert head("--base", "base") == [0, "short_walks and third beside base"]
 
 
 def test_a_mark_says_which_changes_may_be_chance(city, capsys):

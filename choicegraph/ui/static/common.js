@@ -34,11 +34,15 @@ export function leave() {
   return true;
 }
 addEventListener("beforeunload", (e) => { if (draft.text !== null) e.preventDefault(); });
-// text: what is written, or null when it is nothing yet or as it was. save(): sends it, and says whether it is fit for that
+// text: what is written, or null when it is nothing yet or as it was. save(): sends it, and says whether it is fit for that.
+// Gives sent(edit), for a form that stays until its edit is answered: what is on its way to the file can be left, unless the answer is no
 export function useDraft(text, what = "term", save = null) {
-  useEffect(() => { Object.assign(draft, { text, what }); }, [text]);
-  useEffect(() => { draft.save = save; });
-  useEffect(() => () => { draft.text = draft.save = null; }, []);
+  const [sent, setSent] = useState(null);
+  const open = text === sent ? null : text;
+  useLayoutEffect(() => { Object.assign(draft, { text: open, what }); }, [open]);  // before the next click, however late the page is painted
+  useLayoutEffect(() => { draft.save = save; });
+  useLayoutEffect(() => () => { draft.text = draft.save = null; }, []);
+  return async (edit) => { setSent(text); try { return await edit; } finally { setSent(null); } };
 }
 
 // What a control shows while its edit is on the way: [what is sent, or else `value`; send it]. save(v): resolves once the
@@ -187,6 +191,9 @@ export const sentence = (text, names = []) => {
 };
 // a sentence with its `commands` set as such
 export const coded = (text) => text.split("`").map((part, i) => i % 2 ? html`<span class="mono">${part}</span>` : part);
+// a text with these names in it set as such; `study: scenario` is one name too
+const NAMES = /((?:[\w-]+(?:\.[\w-]+)*: )?[\w-]+(?:\.[\w-]+)*)/;
+export const named = (text, names) => text.split(NAMES).map((part, i) => i % 2 && names.includes(part) ? html`<span class="mono">${part}</span>` : part);
 // puts the keyboard on this, where the button that was pressed goes away
 export const focusNow = (what) => { if (what) what.focus({ preventScroll: true }); };
 

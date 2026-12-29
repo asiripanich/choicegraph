@@ -707,14 +707,14 @@ function NewGain({ sheet, edit, done }) {
   const [form, setForm] = useState(null);  // null while it is closed; who: the types picked, or [] for the whole household
   const box = useRef(null), open = form !== null;
   useLayoutEffect(() => { if (open) box.current.querySelector("select").focus(); }, [open]);
-  useDraft(form && form.value.trim() ? form.value : null, "number");
+  const sent = useDraft(form && form.value.trim() ? form.value : null, "number");
   const types = sheet.every_type;
   if (!open) return html`<div class="sadd"><button class="btn" onClick=${() => setForm({ alt: sheet.alternatives[0].id, who: types.length ? ["", ""] : [], count: "3", value: "" })}>Add a number</button></div>`;
   const set = (more) => setForm({ ...form, ...more });
   const whole = !form.who.length, picked = form.who.filter(Boolean);
   const number = form.value.trim(), ready = number !== "" && !isNaN(number) && (whole ? /^\d+$/.test(form.count.trim()) : picked.length > 0);
   const add = async () => {
-    if (!ready || !await edit("add_gain", { alt: form.alt, value: number, ...(whole ? { all: form.count.trim() } : { types: picked }) })) return;
+    if (!ready || !await sent(edit("add_gain", { alt: form.alt, value: number, ...(whole ? { all: form.count.trim() } : { types: picked }) }))) return;
     done(form.alt, picked, form.count.trim());
     setForm(null);
   };

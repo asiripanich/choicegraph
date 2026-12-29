@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 import polars as pl
 
 from ..choices.skip import skipped_share
-from ..packages.decl import Declarations, StepDecl
+from ..packages.decl import HOUSEHOLDS, Declarations, StepDecl
 from ..packages.depends import read_by, stored
 from ..packages.phases import BLOCKS, COMBINE
 from ..panels import kept
@@ -161,6 +161,8 @@ def _finish(job: Job, before: list[list[Path]], parts: Parts, looped: Looped | N
         meta["state"]["skim_versions"] = state.rebase(carried.versions, folder, folder)
     write_skipped(skipped, folder)
     meta["skipped"] = skipped_share(carried.skipped, carried.skip_total)
+    homes = pl.scan_parquet(Layout(folder).world / "entity" / f"{HOUSEHOLDS}.parquet")
+    meta["households"] = homes.select(pl.len()).collect().item() + len(carried.skipped)
     meta["project"] = runs.project_ref(decl.root, folder)  # the first block's was written for its own folder
     if not (folder / runs.CONFIG).exists():
         runs.write_config(decl, folder)

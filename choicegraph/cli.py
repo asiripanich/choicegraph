@@ -72,7 +72,7 @@ from .core.reporting.colour import mark, show
 from .core.reporting.progress import FILE as EVENTS, working
 from .core.reporting.words import few, note, problem, said, signed, ticked, warnings_as_notes
 from .core.saved import runs, seeds, study_runs, why, why_words
-from .core.saved.warm import bases
+from .core.saved.against import nearest, read_against
 from .core.settings import calibration, extends, scenarios
 from .core.settings.options import check as check_options
 from .core.settings.project_decl import ProjectDecl
@@ -189,14 +189,14 @@ def add_compare(commands: argparse._SubParsersAction) -> None:
         "run",
         metavar="run[,run...]",
         help="the scenario's run: its folder or its name, such as dearer_driving; several are printed in one table, a "
-        "column each",
+        "column each, beside a column of the run that they are compared with",
     )
     p.add_argument("project", nargs="?", help="the project folder (default: the one this folder is in)")
     p.add_argument(
         "--base",
         metavar="RUN",
-        help="the run to compare it with (default: the one that run --base gave, else the run of the scenario that it "
-        "starts from, else the run of its flow without a scenario, base)",
+        help="the run to compare it with, or all of several (default: each one with the run that run --base gave, else with "
+        "that of the scenario that it starts from, else with that of its flow without a scenario, base)",
     )
     p.add_argument(
         "--segment",
@@ -266,23 +266,29 @@ def cmd_compare(args) -> int:
         folders.setdefault(runs.resolve_run(text, args.project).resolve(), text)
     if not folders:
         raise SpecError("name the runs to compare, such as dearer_driving,fast_transit")
-    base = runs.resolve_run(args.base, args.project).resolve() if args.base else _own_base(folders)
+    if args.base:
+        base = runs.resolve_run(args.base, args.project).resolve()
+        of = dict.fromkeys(folders, base)
+    else:
+        of = _own_bases(folders)
+        base = next((b for b in of.values() if b not in folders), next(iter(of.values())))
     if base in folders:
         raise SpecError(f"{base} is the run itself; give --base another run, or leave {folders[base]} out")
-    names = {folder: runs.called(folder) for folder in (base, *folders)}
+    names = {folder: runs.called(folder) for folder in (base, *folders, *of.values())}
     if len(set(names.values())) < len(names):  # runs of two projects may have one name
         names = {folder: str(folder) for folder in names}
     first = next(iter(seeds.finished(base).values()), base) if seeds.is_seeds(base) else base
     root = args.project or runs.project_of(first, runs.read(first))
     models = args.models or args.segment is not None or len(folders) > 1 or any(map(study_runs.is_study, folders))
     board = Board(root, {name: folder for folder, name in names.items()}, models)
+    asked, own = [names[f] for f in folders], {names[f]: names[b] for f, b in of.items() if b != base}
     if args.benefits:
         from .core.compare_benefits import compare_benefits
 
-        asked = [names[f] for f in folders]
-        show("\n".join(compare_benefits(board, names[base], asked, args.segment, args.by, args.anyway)))
-        return 0
-    found = compare_many(board, names[base], [names[f] for f in folders], args.segment, args.anyway)
+        told, cannot = compare_benefits(board, names[base], asked, args.segment, args.by, args.anyway, own)
+        show("\n".join(told))
+        return 1 if cannot else 0
+    found = compare_many(board, names[base], asked, args.segment, args.anyway, own)
     write(found)
     show("\n".join(lines(found)))
     if not models:
@@ -396,32 +402,18 @@ def cmd_compare_activitysim(args) -> int:
     return int(found.unexplained)
 
 
-def _own_base(folders: dict[Path, str]) -> Path:
-    """The run that these runs, {folder: how it was given}, are compared with when nobody says which: the nearest that all of
-    them are read against."""
-    of = [_read_against(folder) for folder in folders]
-    shared = [base for base in of[0] if all(base in others for others in of)]
-    if not shared:
-        each = ", ".join(f"{bases[0].name} of {name}" for bases, name in zip(of, folders.values()))
-        raise SpecError(f"these runs have different base runs ({each}): say which with --base")
-    there = [base for base in shared if any((base / marker).exists() for marker in runs.MARKERS)]
-    if not there:
-        name = next(iter(folders)).name
-        where = " or ".join(str(base) for base in shared)
-        raise SpecError(f"there is no base run at {where} to compare {name} with: run it, or give --base")
-    return next((base for base in there if base not in folders), there[0])
-
-
-def _read_against(run: Path) -> list[Path]:
-    """The runs that a run may be compared with, the nearest first: the one that run --base gave; else those of the scenarios
-    that it started from, and its flow's own."""
-    home = seeds.set_of(run) or run  # runs/NAME, of runs/NAME/seed_K too
-    one = seeds.folder_of(home, seeds.read(home)["seeds"][0]) if seeds.is_seeds(home) else run
-    meta = study_runs.read(one) if study_runs.is_study(one) else runs.read(one)
-    decl = ProjectDecl.load(runs.project_of(one, meta), flow=meta.get("flow"))
-    if meta.get("base_run"):
-        return [(decl.root / meta["base_run"]).resolve()]
-    return [(home.parent / name).resolve() for name in bases(decl, meta.get("scenario_extends", ()))]
+def _own_bases(folders: dict[Path, str]) -> dict[Path, Path]:
+    """The run that each of these runs, {folder: how it was given}, is compared with when nobody says which."""
+    out = {}
+    for folder, given in folders.items():
+        base = nearest(folder)
+        if base is None:
+            where = " or ".join(map(str, read_against(folder)))
+            raise SpecError(f"there is no base run at {where} to compare {given} with: run it, or give --base")
+        if base == folder:
+            raise SpecError(f"{folder} is the run itself; give --base another run, or leave {given} out")
+        out[folder] = base
+    return out
 
 
 def add_list(commands: argparse._SubParsersAction) -> None:

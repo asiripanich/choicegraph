@@ -443,14 +443,14 @@ def test_a_table_a_run_could_not_work_out_leaves_the_draw_out_of_its_range_only(
         for n, last in zip(names, (4, 3))
     }
     first = {"base": {n: Table(frame(5), 10) for n in names}}
-    found = studies._ranges(first, pieces, [("base", k) for k in range(4)], panels, None)[0]["base"]
+    found = studies._ranges(first, {}, pieces, [("base", k) for k in range(4)], panels, None)[0]["base"]
     assert found["always"].filter(mode="a").select("low", "high").row(0) == (0.1, 0.9)
     assert found["often"].filter(mode="a").select("low", "high").row(0) == (0.1, 0.2)
     assert found["often"]["moved_by"].to_list() == [None, None]
     # nor does a draw in which the filters keep nobody pull a share down to 0
     pieces["always"][1:3] = [studies._Piece([k], frame(0).clear().with_columns(__run=pl.lit(k))) for k in (1, 2)]
     pieces["always"].append(studies._Piece([4], frame(8).with_columns(__run=pl.lit(4))))
-    found = studies._ranges(first, pieces, [("base", k) for k in range(5)], panels, None)[0]["base"]
+    found = studies._ranges(first, {}, pieces, [("base", k) for k in range(5)], panels, None)[0]["base"]
     assert found["always"].filter(mode="a").select("low", "high").row(0) == (0.8, 0.9)
 
 
@@ -475,12 +475,12 @@ def test_the_range_of_a_share_within_a_group_is_of_the_draws_that_have_somebody_
     }
     pieces = {"modes": [studies._Piece([k], df.with_columns(__run=pl.lit(k))) for k, df in enumerate(each)]}
     order = [("base", 0), ("base", 1), ("base", 2), ("base", 3), ("free", 0)]
-    first = {"base": {"modes": Table(each[0], 6)}, "free": {"modes": Table(each[4], 4)}}
-    found, _ = studies._ranges(first, pieces, order, panels, None)
+    first, base = {"base": {"modes": Table(each[0], 6)}, "free": {"modes": Table(each[4], 4)}}, {"free": "base"}
+    found, _ = studies._ranges(first, base, pieces, order, panels, None)
     of = {(cars, mode): (low, high) for cars, mode, low, high, _ in found["base"]["modes"].rows()}
     assert of == {(1, "bus"): (1, 1), (0, "bus"): (0.75, 1), (0, "walk"): (0, 0.25)}
     pieces["modes"].append(studies._Piece([5], each[4].with_columns(__run=pl.lit(5))))
-    found, _ = studies._ranges(first, pieces, [*order, ("free", 1)], panels, None)
+    found, _ = studies._ranges(first, base, pieces, [*order, ("free", 1)], panels, None)
     assert found["free"]["modes"].select("cars").to_series().to_list() == [
         1
     ]  # nobody without a car in any of its draws

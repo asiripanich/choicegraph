@@ -49,7 +49,7 @@ from ..panels.levels import above, levels
 from ..panels.source import SkimsOfRun
 from ..project import Project
 from ..saved.asked import even
-from ..saved.beside import other_people
+from ..saved.beside import other_households, other_people, same_households
 from ..saved.results import Results
 from ..saved.runs import CONFIG
 from ..saved.warm import closed_zones
@@ -124,6 +124,12 @@ def why_not(base: Results, run: Results) -> str:
             return f"{one.name} does not keep what its project was"
     if why := other_people(base, run):
         return why
+    if other_households(base, run):
+        why = (
+            f"this follows each person from one run to the other, and {run.name} has other households than {base.name}"
+        )
+        parent = same_households(run)
+        return why + (f": put it beside {parent}, the scenario that it starts from" if parent else "")
     both = [model_of(d) for one in (base, run) if (d := one.declarations) is not None]
     for one, found in zip((base, run), both):
         if found is None:

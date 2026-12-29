@@ -16,13 +16,15 @@ const PAGES = {
 export const toCome = (asked) => asked.filter((r) => r.state === "running" || r.state === "waiting");
 const SAYS = { waiting: "waits", left: "not started", checkpoint: "stopped" };
 
-/** What stands beside what in Results once they are over, null while there is nothing to compare: the project's own run is the base,
- *  a study stands beside its own run of the project as it is, and a batch has a page of its own. saved: the runs that are there. */
+/** What stands beside what in Results once they are over, null while there is nothing to compare: each run of a scenario beside the nearest
+ *  one that it starts from, which is ticked too. The base is the project's own run, or else the one that all of them come from; a study stands
+ *  beside its own run of the project as it is, and a batch has a page of its own. saved: the runs that are there. */
 export function toCompare(asked, saved) {
   const done = asked.filter((r) => r.state === "finished" && /^(base$|scenario\/|study\/)/.test(r.of)), studies = done.filter((r) => r.of.startsWith("study/")), others = done.filter((r) => !studies.includes(r));
-  const read = done.map((r) => r.base).find((b) => b && saved.some((s) => s.name === b && s.outcome === "finished"));  // what a scenario is read against
-  const base = (others.find((r) => r.of === "base") || {}).name || read || (others[0] || {}).name || (studies.length ? `${studies[0].name}/base_000` : "");
-  const places = done.map((r) => r.name).filter((n) => n !== base);
+  const there = (name) => saved.some((s) => s.name === name && s.outcome === "finished"), from = others.map((r) => (r.bases || []).filter(there)).filter((names) => names.length);
+  const near = [...new Set(from.map((names) => names[0]))], shared = near.length > 1 && from[0].find((name) => from.every((names) => names.includes(name)));
+  const base = (others.find((r) => r.of === "base") || {}).name || shared || near[0] || (others[0] || {}).name || (studies.length ? `${studies[0].name}/base_000` : "");
+  const places = [...new Set([...near, ...done.map((r) => r.name)])].filter((name) => name !== base);
   return places.length ? { base, places } : null;
 }
 

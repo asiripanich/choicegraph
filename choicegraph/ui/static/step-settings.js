@@ -89,8 +89,8 @@ function NewSetting({ edit, close, file }) {
   const [value, setValue] = useState("");
   const box = useRef(null);
   useEffect(() => { box.current.querySelector("input").focus(); }, []);
-  useDraft(key.trim() || value.trim() ? key + value : null, "setting");
-  const add = async () => { if (key.trim() && value.trim() && await edit("set_setting", { key: key.trim(), value })) close(); };
+  const sent = useDraft(key.trim() || value.trim() ? key + value : null, "setting");
+  const add = async () => { if (key.trim() && value.trim() && await sent(edit("set_setting", { key: key.trim(), value }))) close(); };
   return html`<div class="newset" ref=${box} onKeyDown=${(e) => { if (e.key === "Escape") close(); }}><label class="sm">Name <input class="txt" value=${key} placeholder="max_iterations" onInput=${(e) => setKey(e.target.value)} /></label>
     <label class="sm">Value <input class="txt" value=${value} placeholder="10, [1, 2] or {a: 1}" onInput=${(e) => setValue(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") add(); }} /></label>
     <button class="btn strong" disabled=${!key.trim() || !value.trim()} onClick=${add}>Add</button><button class="btn" onClick=${close}>Cancel</button>

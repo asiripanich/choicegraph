@@ -92,6 +92,11 @@ def cannot(index: Index) -> dict[str, str]:
     return out
 
 
+def zones(index: Index) -> frozenset:
+    """The zones that a run has, by their ids."""
+    return frozenset(index.keys(index.zones).to_list())
+
+
 def first(panels: Mapping[str, dict], whys: Mapping[str, str], column: str) -> str:
     """The panel to look at first: the one whose largest share moved most in the column, one with many rows before one with few;
     else the first that can be shown. panels: as JSON has them, in their order."""

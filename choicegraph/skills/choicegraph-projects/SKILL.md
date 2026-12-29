@@ -147,12 +147,12 @@ sample: that is another project, which `extends:` the base. `--scenario` also ta
 
 1. `choicegraph lint . --scenario NAME`.
 2. Run the base and the scenario with the same sample and seed: `choicegraph run .`, then `choicegraph run . --scenario NAME`
-   (`--scenario a,b` runs several, at the same time when they fit in memory).
+   (`--scenario a,b` runs several, at the same time when they fit in memory). A scenario with households of its own needs a sample in percent, `--sample 10%`.
 3. `choicegraph compare NAME` prints the change of every total and summary with its 95% range, from one run of each side.
    **Report a change with its range. A line marked `?` may be chance: never report it as an effect of the scenario.** One marked `*` (traffic, transit
    riders) has no range: run both with `--seeds 4` for one (saved to `runs/base/seed_K/` and `runs/NAME/seed_K/`). The range holds chance alone, not how
    sure the coefficients and inputs are: say so, and see the next section. The tables are in `runs/NAME/compare/`. It stops when the two runs are of
-   another sample or seed. `--models` adds what every model chose, and `choicegraph compare A,B,C` puts several scenarios side by side.
+   another sample or seed. `--models` adds what every model chose, and `choicegraph compare A,B,C` puts several side by side, each beside the scenario that it `extends:`, else the project.
 4. **Who gains from it:** `choicegraph compare NAME --benefits`, in money and minutes a day by income, or `--by persons.age` (`reference/who-gains.md`). It needs `method: eet` and a `benefits:` block in the trip mode choice. Report the minutes and the share of income beside the money, and what is left out: costs of the scenario, tolls and fares received, crashes, emissions.
 5. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add `--segment low_income`: no run is made again (`reference/segments.md`). `--parts` says how much each of its changes did, on average over their orders.
 6. What must a toll or a fare be to reach a goal? Don't try scenarios by hand: `choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[AUTO]' --is -5%` makes 4 to 10 runs, in the background (`reference/find-a-value.md`). Report the value **with its range**; on exit code 1 no value gives the goal: say the nearest.
