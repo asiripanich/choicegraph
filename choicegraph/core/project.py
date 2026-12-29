@@ -1093,7 +1093,7 @@ class Project:
         """Table `name` as summary `s` is given it: the columns it names, and of the derived ones only those. A python
         summary that names a table alone gets every column. One of traffic counts gets what the road assignment wrote."""
         if s.counts is not None:
-            found = self.road_volumes()
+            found = self._road_volumes()
             assert found is not None  # a calibration asks for it when it reads its file (calibrate.declare)
             position, file = found
             if not file.exists():
@@ -1102,7 +1102,7 @@ class Project:
         wanted = s.wanted(name) if s.kind == "python" else set(s.columns())
         return self.view(name) if wanted is None else self._following(name, wanted)
 
-    def road_volumes(self) -> tuple[int, Path] | None:
+    def _road_volumes(self) -> tuple[int, Path] | None:
         """The last step of the run that puts traffic on the roads, as its place in the run, and the file it writes the
         volumes to (`ExtensionStep.volumes`)."""
         for position in reversed(range(len(self.plan.steps))):

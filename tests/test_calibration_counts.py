@@ -6,11 +6,11 @@ import json
 import polars as pl
 import pytest
 
-import test_ext_aequilibrae as roads
 from choicegraph.cli import main
 from choicegraph.core.settings import calibration
 from choicegraph.core.tables import road_counts
 from choicegraph.errors import DataError, SpecError
+from roads_city import needs_aequilibrae, project
 
 COUNTS = """# made up
 link_id,period,count,error,screenline,use
@@ -127,12 +127,12 @@ parameters:
 """
 
 
-@roads.needs_aequilibrae
+@needs_aequilibrae
 @pytest.mark.slow
 def test_a_constant_is_found_again_from_the_traffic_on_the_roads(tmp_path, capsys):
     """The counts are the traffic of a run whose bus constant is 2 higher: the calibration finds it from two sums of
     them, and the roads it was not shown come right too."""
-    city = roads.project(tmp_path, capacity=10.0)
+    city = project(tmp_path, capacity=10.0)
     (city / "scenarios").mkdir(exist_ok=True)
     (city / "scenarios" / "truth.yaml").write_text("coefficients:\n  tour_mode: {'asc[*/bus]': 1.9}\n")
     assert main(["run", str(city), "--scenario", "truth", "--name", "truth", *OPT]) == 0

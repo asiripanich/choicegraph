@@ -1124,7 +1124,7 @@ def _declare_counts(project: Any, cal: Calibration, goal: Goal, found: dict[str,
             f"{goal.where}: no file {goal.counts} beside {calibration.FILE} ({calibration.FOLDER}/{cal.name}/): counts: "
             f"is a CSV with {road_counts.LINK}, {road_counts.PERIOD} and {road_counts.COUNTED}"
         )
-    roads = project.road_volumes()
+    roads = project._road_volumes()
     if roads is None:
         raise SpecError(
             f"{goal.where}: no step of the run puts traffic on roads, so nothing stands beside the counts: give the "
@@ -1145,7 +1145,7 @@ def _links_there(project: "Project", at: "Plan") -> None:
     """Stop before the first pass when a count is on a link that the roads do not have."""
     every: list[Matched | Reported] = [*at.matched, *at.reported]
     counted = [m for m in every if m.summary.counts is not None]
-    roads = project.road_volumes()
+    roads = project._road_volumes()
     if not counted or roads is None:
         return
     package, i = project.plan.steps[roads[0]]
@@ -1360,7 +1360,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
         m.rerun = True
         more = [n for n in more if n not in _of(more, m.name)]
         if m.summary.counts is not None:
-            position = project.road_volumes()[0]
+            position = project._road_volumes()[0]
             changes = [Later(project._label_at(position), position, "the traffic", False)] if position >= start else []
         else:
             reads = _all_reads(project.declarations, project.declarations.packages[m.package], m.name)

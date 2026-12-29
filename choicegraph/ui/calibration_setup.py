@@ -671,7 +671,7 @@ def _counted(
     except ChoicegraphError as exc:
         return {**out, "error": str(exc)}
     model: list[float | None] = [None] * rows.height
-    roads = project.road_volumes()
+    roads = project._road_volumes()
     if roads is None:
         out["no_model"] = "no step of the run puts traffic on the roads"
     elif run:
