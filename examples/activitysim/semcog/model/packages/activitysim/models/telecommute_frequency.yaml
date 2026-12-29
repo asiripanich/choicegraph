@@ -1,0 +1,30 @@
+# from ActivitySim's telecommute_frequency.csv
+type: mnl
+unit: persons
+filter: chooser.workplace_zone_id >= 0 and not chooser.work_from_home
+alternatives:
+- No_Telecommute
+- 1_day_week
+- 2_3_days_week
+- 4_days_week
+utilities:
+- |-
+  p.Services[alt] * (chooser.naics_category == '56' or chooser.naics_category == '61' or chooser.naics_category == '71' or (chooser.naics_category == '72') or (chooser.naics_category == '81'))
+- p.Sales[alt] * (chooser.naics_category == '44' or chooser.naics_category == '45')
+- p.Construct[alt] * (chooser.naics_category == '23')
+- p.Transport[alt] * (chooser.naics_category == '48' or chooser.naics_category == '49')
+- p.HasChildren0to5[alt] * chooser.has_young_children
+- p.HasChildren6to12[alt] * chooser.has_children_6_to_12
+- p.OneAdultInHH[alt] * (household.num_adults == 1)
+- p.b_2plusAdultsInHH[alt] * (household.num_adults == 2)
+- p.Female[alt] * (chooser.sex == 2)
+- p.PartTimeWorker[alt] * (chooser.pemploy == 2)
+- p.CollegeStudent[alt] * (chooser.ptype == 3)
+- p.Income60to100k[alt] * (60000 <= chooser.income <= 100000)
+- p.Income100to150k[alt] * (100000 <= chooser.income <= 150000)
+- p.Income150kplus[alt] * (chooser.income > 150000)
+- p.b_0Autos[alt] * (household.auto_ownership == 0)
+- p.b_1Auto[alt] * (household.auto_ownership == 1)
+- p.b_3plusAutos[alt] * (household.auto_ownership >= 3)
+- p.DistanceToWork[alt] * chooser.distance_to_work
+- p.calibration_ASC[alt]

@@ -7,7 +7,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "./vendo
 import { api } from "./common.js";
 import { callAround, comparedWith, pieces } from "./syntax.js";
 
-export const Spec = createContext({});  // {id, file}: the step on the page, and which of its specs is open
+export const Spec = createContext({});  // {id, file, view, pick}: the step on the page, which of its specs is open, how names show and what changes that
 
 const lists = new Map();  // a spec -> {model, got}: what the server said, for the model as it was then
 const COUNTS = new Set(["count", "sum", "mean", "any"]);  // these work on the rows that belong to a chooser

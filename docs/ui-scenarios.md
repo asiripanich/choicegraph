@@ -20,7 +20,7 @@ columns shows which scenario starts from which.** So you see at a glance how you
 | **an empty cell** | it is as the project has it, in the column **Project** |
 | `2050/households`, *30% more* | the file that the scenario reads for this table, and how many rows it has beside the project's. For skim files it counts the matrices |
 | **times 1**, and 0.8 in a cell | a [skim that is read times a number](scenarios.md#scale-skims): here every time is 20% shorter |
-| `coef_ivt[*]` | all numbers of that coefficient, `coef_ivt[work]` only the one for work |
+| `coef_ivt`, *-0.0224 to -0.0134 by purpose* | a coefficient that has a number for each purpose. **1 of 10 changed** says how many a scenario changes. [Open it](#the-numbers-of-one-coefficient) to see each |
 | ▸ with **20 changed** | a model with many changed numbers: click to see its rows |
 | **its run is out of date** | something that the saved run read has changed since. Point at the words to see what |
 | **From the calibration modes** | [`choicegraph calibrate`](calibration.md) keeps what it found as a scenario. **See it, and accept** opens its report |
@@ -42,12 +42,37 @@ columns shows which scenario starts from which.** So you see at a glance how you
 
 A value that a run would not read is refused with the reason, and nothing is written.
 
+## The numbers of one coefficient
+
+```{raw} html
+:file: _generated/showcase/video-numbers-of-a-coefficient.html
+```
+
+Many coefficients have more than one number: the weight of a minute for each purpose, or a constant for each purpose and mode. Such a coefficient is one row, and you choose:
+
+- **One value for all.** Type it in the cell of the row. It says *for all 10 numbers* under it.
+- **Each its own value.** Click **Show the 10 numbers**, or the cell and **Give each its own value**. A row for each number opens under it. Type in the ones that differ and leave the others.
+
+![The row of coef_ivt is open. Under it is a row for each purpose, from Work and School to Social, with the project's number and a cell for each scenario. work_on_the_train changes two of them, and the row above says 2 of 10 changed](ui-scenarios-numbers.png)
+
+A number that you type for one purpose counts there, and the value for all counts for the rest. Empty the cell to take that number back.
+
+**Where the numbers differ by two things**, such as purpose and mode, they open as a table, of one scenario at a time:
+
+![The table of ASC_auto_deficient in work_on_the_train: a line for each mode, a column for each purpose. The column School is chosen, 19 numbers, and ×0.9 is typed for all of them. Two numbers that the scenario changes are dark with a thick left edge](ui-scenarios-table.png)
+
+- **Many at once:** click the name of a column or a line, or drag over a block. Then type one value, or **×0.9** to make each 10% smaller, and press **Change all 19**.
+- **From a spreadsheet:** copy the block there, click the number where it begins, and paste. You can copy a block out of the table in the same way.
+- **Only what is changed** hides the rest.
+
+In a column of a [study](ui-studies.md), type a range in the same places: one for all numbers, which then vary together, or one for each.
+
 ## Change something else
 
 **Change something else** (**Change something**, while there is no row) lists what has no row yet: a constant, a coefficient of any model, a skim, the file of a table, the
 skim files or an option. Pick one, and type its new value in the new row.
 
-![The list under the sheet: the coefficients of tour_mode_choice with ivt in their name, one for each purpose, each with its number](ui-scenarios-add.png)
+![The list under the sheet: the coefficients of tour_mode_choice with auto_ in their name, and how many numbers each has](ui-scenarios-add.png)
 
 For skims you can type a pattern, as `*_FAR` for every fare.
 
@@ -93,7 +118,9 @@ Each scenario is [a small file](scenarios.md#write-one), `scenarios/NAME.yaml`, 
 | You change | It is written to |
 |---|---|
 | a cell | the line of `scenarios/NAME.yaml` |
-| a coefficient that is in a CSV of the scenario | that row of `scenarios/NAME.csv` |
+| a coefficient that is in a CSV of the scenario | that row of the CSV |
+| one value for all numbers of a coefficient | `coef_ivt[*]: -0.01`, and `coef_ivt[work]: -0.02` beside it for one that differs. [The more exact one counts](concepts/changing-a-project.md#changing-a-few-coefficients) |
+| more than ten numbers of a model | a CSV of the changed rows, `scenarios/NAME_MODEL.csv`, which the scenario's file names |
 | what a scenario starts from | the line `extends:` of `scenarios/NAME.yaml` |
 | a scenario of a project that yours `extends:` | a copy in your own `scenarios/`, made at the first change |
 

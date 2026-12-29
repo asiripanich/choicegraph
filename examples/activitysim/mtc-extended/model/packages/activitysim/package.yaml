@@ -1,0 +1,45 @@
+# ActivitySim's models in the imported project's order. A step's settings and spec are in models/<step>.yaml.
+steps:
+  models:
+  - disaggregate_accessibility
+  - accessibility
+  - school_location
+  - workplace_location
+  - auto_ownership
+  - initialize_vehicles
+  - vehicle_type_choice
+  - free_parking
+  - cdap
+  - mandatory_tour_frequency
+  - mandatory_tour_scheduling_work
+  - mandatory_tour_scheduling_school
+  - school_escort_participants
+  - school_escorting_outbound
+  - school_escorting_inbound
+  - school_escorting_outbound_cond
+  - school_escort_tours
+  - joint_tour_frequency
+  - joint_tour_composition
+  - joint_tour_participation
+  - joint_tour_destination
+  - joint_tour_scheduling
+  - non_mandatory_tour_frequency
+  - renumber_tours
+  - non_mandatory_tour_destination
+  - non_mandatory_tour_scheduling
+  - vehicle_allocation
+  - tour_mode_choice
+  - school_escort_tour_modes
+  - atwork_subtour_frequency
+  - atwork_subtour_destination
+  - atwork_subtour_scheduling
+  - atwork_subtour_mode_choice
+  - stop_frequency
+  - school_escort_trips
+  - trip_purpose
+  - trip_destination
+  - trip_purpose_and_destination
+  - trip_scheduling
+  - trip_mode_choice
+  - school_escort_trip_modes
+  outputs: [trip_matrices, write_trip_matrices, write_tables]

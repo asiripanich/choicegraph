@@ -1,0 +1,14 @@
+# named constants from the ActivitySim model yamls' CONSTANTS (import_report.md lists what was left out)
+costPerMile: 17.29  # tour_mode_choice, trip_mode_choice
+walkThresh: 0.6667  # tour_mode_choice, trip_mode_choice
+walkSpeed: 3.0  # tour_mode_choice, trip_mode_choice
+bikeSpeed: 12.0  # tour_mode_choice, trip_mode_choice
+max_walk_distance: 3  # trip_destination
+max_bike_distance: 8  # trip_destination
+schoolBusSpeed: 20  # trip_mode_choice
+firstWaitThresh: 7.5  # trip_mode_choice
+expr: 0.95  # trip_mode_choice
+hrt: 0.75  # trip_mode_choice
+lrt: 0.8  # trip_mode_choice
+brt: 0.85  # trip_mode_choice
+crl: 0.75  # trip_mode_choice

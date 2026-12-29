@@ -2,6 +2,7 @@
 // pieces stand in the box that a formula is written in (write.js). The person picks how the names show (Views): in words, as
 // the file names them, or the text of the file as it is.
 import { html, useContext, useMemo } from "./vendor/preact-htm.js";
+import { usePhone } from "./common.js";
 import { comparedWith, pieces } from "./syntax.js";
 import { bare, COEF, Names, Spec } from "./vocab.js";
 
@@ -107,5 +108,10 @@ export function formulaOf(model, one, view = "words", { narrow = false, ask = nu
 }
 
 export const VIEWS = [["words", "Words", "What each name is, in a word or two"], ["names", "Names", "The names as the file has them"], ["text", "Text", "The text of the file, as it is"]];
-export const Views = ({ view, pick }) => html`<div class="segs" role="group" aria-label="How the names show" data-writes>${VIEWS.map(([id, name, says]) =>
-  html`<button class=${`seg${view === id ? " on" : ""}`} aria-pressed=${view === id ? "true" : "false"} title=${says} onClick=${() => pick(id)}>${name}</button>`)}</div>`;
+// the switch between them: beside the head of the table of the formulas, or over formulas that stand in no table
+export function Views() {
+  const { view, pick } = useContext(Spec), small = usePhone();
+  if (small) return html`<select class="views" aria-label="How the names show" data-writes value=${view} onChange=${(e) => pick(e.target.value)}>${VIEWS.map(([id, name]) => html`<option value=${id}>${name}</option>`)}</select>`;
+  return html`<span class="views" role="group" aria-label="How the names show" data-writes>${VIEWS.map(([id, name, says]) =>
+    html`<button class=${view === id ? "on" : ""} aria-pressed=${view === id ? "true" : "false"} title=${says} onClick=${() => pick(id)}>${name}</button>`)}</span>`;
+}

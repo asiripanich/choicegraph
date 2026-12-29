@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from .. import built
 from .._yaml import NOT_YAML, load_yaml, with_names
 from ..errors import ChoicegraphError, SpecError
 from ..spec_files import named_file
@@ -70,6 +71,7 @@ OPS = {
         ),
         "scenario_sheet",
     ),
+    "set_numbers": "scenario_numbers",
     "keep_found": "find",
 }
 
@@ -431,6 +433,7 @@ class Workspace:
             "name": self.root.name,
             "error": s.error,
             "signature": _stamp(s.signature, s.lacks),
+            **built.said(),
         }
         if s.loaded is not None:
             decl, graph = s.loaded.decl, s.loaded.graph

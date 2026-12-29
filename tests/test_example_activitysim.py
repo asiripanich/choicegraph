@@ -1,23 +1,34 @@
-"""examples/activitysim: the project that build.py makes of a model, with no download, and what the docs
-keep of each model's run."""
+"""examples/activitysim: the project that build.py makes of a model, the model files that model_files.py writes beside it, and
+what the docs keep of each model's run."""
 
 import importlib.util
 import json
+import os
 import re
 import sys
+import urllib.error
 from pathlib import Path
+from unittest import mock
 
 import h5py
 import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-_SPEC = importlib.util.spec_from_file_location(
-    "activitysim_example_build", ROOT / "examples" / "activitysim" / "build.py"
-)
-build = importlib.util.module_from_spec(_SPEC)
-sys.modules[_SPEC.name] = build
-_SPEC.loader.exec_module(build)
+EXAMPLE = ROOT / "examples" / "activitysim"
+
+
+def _script(name: str, as_name: str):
+    spec = importlib.util.spec_from_file_location(as_name, EXAMPLE / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[as_name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+build = _script("build", "activitysim_example_build")
+with mock.patch.dict(sys.modules, {"build": build}):  # as model_files.py imports it; other examples have a build.py too
+    model_files = _script("model_files", "activitysim_example_model_files")
 
 
 def test_a_model_is_imported_with_its_data_and_the_scenarios_of_the_docs(tmp_path, monkeypatch):
@@ -28,6 +39,8 @@ def test_a_model_is_imported_with_its_data_and_the_scenarios_of_the_docs(tmp_pat
     (examples / "prototype_mtc/data/.gitignore").write_text("*\n", encoding="utf-8")
     (here / "mtc-extended" / "scenarios").mkdir(parents=True)
     (here / "mtc-extended" / "scenarios" / "dearer.yaml").write_text("constants: {}\n", encoding="utf-8")
+    (here / "mtc-extended" / "model").mkdir()
+    (here / "mtc-extended" / "model" / "project.yaml").write_text("name: to read\n", encoding="utf-8")
     asked = []
     monkeypatch.setattr(build, "HERE", here)
     monkeypatch.setattr(build, "choicegraph", lambda argv: asked.append(argv) or project.mkdir(parents=True))
@@ -84,6 +97,45 @@ def test_the_larger_semcog_data_gets_the_two_matrices_it_lacks(tmp_path):
     with h5py.File(build._semcog_skims(tmp_path, given)) as added:
         assert (added["data/DIST"][:] == night).all()
         assert added["data/COUNTY"][:].tolist() == [[5, 0, 2]] * 3
+
+
+@pytest.mark.parametrize("name", model_files.NAMES)
+def test_the_model_to_read_holds_no_data(name):
+    folder = EXAMPLE / name / "model"
+    files = [p.relative_to(folder) for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts]
+    assert {p.suffix for p in files} <= {".yaml", ".csv", ".md", ".py"}
+    assert not {p.parts[0] for p in files} & {"inputs", "runs", "skims", "scenarios"}
+    assert not [p for p in files if p.name.endswith(".parameters.yaml") or p.name == "vehicle_type_data.csv"]
+    assert Path("packages/activitysim/package.yaml") in files and Path("import_report.md") in files
+
+
+@pytest.mark.slow
+def test_the_models_to_read_are_what_the_import_makes(tmp_path):
+    """Downloads ActivitySim's source package (55 MB) unless model_files.source_cache() has it: CI keeps it from one run to
+    the next."""
+    try:
+        examples = build.activitysim_examples(model_files.source_cache(), tmp_path / "source", model_files.NAMES)
+    except (urllib.error.URLError, TimeoutError) as error:
+        if os.environ.get("CI"):
+            raise
+        pytest.skip(f"ActivitySim's source package can't be downloaded: {error}")
+    model_files.write(examples, tmp_path / "made")
+
+    def files(folder: Path) -> dict[str, bytes]:
+        return {
+            p.relative_to(folder).as_posix(): p.read_bytes().replace(b"\r\n", b"\n")
+            for p in folder.rglob("*")
+            if p.is_file() and "__pycache__" not in p.parts
+        }
+
+    differ = []
+    for name in model_files.NAMES:
+        made, kept = files(tmp_path / "made" / name / "model"), files(EXAMPLE / name / "model")
+        differ += [f"{name}/model/{file}" for file in sorted(made.keys() | kept) if made.get(file) != kept.get(file)]
+    assert not differ, (
+        f"{len(differ)} files of examples/activitysim are not what the import makes now, such as {', '.join(differ[:5])}. "
+        "Run `uv run python examples/activitysim/model_files.py` and commit what it writes."
+    )
 
 
 @pytest.mark.parametrize("name", build.MODELS)

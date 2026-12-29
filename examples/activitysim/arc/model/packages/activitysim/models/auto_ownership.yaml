@@ -1,0 +1,99 @@
+# from ActivitySim's auto_ownership.csv
+type: nested_logit
+unit: households
+alternatives:
+- 0
+- 1
+- 2
+- 3
+utilities:
+- p.Alternative_specific_constant_1_driver[alt] * (chooser.num_drivers == 1)
+- p.Alternative_specific_constant_2_driver[alt] * (chooser.num_drivers == 2)
+- p.Alternative_specific_constant_3_driver[alt] * (chooser.num_drivers >= 3)
+- |-
+  p.Household_income_0_10k_1_driver_household[alt] * (chooser.num_drivers == 1 and chooser.income_segment == 1)
+- |-
+  p.Household_income_0_10k_2_driver_household[alt] * (chooser.num_drivers == 2 and chooser.income_segment == 1)
+- |-
+  p.Household_income_0_10k_3_driver_household[alt] * (chooser.num_drivers >= 3 and chooser.income_segment == 1)
+- |-
+  p.Household_income_10k_30k_1_driver_household[alt] * (chooser.num_drivers == 1 and chooser.income_segment == 2)
+- |-
+  p.Household_income_10k_30k_2_driver_household[alt] * (chooser.num_drivers == 2 and chooser.income_segment == 2)
+- |-
+  p.Household_income_10k_30k_3_driver_household[alt] * (chooser.num_drivers >= 3 and chooser.income_segment == 2)
+- |-
+  p.Household_income_30k_60k_1_driver_household[alt] * (chooser.num_drivers == 1 and chooser.income_segment == 3)
+- |-
+  p.Household_income_30k_60k_2_driver_household[alt] * (chooser.num_drivers == 2 and chooser.income_segment == 3)
+- |-
+  p.Household_income_30k_60k_3_driver_household[alt] * (chooser.num_drivers >= 3 and chooser.income_segment == 3)
+- |-
+  p.Household_income_60k_100k_1_driver_household[alt] * (chooser.num_drivers == 1 and chooser.income_segment == 4)
+- |-
+  p.Household_income_60k_100k_2_driver_household[alt] * (chooser.num_drivers == 2 and chooser.income_segment == 4)
+- |-
+  p.Household_income_60k_100k_3_driver_household[alt] * (chooser.num_drivers >= 3 and chooser.income_segment == 4)
+- |-
+  p.Workers_to_drivers_ratio_1_driver_household[alt] * ((chooser.num_drivers == 1) * where(chooser.num_workers > 0 and chooser.num_drivers > 0, chooser.num_workers / chooser.num_drivers, 0))
+- |-
+  p.Workers_to_drivers_ratio_2_driver_household[alt] * ((chooser.num_drivers == 2) * where(chooser.num_workers > 0 and chooser.num_drivers > 0, chooser.num_workers / chooser.num_drivers, 0))
+- |-
+  p.Workers_to_drivers_ratio_3_driver_household[alt] * ((chooser.num_drivers == 3) * where(chooser.num_workers > 0 and chooser.num_drivers > 0, chooser.num_workers / chooser.num_drivers, 0))
+- |-
+  p.Young_adults_to_drivers_ratio_1_driver_household[alt] * ((chooser.num_drivers == 1) * where(chooser.num_young_adults > 0 and chooser.num_drivers > 0, chooser.num_young_adults / chooser.num_drivers, 0))
+- |-
+  p.Young_adults_to_drivers_ratio_2_driver_household[alt] * ((chooser.num_drivers == 2) * where(chooser.num_young_adults > 0 and chooser.num_drivers > 0, chooser.num_young_adults / chooser.num_drivers, 0))
+- |-
+  p.Young_adults_to_drivers_ratio_3_driver_household[alt] * ((chooser.num_drivers == 3) * where(chooser.num_young_adults > 0 and chooser.num_drivers > 0, chooser.num_young_adults / chooser.num_drivers, 0))
+- |-
+  p.School_children_to_drivers_ratio_1_driver_household[alt] * ((chooser.num_drivers == 1) * where(chooser.num_school_children > 0 and chooser.num_drivers > 0, chooser.num_school_children / chooser.num_drivers, 0))
+- |-
+  p.School_children_to_drivers_ratio_2_driver_household[alt] * ((chooser.num_drivers == 2) * where(chooser.num_school_children > 0 and chooser.num_drivers > 0, chooser.num_school_children / chooser.num_drivers, 0))
+- |-
+  p.Old_retirees_to_drivers_ratio_1_driver_household[alt] * ((chooser.num_drivers == 1) * where(chooser.num_old_retirees > 0 and chooser.num_drivers > 0, chooser.num_old_retirees / chooser.num_drivers, 0))
+- |-
+  p.Old_retirees_to_drivers_ratio_2_driver_household[alt] * ((chooser.num_drivers == 2) * where(chooser.num_old_retirees > 0 and chooser.num_drivers > 0, chooser.num_old_retirees / chooser.num_drivers, 0))
+- |-
+  p.Old_retirees_to_drivers_ratio_3_driver_household[alt] * ((chooser.num_drivers == 3) * where(chooser.num_old_retirees > 0 and chooser.num_drivers > 0, chooser.num_old_retirees / chooser.num_drivers, 0))
+- |-
+  p.Worker_mandatory_tour_rail_mode_portion_1_driver[alt] * ((chooser.num_drivers == 1) * chooser.worker_rail_proportion)
+- |-
+  p.Worker_mandatory_tour_rail_mode_portion_2_driver[alt] * ((chooser.num_drivers == 2) * chooser.worker_rail_proportion)
+- |-
+  p.Worker_mandatory_tour_rail_mode_portion_3_driver[alt] * ((chooser.num_drivers >= 3) * chooser.worker_rail_proportion)
+- |-
+  p.Student_mandatory_tour_rail_mode_portion_1_driver[alt] * ((chooser.num_drivers == 1) * chooser.student_rail_proportion)
+- |-
+  p.Student_mandatory_tour_rail_mode_portion_2_driver[alt] * ((chooser.num_drivers == 2) * chooser.student_rail_proportion)
+- |-
+  p.Student_mandatory_tour_rail_mode_portion_3_driver[alt] * ((chooser.num_drivers >= 3) * chooser.student_rail_proportion)
+- |-
+  p.Worker_mandatory_tour_auto_dependancy_1_driver[alt] * ((chooser.num_drivers == 1) * where(chooser.num_workers > 0, chooser.hh_work_auto_savings_ratio, 0))
+- |-
+  p.Worker_mandatory_tour_auto_dependancy_2_driver[alt] * ((chooser.num_drivers == 2) * where(chooser.num_workers > 0, chooser.hh_work_auto_savings_ratio, 0))
+- |-
+  p.Worker_mandatory_tour_auto_dependancy_3_driver[alt] * ((chooser.num_drivers >= 3) * where(chooser.num_workers > 0, chooser.hh_work_auto_savings_ratio, 0))
+- p.Calibration_constant[alt]
+- p.Calibration_constant_One_Worker_HH[alt] * (chooser.num_workers == 1)
+- p.Calibration_constant_Two_Worker_HH[alt] * (chooser.num_workers == 2)
+- p.Calibration_constant_Three_Plus_Worker_HH[alt] * (chooser.num_workers >= 3)
+- p.Calibration_constant_Income_HH[alt] * (chooser.income_segment == 1)
+- |-
+  p.Calibration_constant_Income[alt] * (chooser.hincp / 1.03154279 >= 10000 and chooser.hincp / 1.03154279 < 20000)
+- |-
+  p.Calibration_constant_Income_2[alt] * (chooser.hincp / 1.03154279 >= 20000 and chooser.hincp / 1.03154279 < 30000)
+- |-
+  p.Calibration_constant_Income_3[alt] * (chooser.hincp / 1.03154279 >= 30000 and chooser.hincp / 1.03154279 < 50000)
+- |-
+  p.Calibration_constant_Income_4[alt] * (chooser.hincp / 1.03154279 >= 50000 and chooser.hincp / 1.03154279 < 100000)
+- p.Calibration_constant_Income_5[alt] * (chooser.income_segment == 5)
+- p.Calibration_constant_One_Worker_HH_2[alt] * (chooser.num_workers == 0)
+- p.Calibration_constant_Three_Plus_Worker_HH_2[alt] * (chooser.num_workers >= 3)
+nests:
+  LOW_CAR:
+  - '0'
+  - '1'
+  MORE_CAR:
+  - '2'
+  - '3'

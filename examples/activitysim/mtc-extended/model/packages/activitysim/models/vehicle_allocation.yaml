@@ -1,0 +1,225 @@
+with:
+  levels:
+  - 1
+  - 2
+  - 3.5
+  keep:
+  - auto_operating_cost
+
+# from ActivitySim's vehicle_allocation.csv
+type: mnl
+unit: tours
+od:
+  orig: chooser.home_zone_id
+  dest: chooser.destination
+  period: chooser.out_period
+  back_period: chooser.in_period
+prepare:
+  derived:
+    num_drivers: person.household.num_drivers
+    auto_ownership: person.household.auto_ownership
+    occup: 1
+    home_zone_id: person.household.home_zone_id
+    out_period: |-
+      where(start <= 5, 'EA', where(start <= 9, 'AM', where(start <= 14, 'MD', where(start <= 18, 'PM', 'EV'))))
+    in_period: where(end <= 5, 'EA', where(end <= 9, 'AM', where(end <= 14, 'MD', where(end <= 18, 'PM', 'EV'))))
+    age_1: person.household.age_1
+    age_2: person.household.age_2
+    age_3: person.household.age_3
+    age_4: person.household.age_4
+    body_type_1: person.household.body_type_1
+    body_type_2: person.household.body_type_2
+    body_type_3: person.household.body_type_3
+    body_type_4: person.household.body_type_4
+    fuel_type_1: person.household.fuel_type_1
+    fuel_type_2: person.household.fuel_type_2
+    fuel_type_3: person.household.fuel_type_3
+    fuel_type_4: person.household.fuel_type_4
+    Range_1: person.household.Range_1
+    Range_2: person.household.Range_2
+    Range_3: person.household.Range_3
+    Range_4: person.household.Range_4
+attributes:
+  tot_tour_dist: od.SOV_DIST + do.SOV_DIST
+  hh_veh_gt_drivers: where(chooser.auto_ownership > chooser.num_drivers, 1, 0)
+  hh_veh_lt_drivers: where(chooser.auto_ownership < chooser.num_drivers, 1, 0)
+alternatives:
+- veh_num1
+- veh_num2
+- veh_num3
+- veh_num4
+- non_hh_veh
+utilities:
+- p.coef_dstgtrng[alt] * where(tot_tour_dist > chooser.Range_1 and chooser.fuel_type_1 == 1, 1, 0)
+- p.coef_dstgtrng_2[alt] * where(tot_tour_dist > chooser.Range_2 and chooser.fuel_type_2 == 1, 1, 0)
+- p.coef_dstgtrng_3[alt] * where(tot_tour_dist > chooser.Range_3 and chooser.fuel_type_3 == 1, 1, 0)
+- p.coef_dstgtrng_4[alt] * where(tot_tour_dist > chooser.Range_4 and chooser.fuel_type_4 == 1, 1, 0)
+- p.coef_vehltdr_nh[alt] * hh_veh_lt_drivers
+- p.coef_vehgtdr_nh[alt] * hh_veh_gt_drivers
+- p.coef_vehltdr_van[alt] * (hh_veh_gt_drivers * (chooser.body_type_1 == 5))
+- p.coef_vehltdr_van_2[alt] * (hh_veh_gt_drivers * (chooser.body_type_2 == 5))
+- p.coef_vehltdr_van_3[alt] * (hh_veh_gt_drivers * (chooser.body_type_3 == 5))
+- p.coef_vehltdr_van_4[alt] * (hh_veh_gt_drivers * (chooser.body_type_4 == 5))
+- p.coef_vehltdr_suv[alt] * (hh_veh_gt_drivers * (chooser.body_type_1 == 4))
+- p.coef_vehltdr_suv_2[alt] * (hh_veh_gt_drivers * (chooser.body_type_2 == 4))
+- p.coef_vehltdr_suv_3[alt] * (hh_veh_gt_drivers * (chooser.body_type_3 == 4))
+- p.coef_vehltdr_suv_4[alt] * (hh_veh_gt_drivers * (chooser.body_type_4 == 4))
+- p.coef_vehltdr_pu[alt] * (hh_veh_gt_drivers * (chooser.body_type_1 == 3))
+- p.coef_vehltdr_pu_2[alt] * (hh_veh_gt_drivers * (chooser.body_type_2 == 3))
+- p.coef_vehltdr_pu_3[alt] * (hh_veh_gt_drivers * (chooser.body_type_3 == 3))
+- p.coef_vehltdr_pu_4[alt] * (hh_veh_gt_drivers * (chooser.body_type_4 == 3))
+- p.coef_vehltdr_mc[alt] * (hh_veh_gt_drivers * (chooser.body_type_1 == 2))
+- p.coef_vehltdr_mc_2[alt] * (hh_veh_gt_drivers * (chooser.body_type_2 == 2))
+- p.coef_vehltdr_mc_3[alt] * (hh_veh_gt_drivers * (chooser.body_type_3 == 2))
+- p.coef_vehltdr_mc_4[alt] * (hh_veh_gt_drivers * (chooser.body_type_4 == 2))
+- p.coef_vehltdr_hyb[alt] * (hh_veh_gt_drivers * (chooser.fuel_type_1 == 4))
+- p.coef_vehltdr_hyb_2[alt] * (hh_veh_gt_drivers * (chooser.fuel_type_2 == 4))
+- p.coef_vehltdr_hyb_3[alt] * (hh_veh_gt_drivers * (chooser.fuel_type_3 == 4))
+- p.coef_vehltdr_hyb_4[alt] * (hh_veh_gt_drivers * (chooser.fuel_type_4 == 4))
+- |-
+  p.coef_vehltdr_ev[alt] * (hh_veh_gt_drivers * (chooser.fuel_type_1 == 5 or chooser.fuel_type_1 == 1))
+- |-
+  p.coef_vehltdr_ev_2[alt] * (hh_veh_gt_drivers * (chooser.fuel_type_2 == 5 or chooser.fuel_type_2 == 1))
+- |-
+  p.coef_vehltdr_ev_3[alt] * (hh_veh_gt_drivers * (chooser.fuel_type_3 == 5 or chooser.fuel_type_3 == 1))
+- |-
+  p.coef_vehltdr_ev_4[alt] * (hh_veh_gt_drivers * (chooser.fuel_type_4 == 5 or chooser.fuel_type_4 == 1))
+- p.coef_vehltdr_age[alt] * (hh_veh_gt_drivers * chooser.age_1)
+- p.coef_vehltdr_age_2[alt] * (hh_veh_gt_drivers * chooser.age_2)
+- p.coef_vehltdr_age_3[alt] * (hh_veh_gt_drivers * chooser.age_3)
+- p.coef_vehltdr_age_4[alt] * (hh_veh_gt_drivers * chooser.age_4)
+- p.coef_maxocc_van[alt] * (chooser.occup * (chooser.body_type_1 == 5))
+- p.coef_maxocc_van_2[alt] * (chooser.occup * (chooser.body_type_2 == 5))
+- p.coef_maxocc_van_3[alt] * (chooser.occup * (chooser.body_type_3 == 5))
+- p.coef_maxocc_van_4[alt] * (chooser.occup * (chooser.body_type_4 == 5))
+- p.coef_maxocc_suv[alt] * (chooser.occup * (chooser.body_type_1 == 4))
+- p.coef_maxocc_suv_2[alt] * (chooser.occup * (chooser.body_type_2 == 4))
+- p.coef_maxocc_suv_3[alt] * (chooser.occup * (chooser.body_type_3 == 4))
+- p.coef_maxocc_suv_4[alt] * (chooser.occup * (chooser.body_type_4 == 4))
+- p.coef_maxocc_pu[alt] * (chooser.occup * (chooser.body_type_1 == 3))
+- p.coef_maxocc_pu_2[alt] * (chooser.occup * (chooser.body_type_2 == 3))
+- p.coef_maxocc_pu_3[alt] * (chooser.occup * (chooser.body_type_3 == 3))
+- p.coef_maxocc_pu_4[alt] * (chooser.occup * (chooser.body_type_4 == 3))
+- p.coef_maxocc_mc[alt] * (chooser.occup * (chooser.body_type_1 == 2))
+- p.coef_maxocc_mc_2[alt] * (chooser.occup * (chooser.body_type_2 == 2))
+- p.coef_maxocc_mc_3[alt] * (chooser.occup * (chooser.body_type_3 == 2))
+- p.coef_maxocc_mc_4[alt] * (chooser.occup * (chooser.body_type_4 == 2))
+- p.coef_maxocc_age[alt] * (chooser.occup * chooser.age_1)
+- p.coef_maxocc_age_2[alt] * (chooser.occup * chooser.age_2)
+- p.coef_maxocc_age_3[alt] * (chooser.occup * chooser.age_3)
+- p.coef_maxocc_age_4[alt] * (chooser.occup * chooser.age_4)
+- p.util_maxocc_nh[alt] * chooser.occup
+- p.coef_non_hh[alt]
+- p.coef_van[alt] * (chooser.body_type_1 == 5)
+- p.coef_van_2[alt] * (chooser.body_type_2 == 5)
+- p.coef_van_3[alt] * (chooser.body_type_3 == 5)
+- p.coef_van_4[alt] * (chooser.body_type_4 == 5)
+- p.coef_suv[alt] * (chooser.body_type_1 == 4)
+- p.coef_suv_2[alt] * (chooser.body_type_2 == 4)
+- p.coef_suv_3[alt] * (chooser.body_type_3 == 4)
+- p.coef_suv_4[alt] * (chooser.body_type_4 == 4)
+- p.coef_pu[alt] * (chooser.body_type_1 == 3)
+- p.coef_pu_2[alt] * (chooser.body_type_2 == 3)
+- p.coef_pu_3[alt] * (chooser.body_type_3 == 3)
+- p.coef_pu_4[alt] * (chooser.body_type_4 == 3)
+- p.coef_mc[alt] * (chooser.body_type_1 == 2)
+- p.coef_mc_2[alt] * (chooser.body_type_2 == 2)
+- p.coef_mc_3[alt] * (chooser.body_type_3 == 2)
+- p.coef_mc_4[alt] * (chooser.body_type_4 == 2)
+- p.coef_dsl[alt] * (chooser.fuel_type_1 == 2)
+- p.coef_dsl_2[alt] * (chooser.fuel_type_2 == 2)
+- p.coef_dsl_3[alt] * (chooser.fuel_type_3 == 2)
+- p.coef_dsl_4[alt] * (chooser.fuel_type_4 == 2)
+- p.coef_hyb[alt] * (chooser.fuel_type_1 == 4)
+- p.coef_hyb_2[alt] * (chooser.fuel_type_2 == 4)
+- p.coef_hyb_3[alt] * (chooser.fuel_type_3 == 4)
+- p.coef_hyb_4[alt] * (chooser.fuel_type_4 == 4)
+- p.coef_pev[alt] * (chooser.fuel_type_1 == 5)
+- p.coef_pev_2[alt] * (chooser.fuel_type_2 == 5)
+- p.coef_pev_3[alt] * (chooser.fuel_type_3 == 5)
+- p.coef_pev_4[alt] * (chooser.fuel_type_4 == 5)
+- p.coef_bev[alt] * (chooser.fuel_type_1 == 1)
+- p.coef_bev_2[alt] * (chooser.fuel_type_2 == 1)
+- p.coef_bev_3[alt] * (chooser.fuel_type_3 == 1)
+- p.coef_bev_4[alt] * (chooser.fuel_type_4 == 1)
+- p.coef_age2[alt] * (chooser.age_1 == 2)
+- p.coef_age2_2[alt] * (chooser.age_2 == 2)
+- p.coef_age2_3[alt] * (chooser.age_3 == 2)
+- p.coef_age2_4[alt] * (chooser.age_4 == 2)
+- p.coef_age3[alt] * (chooser.age_1 == 3)
+- p.coef_age3_2[alt] * (chooser.age_2 == 3)
+- p.coef_age3_3[alt] * (chooser.age_3 == 3)
+- p.coef_age3_4[alt] * (chooser.age_4 == 3)
+- p.coef_age4[alt] * (chooser.age_1 == 4)
+- p.coef_age4_2[alt] * (chooser.age_2 == 4)
+- p.coef_age4_3[alt] * (chooser.age_3 == 4)
+- p.coef_age4_4[alt] * (chooser.age_4 == 4)
+- p.coef_age5[alt] * (chooser.age_1 == 5)
+- p.coef_age5_2[alt] * (chooser.age_2 == 5)
+- p.coef_age5_3[alt] * (chooser.age_3 == 5)
+- p.coef_age5_4[alt] * (chooser.age_4 == 5)
+- p.coef_age6[alt] * (chooser.age_1 == 6)
+- p.coef_age6_2[alt] * (chooser.age_2 == 6)
+- p.coef_age6_3[alt] * (chooser.age_3 == 6)
+- p.coef_age6_4[alt] * (chooser.age_4 == 6)
+- p.coef_age7[alt] * (chooser.age_1 == 7)
+- p.coef_age7_2[alt] * (chooser.age_2 == 7)
+- p.coef_age7_3[alt] * (chooser.age_3 == 7)
+- p.coef_age7_4[alt] * (chooser.age_4 == 7)
+- p.coef_age8[alt] * (chooser.age_1 == 8)
+- p.coef_age8_2[alt] * (chooser.age_2 == 8)
+- p.coef_age8_3[alt] * (chooser.age_3 == 8)
+- p.coef_age8_4[alt] * (chooser.age_4 == 8)
+- p.coef_age9[alt] * (chooser.age_1 == 9)
+- p.coef_age9_2[alt] * (chooser.age_2 == 9)
+- p.coef_age9_3[alt] * (chooser.age_3 == 9)
+- p.coef_age9_4[alt] * (chooser.age_4 == 9)
+- p.coef_age10[alt] * (chooser.age_1 == 10)
+- p.coef_age10_2[alt] * (chooser.age_2 == 10)
+- p.coef_age10_3[alt] * (chooser.age_3 == 10)
+- p.coef_age10_4[alt] * (chooser.age_4 == 10)
+- p.coef_age11[alt] * (chooser.age_1 == 11)
+- p.coef_age11_2[alt] * (chooser.age_2 == 11)
+- p.coef_age11_3[alt] * (chooser.age_3 == 11)
+- p.coef_age11_4[alt] * (chooser.age_4 == 11)
+- p.coef_age12[alt] * (chooser.age_1 == 12)
+- p.coef_age12_2[alt] * (chooser.age_2 == 12)
+- p.coef_age12_3[alt] * (chooser.age_3 == 12)
+- p.coef_age12_4[alt] * (chooser.age_4 == 12)
+- p.coef_age13[alt] * (chooser.age_1 == 13)
+- p.coef_age13_2[alt] * (chooser.age_2 == 13)
+- p.coef_age13_3[alt] * (chooser.age_3 == 13)
+- p.coef_age13_4[alt] * (chooser.age_4 == 13)
+- p.coef_age14[alt] * (chooser.age_1 == 14)
+- p.coef_age14_2[alt] * (chooser.age_2 == 14)
+- p.coef_age14_3[alt] * (chooser.age_3 == 14)
+- p.coef_age14_4[alt] * (chooser.age_4 == 14)
+- p.coef_age15[alt] * (chooser.age_1 == 15)
+- p.coef_age15_2[alt] * (chooser.age_2 == 15)
+- p.coef_age15_3[alt] * (chooser.age_3 == 15)
+- p.coef_age15_4[alt] * (chooser.age_4 == 15)
+- p.coef_age16[alt] * (chooser.age_1 == 16)
+- p.coef_age16_2[alt] * (chooser.age_2 == 16)
+- p.coef_age16_3[alt] * (chooser.age_3 == 16)
+- p.coef_age16_4[alt] * (chooser.age_4 == 16)
+- p.coef_age17[alt] * (chooser.age_1 == 17)
+- p.coef_age17_2[alt] * (chooser.age_2 == 17)
+- p.coef_age17_3[alt] * (chooser.age_3 == 17)
+- p.coef_age17_4[alt] * (chooser.age_4 == 17)
+- p.coef_age18[alt] * (chooser.age_1 == 18)
+- p.coef_age18_2[alt] * (chooser.age_2 == 18)
+- p.coef_age18_3[alt] * (chooser.age_3 == 18)
+- p.coef_age18_4[alt] * (chooser.age_4 == 18)
+- p.coef_age19[alt] * (chooser.age_1 == 19)
+- p.coef_age19_2[alt] * (chooser.age_2 == 19)
+- p.coef_age19_3[alt] * (chooser.age_3 == 19)
+- p.coef_age19_4[alt] * (chooser.age_4 == 19)
+- p.coef_age20[alt] * (chooser.age_1 == 20)
+- p.coef_age20_2[alt] * (chooser.age_2 == 20)
+- p.coef_age20_3[alt] * (chooser.age_3 == 20)
+- p.coef_age20_4[alt] * (chooser.age_4 == 20)
+availability:
+  veh_num1: not (chooser.auto_ownership < 1)
+  veh_num2: not (chooser.auto_ownership < 2)
+  veh_num3: not (chooser.auto_ownership < 3)
+  veh_num4: not (chooser.auto_ownership < 4)
