@@ -64,19 +64,24 @@ Add `--blocks 2` to run the households in two blocks: the choices, the summaries
 
 ## Expected output
 
-Measured on 2026-12-17 on a 4-core cloud machine, 500 households, seed 0 (the starter's), with the skim store built:
-
-The console prints the run order, then the AV step's line, then the total:
+From a run on a 4-core cloud machine on 29 December 2026: 500 households, seed 0 (the starter's), with the skim store built.
+The console has a row for each step. These are the lines of the two steps of its own, and the last ones:
 
 ```
 run order: activitysim.accessibility → mysteps.av → activitysim: long_term .. trips → mysteps.cars → activitysim.outputs
+...
 mysteps, 2 steps
-    time      step                  seconds       rows    memory      peak  engine
+    time      step                  seconds       rows    memory      peak  engine  chunks
       av_ownership: coef_av_target_share 0.0000 -> 1.6820; expected share 0.1000, chosen 0.1100 (target 0.1000)
-    11:34:11    1  av_ownership         0.0        500   0.20 GB   0.20 GB  numpy
-    ...
-    11:34:17    2  cars_per_worker      0.0              0.27 GB   0.27 GB
-done in 10.2 s: 16,175 choice rows, 0.28 GB peak
+    07:23:03    1  av_ownership         0.0        500   0.18 GB   0.18 GB  numpy
+...
+mysteps, 2 steps
+    time      step                  seconds       rows    memory      peak  engine  chunks
+    07:23:08    2  cars_per_worker      0.0              0.26 GB   0.26 GB
+...
+done in 6.4 s: 16,175 choice rows, 0.27 GB peak
+slowest: workplace_location 0.7 s, trip_destination 0.6 s, mandatory_tour_scheduling_school 0.3 s
+saved the world and the choice log and 9 tables, with steps.csv, to runs/own
 ```
 
 The line above the step's row is the kind's: the constant moved from 0 to 1.6820, so that the probabilities of owning an AV

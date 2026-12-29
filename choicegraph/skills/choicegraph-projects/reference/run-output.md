@@ -72,31 +72,32 @@ store: when the project is not where `run.json` says, name its folder, `choicegr
 
 ## The time and memory of each step
 
-`run.log` has a row for each step. `choicegraph run --verbose` prints the same rows, and so does a run in one piece in a file or a pipe:
+`run.log` has a row for each step. A run small enough to go [in one piece](workers-memory-chunks.md) prints the same rows to a file or a pipe. A run in blocks
+prints them, one for each step of every block, with `--verbose`:
 
 ```console
-$ choicegraph run --verbose
-memory: 10.1 GB (11.8 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 50,000 households fit in one piece (about 1.1 GB)
+$ choicegraph run --sample 5000
+memory: 10.2 GB (11.9 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 5,000 households in one piece (about 0.5 GB): with so few, blocks on 4 cores would save little time
 running bay_area (micro)
 run order: activitysim
 activitysim, 45 steps
     time      step                                   seconds       rows    memory      peak  engine  chunks
-    07:31:27    1  accessibility_peak                    1.0              0.17 GB   0.17 GB  numpy        4
-    07:31:28    2  accessibility_offpeak                 1.1              0.17 GB   0.48 GB  numpy        4
-    07:31:31    3  school_location                       2.7     37,187   0.34 GB   0.48 GB  kernel       2
-    07:31:34    4  workplace_location                    3.3     69,795   0.35 GB   0.48 GB  kernel       2
-    07:31:35    5  auto_ownership                        0.6     50,000   0.41 GB   0.48 GB  numpy         
-    07:31:35    6  free_parking                          0.1     69,795   0.41 GB   0.48 GB  numpy         
-    07:31:35    7  initialize_vehicles                   0.0              0.41 GB   0.48 GB                
+    07:27:06    1  accessibility_peak                    0.8              0.17 GB   0.17 GB  numpy        4
+    07:27:07    2  accessibility_offpeak                 0.9              0.16 GB   0.46 GB  numpy        4
+    07:27:08    3  school_location                       0.6      3,851   0.24 GB   0.46 GB  kernel        
+    07:27:08    4  workplace_location                    0.3      6,927   0.26 GB   0.46 GB  kernel        
+    07:27:08    5  auto_ownership                        0.1      5,000   0.27 GB   0.46 GB  numpy         
+    07:27:08    6  free_parking                          0.0      6,927   0.27 GB   0.46 GB  numpy         
+    07:27:08    7  initialize_vehicles                   0.0              0.27 GB   0.46 GB                
     ...
-    07:32:25   40  trip_mode_choice                      4.1    475,421   0.57 GB   0.65 GB  kernel      20
-    07:32:25   41  school_escort_trip_modes              0.0              0.58 GB   0.65 GB                
-    07:32:25   42  od_matrices.trip_matrices             0.3              0.63 GB   0.65 GB                
-    07:32:27   43  write_trip_matrices                   1.8              0.51 GB   0.65 GB                
-    07:32:27   44  trip_distances                        0.2              0.55 GB   0.65 GB                
-    07:32:32   45  write_tables                          4.5              0.72 GB   0.92 GB               2
-done in 67.4 s: 3,024,363 choice rows, 0.91 GB peak
-slowest: mandatory_tour_scheduling_work 7.4 s, trip_destination 6.8 s, non_mandatory_tour_scheduling 4.8 s
+    07:27:16   40  trip_mode_choice                      0.5     47,995   0.40 GB   0.46 GB  kernel       2
+    07:27:16   41  school_escort_trip_modes              0.0              0.40 GB   0.46 GB                
+    07:27:17   42  od_matrices.trip_matrices             0.0              0.40 GB   0.46 GB                
+    07:27:18   43  write_trip_matrices                   1.4              0.40 GB   0.46 GB                
+    07:27:18   44  trip_distances                        0.0              0.40 GB   0.46 GB                
+    07:27:19   45  write_tables                          0.6              0.47 GB   0.47 GB                
+done in 13.8 s: 304,469 choice rows, 0.48 GB peak
+slowest: write_trip_matrices 1.4 s, trip_destination 1.3 s, mandatory_tour_scheduling_work 1.1 s
 saved the world and the choice log and 9 tables, with steps.csv, to runs/base
 ```
 
@@ -128,10 +129,10 @@ with how far demand moved.
 ```text
 $ head -5 WORK/run/steps.csv
 package,step,name,loop,iteration,ended,seconds,rows,chunks,engine,kernel_pairs,numpy_pairs,kernel_note,all_at_once,memory_gb,memory_with_files_gb,peak_gb
-aequilibrae,1,free_flow,,,2026-12-25T16:54:45.101,16.718,,,,,,,,0.465,0.637,0.5
-activitysim,1,accessibility_peak,demand_supply,1,2026-12-25T16:54:45.682,0.581,,4,numpy,0,8468096,,,0.432,0.67,0.57
-activitysim,2,accessibility_offpeak,demand_supply,1,2026-12-25T16:54:46.396,0.713,,4,numpy,0,12702144,,,0.43,0.706,0.577
-activitysim,3,school_location,demand_supply,1,2026-12-25T16:54:47.458,1.061,37187,2,kernel,10833073,1230336,school_location: given logsum.tour_mode_choice,,0.518,1.6,0.577
+aequilibrae,1,free_flow,,,2026-12-29T11:41:20.495,15.785,,,,,,,,0.22,0.352,0.45
+activitysim,1,accessibility_peak,demand_supply,1,2026-12-29T11:41:23.033,0.838,,16,numpy,0,33872384,,,0.771,1.43,0.771
+activitysim,2,accessibility_offpeak,demand_supply,1,2026-12-29T11:41:24.033,1.1,,16,numpy,0,50808576,,,0.76,1.57,1.98
+activitysim,3,school_location,demand_supply,1,2026-12-29T11:41:24.968,1.018,37187,,kernel,18248871,416119,school_location: given logsum.tour_mode_choice,,1.226,5.409000000000001,1.98
 ```
 
 It has these columns besides:

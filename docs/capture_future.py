@@ -1,7 +1,7 @@
 """Make what docs/future-years.md shows of a real model: docs/compare_output/future.txt, from which its chart is drawn, and years.txt, docs/ui-future-years.png,
 docs/ui-future-folder.png and docs/ui-future-results.png. And what docs/new-base.md does: docs/ui-new-base.png and docs/ui-own-project.png.
 
-    uv run --group browser python docs/capture_future.py DATA PROJECT [CHROMIUM]
+    uv run --group browser python docs/capture_future.py DATA OUT_DIR PROJECT [CHROMIUM]
 
 DATA holds `region-50k/`, `region-full/` and `skims/`, as `scripts/data_pack.sh use DATA region-50k region-full skims` copies them, and
 CHROMIUM is a browser to use instead of Playwright's own. The project is the MTC starter on 50,000 households of the whole region, without shadow
@@ -26,7 +26,6 @@ from choicegraph.skimstore import SkimStore
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 
-DOCS = Path(__file__).parent
 SCENARIOS = {
     "2050": """\
 description: people, jobs and roads of 2050
@@ -121,12 +120,12 @@ def make(project: Path, data: Path) -> None:
     print(command(project, "run"), command(project, "run", "--scenario", ",".join(SCENARIOS)))
 
 
-def main(data: Path, project: Path, chromium: str | None = None) -> None:
+def main(data: Path, out: Path, project: Path, chromium: str | None = None) -> None:
     if not project.exists():
         make(project, data)
     printed = "\n".join(compared(project, words) for words in COMPARED)
-    (DOCS / "compare_output/future.txt").write_text(printed, encoding="utf-8")
-    (DOCS / "compare_output/years.txt").write_text(compared(project, TOGETHER, coloured=True), encoding="utf-8")
+    (out / "compare_output/future.txt").write_text(printed, encoding="utf-8")
+    (out / "compare_output/years.txt").write_text(compared(project, TOGETHER, coloured=True), encoding="utf-8")
     app = App(Workspace(project), 0, token="pictures")
     threading.Thread(target=app.serve_forever, daemon=True).start()
     with sync_playwright() as p:
@@ -137,13 +136,13 @@ def main(data: Path, project: Path, chromium: str | None = None) -> None:
         page.goto(f"{address}results?base=base&runs={','.join(SCENARIOS)}")
         page.locator(".cresult:not(.cdim)").first.wait_for()
         page.wait_for_timeout(1500)  # numbers and boxes fade in
-        page.screenshot(path=DOCS / "ui-future-results.png")
-        page.set_viewport_size({"width": 1360, "height": 764})
+        page.screenshot(path=out / "ui-future-results.png")
+        page.set_viewport_size({"width": 1360, "height": 790})
         page.goto("about:blank")
         page.goto(f"{address}scenarios")
         page.get_by_text("from 2050").first.wait_for()
         page.wait_for_timeout(4000)  # lint has answered, and what the saved runs are
-        page.screenshot(path=DOCS / "ui-future-years.png")
+        page.screenshot(path=out / "ui-future-years.png")
         page.get_by_role("button", name="New scenario").click()
         page.get_by_label("its data").select_option("2050")
         page.get_by_label("Name of the scenario").fill("2050")
@@ -151,7 +150,7 @@ def main(data: Path, project: Path, chromium: str | None = None) -> None:
         page.evaluate("document.activeElement.blur()")
         form = page.locator(".scn-more").bounding_box()
         assert form is not None
-        page.screenshot(path=DOCS / "ui-future-folder.png", clip={**form, "width": 860, "height": form["height"] - 4})
+        page.screenshot(path=out / "ui-future-folder.png", clip={**form, "width": 860, "height": form["height"] - 4})
         (project / "scenarios/dearer_driving.yaml").write_text(TODAY, encoding="utf-8")
         page.reload()
         page.add_style_tag(
@@ -164,11 +163,11 @@ def main(data: Path, project: Path, chromium: str | None = None) -> None:
             asked.wait_for()
             page.wait_for_timeout(1500)  # the input files are counted
             page.evaluate("document.activeElement.blur()")
-            asked.screenshot(path=DOCS / f"{picture}.png")
+            asked.screenshot(path=out / f"{picture}.png")
             asked.get_by_role("button", name="Cancel").click()
         browser.close()
     (project / "scenarios/dearer_driving.yaml").unlink()
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), *sys.argv[3:4])
+    main(Path(sys.argv[1]).resolve(), Path(sys.argv[2]), Path(sys.argv[3]).resolve(), *sys.argv[4:5])

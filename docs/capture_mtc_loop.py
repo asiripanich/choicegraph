@@ -3,16 +3,17 @@
     python docs/capture_mtc_loop.py WORK OUT_DIR [KEEP_DIR]
 
 WORK is the folder `python examples/mtc_region/build.py WORK --households 50000` made: the project,
-the road network table and the cache that holds the network's nodes. The docs build can't do this
+and the tables of the road network and its nodes. The docs build can't do this
 itself, because it needs the data, the download and about ten minutes, so the output is kept in
 docs/mtc_loop_output/ and made again with this script when the example changes.
 
-It runs the project, lints it, explains its choices, and draws the charts and network.svg: the roads'
+It keeps the two files of settings of the project, lints it, runs it, explains its choices, and draws the charts and network.svg: the roads'
 PM flows in the last pass, and how much each link's time moved from one pass to the next. The assignment
 overwrites its outputs/aequilibrae/links.parquet every pass, so the run is watched and each version copied as it
-appears. It also writes run-facts.txt: the run's time, passes and peak memory as the run counted them.
+appears.
 """
 
+import json
 import os
 import re
 import shutil
@@ -21,6 +22,7 @@ import sys
 import tempfile
 import threading
 import time
+from datetime import datetime
 from html import escape
 from pathlib import Path
 
@@ -41,7 +43,7 @@ LOOPS = 'cg.load("WORK/run").log.loops.select("iteration", "demand_change", "tri
 
 def main(work: Path, out: Path, keep: Path | None = None) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    project, links, cache = work / "project", work / "links.parquet", work / "cache"
+    project, links = work / "project", work / "links.parquet"
     settings = yaml.safe_load((project / "project.yaml").read_text(encoding="utf-8"))
     household = settings["save"]["reasons"]["households"][0]
     with tempfile.TemporaryDirectory() as tmp:
@@ -92,15 +94,19 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
             shown = " ".join(["$ choicegraph explain WORK/run tour_mode_choice", *args])
             (out / f"{name}.html").write_text(coloured("\n".join([shown, *lines])), encoding="utf-8")
 
+        for name in ("project", "local"):  # the two files of settings that build.py wrote
+            text = (project / f"{name}.yaml").read_text(encoding="utf-8")
+            text = text.replace(f"{ROOT}/", "").replace(f"{work}/", "WORK/").replace(str(work), "WORK")
+            (out / f"region-{name}.yaml").write_text(text, encoding="utf-8")
         command("lint", "lint", "WORK/project")
         command("run", "run", "WORK/project", "--out", "run", watch=True)
         shown = (out / "run.txt").read_text(encoding="utf-8").splitlines()
         shown[0] = "$ choicegraph run WORK/project --out WORK/run"
         (out / "run.txt").write_text("\n".join(shown) + "\n", encoding="utf-8")
         lines = shown
-        first = next(i for i, line in enumerate(lines) if plain(line).startswith("  pass 1 done")) + 1
-        last = max(i for i, line in enumerate(lines) if ", pass " in plain(line))
-        (out / "run-short.txt").write_text("\n".join([*lines[:first], "  ...", *lines[last:]]) + "\n", encoding="utf-8")
+        first = next(i for i, line in enumerate(lines) if plain(line).startswith("pass 1 done")) + 1
+        last = max(i for i, line in enumerate(lines) if re.match(r"-> pass \d+, blocks", plain(line)))
+        (out / "run-short.txt").write_text("\n".join([*lines[:first], "...", *lines[last:]]) + "\n", encoding="utf-8")
         (out / "run.txt").unlink()
         shell("loops", f">>> import choicegraph as cg\n>>> {LOOPS}", [sys.executable, "-c", f"import choicegraph as cg; print({LOOPS.replace('WORK/run', 'run')})"])  # fmt: skip
         explain("explain-shares", "--shares")
@@ -130,20 +136,19 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
         seconds = float(
             re.search(r"^done in ([\d.]+) s", plain("\n".join(lines)), re.M).group(1)
         )  # as the run printed it
-        (out / "time.html").write_text(
-            _figure(_time_chart(pl.read_csv(Path(tmp) / "run" / "steps.csv"), seconds)), encoding="utf-8"
-        )
+        (out / "time.html").write_text(_figure(_time_chart(Path(tmp) / "run", seconds)), encoding="utf-8")
         summaries = Path(tmp) / "run" / "outputs" / "activitysim" / "summaries"
         summary = (summaries / "trips_by_mode_count.csv").read_text(encoding="utf-8")
         (out / "summary.txt").write_text(
             "$ cat WORK/run/outputs/activitysim/summaries/trips_by_mode_count.csv\n" + summary, encoding="utf-8"
         )
         passes = sorted((Path(tmp) / "passes").glob("*.parquet"), key=lambda p: int(p.stem))
-        if keep:  # to draw the maps again without the run
+        if keep:  # to draw the maps again without the run, and to look up the numbers that the page says
             keep.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(Path(tmp) / "run", keep / "run", dirs_exist_ok=True)
             for p in passes:
                 shutil.copy(p, keep / p.name)
-        (out / "network.svg").write_text(draw_network(passes, links, cache), encoding="utf-8")
+        (out / "network.svg").write_text(draw_network(passes, links), encoding="utf-8")
 
 
 def _copy_passes(tmp: Path, stop: threading.Event) -> None:
@@ -167,15 +172,13 @@ DIVERGING = [token(k) for k in ("ramp-6", "high", "high-soft", "line", "low-soft
 INK, MUTED, GRID, PAPER = token("ink"), token("mid"), token("line"), token("paper")
 
 
-def draw_network(passes: list[Path], links: Path, cache: Path) -> str:
+def draw_network(passes: list[Path], links: Path) -> str:
     """Four maps of the roads: the change in each link's PM time (from empty roads to the first pass, from the
     first to the second, and from the one before the last to the last), then the last pass's PM peak (each link's
     width is its flow and its colour its volume over capacity)."""
-    sys.path.insert(0, str(ROOT / "benchmarks" / "aequilibrae"))
-    import network
-
-    nodes = network.read_dbf(cache / "freeflow_nodes.dbf")
-    corner = {int(n): (x, y) for n, x, y in nodes.select("N", "X", "Y").iter_rows()}
+    nodes = pl.read_parquet(links.with_name("nodes.parquet"))
+    narrower = float(np.cos(np.radians(nodes["lat"].mean())))  # than a degree of latitude, here
+    corner = {n: (lon * narrower, lat) for n, lon, lat in nodes.select("node", "lon", "lat").iter_rows()}
     pm = [pl.read_parquet(p).filter(pl.col("period") == "PM").sort("link_id") for p in passes]
     roads = (
         pl.read_parquet(links)
@@ -420,21 +423,21 @@ def _convergence(changes: dict[int, float | None], skims: dict[int, float], unti
     return _svg(width, height, label, body)
 
 
-def _time_chart(steps: pl.DataFrame, total: float) -> str:
-    """Where the run's time went: one bar for each pass, models over the assignment, and the set-up and outputs."""
-    looped = steps.filter(pl.col("loop").is_not_null())
-    passes = sorted(looped["iteration"].unique().to_list())
+def _time_chart(run: Path, total: float) -> str:
+    """Where the run's time went: one bar for each pass, models before the assignment, and what comes before the
+    loop and after it. A run in blocks adds up right too: a step's own seconds are those of its slowest block."""
+    events = [json.loads(line) for line in (run / "progress.jsonl").read_text(encoding="utf-8").splitlines()]
+    passes = [e for e in events if e["event"] == "pass"]
+    ended = datetime.fromisoformat(json.loads((run / "run.json").read_text(encoding="utf-8"))["ended"])
+    after = (ended.replace(tzinfo=None) - datetime.fromisoformat(passes[-1]["at"]).replace(tzinfo=None)).total_seconds()
+    supply = (pl.col("package") == "aequilibrae") & pl.col("loop").is_not_null()
+    steps = pl.read_csv(run / "steps.csv").filter(supply)
     rows: list[tuple[str, list[tuple[str, float]]]] = []
-    setup = total - steps["seconds"].sum()  # reading the data and the skims, compiling, the loop's own work
-    setup += steps.filter(pl.col("loop").is_null() & (pl.col("package") == "aequilibrae"))["seconds"].sum()
-    rows.append(("Set-up", [("set-up", setup)]))
-    for k in passes:
-        one = looped.filter(pl.col("iteration") == k)
-        models = one.filter(pl.col("package") == "activitysim")["seconds"].sum()
-        roads = one.filter(pl.col("package") == "aequilibrae")["seconds"].sum()
-        rows.append((f"Pass {k}", [("models", models), ("road assignment", roads)]))
-    tail = steps.filter(pl.col("loop").is_null() & (pl.col("package") == "activitysim"))["seconds"].sum()
-    rows.append(("Outputs", [("outputs", tail)]))
+    rows.append(("Set-up", [("set-up", total - after - sum(e["seconds"] for e in passes))]))
+    for e in passes:
+        roads = steps.filter(pl.col("iteration") == e["iteration"])["seconds"].sum()
+        rows.append((f"Pass {e['iteration']}", [("models", e["seconds"] - roads), ("road assignment", roads)]))
+    rows.append(("Outputs", [("outputs", after)]))
     width, row, left, right, top = 640, 30, 90, 70, 58
     span = width - left - right
     longest = max(sum(v for _, v in parts) for _, parts in rows)
