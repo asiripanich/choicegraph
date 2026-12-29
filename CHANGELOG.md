@@ -85,6 +85,13 @@ can change between releases, and no compatibility shims are kept.
   or filled, in the bar under the table or by typing `×0.9`. What is copied goes to a spreadsheet, and comes back to the rows and columns of its names. Ctrl+Z takes back the
   last edit of a page as a whole. A phone has number keys with a minus
   ([Change many numbers at once](docs/ui-model.md#change-many-numbers-at-once)).
+- **A term is moved, copied and switched off in the browser app.** It is dragged by its name, or moved with Alt and the arrow keys. A copy gets coefficients of its own, which start
+  with the numbers of the first. A term that is switched off stays in the spec as a comment, and its coefficients in the CSV, until it is switched on again or deleted. One that was
+  commented out by hand shows the same way ([Move, copy and switch off terms](docs/ui-model.md#move-copy-and-switch-off-terms)).
+- **A name under a spec's `labels:` that no term reads is a note of `choicegraph lint`.** It stopped the model from loading, also when the term that read it was only taken out
+  ([Labels](docs/models/spec.md#labels)).
+- **What is typed in a number of a model stays whole when its row moves meanwhile**, as when a term above it is deleted: of 12.75 the app could save 1. It is also saved, in every
+  browser, when one goes back a page before pressing Enter.
 - **A new name for a term whose formula takes several lines was not saved** in the browser app.
 - **The order of the run is arranged in the browser app.** Its stages are one list, moved by arrows or dragged, and a loop is a box around those it repeats: a stage goes in
   or out over its edge. Loops and flows are added and taken out there too. All of it is written to `run:` in project.yaml, each comment staying with its line

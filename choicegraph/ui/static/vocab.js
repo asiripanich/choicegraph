@@ -144,9 +144,10 @@ export class Names {
   // those that a term reads or could: {name, key: how the terms read it, terms: which of them, rows: its lines in the file}
   get coefs() {
     if (!this.numbers) {
-      const { terms, rows, sheet } = this.model, out = new Map();
+      const { terms, off, rows, sheet } = this.model, out = new Map();
       const add = (name) => out.get(name) || out.set(name, { name, key: null, terms: [], rows: [] }).get(name);
       for (const t of terms) for (const p of pieces(t.text)) if (p.k === "coef") { const c = add(p.name); c.key = c.key || p.key; if (c.terms.at(-1) !== t.index) c.terms.push(t.index); }
+      for (const t of off) for (const p of pieces(t.text)) if (p.k === "coef") { const c = add(p.name); c.key = c.key || p.key; }  // that is switched off
       for (const i of (sheet && sheet.unused) || []) add(rows[i].name);  // not the scale of a nest, which a term does not read
       for (const r of rows) if (out.has(r.name)) out.get(r.name).rows.push(r);
       const keys = new Map();
