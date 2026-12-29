@@ -61,7 +61,7 @@ $ uv run choicegraph run WORK/project --out WORK/run
 
 `WORK` is a folder of your choosing; the first `build.py` downloads 1.0 GB into it.
 
-**Expected output.** Four passes in 405 seconds on 4 cores, with a 1.5 GB peak. [Its README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#readme) has the options:
+**Expected output.** Four passes in 379 seconds on 4 cores, with a 2.1 GB peak. [Its README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#readme) has the options:
 transit in every pass, shadow prices, the traffic that households don't make, and
 [the whole region](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region).
 

@@ -13,6 +13,7 @@ overwrites its outputs/aequilibrae/links.parquet every pass, so the run is watch
 appears.
 """
 
+import json
 import os
 import re
 import shutil
@@ -21,6 +22,7 @@ import sys
 import tempfile
 import threading
 import time
+from datetime import datetime
 from html import escape
 from pathlib import Path
 
@@ -134,17 +136,16 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
         seconds = float(
             re.search(r"^done in ([\d.]+) s", plain("\n".join(lines)), re.M).group(1)
         )  # as the run printed it
-        (out / "time.html").write_text(
-            _figure(_time_chart(pl.read_csv(Path(tmp) / "run" / "steps.csv"), seconds)), encoding="utf-8"
-        )
+        (out / "time.html").write_text(_figure(_time_chart(Path(tmp) / "run", seconds)), encoding="utf-8")
         summaries = Path(tmp) / "run" / "outputs" / "activitysim" / "summaries"
         summary = (summaries / "trips_by_mode_count.csv").read_text(encoding="utf-8")
         (out / "summary.txt").write_text(
             "$ cat WORK/run/outputs/activitysim/summaries/trips_by_mode_count.csv\n" + summary, encoding="utf-8"
         )
         passes = sorted((Path(tmp) / "passes").glob("*.parquet"), key=lambda p: int(p.stem))
-        if keep:  # to draw the maps again without the run
+        if keep:  # to draw the maps again without the run, and to look up the numbers that the page says
             keep.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(Path(tmp) / "run", keep / "run", dirs_exist_ok=True)
             for p in passes:
                 shutil.copy(p, keep / p.name)
         (out / "network.svg").write_text(draw_network(passes, links), encoding="utf-8")
@@ -422,21 +423,21 @@ def _convergence(changes: dict[int, float | None], skims: dict[int, float], unti
     return _svg(width, height, label, body)
 
 
-def _time_chart(steps: pl.DataFrame, total: float) -> str:
-    """Where the run's time went: one bar for each pass, models over the assignment, and the set-up and outputs."""
-    looped = steps.filter(pl.col("loop").is_not_null())
-    passes = sorted(looped["iteration"].unique().to_list())
+def _time_chart(run: Path, total: float) -> str:
+    """Where the run's time went: one bar for each pass, models before the assignment, and what comes before the
+    loop and after it. A run in blocks adds up right too: a step's own seconds are those of its slowest block."""
+    events = [json.loads(line) for line in (run / "progress.jsonl").read_text(encoding="utf-8").splitlines()]
+    passes = [e for e in events if e["event"] == "pass"]
+    ended = datetime.fromisoformat(json.loads((run / "run.json").read_text(encoding="utf-8"))["ended"])
+    after = (ended.replace(tzinfo=None) - datetime.fromisoformat(passes[-1]["at"]).replace(tzinfo=None)).total_seconds()
+    supply = (pl.col("package") == "aequilibrae") & pl.col("loop").is_not_null()
+    steps = pl.read_csv(run / "steps.csv").filter(supply)
     rows: list[tuple[str, list[tuple[str, float]]]] = []
-    setup = total - steps["seconds"].sum()  # reading the data and the skims, compiling, the loop's own work
-    setup += steps.filter(pl.col("loop").is_null() & (pl.col("package") == "aequilibrae"))["seconds"].sum()
-    rows.append(("Set-up", [("set-up", setup)]))
-    for k in passes:
-        one = looped.filter(pl.col("iteration") == k)
-        models = one.filter(pl.col("package") == "activitysim")["seconds"].sum()
-        roads = one.filter(pl.col("package") == "aequilibrae")["seconds"].sum()
-        rows.append((f"Pass {k}", [("models", models), ("road assignment", roads)]))
-    tail = steps.filter(pl.col("loop").is_null() & (pl.col("package") == "activitysim"))["seconds"].sum()
-    rows.append(("Outputs", [("outputs", tail)]))
+    rows.append(("Set-up", [("set-up", total - after - sum(e["seconds"] for e in passes))]))
+    for e in passes:
+        roads = steps.filter(pl.col("iteration") == e["iteration"])["seconds"].sum()
+        rows.append((f"Pass {e['iteration']}", [("models", e["seconds"] - roads), ("road assignment", roads)]))
+    rows.append(("Outputs", [("outputs", after)]))
     width, row, left, right, top = 640, 30, 90, 70, 58
     span = width - left - right
     longest = max(sum(v for _, v in parts) for _, parts in rows)
