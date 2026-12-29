@@ -324,6 +324,7 @@ function About({ c, first, why, runs, send, run, find, report, children }) {
     ${c.draft ? children : html`
       <${Box} tag="textarea" rows="2" data-words class="scn-says" aria-label=${`What ${c.name} is`} placeholder="What is it?" value=${c.says} save=${(value) => send({ op: "describe_scenario", column: c.id, value })} />
       ${children}
+      ${(c.specs || []).some((f) => f.endsWith(".yaml")) ? html`<p class="scn-from">With its own ${and(c.specs.filter((f) => f.endsWith(".yaml")).map((f) => html`<span class="mono">${soft(f.split("/").pop().replace(".yaml", ""))}</span>`))}</p>` : null}
       ${c.from ? html`<p class="scn-from">From the ${c.from.kind} ${soft(c.from.name)}${c.from.run ? html`. <button class="link" onClick=${() => report(c.from.run)}>${c.from.kind === "calibration" ? "See it, and accept" : "See it"}</button>` : c.from.kind === "search" ? html`. <button class="link" onClick=${() => find(c.from.name)}>See it</button>` : ""}</p>` : null}
       ${why ? html`<${Why} text=${why.replace(/^project\.yaml: /, "").replace(`${c.file}: `, "")} />` : null}
       <div class="scn-state"><button class="link sm" aria-label=${`Run ${c.name}`} onClick=${() => run(c)}>${study && c.saved && c.saved.done < c.saved.of ? "Carry on" : "Run it"}</button>

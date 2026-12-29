@@ -99,9 +99,15 @@ def swap(files: Files, root: Path, name: str, keep: str = "", follow: Collection
             f"{name} changes things for a group of people alone ({', '.join(of)}), which only a scenario can: a project is the "
             "same for everybody"
         )
+    if scenario.specs:
+        models = ", ".join(rel for rel in scenario.specs_files() if rel.endswith(".yaml"))
+        raise EditError(
+            f"{name} has models of its own ({models}): put those files into the project's packages/ first, in place of the "
+            f"ones there, and take specs: out of {scenario.rel}"
+        )
     Swap(files, root, scenario, keep, was, its).write()
     if _is_of(scenario, files.folder):
-        for rel in (scenario.rel, *(f"{FOLDER}/{f}" for f in sheet._own_csvs(columns, scenario))):
+        for rel in (scenario.rel, *(f"{FOLDER}/{f}" for f in sheet._own_files(columns, scenario))):
             files.put(rel, None)
     for column in columns:
         if column.name in (name, keep):  # one of a project that this one extends may be called as the one that is kept
@@ -136,8 +142,8 @@ def outside(folder: Path, decl: ProjectDecl) -> str:
 
 
 def files_of(column: Column) -> dict[str, bytes]:
-    """The file of a scenario and the CSVs that it names, by their paths in a project."""
-    names = (column.path.name, *dict.fromkeys(column.csvs().values()))
+    """The file of a scenario with the CSVs and specs that it names, by their paths in a project."""
+    names = (column.path.name, *column.beside())
     return {f"{FOLDER}/{n}": f.read_bytes() for n in names if (f := column.path.parent / n).is_file()}
 
 

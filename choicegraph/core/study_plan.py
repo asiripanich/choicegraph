@@ -57,12 +57,13 @@ class Planned:
     name: str
     scenario: str  # BASE: the project without one
     draw: int  # 0: nothing is drawn
-    files: dict[str, str]  # the scenario file and the CSVs beside it, by name; none for base_000
+    files: dict[str, str]  # the scenario file with the CSVs and specs beside it, by name; none for base_000
     digest: str  # of what they say
 
     def write(self, folder: Path) -> None:
         folder.mkdir(parents=True, exist_ok=True)
         for name, text in self.files.items():
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
             (folder / name).write_text(text, encoding="utf-8")
 
 
