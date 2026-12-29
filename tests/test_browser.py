@@ -943,6 +943,23 @@ def test_the_names_of_a_formula_show_in_words_as_names_or_as_the_text_of_the_fil
     assert term.inner_text() == "p.b_pass * transit_pass"
 
 
+def test_what_the_colours_mean_does_not_move_revert_all_when_it_comes(app, page):
+    go(page, app, "travel.tour_mode")
+    page.get_by_label(re.compile("^B pass")).first.click()
+    page.keyboard.type("1.1")
+    page.keyboard.press("Enter")
+    sees(page, "1 number changed", ".savebar")
+    page.locator(".savebar .legend").wait_for()
+    with_it, without = page.evaluate("""() => {
+        const bar = document.querySelector(".savebar"), left = () => bar.querySelector(".right").lastElementChild.getBoundingClientRect().left;
+        bar.querySelector(".mut").textContent = "in 1 model, in scenario more_train and in calibration more_train";
+        const there = left();
+        bar.querySelector(".legend").remove();
+        return [there, left()];
+    }""")
+    assert with_it == without
+
+
 def test_the_segments_have_their_name_and_the_names_of_formulas_their_switch_in_the_head_of_the_table(starter, page):
     go(page, starter, "activitysim.tour_mode_choice")
     how, purposes = page.get_by_role("group", name="How the names show"), page.get_by_role("group", name="Purpose")
