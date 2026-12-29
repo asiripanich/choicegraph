@@ -9,7 +9,8 @@ one shows and which script of this folder takes it. `--out DIR` puts the picture
 
 A project that is in WORK already is only photographed, so a second time is quicker: to run the models again, delete its folder in WORK. The groups
 `brisbane` and `roads` build an example first, from data that they download, and take the longest. One group that fails does not stop the others: at
-the end the pictures that were not made are named.
+the end the pictures that were not made are named. One picture (ui-own-project) shows where WORK is, so give it a plain name, such as
+/home/you/projects.
 """
 
 import argparse
