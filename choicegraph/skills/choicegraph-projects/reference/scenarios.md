@@ -3,13 +3,13 @@
 # Scenarios
 
 **A scenario is the project run with a few things changed.** You write only the changes, in one small file under `scenarios/`,
-run it beside the base run, and `choicegraph compare` shows what moved. This page shows how to do each.
+run it beside the base run, and `choicegraph compare` shows what moved.
 
 
 Both runs have the same seed and the same households, so they differ [only by what the scenario changes](#why-a-change-is-the-scenario-s).
 A [future year](future-years.md) is a scenario too, with its own people, land use and roads, and the policies of that year start from it.
 
-[Segments](segments.md), [studies](studies.md) and [a search for a value](find-a-value.md) answer other questions about the future:
+[Segments](segments.md), [studies](studies.md) and [a search](find-a-value.md) answer other questions:
 
 | | The question | You write | New runs |
 | --- | --- | --- | --- |
@@ -19,7 +19,7 @@ A [future year](future-years.md) is a scenario too, with its own people, land us
 | **Find a value** | What must fuel cost, for 5% fewer car trips? | one line: [`choicegraph find`](find-a-value.md) | 4 to 10, one after another |
 
 **Coming from ActivitySim:** there, a scenario is usually a copy of the configs folder with a few files changed.
-Here it is one file with only the changes.
+Here it is one small file.
 
 
 [The browser app](https://cg.amarin.dev/stable/ui-scenarios.html) shows every scenario side by side, and writes these files as you type.
@@ -45,6 +45,7 @@ A scenario file holds any of these keys, and only what it changes:
 | `inputs:` | an input file | `table: file`, or [the keys of the entry that change](inputs.md#over-another-project), as `persons: {args: {above: 21}}` |
 | `skims:` | the skims | a `skims:` block, which replaces the base's whole; or `times:` alone, which [scales some of the base's](#scale-skims) |
 | `options:` | an option the project has (any other name is an error; what a run keeps, as `save.state`, goes on [the command](https://cg.amarin.dev/stable/cli.html#the-projects-own-options)) | the new value |
+| `groups:` | skims and constants for [one group of people](one-group.md) | as `over_65: {constants: {costPerMile: 9}}` |
 | `description:` | nothing | one line saying what the scenario is |
 
 A coefficient is named by its index in brackets, with the alternative last:
@@ -290,7 +291,7 @@ budget stays spare. Runs at once share the skims in memory. `--at-once N` sets t
 turn. Each run divides its households [for its share of the cores](workers-memory-chunks.md#what-a-run-picks). A run given `--blocks` or `--workers` has the machine to itself. Four seeds of a 200-household city took 19 seconds at once on
 4 cores, and 53 seconds in turn.
 
-Runs that go one after another each draw their [screen](https://cg.amarin.dev/stable/cli.html#run); of runs at the same time you see a line when each starts and
+Runs one after another each draw their [screen](https://cg.amarin.dev/stable/cli.html#run); of runs at the same time you see a line when each starts and
 ends, and the rest is in each run's `run.log`. A run that fails is reported and the others still run. A misspelt name stops
 all of them.
 

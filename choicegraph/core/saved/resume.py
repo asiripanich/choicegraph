@@ -111,7 +111,8 @@ def declared(models: Models, step: Touched | None = None) -> tuple[dict[str, str
     pairs = {(table, column) for table, column in reads if table in decl.entities}
     for table in [table for table, column in pairs if column == ALL]:
         links = [link.name for link in decl.links.values() if link.source == table]
-        pairs |= {(table, c) for c in (*decl.entities[table].attrs, *decl.entities[table].derived, *links)}
+        e = decl.entities[table]
+        pairs |= {(table, c) for c in (*e.attrs, *e.derived, *links) if c not in e.of_groups}
     said: dict[str, list[str]] = {}
     names: set[str] = set()
     for table, column in sorted(stored(decl, pairs)):
