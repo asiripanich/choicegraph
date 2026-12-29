@@ -1,6 +1,10 @@
 """Which commit the code is, where it is not a release (choicegraph/built.py)."""
 
+import json
 import subprocess
+from types import SimpleNamespace
+
+import pytest
 
 from choicegraph import __version__, built
 
@@ -31,5 +35,18 @@ def test_a_checkout_is_its_commit_until_its_version_is_tagged_there(tmp_path):
     assert built.commit(tmp_path) is None
 
 
-def test_without_a_checkout_there_is_no_commit(tmp_path):
-    assert built.commit(tmp_path) is None
+@pytest.mark.parametrize(
+    ("installed", "commit"),
+    [
+        ({"dir_info": {"editable": True}}, None),  # no git to ask
+        ({"vcs_info": {"commit_id": "abc"}}, "abc"),
+        ({"vcs_info": {"commit_id": "abc", "requested_revision": "main"}}, "abc"),
+        ({"vcs_info": {"commit_id": "abc", "requested_revision": f"v{__version__}"}}, None),  # the release
+    ],
+)
+def test_without_a_checkout_the_install_says_the_commit(tmp_path, monkeypatch, installed, commit):
+    said = SimpleNamespace(read_text=lambda name: json.dumps(installed) if name == "direct_url.json" else None)
+    monkeypatch.setattr(built, "distribution", lambda name: said)
+    built.commit.cache_clear()
+    assert built.commit(tmp_path) == commit
+    built.commit.cache_clear()

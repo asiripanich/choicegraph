@@ -5,6 +5,10 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **`choicegraph compare NAME --benefits` says which way the money goes and which way the minutes.** Where some gain and others lose, all together can lose money and gain time, as money is worth less to those
+  who have more of it. It said "lose $0.01 a day on average, worth 1.2 minutes" where they gain 1.2 minutes. The page **Who gains** of the browser app had the sign right, and now says it in words too.
+- **The browser app says which version it is, and the app in your browser opens the others.** Beside its name stands the number of a release, or `dev` and the commit, linked to it on GitHub. In the app in your browser a click on it
+  lists the releases that have that page. Each opens in a new tab, so what you changed stays ([Which version you are on](docs/in-your-browser.md#which-version-you-are-on)).
 - **The Scenarios tab of the browser app changes each number of a coefficient.** A coefficient with several numbers, such as one for each purpose, is one row: type one value for all of them, or open the row and
   type in the ones that differ. Where the numbers differ by two things, such as purpose and mode, they open as a table: a value or `×0.9` for a whole column, line or block, and copy and paste with a spreadsheet
   ([The numbers of one coefficient](docs/ui-scenarios.md#the-numbers-of-one-coefficient)).
@@ -15,6 +19,7 @@ can change between releases, and no compatibility shims are kept.
 - **What picks a segment and what changes how formulas show no longer look the same in the browser app.** The buttons over a model's table say what they pick, such as **Purpose** or **Person type**, and the chosen one is violet.
   **Words**, **Names** and **Text** are a small grey switch in the head of the table, beside **Term**, and stay in sight as the table scrolls. What the colours mean stands in the bar under the table. On a phone each kind of
   segment is one row that scrolls sideways ([Reading a model](docs/ui.md#reading-a-model)).
+- **What an edit wrote shows in the browser app with its answer, not before it.** A new nest could show while the options that it was made of were still picked, so that the next move took them along and was refused.
 - **A term can be dragged to the top of the table in Firefox.** Held over the head of the table, it found no row to land before, for a head whose height is no whole number of pixels.
 - **In the Brisbane example a parent really drives the child to school.** Each child under 18 goes with a parent on the way to work, with a parent who drives only for it, or with nobody of the home,
   there and back. Two new models choose it, after the hours of the school and before the hours of work, so work fits around it, brothers and sisters share the car, and the car is out with that parent. For 93 of 100 rides of children to and from school someone of the home is on the road at that hour. It was 37, and the survey has 96.
