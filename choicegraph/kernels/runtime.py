@@ -36,6 +36,8 @@ from numba.core.dispatcher import Dispatcher
 
 from . import cache as _cache
 
+_cache.guard_saves()
+
 _LOADED: dict[tuple[str, str], Callable] = {}  # (kernel, function) -> the function
 _READY: set[tuple] = set()  # (the function, types of its arguments) compiled or loaded by this process
 _LOG = logging.getLogger("choicegraph.run")  # where a run's rows go (core.reporting.progress)
