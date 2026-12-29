@@ -20,6 +20,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from capture_map import lay_under
 from PIL import Image
 from playwright.sync_api import Browser, FloatRect, Locator, Page, sync_playwright
 
@@ -121,8 +122,8 @@ def school(camera: Camera) -> None:
     camera.settled()
     page.get_by_role("button", name=re.compile("^Where to go to school")).first.click()
     camera.settled()
-    page.get_by_role("button", name="Streets").click()
-    page.wait_for_timeout(5000)  # the pictures of the streets
+    lay_under(page, "Quiet")
+    page.wait_for_timeout(2000)  # the map is painted
     camera.shoot("ui-household-streets")
 
 
