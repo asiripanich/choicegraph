@@ -1987,6 +1987,30 @@ def test_on_a_phone_the_form_of_a_run_opens_over_the_graph(app, page):
     page.get_by_role("region", name="Its times").wait_for()
 
 
+def test_the_graph_draws_again_for_another_width_and_minds_no_height(app, page):
+    """A height that changes again in the same frame is an error of the page, if something there watches it."""
+    page.set_viewport_size({"width": 390, "height": 800})
+    go(page, app, "run")
+    page.get_by_role("button", name=re.compile("^tour mode,")).locator(".g-time").wait_for()
+    twice = """() => new Promise((done) => {
+        const said = [], graph = document.querySelector(".g-draw"), under = document.createElement("div");
+        const eye = new ResizeObserver(() => {
+            if (!under.style.height) return;  // the first word, of the size as it is
+            eye.disconnect();
+            under.style.height = "80px";
+            setTimeout(() => done(said), 100);
+        });
+        addEventListener("error", (e) => said.push(e.message));
+        graph.parentElement.after(under);
+        eye.observe(graph);
+        setTimeout(() => { under.style.height = "40px"; }, 100);
+    })"""
+    assert page.evaluate(twice) == []
+    page.evaluate("() => { document.querySelector('.g-cards').id = 'narrow'; }")
+    page.set_viewport_size({"width": 1440, "height": 800})
+    page.wait_for_function("() => document.querySelector('.g-cards:not(#narrow)')")
+
+
 def test_on_a_phone_what_a_run_prints_takes_the_place_of_the_graph(app, page):
     page.set_viewport_size({"width": 402, "height": 620})  # an iPhone, less the bars of Safari
     go(page, app, "run/travel.tour_mode?of=base")
@@ -3883,6 +3907,48 @@ def test_the_numbers_that_an_import_holds_are_seen_and_fitted_after_all(surveyed
     page.get_by_role("button", name="Revert all").click()
     page.get_by_text("Everything is back as it was").wait_for()
     assert beside.read_text() == text
+
+
+def test_a_specification_is_made_fitted_compared_and_written_with_no_file_opened(surveyed, page):
+    city = surveyed.answers.workspace.root
+    home = city / "estimations/modes"
+    home.mkdir(parents=True)
+    (home / "estimation.yaml").write_text(
+        "survey: ../../../survey\nmodels:\n  tour_mode: {observed: tours.said}\n"
+        "parameters:\n- {rows: {tour_mode: [b_cost, mu]}, group: each}\n"
+    )
+    before = (city / CSV).read_text()
+    go(page, surveyed, "estimation/modes")
+    page.get_by_role("button", name="Specifications").click()
+    page.get_by_role("button", name="+ Another specification").click()
+    page.get_by_role("textbox", name="Name").fill("active_nest")
+    page.get_by_role("button", name="Make it").click()
+    page.get_by_role("button", name="Change its terms").click()
+    page.get_by_role("navigation", name="Parts of the model").get_by_role("button", name="Nests").click()
+    for name in ("Walk", "Bike"):
+        page.locator(".lf", has_text=name).click()
+    page.get_by_label("New nest").fill("active")
+    page.get_by_role("button", name="Make a nest of them").click()
+    page.get_by_label("active, nest scale").wait_for()
+    page.get_by_role("button", name="Done").click()
+    page.get_by_text("nests.active").wait_for()  # what differs
+    assert (city / CSV).read_text() == before
+
+    page.get_by_role("button", name="Fit it", exact=True).click()
+    page.get_by_role("heading", name="The project's model beside active_nest").wait_for(timeout=60 * SECONDS)
+    page.get_by_role("button", name="Fit it", exact=True).click()
+    page.get_by_text("The two say the same of every choice").wait_for(timeout=60 * SECONDS)
+    page.get_by_text("stays: too few choices tell").wait_for()  # the scale of the new nest
+    page.get_by_role("button", name="Write it to the project").click()
+    page.get_by_role("radio", name="Keep it as a scenario").click()
+    page.get_by_text("Compare a policy only with a run on the same model").wait_for()
+    page.get_by_role("radio", name="Replace the project's model").click()
+    page.get_by_role("button", name="Replace the model").click()
+    page.get_by_text("active_nest is the project's model now").wait_for()
+    assert "mu,active," in (city / CSV).read_text()
+    page.get_by_role("status", name="Written").get_by_role("button", name="Undo").click()
+    page.get_by_role("status", name="Written").wait_for(state="detached")
+    assert (city / CSV).read_text() == before
 
 
 def painted(box, change):

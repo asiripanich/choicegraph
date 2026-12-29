@@ -51,7 +51,7 @@ from ..packages.depends import (
 )
 from ..packages.extensions import package_roots
 from ..packages.runplan import DEFAULT_FLOW, RunPlan, make_run_plan
-from ..settings import coefficient_rows, extends, groups, segments
+from ..settings import coefficient_rows, extends, groups, scenario_specs, segments
 from ..settings.options import problems as option_problems
 from ..settings.project_decl import ProjectDecl
 from ..steps.step_checks import BAD_SPEC, StepChecks, known, read_at, read_code, these
@@ -344,6 +344,7 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
             g.notes += pdecl.idle_rows(decl.packages) if estimated is None else []
             for pkg in map(pdecl.with_named, decl.packages.values()):
                 g.notes += coefficient_rows.notes(rows, pkg)
+                g.said_by_run += coefficient_rows.left_out(rows, pkg)
                 g.said_by_run += coefficient_rows.new_keys(rows, pkg)
         if isinstance(sample, int):
             g.said_by_run += _another_share(pdecl, sample)
@@ -413,7 +414,8 @@ def _load(g: SystemGraph, pdecl: ProjectDecl, names: list[str]) -> tuple[Declara
         g.report(*pdecl.unknown_rows(decl.packages))
     wrong = _schema_problems(pdecl.folders, decl, names)
     for layer in pdecl.scenario.layers if pdecl.scenario is not None else ():
-        wrong += check(layer.file, "scenario")
+        if layer.specs is None or layer.specs.what == scenario_specs.SCENARIO:  # not a specification of an estimation
+            wrong += check(layer.file, "scenario")
     for name, why in failed.items():  # the schema and the loader find the same slip: keep the one that says more
         file = Problem(why).located().file
         same = [p for p in wrong if file and p.startswith(f"{file}:")]

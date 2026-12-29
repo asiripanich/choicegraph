@@ -1043,6 +1043,12 @@ SCENARIO = obj(
             "this file with only the changed rows",
             "Coefficients",
         ),
+        "specs": described(
+            YEAR,
+            "a folder beside this file with its own copy of some models' specs and their coefficients, laid out as packages/: "
+            "FOLDER/PACKAGE/models/STEP.yaml; read in place of the project's",
+            "Specs of its own",
+        ),
         "inputs": described(
             {"type": "object", "additionalProperties": _INPUT},
             "what changes in inputs:, by table: another file, or only the keys that change",

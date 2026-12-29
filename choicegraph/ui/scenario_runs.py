@@ -61,12 +61,13 @@ def _stamp(ws: "Workspace", name: str) -> str:
     its = {
         p.resolve()
         for c in (column, *_starts_from(column, _columns(ws)))
-        for p in (c.path, *(c.path.parent / f for f in c.csvs().values()))
+        for p in (c.path, *(c.path.parent / f for f in c.beside()))
     }
+    homes = tuple(Path(folder) / scenarios.FOLDER for folder in ws._folders)
     h = hashlib.sha1()
     for path in ws._watched():
         folder = path.parent.name
-        if folder == "studies" or folder == scenarios.FOLDER and path.resolve() not in its:
+        if folder == "studies" or any(path.is_relative_to(home) for home in homes) and path.resolve() not in its:
             continue
         try:
             seen = path.stat()

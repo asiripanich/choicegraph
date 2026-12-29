@@ -15,7 +15,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET calibration?name=   what one would do: its targets, what it may move, the steps it runs again (calibrations.py)
     GET calibration/...     start, target, numbers, picked, setup: what the page that sets one up asks (calibration_setup.py)
     GET summary/...          start, shown: a summary, from what it can count to what it says of a run (summary_edit.py)
-    GET estimation/...      start, survey, numbers, picked, setup, plan, report, listed: an estimation, from setting it up to what it
+    GET estimation/...      start, survey, numbers, picked, setup, plan, report, listed, specifications, pair, ahead, terms: an estimation, from setting it up to what it
                              found (estimation_setup.py), and going: the one that the app started (estimating.py)
     GET settings?page=  one page of the project's own settings: constants (pages.py)
     GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
@@ -62,7 +62,9 @@ first page, which opens and makes projects, has answers of its own (start.py).
     POST calibration    one edit of a calibration's files: {op, name, ...} (calibration_edit.py)
     POST summary        one edit of the project's summaries: {op, name, summary} (summary_edit.py)
     POST estimation     one edit of an estimation's files: {op, name, ...} (estimation_edit.py)
-    POST estimate       start `choicegraph estimate` ({name}); {stop: true} stops it
+    POST estimate       start `choicegraph estimate` ({name, specification: one of its own}); {stop: true} stops it
+    POST terms          one edit of a model as a specification has it, or that taken back: {estimation, specification, step, file, op, ...}
+                        (specification_terms.py)
     POST promote        make a scenario the project: {name, keep: what the project is called as a scenario from then on, others: keep
                              or follow} (promotion.py)
     POST own            save a scenario as a project of its own, beside this one: {name, as, along: with those that start from
@@ -110,6 +112,7 @@ from . import (
     saved_page,
     scenario_runs,
     scenario_sheet,
+    specification_terms,
     studying,
     summary_edit,
     vocabulary,
@@ -263,7 +266,13 @@ class Answers:
             case "summary":
                 return summary_edit.edit(ws, body)
             case "estimate":
-                return ws.estimating.stop() if body.get("stop") else ws.estimating.start(str(body.get("name") or ""))
+                return (
+                    ws.estimating.stop()
+                    if body.get("stop")
+                    else ws.estimating.start(str(body.get("name") or ""), str(body.get("specification") or ""))
+                )
+            case "terms":
+                return specification_terms.do(ws, body)
             case "promote":
                 return self._with_other_names(lambda: promotion.make(ws, body))
             case "own":

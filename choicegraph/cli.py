@@ -1108,23 +1108,56 @@ def add_estimate(commands: argparse._SubParsersAction) -> None:
         help="run nothing: make the values of the last fit the project's own, each where the value it replaces stands: in "
         "the project's CSV, or under coefficients: in project.yaml",
     )
+    how.add_argument(
+        "--keep-as",
+        metavar="SCENARIO",
+        help="run nothing: make the fitted --specification a scenario of the project, whose own model stays as it is",
+    )
+    how.add_argument(
+        "--new",
+        metavar="SPECIFICATION",
+        help="run nothing: make a specification, another way to write a model, in estimations/NAME/specifications/. It "
+        "starts as the project's model is now, or as the --specification that is named",
+    )
+    how.add_argument(
+        "--compare",
+        nargs="*",
+        metavar="SPECIFICATION",
+        help="run nothing: list the specifications with what each fit found, and say which of two fits better: the project's "
+        "own model and the one named, or the two named",
+    )
+    p.add_argument(
+        "--specification",
+        metavar="SPECIFICATION",
+        help="fit this one of estimations/NAME/specifications/ and not the project's own model. With --accept it takes the "
+        "place of the project's model, which is kept as a specification",
+    )
+    p.add_argument(
+        "--model",
+        action="append",
+        default=[],
+        help="with --new: a model of the estimation to write another way; give it again for more (default: the first)",
+    )
     p.set_defaults(fn=cmd_estimate)
 
 
 def cmd_estimate(args) -> int:
     """Write the bundle of every model of an estimation and fit its coefficients to them."""
     say_local(args.project)
+    if args.new or args.keep_as or args.compare is not None or (args.accept and args.specification):
+        return _specifications(args)
     if args.accept:
         decl = ProjectDecl.load(args.project)
         for line in estimate.accept(decl, args.name, runs.run_folder(args.project, args.name) / estimation.OUT):
             show(line)
         return 0
-    found = estimation.survey(args.project, args.name)
+    found = estimation.survey(args.project, args.name, args.specification)
     if found.problems:
         return _say_problems(found.estimation.name, found.problems)
     if not args.bundle_only:
         estimate.need_parameters(found)
-        estimate.scenario(args.project, args.name).free()
+        if not args.specification:
+            estimate.scenario(args.project, args.name).free()
     for line in found.lines():
         show(line)
     try:
@@ -1138,17 +1171,67 @@ def cmd_estimate(args) -> int:
         none = mark("care", f"no chooser could be used for {', '.join(empty)}")
         show(f"{none}; the reasons are above and in left_out.parquet")
     settled = all(lot.converged for lot in done.lots)
-    if done.scenario is not None:
-        here = runs.find_project()  # the command finds the project by itself only from inside it
-        inside = here is not None and here.resolve() == Path(args.project).resolve()
-        quoted = subprocess.list2cmdline([args.project]) if sys.platform == "win32" else shlex.quote(args.project)
-        given = "" if inside else f" {quoted}"
+    if done.scenario is not None and args.specification:
+        compare = mark(
+            "next", f"`choicegraph estimate {args.name}{_given(args.project)} --compare {args.specification}`"
+        )
+        show(f"compare it with the project's own model: {compare}")
+        show(f"run the project with it, which changes nothing in it: {mark('next', f'--scenario {done.scenario}')}")
+        show(f"--specification {args.specification} --accept puts it in the project, --keep-as makes it a scenario")
+    elif done.scenario is not None:
+        given = _given(args.project)
         by = mark("next", f"--scenario {done.scenario.stem}")
         accept = mark("next", f"`choicegraph estimate {args.name}{given} --accept`")
         show(f"wrote {done.scenario}: run the project with the new values by {by}, or make them its own with {accept}")
     elif not args.bundle_only and settled:
         show(f"{mark('care', 'no coefficient could be fitted')}, so there are no new values; report.md says why")
     return 1 if empty or not settled else 0
+
+
+def _given(project: str) -> str:
+    """The project as a command names it, nothing from inside it: the command finds it by itself there."""
+    here = runs.find_project()
+    if here is not None and here.resolve() == Path(project).resolve():
+        return ""
+    return f" {subprocess.list2cmdline([project]) if sys.platform == 'win32' else shlex.quote(project)}"
+
+
+def _specifications(args) -> int:
+    """What `estimate` does with specifications besides fitting one."""
+    from .core.estimation import overview, specifications, writing
+
+    root, name, one = args.project, args.name, args.specification
+    if args.new:
+        est = estimation.read(ProjectDecl.load(root).chain, name)
+        folder = specifications.new(root, est, args.new, one, args.model)
+        show(f"wrote {mark('next', str(folder))}, as {one or 'the project'} has it now: change its specs there")
+        for path in sorted(p for p in folder.rglob("*") if p.is_file()):
+            show(f"  {path.relative_to(folder).as_posix()}")
+        fits = mark("next", f"`choicegraph estimate {name}{_given(root)} --specification {args.new}`")
+        show(f"then fit it with {fits}")
+        return 0
+    if args.compare is not None:
+        if len(args.compare) > 2:
+            raise SpecError("--compare: name one specification, to set it beside the project's own model, or two")
+        listed = overview.listing(root, name)
+        for line in overview.lines(listed):
+            show(line)
+        if args.compare:
+            first, second = [overview.of(listed, n) for n in ([specifications.PROJECT] * 2 + args.compare)[-2:]]
+            for line in ["", *overview.pair_lines(first, second)]:
+                show(line)
+        return 0
+    if not one:
+        raise SpecError("--keep-as: say which one with --specification")
+    fit = writing.fit_of(root, name, one)
+    if args.keep_as:
+        made = writing.keep(root, fit, args.keep_as)
+        show(f"wrote {made[0]}: run it with {mark('next', f'--scenario {args.keep_as}')}")
+        show(note(writing.SAME_MODEL))
+        return 0
+    for line in writing.replacing(root, fit).write():
+        show(line)
+    return 0
 
 
 def add_config(commands: argparse._SubParsersAction) -> None:

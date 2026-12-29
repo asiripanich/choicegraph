@@ -5,7 +5,7 @@ import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/pre
 import { numberIn, readNumber, rowsOf } from "./clipboard.js";
 import { and, Box, first, focusOn, fmt, plural, soft } from "./common.js";
 import { timesIn, timesOf } from "./range.js";
-import { Cell, changesOf, Row, Undo } from "./scenarios-row.js";
+import { Cell, changesOf, NoCell, Row, Undo, whyNot } from "./scenarios-row.js";
 import { isStudy, RANGE } from "./scenarios-study.js";
 import { bandOf, ownerOf, Under } from "./scenarios-tree.js";
 
@@ -33,7 +33,7 @@ const span = (texts) => { const all = texts.map(Number), a = Math.min(...all), b
 
 // One of its numbers as a row of the sheet has it
 function alone(r, k) {
-  const cells = {}, below = {}, not = {};
+  const cells = {}, below = {}, not = { ...r.not };
   for (const [id, { own, theirs, all }] of Object.entries(r.numbers.said || {})) {
     if (own[k] !== undefined) cells[id] = typeof own[k] === "string" ? { text: own[k], note: "", file: `scenarios/${id.slice(id.indexOf("/") + 1)}.yaml`, path: ["coefficients", r.model, nameOf(r, k)] } : own[k];
     else if (theirs[k]) below[id] = { text: theirs[k][0], from: theirs[k][1] };
@@ -78,9 +78,9 @@ function pasted(e, fits) {
 // shown: "" while closed, or the column whose numbers the table has; show(id)
 export function Numbers({ r, shown, show, change, tell, latest, ...row }) {
   const { columns, grid, put, first: begins } = row, { numbers } = r, live = liveOf(numbers), n = numbers.names.length, isOpen = Boolean(shown);
-  const [every, setEvery] = useState(false), box = useRef(null);
+  const [every, setEvery] = useState(false), box = useRef(null), able = columns.filter((c) => !whyNot(r, c));
   const open = (id, k = null) => {  // the keyboard goes to a number of this column
-    const to = id || columns.find((c) => c.id === latest()) || columns.find((c) => r.cells[c.id]) || columns[0];
+    const to = id || able.find((c) => c.id === latest()) || able.find((c) => r.cells[c.id]) || able[0] || columns[0];
     show(to.id || to);
     if (id) requestAnimationFrame(() => focusOn(() => {
       const all = box.current ? [...box.current.querySelectorAll(`input[data-column="${CSS.escape(id)}"]`)] : [], at = all.find((x) => k !== null && x.dataset.row === alone(r, k).id) || all[0];
@@ -121,7 +121,7 @@ export function Numbers({ r, shown, show, change, tell, latest, ...row }) {
   const table = isTable(r);
   return html`<${Row} ...${row} r=${{ ...r, unit: by && by !== "option" ? `by ${by}` : r.unit }} head=${head} more=${more} kind=${isOpen ? " opened" : ""}
       cell=${(c, its) => html`<${Whole} key=${c.id} ...${its} r=${r} live=${live} isOpen=${isOpen} open=${open} change=${change} every=${null} />`} />
-    ${isOpen ? html`<div class="num-of" ref=${box} role="presentation">${table ? html`<${Table} r=${r} live=${live} columns=${columns} on=${columns.find((c) => c.id === shown) || columns[0]} show=${show} change=${change} each=${each} tell=${tell} />` : html`<div role="presentation" onKeyDownCapture=${next} onPasteCapture=${paste}>
+    ${isOpen ? html`<div class="num-of" ref=${box} role="presentation">${table ? html`<${Table} r=${r} live=${live} columns=${able} on=${able.find((c) => c.id === shown) || able[0] || columns[0]} show=${show} change=${change} each=${each} tell=${tell} />` : html`<div role="presentation" onKeyDownCapture=${next} onPasteCapture=${paste}>
       ${few.map((k) => html`<${Row} key=${k} columns=${columns} first=${begins} grid=${grid} fresh=${[]} changes=${row.changes} undo=${row.undo} put=${(c, _, v) => each(c, v, k)} r=${alone(r, k)} kind=" single"
         head=${html`<span>${wordsOf(r, k)}</span><span class="mono">${soft(nameOf(r, k).slice(r.name.length))}</span>`} />`)}
       ${few.length < n ? html`<div class="num-rest"><button class="link" onClick=${() => setEvery(true)}>Show the other ${n - few.length} numbers</button></div>` : null}</div>`}</div>` : null}`;
@@ -135,6 +135,7 @@ function Whole({ r, live, c, k, columns, first: begins, hot, fresh, at, changes,
   const its = Object.keys(Object.keys(own).length ? own : study ? {} : theirs).map(Number), value = all ? all.text : cell ? cell.text : ((r.below || {})[c.id] || {}).text || "";
   const rest = study ? [] : Object.values(theirs), below = own && Object.keys(own).length && rest.length ? `; ${rest.length} more from ${rest[0][1]}` : "";
   const mixed = its.length > 0 && !value && !asked;
+  if (whyNot(r, c) && !cell && !its.length) return html`<${NoCell} why=${whyNot(r, c)} first=${begins} />`;
   const { every } = r.numbers, label = `All ${n} numbers of ${r.name} in ${c.name}`;
   const save = (v) => {
     setAsked(false);

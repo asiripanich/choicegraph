@@ -3,12 +3,12 @@
 import { html, useState } from "./vendor/preact-htm.js";
 import { api, first, plural, soft } from "./common.js";
 
-const MINUS = "\u2212";
-const group = (x, d = 0) => x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-const said = (x) => x === null ? "" : String(Number(Math.abs(x) >= 100 ? x.toFixed(1) : x.toPrecision(3))).replace("-", MINUS);
+export const MINUS = "\u2212";
+export const group = (x, d = 0) => x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+export const said = (x) => x === null ? "" : String(Number(Math.abs(x) >= 100 ? x.toFixed(1) : x.toPrecision(3))).replace("-", MINUS);
 const range = ([low, high]) => low === high ? said(low) : `${said(low)} to ${said(high)}`;
 const share = (x) => x === null ? "" : `${(100 * x).toFixed(1)}%`;
-const SURE = 1.96;  // standard errors either side: 95 of 100
+export const SURE = 1.96;  // standard errors either side: 95 of 100
 
 export function Found({ it, name, late, start, runs, accepted }) {
   const { fit, rows, shares } = it, told = rows.filter((r) => r.fitted), held = rows.filter((r) => !r.fitted);
@@ -19,7 +19,7 @@ export function Found({ it, name, late, start, runs, accepted }) {
       ${told.length ? html`<p class="mut sm">Log-likelihood: nearer 0 is better. The bar is empty for a model that gives every option the same share, and full for one that knows each choice.</p>` : null}
       ${it.changed ? html`<div class="fit plain">The set-up has changed since this fit. Fit it again to see what that does.</div>` : null}
       <${Standing} it=${it} name=${name} runs=${runs} accepted=${accepted} /></section>
-    ${shares.map((s) => html`<${Shares} s=${s} />`)}
+    ${shares.map((s) => html`<${Shares} s=${s} names=${["the model as it was", "the model as fitted"]} />`)}
     ${told.length ? html`<${Numbers} rows=${told} many=${fit.fits.some((f) => f.models.length > 1) || fit.fits.length > 1} />` : null}
     ${held.length ? html`<${Held} rows=${held} />` : null}
     <p class="mut sm">All of it is in <span class="mono">${it.file}</span>, with the data that each model was fitted to beside it.</p></div>`;
@@ -56,13 +56,14 @@ function Standing({ it, name, runs, accepted }) {
 
 // ---------------------------------------------------------------------- the shares
 const RARE = 0.0005;  // a share that reads 0.0%
-function Shares({ s }) {
+// names: what the two that stand beside the survey are called
+export function Shares({ s, names = ["as it was", "fitted"] }) {
   const [all, setAll] = useState(false);
   const rare = s.rows.filter((r) => [r.observed, r.now, r.fitted].every((x) => x < RARE)), shown = all || rare.length < 3 ? s.rows : s.rows.filter((r) => !rare.includes(r));
   const top = Math.max(...s.rows.flatMap((r) => [r.observed, r.now, r.fitted]), 0.01) * 1.04, at = (x) => `${100 * x / top}%`;
   return html`<section class="card wide" aria-label=${`Shares of ${s.said}`}><h2>${first(s.said)}: what people chose</h2>
-    <div class="clegend"><span><i class="es-saw"></i>in the survey</span><span><i class="es-was"></i>the model as it was</span><span><i class="es-is"></i>the model as fitted</span></div>
-    <table class="es-shares"><thead><tr><th><span class="sr-only">Option</span></th><th></th><th class="r">survey</th><th class="r">as it was</th><th class="r">fitted</th></tr></thead>
+    <div class="clegend"><span><i class="es-saw"></i>in the survey</span><span><i class="es-was"></i>${soft(names[0])}</span><span><i class="es-is"></i>${soft(names[1])}</span></div>
+    <table class="es-shares"><thead><tr><th><span class="sr-only">Option</span></th><th></th><th class="r">survey</th><th class="r">${soft(names[0])}</th><th class="r">${soft(names[1])}</th></tr></thead>
       <tbody>${shown.map((r) => html`<tr><th scope="row">${first(r.said)}</th><td class="es-plot" aria-hidden="true"><span><i class="es-saw" style=${{ width: at(r.observed) }}></i><i class="es-was" style=${{ left: at(r.now) }}></i><i class="es-is" style=${{ left: at(r.fitted) }}></i></span></td>
         <td class="r cnum" title=${plural(r.chosen, "choice")}>${share(r.observed)}</td><td class="r cnum mut">${share(r.now)}</td><td class="r cnum"><b>${share(r.fitted)}</b></td></tr>`)}</tbody></table>
     ${shown.length < s.rows.length ? html`<button class="link" onClick=${() => setAll(true)}>Show the ${rare.length} that hardly anybody chose</button>` : null}</section>`;

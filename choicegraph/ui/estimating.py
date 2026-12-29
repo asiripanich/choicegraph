@@ -17,13 +17,22 @@ class Estimating(Child):
 
     def __init__(self, root: Path, runner: Runner, beside: list[Child]) -> None:
         super().__init__(root, runner, "the estimation", beside)
+        self.specification = ""  # the one of its specifications that is fitted; empty: the project's own model
 
-    def start(self, name: str) -> dict:
-        from ..core.estimation import estimation
+    def start(self, name: str, specification: str = "") -> dict:
+        from ..core.estimation import estimation, specifications
         from ..core.settings.project_decl import ProjectDecl
 
         refuse_beside(self.beside)
-        estimation.read(
-            ProjectDecl.load(self.root).chain, name
-        )  # refused here, not in the child, when it does not read
-        return self.begin(name, ["estimate", name, str(self.root)], f"choicegraph estimate {name}")
+        est = estimation.read(ProjectDecl.load(self.root).chain, name)  # refused here, not in the child
+        if specification:
+            specifications.read(est, specification)
+        more = ["--specification", specification] if specification else []
+        typed = " ".join(["choicegraph", "estimate", name, *more])
+        self.begin(name, ["estimate", name, str(self.root), *more], typed)
+        self.specification = specification
+        return self.status()
+
+    def status(self) -> dict:
+        said = super().status()
+        return said if said["status"] == "none" else {**said, "specification": self.specification}

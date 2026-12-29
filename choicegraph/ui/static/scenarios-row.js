@@ -45,13 +45,17 @@ export function Row({ r, columns, first, grid, fresh, changes, put, undo, drop, 
     })}</div>`;
 }
 
+// Why a column has no cell in a row, "" where it has one; and what stands there
+export const whyNot = (r, c) => (r.not || {})[c.kind] || (r.not || {})[c.id] || "";
+export const NoCell = ({ why, first }) => html`<div class=${`scn-cell not${first ? " first" : ""}`} role="cell" title=${sentence(why)}><span class="unseen">${sentence(why)}</span></div>`;
+
 export function Cell({ r, every, c, k, columns, first, hot, fresh, at, changes, put, undo }) {
-  const cell = r.cells[c.id], study = isStudy(c), not = (r.not || {})[c.kind] || (r.not || {})[c.id];
+  const cell = r.cells[c.id], study = isStudy(c), not = whyNot(r, c);
   const theirs = cell || study ? null : (r.below || {})[c.id];  // what the scenario that it starts from says
   const [turn, setTurn] = useState(0);  // the box is another one once what was typed in it is dropped
   const own = useRef(null);
   const edge = first ? " first" : "";
-  if (not && !cell) return html`<div class=${`scn-cell not${edge}`} role="cell" title=${sentence(not)}><span class="unseen">${sentence(not)}</span></div>`;
+  if (not && !cell && !theirs) return html`<${NoCell} why=${not} first=${first} />`;
   const mine = changesOf(changes, cell ? cell.file : c.file, cell ? cell.path : pathIn(r, c));
   const [one] = mine;
   const list = r.control.kind === "file" ? `files ${r.id}` : null;

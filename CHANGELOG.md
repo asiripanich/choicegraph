@@ -5,6 +5,13 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **Several ways to write a model can be fitted to one survey and compared, and one of them made the project's.** A *specification* is a copy of a model with other terms, nests or attributes, in
+  `estimations/NAME/specifications/`. `choicegraph estimate NAME --new SPEC` makes one, `--specification SPEC` fits it, and `--compare` says which explains better what people chose, with BIC and a test (a likelihood ratio when one is a
+  special case of the other, else Vuong's test). `--specification SPEC --accept` puts it in place of the project's model, keeps the old one, and lists what to fit, calibrate and run again. `--keep-as SCENARIO` makes it a scenario.
+  The estimation page of the app does all of it under **Specifications**, and tries one in a run first ([Compare specifications](docs/compare-specifications.md)).
+- **A scenario can bring its own copy of a model.** `specs: car_nest` names a folder beside the scenario's file, laid out as the project's `packages/`, with the specs and coefficients that the run reads in place of the
+  project's: another term, another nest or another attribute. Every step and logsum that reads the model gets it, the saved run keeps it, and a scenario that starts from it has it too, so a policy is compared on the
+  same model. The steps stay the project's ([With terms of its own](docs/other-terms.md)).
 - **`choicegraph compare NAME --benefits` says which way the money goes and which way the minutes.** Where some gain and others lose, all together can lose money and gain time, as money is worth less to those
   who have more of it. It said "lose $0.01 a day on average, worth 1.2 minutes" where they gain 1.2 minutes. The page **Who gains** of the browser app had the sign right, and now says it in words too.
 - **The browser app says which version it is, and the app in your browser opens the others.** Beside its name stands the number of a release, or `dev` and the commit, linked to it on GitHub. In the app in your browser a click on it

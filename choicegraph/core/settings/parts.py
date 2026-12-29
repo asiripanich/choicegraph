@@ -9,7 +9,7 @@
       better transit: ["*_FAR", "*_TOTIVT"]
 
 Each thing that the scenario's file gives is a line of its own: a constant, a value of a model's coefficients, its CSV of them, a
-pattern of `skims: times:`, the skim files, the file of a table, an option, and each number of a group of people. A line is a part by itself, called as the file names it,
+pattern of `skims: times:`, the skim files, the folder of its specs, the file of a table, an option, and each number of a group of people. A line is a part by itself, called as the file names it,
 unless `parts:` puts it in one. There it is named by its last word, or in full where that is not enough: `constants.costPerMile`,
 `coefficients.tour_mode_choice.coef_ivt[work]`, `skims.times.*_FAR`. What changes for a group alone is called `*_FAR for over_65`, or
 in full `groups.over_65.skims.times.*_FAR`. A heading, a model or a group stands for all under it.
@@ -31,6 +31,7 @@ from ..._near import closest
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...yaml_lines import key_lines
+from . import scenario_specs
 
 if TYPE_CHECKING:
     from .project_decl import ProjectDecl
@@ -40,6 +41,7 @@ KEY = "parts"
 WHOLE, TOGETHER = "all", "together"  # what the results call all of the parts, and what none of them did by itself
 MOST = 6  # parts: with more, each has too little to say, and they take many runs
 CONSTANTS, COEFFICIENTS, INPUTS, SKIMS, OPTIONS = "constants", "coefficients", "inputs", "skims", "options"
+SPECS = scenario_specs.KEY
 GROUPS = "groups"
 TIMES, FILE = "times", "file"
 
@@ -136,7 +138,7 @@ class Parts:
         return ""
 
     def files(self, name: str, those: Collection[str]) -> dict[str, str]:
-        """A scenario file with these parts alone, NAME.yaml, and the coefficient CSVs beside it, by file name."""
+        """A scenario file with these parts alone, NAME.yaml, and the coefficient CSVs and specs beside it, by file name."""
         out = {p for part in self.parts if part.name not in those for p in (line.at for line in part.lines)}
         raw = _raw(self.scenario)
         texts: dict[str, str] = {}
@@ -153,6 +155,10 @@ class Parts:
                 kept[FILE] = csv
             if kept:
                 said.setdefault(COEFFICIENTS, {})[model] = kept
+        if SPECS in raw and (SPECS,) not in out:
+            said[SPECS] = name
+            its = scenario_specs.files_of(self.scenario)
+            texts |= {f"{name}/{rel}": path.read_text(encoding="utf-8") for rel, path in its.items()}
         if (skims := self._skims(raw.get(SKIMS), out)) is not None:
             said[SKIMS] = skims
         for group, body in (raw.get(GROUPS) or {}).items():  # in their order: of two, the first counts
@@ -191,6 +197,8 @@ def lines_of(scenario: Scenario, base: ProjectDecl) -> list[Line]:
     for model, given in (raw.get(COEFFICIENTS) or {}).items():
         for name, value in (given if isinstance(given, dict) else {FILE: given}).items():
             out.append(Line((COEFFICIENTS, str(model), str(name)), _short(value)))
+    if SPECS in raw:
+        out.append(Line((SPECS,), _short(raw[SPECS])))
     stores, times = _apart(raw.get(SKIMS))
     if stores:
         out.append(Line((SKIMS,), _short(stores)))

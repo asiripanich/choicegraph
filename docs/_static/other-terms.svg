@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 268" width="720" height="268" role="img" aria-label="Three columns. The project has a spec for each model: auto_ownership, tour_mode_choice and trip_mode_choice. The folder scenarios/car_nest has its own tour_mode_choice. A run of the scenario reads that one, and the project's other two." font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <rect width="720" height="268" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <text x="14" y="26" class="cg-title" font-weight="600" font-size="15" fill="var(--cg-ink, #17141f)">One model from the scenario, all the others from the project</text>
+  <text x="14" y="62" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">The project</text>
+  <text x="14" y="81" font-size="12">packages/activitysim/models/</text>
+  <text x="262" y="62" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">The scenario car_nest</text>
+  <text x="262" y="81" font-size="12">car_nest/activitysim/models/</text>
+  <text x="510" y="62" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">What its run reads</text>
+  <text x="510" y="81" font-size="12">one model of its own</text>
+  <rect x="14" y="100" width="196" height="42" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="26" y="126" fill="var(--cg-ink, #17141f)">auto_ownership</text>
+  <rect x="14" y="154" width="196" height="42" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)" stroke-dasharray="4 3"/>
+  <text x="26" y="180" fill="var(--cg-mid, #5e596b)">tour_mode_choice</text>
+  <rect x="14" y="208" width="196" height="42" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="26" y="234" fill="var(--cg-ink, #17141f)">trip_mode_choice</text>
+  <rect x="262" y="154" width="196" height="42" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="274" y="180" fill="var(--cg-ink, #17141f)" font-weight="600">tour_mode_choice</text>
+  <rect x="510" y="100" width="196" height="42" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="522" y="126" fill="var(--cg-ink, #17141f)">auto_ownership</text>
+  <rect x="510" y="154" width="196" height="42" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="522" y="180" fill="var(--cg-ink, #17141f)" font-weight="600">tour_mode_choice</text>
+  <rect x="510" y="208" width="196" height="42" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="522" y="234" fill="var(--cg-ink, #17141f)">trip_mode_choice</text>
+  <path d="M214 121H504m-5 -4l5 4l-5 4" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+  <path d="M214 229H504m-5 -4l5 4l-5 4" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+  <path d="M462 175H504m-5 -4l5 4l-5 4" fill="none" stroke="var(--cg-focus, #6d28e8)"/>
+</svg>
