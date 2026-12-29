@@ -27,3 +27,14 @@ def alone(svg: str, dark: bool = False) -> str:
     """A picture for a page without style.css, such as the README: its colours written out, light or dark."""
     values = _DARK if dark else _VALUES
     return re.sub(r"var\(--cg-([\w-]+), #[0-9a-f]{6}\)", lambda m: values[m[1]], svg)
+
+
+def over(label: str, wide: float = 4, paper: str = "") -> str:
+    """A <text> that stays readable over lines: its outline in the colour of the page, and the text itself on top.
+
+    Two texts, not one with paint-order="stroke": Safari draws such a text letter by letter, so the outline of each letter
+    covers a part of the one before it.
+    """
+    paper = paper or token("paper")
+    style = f"fill: {paper}; stroke: {paper}; stroke-width: {wide:g}px; stroke-linejoin: round"
+    return label.replace("<text ", f'<text aria-hidden="true" style="{style}" ', 1) + label

@@ -114,7 +114,8 @@ def tolled(tmp_path_factory):
     """The test city as it is, and with a toll on what is driven."""
     root = toll_city.make(tmp_path_factory.mktemp("tolled") / "city")
     toll_city.run(root, "base")
-    toll_city.run(root, "toll", "toll")
+    for name in ("toll", "retired", "both"):
+        toll_city.run(root, name, name)
     yield from served(root)
 
 
@@ -401,6 +402,30 @@ def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(app, page, cit
     page.get_by_role("button", name="Revert all").click()
     sees(page, "Every step fits", "header")
     assert spec.read_bytes() == was
+
+
+def test_the_keyboard_that_an_edit_gives_back_late_takes_no_click(app, page):
+    """After an edit the keyboard goes to what was made, in the next frame. On a slow machine a button elsewhere may be pressed by then:
+    the keyboard leaves it no more, or the form around it closes between its press and its click."""
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("navigation", name="Parts of the model").get_by_role("button", name="Attributes").click()
+    page.get_by_role("button", name="Add an attribute").click()
+    page.get_by_label("Name", exact=True).fill("late")
+    page.get_by_role("combobox", name="Formula").click()
+    page.keyboard.type("od.dist + 1")
+    page.evaluate("""() => {
+        window.held = [];
+        window.requestAnimationFrame = (f) => held.push(f);
+        window.cancelAnimationFrame = () => {};
+    }""")
+    page.keyboard.press("Enter")
+    sees(page, "1 thing changed", ".savebar")
+    page.get_by_role("button", name="Edit: late").click()
+    page.get_by_role("button", name="Delete", exact=True).hover()
+    page.mouse.down()
+    page.evaluate("() => { for (const f of held.splice(0)) f(performance.now()); }")
+    page.mouse.up()
+    page.locator(".savebar:not(.dirty)").wait_for()
 
 
 def test_formulas_are_edited_added_and_taken_out_with_the_names_that_fit(app, page, city):
@@ -2585,6 +2610,40 @@ def test_a_summary_that_is_open_makes_way_for_a_decision(app, page):
     page.get_by_role("article", name="tour_mode").wait_for()
 
 
+@pytest.fixture(scope="module")
+def greys(tmp_path_factory):
+    """A project with a decision that What they could choose cannot show, and a table that a map cannot."""
+    models = dict(day_project.MODELS)
+    models["workplace_location.yaml"] = models["workplace_location.yaml"].replace("od.MINUTES", "od.DIST")
+    models["summaries.yaml"] = "summaries:\n  each_age: {python: steps.each_age, reads: [persons.age]}\n"
+    code = 'def each_age(persons):\n    return persons.group_by("age").len().sort("age")\n'
+    root = day_project.make(tmp_path_factory.mktemp("greys") / "project", models=models, code=code)
+    day_project.skims(root, also="DIST")
+    day_project.run(root)
+    yield from served(root)
+
+
+@pytest.mark.parametrize(
+    ("look", "name", "why"),
+    [
+        ("could", "workplace_location", "it chooses among the zones"),
+        ("map", "each_age", "it is worked out by Python code"),
+    ],
+)
+def test_a_click_on_a_grey_name_says_why_it_cannot_be_shown(greys, page, look, name, why):
+    go(page, greys, f"results?base=base&show={look}")
+    decisions = page.get_by_role("navigation", name="Decisions")
+    decisions.get_by_text("or says why not").wait_for()  # with the first answer
+    grey = decisions.locator("button.cant")
+    assert grey.count() == 1 and grey.get_attribute("title").startswith(f"{name}: {why}")
+    grey.click()
+    said = page.locator("section.cstate").filter(has_text=why)
+    said.wait_for()
+    assert decisions.locator("[aria-current=true]").get_attribute("title").startswith(name) and name in page.url
+    decisions.locator("button:not(.cant)").first.click()
+    said.wait_for(state="detached")
+
+
 def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
     """The numbers are those of the server, which tests/test_dashboard_where.py counts; here: that they are in the right places."""
     go(page, app, "results?base=base&runs=short_walks")
@@ -2668,6 +2727,17 @@ def test_who_gains_is_told_by_group_and_by_where_they_live(tolled, page, width):
     page.reload()  # the address has it all
     card.get_by_role("listitem").filter(has_text="District").first.wait_for()
     assert page.evaluate("document.documentElement.scrollWidth") == width
+
+
+def test_who_gains_names_what_its_amounts_do_not_count(tolled, page):
+    go(page, tolled, "results?base=base&runs=retired&show=gains")
+    page.get_by_role("heading", name="Who gains can't be told").wait_for()
+    page.get_by_text("only other steps read retire_at").wait_for()
+    assert page.get_by_text("neither gain nor lose").count() == 0
+    go(page, tolled, "results?base=base&runs=both&show=gains")
+    card = page.get_by_role("article", name="Who gains")
+    card.get_by_role("heading", name=re.compile(r"^Households lose \$")).wait_for()
+    card.get_by_text("retire_at is not in these numbers").wait_for()
 
 
 def test_who_gains_says_so_where_money_and_minutes_go_different_ways(tolled, page):
@@ -4059,7 +4129,7 @@ def test_what_is_picked_or_typed_in_an_estimation_stays_in_sight_while_it_is_sav
     assert painted(chose, lambda box: box.select_option("tours.said")) == ["", "tours.said"]
     page.get_by_role("region", name="What is fitted").get_by_role("button", name="More settings").click()
     assert painted(page.get_by_label("Highest").first, entered("2")) == ["", "2"]
-    raw = yaml.safe_load(mine.read_text())
+    raw = once(page, lambda: yaml.safe_load(mine.read_text()), lambda got: "move" in got["parameters"][0])
     assert raw["models"] == {"tour_mode": {"observed": "tours.said"}} and raw["parameters"][0]["move"][1] == 2
 
 
@@ -4637,7 +4707,8 @@ def test_a_choice_that_was_changed_later_and_a_time_after_midnight_say_so(days, 
         trip = next(trip for trip in its["trips"] if trip["id"] == person["trips"][-1])
         trip["leave"] = person["stays"][-2]["to"] = 24 * 60 + 36
         trip["arrive"] = person["stays"][-1]["from"] = person["stays"][-1]["to"] = 32 * 60 + 29
-        choices[trip["why"]["how"]]["now"] = "By ferry"
+        why, first = "The last bus had gone.", "Before that, the model chose"
+        choices[trip["why"]["how"]]["now"] = {"says": "By ferry", "zone": None, "why": why, "first": first}
         asked.fulfill(response=got, json=its)
 
     page.route("**/api/household?*", later)
@@ -4645,9 +4716,14 @@ def test_a_choice_that_was_changed_later_and_a_time_after_midnight_say_so(days, 
     day = page.get_by_role("region", name="The day, hour by hour")
     one, why = panel(page, "The person"), panel(page, "The choice")
     day.get_by_title(re.compile(r": work, .* to 0:36 the next day$")).wait_for()
-    assert "By ferry" not in one.inner_text()  # the lists have what was chosen
+    changed = re.compile(", which a later step changed to By ferry")  # the lists have it beside what was chosen
+    one.get_by_role("button", name=changed).wait_for()
     day.get_by_role("button", name=re.compile(": home, 0:36 to 8:29 the next day, ")).click()
-    why.get_by_text("A later step of the run changed this to By ferry.").wait_for()
+    box = why.locator(".hh-answer")
+    box.get_by_text("The last bus had gone.").wait_for()
+    says = box.inner_text()
+    assert says.startswith("By ferry") and says.index("the model chose") < says.index("chance")
+    why.get_by_text("The rest is about the first choice,").wait_for()
     assert "home at 0:36 the next day" in why.inner_text()
 
 
@@ -4975,6 +5051,28 @@ def tab_to(page, wanted, back: bool = False) -> None:
         if wanted.evaluate("e => e === document.activeElement"):
             return
     raise AssertionError(f"the Tab key does not get to {wanted}")
+
+
+def test_a_time_set_as_a_panel_opens_is_the_time_that_the_panel_says(days, page):
+    """What a panel says of the time of day follows the clock once the panel listens, a frame after it is drawn. A time
+    set in between was not heard: the clock said 4:00, and the panel where the person is at 8:44."""
+    person = told(days, "household", id=WORKERS)["people"][0]
+    go(page, days, address("base", WORKERS))
+    panel(page, "The household").wait_for()
+    page.evaluate(
+        """(name) => new Promise((done) => {
+            new MutationObserver((_, watch) => {  // called as soon as the panel is drawn, before a frame goes by
+                if (!document.querySelector(".hh-one")) return;
+                watch.disconnect();
+                const key = new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true });
+                done(document.querySelector("[role=slider]").dispatchEvent(key));
+            }).observe(document.body, { childList: true, subtree: true });
+            const people = document.querySelector('[aria-label="Whose day"]');
+            [...people.querySelectorAll("button")].find((b) => b.textContent.includes(name)).click();
+        })""",
+        person["name"],
+    )
+    sees(page, "4:00 At home", ".hh-one")
 
 
 def test_the_keyboard_alone_moves_the_clock_and_gets_to_a_choice(days, page):

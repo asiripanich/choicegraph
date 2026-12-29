@@ -27,7 +27,7 @@ $ choicegraph calibrate work_modes --accept      # make the result the project's
 | [The calibration file](calibration-file.md) | every key, row patterns, methods, how it works, all limitations, time and memory |
 | [The browser app](ui-run.md#a-calibration) | the same with buttons: set it up, follow each pass, read the report and accept its numbers |
 
-[![A calibration running in the browser app: a bar for each pass, with 9, 20 and 20 of 23 target rows met, and pass 4 running](ui-calibrate.png)](ui-run.md#a-calibration)
+[![A calibration running in the browser app: a bar for each pass, with 16, 23 and 24 of 27 target rows met, and pass 4 running](ui-calibrate.png)](ui-run.md#a-calibration)
 
 ## How to
 
@@ -102,6 +102,7 @@ calibrations/work_modes/calibration.yaml: 5 shifts on 41 cells of tour_mode_choi
 calibrations/work_modes/calibration.yaml: a pass reruns from school_location and stops after atwork_subtour_mode_choice; the pass kept runs on to the end and is saved; 9 steps read a changed file: activitysim.school_location, activitysim.workplace_location, activitysim.mandatory_tour_scheduling_work, activitysim.mandatory_tour_scheduling_school and 5 more
 calibrations/work_modes/calibration.yaml: target work_tour_modes: 20 rows, worked out from the probabilities of tour_mode_choice, atwork_subtour_mode_choice
 calibrations/work_modes/calibration.yaml: note: work_tour_modes: school_escort_tour_modes changes tours.tour_mode after tour_mode_choice. A pass runs past it, what it changed is counted in, and the rows it changed answer no shift
+calibrations/work_modes/calibration.yaml: note: work_tour_modes: atwork_subtour_frequency makes more tours rows after tour_mode_choice; a pass runs past it, and those rows count as the run drew them
   shared ride: 10 cells of tour_mode_choice, now -1.46997 to -0.338031; may move -5 to +5; targets: work_tour_modes
   active {WALK}: 3 cells of tour_mode_choice, now 0.0532653 to 5.76722; may move -5 to +5; targets: work_tour_modes
   active {BIKE}: 3 cells of tour_mode_choice, now -1.58002 to 3.19401; may move -5 to +5; targets: work_tour_modes
@@ -114,8 +115,8 @@ calibrations/work_modes/calibration.yaml: the 41 cells that may move are listed 
   starts at school location. The cells change once, for all nine steps that read the file.
 - **Where a pass stops.** After at-work subtour mode choice, the last model the target is worked out from. The trip
   models after it run once, at the end.
-- **The note** is about [a later step that changes the choice](calibration-file.md#when-a-later-step-changes-the-choice):
-  school escorting.
+- **The notes** are about [later steps that change the choice](calibration-file.md#when-a-later-step-changes-the-choice), here school escorting,
+  and that make more tours, here the ones from work.
 
 </details>
 
@@ -317,17 +318,19 @@ name puts the scenario back before it starts.
 [where a pass stops](calibration-file.md#where-a-pass-stops), the [methods](calibration-file.md#methods) and
 [how it works](calibration-file.md#how-it-works).
 
-## Limitations
+## What it can't do, and what to do instead
 
-- **Not to road times, vehicle distance or matrices.** [Traffic counts](calibration-counts.md) can be a target.
-- **Not estimation.** The shifts are fitted to aggregate targets, with no standard errors. Many shifts against few target
-  rows follow noise: keep shifts fewer than target rows, set limits, and read
-  [how far each could be off](calibration-targets.md#does-anything-hold-this-shift). To fit coefficients to what people chose, see
-  [Estimation](estimation.md).
-- **Not inside a loop.** Give the calibration [a flow without the loop](calibration-targets.md#a-project-with-a-demand-and-supply-loop).
-- **Coefficients only.** [Constants](models/inputs.md) (`c.name`) do not move. Make a number a coefficient to calibrate it.
-- **One process.** The passes do not run in [blocks](workers-memory-chunks.md) or on several workers, so a pass needs
-  [the memory](calibration-file.md#time-and-memory) of a run in one piece and of its choice log.
+- **It can't aim at road times, distances driven or trip matrices.** Aim at [traffic counts](calibration-counts.md), or at how far from
+  home people work (a [summary](calibration-targets.md#several-targets-several-models) of persons by distance).
+- **It doesn't say why people choose.** It moves numbers until the totals fit, and many wrong numbers can give the right total. With 20 numbers to
+  move and 5 targets, it only copies noise. Move fewer numbers than you have target rows, limit how far each may go, and read
+  [how far each could be off](calibration-targets.md#does-anything-hold-this-shift). To learn from what each person chose, use
+  [estimation](estimation.md).
+- **It can't look inside a demand and supply loop**, where travel times change with every pass. Calibrate
+  [the demand alone](calibration-targets.md#a-project-with-a-demand-and-supply-loop), on the times that the loop settled on.
+- **It moves coefficients, not [constants](models/inputs.md)** (`c.name`), such as the price of fuel. To calibrate such a number, write it as a coefficient.
+- **It needs more memory than a run**, as it can't work in [blocks](workers-memory-chunks.md) or on several workers. Each pass holds all households and
+  [their choice log](calibration-file.md#time-and-memory) at once. If they don't fit, calibrate on a sample of the households.
 
 [All limitations](calibration-file.md#all-limitations) says which summaries of which models can be calibrated.
 

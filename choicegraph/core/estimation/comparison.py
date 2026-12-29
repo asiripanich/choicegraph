@@ -31,6 +31,8 @@ import polars as pl
 
 from ...engine import ALT_COLUMN
 from ...errors import SpecError
+from ...machine.files import insist, write_whole
+from ..reporting.words import percent
 from .bundle import FILE as BUNDLE, Bundle
 from .estimate import FIT, LIKELIHOOD, read_cells
 from .fit import Data
@@ -78,7 +80,7 @@ class Compared:
         if self.test == SAME:
             return f"{what}: the two say the same of every choice"
         assert self.chance is not None
-        chance = "less than 0.1%" if self.chance < 0.001 else f"{100 * self.chance:.2g}%"
+        chance = "less than 0.1%" if self.chance < 0.001 else percent(self.chance)
         seen = f"chance alone makes as large a difference in {chance} of surveys"
         if self.better is None:
             return f"{what}: the survey can't tell which is better ({seen})"
@@ -111,11 +113,11 @@ def beside(first: Path, second: Path) -> list[Compared]:
 
 
 def saved(first: Path, second: Path, folder: Path) -> list[Compared]:
-    """`beside`, kept in `folder` until one of the two is fitted again."""
+    """`beside`, kept in `folder` until one of the two is fitted again. The app asks for it several times at once."""
     stamp = _hash(*((f / FIT).read_bytes() for f in (first, second)))
     file = folder / f"{first.name}__{second.name}.json"
     if file.is_file():
-        have = json.loads(file.read_text(encoding="utf-8"))
+        have = json.loads(insist(file.read_bytes, folder))
         if have["of"] == stamp:
             return [
                 Compared(**{**c, **{side: Side(**c[side]) for side in ("first", "second") if c[side]}})
@@ -123,7 +125,7 @@ def saved(first: Path, second: Path, folder: Path) -> list[Compared]:
             ]
     out = beside(first, second)
     folder.mkdir(parents=True, exist_ok=True)
-    file.write_text(json.dumps({"of": stamp, "compared": [asdict(c) for c in out]}, indent=2) + "\n", encoding="utf-8")
+    write_whole(file, json.dumps({"of": stamp, "compared": [asdict(c) for c in out]}, indent=2) + "\n")
     return out
 
 

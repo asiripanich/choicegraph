@@ -12,6 +12,7 @@ and with this file as scenarios/electric_bikes.yaml:
 Nothing in the project changes, but that it gets the quiet map (.choicegraph/) where it has none.
 """
 
+import re
 import sys
 import threading
 from pathlib import Path
@@ -32,7 +33,7 @@ def lay_under(page: Page, ground: str) -> None:
     page.get_by_role("radio", name=ground, exact=True).check()
     if ground == "None":
         return page.keyboard.press("Escape")
-    fetch, here = page.get_by_role("button", name="Get the map"), page.get_by_text("Kept with the project")
+    fetch, here = page.get_by_role("button", name="Get the map"), page.get_by_text(re.compile("^Kept with the project"))
     fetch.or_(here).wait_for()
     if fetch.is_visible():
         fetch.click()
@@ -41,6 +42,8 @@ def lay_under(page: Page, ground: str) -> None:
 
 
 def main(project: Path, run: str, out: Path, chromium: str | None = None) -> None:
+    if not (project / "runs" / run).is_dir():  # the page would show the base alone
+        raise SystemExit(f"{project} has no run {run}")
     server = App(Workspace(project), token="pictures")
     threading.Thread(target=server.serve_forever, daemon=True).start()
     with sync_playwright() as playwright:

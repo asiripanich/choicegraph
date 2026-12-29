@@ -52,9 +52,20 @@ No starter chooses otherwise than with 0.5.0. This does:
 - **An AI chat opens the browser app straight on a map.** Ask it for a road, a transit line or where people change, and the app opens on that map, close to the road or line, in the time of day that you named
   ([Straight to a map](docs/ai-chat.md#straight-to-a-map)).
 - **The page that runs in your browser has a second example, Brisbane.** The list **Example** on the black bar picks it: 327 suburbs and 5,000 homes, with the calibrated models of `examples/brisbane`, three policies to
-  try, and two estimations on 5,000 homes of the travel survey. It leaves out the traffic on the roads, and too few people walk there ([Two examples](docs/in-your-browser.md#two-examples)).
+  try, and two estimations on 5,000 homes of the travel survey. It leaves out the traffic on the roads, and too few people walk there ([Seven examples](docs/in-your-browser.md#two-examples)).
   `python examples/brisbane/small.py` cuts its data from the whole example.
 - **Estimate it works in that page.** An estimation could not start inside a browser tab, where no program starts another. It now runs beside the app, as a run does. A CSV file of 1 MB or more stopped the app there, and is read.
+- **Who gains works in that page**, for the scenarios of both examples, with the numbers of an installed choicegraph. It said "emscripten does not support processes", as it starts a second Python on a computer. In a narrow window
+  the black bar no longer takes half of the page.
+- **The page that runs in your browser has five of ActivitySim's own examples.** The list **Example** on the black bar has San Francisco with vehicles, Atlanta, Washington, Seattle and Southeast Michigan, each with 2,000 or 5,000 homes and
+  a policy to try. Each is a small part of its region and says nothing about the whole ([ActivitySim's examples](docs/in-your-browser.md#activitysims-examples)).
+- **The Explain tab of the browser app begins with what a choice became, where a later step changed it.** A child whom a parent drives to school stood under the heading **School bus**, the mode that the child's own trip had chosen,
+  while the timeline showed a car. The heading is now **Shared car, 2**, with why it changed, and below it stands what the child would have chosen alone, with its chance. It is the same for a place, an hour or a number of stops,
+  and a trip leads to the choice of its place also where that was changed. A project says why its own step changes a choice under `changes:` of its `words.yaml` ([One choice](docs/ui-results.md#one-choice)).
+- **`choicegraph explain` says what a choice became, where a later step changed it.** It said that this child took the school bus, and nothing of the car. The answer now begins with what the run ended with and the step that did it. An answer
+  about many choices, `--shares` too, has a note with how many of them a later step changed ([When a later step changed the choice](docs/explain.md#when-a-later-step-changed-the-choice)).
+- **A parent and the children in the car are drawn together under Explain.** A run knows the hour of a trip, and the page picks the minute. It did so for each person alone, so a mother left at 6:05 and the son she
+  drives to school at 6:40. They now leave and arrive at the same minute on the timeline, on the map and as the day plays, also in the runs that you have. No result changes.
 - **The browser app says which version it is, and the app in your browser opens the others.** Beside its name stands the number of a release, or `dev` and the commit, linked to it on GitHub. In the app in your browser a click on it
   lists the releases that have that page. Each opens in a new tab, so what you changed stays ([Which version you are on](docs/in-your-browser.md#which-version-you-are-on)).
 - **What picks a segment and what changes how formulas show no longer look the same in the browser app.** The buttons over a model's table say what they pick, such as **Purpose** or **Person type**, and the chosen one is violet.
@@ -71,6 +82,11 @@ No starter chooses otherwise than with 0.5.0. This does:
   A file of zones, `school_times`, moves it for some schools only. `calibrated/scenarios/` has one of each ([What a planner can try](docs/brisbane-lifts.md#what-a-planner-can-try)).
 - **ActivitySim's models can be read in the repository.** `examples/activitysim/NAME/model/` has the converted specs, coefficients and settings of
   MTC, MTC extended, ARC, MWCOG, PSRC and SEMCOG, without any data ([Read a model without building it](docs/activitysim-models.md#read-a-model-without-building-it)).
+- **The four MTC examples are in one folder, `examples/mtc`.** `mtc_small` is now `examples/mtc/loop`, `mtc_region` is `examples/mtc/loop-region`, `mtc_estimation` is `examples/mtc/estimate`
+  and `mtc_segments` is `examples/mtc/shares`. The new [`examples/README.md`](https://github.com/asiripanich/choicegraph/tree/main/examples#readme) says which example to open for what. A run of the small loop is now of a project named
+  `loop`, and of the fractional one `shares`. No choice changes.
+- **The mandatory tour steps have a group of their own.** In the Brisbane example and the MTC and SANDAG starters, how many work and school tours a person makes, and when, moved from the stage `daily_pattern` to
+  `mandatory_tours`; `daily_pattern` holds the day pattern (`cdap`) alone, so a `run:` that names `activitysim.daily_pattern` by itself runs only that. No result changes.
 
 ### Repairs
 
@@ -80,15 +96,34 @@ No starter chooses otherwise than with 0.5.0. This does:
   `can't unbox array from PyObject into native value` until the cache folder was deleted. This was rare. A cache that is mixed up already mends itself: what does not fit is compiled again.
 - **`choicegraph compare NAME --benefits` says which way the money goes and which way the minutes.** Where some gain and others lose, all together can lose money and gain time, as money is worth less to those
   who have more of it. It said "lose $0.01 a day on average, worth 1.2 minutes" where they gain 1.2 minutes. The page **Who gains** of the browser app had the sign right, and now says it in words too.
+- **Who gains names what its amounts don't count.** They come from the mode choice of trips, so a policy that acts on another choice alone, such as Brisbane's `walk_to_school` (who may be driven) and `high_schools_later` (when school
+  starts), read "Households neither gain nor lose". The page and `choicegraph compare NAME --benefits` now say that this can't be told, and which change it is. A scenario that also changes a cost or a time keeps its amounts, with
+  a line above them for what is left out ([What only another choice reads](docs/who-gains.md#what-only-another-choice-reads)).
 - **A calibration can count a person's tours without those that an earlier step made**, such as a parent's tours only to take a child to school (`isnull(school_escort_direction)`). It said that no model writes a column that the
   count reads ([All limitations](docs/calibration-file.md#all-limitations)).
 - **A calibration whose passes run a loop** with the calibrated model as its first step stopped after the first pass: "stopped inside a loop before ...". It runs.
+- **A calibration stopped with Ctrl-C at an unlucky moment can always be carried on.** Stopped in the instant that it wrote the scenario of a pass, it left an empty `scenarios/NAME.yaml`. Every later calibration of that name,
+  and `--resume`, then said that the project has a scenario of its own there, until the file was deleted.
 - **A model of persons can read the logsum of a model of tours for each of its alternatives.** With `logsums:` and an input that differs by alternative it stopped with `KeyError: 'tours'`.
 - **What they could choose opens on the decision with the most rules on who has an option.** A rule that holds for many options counts once. It counted the options, so a model such as `stop_frequency`, with fifteen options
   under three rules, came before the choice of a mode.
 - **What an edit wrote shows in the browser app with its answer, not before it.** A new nest could show while the options that it was made of were still picked, so that the next move took them along and was refused.
 - **An edit in the browser app no longer gives way for a moment to what was read before it.** On a slow machine, an older answer could come after the next edit: the number that had just been typed jumped back, and an **Undo**
   pressed then said "the change is not there any more".
+- **A click made right after an edit is not lost in the browser app.** On a slow machine the keyboard could go back to what was edited while the next button was being pressed, such as **Delete**: its form
+  closed and nothing happened.
+- **A click on a grey decision says why it can't be shown.** In **What they could choose**, **On a map** and **What did what** of the browser app the reason was only in the small text that shows when the mouse rests on the name
+  ([What people could choose](docs/ui-results.md#what-people-could-choose)).
+- **The panel of a person on Explain always says the time that the clock shows.** A time set in the instant that the panel opened was missed: the clock said 4:00, and the panel where the person is at 8:44, until the clock moved
+  again.
+- **The browser app says "Taken out of the run" only of a step that you took out.** A project that looked like the MTC starter, such as Brisbane, had steps of that starter there which it never had. They are under
+  **Add a step**, now also those that need no file, such as `school_escort_tour_modes`. The app keeps a note of what it took out of a package of your own (`.choicegraph/taken_out.json`), so **Put back** is there after a
+  restart, with the place that the step had ([Settings and run order](docs/ui.md#settings-and-run-order)).
+- **The browser app edits a run order that is one list on one line.** In a package with `steps: [a, b, c]`, taking a step out or moving one stopped with `IndexError`. The step goes, moves and comes back in that line now.
+- **The browser app opens a model whose alternatives are a grid of numbers**, such as `trip_departure_choice` of ActivitySim's model for Atlanta (`alternatives_from: {grid: ...}`). Its page said only `TypeError: unhashable type: 'dict'`.
+- **Results no longer stops for a moment while a segment is saved or deleted.** On Windows the app now and then answered "Internal Server Error", as it read `segments.yaml` in the instant in which it wrote it.
+- **Two specifications beside each other on the page of an estimation no longer stop now and then with an error.** The page asks for the list and for a pair at the same moment, and one could read the kept comparison while the other was still
+  writing it. It is now written beside its place and put there whole.
 - **A term can be dragged to the top of the table in Firefox.** Held over the head of the table, it found no row to land before, for a head whose height is no whole number of pixels.
 - **A new number of a model gets the name that was typed.** Where half of the model's names begin with the same word, the list put that word in front. In MTC's workplace location `p.same_county` was offered as `dist_same_county`, and **Save**
   wrote `same_county`. A name that the app makes up begins with `coef_` where the others do, and no longer with `dist_` or `size_`.

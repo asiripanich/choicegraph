@@ -16,7 +16,9 @@ import pytest
 
 import choicegraph
 import day_project
+from choicegraph.ui.dashboard import Dashboard
 from choicegraph.ui.day import DayInWords, asks, clock, look, look_of, number
+from choicegraph.ui.households import Households
 from choicegraph.ui.server import App
 from choicegraph.ui.words import Words, words_for
 from choicegraph.ui.workspace import Workspace
@@ -191,6 +193,26 @@ def test_the_choices_of_a_household_in_words(app):
         7001,
     )
     assert all(0 <= c["below"] <= 1 and 0 < c["chance"] <= 1 and c["stage"] == "Travel" for c in said.values())
+
+
+def test_a_choice_that_a_later_step_changed_has_what_it_became_and_why(tmp_path):
+    root = day_project.make_changed(tmp_path / "project")
+    words = root / "packages" / "travel" / "words.yaml"
+    own = "changes: {by_ferry: {why: The boat was free., first: Without it they would have gone}}\n"
+    says = "steps: {trip_mode_choice: Each trip chooses how it goes., moves_job: Offices move.}\n"
+    lines = [line for line in day_project.WORDS.splitlines(True) if not line.startswith("steps:")]
+    words.write_text("".join(lines) + says + own, encoding="utf-8")
+    day_project.run(root, others=1)
+    screen = Households(Dashboard(Workspace(root)))
+    said = {c["id"]: c for c in screen.household("base", FAMILY)["choices"]}
+    before = "Before that, the model chose"
+    assert said["trip_mode_choice:7101"]["took"] == "By car"
+    assert {key: tuple(c["now"].values()) for key, c in said.items() if c["now"]} == {
+        "workplace_location:71": ("West", 15, "A later step of the run, moves_job, changed it. Offices move.", before),
+        "tour_scheduling:710": ("7:00 to 17:00", None, "A later step of the run changed it: looks or earlier.", before),
+        "trip_mode_choice:7101": ("By bus", None, "The boat was free.", "Without it they would have gone"),
+        "trip_mode_choice:7103": ("By bus", None, "The boat was free.", "Without it they would have gone"),
+    }
 
 
 def test_people_of_whom_less_is_known(app):

@@ -12,8 +12,8 @@ To see where each ActivitySim step stands, see [Coverage](coverage.md).
 
 
 The MTC starter runs them in stages, from long-term choices down to single trips: `accessibility`,
-`long_term`, `vehicles`, `daily_pattern`, `school_escorting`, `joint_tours`, `non_mandatory_tours`,
-`tour_mode`, `atwork_subtours`, `trips` and `outputs`.
+`long_term`, `vehicles`, `daily_pattern`, `mandatory_tours`, `school_escorting`, `joint_tours`,
+`non_mandatory_tours`, `tour_mode`, `atwork_subtours`, `trips` and `outputs`.
 
 ## In this section
 

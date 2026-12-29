@@ -2303,6 +2303,27 @@ def test_accept_takes_the_values_the_scenario_holds_now(done, capsys):
     assert row[alt].item() == 0.0
 
 
+def test_a_stop_while_the_scenario_is_written_leaves_no_half_of_it(tmp_path, monkeypatch):
+    """Ctrl-C between opening the scenario's file and writing it left an empty one, which every later calibration of the
+    name took for a scenario of the project and refused."""
+    held = calibration.scenario(tmp_path, "modes")
+    rows = {"tour_mode": pl.DataFrame({"name": ["asc"], "index": [""], "value": [0.5]})}
+    whole = Path.write_text
+
+    def stopped(path, text, **kwargs):
+        whole(path, "", **kwargs)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(Path, "write_text", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        held.write([calibration.MARK], "a pass", rows)
+    monkeypatch.undo()
+    assert not held.path.exists()
+    held.free()  # raises when the name is taken
+    assert held.write([calibration.MARK], "a pass", rows) == held.path and held.there
+    assert sorted(p.name for p in held.path.parent.iterdir()) == ["modes.yaml", "modes_tour_mode.csv"]
+
+
 def test_an_interrupted_calibration_puts_the_last_result_back(done, capsys, monkeypatch):
     """Ctrl-C during a calibration leaves the last one's scenario and saved run as they were, and no pass's scenario
     in their place."""

@@ -2,7 +2,7 @@
 
     python benchmarks/aequilibrae/calibration_chart.py BEFORE AFTER CHARTS
 
-BEFORE and AFTER are the folders of runs of a project with targets (examples/mtc_region/targets.py). CHARTS gets two pictures:
+BEFORE and AFTER are the folders of runs of a project with targets (examples/mtc/loop-region/targets.py). CHARTS gets two pictures:
 
 - targets.svg: a square for each target, by what it is about, coloured by the run that first met it.
 - calibrated-targets.svg: a dot for each target that is a share, across by the target and up by the run, in one plot for each run.

@@ -31,6 +31,7 @@ from ..._near import near
 from ..._yaml import load_yaml, read_yaml
 from ...errors import SpecError
 from ...expressions import FUNCTIONS, NODES
+from ...machine.files import insist
 from ...narrow import WEIGHT
 from ...spec import ChoiceModel
 from ...yaml_lines import at_file, key_lines, shown
@@ -533,11 +534,15 @@ def _entries(path: Path, checked: bool = True) -> list[tuple[str, object, dict[t
     the first thing that is not made as the file's schema says."""
     if not path.is_file():
         return []
+    try:  # once, for what it says and its lines: the app may write it meanwhile, or take it out with its last segment
+        text = insist(lambda: path.read_text(encoding="utf-8"), path.parent)
+    except FileNotFoundError:
+        return []
     with at_file(path):
-        raw = read_yaml(path, kind="segments" if checked else "") or {}
+        raw = read_yaml(path, text, kind="segments" if checked else "") or {}
     if not isinstance(raw, dict):
         raise SpecError(f"{shown(path)}: maps the name of each segment to its filters")
-    lines = key_lines(path.read_text(encoding="utf-8"))
+    lines = key_lines(text)
     return [(str(name), body, lines) for name, body in raw.items()]
 
 

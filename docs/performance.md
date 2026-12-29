@@ -178,7 +178,7 @@ machines, which have 4 cores and 16 GB, with `--memory 12` for the whole region:
   the whole region.
 - **The times do not say how much slower Windows is.** GitHub gives each run one of several processors, and no pair here had the same one.
 - **Memory is what the run holds in RAM**, all its processes together, without the skims.
-- **The last row** is [`examples/mtc_region`](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region) with the trips
+- **The last row** is [`examples/mtc/loop-region`](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop-region) with the trips
   of the households' cars on the roads, and no transit.
 
 "Commit size" in Windows' Task Manager is larger, 5.7 GB for the models of the whole region. It also counts memory that a program has asked for and never

@@ -504,15 +504,6 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
-        "app-steps",
-        "Settings and run order",
-        "0:50",
-        "ui",
-        "Change a setting, drag a step to another place, and see at once when it does not fit there.",
-        section="#settings-and-run-order",
-        group="videos-app",
-    ),
-    Video(
         "loop-limits",
         "How long a loop runs",
         "0:45",
@@ -915,6 +906,16 @@ VIDEOS = (
         "Pick Brisbane on the page that runs in your browser: follow a home's day, try a later start for high schools, and estimate on a travel survey.",
         commit="e1e06004548799ef74d69aaa9560e93864812d67",
         section="#two-examples",
+        group="videos-app",
+    ),
+    Video(
+        "agencies-tab",
+        "ActivitySim's models in your browser",
+        "1:02",
+        "in-your-browser",
+        "Pick one of ActivitySim's five examples on the page that runs in your browser, read Washington's model, and run its policy.",
+        commit="d229fee087f8eb63cea2b598f9b5fe028101fc32",
+        section="#activitysims-examples",
         group="videos-app",
     ),
     Video(

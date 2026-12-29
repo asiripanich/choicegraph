@@ -1,5 +1,5 @@
 name: mtc_region
-extends: examples/mtc_small
+extends: examples/mtc/loop
 inputs:
   links:
     file: WORK/links.parquet
@@ -8,6 +8,14 @@ inputs:
     file: WORK/transit_segments.parquet
   walk_links:
     file: WORK/walk_links.parquet
+map:
+  zones: WORK/data/bayarea_rtaz1454_rev1_WGS84.shp
+  nodes: WORK/nodes.parquet
+fetch:
+  the roads: null
+  the transit lines: null
+  the example's data: null
+  the shapes of the zones: null
 save:
   reasons:
     households:
@@ -22,12 +30,17 @@ run:
     steps:
     - activitysim
     - aequilibrae.assign
+- aequilibrae.users
 - activitysim.outputs
 steps:
   aequilibrae.free_flow:
     with:
       transit: null
   aequilibrae.assign:
+    with:
+      scale: 57.5038
+      transit: null
+  aequilibrae.road_users:
     with:
       scale: 57.5038
       transit: null

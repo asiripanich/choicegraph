@@ -4,6 +4,7 @@ variable PYODIDE names. What needs no browser is in tests/test_ui_tab.py."""
 
 import json
 import os
+import shutil
 import sys
 import threading
 import zipfile
@@ -14,6 +15,7 @@ from pathlib import Path
 import pytest
 
 import day_project
+import toll_city
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.workspace import Workspace
 
@@ -44,6 +46,15 @@ WHY = """async () => {
   const said = [];
   for (const id of ids) said.push(await get(`choice?run=base&id=${home}&choice=${encodeURIComponent(id)}`));
   return said.map(({ id, error, why, options }) => [id, error || why || (options ? "" : "no options")]);
+}"""
+FAILED = """() => {  // the answers that say the app itself went wrong, as one that asks for what no tab has
+  const real = window.fetch;
+  window.failed = [];
+  window.fetch = async (...asked) => {
+    const said = await real(...asked);
+    if (said.status >= 500) window.failed.push(await said.clone().text());
+    return said;
+  };
 }"""
 PHONE = """const real = window.matchMedia.bind(window);
 window.matchMedia = (what) => (what === "(pointer: coarse)" ? { matches: true, addEventListener() {} } : real(what));
@@ -101,13 +112,15 @@ def opened(browser, site):
         page.wait_for_selector(".in-tab:has-text('Everything runs in this tab'), .in-tab.wrong", timeout=120 * SECONDS)
         assert "Everything runs in this tab" in page.inner_text(".in-tab")
         page.wait_for_selector(".app")
+        page.evaluate(FAILED)
         return page
 
     go.page = page
     yield go
     print(page.url, page.inner_text("body"), sep="\n")  # pytest shows it when the test failed
+    failed = page.evaluate("window.failed ?? []")
     window.close()
-    assert wrong == []
+    assert (wrong, failed) == ([], [])
 
 
 def start(page, form: bool = False) -> None:
@@ -191,12 +204,40 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
     assert card.locator("canvas").count()
 
 
+def test_every_view_of_a_scenarios_results_is_worked_out_in_the_tab(opened, tmp_path):
+    city = toll_city.make(tmp_path / "city")
+    for name in ("base", "toll"):
+        toll_city.run(city, name, "" if name == "base" else name)
+    asked = {"base": "base", "runs": "toll", "run": "toll", "filters": "{}", "page": "test", "asked": "1"}
+    copy = shutil.copytree(
+        city, tmp_path / "copy"
+    )  # what it works out is kept in the run, and the tab has to do it itself
+    status, text = Answers(Workspace(copy)).to_question("dashboard/gains", asked)
+    here = json.loads(text)
+    assert status == 200 and here["groups"]
+
+    page = opened(city)
+    page.evaluate("location.hash = 'results?base=base&runs=toll'")
+    views = page.get_by_role("navigation", name="What to see of these runs").get_by_role("button")
+    views.first.wait_for()
+    assert "Who gains" in views.all_inner_texts()
+    for name in views.and_(page.locator(":enabled")).all_inner_texts():
+        views.filter(has_text=name).click()
+        page.wait_for_function("() => !document.querySelector('main [aria-busy=true], main .loading')")
+    views.filter(has_text="Who gains").click()
+    page.get_by_role("heading", name="Households lose").wait_for()
+    there = page.evaluate("async (q) => (await fetch(`/api/dashboard/gains?${new URLSearchParams(q)}`)).json()", asked)
+    amounts = lambda said: [g[a]["value"] for g in said["groups"] for a in ("money", "minutes", "as_before", "as_now")]
+    assert amounts(there) == pytest.approx(amounts(here), abs=1e-6)
+
+
 def test_another_example_is_a_page_of_its_own_with_its_own_data(opened, tmp_path):
     asked = []
     opened.page.on("request", lambda r: asked.append(r.url.rpartition("/")[2]))
-    page = opened(*(day_project.make(tmp_path / name) for name in ("myregion", "brisbane")))
+    page = opened(*(day_project.make(tmp_path / name) for name in ("myregion", "brisbane", "arc")))
     bar, chosen = page.locator(".in-tab"), page.get_by_label("Example")
-    assert chosen.locator("option").all_inner_texts() == ["San Francisco Bay Area", "Brisbane"]
+    assert chosen.locator("option").all_inner_texts() == ["San Francisco Bay Area", "Brisbane", "Atlanta"]
+    assert chosen.locator('optgroup[label="ActivitySim\'s examples"] option').all_inner_texts() == ["Atlanta"]
     assert "small Brisbane" not in bar.inner_text() and "brisbane.tar.gz" not in asked
 
     page.evaluate("location.hash = 'travel.trip_mode_choice'")

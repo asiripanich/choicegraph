@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
+import urllib.error
 import zipfile
 from pathlib import Path
 
@@ -16,6 +18,7 @@ import pytest
 from polars.testing import assert_frame_equal
 
 import day_project
+from choicegraph.cli import main
 from choicegraph.core.reporting import progress
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.settings.zone_files import parts
@@ -23,8 +26,9 @@ from choicegraph.errors import SpecError
 
 TAB = Path(__file__).resolve().parents[1] / "scripts" / "ui_tab"
 sys.path.insert(0, str(TAB))
+import agencies
 import build
-import lacks  # these three are found on the path set above
+import lacks  # these four are found on the path set above
 import tab
 
 
@@ -84,6 +88,7 @@ def test_a_zip_has_the_project_without_what_a_run_makes_again(tmp_path):
     root = tmp_path / "myregion"
     files = {"project.yaml", "scenarios/a.yaml", "inputs/skims.omx", "inputs/zones.csv", "inputs/own/manifest.json"}
     again = {"runs/base/run.json", "inputs/skims/manifest.json", "inputs/skims/skims.bin", ".choicegraph/kept"}
+    files.add(".choicegraph/taken_out.json")  # which steps the app took out, so that they can be put back there
     for name in files | again:
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(name)
@@ -153,6 +158,14 @@ def test_a_run_from_the_tab_ends_as_one_of_the_app_does(two_sides):
     beside = ask(app, "dashboard", base="base", runs="again", filters="{}")
     values = [r["values"] for p in beside["panels"] for r in p["alternatives"] if "again" in r["values"]]
     assert values and all(v["again"] == v[""] for v in values)
+
+
+def test_a_command_that_needs_a_process_says_that_a_tab_has_none(two_sides):
+    app, _, _ = two_sides
+    against = app.answers.workspace.against
+    with pytest.raises(SpecError, match="a browser tab has one process: .* choicegraph on your own computer"):
+        against.begin("", ["compare", "activitysim"], "")
+    assert against.status()["status"] == "none"
 
 
 def test_a_run_that_is_stopped_is_over_whatever_it_still_says(two_sides):
@@ -279,3 +292,67 @@ def test_data_of_brisbane_that_are_not_there_or_are_others_stop_the_build(tmp_pa
     monkeypatch.setattr(build, "fetch", gone)
     with pytest.raises(SystemExit, match="can't be fetched from https.*404.*small.py"):
         build.small_brisbane(tmp_path / "data")
+
+
+# ---------------------------------------------------------------------------- ActivitySim's examples
+def test_a_part_of_the_homes_is_kept_with_their_people(tmp_path):
+    (tmp_path / "homes.csv").write_text("HHID,Unnamed: 0,cars\n" + "".join(f"{i},0,1\n" for i in range(1, 9)))
+    (tmp_path / "people.csv").write_text("who,household_id\n" + "".join(f"{i},{i // 2}\n" for i in range(2, 14)))
+    tables = {"households": {"file": "homes", "rename": {"HHID": "household_id"}}, "persons": {"file": "people"}}
+    whole = {name: (tmp_path / f"{name}.csv").read_bytes() for name in ("homes", "people")}
+    agencies._cut(tmp_path, tables, 3)
+    homes, people = (pl.read_csv(tmp_path / f"{name}.csv") for name in ("homes", "people"))
+    assert homes.columns == ["HHID", "cars"] and len(homes) == 3
+    assert (
+        people["household_id"].unique().sort().equals(homes["HHID"], check_names=False)
+    )  # so 7 and 8, with nobody, are out
+    for name, body in whole.items():
+        (tmp_path / f"{name}.csv").write_bytes(body)
+    agencies._cut(tmp_path, tables, 3)
+    assert pl.read_csv(tmp_path / "homes.csv").equals(homes)  # the same ones each time
+
+
+def test_the_zones_of_washington_are_around_the_national_mall(tmp_path):
+    pytest.importorskip("pyproj")
+    zones = tmp_path / "zones.csv"
+    zones.write_text("TAZ,TAZXCRD,TAZYCRD\n1,1298543,446898\n")
+    agencies._on_the_earth(zones)
+    lon, lat = pl.read_csv(zones).select("lon", "lat").row(0)
+    assert (lon, lat) == (pytest.approx(-77.036, abs=0.02), pytest.approx(38.893, abs=0.02))
+
+
+def test_each_example_of_an_agency_has_a_name_and_says_that_it_is_a_small_part():
+    assert set(agencies.HOMES) == set(agencies.EXAMPLES) and set(agencies.HOMES) <= set(build.EXAMPLES)
+    assert all("say nothing about the region" in says for _, says in agencies.EXAMPLES.values())
+
+
+@pytest.fixture(scope="module")
+def examples(tmp_path_factory):
+    """ActivitySim's source package (55 MB), which CI keeps from one run to the next (tests/test_example_activitysim.py)."""
+    kept = Path(tempfile.gettempdir()) / "choicegraph-activitysim-source"
+    try:
+        return agencies.source(
+            Path(os.environ.get("CHOICEGRAPH_ACTIVITYSIM_SOURCE") or kept), tmp_path_factory.mktemp("source")
+        )
+    except (urllib.error.URLError, TimeoutError) as error:
+        if os.environ.get("CI"):
+            raise
+        pytest.skip(f"ActivitySim's source package can't be downloaded: {error}")
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("name", agencies.HOMES)
+def test_an_example_of_an_agency_is_ready_to_run_with_the_skim_store_alone(name, examples, tmp_path, capsys):
+    shapes = [tmp_path / part for part in build.SHAPEFILE]
+    for file in shapes:
+        file.write_text("", encoding="utf-8")
+    project = tmp_path / name
+    agencies.make(name, project, examples, shapes)
+    left = {p.name for p in (project / "inputs").iterdir()}
+    assert "skims" in left and not [file for file in left if file.endswith(".omx") or file.startswith("maz_to_maz")]
+    assert (project / "LICENSE-ActivitySim.txt").is_file() and str(tmp_path) not in (
+        project / "project.yaml"
+    ).read_text()
+    capsys.readouterr()
+    assert main(["lint", str(project)]) == 0
+    assert f"{name}: no problems" in capsys.readouterr().out

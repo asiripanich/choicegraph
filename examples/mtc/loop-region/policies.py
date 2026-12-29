@@ -1,9 +1,9 @@
 """Transport projects and policies to try on the region: one scenario each, for a project that build.py made.
 
-    uv run python examples/mtc_region/policies.py WORK           # writes WORK/project/scenarios and WORK/policies
+    uv run python examples/mtc/loop-region/policies.py WORK           # writes WORK/project/scenarios and WORK/policies
     uv run choicegraph run WORK/project --name base
     uv run choicegraph run WORK/project --scenario downtown_charge
-    uv run python examples/mtc_region/check_policies.py WORK     # what moved, and whether it is what we expected
+    uv run python examples/mtc/loop-region/check_policies.py WORK     # what moved, and whether it is what we expected
 
 Build the project with `--calibrated --shadow-pricing --other-traffic --transit`. The scenarios change what a planner would
 change: a cost, a fare, the network's files, the land use, or who lives and works where. POLICIES.md says what each one is for.
@@ -23,7 +23,7 @@ import polars as pl
 import yaml
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1] / "benchmarks" / "aequilibrae"))
+sys.path.insert(0, str(HERE.parents[2] / "benchmarks" / "aequilibrae"))
 import network
 
 from choicegraph.omx import write_omx
@@ -288,12 +288,14 @@ def main() -> None:
     work = cli.parse_args().work.resolve()
     folder = work / "project" / "scenarios"
     if not (work / "project" / "project.yaml").exists():
-        raise SystemExit(f"{work / 'project'}: no project there; build it with examples/mtc_region/build.py")
+        raise SystemExit(f"{work / 'project'}: no project there; build it with examples/mtc/loop-region/build.py")
     folder.mkdir(exist_ok=True)
     made = scenarios(work)
     for name, changes in made.items():
         text = yaml.safe_dump(changes, sort_keys=False, width=120)
-        (folder / f"{name}.yaml").write_text(f"# made by examples/mtc_region/policies.py\n{text}", encoding="utf-8")
+        (folder / f"{name}.yaml").write_text(
+            f"# made by examples/mtc/loop-region/policies.py\n{text}", encoding="utf-8"
+        )
     print(f"{len(made)} scenarios in {folder}: {', '.join(made)}")
 
 

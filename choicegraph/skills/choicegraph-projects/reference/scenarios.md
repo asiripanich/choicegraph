@@ -26,7 +26,7 @@ Here it is one small file.
 
 ## Write one
 
-`examples/mtc_small/scenarios/dearer_driving.yaml` makes driving dearer:
+`examples/mtc/loop/scenarios/dearer_driving.yaml` makes driving dearer:
 
 ```yaml
 # scenarios/dearer_driving.yaml
@@ -157,8 +157,8 @@ $ choicegraph compare dearer_driving
 dearer_driving beside base
 
                               base  dearer_driving           change               range
-seconds                       20.4            22.9    +2.5 (+12.3%)                   -  
-peak memory (GB)             0.485           0.479   -0.006 (-1.2%)                   -  
+seconds                       16.1            18.4    +2.3 (+14.3%)                   -  
+peak memory (GB)             0.474           0.468   -0.006 (-1.3%)                   -  
 trips in the matrices       35,716          35,754    +37.8 (+0.1%)                   - *
 tours                       18,868          18,855      -13 (-0.1%)      -0.2% to +0.1% ?
 trips                       47,279          47,192      -87 (-0.2%)     -0.3% to -0.04%  
@@ -313,7 +313,7 @@ shadow prices: start from those of runs/base; --cold starts afresh
 ```
 
 **A [loop](loops.md)** between demand and supply starts from the base's final road times, which saves passes when the scenario leaves
-the roads much as they were. On `examples/mtc_small` (5,000 households) the base takes 3 passes and a scenario that changes nothing 2.
+the roads much as they were. On `examples/mtc/loop` (5,000 households) the base takes 3 passes and a scenario that changes nothing 2.
 `dearer_driving` takes 4 with or without this start, as a handful of its about 350 car trips can add a pass.
 The two `dearer_driving` runs ended 1.3% apart in vehicle hours.
 

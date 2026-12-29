@@ -54,7 +54,7 @@ def run_starter(folder: Path) -> None:
 
 
 def toy_roads(zones: int = ZONES) -> pl.DataFrame:
-    """A small road network for the slice's zones, in the columns of the MTC network (see mtc_small's links table).
+    """A small road network for the slice's zones, in the columns of the MTC network (see examples/mtc/loop's links table).
 
     Zone `z` (a centroid, node `z`) joins a junction (node 2000 + `z`) by a free connector. Junctions lie on a square
     grid and each joins its neighbours on a road that congests. It is invented, not MTC's: only to test that the
@@ -90,7 +90,7 @@ def toy_roads(zones: int = ZONES) -> pl.DataFrame:
 
 
 def toy_transit(zones: int = ZONES) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """Transit for toy_roads' grid, in the columns of the MTC transit tables (see mtc_small's transit_segments):
+    """Transit for toy_roads' grid, in the columns of the MTC transit tables (see examples/mtc/loop's transit_segments):
     a bus along each row and each column of junctions and a train down the first column, both ways, and walks on
     every road.
     Invented, as the roads are."""

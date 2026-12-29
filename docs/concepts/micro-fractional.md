@@ -25,13 +25,13 @@ The log then holds one row per chooser and option, and `shares()` gives the same
 
 ## Try it: car ownership by segment
 
-The example `examples/mtc_segments` in the repository groups the 5,000 households of ActivitySim's prototype_mtc into
+The example `examples/mtc/shares` in the repository groups the 5,000 households of ActivitySim's prototype_mtc into
 1,477 segments of households that are alike, and gives each the probability of every number of cars. In a copy of the
 repository, this brings the example's data (4 MB, once) and runs it:
 
 ```console
-$ curl -fsSL --create-dirs --output-dir examples/mtc_segments/inputs --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
-$ choicegraph run examples/mtc_segments --mode fractional --name base
+$ curl -fsSL --create-dirs --output-dir examples/mtc/shares/inputs --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
+$ choicegraph run examples/mtc/shares --mode fractional --name base
 ```
 
 ```{raw} html

@@ -25,10 +25,6 @@ import json
 import os
 import re
 import secrets
-import subprocess
-import sys
-import tempfile
-import time
 import warnings
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -38,9 +34,8 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import polars as pl
 
-from ...errors import ChoicegraphError, SpecError
+from ...errors import SpecError
 from ...machine.files import insist
-from ...machine.spawn import python
 from ...spec import ChoiceModel
 from ..packages.decl import HOUSEHOLDS, Declarations
 from ..packages.depends import to_load
@@ -57,6 +52,7 @@ from ..settings.extends import package_files
 from ..steps.steps import ModelStep
 from ..world.layout import Layout
 from ..world.links import link_path
+from . import apart, uncounted
 
 if TYPE_CHECKING:
     from ...engine import BoundModel
@@ -65,7 +61,6 @@ if TYPE_CHECKING:
 FOLDER = "benefits"  # in the run's state/
 MOST = 100_000  # households that are asked: evenly many of a larger run's, as their answers take minutes
 CHUNK = 10_000  # households whose trips go through the model at once
-WHY = "error: "
 STARTERS = "projects"  # the folder of an installed extension that holds whole projects, not files of its own package
 BLOCK = re.compile(rb"^benefits[ \t]*:", re.MULTILINE)
 NONE = "none of its models says what a dollar or a minute is worth (benefits: in the spec of its trip mode choice)"
@@ -85,6 +80,7 @@ class Found:
     notes: list[str]
     homes: tuple[int, int]  # the households that were asked, and those that the run has
     left_out: tuple[int, int]  # choosers of the two runs with nothing left to choose from, and all of them
+    uncounted: list[str]  # what the scenario changes that is not in these amounts (dashboard.uncounted)
 
 
 def model_of(decl: Declarations) -> tuple[str, ModelStep, ChoiceModel] | None:
@@ -143,14 +139,15 @@ def people(base: Results, run: Results, given_up: Callable[[], bool] = lambda: F
     if why := why_not(base, run):
         raise SpecError(why)
     told = [[str(one.folder), one.meta.get("key"), one.meta.get("ended")] for one in (base, run)]
-    code = Path(__file__).read_text(encoding="utf-8")  # another choicegraph may say it in another way
+    # another choicegraph may say it in another way
+    code = [Path(file).read_text(encoding="utf-8") for file in (__file__, uncounted.__file__)]
     key = hashlib.sha256(json.dumps([told, code]).encode()).hexdigest()[:24]
     kept = Layout(run.folder).state / FOLDER / f"{key}.parquet"
     if not kept.exists():
         kept.parent.mkdir(parents=True, exist_ok=True)
         new = kept.with_name(f"{key}-{secrets.token_hex(4)}.part")  # two pages may ask for it at once
         try:
-            if not _in_its_own_process([str(base.folder), str(run.folder), str(new)], given_up):
+            if not apart.work(__name__, [str(base.folder), str(run.folder), str(new)], given_up):
                 return None
             insist(lambda: os.replace(new, kept), kept.parent)
         finally:
@@ -158,31 +155,6 @@ def people(base: Results, run: Results, given_up: Callable[[], bool] = lambda: F
     about: dict[str, Any] = json.loads(pl.read_parquet_metadata(kept)["about"])
     about |= {k: tuple(about[k]) for k in ("homes", "left_out")}
     return Found(**about, each=pl.read_parquet(kept))
-
-
-def _in_its_own_process(args: list[str], given_up: Callable[[], bool]) -> bool:
-    """Work it out in a process whose memory goes back when it is done; False when it was given up."""
-    with tempfile.TemporaryFile("w+", encoding="utf-8") as out:
-        child = subprocess.Popen(
-            python("-m", "choicegraph.core.dashboard.benefits", *args),
-            stdin=subprocess.DEVNULL,
-            stdout=out,
-            stderr=subprocess.STDOUT,
-        )
-        try:
-            while child.poll() is None:
-                if given_up():
-                    return False
-                time.sleep(0.05)
-        finally:
-            if child.poll() is None:
-                child.kill()
-                child.wait()
-        if child.returncode:
-            out.seek(0)
-            said = out.read().strip().splitlines() or [f"it ended with code {child.returncode}"]
-            raise SpecError(said[-1].removeprefix(WHY))
-    return True
 
 
 # --------------------------------------------------------------------------- working it out
@@ -235,7 +207,9 @@ def worked_out(base: Path, run: Path) -> Found:
     added = pl.concat(parts).group_by("household", "person").agg(pl.all().sum()).sort("household", "person")
     notes += _of_prices(sides[1])
     of = (len(asked), len(homes[0]))
-    return Found(package, step.label, model.choosers, whose, added, list(dict.fromkeys(notes)), of, (gone, rows))
+    notes = list(dict.fromkeys(notes))
+    left = uncounted.changes(sides[0], sides[1], step)
+    return Found(package, step.label, model.choosers, whose, added, notes, of, (gone, rows), left)
 
 
 def asked_of(homes: pl.Series) -> pl.Series:
@@ -414,9 +388,9 @@ def _by_person(p: Project, table: str, whose: str, each: pl.DataFrame, taken: st
     )
 
 
-def _main() -> None:
-    base, run, to = map(Path, sys.argv[1:4])
-    found = worked_out(base, run)
+def main(base: str, run: str, to: str) -> None:
+    """`worked_out`, into the file that `people` reads."""
+    found = worked_out(Path(base), Path(run))
     about = {
         "package": found.package,
         "step": found.step,
@@ -425,13 +399,10 @@ def _main() -> None:
         "notes": found.notes,
         "homes": list(found.homes),
         "left_out": list(found.left_out),
+        "uncounted": found.uncounted,
     }
     found.each.write_parquet(to, metadata={"about": json.dumps(about)})
 
 
 if __name__ == "__main__":
-    try:
-        _main()
-    except (ChoicegraphError, OSError) as exc:
-        print(f"{WHY}{str(exc).splitlines()[0]}")
-        sys.exit(1)
+    apart.answer(main)

@@ -31,7 +31,7 @@ know of. This page lists what works today, what is experimental and what is miss
 - **Demand and supply loop.** [AequilibraE road assignment](extensions/aequilibrae.md) and walk to transit skims from the lines, each
   pass. Fares and drive to transit skims stay the input ones.
 - **The whole Bay Area**, 2.9 million households, with the loop, on 4 cores and 16 GB
-  ([figures](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region)), beside
+  ([figures](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop-region#the-whole-region)), beside
   [953 counted road links and 182 targets](bay-area.md) of the region's surveys.
 - **Every core, within the memory.** A large run divides its households into blocks by itself, with the same choices
   ([how](workers-memory-chunks.md)). `--memory` and `--workers` overrule it. Every run on a machine shares one copy of the [skims](skims.md).
@@ -62,16 +62,16 @@ whole Bay Area, 2.9 million households, was run on Windows with 4 cores and 16 G
   day on a map, with the reasons for each choice. Tests click through it in Chrome, Edge and Firefox, and in WebKit, the engine of Safari.
 - **Estimation (experimental).** [`choicegraph estimate NAME`](estimation.md) fits plain and nested logit models
   to a survey, with their nest scales and size terms, destinations over every zone or a sample, tour scheduling,
-  day patterns, joint tour participation, trip destination, vehicle type and vehicle allocation. It is checked on ActivitySim's [example survey](examples.md#mtc_estimation), which a model
+  day patterns, joint tour participation, trip destination, vehicle type and vehicle allocation. It is checked on ActivitySim's [example survey](examples.md#mtcestimate), which a model
   run made, and has fitted 28 models to [a real one](brisbane-estimates.md), South East Queensland's. The [browser app](ui-estimate.md) sets one up, fits it and accepts it.
 
 ## Limits
 
-- **A link to a person of another household, in blocks.** Rows of an input that link two households, such as a friend or a
-  driver, can't be used when several blocks run at once, and with `--blocks` what a step reads through the link can be empty.
-  Use `--blocks 1` for a project whose models read through one ([more](workers-memory-chunks.md#blocks-blocks)).
-- **One model at a time from Python.** `cg.model(name)` can't yet call origin-destination choices or leg departures
-  ([what it covers](models/call.md#which-models)).
+- **People linked across households need one block.** Say that your persons file names a friend of each person, and a model reads the friend's
+  workplace. A large run divides the households into [blocks](workers-memory-chunks.md#blocks-blocks), and the friend may be in another one, where it can't
+  be seen. The run then stops, or finds an empty value. Use `--blocks 1` for such a project.
+- **From Python, a few kinds of model can't be called by themselves.** `cg.model(name)` covers all but origin-destination choices and leg departures
+  ([what it covers](models/call.md#which-models)). Run the project, and read what they chose in its tables.
 - **ActivitySim.** The [coverage page](extensions/activitysim/coverage.md#gaps) lists every known difference.
 
 ## Not yet

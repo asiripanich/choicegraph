@@ -9,6 +9,7 @@ derived column in entities.yaml:
                  trip_num       1, 2, ... along the way out, and again along the way back
                  trip_mode      how it is made
                  purpose        what it is for
+                 escort_participants  the children in the car, the same words on the driver's trip and on each child's
     tours        tour_type      what the tour is for
                  tour_category  atwork for one made from the workplace, during another tour
                  tour_mode
@@ -38,6 +39,7 @@ from .minutes import Leg, Placed, placed
 from .opened import OpenRun
 
 OUTBOUND, NUMBER, MODE, PURPOSE = "outbound", "trip_num", "trip_mode", "purpose"
+RIDERS = "escort_participants"
 MINUTES, USES_CAR = "minutes", "uses_car"
 KIND, CATEGORY, TOUR_MODE, CAR = "tour_type", "tour_category", "tour_mode", "car"
 CARS = "auto_ownership"
@@ -61,6 +63,7 @@ class Trip:
     uses_car: bool | None  # None: the project does not say
     clock: float | None  # the hour of the day at which its period begins; None: not known
     at: Placed | None = None
+    riders: str | None = None  # the children in the car of an escort trip, the driver's or a child's own
     home: bool = False  # whether its purpose is home, by its name or by what `codes:` says of it
 
 
@@ -114,7 +117,7 @@ def read(run: OpenRun, part: Project) -> Day:
     if t.trips is None:
         notes.append("this project has no trips from zone to zone, so there is no day to draw, only the choices")
     elif len(legs) == len(trips):
-        times = placed(legs, [*order.values(), *_same_car(tours, trips)])
+        times = placed(legs, [*order.values(), *_same_car(tours, trips)], _in_one_car(trips.values()))
         trips = {k: replace(trip, at=times[k]) for k, trip in trips.items()}
         stays = {person: _stays(zone, [trips[k] for k in order[person]], tours) for person in people}
     elif trips:
@@ -174,7 +177,7 @@ def _trips(run: OpenRun, part: Project, tours: Mapping[int, Tour], notes: list[s
     t = run.tables
     if t.trips is None:
         return {}
-    rows = run.rows(part, t.trips, (DEPART, OUTBOUND, NUMBER, MODE, PURPOSE, USES_CAR))
+    rows = run.rows(part, t.trips, (DEPART, OUTBOUND, NUMBER, MODE, PURPOSE, RIDERS, USES_CAR))
     if MINUTES in run.decl.entities[t.trips].derived:  # on its own, as it reads the skims, which may be gone
         rows = _beside(rows, run.rows(part, t.trips, (MINUTES,), notes), MINUTES)
     elif rows.height and MINUTES not in rows.columns:
@@ -209,6 +212,7 @@ def _trips(run: OpenRun, part: Project, tours: Mapping[int, Tour], notes: list[s
             i if row.get(NUMBER) is None else int(row[NUMBER]),
             row.get(USES_CAR),
             None if hour is None else run.hours.get(hour),
+            riders=_text(row.get(RIDERS)) or None,
             home=(_text(row.get(PURPOSE)) or "").lower() in homes,
         )
     if strange:
@@ -261,15 +265,27 @@ def _same_car(tours: Sequence[Tour], trips: Mapping[int, Trip]) -> list[tuple[in
     return [(back[-1].id, out[0].id) for back, out in turns if (back[-1].hour or 0) <= (out[0].hour or 0)]
 
 
+def _in_one_car(trips: Iterable[Trip]) -> list[list[int]]:
+    """The trips that are one ride: the driver's to a school, and that of each child in the car. The run has a trip for each
+    of them, where a tour made together has one for all."""
+    of: dict[tuple, list[int]] = {}
+    for trip in trips:
+        if trip.riders is not None:
+            of.setdefault((trip.riders, trip.outbound, trip.clock, trip.destination), []).append(trip.id)
+    return sorted(sorted(ride) for ride in of.values())
+
+
 def _legs(trips: Iterable[Trip]) -> list[Trip]:
     """The trips of a tour, the way out before the way back."""
     return sorted(trips, key=lambda trip: (not trip.outbound, trip.number, trip.id))
 
 
-def _hours(tour: Tour, trips: Iterable[Trip]) -> tuple[int, int, int]:
-    """What the tours of a household go by, one after another."""
-    hours = [trip.hour for trip in trips if trip.tour == tour.id and trip.hour is not None]
-    return min(hours, default=0), max(hours, default=0), tour.id
+def _hours(tour: Tour, trips: Iterable[Trip]) -> tuple[int, int, bool, int]:
+    """What the tours of a household go by, one after another. Of two in the same hours, the one that only brings children home
+    comes last: somebody has taken them there before."""
+    its = [trip for trip in trips if trip.tour == tour.id]
+    hours, ways = [trip.hour for trip in its if trip.hour is not None], {trip.outbound for trip in its if trip.riders}
+    return min(hours, default=0), max(hours, default=0), ways == {False}, tour.id
 
 
 def _stays(home: int | None, trips: Iterable[Trip], tours: Sequence[Tour]) -> list[Stay]:

@@ -1,4 +1,4 @@
-"""examples/mtc_small: the MTC starter project with a road assignment loop. It lints clean without
+"""examples/mtc/loop: the MTC starter project with a road assignment loop. It lints clean without
 its data, and keeps the starter's models, so it can't drift from them."""
 
 from pathlib import Path
@@ -11,7 +11,7 @@ from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings.project_decl import ProjectDecl
 
 STARTER = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
-EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "mtc_small"
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "mtc" / "loop"
 
 
 @pytest.fixture(scope="module")

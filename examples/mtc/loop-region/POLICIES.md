@@ -1,17 +1,17 @@
 # Projects and policies to try on the whole region
 
-Seventeen changes that a planning team might ask about, each as one [scenario](../../docs/scenarios.md) for the project that `build.py` makes.
+Seventeen changes that a planning team might ask about, each as one [scenario](../../../docs/scenarios.md) for the project that `build.py` makes.
 They are a stress test: do the results move the way a planner would expect, on every household of the Bay Area, with the roads and the
 transit lines in the loop?
 
 ```bash
-uv run python examples/mtc_region/build.py WORK --households all --calibrated --shadow-pricing --other-traffic --transit
-uv run python examples/mtc_region/policies.py WORK               # writes the scenarios and their input files
+uv run python examples/mtc/loop-region/build.py WORK --households all --calibrated --shadow-pricing --other-traffic --transit
+uv run python examples/mtc/loop-region/policies.py WORK               # writes the scenarios and their input files
 cd WORK/project
 choicegraph run --name base                                      # once
 choicegraph run --scenario downtown_charge --option save.state=false
 choicegraph compare downtown_charge                              # every figure beside the base run
-python examples/mtc_region/check_policies.py WORK                # from the repository: "ok" or "LOOK" for each run that has finished
+python examples/mtc/loop-region/check_policies.py WORK                # from the repository: "ok" or "LOOK" for each run that has finished
 ```
 
 `save.state=false` keeps a scenario's results only, which saves most of the disk. Keep the base run whole: the scenarios start from its

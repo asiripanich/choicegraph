@@ -88,11 +88,10 @@ ai-chat
 :hidden:
 :caption: Examples
 
-MTC loop <mtc-loop>
-ActivitySim's models <activitysim-models>
 All examples <examples>
 The Bay Area <bay-area>
-Build a model from open data (Brisbane) <brisbane>
+Brisbane, from open data <brisbane>
+ActivitySim's models <activitysim-models>
 ```
 
 ```{toctree}

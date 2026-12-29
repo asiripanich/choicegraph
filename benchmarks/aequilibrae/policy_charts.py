@@ -1,4 +1,4 @@
-"""Draw what the policies did, for docs/bay-area-policies.md: the runs of examples/mtc_region/policies.py beside the base run.
+"""Draw what the policies did, for docs/bay-area-policies.md: the runs of examples/mtc/loop-region/policies.py beside the base run.
 
     uv run python benchmarks/aequilibrae/policy_charts.py WORK OUT [--small RESULTS]
 
@@ -17,9 +17,9 @@ from pathlib import Path
 import polars as pl
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "docs"), str(ROOT / "examples" / "mtc_region")]
+sys.path[:0] = [str(ROOT / "docs"), str(ROOT / "examples" / "mtc" / "loop-region")]
 import network
-from _look import FONT, token
+from _look import FONT, over, token
 from check_policies import EXPECTED, GEARY, NOT_DRIVING, TRANSIT, figures
 from policies import region_scale
 
@@ -258,10 +258,9 @@ class Ground:
         return f'<path d="{"".join(drawn)}" stroke="{colour}" stroke-width="{thick}" stroke-linecap="round" fill="none" opacity="{opacity}"/>'
 
     def cities(self) -> list[str]:
-        halo = f' stroke="{PAPER}" stroke-width="3" paint-order="stroke"'
         west, south, east, north = self.box
         return [
-            text(*self.at(x, y), city, "middle", INK, halo)
+            over(text(*self.at(x, y), city, "middle", INK), 3)
             for city, (x, y) in CITIES.items()
             if west < x < east and south < y < north
         ]
