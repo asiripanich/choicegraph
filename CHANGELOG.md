@@ -29,6 +29,8 @@ can change between releases, and no compatibility shims are kept.
   whole of SANDAG has 24,333 zones and 14,000 chunks, so that came to 2.7 GB for each process, and the run stopped there.
 - **Processes that compile the same loop at the same moment no longer mix up what Numba keeps.** The kept machine code of a skim lookup could then stand under the types of another, and every run stopped with
   `can't unbox array from PyObject into native value` until the cache folder was deleted. This was rare. A cache that is mixed up already mends itself: what does not fit is compiled again.
+- **A new number of a model gets the name that was typed.** Where half of the model's names begin with the same word, the list put that word in front. In MTC's workplace location `p.same_county` was offered as `dist_same_county`, and **Save**
+  wrote `same_county`. A name that the app makes up begins with `coef_` where the others do, and no longer with `dist_` or `size_`.
 - **The small buttons under a formula that is being written show all of their word.** Under **Go on with**, ×, +, − and / were cut off on the right, and `and` and `or` read `a..` and `o`.
 - **`choicegraph list` shows the sample of the runs behind a question**, such as `choicegraph compare NAME --parts`. It said `all` also where they had 1,000 households.
 
