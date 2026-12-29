@@ -27,7 +27,7 @@ Translink publishes how often its cards and tickets are used. No target knows of
 
 ![Boardings of buses, trains, trams and ferries on a weekday, in thousands, by tickets and in the run before and after](_static/brisbane/boardings.svg)
 
-**The total is 10% too high**: 649,000 boardings, and 592,000 by the tickets. Before the calibration it was 20% too high. And the day has the
+**The total is 10% too high**: 649,000 boardings, and 592,000 by the tickets. Before the calibration it was 18% too high. And the day has the
 wrong shape: too many board in the two peaks, and too few in the middle of the day and in the evening. The survey has the same fault. It has 25% of its riders on
 transit between 8:30 and 15:00, and the tickets have 33%. A calibration to a survey copies what the survey misses, and only another
 source can show it. Visitors to the city are one group that no household survey asks.
