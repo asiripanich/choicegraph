@@ -473,6 +473,25 @@ def test_options_and_nests_are_moved_added_and_taken_out(app, page, city):
     sees(page, "Every step fits", "header")
 
 
+def test_what_an_edit_wrote_shows_with_its_answer_and_not_before(app, page):
+    """Else the options of a new nest are still picked while it shows, and the next move takes them along."""
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("navigation", name="Parts of the model").get_by_role("button", name="Nests").click()
+    for name in ("Walk", "Bike"):
+        page.locator(".lf", has_text=name).click()
+    page.get_by_label("New nest").fill("active")
+    answers = []
+    page.route("**/api/edit", lambda route: answers.append((route, route.fetch())))
+    with page.expect_response("**/api/step?*"):  # the page sees that the files changed, and reads the step again
+        page.get_by_role("button", name="Make a nest of them").click()
+    page.evaluate("() => new Promise((go) => setTimeout(go, 100))")
+    assert not page.locator('[data-nest="active"]').count()
+    ((route, answer),) = answers
+    route.fulfill(response=answer)
+    page.get_by_label("active, nest scale").wait_for()
+    assert not page.locator(".lf.on").count()
+
+
 def questions(page) -> list[str]:
     """What the page asks before it lets something go, from now on. The answer is always to stay."""
     asked: list[str] = []
@@ -935,6 +954,7 @@ def test_the_names_of_a_formula_show_in_words_as_names_or_as_the_text_of_the_fil
     how = page.get_by_role("group", name="How the names show")
     assert term.inner_text().split() == ["β", "b", "pass", "×", "transit", "pass"]
     term.locator(".pill").first.click()
+    page.locator(".sheet").focus()  # where Safari on a Mac puts the keyboard when a button is clicked
     how.get_by_role("button", name="Names").click()  # while it is written: that goes on
     page.locator(".fline .pill.mono", has_text="transit_pass").wait_for()
     how.get_by_role("button", name="Text").click()
