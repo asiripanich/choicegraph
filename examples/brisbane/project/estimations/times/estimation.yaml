@@ -2,11 +2,13 @@
 survey: ../../../survey
 models:
   mandatory_tour_scheduling_school:
+  school_run_hours:
   joint_tour_scheduling:
   non_mandatory_tour_scheduling:
   atwork_subtour_scheduling:
 parameters:   # each coefficient by itself
 - {rows: {mandatory_tour_scheduling_school: "*"}, group: each}
+- {rows: {school_run_hours: "*"}, group: each}
 - {rows: {joint_tour_scheduling: "*"}, group: each}
 - {rows: {non_mandatory_tour_scheduling: "*"}, group: each}
 - {rows: {atwork_subtour_scheduling: "*"}, group: each}

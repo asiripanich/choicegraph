@@ -114,7 +114,7 @@ hours_6_to_7,eatout,0
 hours_6_to_7,othmaint,0
 hours_6_to_7,social,0
 hours_6_to_7,othdiscr,0
-hours_8_up,shopping,0
+hours_8_up,shopping,-3.3
 hours_8_up,eatout,-5.3
 hours_8_up,othmaint,0
 hours_8_up,social,0

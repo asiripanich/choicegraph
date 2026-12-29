@@ -1,15 +1,15 @@
 $ choicegraph compare faster_transit.models
 [1mfaster_transit.models beside models[0m
 
-[2m                              models  faster_transit.models             change               range[0m
+[2m                         models  faster_transit.models          change               range[0m
 
 [1mtrips_by_mode (share)[0m
-  BIKE                          1.4%                   1.3%           [31m-0.1 pts[0m   [2m-0.1 to -0.03 pts  [0m
-  DRIVEALONE                   46.3%                  45.8%           [31m-0.5 pts[0m    [2m-0.6 to -0.4 pts  [0m
-  KISS_RIDE                     0.6%                   0.7%           [32m+0.1 pts[0m   [2m+0.04 to +0.1 pts  [0m
-  PARK_RIDE                     1.3%                   1.5%           [32m+0.2 pts[0m    [2m+0.2 to +0.3 pts  [0m
-  SHARED2                      22.6%                  22.4%           [31m-0.2 pts[0m    [2m-0.3 to -0.2 pts  [0m
-  SHARED3                      16.1%                  16.0%           [31m-0.2 pts[0m    [2m-0.2 to -0.1 pts  [0m
-  WALK                          7.4%                   7.4%          [2m-0.03 pts[0m    [2m-0.1 to 0.00 pts ?[0m
-  WALK_TRANSIT                  3.0%                   3.7%           [32m+0.7 pts[0m    [2m+0.7 to +0.8 pts  [0m
+  BIKE                     1.4%                   1.4%       [31m-0.05 pts[0m   [2m-0.1 to -0.02 pts  [0m
+  DRIVEALONE              46.0%                  45.6%        [31m-0.5 pts[0m    [2m-0.5 to -0.4 pts  [0m
+  KISS_RIDE                0.7%                   0.8%        [32m+0.1 pts[0m   [2m+0.05 to +0.1 pts  [0m
+  PARK_RIDE                1.4%                   1.6%        [32m+0.2 pts[0m    [2m+0.2 to +0.3 pts  [0m
+  SCHOOL_BUS               0.9%                   0.9%       [31m-0.03 pts[0m    [2m-0.1 to 0.00 pts  [0m
+  SHARED2                 21.7%                  21.4%        [31m-0.2 pts[0m    [2m-0.3 to -0.2 pts  [0m
+  SHARED3                 17.0%                  16.8%        [31m-0.2 pts[0m    [2m-0.3 to -0.1 pts  [0m
+  WALK_TRANSIT             3.1%                   3.8%        [32m+0.7 pts[0m    [2m+0.6 to +0.8 pts  [0m
 [2m  and 2 rows that changed less[0m

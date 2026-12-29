@@ -10,8 +10,8 @@ $ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --w
     python examples/brisbane/build.py --estimate --calibrate
 ```
 
-It downloads the files, makes the tables (10 minutes), fits all the models in order from their starting values (8 minutes more),
-lets them [make their own traffic](brisbane-roads.md) (20 minutes more), calibrates them on those travel times in five stages (44 minutes more), and prints the largest difference from the values in the repository, model by model.
+It downloads the files, makes the tables (10 minutes), fits all the models in order from their starting values (7 minutes more),
+lets them [make their own traffic](brisbane-roads.md) (20 minutes more), calibrates them on those travel times in six stages (45 minutes more), and prints the largest difference from the values in the repository, model by model.
 The errors of the new estimates are in `work/estimate/project/estimations/`, for [the study](how-sure.md#brisbane-a-forecast-with-its-range).
 
 ## Will the numbers be the same?

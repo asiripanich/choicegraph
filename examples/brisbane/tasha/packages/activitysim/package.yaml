@@ -2,7 +2,7 @@
 # the tours from work. When, where and how people do what they do comes from ../tasha.
 steps:
   accessibility: [accessibility]
-  long_term: [auto_ownership, school_location, work_from_home, workplace_location, telecommute_frequency]
+  long_term: [auto_ownership, school_location, siblings, work_from_home, workplace_location, telecommute_frequency]
   daily_pattern: [cdap, mandatory_tour_frequency]
   joint_tours: [joint_tour_frequency, joint_tour_composition, joint_tour_participation]
   atwork_subtours: [atwork_subtour_frequency, atwork_subtour_destination, atwork_subtour_scheduling, atwork_subtour_mode_choice]

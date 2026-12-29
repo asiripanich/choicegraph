@@ -5,6 +5,7 @@ run: [activitysim]
 skims: skims.omx
 inputs:
   zones: {file: zones}
+  school_times: {file: school_times}
   households: {file: households}
   persons: {file: persons, links: {household: household_id}}
 map:                             # what the maps of `choicegraph ui` draw; no run reads it
@@ -29,6 +30,7 @@ coefficients:
   atwork_subtour_scheduling: coefficients/atwork_subtour_scheduling.csv
   non_mandatory_tour_scheduling: coefficients/non_mandatory_tour_scheduling.csv
   joint_tour_scheduling: coefficients/joint_tour_scheduling.csv
+  school_run_hours: coefficients/school_run_hours.csv
   mandatory_tour_scheduling_school: coefficients/mandatory_tour_scheduling_school.csv
   non_mandatory_tour_frequency: coefficients/non_mandatory_tour_frequency.csv
   joint_tour_participation: coefficients/joint_tour_participation.csv
@@ -36,6 +38,8 @@ coefficients:
   joint_tour_frequency: coefficients/joint_tour_frequency.csv
   mandatory_tour_frequency: coefficients/mandatory_tour_frequency.csv
   cdap: coefficients/cdap.csv
+  school_ride_back: coefficients/school_ride_back.csv
+  school_ride_there: coefficients/school_ride_there.csv
   trip_mode_choice: coefficients/trip_mode_choice.csv
   tour_mode_choice: coefficients/tour_mode_choice.csv
   telecommute_frequency: coefficients/telecommute_frequency.csv

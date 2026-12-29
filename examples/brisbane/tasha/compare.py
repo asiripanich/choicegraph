@@ -9,7 +9,7 @@ kept aside, and writes `compare.csv` in the run's folder: one row for each `meas
 - How much people go out, how, how far and when, as in ../check.py.
 - How far the shares of every summary are from that third. Two halves of one survey are never the same, so the rest of the survey is
   there too: no model can be expected to come nearer than that.
-- Whether a day can really be lived: homes with more cars out than they own, children who are driven to school while nobody of the
+- Whether a day can really be lived: homes with more cars out than they own, children who are driven somewhere while nobody of the
   home drives, and how many stops people make on a tour."""
 
 from __future__ import annotations
@@ -24,26 +24,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import check
 
-IN_CAR = ["DRIVEALONE", "SHARED2", "SHARED3"]
 SIDES = ["survey", "calibrated", "tasha"]
-
-
-def rides(t: dict[str, pl.DataFrame]) -> pl.DataFrame:
-    """Of the trips by car between home and school that children make as passengers, the share in whose hour someone of the home drives."""
-    words = lambda of: pl.col(of).cast(pl.String)
-    tours = t["tours"].select(
-        "tour_id", "person_id", school=words("tour_type") == "school", drives=words("tour_mode").is_in(check.OWN_CAR)
-    )
-    people = t["persons"].select("person_id", "household_id", "age").join(t["households"], on="household_id")
-    trips = t["trips"].drop("person_id", strict=False).join(tours, on="tour_id").join(people, on="person_id")
-    trips = trips.with_columns(words("trip_mode"), words("purpose")).filter(pl.col("trip_mode").is_in(IN_CAR))
-    child = trips.filter((pl.col("age") < 16) & pl.col("school") & pl.col("purpose").is_in(["school", "home"]))
-    drives = trips.filter("drives").select("household_id", "depart", driver=True).unique()
-    child = child.filter(~pl.col("drives")).join(drives, on=["household_id", "depart"], how="left")
-    share = child.filter("driver")["w"].sum() / child["w"].sum()
-    return pl.DataFrame(
-        {"group": ["children's rides to and from school with a driver of the home on the road"], "n": [share]}
-    )
+# counts without the tours that are only for a school, which are no kind of their own here
+WITHOUT_SCHOOL_RUNS = ["own_tours_for", "modes_chosen"]
 
 
 def stops(t: dict[str, pl.DataFrame]) -> pl.DataFrame:
@@ -70,17 +53,23 @@ def tables(folder: Path, run: bool) -> dict[str, pl.DataFrame]:
     return out
 
 
-def lived(runs: dict[str, Path]) -> pl.DataFrame:
-    """Whether the days could be lived, on each side."""
-    rows = []
-    for measure, count in {"who drives the children": rides, "stops on a tour": stops}.items():
-        both = None
-        for side in SIDES:
-            table = tables(runs[side] if side != "survey" else HERE.parent / "survey/test", side != "survey")
-            found = count(table).rename({"n": side})
-            both = found if both is None else both.join(found, on="group", how="left", maintain_order="left")
-        rows.append(both.select(pl.lit(measure).alias("measure"), "group", *SIDES))
-    return pl.concat(rows)
+def stops_on(runs: dict[str, Path]) -> pl.DataFrame:
+    """How many stops people make on a tour, on each side."""
+    both = stops(tables(HERE.parent / "survey/test", False)).rename({"n": SIDES[0]})
+    for side in SIDES[1:]:
+        found = stops(tables(runs[side], True)).rename({"n": side})
+        both = both.join(found, on="group", how="left", maintain_order="left")
+    return both.select(pl.lit("stops on a tour").alias("measure"), "group", *SIDES)
+
+
+def one_kind(table: pl.DataFrame) -> pl.DataFrame:
+    """The shares with a tour that is only for a school counted as any other tour to take someone somewhere."""
+    if "kind" not in table.columns:
+        return table
+    keys = [c for c in table.columns if c not in ("count", "share")]
+    kind = pl.col("kind").cast(pl.String).replace("school run", "escort")
+    table = table.with_columns(kind).group_by(keys, maintain_order=True).agg(pl.col("count").sum())
+    return table.with_columns(share=pl.col("count") / pl.col("count").sum().over("kind"))
 
 
 def main() -> None:
@@ -93,6 +82,7 @@ def main() -> None:
     sides = {side: check.compare(run, args.work) for side, run in runs.items()}
     keep = [
         "homes with more cars out than they own",
+        "children's rides while someone of the home drives",
         "tours a person a day",
         "trips a person a day",
         "tour mode",
@@ -105,9 +95,10 @@ def main() -> None:
         sides["tasha"].select("measure", "group", tasha="model"), on=["measure", "group"], how="full", coalesce=True
     )
     known = known.filter(pl.col("measure").is_in(keep)).with_columns(pl.col(SIDES).fill_null(0.0))
-    far = check.gaps(runs["calibrated"]).rename({"model": "calibrated", "survey": "rest of the survey"})
-    far = far.join(check.gaps(runs["tasha"]).select("summary", tasha="model"), on="summary")
-    out = pl.concat([lived(runs), known.select("measure", "group", *SIDES)])
+    far = check.gaps(runs["calibrated"], one_kind).rename({"model": "calibrated", "survey": "rest of the survey"})
+    far = far.join(check.gaps(runs["tasha"], one_kind).select("summary", tasha="model"), on="summary")
+    far = far.filter(~pl.col("summary").is_in(WITHOUT_SCHOOL_RUNS))
+    out = pl.concat([known.select("measure", "group", *SIDES), stops_on(runs)])
     out.write_csv(runs["tasha"] / "compare.csv", float_precision=5)
     far.write_csv(runs["tasha"] / "compare_gaps.csv", float_precision=5)
     for (name,), rows in out.group_by("measure", maintain_order=True):

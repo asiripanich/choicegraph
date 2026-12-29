@@ -1,3 +1,6 @@
-# What every run counts of its people: the same as ../../../../project, without the number of stops, which is no choice here.
+# What every run counts of its people: the same as ../../../../project, without the number of stops and who drives a child to school,
+# which are no choices here.
 summaries:
   stops: null
+  driven_there: null
+  driven_back: null

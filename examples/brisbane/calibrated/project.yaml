@@ -13,6 +13,7 @@ run:
 skims: [../../project/inputs/skims.omx, ../../project/inputs/other_traffic.omx]   # from calibrated/inputs/, which is there for these paths and stays empty
 inputs:
   zones: ../../project/inputs/zones
+  school_times: ../../project/inputs/school_times
   households: ../../project/inputs/households
   persons: ../../project/inputs/persons
   links: {file: ../../project/inputs/road_links}
@@ -30,6 +31,8 @@ coefficients:
   non_mandatory_tour_frequency: coefficients/non_mandatory_tour_frequency.csv
   mandatory_tour_frequency: coefficients/mandatory_tour_frequency.csv
   cdap: coefficients/cdap.csv
+  school_ride_back: coefficients/school_ride_back.csv
+  school_ride_there: coefficients/school_ride_there.csv
   school_location: coefficients/school_location.csv
   workplace_location: coefficients/workplace_location.csv
   telecommute_frequency: coefficients/telecommute_frequency.csv

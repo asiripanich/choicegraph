@@ -138,7 +138,8 @@ def test_tt_namespace_in_the_engine():
         m.bind(ctx, tours).probabilities()
 
 
-def test_logsum_inputs_evaluates_the_submodel_per_alternative_combination():
+@pytest.mark.parametrize("unit", ["tours", "trips"], ids=["its own table", "the model of another table"])
+def test_logsum_inputs_evaluates_the_submodel_per_alternative_combination(unit):
     alts = tdd_alts(5, 8).with_columns(
         period=(pl.col("start") >= 7).cast(pl.Int64), back=(pl.col("end") >= 8).cast(pl.Int64)
     )
@@ -148,7 +149,7 @@ def test_logsum_inputs_evaluates_the_submodel_per_alternative_combination():
         parse_spec(
             {
                 "model": "mode",
-                "unit": "tours",
+                "unit": unit,
                 "alternatives": ["a", "b"],
                 "utilities": ["is_a * p.ca * chooser.x * chooser.period", "is_b * p.cb * chooser.back"],
                 "attributes": {"a": {"is_a": 1}, "b": {"is_b": 1}},

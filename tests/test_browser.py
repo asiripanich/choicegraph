@@ -824,6 +824,11 @@ def test_a_term_is_written_from_the_list_and_gets_a_number_of_its_own(app, page,
     page.get_by_role("option", name="licensed adult").first.wait_for()
     page.keyboard.press("Enter")  # takes the first of the list
     sees(page, "at 0 to start with", ".wfoot")
+    sees(page, "Go on with", ".wlist")
+    signs = page.locator(".wpart.few .wword")  # small buttons, each with room for all of its sign
+    assert signs.all_inner_texts() == ["and", "or", "×"]
+    cut = signs.evaluate_all("(all) => all.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.innerText)")
+    assert cut == []
     page.keyboard.press("Enter")  # and this one adds the term
     page.wait_for_function("document.activeElement.matches('input.num')")
     assert page.locator(".row.sel input.num").count() == 7  # a box for each option, though all are 0
