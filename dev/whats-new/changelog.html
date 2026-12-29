@@ -439,6 +439,8 @@ to a spec and no copy of the skims, and nobody outside the group gets another nu
 number of a group (<a class="reference internal" href="../one-group.html"><span class="std std-doc">For one group of people</span></a>).</p></li>
 <li><p><strong>A choice among tens of thousands of zones no longer takes more memory with each chunk of choosers.</strong> Each chunk kept a list of every zone until the step ended. The parking location of the
 whole of SANDAG has 24,333 zones and 14,000 chunks, so that came to 2.7 GB for each process, and the run stopped there.</p></li>
+<li><p><strong>Processes that compile the same loop at the same moment no longer mix up what Numba keeps.</strong> The kept machine code of a skim lookup could then stand under the types of another, and every run stopped with
+<code class="docutils literal notranslate"><span class="pre">can't</span> <span class="pre">unbox</span> <span class="pre">array</span> <span class="pre">from</span> <span class="pre">PyObject</span> <span class="pre">into</span> <span class="pre">native</span> <span class="pre">value</span></code> until the cache folder was deleted. This was rare. A cache that is mixed up already mends itself: what does not fit is compiled again.</p></li>
 </ul>
 </section>
 <section id="id1">
