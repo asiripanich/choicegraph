@@ -78,6 +78,7 @@ function Card({ view, ground, go }) {
     <div class="cpanel-head"><div><h2>${says}</h2>
       <p class="mut sm"><span class="mono">${view.run}</span> beside <span class="mono">${view.base}</span>${view.prices && view.in_money ? `, in ${view.prices}` : ""}.${all.low === null ? "" : all.clear ? html` Chance leaves it between ${least} and ${most}${per}.` : html` It could be chance: it lies between ${least} and ${most}${per}.`}</p></div>
       ${minutes ? html`<p class="cmap-total"><strong>${amount(view, "minutes", total.minutes.value, "+")}</strong><span class="mut sm">minutes a day</span></p>` : null}</div>
+    ${view.uncounted ? html`<p class="cwarn sm">${sentence(view.uncounted)}. <a class="link" href=${`${GUIDE}#what-only-another-choice-reads`} target="_blank" rel="noreferrer">Why</a></p>` : null}
     ${view.map ? html`<${OnGround} view=${view} ground=${ground} main=${main} go=${go} />` : view.groups.length ? html`<${Table} view=${view} main=${main} />` : null}
     <${Note} view=${view} main=${main} per=${per} />
   </article>`;

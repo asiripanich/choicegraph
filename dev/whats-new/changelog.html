@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ef2568d7a0d350ecaf45cccb3038042ee5efbdb1">ef2568d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/efb6dc1d99d243578c140dbcd99da5912ab4540d">efb6dc1</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -462,6 +462,9 @@ a policy to try. Each is a small part of its region and says nothing about the w
 try, and two estimations on 5,000 homes of the travel survey. It leaves out the traffic on the roads, and too few people walk there (<a class="reference internal" href="../in-your-browser.html#two-examples"><span class="std std-ref">Seven examples</span></a>).
 <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">examples/brisbane/small.py</span></code> cuts its data from the whole example.</p></li>
 <li><p><strong>Estimate it works in that page.</strong> An estimation could not start inside a browser tab, where no program starts another. It now runs beside the app, as a run does. A CSV file of 1 MB or more stopped the app there, and is read.</p></li>
+<li><p><strong>Who gains names what its amounts don't count.</strong> They come from the mode choice of trips, so a policy that acts on another choice alone, such as Brisbane's <code class="docutils literal notranslate"><span class="pre">walk_to_school</span></code> (who may be driven) and <code class="docutils literal notranslate"><span class="pre">high_schools_later</span></code> (when school
+starts), read &quot;Households neither gain nor lose&quot;. The page and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME</span> <span class="pre">--benefits</span></code> now say that this can't be told, and which change it is. A scenario that also changes a cost or a time keeps its amounts, with
+a line above them for what is left out (<a class="reference internal" href="../who-gains.html#id1"><span class="std std-ref">What only another choice reads</span></a>).</p></li>
 <li><p><strong>Who gains works in that page</strong>, for the scenarios of both examples, with the numbers of an installed choicegraph. It said &quot;emscripten does not support processes&quot;, as it starts a second Python on a computer. In a narrow window
 the black bar no longer takes half of the page.</p></li>
 <li><p><strong>Several ways to write a model can be fitted to one survey and compared, and one of them made the project's.</strong> A <em>specification</em> is a copy of a model with other terms, nests or attributes, in
@@ -610,7 +613,7 @@ runs that are there (<a class="reference internal" href="../ui-studies.html"><sp
 or by any other column of the households and people with <code class="docutils literal notranslate"><span class="pre">--by</span></code>. The Results tab of the browser app has it as <strong>Who gains</strong>, by group and on a map, where a model has <code class="docutils literal notranslate"><span class="pre">benefits:</span></code>. It is the change of the
 logsum of the trip mode choice by the rule of a half, needs <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>, and says what it leaves out (<a class="reference internal" href="../who-gains.html"><span class="std std-doc">Who gains, and how much</span></a>).</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">benefits:</span></code> in a spec says how much utility a dollar and a minute are</strong>, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks it by raising the skims that <code class="docutils literal notranslate"><span class="pre">check:</span></code> names. The trip mode choices of
-the MTC and SANDAG starters have it, and that of <code class="docutils literal notranslate"><span class="pre">examples/brisbane</span></code> in minutes (<a class="reference internal" href="../who-gains.html#id1"><span class="std std-ref">Say what a dollar is worth</span></a>).</p></li>
+the MTC and SANDAG starters have it, and that of <code class="docutils literal notranslate"><span class="pre">examples/brisbane</span></code> in minutes (<a class="reference internal" href="../who-gains.html#id2"><span class="std std-ref">Say what a dollar is worth</span></a>).</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">keep_shadow_prices=true</span></code> gives a scenario the shadow prices of its base run</strong>, as they are, so that nobody changes where they work for the prices alone
 (<a class="reference internal" href="../who-gains.html#keep-the-shadow-prices"><span class="std std-ref">Keep the shadow prices</span></a>).</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">cg.model(name,</span> <span class="pre">under=other_run)</span></code></strong> computes a model's utilities for one saved run's people with the skims, constants and coefficients of another
