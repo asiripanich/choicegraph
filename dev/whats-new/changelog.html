@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/a123d7b5be582a8ed939c05ab9ea7031170e484a">a123d7b</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/31e8833c051d483f6acc861d34e32d7b7f753324">31e8833</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -439,6 +439,8 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>The mandatory tour steps have a group of their own.</strong> In the Brisbane example and the MTC and SANDAG starters, how many work and school tours a person makes, and when, moved from the stage <code class="docutils literal notranslate"><span class="pre">daily_pattern</span></code> to
+<code class="docutils literal notranslate"><span class="pre">mandatory_tours</span></code>; <code class="docutils literal notranslate"><span class="pre">daily_pattern</span></code> holds the day pattern (<code class="docutils literal notranslate"><span class="pre">cdap</span></code>) alone, so a <code class="docutils literal notranslate"><span class="pre">run:</span></code> that names <code class="docutils literal notranslate"><span class="pre">activitysim.daily_pattern</span></code> by itself runs only that. No result changes.</p></li>
 <li><p><strong>An AI chat shows roads and transit lines on a map.</strong> Ask which roads are full or which lines gain riders, and a map comes into the chat of a program that can show one: zoom it, click a road or a line, and pick
 another time of day. It has the look of the browser app's own, and no numbers by zone or of fewer than 20 vehicles or riders (<a class="reference internal" href="../ai-chat.html#roads-and-lines-on-a-map"><span class="std std-ref">Roads and lines on a map</span></a>).</p></li>
 <li><p><strong>An AI chat opens the browser app straight on a map.</strong> Ask it for a road, a transit line or where people change, and the app opens on that map, close to the road or line, in the time of day that you named
