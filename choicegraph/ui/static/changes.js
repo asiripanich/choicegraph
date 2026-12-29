@@ -66,7 +66,8 @@ function Turned({ name, keep, others, names, left, brief, undo }) {
 
 // turns: what the last edit of the open page can do, {undo, redo, turn(again)}; null where there is no such page.
 // says: what the last edit did, on a line of its own over the rest, which stays where it is when more is said
-export function ChangeBar({ changes, step, says, saving, idle, undo, turns = null }) {
+// aside: what stands at its right end, such as what the colours of the table mean
+export function ChangeBar({ changes, step, says, saving, idle, undo, turns = null, aside = null }) {
   const [show, setShow] = useState(false);
   const [asking, setAsking] = useState(null);  // a revert that would also take back changes the app did not make since it started
   const { groups, counts, total } = changes;
@@ -93,9 +94,9 @@ export function ChangeBar({ changes, step, says, saving, idle, undo, turns = nul
   const turning = turns && (turns.undo || turns.redo) ? html`<span class="row-gap turns">
       <button class="link" disabled=${!turns.undo} title=${`Undo the last edit of this page (${CTRL}Z)`} onClick=${() => turns.turn(false)}>Undo</button>
       <button class="link" disabled=${!turns.redo} title=${`Make it again (${CTRL}${SHIFT}Z)`} onClick=${() => turns.turn(true)}>Redo</button></span>` : null;
-  if (!total && (turned || says && !changes.back)) return html`<div class="savebar dirty">${turned || html`<p class="says" role="status">${says}</p>`}${turning}</div>`;
+  if (!total && (turned || says && !changes.back)) return html`<div class="savebar dirty">${turned || html`<p class="says" role="status">${says}</p>`}${turning}${aside}</div>`;
   if (!total) return html`<div class="savebar"><span class="mut">${saving ? "Saving…" : changes.back ? "Everything is back as it was." : idle}</span>${turning}
-    ${changes.back && !saving ? html`<button class="link" onClick=${() => undo({ bring_back: true })}>Bring my changes back</button>` : null}</div>`;
+    ${changes.back && !saving ? html`<button class="link" onClick=${() => undo({ bring_back: true })}>Bring my changes back</button>` : null}${aside}</div>`;
   const open = groups.find((g) => g.step === step);
   return html`${show ? html`<div class="chlist" role="region" aria-label="Changes">${groups.map((g) => {
       const mine = all.filter((c) => c.steps.includes(g.step));
@@ -115,6 +116,6 @@ export function ChangeBar({ changes, step, says, saving, idle, undo, turns = nul
     <button class="link" aria-expanded=${show ? "true" : "false"} onClick=${() => setShow(!show)}>${show ? "Hide changes" : "Show changes"}</button>${turning}
     ${changes.can_bring_back ? html`<button class="link" onClick=${() => undo({ bring_back: true })}>Undo the last revert</button>` : null}
     ${saving ? html`<span class="mut">saving…</span>` : null}
-    <span class="right row-gap">${here ? html`<button class="btn" onClick=${() => revert({ step }, all.filter((c) => c.steps.includes(step)))}>${revertWords(open ? open.kind : "model")}</button>` : null}
+    ${aside}<span class="right row-gap">${here ? html`<button class="btn" onClick=${() => revert({ step }, all.filter((c) => c.steps.includes(step)))}>${revertWords(open ? open.kind : "model")}</button>` : null}
       <button class="btn" onClick=${() => revert({ all: true }, all)}>Revert all</button></span></div>`}`;
 }
