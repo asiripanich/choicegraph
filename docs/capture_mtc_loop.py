@@ -3,7 +3,7 @@
     python docs/capture_mtc_loop.py WORK OUT_DIR [KEEP_DIR]
 
 WORK is the folder `python examples/mtc_region/build.py WORK --households 50000` made: the project,
-the road network table and the cache that holds the network's nodes. The docs build can't do this
+and the tables of the road network and its nodes. The docs build can't do this
 itself, because it needs the data, the download and about ten minutes, so the output is kept in
 docs/mtc_loop_output/ and made again with this script when the example changes.
 
@@ -41,7 +41,7 @@ LOOPS = 'cg.load("WORK/run").log.loops.select("iteration", "demand_change", "tri
 
 def main(work: Path, out: Path, keep: Path | None = None) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    project, links, cache = work / "project", work / "links.parquet", work / "cache"
+    project, links = work / "project", work / "links.parquet"
     settings = yaml.safe_load((project / "project.yaml").read_text(encoding="utf-8"))
     household = settings["save"]["reasons"]["households"][0]
     with tempfile.TemporaryDirectory() as tmp:
@@ -147,7 +147,7 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
             keep.mkdir(parents=True, exist_ok=True)
             for p in passes:
                 shutil.copy(p, keep / p.name)
-        (out / "network.svg").write_text(draw_network(passes, links, cache), encoding="utf-8")
+        (out / "network.svg").write_text(draw_network(passes, links), encoding="utf-8")
 
 
 def _copy_passes(tmp: Path, stop: threading.Event) -> None:
@@ -171,15 +171,13 @@ DIVERGING = [token(k) for k in ("ramp-6", "high", "high-soft", "line", "low-soft
 INK, MUTED, GRID, PAPER = token("ink"), token("mid"), token("line"), token("paper")
 
 
-def draw_network(passes: list[Path], links: Path, cache: Path) -> str:
+def draw_network(passes: list[Path], links: Path) -> str:
     """Four maps of the roads: the change in each link's PM time (from empty roads to the first pass, from the
     first to the second, and from the one before the last to the last), then the last pass's PM peak (each link's
     width is its flow and its colour its volume over capacity)."""
-    sys.path.insert(0, str(ROOT / "benchmarks" / "aequilibrae"))
-    import network
-
-    nodes = network.read_dbf(cache / "freeflow_nodes.dbf")
-    corner = {int(n): (x, y) for n, x, y in nodes.select("N", "X", "Y").iter_rows()}
+    nodes = pl.read_parquet(links.with_name("nodes.parquet"))
+    narrower = float(np.cos(np.radians(nodes["lat"].mean())))  # than a degree of latitude, here
+    corner = {n: (lon * narrower, lat) for n, lon, lat in nodes.select("node", "lon", "lat").iter_rows()}
     pm = [pl.read_parquet(p).filter(pl.col("period") == "PM").sort("link_id") for p in passes]
     roads = (
         pl.read_parquet(links)
