@@ -20,10 +20,16 @@ prepare:
     to_city: where(isnull(destination), 0, destination.in_city)
     first_of_two: tour_count > 1 and tour_num == 1
     second: tour_num > 1
+    # the hours that the parent has given to the children: -1 for none
+    drop_off: where(tour_num == 1 and person.drop_off >= 0, person.drop_off, -1)
+    pick_up: where(tour_num == 1 and person.pick_up >= 0, person.pick_up, -1)
+    run_out: where(person.run_out >= 0, person.run_out, -1)
+    run_in: where(person.run_in >= 0, person.run_in, -1)
     # what the mode choice logsum reads; the periods come from each alternative (logsum_inputs)
     purpose: "'work'"
     origin: person.home_zone_id
     joint: "False"
+    children_in_car: 0
     parent_mode: "''"
     party: 1
     age: person.age
@@ -86,6 +92,10 @@ labels:
   time of day: [start, end]
   duration: [duration]
   ease of travel: [mode_logsum]
-availability: tt.fits
+# Who takes a child along leaves home, or leaves work, in the child's hour. Who drives only for it is not at work then
+availability: >-
+  tt.fits
+  and (chooser.drop_off < 0 or alt.start == chooser.drop_off) and (chooser.pick_up < 0 or alt.end == chooser.pick_up)
+  and (alt.start >= chooser.run_out or alt.end <= chooser.run_out) and (alt.start >= chooser.run_in or alt.end <= chooser.run_in)
 logsum_inputs:
   tour_mode_choice: {out_period: alt.out_period, in_period: alt.in_period}

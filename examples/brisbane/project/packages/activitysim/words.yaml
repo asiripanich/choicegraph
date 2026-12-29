@@ -3,6 +3,20 @@
 steps:
   work_from_home: Each worker works at home for good, or has a workplace.
   telecommute_frequency: Each worker with a workplace chooses how many days a week to work at home.
+  siblings: Children of a home often go to one school, as often as in the survey.
+  school_times: A school day that starts and ends at another time moves the hours of its pupils. Only a scenario says so.
+  school_run_people: Finds the children who go to school today, and the two adults of the home who may drive them.
+  school_ride_there: Each child is driven to school by a parent, on the way to work or only for it, or by nobody of the home.
+  school_ride_back: Each child is driven home by a parent, on the way from work or only for it, or by nobody of the home.
+  school_run_cars: Children whom one parent drives the same way share the car, which leaves in the hour of the youngest.
+  school_escort_tours: Gives each parent who drives only for the children a tour of their own.
+  school_run_hours: Each tour that is only for the children takes an hour, or more, or less.
+  one_stop_a_school: Children who get out at one school get out together.
+
+asks:
+  school_ride_there: Who drives the child to school
+  school_ride_back: Who drives the child home
+  school_run_hours: How long a school run takes
 
 names:
   RIDE: Passenger in a car
@@ -26,8 +40,67 @@ names:
   weekday: Day of the week
   school_segment: Kind of school
   km_to_city: Kilometres to the city centre
+  NOBODY: Nobody of the home
+  P1_WAY: The first parent, on the way
+  P1_ONLY: The first parent, only for it
+  P2_WAY: The second parent, on the way
+  P2_ONLY: The second parent, only for it
+  chauf1: First parent who may drive
+  chauf2: Second parent who may drive
+  run_rank: Place among the children who go to school
+  same_school: Same school as the next younger child
+  ride_there: Who drives the child to school
+  ride_back: Who drives the child home
+  drop_off: Leaves for work with a child
+  pick_up: Leaves work to bring a child home
+  run_out: Leaves only to take a child to school
+  run_in: Is back from bringing a child home
+  way_kids: Children taken on the way
+  school run: School run
 
 terms:
+  way: On the way to work or home
+  only: Only for it
+  way_mother: Mothers, on the way
+  only_mother: Mothers, only for it
+  way_minutes: Minutes out of the way
+  only_minutes: Minutes there and back
+  way_full_time: Parents who work full time, on the way
+  way_teaches: Parents who work in education, on the way
+  way_trade: Parents in construction, making or transport, on the way
+  way_three_children: Three or more children to school, on the way
+  way_before_7: School before 7, on the way
+  way_before_8: School before 8, on the way
+  way_from_9: School at 9 or later, on the way
+  way_from_16: School until 16 or later, on the way
+  way_from_18: School until 18 or later, on the way
+  only_works: Parents at work that day, only for it
+  only_from_home: Parents who don't go out else, only for it
+  other_free: The other parent is not at work
+  young: Under 25, such as an older brother or sister
+  with_younger: Goes along with the younger child
+  with_younger_same_school: Goes along to the same school
+  other_took_younger: The other parent drives the younger child
+  nobody_as_younger: Nobody drives the younger child either
+  nobody_mode_logsum: Nobody, by how well the child gets there without a parent
+  nobody_under_5: Nobody, for a child under 5
+  nobody_under_10: Nobody, for a child under 10
+  nobody_age_10_to_14: Nobody, for a child of 10 to 14
+  nobody_under_1_km: Nobody, to a school within 1 km
+  nobody_1_to_2_km: Nobody, to a school 1 to 2 km away
+  nobody_before_8: Nobody, to school before 8
+  nobody_from_16: Nobody, from school at 16 or later
+  nobody_as_there: Nobody drove there either
+  took_there: Drove the child there
+  same_way_as_there: The same way as there
+  minutes_hours_0: Minutes there and back, within the hour
+  no_parent_drives: Whom no parent drives
+  with_children: With children for school in the car
+  without_children: Parents on a school run, once the children are out or before they are in
+  without_children_to_work: The same, on the way to work or home
+  company: The same, where someone else came along
+  other_way: Children whom a parent drives the other way
+  school_run_escort: After a school run, to escort someone
   maint: Errands
   discr: Leisure
   eatout: Eating out
@@ -60,10 +133,13 @@ terms:
   stop_frequency.hours_out: Hours of the tour, on the way out
   stop_frequency.hours_back: Hours of the tour, on the way back
   stop_frequency.hours_more: Hours of the tour, for a second stop
+  stop_frequency.hours_school_run: Hours of a tour that is only a school run
   stop_frequency.km_out: Distance, on the way out
   stop_frequency.km_back: Distance, on the way back
   stop_frequency.parent_out: Parents, on the way out
   stop_frequency.parent_back: Parents, on the way back
+  stop_frequency.on_the_way_out: Children for school on the way home, on the way out
+  stop_frequency.on_the_way_back: Children for school on the way to work, on the way back
   stop_frequency.other_tours: Other tours that day
   stop_frequency.park_ride: By park and ride
   stop_frequency.out_7_to_8: Leaves at 7 or 8 in the morning
@@ -113,6 +189,17 @@ pills:
   adults_at_work_or_school: adults at work or school
   home_worker: always works at home
   home_days: days a week at home
+  school_run: drives a child to school or home
+  children_in_car: children in the car, for school
+  no_parent_drives: whom no parent drives
+  without_children: a parent without the children yet, or any more
+  company: someone else came along
+  other_way: a parent drives them the other way
+  on_the_way: takes children on the way to work or home
+  children_to_school: children who go to school that day
+  only_for_school: a tour only for a school run
+  run_there: drives a child to school
+  run_back: drives a child home
   in_city: in the city centre
   km_to_city: km to the city centre
   errands: health and personal services

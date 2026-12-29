@@ -41,11 +41,11 @@ $ uv run choicegraph run examples/brisbane/project --name base                  
 $ uv run --extra aequilibrae python examples/brisbane/check.py examples/brisbane/project/runs/base
 ```
 
-**Everyone took 4 minutes and 3.1 GB of memory** on a machine with 4 cores: 3,780,582 people, 3.72 million tours and 8.69 million
+**Everyone took 3 and a half minutes and 3.3 GB of memory** on a machine with 4 cores: 3,780,582 people, 3.78 million tours and 8.73 million
 trips. The last command compares the run with what no model was fitted on, and writes every number to `check.csv` in the run's folder.
 
-**A run [uses every core](workers-memory-chunks.md#what-a-run-picks).** It put the 1.47 million households in 8 blocks, 4 at once. In one piece they take 8
-minutes and 4.8 GB. We compared the two: every person, tour and trip came out the same.
+**A run [uses every core](workers-memory-chunks.md#what-a-run-picks).** It put the 1.47 million households in 8 blocks, 4 at once. In one piece they take 9
+minutes and 5.1 GB. We compared the two: every person, tour and trip came out the same.
 
 ## Is it any good?
 
@@ -59,15 +59,15 @@ it, so it is a test of what people do, and not of who they are.)
 
 ![Share of trips that leave in each hour, in the survey and in the run](_static/brisbane/through-the-day.svg)
 
-The model has the number of tours right to about 1%, and most modes to within a point. It is not right yet in these, which is what a calibration
+The model has the number of tours right to within 3%, and most modes to within a point. It is not right yet in these, which is what a calibration
 is for:
 
 | | Survey | Model |
 | --- | ---: | ---: |
-| tours of a driver with one other person | 22% | 19% |
+| tours of a driver with one other person | 22% | 20% |
 | workers who are at home all week | 7.6% | 9.5% |
-| trips that leave between 8:00 and 9:00 | 15.2% | 12.8% |
-| trips that leave between 14:00 and 15:00, when schools end | 9.2% | 7.4% |
+| trips that leave between 8:00 and 9:00 | 15.2% | 13.4% |
+| trips that leave between 14:00 and 15:00, when schools end | 9.2% | 7.0% |
 | half of the tours to work go further than | 12.4 km | 15.4 km |
 
 **The census** counted where people live and work in 2021.
@@ -100,12 +100,14 @@ early.
   the young drive, but nobody had told it why. The survey asks for the licence, so now the models do too.
 - **Homes with no car were full of drivers.** The model of cars owned knew how many adults a home has, and not how many of them may drive. Where nobody
   has a licence, 93% of the survey's homes own no car, and 19% did in the run. The number of cars was right, but many were in the wrong homes. So people from homes with
-  no car drove alone on 18% of their tours, and on 10% in the survey (5% with its weights). Now the model counts licences, and the run has 11%, before and after the calibration. We did not forbid it: the people of the survey
+  no car drove alone on 18% of their tours, and on 10% in the survey (5% with its weights). Now the model counts licences, and the run has 11%, and 12% after the calibration. We did not forbid it: the people of the survey
   with a licence and no car at home drove alone on 179 of their 782 tours, mostly to work, in a car that belongs to somebody else.
 - **Adults without a licence went out like everybody else.** They drove somebody somewhere, or went along, on 14 of 100 days, and on 1 to 4 in the survey. The calibration then took the passengers and the walks
   away from everybody's tours to make up for it. Now the two models that say who goes out, and what for, know the licence.
 - **People with a job who also study went to class about ten times too often.** The survey knows a school only of those who went there that day, and class was available only to people whose school is known. So
   of all who work and study, the fit saw nearly nobody who only went to work. Now what is available follows from who a person is, and never from what the survey saw them do.
+- **Children rode to school with nobody at the wheel.** A child chose to ride, and nobody of the home chose to drive. In the survey someone of the home drives in that hour for 96% of these rides, and in the run
+  it was 37%. Every fit was right, because each looks at one person at a time. Now [a parent really drives them](brisbane-lifts.md).
 - **One car was in two places.** Everybody chose a mode alone, so in 3% of the homes more cars were out at some hour than the home has, and in 1% of the survey's. No fit
   can see it, because each looks at one person at a time. Now [the home shares its cars](brisbane-cars.md), and no home has one too many out.
 

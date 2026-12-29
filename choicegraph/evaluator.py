@@ -422,7 +422,7 @@ class Evaluator:
             .to_numpy()
         )
         base = choosers.drop([c for c in keys.columns if c in choosers.columns])
-        return sub.repeated_logsums(self.ctx, base, uniq, stop=self._logsum_stop)[:, inverse]
+        return sub.repeated_logsums(self.ctx, base, uniq, self.spec.choosers, self._logsum_stop)[:, inverse]
 
     def eval(self, node: ast.AST, template: bool) -> Any:
         """The value of an expression."""

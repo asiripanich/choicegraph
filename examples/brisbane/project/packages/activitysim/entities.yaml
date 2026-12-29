@@ -24,6 +24,11 @@ entities:
       errands: health + personal
       in_use: residents > 0 or any_place
       any_place: shops + food + health + personal + leisure + offices + schools + colleges > 0
+  school_times:   # build.py writes 0 for every zone; a scenario can name a file with others
+    key: zone_id
+    attrs:
+      primary: {type: int, min: -60, max: 60, unit: minutes, description: "how much later the zone's primary schools start and end than others; below 0 earlier"}
+      high:    {type: int, min: -60, max: 60, unit: minutes, description: "how much later the zone's high schools start and end than others; below 0 earlier"}
   households:
     key: household_id
     attrs:
@@ -45,6 +50,17 @@ entities:
       num_non_workers: hhsize - num_workers
       no_cars: auto_ownership == 0
       few_cars: (auto_ownership > 0) and (auto_ownership < num_drivers)
+      one_car: auto_ownership == 1
+      children_to_school: count(members, run_rank > 0)   # today
+      # which of the two parents drives a child to school today, on the way to work or only for it, and who brings one home
+      p1_there_way: count(members, ride_there == 'P1_WAY') > 0
+      p1_there_only: count(members, ride_there == 'P1_ONLY') > 0
+      p2_there_way: count(members, ride_there == 'P2_WAY') > 0
+      p2_there_only: count(members, ride_there == 'P2_ONLY') > 0
+      p1_back_way: count(members, ride_back == 'P1_WAY') > 0
+      p1_back_only: count(members, ride_back == 'P1_ONLY') > 0
+      p2_back_way: count(members, ride_back == 'P2_WAY') > 0
+      p2_back_only: count(members, ride_back == 'P2_ONLY') > 0
       num_travel_active: count(members, travel_active)
       num_active_adults: count(members, adult and travel_active)
       num_active_children: num_travel_active - num_active_adults
@@ -76,6 +92,15 @@ entities:
           8: child too young for school
       school_segment: {codes: {0: child care, 1: primary school, 2: high school, 3: university or college}, missing: ok}
       industry: {description: what the main job's employer does}
+      run_rank:    {type: int, missing: ok, description: "a child's place among those of the home who go to school today, 1 for the youngest"}
+      same_school: {type: bool, missing: ok, description: goes to the school of the next younger one}
+      ride_there:  {codes: [NOBODY, P1_WAY, P1_ONLY, P2_WAY, P2_ONLY], missing: ok, description: "who drives the child to school: nobody of the home, or one of the two parents, on the way to work or only for it"}
+      ride_back:   {codes: [NOBODY, P1_WAY, P1_ONLY, P2_WAY, P2_ONLY], missing: ok, description: who drives the child home}
+      drop_off:    {type: int, missing: ok, description: the hour that a parent leaves for work with a child to drop off at school}
+      pick_up:     {type: int, missing: ok, description: the hour that a parent leaves work to bring a child home}
+      run_out:     {type: int, missing: ok, description: the hour of a parent's tour that is only to take a child to school}
+      run_in:      {type: int, missing: ok, description: the hour of a parent's tour that is only to bring a child home}
+      way_kids:    {type: int, missing: ok, unit: persons, description: how many children a parent takes on the way to work or home}
       cdap_activity:                {codes: {M: mandatory, N: non-mandatory, H: home}, missing: ok}
       mandatory_tour_frequency:     {description: "the day's work and school tours, such as work1 or work_and_school"}
       non_mandatory_tour_frequency: {description: the day's other tours (a row of nmtf_alts)}
@@ -99,18 +124,32 @@ entities:
         where(telecommute_frequency == '4_days_week', 4, 0))))))
       distance_to_work: where(workplace_zone_id >= 0, skim('CAR_DIST', 'MD', home_zone_id, workplace_zone_id), 0)
       distance_to_school: where(school_zone_id >= 0, skim('CAR_DIST', 'MD', home_zone_id, school_zone_id), 0)
+      school_later: where(school_segment == 1, c.primary_schools_later, where(school_segment == 2, c.high_schools_later, 0))   # minutes, a policy
       travel_active: cdap_activity != 'H'
       went_to_work: mandatory_tour_frequency == 'work1' or mandatory_tour_frequency == 'work2' or mandatory_tour_frequency == 'work_and_school'
       went_to_school: mandatory_tour_frequency == 'school1' or mandatory_tour_frequency == 'school2' or mandatory_tour_frequency == 'work_and_school'
+      age_group: where(age < 10, 'under 10', where(age < 15, '10 to 14', '15 up'))
+      driven_there: where(ride_there == 'NOBODY', 'nobody', where(ride_there == 'P1_WAY' or ride_there == 'P2_WAY', 'on the way', 'only for it'))
+      driven_back: where(ride_back == 'NOBODY', 'nobody', where(ride_back == 'P1_WAY' or ride_back == 'P2_WAY', 'on the way', 'only for it'))
+      minutes_to_school: where(school_zone_id >= 0, skim('CAR_TIME', 'AM', home_zone_id, school_zone_id), 0)
+      minutes_from_school: where(school_zone_id >= 0, skim('CAR_TIME', 'PM', school_zone_id, home_zone_id), 0)
       num_mand: count(tours, tour_category == 'mandatory')
       num_work_tours: count(tours, tour_type == 'work')
       num_school_tours: count(tours, tour_type == 'school')
-      num_non_mand: count(tours, tour_category == 'non_mandatory')
+      num_non_mand: count(tours, tour_category == 'non_mandatory' and not only_for_school)
+      num_school_runs: count(tours, only_for_school)
+      # the run to school starts at run_out and the one home ends at run_in; this is the other end of each
+      run_out_end: mean(tours, where(school_escort_direction == 'outbound', end, None))
+      run_in_start: mean(tours, where(school_escort_direction == 'inbound', start, None))
       num_escort_tours: count(tours, tour_category == 'non_mandatory' and tour_type == 'escort')
       num_joint_tours_led: count(tours, tour_category == 'joint')   # a joint tour's person is participant 1
       num_joint_tours: count(joint_tours)
       has_mandatory_tour: (num_mand > 0) * 1
       has_joint_tour: (num_joint_tours > 0) * 1
+      first_work_zone: sum(tours, where(tour_type == 'work' and tour_num == 1, destination, 0))
+      work_zone_today: where(first_work_zone > 0, first_work_zone, None)   # none too where the survey doesn't know the place
+    links:
+      younger: {to: persons, missing: ok}   # the next younger child of the home who goes to school today
   tours:
     key: tour_id
     attrs: []
@@ -120,8 +159,8 @@ entities:
       is_atwork: tour_category == 'atwork'
       tour_origin: where(is_atwork, person.workplace_zone_id, person.home_zone_id)
       kind: >-
-        where(is_atwork, 'from work', where(is_joint, 'together', where(tour_type == 'work' or tour_type == 'school' or tour_type == 'escort',
-        tour_type, 'other')))
+        where(is_atwork, 'from work', where(is_joint, 'together', where(only_for_school, 'school run',
+        where(tour_type == 'work' or tour_type == 'school' or tour_type == 'escort', tour_type, 'other'))))
       km: where(destination >= 0 and tour_origin >= 0, skim('CAR_DIST', 'MD', tour_origin, destination), 0)
       # where a tour by park and ride leaves its car, and finds it again: the best station between its two ends. Blank for other tours
       station: >-
@@ -131,6 +170,17 @@ entities:
       by_car: tour_mode == 'DRIVEALONE' or tour_mode == 'SHARED2' or tour_mode == 'SHARED3' or tour_mode == 'RIDE'
       by_transit: tour_mode == 'WALK_TRANSIT' or tour_mode == 'PARK_RIDE' or tour_mode == 'KISS_RIDE'
       on_foot_or_bike: tour_mode == 'WALK' or tour_mode == 'BIKE'
+      # school runs: a parent drives children to school or home. Of a parent's tour and of a child's own, whether it goes there, and back, that way
+      run_there: not isnull(school_esc_outbound)
+      run_back: not isnull(school_esc_inbound)
+      only_for_school: not isnull(school_escort_direction)   # a parent's tour that is for nothing else
+      children_in_car: where(num_escortees > 0, where(tour_category == 'mandatory', person.way_kids, num_escortees), 0)
+      on_the_way: children_in_car > 0 and not only_for_school   # a parent's tour to work with a stop at a school
+      pupil: tour_type == 'school' and person.age < 18
+      ways_driven: where(pupil, run_there * 1 + run_back * 1, 0)   # by a parent, of a child's two
+      no_parent_drives: pupil and ways_driven == 0
+      # a child whom a parent drives is a passenger, whatever the mode choice says. Nor does it say anything of one whose driver the survey doesn't know
+      chooses_mode: not pupil or (person.ride_there == 'NOBODY' and person.ride_back == 'NOBODY')
   trips:
     key: trip_id
     attrs: []
@@ -140,6 +190,15 @@ entities:
       tour_mode: tour.tour_mode
       station: tour.station
       is_joint: tour.is_joint
+      # a parent's trip with children on the way to school or home, and a child's own trip that no parent drives
+      in_school_run: where(school_escort, True, False)   # blank where no step makes school runs
+      children_in_car: where(school_escort and not tour.pupil, num_escortees, 0)
+      no_parent_drives: tour.pupil and not in_school_run
+      # that parent once the last child is out, or before the first is in, and whether three or more were in the car for one child.
+      # And a child's own way to school or home, where a parent drives only the other one
+      without_children: tour.children_in_car > 0 and children_in_car == 0
+      company: without_children and tour.tour_mode == 'SHARED3' and tour.children_in_car == 1
+      other_way: no_parent_drives and tour.ways_driven == 1
       number_of_participants: tour.number_of_participants
       tour_origin: tour.tour_origin
       tour_leg_dest: where(outbound, tour.destination, tour.tour_origin)
@@ -176,6 +235,15 @@ entities:
         or trip_mode == 'SHARED3' or trip_mode == 'PARK_RIDE'), 1, 0))
       car_from: where(trip_mode == 'PARK_RIDE' and not outbound, station, origin)
       car_to: where(trip_mode == 'PARK_RIDE' and outbound, station, destination)
+  ride_alts:   # who drives a child to school
+    key: ride
+    attrs:
+      ride_there: {description: "the answer on the way there, in the words of persons.ride_there"}
+      ride_back:  {description: the same on the way back}
+      parent:     {description: "1 or 2, or 0 for nobody of the home"}
+      way:        {description: 1 on the way to work or home from it}
+      only:       {description: 1 on a tour that is only for it}
+      nobody:     {description: 1 for nobody of the home}
   tdd_alts:
     key: tdd
     attrs: [start, end]

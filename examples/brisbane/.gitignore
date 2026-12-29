@@ -4,6 +4,8 @@
 /project/scenarios/
 /calibrated/scenarios/*
 !/calibrated/scenarios/faster_transit.yaml
+!/calibrated/scenarios/high_schools_later.yaml
+!/calibrated/scenarios/walk_to_school.yaml
 /calibrated/calibrations/*/*.csv
 /survey/calibrate/
 /survey/test/

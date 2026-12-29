@@ -10,15 +10,19 @@ summaries:
   kind_of_day: {from: persons, share_of: cdap_activity, within: [ptype]}
   mandatory: {from: persons, where: cdap_activity == 'M', share_of: mandatory_tour_frequency, within: [ptype]}
   own_tours: {from: persons, value: num_non_mand, by: [ptype], stat: mean}
-  own_tours_for: {from: tours, where: tour_category == 'non_mandatory', share_of: tour_type}
+  own_tours_for: {from: tours, where: tour_category == 'non_mandatory' and not only_for_school, share_of: tour_type}
   tours_together: {from: households, share_of: tours_together}
+  driven_there: {from: persons, where: not isnull(ride_there), share_of: driven_there, within: [age_group]}   # to school, by whom
+  driven_back: {from: persons, where: not isnull(ride_back), share_of: driven_back, within: [age_group]}
   # their tours
-  km_of_tours: {from: tours, where: (tour_category == 'non_mandatory' or tour_category == 'joint') and destination >= 0, value: km, bins: [0, 2, 5, 10, 25, .inf], by: [tour_type]}
+  km_of_tours: {from: tours, where: (tour_category == 'non_mandatory' or tour_category == 'joint') and not only_for_school and destination >= 0, value: km, bins: [0, 2, 5, 10, 25, .inf], by: [tour_type]}
   starts: {from: tours, share_of: start, within: [kind]}
   ends: {from: tours, share_of: end, within: [kind]}
   modes: {from: tours, where: not isnull(tour_mode), share_of: tour_mode, within: [kind]}
+  modes_chosen: {from: tours, where: not isnull(tour_mode) and chooses_mode, share_of: tour_mode, within: [kind]}   # for the calibration
   # their trips
-  stops: {from: tours, where: not isnull(stop_frequency), share_of: stop_frequency}
-  trip_modes: {from: trips, where: not isnull(trip_mode) and not isnull(tour_mode), share_of: trip_mode, within: [tour_mode]}
+  # a school run says itself where it stops and how
+  stops: {from: tours, where: not isnull(stop_frequency) and not run_there and not run_back, share_of: stop_frequency}
+  trip_modes: {from: trips, where: not isnull(trip_mode) and not isnull(tour_mode) and not in_school_run, share_of: trip_mode, within: [tour_mode]}
   trips_by_mode: {from: trips, where: not isnull(trip_mode), share_of: trip_mode}
   trip_hours: {from: trips, share_of: depart}

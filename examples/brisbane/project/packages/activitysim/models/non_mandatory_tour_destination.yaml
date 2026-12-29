@@ -1,6 +1,6 @@
 # Where a tour goes that is not to work or school.
 unit: tours
-filter: chooser.tour_category == 'non_mandatory'
+filter: chooser.tour_category == 'non_mandatory' and not chooser.only_for_school   # a school run goes to the school
 alternatives_from: zones
 od: {orig: chooser.origin, period: MD}
 logsums: {tour_mode_choice: tour_mode_choice.yaml}

@@ -47,6 +47,11 @@ utilities:
 - p.no_stops[alt] * (tour_shared and only_trip)
 - p.child[alt] * (chooser.age < 16)
 - p.joint[alt] * chooser.is_joint
+- p.no_parent_drives[alt] * (chooser.no_parent_drives and not took_car)   # to school: whoever drives them is of another home
+- p.other_way[alt] * chooser.other_way   # a parent drives them the other way
+- p.without_children[alt] * chooser.without_children   # a parent who has dropped the children off, or will pick them up
+- p.without_children_to_work[alt] * (chooser.without_children and chooser.primary_purpose == 'work')
+- p.company[alt] * chooser.company   # someone else came along
 labels:
   travel time: [ride, walk, bike]
   walking, waiting and a lift to a station: [outside]
@@ -55,15 +60,15 @@ benefits:                                        # who gains from a scenario, in
   minutes: -p.ride
   check: {minutes: {CAR_TIME: 1}}
 availability:
-  DRIVEALONE: not chooser.is_joint and (took_car or chooser.tour_mode == 'PARK_RIDE') and not at_station
+  DRIVEALONE: not chooser.is_joint and (took_car or chooser.tour_mode == 'PARK_RIDE') and not at_station and chooser.children_in_car == 0
   SHARED2: >-
     chooser.tour_mode != 'DRIVEALONE' and chooser.tour_mode != 'WALK' and chooser.tour_mode != 'BIKE'
-    and not (chooser.is_joint and chooser.number_of_participants > 2) and not at_station
+    and not (chooser.is_joint and chooser.number_of_participants > 2) and not at_station and chooser.children_in_car < 2
   SHARED3: >-
     chooser.tour_mode != 'DRIVEALONE' and chooser.tour_mode != 'SHARED2' and chooser.tour_mode != 'WALK' and chooser.tour_mode != 'BIKE'
     and not at_station
   WALK: >-
-    od.WALK_DIST < 10 and chooser.tour_mode != 'PARK_RIDE'
+    od.WALK_DIST < 10 and chooser.tour_mode != 'PARK_RIDE' and chooser.children_in_car == 0
     and not (took_car and (at_home or chooser.origin != chooser.destination))
   BIKE: chooser.tour_mode == 'BIKE'
   WALK_TRANSIT: (chooser.tour_mode == 'WALK_TRANSIT' or chooser.tour_mode == 'KISS_RIDE') and od.TRANSIT_BOARDS > 0

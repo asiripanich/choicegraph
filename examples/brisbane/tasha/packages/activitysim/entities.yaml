@@ -1,0 +1,9 @@
+# Who drives a child to school is decided with the cars here (`travel` of ../tasha), and not by the models that do it in ../../../project.
+entities:
+  tours:
+    key: tour_id
+    derived:
+      run_there: false
+      run_back: false
+      only_for_school: false
+      children_in_car: 0
