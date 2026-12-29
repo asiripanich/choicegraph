@@ -1296,6 +1296,16 @@ _GOAL = obj(
         "file": described(
             STR, "a CSV beside calibration.yaml: the summary's group columns, then target", "File of the target"
         ),
+        "counts": described(
+            STR,
+            "a CSV of traffic counts beside calibration.yaml: link_id, period, count. The road assignment's vehicles stand beside them",
+            "File of traffic counts",
+        ),
+        "by": described(
+            NAMES,
+            "columns of the file of counts: the rows of one name are added up (each row alone)",
+            "Add counts up by",
+        ),
         **{k: TARGET["properties"][k] for k in ("tolerance", "value", "source", "widen", "warn")},
         "loss": described({"enum": ["squared", "absolute"]}, "how a gap counts (squared)", "How a gap counts"),
         "objective": described(BOOL, "false: only reported against its target, before and after", "Must be met"),

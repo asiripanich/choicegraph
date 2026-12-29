@@ -28,7 +28,7 @@ A later step may change what the summary reads (school escorting gives the drive
 mode choice). The probabilities do not know of it, so a pass runs on past such a step, and what the step did to the
 summary in the pass is added to the expected values; the rows it changed answer no shift (View.level).
 
-A target that no probabilities give (a Python summary, a min or a max, a table no model chooses on) is counted from each
+A target that no probabilities give (a Python summary, a min or a max, a table no model chooses on, traffic counts) is counted from each
 pass's own tables, when a link: names the shift that moves it. The solve then goes by what the shift is thought to do to
 it, which each pass corrects (Replies).
 
@@ -68,14 +68,14 @@ from ..reporting.words import and_, note as noted, said
 from ..saved import runs
 from ..saved.results import ZERO_WHEN_MISSING, key_columns
 from ..settings import calibration, coefficient_rows, fitted, parameters
-from ..settings.calibration import Calibration, link_of
+from ..settings.calibration import OF_FILE, Calibration, Goal, link_of
 from ..settings.options import STATE_OPTION
 from ..settings.parameters import Cell, Group
 from ..settings.project_decl import ProjectDecl
 from ..steps.call import ModelCall
 from ..steps.step_context import StepContext
-from ..steps.steps import ModelStep, models_run
-from ..tables import expr as cexpr, summaries
+from ..steps.steps import ModelStep, ShippedStep, models_run
+from ..tables import expr as cexpr, road_counts, summaries
 from ..tables.summaries import Summary
 from ..tables.targets import COUNT, Target, against, as_in, few, lacking, one_target, scaled, used
 from ..world.log import choice_column
@@ -1032,6 +1032,9 @@ def declare(project: Any, cal: Calibration, homes: dict[str, str] | None = None)
     for goal in cal.targets:
         if goal.surveyed and goal.file is None:
             raise SpecError(f"{goal.where}: is worked out from the survey first (core.calibration.observed.worked_out)")
+        if goal.counts is not None:
+            out[goal.name] = _declare_counts(project, cal, goal, found)
+            continue
         if goal.file is None and goal.name in dropped:
             raise SpecError(
                 f"{goal.where}: the summary of that name, from the project this one extends, is left out of the run, "
@@ -1106,6 +1109,55 @@ def declare(project: Any, cal: Calibration, homes: dict[str, str] | None = None)
     return out
 
 
+def _declare_counts(project: Any, cal: Calibration, goal: Goal, found: dict[str, Any]) -> str:
+    """Give the project a target of traffic counts, whose summary is the vehicles that its road assignment puts at the places of
+    the file. The package that assigns has it. found: the summaries there are, with their packages."""
+    assert goal.counts is not None
+    if goal.name in found:
+        raise SpecError(
+            f"{goal.where}: {found[goal.name].name}/models/summaries.yaml has a summary {goal.name}; give the counts "
+            f"another name"
+        )
+    file = cal.file.parent / goal.counts
+    if not file.is_file():
+        raise SpecError(
+            f"{goal.where}: no file {goal.counts} beside {calibration.FILE} ({calibration.FOLDER}/{cal.name}/): counts: "
+            f"is a CSV with {road_counts.LINK}, {road_counts.PERIOD} and {road_counts.COUNTED}"
+        )
+    roads = project.road_volumes()
+    if roads is None:
+        raise SpecError(
+            f"{goal.where}: no step of the run puts traffic on roads, so nothing stands beside the counts: give the "
+            f"calibration run: {{flow: NAME}}, a flow of project.yaml's run: with a road assignment"
+        )
+    package, i = project.plan.steps[roads[0]]
+    pkg = project.declarations.packages[package]
+    periods = (pkg.steps[i].options.get("with") or {}).get("periods")
+    road_counts.check(road_counts.read(file, goal.where), None, periods, file, goal.where)
+    by = road_counts.groups(file, goal.by, goal.where)
+    pkg.summaries[goal.name] = Summary(goal.name, road_counts.KIND, by=by, counts=file.resolve())
+    target = one_target(goal.name, {k: getattr(goal, k) for k in OF_FILE}, file, goal.where)
+    pkg.targets[goal.name] = replace(target, warn=(1.0, 1.0))  # the error of a count is not one of few people asked
+    return package
+
+
+def _links_there(project: "Project", at: "Plan") -> None:
+    """Stop before the first pass when a count is on a link that the roads do not have."""
+    every: list[Matched | Reported] = [*at.matched, *at.reported]
+    counted = [m for m in every if m.summary.counts is not None]
+    roads = project.road_volumes()
+    if not counted or roads is None:
+        return
+    package, i = project.plan.steps[roads[0]]
+    step = project.declarations.packages[package].steps[i]
+    assert isinstance(step, ShippedStep)
+    links = pl.Series(_keys(project, step.shipped.follows[0]))
+    for m in counted:
+        assert m.summary.counts is not None
+        here = road_counts.read(m.summary.counts, m.target.where)
+        road_counts.check(here, links, None, m.summary.counts, m.target.where)
+
+
 def _linked_to(cal: Calibration) -> set[str]:
     """The targets that a link: of parameters: names."""
     links = (entry.extra.get("link") for entry in cal.parameters)
@@ -1147,10 +1199,16 @@ def matched(
             reported.append(Reported(goal.name, pkg.name, s, target, rows, labels))
             continue
         column = target.column(s)
-        rerun = s.kind == "python" or s.stat in ("min", "max") or column not in ("share", "count", "sum", "mean")
+        rerun = (
+            s.kind in ("python", road_counts.KIND)
+            or s.stat in ("min", "max")
+            or column not in ("share", "count", "sum", "mean")
+        )
         if rerun and goal.name not in linked:
             what = (
-                "a Python summary"
+                "traffic on the roads"
+                if s.counts is not None
+                else "a Python summary"
                 if s.kind == "python"
                 else f"a summary's {s.stat if s.stat in ('min', 'max') else column}"
             )
@@ -1301,12 +1359,21 @@ def plan(project: Any, cal: Calibration) -> Plan:
             continue
         m.rerun = True
         more = [n for n in more if n not in _of(more, m.name)]
-        reads = _all_reads(project.declarations, project.declarations.packages[m.package], m.name)
-        changes = _changes(project, reads, start)
+        if m.summary.counts is not None:
+            position = project.road_volumes()[0]
+            changes = [Later(project._label_at(position), position, "the traffic", False)] if position >= start else []
+        else:
+            reads = _all_reads(project.declarations, project.declarations.packages[m.package], m.name)
+            changes = _changes(project, reads, start)
         if not changes:
             raise SpecError(
                 f"{cal.label}: targets.{m.name}: no step from {readers[0][1]} on, the first that reads a changed file, "
-                f"changes a column the summary reads, so no shift reaches it"
+                + (
+                    "assigns traffic to the roads"
+                    if m.summary.counts is not None
+                    else "changes a column the summary reads"
+                )
+                + ", so no shift reaches it"
             )
         last_change[m.name] = changes[-1]
     notes += more
@@ -1735,8 +1802,8 @@ def _links(
                 picked.append(r)
                 if all(any(v in part for v in said.values()) for part in shift.key):
                     held.append(r)
-        if not held and m.rerun and (link.where or m.rows.height == 1):
-            held = picked  # what a count of its own is of need not name the shift's alternatives
+        if not held and m.rerun and (link.where or m.rows.height == 1 or m.summary.counts is not None):
+            held = picked  # what a count of its own is of need not name the shift's alternatives, and no road does
         links[i, [m.first + r for r in held]] = True
         if not held:
             parts = ", ".join("|".join(sorted(part)) for part in shift.key)
@@ -1857,10 +1924,12 @@ def _sampled(rows: pl.DataFrame) -> str:
     if n.len():
         low, high = float(n.min()), float(n.max())  # type: ignore[arg-type]  # numbers, by the cast
         out.append(f"n {low:,.0f}" + (f" to {high:,.0f}" if high > low else ""))
+    if "asked" in rows.columns:
         wide = int((rows["tolerance"] > rows["asked"]).sum())
         if wide:
             out.append(
-                f"{wide} held to twice {'its' if wide == 1 else 'their'} sampling error, wider than the tolerance"
+                f"{wide} held to twice {'its' if wide == 1 else 'their'} {'sampling ' if n.len() else ''}error, wider than "
+                f"the tolerance"
             )
     unused = int((~used(rows)).sum())
     if unused:
@@ -2309,11 +2378,12 @@ def run(
     say(mark("strong", f"calibrating {cal.name}"))
     for line in describe(project, at):
         say(f"  {said(line)}")
+    _links_there(project, at)
     project.log._stream_to(work / "pass1" / "choices")
-    name, i = project.plan.steps[at.start]
     checkpoint = work / "checkpoint"
     with within("calibration pass 1"):
-        project._run_until_at(project.declarations.packages[name], i, save=checkpoint)
+        project._run_on_to(at.start)  # a loop that starts there is not begun: each pass runs it whole
+        project.save(checkpoint)
 
     def again(x: np.ndarray, folder: Path, note: str) -> "Project":
         """The project from the checkpoint, with the scenario of these shifts written and read."""

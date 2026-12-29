@@ -189,38 +189,39 @@ To see it, the Results tab of `choicegraph ui` puts several studies side by side
 
 ## A calibration
 
-A calibration is one folder, `calibrations/NAME/`, with `calibration.yaml` and its target CSVs. `targets:` holds each target: a `summary:` written
-there with `file:` (a CSV beside it with the summary's group columns and `target`) and `tolerance:`, or the name of a summary that has a target in
+A calibration is one folder, `calibrations/NAME/`, with `calibration.yaml` and its target CSVs. `targets:` holds each target: a `summary:` written there with
+`file:` (a CSV beside it with the summary's group columns and `target`) and `tolerance:`, or the name of a summary that has a target in
 `models/summaries.yaml` (every run then prints `targets: NAME: N of M target rows inside`). With a survey project (the one an estimation reads), write
 `survey: ../../../survey` at the top and leave `file:` out: each target with a `tolerance:` is then worked out from the survey, `n` included (`survey:
-{project: ..., weights: {tours: COLUMN}}` with expansion weights, which a count or a sum needs). When you have only numbers from a survey, give the
-CSV an `n` column: all the observations of the row's group (every work tour of the car group, not the ones by bike). The row is then held no tighter
-than twice its sampling error, and lint warns where that error is 25% of the target or more. **Tell the user about those rows and let them choose**:
-keep them, leave a row out with `no` in a `use` column, or take small groups together. A target that no probabilities give (a Python summary, a `min`
-or `max`, trips by the mode of their tour) needs `link: TARGET` on the entry of `parameters:` that moves it (`link: {target: TARGET, direction: down}`
-when a higher coefficient lowers it): each pass then reruns the models and counts it, with drawing noise, so keep its tolerance above that noise. Name
-columns under the summary's `reads:`, not whole tables, or a pass runs too far. `parameters:` names the coefficient cells to move (`rows: {model:
-"name[index/alt]"}` patterns with `*` and `a|b`, or `{re: "..."}`), with `group:`, `move:`, `bounds:` and `keep_sign:` (and `link:`, the target rows a
-parameter follows, for such a target and for `method: log_ratio`; else `newton`, the default, needs none). `run: {through: MODEL}` says where a pass
-stops; left out, it stops after the last model a target needs. Check it with `choicegraph lint . --calibration NAME` (it writes
-`calibrations/NAME/parameters.csv`, every parameter with its file, value, limits and linked targets), run `choicegraph calibrate NAME`, read
-`runs/NAME/calibration/report.html`. The result is the scenario `NAME`; nothing in the project changes until `choicegraph calibrate NAME --accept`,
-which writes the project's own coefficients CSV, or, for a parent's or an extension's CSV, `coefficients/<model>.csv` with the moved rows, named under
-`coefficients:` in project.yaml. Try one on a few households with `--sample 10%`; write counts for the whole population, as a sample's are held to its
-share. One that was stopped, or used up its passes, goes on with `choicegraph calibrate NAME --resume` (`--passes N` counts the ones done too), also
-after a target was changed. At the end it says how far each shift could be off before the targets showed it (`could_be_off` in `shifts.csv`), and
-warns of those the targets barely hold: **tell the user of these, even when every target is met**, as another value would meet them too. Add a target
-that tells the shift from the others, group its cells with others, or leave it out. Set `move:` and `bounds:` for a coefficient that is no constant
-(the default range, 5 either way, is made for constants; a nest's scale `mu[NEST]` keeps its valid range by itself), and leave time and cost as they
-were estimated. Lint names a target value no model can choose; fix it, as the row is left out. Day pattern (`cdap`) is calibrated from each member's
-own probabilities, the scheduling models round by round, and tours per person or by purpose from their frequency model. A target of two models'
-choices on the same rows (hours by mode) is worked out from the last, the earlier ones counted as drawn and weighted by their chance. Trips per tour are
-calibrated from stop frequency. `--accept` takes the scenario's values as they are. A calibrated summary must be of the model's own chooser table, and a
-model inside a loop needs `run: {flow: NAME}` naming a flow without the loop (`reference/calibration-targets.md`).
+{project: ..., weights: {tours: COLUMN}}` with expansion weights, which a count or a sum needs). When you have only numbers from a survey, give the CSV an `n`
+column: all the observations of the row's group (every work tour of the car group, not the ones by bike). The row is then held no tighter than twice its
+sampling error, and lint warns where that error is 25% of the target or more. **Tell the user about those rows and let them choose**: keep them, leave a row
+out with `no` in a `use` column, or take small groups together. A target that no probabilities give (a Python summary, a `min` or `max`, trips by the mode of
+their tour) needs `link: TARGET` on the entry of `parameters:` that moves it (`link: {target: TARGET, direction: down}` when a higher coefficient lowers it):
+each pass then reruns the models and counts it, with drawing noise, so keep its tolerance above that noise. Name columns under the summary's `reads:`, not
+whole tables, or a pass runs too far. `parameters:` names the coefficient cells to move (`rows: {model: "name[index/alt]"}` patterns with `*` and `a|b`, or
+`{re: "..."}`), with `group:`, `move:`, `bounds:` and `keep_sign:` (and `link:`, the target rows a parameter follows, for such a target and for `method:
+log_ratio`; else `newton`, the default, needs none). `run: {through: MODEL}` says where a pass stops; left out, it stops after the last model a target needs.
+Check it with `choicegraph lint . --calibration NAME` (it writes every parameter to `calibrations/NAME/parameters.csv`), run `choicegraph calibrate NAME`,
+read `runs/NAME/calibration/report.html`. The result is the scenario `NAME`; nothing in the project changes until `choicegraph calibrate NAME --accept`, which
+writes the project's own coefficients CSV, or, for a parent's or an extension's CSV, `coefficients/<model>.csv` with the moved rows, named under
+`coefficients:` in project.yaml. Try one on a few households with `--sample 10%`; write counts for the whole population, as a sample's are held to its share.
+One that was stopped, or used up its passes, goes on with `choicegraph calibrate NAME --resume` (`--passes N` counts the ones done too), also after a target
+was changed. At the end it says how far each shift could be off before the targets showed it (`could_be_off` in `shifts.csv`), and warns of those the targets
+barely hold: **tell the user of these, even when every target is met**, as another value would meet them too. Add a target that tells them apart, or leave one
+out. Set `move:` and `bounds:` for a coefficient that is no constant (the default range, 5 either way, is made for constants; a nest's scale `mu[NEST]` keeps
+its valid range by itself), and leave time and cost as they were estimated. What each kind of model can be calibrated to is in
+`reference/calibration-targets.md`.
 
-In a project with a demand and supply loop, a pass holds the road and transit times fixed. Run the loop first and lay its newest skims over the
-project's (`skims: [skims.omx, ../runs/NAME/state/skims/iter_NN]`, a path from the folder of the skims), then calibrate with `run: {flow: NAME}`, a
-flow without the loop, and run the loop with the scenario.
+**Traffic counts** are a target too, in a project with a road assignment: `counts: FILE.csv` in place of `summary:`, with `link_id`, `count` (vehicles in the
+whole period), optional `period`, `error` (`5%`) and your own columns, and `by: [line, period]` to add rows up. It needs `link: {target: TARGET, where:
+{period: AM}, direction: down}` on the constants that move it (each pass runs the loop whole). Move a few constants, never the trip matrix, beside the
+survey's targets, and keep some counts back in a second target with `objective: false`: **tell the user whether the gap there got smaller too**
+(`reference/calibration-counts.md`).
+
+In a project with a demand and supply loop, any other target's pass holds the road and transit times fixed. Run the loop first and lay its newest skims over
+the project's (`skims: [skims.omx, ../runs/NAME/state/skims/iter_NN]`, a path from the folder of the skims), then calibrate with `run: {flow: NAME}`, a flow
+without the loop, and run the loop with the scenario.
 
 ## An estimation
 

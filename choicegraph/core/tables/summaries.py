@@ -25,13 +25,14 @@ from __future__ import annotations
 import ast
 import inspect
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
 
 from ...errors import DataError, SpecError
-from . import expr as cexpr
+from . import expr as cexpr, road_counts
 
 if TYPE_CHECKING:
     from .constants import Constants
@@ -61,6 +62,7 @@ class Summary:
     function: str | None = None  # module.function
     reads: tuple[str, ...] = field(default=())
     summaries: tuple[str, ...] = field(default=())  # a python summary's other summaries, of the same package
+    counts: Path | None = None  # of kind road_counts.KIND, which only a calibration makes: the file of traffic counts
     description: str = field(default="", compare=False)  # what the page says of it: two that count alike are the same
 
     def tables(self) -> list[str]:
@@ -273,7 +275,8 @@ def compute(
     done: dict[str, pl.DataFrame] | None = None,
     constants: "Constants | None" = None,
 ) -> pl.DataFrame:
-    """One summary. `table(s, name)` gives table `name` as `s` reads it; `done` holds the package's summaries worked out before it, which
+    """One summary. `table(s, name)` gives table `name` as `s` reads it (of a summary of traffic counts: what the road assignment
+    wrote); `done` holds the package's summaries worked out before it, which
     a python summary's summaries: names (compute_all orders them)."""
     where = f"{package.name}.summaries.{s.name}"
     if s.kind == "python":
@@ -287,6 +290,8 @@ def compute(
         if not isinstance(out, pl.DataFrame):
             raise SpecError(f"{where}: {s.function} must return one table (a polars DataFrame)")
         return out
+    if s.counts is not None:
+        return road_counts.modelled(s.counts, s.by, table(s, road_counts.VOLUME), where)
     df, by = counted_rows(s, table(s, s.table), skims, where, constants)
     if s.kind == "share_of":
         keys = [*by, str(s.share_of)]

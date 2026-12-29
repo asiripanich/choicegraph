@@ -281,6 +281,14 @@ VIDEOS = (
         section="#any-number-a-run-gives",
     ),
     Video(
+        "calibrate-to-counts",
+        "Calibrate to traffic counts",
+        "1:20",
+        "calibration-counts",
+        "Move a few constants until the model has as many cars on the roads as were counted, and look at counts that were kept back.",
+        commit="COMMIT_A",
+    ),
+    Video(
         "carry-on-a-calibration",
         "Carry on a calibration that stopped",
         "1:05",

@@ -246,7 +246,7 @@ function Survey({ survey, targets, save }) {
   const set = (change) => setTyped({ ...at, ...change });
   const pairs = at.weights.split(",").map((x) => x.split(":").map((y) => y.trim())).filter((x) => x[0] && x[1]).map(([k, v]) => [k, numeric(v)]);
   const put = async () => { if (await save(!at.project.trim() ? null : pairs.length ? { project: at.project.trim(), weights: Object.fromEntries(pairs) } : at.project.trim(), at.project.trim() ? at.names : []) !== false) setTyped(null); };
-  const own = targets.filter((t) => !t.given && (t.here !== false || t.surveyed));
+  const own = targets.filter((t) => !t.given && !t.counts && (t.here !== false || t.surveyed));
   return html`<details class="cs-more" open=${Boolean(survey)}><summary>Work targets out from a survey project</summary>
     <div class="cs-rows"><label><span>The survey's project folder<small>From the calibration's own folder.</small></span><input class="cbox wide mono" placeholder="../../../survey" value=${at.project} onInput=${(e) => set({ project: e.target.value })} /></label>
     <label><span>Weights<small>A table and its column of weights.</small></span><input class="cbox wide mono" placeholder="tours: tour_weight" value=${at.weights} onInput=${(e) => set({ weights: e.target.value })} /></label>
