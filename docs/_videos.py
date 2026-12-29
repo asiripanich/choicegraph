@@ -573,6 +573,14 @@ VIDEOS = (
         commit="480e89cbbfcb46ea77e2213131b9abead5b36f6e",
     ),
     Video(
+        "compare-specifications",
+        "Compare model specifications",
+        "1:13",
+        "compare-specifications",
+        "Copy a model, change the copy, and fit both to the same survey. The app shows which one explains best what people chose, and writes it to the project in one of two ways.",
+        commit="d3aba23f8baddf06952a2cdad52f8d61490a0eb3",
+    ),
+    Video(
         "other-terms",
         "A scenario with terms of its own",
         "1:02",

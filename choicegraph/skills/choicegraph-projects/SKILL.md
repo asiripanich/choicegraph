@@ -23,7 +23,7 @@ Read a reference page when you need its rules, not all of them first:
 - `reference/calibration.md`: `choicegraph calibrate` step by step; `reference/calibration-targets.md`: targets from a survey or any number,
   how sure one is, several models, a loop; `reference/calibration-file.md`: every key of `calibration.yaml`, and how it works.
 - `reference/estimation.md`: fit coefficients to a survey's choices with `choicegraph estimate` (experimental);
-  `reference/estimation-models.md`: destinations, tour schedules, day patterns, joint tours, stops and vehicles.
+  `reference/estimation-models.md`: destinations, tour schedules, day patterns, joint tours, stops and vehicles; `reference/compare-specifications.md`: a model written in several ways, which one fits best, and making it the project's.
 - `reference/explain.md`: ask why choosers chose what they chose, what would change it, and what cannot be explained.
 - `reference/ui.md`: the browser app, `choicegraph ui` (experimental), and what it writes; `reference/ui-project.md`, `reference/ui-model.md`, `reference/ui-run.md`, `reference/ui-results.md`, `reference/ui-map.md`: its tabs, and a change on a map.
 
@@ -235,10 +235,10 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
    that read their logsum), and `parameters:` for the coefficients to fit unless a model has a `<spec>.parameters.yaml`
    beside it, as an imported one does.
 3. `choicegraph lint . --estimation NAME` loads no data and says what the survey lacks. Do what it says.
-4. `choicegraph estimate NAME`, then read `runs/NAME/estimation/report.md`: what was fitted, what was held and why, and the
-   choosers left out. Tell the user all three.
-5. Try the new values as the scenario `NAME_estimated` (`choicegraph run . --scenario NAME_estimated`).
-   `choicegraph estimate NAME --accept` makes them the project's own, and leaves their errors for a study: only when the user asks.
+4. `choicegraph estimate NAME`, then read `runs/NAME/estimation/report.md`: what was fitted, what was held and why, and the choosers left out. Tell the user all three.
+5. Try the new values as the scenario `NAME_estimated` (`choicegraph run . --scenario NAME_estimated`). `choicegraph estimate NAME --accept` makes them the project's own, and leaves their errors for a study: only when the user asks.
+6. To try another term, nest or attribute, `choicegraph estimate NAME --new SPEC` copies the model to `estimations/NAME/specifications/SPEC/`. Edit it there, fit it with `--specification SPEC`, and read `--compare SPEC`: log-likelihood, BIC and a test beside the project's model. Look at the signs too.
+   Only when the user asks: `--specification SPEC --accept` puts it in place of the project's model and lists what to fit, calibrate and run again, or `--keep-as SCENARIO` makes it a scenario (compare a policy only with a run of the same model).
 
 ## The browser app
 

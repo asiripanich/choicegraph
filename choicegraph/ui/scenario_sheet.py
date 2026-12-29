@@ -36,7 +36,7 @@ import re
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from functools import cached_property
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
 from ..core.find import MARK as FOUND
@@ -360,6 +360,21 @@ class Project:
     def _wholes(self) -> dict[tuple[str, str], scenario_numbers.Whole | None]:
         return {}
 
+    def brought(self, model: str, column: Column, columns: list[Column]) -> str:
+        """Why a scenario has no cell for a number of a model: it, or one that it starts from, has its own copy; "" otherwise."""
+        if model not in self.models:
+            return ""
+        package, sid = self.models[model]
+        pkg = self.loaded.declarations.packages[package]
+        file = f"{package}/{pkg.relative(Path(pkg.steps[self.loaded.ids[sid][1]].target)).as_posix()}"
+        its = {file, str(PurePosixPath(file).with_suffix(".csv"))}
+        for one in (column, *_starts_from(column, columns)):
+            if there := sorted(its & one.specs_files().keys()):
+                return (
+                    f"{one.name} has its own copy of this model: change the number in {FOLDER}/{one.specs}/{there[0]}"
+                )
+        return ""
+
     def reads(self, model: str) -> list[ParamRead]:
         """How the formulas of a model read its coefficients."""
         package = self.loaded.declarations.packages[self.models[model][0]]
@@ -619,6 +634,9 @@ def sheet(ws: "Workspace") -> dict:
         cells = {column: its[row] for column, its in found.items() if row in its}
         theirs = {column: its[row] for column, its in below.items() if row in its}
         out = {**project.row(row), "cells": cells, "below": theirs}
+        if out["part"] == COEFFICIENTS:
+            whys = {f"scenario/{c.name}": project.brought(out["model"], c, columns) for c in columns}
+            out["not"] |= {column: why for column, why in whys.items() if why}
         if "numbers" in out and (whole := project.whole(*parts_of(row)[1:])) is not None:
             its = {column: numbers[column][row] for column in numbers if row in numbers[column]}
             out["numbers"]["said"] = its

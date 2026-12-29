@@ -10,6 +10,8 @@
 
 Use it to see what another specification does to the results before you put it into the project, or to keep two of them side by side.
 
+A model that you fitted to a survey in another way is written here by the app: [Compare specifications](compare-specifications.md#two-ways-to-write-it).
+
 ## Write it
 
 1. Make a folder beside the scenario's file, laid out as the project's `packages/`. Copy the model's spec into it, and its CSV of coefficients:

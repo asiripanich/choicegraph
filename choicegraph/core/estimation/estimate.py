@@ -43,7 +43,8 @@ import json
 import math
 import re
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
+from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -53,7 +54,7 @@ import polars as pl
 
 from ..._yaml import read_spec_yaml, read_yaml
 from ...engine import ALT_COLUMN, SAMPLE_KEY, CompiledModel
-from ...errors import SpecError
+from ...errors import ChoicegraphError, SpecError
 from ...spec_tree import is_constant_name
 from ...viazone import VIA_KEY
 from ..choices.entity_choice import EntityChoice
@@ -67,6 +68,7 @@ from ..settings.fitted import NOT_THERE, Accepting, Edits, Held, check, table_of
 from ..settings.project_decl import ProjectDecl
 from ..steps.package_files import step_names
 from ..steps.steps import ModelStep, StepDecl
+from . import specifications
 from .bundle import Bundle
 from .fit import LEAST_SCALE, Choosers, Data, Fitted, ScaleOrder, Support, dependent, evaluate, fit
 from .fit_zones import open_data
@@ -80,6 +82,7 @@ NO_LIMIT = (-math.inf, math.inf)  # move: of an entry that gives none: a limit n
 MIN_CHOOSERS = 10
 MARK = "# written by choicegraph estimate"  # the first line of a scenario that holds an estimation's result
 FIT = "fit.json"
+LIKELIHOOD = "likelihood.parquet"  # beside the bundle of a model: how likely the fit makes each chooser's choice
 # why a number is held
 UNREAD = "no chooser of the survey reads it"
 INSIDE = "inside a term, not multiplying one"
@@ -111,6 +114,7 @@ class Plan:
     source: dict[str, str]  # the first of a file's models -> the file its parameters come from
     missing: list[str] = field(default_factory=list)  # models with no parameters
     notes: list[str] = field(default_factory=list)
+    only_here: dict[str, list[str]] = field(default_factory=dict)  # model -> what only the specification has, as fitted
     idle: list[str] = field(default_factory=list)  # why nothing is fitted of a model that has parameters (in notes too)
     # a listed model -> what is inside the logsums it reads, as (the first listed model of a file, a coefficient's name)
     logsums: dict[str, set[tuple[str, str]]] = field(default_factory=dict)
@@ -208,6 +212,13 @@ def plan(found: Survey, project: Project) -> Plan:
         lots.append(entries)
         fixed += [(m, p, f"{path.name}: fixed.{m}") for p in kept]
     every = {m: parameters.Cells(m, table) for m, table in tables.items()}
+    lots, fixed = specifications.there(lots, fixed, every, lambda: _other_ways(found, home))
+    if found.plain is not None:
+        before = _cells_of(found.plain, found, home)
+        told = {m: cells for m, cells in every.items() if m not in out.missing}
+        out.only_here = specifications.only_here(lots, fixed, told, before)
+        lots.append(specifications.each_by_itself(out.only_here))
+        out.notes += _different(told, before, out.only_here)
     stay = {cell for m, pattern, where in fixed for cell in every[m].pick(pattern, where)}
     for lot in lots:
         groups, notes = parameters.groups(tuple(lot), tables, stay)
@@ -243,6 +254,47 @@ def plan(found: Survey, project: Project) -> Plan:
         if home.get(m.model) in fitted
         for p in _namesakes(found.project, m)
     ]
+    return out
+
+
+def _different(
+    now: dict[str, parameters.Cells], before: dict[str, parameters.Cells], new: dict[str, list[str]]
+) -> list[str]:
+    """What to know of the coefficients of a specification beside those of the project's model."""
+    out = []
+    for m, cells in now.items():
+        if m in before and (gone := [n for n in dict.fromkeys(c.name for c in before[m].all) if n not in cells.names]):
+            out.append(f"{m} has no {_few(gone)} in this specification")
+        if m in new:
+            out.append(f"{m}: {_few(new[m])}: only in this specification, so fitted, each by itself")
+    return out
+
+
+def _few(names: list[str], most: int = 4) -> str:
+    return ", ".join(names[:most]) + (f" and {len(names) - most} more" if len(names) > most else "")
+
+
+def _other_ways(found: Survey, home: dict[str, str]) -> list[Mapping[str, parameters.Cells]]:
+    """The coefficients of the listed models in every other way that the estimation has of writing them: the project's own
+    and those of its specifications that load."""
+    est, plain = found.estimation, found.plain or found.decl
+    out: list[Mapping[str, parameters.Cells]] = [] if found.plain is None else [_cells_of(plain, found, home)]
+    for name in specifications.names(est):
+        if found.specification is None or name != found.specification.name:
+            with suppress(ChoicegraphError, OSError):
+                out.append(_cells_of(specifications.read(est, name).over(plain), found, home))
+    return out
+
+
+def _cells_of(decl: ProjectDecl, found: Survey, home: dict[str, str]) -> dict[str, parameters.Cells]:
+    """The coefficients of each file that the listed models read in a survey project, by the first of its models."""
+    project, out = Project(decl, build=False), {}
+    for one in found.models:
+        if home.get(one.model) != one.model:
+            continue
+        table = table_of(project, project._compiled(project._step(f"{one.package}.{one.model}")[1])[1])  # type: ignore[arg-type]
+        if table is not None:
+            out[one.model] = parameters.Cells(one.model, table[0])
     return out
 
 
@@ -489,6 +541,7 @@ class Lot:
     worth: float = 0.0  # the choosers of equal weight that would say as much
     shares: dict[str, pl.DataFrame] = field(default_factory=dict)  # by model, of its alternatives (`_shares`)
     errors: list[covariance.Estimate] = field(default_factory=list)  # of those with an error, `fitted.cov` of them
+    logs: dict[str, pl.DataFrame] = field(default_factory=dict)  # by model, of its choosers (`_logs`)
 
     @property
     def converged(self) -> bool:
@@ -655,6 +708,7 @@ def fit_lot(
         lot.errors = _errors(data, done, rows, lo, hi)
         lot.warnings = _worse(rows, done, now) + _warnings(rows, done)
     lot.shares = _shares(each, data, start.shares, start.shares if lot.fitted is None else lot.fitted.shares)
+    lot.logs = _logs(each, data, start.logs if lot.fitted is None else lot.fitted.logs)
     lot.seconds = time.perf_counter() - t0
     return lot
 
@@ -772,6 +826,16 @@ def _shares(
     }
 
 
+def _logs(bundles: list[tuple[str, Bundle]], data: list[Choosers], logs: list[np.ndarray]) -> dict[str, pl.DataFrame]:
+    """key and log_likelihood of every chooser of each model: how well the fit foresees that one choice, without its
+    weight. Two specifications are set beside each other by them (core.estimation.comparison)."""
+    found: dict[str, list[pl.DataFrame]] = {}
+    for (model, bundle), d, log in zip(bundles, data, logs):
+        key = bundle.choosers[bundle.key][d.order]
+        found.setdefault(model, []).append(pl.DataFrame({"key": key, "log_likelihood": log}))
+    return {model: pl.concat(parts).sort("key") for model, parts in found.items()}
+
+
 def _against_parents(data: list[Choosers], done: Fitted, rows: list[Row]) -> None:
     """The t of each nest's scale: how far below the scale of the nest around its own, in standard errors."""
     for c, _, p, value in (s for d in data for s in d.scales()):
@@ -873,7 +937,7 @@ def finish(
     found: Survey, root: str | Path, folder: Path, lots: list[Lot], began: dict[str, dict[str, str]]
 ) -> Path | None:
     """Write what came of the fits to `folder`, and the new values as a scenario of the project: its file, None when a fit
-    did not settle or nothing was fitted. began: `fingerprints` of when the estimation started."""
+    did not settle or nothing was fitted, and for a specification, whose files core.estimation.writing makes. began: `fingerprints` of when the estimation started."""
     at, est = found.plan, found.estimation
     assert at is not None
     told = [r for lot in lots for r in lot.told] if all(lot.converged for lot in lots) else []
@@ -883,8 +947,10 @@ def finish(
     )
     description = f"coefficients estimated by {est.name}" + (f": {est.description}" if est.description else "")
     rows = parameters.rows([r.group for r in told], [r.estimate for r in told], add=False) if told else {}
-    made = scenario(root, est.name).write([head], description, rows)
-    _write_tables(folder, est.name, lots, made, began, {m.model: m.package for m in found.models})
+    made = None if found.specification else scenario(root, est.name).write([head], description, rows)
+    _write_tables(
+        folder, est.name, lots, made, began, {m.model: m.package for m in found.models}, at.home, at.only_here
+    )
     first = _report(found, lots, at, made, folder)
     report = folder / "report.md"
     report.write_text(first + "\n" + report.read_text(encoding="utf-8"), encoding="utf-8")
@@ -914,7 +980,11 @@ def _write_tables(
     scenario: Path | None,
     began: dict[str, dict[str, str]],
     packages: dict[str, str],
+    home: dict[str, str],
+    only_here: dict[str, list[str]],
 ) -> None:
+    from . import comparison  # it reads what this writes
+
     rows = [(lot, r) for lot in lots for r in lot.rows]
     pl.DataFrame(
         [
@@ -942,6 +1012,8 @@ def _write_tables(
     shares = [t.select(pl.lit(m).alias("model"), pl.all()) for lot in lots for m, t in lot.shares.items()]
     if shares:  # of models whose alternatives are zones there are none
         pl.concat(shares, how="vertical_relaxed").write_csv(folder / "shares.csv")
+    for m, logs in ((m, logs) for lot in lots for m, logs in lot.logs.items()):
+        logs.write_parquet(folder / m / LIKELIHOOD)
     (folder / covariance.FILE).unlink(missing_ok=True)
     if settled := [lot for lot in lots if lot.converged and lot.errors]:
         covariance.write(
@@ -972,6 +1044,9 @@ def _write_tables(
             for lot in lots
         ],
         "packages": packages,
+        "home": home,  # a model -> the one that cells.csv has the coefficients of its file under
+        "only_here": only_here,  # what only the specification has, which its fit fits: by model, as cells are written
+        "choices": {m: comparison.choices(folder / m) for lot in lots if lot.skipped is None for m in lot.models},
         "began_with": began,
     }
     (folder / FIT).write_text(json.dumps(says, indent=2) + "\n", encoding="utf-8")
@@ -993,13 +1068,21 @@ def _cell(text: str | None) -> str:
 
 def _report(found: Survey, lots: list[Lot], at: Plan, scenario: Path | None, folder: Path) -> str:
     est = found.estimation
-    lines = [f"# {est.name}: fitted coefficients", ""]
-    if est.description:
-        lines += [est.description, ""]
+    one = found.specification
+    lines = [f"# {est.name}: fitted coefficients" + (f" of the specification {one.name}" if one else ""), ""]
+    if said := one.description if one else est.description:
+        lines += [said, ""]
     if scenario is not None:
         lines += [
             f"The new values are the scenario `{scenario.stem}`: run it with `choicegraph run . --scenario "
             f"{scenario.stem}`. `choicegraph estimate {est.name} --accept` makes them the project's own.",
+            "",
+        ]
+    elif one is not None and all(lot.converged for lot in lots):
+        lines += [
+            f"The project's own model is as it was. `choicegraph estimate {est.name} --compare` sets the two beside each "
+            f"other, and with `--specification {one.name}`, `--accept` puts this one in its place and `--keep-as NAME` "
+            f"makes it a scenario.",
             "",
         ]
     elif not all(lot.converged for lot in lots):
@@ -1148,7 +1231,7 @@ def accepting(decl: ProjectDecl, name: str, folder: Path) -> Accepting:
     held.free()
     if not held.there:
         raise SpecError(f"{said}: there is no {held.path}: the values were accepted already, or nothing was fitted")
-    cells, lines = held.now(_read_cells(folder), said, "estimation")
+    cells, lines = held.now(read_cells(folder), said, "estimation")
     project = Project(decl, build=False)
     packages = about["packages"]
     check(
@@ -1158,7 +1241,7 @@ def accepting(decl: ProjectDecl, name: str, folder: Path) -> Accepting:
         "before",
         f"{said}: {{cell}} is {{now}} now, not the {{value}} the fit started from; fit again",
     )
-    _check_the_rest(project, about, said)
+    check_the_rest(project, about, said)
     edits = Edits(decl, lines=lines)
     edits.cells(project, cells, {model: project._step(f"{at}.{model}") for model, at in packages.items()})  # type: ignore[misc]
     edits.let_go(held)
@@ -1174,7 +1257,7 @@ def accepting(decl: ProjectDecl, name: str, folder: Path) -> Accepting:
     return Accepting(edits, held, right, "the project itself has the values now", {to: data})
 
 
-def _read_cells(folder: Path) -> pl.DataFrame:
+def read_cells(folder: Path) -> pl.DataFrame:
     text = {"index": pl.String, "alt": pl.String, "name": pl.String, "model": pl.String}
     return pl.read_csv(folder / "cells.csv", schema_overrides=text).with_columns(pl.col("index", "alt").fill_null(""))
 
@@ -1182,7 +1265,7 @@ def _read_cells(folder: Path) -> pl.DataFrame:
 def standing(decl: ProjectDecl, name: str, folder: Path) -> str:
     """Where the values of the last fit are now. "none": it did not settle, or gave none. "kept": in the project's scenario, which
     --accept takes. "accepted": the project's coefficients have them. "dropped": neither has them."""
-    about, cells = json.loads((folder / FIT).read_text(encoding="utf-8")), _read_cells(folder)
+    about, cells = json.loads((folder / FIT).read_text(encoding="utf-8")), read_cells(folder)
     if not about["settled"] or cells.is_empty():
         return "none"
     if scenario(decl.root, name).there:
@@ -1199,6 +1282,11 @@ def fingerprints(project: Project, models: dict[str, str]) -> dict[str, dict[str
     logsum it reads) -> a hash."""
     steps = [s for m, p in models.items() for s in project.declarations.packages[p].models if s.label == m]
     return {s.label: {"its spec": _spec_hash(s.target), **_hashes(project._compiled(s)[1])} for s in steps}
+
+
+def spec_hashes(project: Project, models: dict[str, str]) -> dict[str, str]:
+    """The hash of the spec of each model (-> its package) that a project has."""
+    return {m: _spec_hash(project._step(f"{p}.{m}")[1].target) for m, p in models.items()}
 
 
 def _hashes(compiled: CompiledModel) -> dict[str, str]:
@@ -1229,7 +1317,7 @@ def _hash(what: Any) -> str:
     return hashlib.sha256(json.dumps(what, sort_keys=True, default=str).encode()).hexdigest()[:12]
 
 
-def _check_the_rest(project: Project, about: dict, said: str) -> None:
+def check_the_rest(project: Project, about: dict, said: str) -> None:
     """The coefficients that were not fitted, the specs and the logsums are those the fit started from."""
     fitted = {m: about["packages"][m] for lot in about["fits"] if lot["fitted"] for m in lot["models"]}
     for model, now in fingerprints(project, fitted).items():

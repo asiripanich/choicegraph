@@ -110,6 +110,7 @@ models/index
 :caption: Estimation
 
 Fit a model to a survey <estimation>
+Compare specifications <compare-specifications>
 ```
 
 ```{toctree}
