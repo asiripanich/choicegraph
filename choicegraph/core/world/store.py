@@ -698,7 +698,7 @@ class World:
         self._changed()
 
     # ---------------------------------------------------------------- reads
-    def size(self, name: str) -> int:
+    def _size(self, name: str) -> int:
         """How many rows a table has; 0 while it has none."""
         return self._rows[name].height if name in self._rows else 0
 

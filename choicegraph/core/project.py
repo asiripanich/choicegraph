@@ -1284,7 +1284,7 @@ class Project:
             SKIP_OPTION: str(self._skip.limit),
             "skipped": self._skip.summary(),
             "sample_rates": self.world.sample_rates,
-            "households": self.world.size(HOUSEHOLDS) + self._skip.skipped,  # those that it began with
+            "households": self.world._size(HOUSEHOLDS) + self._skip.skipped,  # those that it began with
             "views": self._held.chosen(),
             # a run read back is the run it was, but for how it ended and where its files are
             **{k: v for k, v in (self._read_back or {}).items() if k not in ("status", "message")},
