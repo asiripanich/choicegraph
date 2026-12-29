@@ -21,6 +21,9 @@ ActivitySim (https://github.com/ActivitySim/activitysim)
       largest file and legacy folder left out)
     - tests/data/asim_estimation/ (the survey of the estimation example, cut to what two models read, and the
       estimates its tests hold them to)
+    - examples/activitysim/*/model/: the examples of ActivitySim 1.6.0, converted by `choicegraph import activitysim`
+      (specs, coefficients and settings, no data). ActivitySim's licence is also in
+      examples/activitysim/LICENSE-ActivitySim.txt.
   Input data is not included in the starters or the wheel; see each project's README.md. The two sets of test data
   above are the only data checked in.
 

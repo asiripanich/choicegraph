@@ -1,0 +1,70 @@
+# named constants from the ActivitySim model yamls' CONSTANTS (import_report.md lists what was left out)
+max_bin_difference_between_departure_times: 1  # school_escorting
+mins_per_time_bin: 60  # school_escorting
+costPerMile: 18.29  # tour_mode_choice, trip_mode_choice
+costShareSr2: 1.75  # tour_mode_choice, trip_mode_choice
+costShareSr3: 2.5  # tour_mode_choice, trip_mode_choice
+waitThresh: 10.0  # tour_mode_choice, trip_mode_choice
+walkThresh_tour_mode_choice: 1.5  # tour_mode_choice
+walkThresh_trip_mode_choice: 1.0  # trip_mode_choice
+shortWalk: 0.333  # tour_mode_choice, trip_mode_choice
+walkSpeed: 3.0  # tour_mode_choice, trip_mode_choice
+bikeThresh: 6.0  # tour_mode_choice, trip_mode_choice
+bikeSpeed: 12.0  # tour_mode_choice, trip_mode_choice
+Taxi_baseFare: 2.2  # tour_mode_choice, trip_mode_choice
+Taxi_costPerMile: 2.3  # tour_mode_choice, trip_mode_choice
+Taxi_costPerMinute: 0.1  # tour_mode_choice, trip_mode_choice
+TNC_single_baseFare: 2.2  # tour_mode_choice, trip_mode_choice
+TNC_single_costPerMile: 1.33  # tour_mode_choice, trip_mode_choice
+TNC_single_costPerMinute: 0.24  # tour_mode_choice, trip_mode_choice
+TNC_single_costMinimum: 7.2  # tour_mode_choice, trip_mode_choice
+TNC_shared_baseFare: 2.2  # tour_mode_choice, trip_mode_choice
+TNC_shared_costPerMile: 0.53  # tour_mode_choice, trip_mode_choice
+TNC_shared_costPerMinute: 0.1  # tour_mode_choice, trip_mode_choice
+TNC_shared_costMinimum: 3.0  # tour_mode_choice, trip_mode_choice
+TNC_shared_IVTFactor: 1.5  # tour_mode_choice, trip_mode_choice
+min_waitTime: 0  # tour_mode_choice, trip_mode_choice
+max_waitTime: 50  # tour_mode_choice, trip_mode_choice
+ivt_cost_multiplier: 0.6  # tour_mode_choice, trip_mode_choice
+ivt_lrt_multiplier: 0.9  # tour_mode_choice
+ivt_ferry_multiplier: 0.8  # tour_mode_choice
+ivt_exp_multiplier_tour_mode_choice: 1  # tour_mode_choice
+ivt_exp_multiplier_trip_mode_choice: -0.0175  # trip_mode_choice
+ivt_hvy_multiplier: 0.8  # tour_mode_choice, trip_mode_choice
+ivt_com_multiplier_tour_mode_choice: 0.7  # tour_mode_choice
+ivt_com_multiplier_trip_mode_choice: 0.8  # trip_mode_choice
+walktimeshort_multiplier: 2  # tour_mode_choice
+walktimelong_multiplier_tour_mode_choice: 10  # tour_mode_choice
+walktimelong_multiplier_trip_mode_choice: 5  # trip_mode_choice
+biketimeshort_multiplier: 4  # tour_mode_choice
+biketimelong_multiplier_tour_mode_choice: 20  # tour_mode_choice
+biketimelong_multiplier_trip_mode_choice: 5  # trip_mode_choice
+short_i_wait_multiplier: 2  # tour_mode_choice
+long_i_wait_multiplier: 1  # tour_mode_choice
+wacc_multiplier: 2  # tour_mode_choice
+wegr_multiplier: 2  # tour_mode_choice
+waux_multiplier: 2  # tour_mode_choice
+dtim_multiplier: 2  # tour_mode_choice
+xwait_multiplier: 2  # tour_mode_choice
+dacc_ratio: 0  # tour_mode_choice
+xfers_wlk_multiplier_tour_mode_choice: 10  # tour_mode_choice
+xfers_wlk_multiplier_trip_mode_choice: 5  # trip_mode_choice
+xfers_drv_multiplier_tour_mode_choice: 20  # tour_mode_choice
+xfers_drv_multiplier_trip_mode_choice: 15  # trip_mode_choice
+drvtrn_distpen_0_multiplier: 270  # tour_mode_choice
+drvtrn_distpen_max: 15  # tour_mode_choice
+density_index_multiplier_tour_mode_choice: -0.2  # tour_mode_choice
+density_index_multiplier_trip_mode_choice: -5  # trip_mode_choice
+ridehail_wait_time_multiplier: 1.5  # tour_mode_choice, trip_mode_choice
+topology_bike_multiplier: 20  # trip_mode_choice
+topology_trn_multiplier: 2.2  # trip_mode_choice
+topology_walk_multiplier: 15  # trip_mode_choice
+dacc_ratio_multiplier: 0  # trip_mode_choice
+origin_density_index_multiplier: -15  # trip_mode_choice
+origin_density_index_max: -15  # trip_mode_choice
+MSA_POP: 3320000  # vehicle_type_choice
+CHARGERS_PER_CAP: 0.000721205  # vehicle_type_choice
+time_cap: 30  # tour_scheduling_atwork
+max_walk_distance: 3  # trip_destination
+max_bike_distance: 8  # trip_destination
+WORK_HIGH_SEGMENT_ID: 3  # workplace_location

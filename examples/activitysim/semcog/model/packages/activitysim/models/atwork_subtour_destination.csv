@@ -1,0 +1,17 @@
+name,index,value
+coef_dist_atwork,"",-0.021259921
+coef_dist_squared_atwork,"",-0.017765289
+coef_dist_cubed_atwork,"",0.000703328
+coef_dist_logged_atwork,"",-0.844157837
+coef_size_variable_atwork,"",1.0
+coef_mode_choice_logsum_atwork,"",0.79
+coef_sample_of_alternatives_correction_factor,"",1.0
+size_e04_whole,"",0.049
+size_e05_retail,"",1.0
+size_e09_finan,"",0.141
+size_e12_admsvc,"",0.482
+size_e13_edusvc,"",0.048
+size_e14_medfac,"",0.092
+size_e15_hospit,"",0.013
+size_e18_pubadm,"",0.053
+size_tot_hhs,"",0.03

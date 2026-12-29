@@ -1,0 +1,80 @@
+# from ActivitySim's trip_destination.csv
+type: mnl
+unit: trips
+alternatives_from: zones
+od:
+  orig: chooser.origin
+  primary: chooser.tour_leg_dest
+  period: chooser.trip_period
+prepare:
+  derived:
+    hhsize: person.household.hhsize
+    auto_ownership: person.household.auto_ownership
+    is_atwork_subtour: tour.tour_category == 'atwork'
+    parent_tour_mode: where(tour.tour_category == 'atwork', tour.parent_tour.tour_mode, '')
+    tour_mode: tour.tour_mode
+    trip_period: |-
+      where(where(outbound, tour.start, tour.end) <= 6, 'EA', where(where(outbound, tour.start, tour.end) <= 11, 'AM', where(where(outbound, tour.start, tour.end) <= 16, 'MD', where(where(outbound, tour.start, tour.end) <= 20, 'PM', 'EV'))))
+    is_joint: tour.tour_category == 'joint'
+    tour_mode_is_walk: tour.tour_mode == 'WALK'
+    tour_mode_is_bike: tour.tour_mode == 'BIKE'
+    tour_leg_dest: |-
+      where(outbound, tour.destination, where(tour.tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id))
+    age: person.age
+    duration: tour.duration
+    free_parking_at_work: person.free_parking_at_work
+    number_of_participants: tour.number_of_participants
+    origin_TOTACRE: origin.TOTACRE
+    origin_TOTEMP: origin.TOTEMP
+    origin_TOTPOP: origin.TOTPOP
+    tour_type: tour.tour_type
+    value_of_time: person.value_of_time
+logsums:
+  trip_mode_out: trip_mode_choice.yaml
+  trip_mode_back: trip_mode_choice.yaml
+logsum_inputs:
+  trip_mode_back:
+    origin: alt.zone_id
+sample:
+  size: 30
+  spec: trip_destination_sample.yaml
+utilities:
+- |-
+  log(1 + p.size_AGE0519[purpose] * dest.AGE0519 + p.size_AGREMPN[purpose] * dest.AGREMPN + p.size_COLLFTE[purpose] * dest.COLLFTE + p.size_COLLPTE[purpose] * dest.COLLPTE + p.size_FPSEMPN[purpose] * dest.FPSEMPN + p.size_HEREMPN[purpose] * dest.HEREMPN + p.size_HSENROLL[purpose] * dest.HSENROLL + p.size_MWTEMPN[purpose] * dest.MWTEMPN + p.size_OTHEMPN[purpose] * dest.OTHEMPN + p.size_RETEMPN[purpose] * dest.RETEMPN + p.size_TOTHH[purpose] * dest.TOTHH)
+- |-
+  p.distance_calibration_adjustment_individual_inbound[primary_purpose] * ((not chooser.is_joint and (not chooser.outbound)) * (od.DIST + dp.DIST))
+- |-
+  p.distance_calibration_adjustment_individual_outbound[primary_purpose] * ((not chooser.is_joint and chooser.outbound) * (od.DIST + dp.DIST))
+- p.distance_calibration_adjustment_joint[primary_purpose] * (chooser.is_joint * (od.DIST + dp.DIST))
+- p.stop_proximity_to_home_outbound[primary_purpose] * (chooser.outbound * od.DIST)
+- p.stop_proximity_to_home_inbound[primary_purpose] * ((not chooser.outbound) * dp.DIST)
+- p.stop_proximity_to_main_destination_outbound[primary_purpose] * (chooser.outbound * dp.DIST)
+- 1.821 * logsum.trip_mode_out
+- 1.821 * logsum.trip_mode_back
+availability: |-
+  where(chooser.purpose == 'work', dest.AGREMPN + dest.FPSEMPN + dest.HEREMPN + dest.MWTEMPN + dest.OTHEMPN + dest.RETEMPN, where(chooser.purpose == 'escort', dest.AGE0519 + dest.HEREMPN + dest.HSENROLL + dest.RETEMPN + dest.TOTHH, where(chooser.purpose == 'shopping', dest.RETEMPN + dest.TOTHH, where(chooser.purpose == 'eatout', dest.HEREMPN + dest.RETEMPN, where(chooser.purpose == 'othmaint' or chooser.purpose == 'social', dest.HEREMPN + dest.RETEMPN + dest.TOTHH, where(chooser.purpose == 'othdiscr', dest.HEREMPN + dest.HSENROLL + dest.OTHEMPN + dest.RETEMPN + dest.TOTHH, dest.COLLFTE + dest.COLLPTE + dest.TOTHH)))))) > 0 and not (logsum.trip_mode_out < -100) and not (logsum.trip_mode_back < -100)
+keys:
+  primary_purpose:
+    from: chooser.primary_purpose
+    values:
+    - work
+    - univ
+    - school
+    - escort
+    - shopping
+    - eatout
+    - othmaint
+    - social
+    - othdiscr
+    - atwork
+  purpose:
+    from: chooser.purpose
+    values:
+    - work
+    - escort
+    - shopping
+    - eatout
+    - othmaint
+    - social
+    - othdiscr
+    - univ

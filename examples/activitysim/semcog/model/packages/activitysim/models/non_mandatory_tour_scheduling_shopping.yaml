@@ -1,0 +1,132 @@
+use: non_mandatory_tour_scheduling
+
+# from ActivitySim's tour_scheduling_nonmandatory_shopping.csv
+type: mnl
+unit: tours
+filter: (chooser.tour_category == 'non_mandatory') and chooser.tour_type == 'shopping'
+alternatives_from: tdd_alts
+files:
+  tdd_alts: tour_departure_and_duration_alternatives.csv
+sequence:
+  rounds: tour_num
+  timetable: person
+  carry:
+  - start
+  - end
+  keep:
+  - start
+  - end
+  - duration
+prepare:
+  derived:
+    tour_purpose: tour_type
+    origin: person.home_zone_id
+    auto_ownership: person.household.auto_ownership
+    hhsize: person.household.hhsize
+    num_workers: person.household.num_workers
+    value_of_time: person.value_of_time
+    density_index: person.household.home_zone_id.density_index
+    parent_tour_mode: ''''''
+    is_mandatory: 'False'
+    is_joint: 'False'
+    is_atwork_subtour: 'False'
+    is_escort: tour_type == 'escort'
+    free_parking_available: 'False'
+    num_person_joint_tours: person.n_joint
+    origin_to_destination_distance: skim('SOV_DIST', 'MD', person.home_zone_id, destination)
+    age: person.age
+    income: person.household.income
+    is_tour: 'True'
+    is_university: person.is_university
+    ptype: person.ptype
+    transit_pass_ownership: person.transit_pass_ownership
+    transit_pass_subsidy: person.transit_pass_subsidy
+    umich_student: person.umich_student
+    umich_worker: person.umich_worker
+utilities:
+- p.coef_mode_choice_logsum * logsum.tour_mode_choice
+- |-
+  p.coef_shoppping_driving_age_student_duration_greater_than_reference * where(alt.duration > 2 and person.ptype == 6, (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_shoppping_full_time_worker_duration_greater_than_reference * where(alt.duration > 2 and person.ptype == 1, (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_shoppping_non_driving_student_duration_greater_than_reference * where(alt.duration > 2 and (person.ptype == 7 or person.ptype == 8), (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_shoppping_pre_school_child_duration_less_than_reference * where(alt.duration < 2 and person.ptype == 8, (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_shoppping_part_time_worker_duration_less_than_reference * where(alt.duration < 2 and person.ptype == 2, (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_shopping_part_time_worker_duration_greater_than_reference * where(alt.duration > 2 and person.ptype == 2, (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_shopping_retired_duration_less_than_reference * where(alt.duration < 2 and person.ptype == 5, (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_shopping_retired_duration_greater_than_reference * where(alt.duration > 2 and person.ptype == 5, (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_shopping_university_student_duration_greater_than_reference * where(alt.duration > 2 and person.ptype == 3, (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_shopping_female_duration_less_than_reference * where(alt.duration < 2 and person.female, (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_shopping_female_duration_greater_than_reference * where(alt.duration > 2 and person.female, (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_shopping_low_income_duration_greater_than_reference * where(person.is_income_less25K and alt.duration > 2, (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_shopping_medium_income_duration_less_than_reference * where(person.is_income_25K_to_60K and alt.duration < 2, (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_shopping_medium_high_income_duration_greater_than_reference * where(person.is_income_60K_to_120K and alt.duration > 2, (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_shopping_distance_duration_less_than_reference * where(alt.duration < 2, ((2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2)) * chooser.origin_to_destination_distance, 0)
+- |-
+  p.coef_shopping_distance_duration_greater_than_reference * where(alt.duration > 2, ((2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2)) * chooser.origin_to_destination_distance, 0)
+- |-
+  p.coef_shopping_time_pressure_duration_greater_than_reference * where(alt.duration > 2, min(alt.duration - 2, 26) * (log(30 * (tt.longest_free / (1.0 + chooser.tour_count - chooser.tour_num))) / 2.302585092994046), 0)
+- |-
+  p.coef_shopping_number_of_additional_individual_shop_and_maint_tours_duration_less_than_reference * where(alt.duration < 2, ((2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2)) * person.num_add_shop_maint_tours, 0)
+- |-
+  p.coef_shopping_number_of_additional_individual_shop_and_maint_tours_duration_greater_than_reference * where(chooser.tour_type == 'shopping' and alt.duration > 2, ((2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2)) * person.num_add_shop_maint_tours, 0)
+- |-
+  p.coef_shopping_departure_constant_shift_for_every_30_minutes_before_8_30_am_linear * where(alt.start < 12, (12 - alt.start) * (alt.start <= 12) + (alt.start - 12) * (alt.start > 12), 0)
+- |-
+  p.coef_shopping_departure_constant_shift_for_every_30_minutes_before_8_30_am_square_root * where(alt.start < 12, ((12 - alt.start) * (alt.start <= 12) + (alt.start - 12) * (alt.start > 12)) ** 0.5, 0)
+- p.coef_shopping_departure_constant_before_9_am * (alt.start < 13)
+- p.coef_shopping_departure_constant_9_am_to_9_30_am * (alt.start == 13)
+- p.coef_shopping_departure_constant_9_30_am_to_10_am * (alt.start == 14)
+- p.coef_shopping_departure_constant_10_am_to_10_30_am * (alt.start == 15)
+- p.coef_shopping_departure_constant_10_30_am_to_11_00_am * (alt.start == 16)
+- p.coef_shopping_departure_constant_after_11_am * (alt.start > 16)
+- |-
+  p.coef_shopping_departure_constant_shift_for_every_30_minutes_after_11_30_am_linear * where(alt.start > 17, (17 - alt.start) * (alt.start <= 17) + (alt.start - 17) * (alt.start > 17), 0)
+- |-
+  p.coef_shopping_arrival_constant_shift_for_every_30_minutes_before_12_pm_linear * where(alt.end < 19, (19 - alt.end) * (alt.end <= 19) + (alt.end - 19) * (alt.end > 19), 0)
+- p.coef_shopping_arrival_constant_before_12_30_pm * (alt.end < 20)
+- p.coef_shopping_arrival_constant_12_30_pm_to_3_pm * (alt.end >= 20 and alt.end <= 24)
+- p.coef_shopping_arrival_constant_3_pm_to_3_30_pm * (alt.end == 25)
+- p.coef_shopping_arrival_constant_3_30_pm_to_4_pm * (alt.end == 26)
+- p.coef_shopping_arrival_constant_4_pm_to_4_30_pm * (alt.end == 27)
+- p.coef_shopping_arrival_constant_4_30_pm_to_5_pm * (alt.end == 28)
+- p.coef_shopping_arrival_constant_5_pm_to_5_30_pm * (alt.end == 29)
+- p.coef_shopping_arrival_constant_5_30_pm_to_7_pm * (alt.end >= 30 and alt.end <= 32)
+- p.coef_shopping_arrival_constant_7_pm_to_9_30_pm * (alt.end >= 33 and alt.end <= 37)
+- p.coef_shopping_arrival_constant_after_9_30_pm * (alt.end > 37)
+- |-
+  p.coef_shopping_arrival_constant_shift_for_every_30_minutes_after_10_pm_linear * where(alt.end > 38, (38 - alt.end) * (alt.end <= 38) + (alt.end - 38) * (alt.end > 38), 0)
+- p.coef_shopping_duration_constant_0_hr * (alt.duration == 0)
+- p.coef_shopping_duration_constant_30_minutes * (alt.duration == 1)
+- p.coef_shopping_duration_constant_1_hr * (alt.duration == 2)
+- p.coef_shopping_duration_constant_1_hour_30_minutes * (alt.duration == 3)
+- p.coef_shopping_duration_constant_2_hrs * (alt.duration == 4)
+- p.coef_shopping_duration_constant_longer_than_2_hrs * (alt.duration > 4)
+- |-
+  p.coef_shopping_duration_constant_duration_greater_than_2_hr_30_minutes_linear * where(alt.duration > 5, (5 - alt.duration) * (alt.duration <= 5) + (alt.duration - 5) * (alt.duration > 5), 0)
+- |-
+  p.coef_shopping_duration_constant_duration_greater_than_2_hr_30_minutes_square_root * where(alt.duration > 5, ((5 - alt.duration) * (alt.duration <= 5) + (alt.duration - 5) * (alt.duration > 5)) ** 0.5, 0)
+- p.coef_shopping_calibration_constant_duration_1 * (alt.duration == 0)
+- p.coef_shopping_calibration_constant_duration_2 * (alt.duration == 1)
+- p.coef_shopping_calibration_constant_duration_3 * (alt.duration == 2)
+logsums:
+  tour_mode_choice: tour_mode_choice.yaml
+logsum_inputs:
+  tour_mode_choice:
+    out_period: alt.out_period
+    in_period: alt.in_period
+    duration: alt.ls_duration_shopping
+availability: tt.fits
