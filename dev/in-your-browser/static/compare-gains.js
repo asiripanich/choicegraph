@@ -61,9 +61,10 @@ export function Gains({ base, runs, run, asks, found, go, some, clear }) {
 }
 
 function GroupBy({ view, pick }) {
-  const now = view.by ? `${view.by.table}.${view.by.column}` : "", tables = [...new Set(view.can_by.map((c) => c.table))];
+  const now = !view.by ? "" : view.by.column ? `${view.by.table}.${view.by.column}` : view.by.table, tables = [...new Set(view.can_by.map((c) => c.table))];
   return html`<label class="cask-one"><span>Group by</span><select value=${now} onChange=${(e) => pick(e.target.value)}>
     ${now ? null : html`<option value="">nothing</option>`}
+    ${view.theirs ? html`<option value="groups">whom it changes something for</option>` : null}
     ${tables.map((t) => html`<optgroup label=${levelName(t)}>${view.can_by.filter((c) => c.table === t).map((c) => html`<option value=${`${t}.${c.column}`}>${c.column}${c.says ? `: ${c.says}` : ""}</option>`)}</optgroup>`)}</select></label>`;
 }
 

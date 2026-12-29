@@ -548,8 +548,27 @@ chooses, is refused.</p></li>
 steps where that is so. A group of whole households reaches the models of households too.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span> <span class="pre">.</span> <span class="pre">--scenario</span> <span class="pre">NAME</span></code></strong> lists each number of a group with the file that gives it.</p></li>
 </ul>
-<p>A scenario that <a class="reference internal" href="future-years.html"><span class="std std-doc">starts from another</span></a> has its groups too. One with groups can't <a class="reference internal" href="new-base.html"><span class="std std-doc">become the project</span></a>, nor be
-taken apart by <a class="reference internal" href="what-did-what.html"><span class="std std-doc">What did what</span></a>.</p>
+<p>A scenario that <a class="reference internal" href="future-years.html"><span class="std std-doc">starts from another</span></a> has its groups too. One with groups can't <a class="reference internal" href="new-base.html"><span class="std std-doc">become the project</span></a>.</p>
+</section>
+<section id="who-gains-and-what-each-change-did">
+<h2>Who gains, and what each change did<a class="headerlink" href="#who-gains-and-what-each-change-did" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/who-gains-by-group.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/42f97fde6864100f8683bf1380adc9686bdd1d4b/videos/who-gains-by-group.mp4" aria-label="Video: Who gains when a policy is for some, 0:48"></video>
+<figcaption><strong>Video, 0:48.</strong> Dearer transit that is free from age 65 and half price for low incomes: what each group gains or loses, what each change did, and how to ask in an AI chat. Recorded with the development version, December 2026, with ActivitySim&#x27;s example data; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>The scenario <code class="docutils literal notranslate"><span class="pre">fair_fares</span></code> makes transit 20% dearer for everybody, free from age 65 and half price for households under $30,000 a year. <a class="reference internal" href="who-gains.html"><span class="std std-doc">Who gains</span></a> has a line for each group, and one for
+everybody else:</p>
+<p><img alt="Who gains from fair_fares: people aged 65 or over gain 0.33, and everybody else loses $0.11" src="_images/ui-gains-group.png" /></p>
+<p><a class="reference internal" href="what-did-what.html"><span class="std std-doc">What did what</span></a> takes the number of each group as a change of its own:</p>
+<p><img alt="Transit trips in steps: 39,419 in the base, 2,000 fewer as it is dearer for all, 1,641 more as it is free from 65, 2,425 more at half price for low incomes, 41,485 with all three" src="_images/ui-parts-group.png" /></p>
+<p>In a terminal, these are <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">fair_fares</span> <span class="pre">--benefits</span></code> and <code class="docutils literal notranslate"><span class="pre">--parts</span></code>.</p>
+</section>
+<section id="ask-for-it-in-a-chat">
+<h2>Ask for it in a chat<a class="headerlink" href="#ask-for-it-in-a-chat" title="Link to this heading">¶</a></h2>
+<p>Connect your project to an <a class="reference internal" href="ai-chat.html"><span class="std std-doc">AI chat</span></a>, and ask <em>&quot;what if transit were free from age 65?&quot;</em> The chat names the group, writes the scenario and runs it. It adds the group to <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code> when
+the project has none that fits.</p>
 </section>
 <section id="who-changes-and-who-does-not">
 <h2>Who changes, and who does not<a class="headerlink" href="#who-changes-and-who-does-not" title="Link to this heading">¶</a></h2>
@@ -643,6 +662,8 @@ picture, with 50,000 households of the Bay Area:</p>
 <li><a class="reference internal" href="#write-it">Write it</a></li>
 <li><a class="reference internal" href="#in-the-browser-app">In the browser app</a></li>
 <li><a class="reference internal" href="#what-can-change">What can change</a></li>
+<li><a class="reference internal" href="#who-gains-and-what-each-change-did">Who gains, and what each change did</a></li>
+<li><a class="reference internal" href="#ask-for-it-in-a-chat">Ask for it in a chat</a></li>
 <li><a class="reference internal" href="#who-changes-and-who-does-not">Who changes, and who does not</a></li>
 </ul>
 </li>

@@ -516,7 +516,8 @@ minute counts the same for everybody.</strong> Look at the minutes and at the sh
 <h2>Pick the groups<a class="headerlink" href="#pick-the-groups" title="Link to this heading">¶</a></h2>
 <ol class="arabic simple">
 <li><p>Tick a run beside the base. With several, buttons above the table pick one.</p></li>
-<li><p><strong>Group by</strong> takes any column of the households or their people, such as the number of cars or the age. A column with many values is cut into up to five ranges.</p></li>
+<li><p><strong>Group by</strong> takes any column of the households or their people, such as the number of cars or the age. A column with many values is cut into up to five ranges.
+A scenario <a class="reference internal" href="one-group.html"><span class="std std-doc">for some people alone</span></a> starts with a line for each of its groups and one for everybody else.</p></li>
 <li><p><a class="reference internal" href="ui-results.html#filters-and-segments"><span class="std std-ref">Filters and segments</span></a> keep some of the households or people. A filter on tours or trips is refused, as a gain is of a person's whole day.</p></li>
 </ol>
 <p><strong>On a map</strong> shows where the people live who gain and lose:</p>
@@ -556,10 +557,13 @@ minute counts the same for everybody.</strong> Look at the minutes and at the sh
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--by</span> <span class="pre">persons.age</span></code></p></td>
 <td><p>other groups than income</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--segment</span> <span class="pre">low_income</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--by</span> <span class="pre">groups</span></code></p></td>
+<td><p>those that the scenario changes something for alone. It starts with these where it has some</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--segment</span> <span class="pre">low_income</span></code></p></td>
 <td><p>the people of a <a class="reference internal" href="segments.html"><span class="std std-doc">segment</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">a,b</span></code> in place of one scenario</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">a,b</span></code> in place of one scenario</p></td>
 <td><p>several, one after another</p></td>
 </tr>
 </tbody>

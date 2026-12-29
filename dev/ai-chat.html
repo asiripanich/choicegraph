@@ -438,7 +438,7 @@ your computer to the Claude desktop app, Claude Code, an editor or any other pro
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <div class="cg-figure">
-<svg role="img" aria-label="You ask in a chat what happens if transit costs half as much. The command choicegraph mcp checks each change, runs the model and answers with totals and a chart. In your project it only adds files to scenarios/ and runs/. All of it is on your computer, and only the text of the answers goes to the AI" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 190" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<svg role="img" aria-label="You ask in a chat what happens if transit costs half as much. The command choicegraph mcp checks each change, runs the model and answers with totals and a chart. In your project it adds files to scenarios/ and runs/. All of it is on your computer, and only the text of the answers goes to the AI" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 190" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
   <text class="cg-title" x="0" y="16">You ask in a chat</text>
   <text class="cg-title" x="262" y="16">choicegraph answers it</text>
   <text class="cg-title" x="560" y="16">Your project</text>
@@ -589,16 +589,19 @@ of the <a class="reference internal" href="ui.html"><span class="std std-doc">br
 <tr class="row-even"><td><p>What if buses were 10% faster?</p></td>
 <td><p>the same with the <a class="reference internal" href="scenarios.html"><span class="std std-doc">skims</span></a> of bus times, for every pair of zones at once</p></td>
 </tr>
-<tr class="row-odd"><td><p>What if time and cost weighed 20% more when people choose how to travel?</p></td>
+<tr class="row-odd"><td><p>What if transit were free from age 65?</p></td>
+<td><p>names <a class="reference internal" href="one-group.html"><span class="std std-doc">the group</span></a>, and writes a scenario with a number for these people alone</p></td>
+</tr>
+<tr class="row-even"><td><p>What if time and cost weighed 20% more when people choose how to travel?</p></td>
 <td><p>the same with a coefficient, <strong>in the scenario only</strong></p></td>
 </tr>
-<tr class="row-even"><td><p>How does that differ by income?</p></td>
+<tr class="row-odd"><td><p>How does that differ by income?</p></td>
 <td><p>reads another table of the same run</p></td>
 </tr>
-<tr class="row-odd"><td><p>How far is it? Stop it.</p></td>
+<tr class="row-even"><td><p>How far is it? Stop it.</p></td>
 <td><p>follows a long run, or stops one that the chat started</p></td>
 </tr>
-<tr class="row-even"><td><p>Open it in the app</p></td>
+<tr class="row-odd"><td><p>Open it in the app</p></td>
 <td><p>starts the <a class="reference internal" href="ui.html"><span class="std std-doc">browser app</span></a> on your computer and opens your browser on the results of that run</p></td>
 </tr>
 </tbody>
@@ -647,7 +650,7 @@ it how, with a dot and a range for each change, so it means the same everywhere.
 <span id="what-it-cant-do"></span><h2>What it can't do<a class="headerlink" href="#what-it-can-t-do" title="Link to this heading">¶</a></h2>
 <ul class="simple">
 <li><p><strong>It never changes your project.</strong> Every change, a coefficient's too, goes into a new file of <code class="docutils literal notranslate"><span class="pre">scenarios/</span></code>. To make one the project's own,
-use the <a class="reference internal" href="ui.html"><span class="std std-doc">browser app</span></a> or edit the file.</p></li>
+use the <a class="reference internal" href="ui.html"><span class="std std-doc">browser app</span></a> or edit the file. It can add a group of people to <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>, which changes no result by itself.</p></li>
 <li><p><strong>It never overwrites or deletes</strong> a scenario or a finished run, and it stops only the runs that it started.</p></li>
 <li><p><strong>It can't open the app on another computer.</strong> The app opens where the project is.</p></li>
 <li><p><strong>It can't change what belongs to one zone, road or person</strong>, such as a parking price, or a model's formulas.</p></li>
