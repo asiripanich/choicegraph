@@ -15,8 +15,10 @@ total              the line of everyone: `rows` of the unit, and of each measure
                        as_before, as_now    the same if everybody had gone on as in the base, and on the trips of the scenario alone
                    `sum` is the money (or minutes) of everyone in the run together, `gain` and `lose` the shares of the unit that gain or
                    lose at least LEAST
-by, can_by         what the groups are of: {table, column, unit, says}; and what else they can be of
-groups             a line for each, with what it is as core.dashboard.could has it
+by, can_by         what the groups are of: {table, column, unit, says}; and what else they can be of. Table THEIRS: whom the scenario
+                   changes something for alone, a line for each of its groups and one for everybody else
+theirs             whether the scenario has such groups
+groups             a line for each, with what it is as core.dashboard.could has it; of THEIRS {name}, or {rest: true}
 map                with `where` asked for: {by, areas, zones, ids, names, of} as in core.dashboard.where, and of each place its `rows`
                    and money and minutes as above, lists each
 ranged             what the ranges are from: `seeds`, or `households`
@@ -48,6 +50,7 @@ from .where import FULL
 
 LEAST = {"money": 0.01, "minutes": 0.1}  # who gains or loses less in a day is not counted as one who does
 YEAR = 365  # days
+THEIRS = "groups"  # in place of a table: the groups of the scenario (core.settings.groups)
 
 
 @dataclass(frozen=True)
@@ -74,8 +77,10 @@ class People:
         return len(self.keep)
 
 
-def unit_of(index: Index, found: Found, filters: Mapping[str, str], by: tuple[str, str] | None) -> str:
-    """Households, or persons where the groups or the filters are of them."""
+def unit_of(
+    index: Index, found: Found, filters: Mapping[str, str], by: tuple[str, str] | None, more: Collection[str] = ()
+) -> str:
+    """Households, or persons where the groups or the filters are of them. more: the tables that the scenario's groups are of."""
     way = above(index.tree, found.whose)
     for table in filters:
         if table not in way:
@@ -83,7 +88,7 @@ def unit_of(index: Index, found: Found, filters: Mapping[str, str], by: tuple[st
                 f"a filter on {table} says nothing of who gains, as a benefit is of all that a person does in a day: use one on "
                 f"{' or '.join(reversed(way))}"
             )
-    asked = {*filters, *([by[0]] if by else [])}
+    asked = {*filters, *more, *([by[0]] if by else [])}
     if by and by[0] not in way:
         raise SpecError(f"who gains is told by columns of {' or '.join(reversed(way))}, not of {by[0]}")
     return next(table for table in way if table in asked or table == HOUSEHOLDS)
@@ -111,6 +116,15 @@ def usual(index: Index, about: Benefits) -> tuple[str, str] | None:
     return next(
         (("households", c["name"]) for c in index.columns(HOUSEHOLDS) if not c["more"] and not c["cannot"]), None
     )
+
+
+def whose(index: Index, table: str, theirs: Mapping[str, Mapping[str, str]]) -> np.ndarray:
+    """The group of the scenario that each row is in, and the number of them for a row in none. Of two, the first counts, as it does in a run."""
+    out = np.full(index.heights[table], len(theirs))
+    for k, filters in reversed([*enumerate(theirs.values())]):
+        mask = index.masks(filters).get(table)
+        out[slice(None) if mask is None else mask] = k
+    return out
 
 
 def amounts(index: Index, found: Found, who: People, about: Benefits) -> tuple[list[str], np.ndarray]:
@@ -208,15 +222,28 @@ def said(
     by: tuple[str, str] | None,
     where: bool,
     area: str | None,
+    theirs: Mapping[str, Mapping[str, str]] | None = None,
 ) -> dict:
     """The answer for JSON, but for `run` and `base`. index: of the base (of several seeds, the first). pairs: what the runs of each
-    seed gave. area: a column of the zones, "" for the zones as they are, None for what there is to start with."""
+    seed gave. area: a column of the zones, "" for the zones as they are, None for what there is to start with. theirs: the
+    segments that the scenario changes something for alone, with their filters, in its order: the groups that there are to start with."""
     first = pairs[0]
-    if by is None:
+    theirs = theirs or {}
+    tables = {table for filters in theirs.values() for table in filters}
+    if tables - set(above(index.tree, first.whose)):
+        theirs, tables = {}, set()
+    if by is not None and by[0] == THEIRS and not theirs:
+        raise SpecError("the scenario changes nothing for a group of people alone")
+    alone = bool(theirs) and not where and (by is None or by[0] == THEIRS)
+    if alone:
+        by = None
+    elif by is None:
         by = usual(index, about)
         if by is not None and by[0] not in above(index.tree, first.whose):
             by = None
-    who = people(index, unit_of(index, first, filters, None if where else by), filters, without)
+    who = people(
+        index, unit_of(index, first, filters, None if where else by, tables if alone else ()), filters, without
+    )
     if not who.keep.any():
         raise SpecError(f"the filters keep none of the {who.table}")
     every = [amounts(index, found, who, about) for found in pairs]
@@ -233,11 +260,18 @@ def said(
         "unit": who.table,
         "homes": list(first.homes),
         "notes": _notes(pairs),
+        "theirs": bool(theirs),
     }
     if where:
         out |= {"by": None, "can_by": [], "groups": []}
         found, asked = _on_the_map(index, who, every, area)
         out["map"] = asked
+    elif alone:
+        found = table(names, [lines(who, each, whose(index, who.table, theirs), len(theirs) + 1) for _, each in every])
+        heads: list[dict[str, object]] = [*(dict[str, object](name=name) for name in theirs), {"rest": True}]
+        out["groups"] = [{**head, **found.of(k)} for k, head in enumerate(heads) if found.rows[k] > 0]
+        out |= _what_by(index, None, first.whose)
+        out |= {"by": {"table": THEIRS, "column": "", "says": "", "unit": ""}, "map": None}
     else:
         groups: list[choice_sets.Group] = []
         at = np.full(who.n, choice_sets.NONE)

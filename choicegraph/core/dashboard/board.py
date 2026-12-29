@@ -541,9 +541,20 @@ class Board:
         about = model[2].benefits
         with self._lock:
             still = saved_runs.claim(ours.folder)
-            said = self._ask(ours, lambda i: gains.said(i, about, pairs, asked, without, by, on_map, area))
+            theirs = self._changed_alone(b.pairs[0][1])
+            said = self._ask(ours, lambda i: gains.said(i, about, pairs, asked, without, by, on_map, area, theirs))
             still()
         return {**head, "why": "", **said}
+
+    def _changed_alone(self, run: Results) -> dict[str, dict[str, str]]:
+        """The segments that the run's scenario changes something for alone, with their filters; none where the project does not have
+        them any more."""
+        names = run.meta.get("scenario_groups") or ()
+        try:
+            have = segments.read(extends.chain_of(self.root)[0]) if names else {}
+        except SpecError:
+            return {}
+        return {n: have[n].filters for n in names} if have.keys() >= set(names) else {}
 
     def on_network(self, base: str, run: str = "", anyway: bool = False) -> network.Runs:
         """The base, and the run beside it, for what they put on roads and lines: of several seeds those that both have. run: ""
