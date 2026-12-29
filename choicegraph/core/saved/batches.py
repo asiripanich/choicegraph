@@ -72,4 +72,8 @@ def summary(folder: str | Path) -> dict:
     taken = {"seconds": 0.0, "peak_gb": None}  # a run that was made before is said to have taken no time here
     meta["runs"] = {name: {**taken, **run} for name, run in meta["runs"].items()}
     out = study_runs.summed_up(meta, meta.get("kind") or "batch")
+    try:  # its runs have the options of the run that they are made beside
+        out["options"] = runs.read(runs.absolute(meta["base"]["folder"], folder)).get("options") or {}
+    except (SpecError, OSError, ValueError, KeyError):
+        pass  # that run is gone: its options are not known
     return {**out, "scenario": None}
