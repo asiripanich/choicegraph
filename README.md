@@ -84,8 +84,8 @@ choicegraph run . --sample 1000
 `packages/activitysim/models/`. The download is 4.7 MB. The first run takes
 about a minute, most of it compiling the models' kernels (Numba); they are cached on disk, so later runs start warm.
 
-The run is saved under `runs/base/`: ActivitySim's final tables, its summaries, trip matrices, a
-graph of the steps and the time and memory of each step. [Quickstart](https://cg.amarin.dev/dev/quickstart.html)
+The run is saved under `runs/base/`: ActivitySim's final tables, its summaries, trip
+matrices, and the time and memory of each step. [Quickstart](https://cg.amarin.dev/dev/quickstart.html)
 says where to find them. To list the saved runs, see the tour mode shares, ask why people walked and draw the model system:
 
 ```

@@ -266,10 +266,17 @@ def _cpu_seconds() -> float:
     return t.user + t.system + t.children_user + t.children_system - _FULL_COLLECTIONS["cpu"]
 
 
+def _ended_seconds() -> float:
+    """The part of it of child processes. All that one of them used is added as it ends, whichever test began it."""
+    t = os.times()
+    return t.children_user + t.children_system
+
+
 def _measure_cpu(item, phase):
-    start = _cpu_seconds()
+    start, ended = _cpu_seconds(), _ended_seconds()
     yield
     setattr(item, f"stash_cpu_{phase}", _cpu_seconds() - start)
+    setattr(item, f"stash_ended_{phase}", _ended_seconds() - ended)
 
 
 @pytest.hookimpl(hookwrapper=True)
@@ -298,11 +305,13 @@ def pytest_runtest_makereport(item, call):
     report = outcome.get_result()
     if call.when == "call" and report.passed and _is_quick(item):
         took = getattr(item, "stash_cpu_setup", 0.0) + getattr(item, "stash_cpu_call", 0.0)
+        ended = getattr(item, "stash_ended_setup", 0.0) + getattr(item, "stash_ended_call", 0.0)
         if took > _quick_limit(item.config):
             report.outcome = "failed"
             report.longrepr = (
                 f"{item.nodeid} used {took:.1f} s of CPU time (setup and call), over the quick-suite limit of "
-                f"{_quick_limit(item.config):g} s: speed it up or mark it @pytest.mark.slow (tests/conftest.py)"
+                f"{_quick_limit(item.config):g} s: speed it up or mark it @pytest.mark.slow (tests/conftest.py). "
+                f"Processes that ended meanwhile, begun here or by a test before, used {ended:.1f} s of it"
             )
 
 

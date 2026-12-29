@@ -105,6 +105,13 @@ class ChoiceResult:
             groups=pl.concat(groups) if groups else None,
         )
 
+    def after(self, first: ChoiceResult | None) -> ChoiceResult:
+        """This chunk's result, holding the alternatives of the `first` chunk in place of its own copy: a step can have
+        thousands of chunks, and a region tens of thousands of zones."""
+        if first is not None:
+            self.alt_ids, self.labels = first.alt_ids, first.labels
+        return self
+
     def summary(self) -> ChoiceSummary:
         """The part Project.results keeps after the rows are logged."""
         return ChoiceSummary(
@@ -512,7 +519,7 @@ def run_prepared(
             )
             if keep:
                 res.kept = _kept_rows(choosers, ctx.id_column(compiled.spec.choosers), res.keys, keep)
-            parts.append(res)
+            parts.append(res.after(parts[0] if parts else None))
             del choosers, ctx
     return ChoiceResult.joined(parts)
 
