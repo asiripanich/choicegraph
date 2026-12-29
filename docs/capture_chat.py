@@ -25,7 +25,7 @@ FRAME = '<!doctype html><body style="margin: 0"><iframe style="width: 100%; bord
 PROGRAM = """([page, result]) => new Promise((yes) => {
   const frame = document.querySelector('iframe'), to = (message) => frame.contentWindow.postMessage({jsonrpc: '2.0', ...message}, '*');
   addEventListener('message', ({data: said}) => {
-    if (said.method === 'ui/initialize') to({id: said.id, result: {hostContext: {theme: 'light', styles: {variables: {}}}}});
+    if (said.method === 'ui/initialize') to({id: said.id, result: {hostCapabilities: {serverTools: {}}, hostContext: {theme: 'light', styles: {variables: {}}, availableDisplayModes: ['inline', 'fullscreen']}}});
     if (said.method === 'ui/notifications/initialized') { to({method: 'ui/notifications/tool-result', params: {structuredContent: result}}); setTimeout(yes, 700); }
     if (said.method === 'ui/notifications/size-changed') frame.style.height = `${said.params.height}px`;
   });

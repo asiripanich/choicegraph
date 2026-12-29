@@ -70,11 +70,16 @@ def bay_area(work: Path) -> None:
             choicegraph(work / "roads/project", "run", *words)
 
 
-def brisbane(work: Path) -> None:
-    """A copy of examples/brisbane, whose data are built if they are not there, with the scenario of docs/ui-map.md."""
+def brisbane_data() -> None:
+    """The data of examples/brisbane, built if they are not there."""
     if not (BRISBANE / "project/inputs/other_traffic.omx").exists():
         extra = [f"--with={name}" for name in ("access-parser==0.0.6", "rdata==1.1.0", "fastexcel==0.22.0")]
         step("uv", "run", "--extra", "aequilibrae", *extra, "python", BRISBANE / "build.py")
+
+
+def brisbane(work: Path) -> None:
+    """A copy of examples/brisbane with the scenario of docs/ui-map.md."""
+    brisbane_data()
     for name in ("project", "calibrated"):
         if not (work / "brisbane" / name).exists():
             shutil.copytree(BRISBANE / name, work / "brisbane" / name, ignore=shutil.ignore_patterns("runs", "inputs"))
@@ -84,6 +89,13 @@ def brisbane(work: Path) -> None:
     for run, words in (("base", ()), ("electric_bikes", ("--scenario", "electric_bikes"))):
         if not (project / "runs" / run / "run.json").exists():
             choicegraph(project, "run", *words, "--name", run, *SAMPLE)
+
+
+def specifications(work: Path) -> None:
+    """The example with five more specifications of its mode choice, each fitted to the survey."""
+    brisbane_data()
+    if not (work / "specifications/project/estimations/modes").exists():
+        step(sys.executable, HERE / "capture_specifications.py", "--make", work / "specifications/project")
 
 
 GROUPS = {
@@ -136,8 +148,8 @@ GROUPS = {
         "ui-future-folder ui-future-results ui-future-years ui-new-base ui-own-project",
     ),
     "roads": Group(
-        (("capture_roads.py", "WORK/roads/project", "OUT"),),
-        "ui-roads ui-roads-homes ui-roads-link ui-roads-who ui-roads-who-link",
+        (("capture_roads.py", "WORK/roads/project", "OUT"), ("capture_chat_map.py", "WORK/roads/project", "OUT")),
+        "_static/chat-map ui-roads ui-roads-homes ui-roads-link ui-roads-who ui-roads-who-link",
         bay_area,
     ),
     "brisbane": Group(
@@ -145,8 +157,13 @@ GROUPS = {
             ("capture_could.py", "WORK/brisbane/calibrated", "base", "OUT"),
             ("capture_map.py", "WORK/brisbane/calibrated", "electric_bikes", "OUT"),
         ),
-        "ui-could ui-could-likely ui-map",
+        "ui-base-map ui-base-map-dark ui-could ui-could-likely ui-map",
         brisbane,
+    ),
+    "specifications": Group(
+        (("capture_specifications.py", "WORK/specifications/project", "OUT"),),
+        "ui-specification-terms ui-specification-write ui-specifications",
+        specifications,
     ),
 }
 
