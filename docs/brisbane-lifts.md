@@ -49,9 +49,9 @@ someone else. Each row below is [a scenario](scenarios.md) of one or two lines. 
 
 | Policy | In the scenario | What follows, in the whole region |
 | --- | --- | --- |
-| **Pupils who live near their school walk, cycle or take the bus** | `walk_to_school_km: 2` | Nobody of the home drives 41 of 100 children to school, where it was 28. In the busiest half hour, from 8:00, one car in ten fewer sets out, and 3% fewer in the whole day. Of the parents who no longer take a child on their way, two in three leave for work earlier. The kilometres driven hardly change (0.2% fewer), as a drive to a school so near is only 1.6 km long |
+| **Pupils who live near their school walk, cycle or take the bus** | `walk_to_school_km: 2` | Nobody of the home drives 41 of 100 children to school, where it was 28. In the busiest half hour, from 8:00, one car in ten fewer sets out, and 3% fewer in the whole day. Of the parents who no longer take a child on their way, two in three leave for work earlier. The kilometres driven hardly change (0.1% fewer), as a drive to a school so near is only 1.6 km long |
 | **High schools start and end 30 minutes later** | `high_schools_later: 30` | 71 of 100 pupils of 12 to 17 leave home from 8 on, where it was 53. So 29% more cars set out between 8:30 and 9:00. The three half hours before lose 4% to 10%, the busiest one, from 8:00, among them |
-| **Buses, trains and ferries a fifth faster** | [`faster_transit`](brisbane-reproduce.md) | A fifth more children go to school by transit, and a fifth more people to work. But few parents are freed by it: nobody of the home drives 28 of 100 children, where it was 27. The kilometres driven fall by 1.6% |
+| **Buses, trains and ferries a fifth faster** | [`faster_transit`](brisbane-reproduce.md) | 16% more children go to school by transit, and 19% more people to work. But few parents are freed by it: nobody of the home drives 28 of 100 children, as before. The kilometres driven fall by 1.7% |
 
 ![Cars that set out in each half hour of a school day, today and with each of two policies: pupils near their school walk or cycle, and high schools that start 30 minutes later](_static/brisbane/school-policies.svg)
 
@@ -87,7 +87,7 @@ What to keep in mind:
 - **The roads are worked out for the whole morning at once, 6 to 9.** So the run says how many more cars set out in a half hour, but not how much slower the roads
   are in it.
 - **The kilometres are told beside a run in which nothing changes.** A scenario goes on from where the [loop with the roads](brisbane-roads.md) of the base ended, and two
-  more rounds with nothing changed already add 0.2% to the kilometres.
+  more rounds with nothing changed already add 0.1% to the kilometres.
 
 ## Does it agree with the survey?
 
