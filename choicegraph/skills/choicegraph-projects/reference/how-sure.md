@@ -53,26 +53,26 @@ The runs are saved to `runs/base/seed_0` to `seed_3`, and the same under `runs/d
 $ choicegraph compare dearer_200 --base base_200
 dearer_200 beside base_200
 
-                           base_200  dearer_200            change               range
-trips in the matrices        36,003      35,831    -172.0 (-0.5%)      -1.2% to +0.3% ?
-tours                         770.5       768.8     -1.75 (-0.2%)      -0.7% to +0.3% ?
-trips                         1,900       1,892      -7.5 (-0.4%)     -0.8% to -0.02%  
-person_tours                  792.5         791      -1.5 (-0.2%)      -0.8% to +0.4% ?
-person_trips                  1,954       1,946      -7.5 (-0.4%)     -0.8% to -0.02%  
-total_vmt                     9,683       9,027    -656.3 (-6.8%)     -10.9% to -2.7%  
-vmt_per_capita                 18.1        16.8     -1.23 (-6.8%)     -11.0% to -2.6%  
-tours_per_household_count      3.96        3.96   -0.0075 (-0.2%)      -0.8% to +0.4% ?
-trips_per_household_count      9.77        9.73   -0.0375 (-0.4%)     -0.8% to -0.02%  
+                           base_200  dearer_200           change               range
+trips in the matrices        36,003      35,831   -172.0 (-0.5%)      -1.2% to +0.3% ?
+tours                         770.5       768.8    -1.75 (-0.2%)      -0.7% to +0.3% ?
+trips                         1,900       1,892     -7.5 (-0.4%)     -0.8% to -0.02%  
+person_tours                  792.5         791     -1.5 (-0.2%)      -0.8% to +0.4% ?
+person_trips                  1,954       1,946     -7.5 (-0.4%)     -0.8% to -0.02%  
+total_vmt                     9,683       9,027   -656.3 (-6.8%)     -10.9% to -2.7%  
+vmt_per_capita                 18.1        16.8    -1.23 (-6.8%)     -11.0% to -2.6%  
+tours_per_household_count      3.96        3.96  -0.0075 (-0.2%)      -0.8% to +0.4% ?
+trips_per_household_count      9.77        9.73  -0.0375 (-0.4%)     -0.8% to -0.02%  
 
 trips_by_mode_count (sum)
-  BIKE                         21.5          26     +4.5 (+20.9%)     +6.8% to +35.1%  
-  DRIVEALONEFREE              736.8         714     -22.8 (-3.1%)      -4.1% to -2.0%  
-  DRIVE_LRF                       8           8                 0    -36.3% to +36.3% ?
-  SHARED2FREE                 342.5       348.8     +6.25 (+1.8%)      +1.0% to +2.6%  
-  SHARED3FREE                 291.8       279.2     -12.5 (-4.3%)     -10.4% to +1.8% ?
-  TNC_SHARED                     35        37.2     +2.25 (+6.4%)     -9.9% to +22.8% ?
-  WALK                        242.5       246.5        +4 (+1.6%)      -1.0% to +4.3% ?
-  WALK_LOC                     78.5        85.5        +7 (+8.9%)     +5.2% to +12.6%  
+  BIKE                         21.5          26    +4.5 (+20.9%)     +6.8% to +35.1%  
+  DRIVEALONEFREE              736.8         714    -22.8 (-3.1%)      -4.1% to -2.0%  
+  DRIVE_LRF                       8           8                0    -36.3% to +36.3% ?
+  SHARED2FREE                 342.5       348.8    +6.25 (+1.8%)      +1.0% to +2.6%  
+  SHARED3FREE                 291.8       279.2    -12.5 (-4.3%)     -10.4% to +1.8% ?
+  TNC_SHARED                     35        37.2    +2.25 (+6.4%)     -9.9% to +22.8% ?
+  WALK                        242.5       246.5       +4 (+1.6%)      -1.0% to +4.3% ?
+  WALK_LOC                     78.5        85.5       +7 (+8.9%)     +5.2% to +12.6%  
   and 12 rows that changed less
 
 means over 4 seeds; ? marks a change that may be chance: the range that holds it 95 times in 100 has
