@@ -1,0 +1,10 @@
+# Who drives the children to school, and who drives them home. After `homes`:
+#   choicegraph calibrate rides examples/brisbane/calibrated --sample 100000
+description: who drives the children to school and home, to the survey of 2025 and 2026
+run: {flow: models}    # on the times by car that there are: a loop would change them while the constants move
+targets:
+  driven_there: {file: driven_there.csv, tolerance: 0.02}
+  driven_back: {file: driven_back.csv, tolerance: 0.02}
+parameters:
+  - {name: there, rows: {school_ride_there: "way|only|nobody_under_10|nobody_age_10_to_14"}, group: name}
+  - {name: back, rows: {school_ride_back: "way|only|nobody_under_10|nobody_age_10_to_14"}, group: name}

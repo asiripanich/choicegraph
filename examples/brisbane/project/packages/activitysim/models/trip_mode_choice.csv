@@ -10,7 +10,7 @@ asc,PARK_RIDE,,0,0,0,0,0,0,0,0,0,0
 asc,KISS_RIDE,,0,0,0,0,0,0,0,0,0,0
 asc,SCHOOL_BUS,,0,0,0,0,0,0,0,0,0,0
 asc,RIDEHAIL,,0,0,0,0,0,0,0,0,0,0
-ride,,0,,,,,,,,,,
+ride,,-0.01,,,,,,,,,,
 outside,,0,,,,,,,,,,
 walk,,0,,,,,,,,,,
 walk_on_transit_tour,,0,,,,,,,,,,
@@ -20,3 +20,8 @@ way_home,,,0,0,0,0,0,0,0,0,0,0
 no_stops,,,0,0,0,0,0,0,0,0,0,0
 child,,,0,0,0,0,0,0,0,0,0,0
 joint,,,0,0,0,0,0,0,0,0,0,0
+no_parent_drives,,,,0,0,,,,,,,
+other_way,,,,,,0,,,,,,
+without_children,,,,0,0,,,,,,,
+without_children_to_work,,,,0,,,,,,,,
+company,,,,0,0,,,,,,,

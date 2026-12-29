@@ -1,0 +1,8 @@
+# Who drives the children to school, and who drives them home.
+survey: ../../../survey
+models:
+  school_ride_there:
+  school_ride_back:
+parameters:   # each coefficient by itself
+- {rows: {school_ride_there: "*"}, group: each}
+- {rows: {school_ride_back: "*"}, group: each}

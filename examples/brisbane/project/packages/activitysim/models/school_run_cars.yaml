@@ -1,0 +1,7 @@
+# Children who go with the same parent the same way share the car. When it leaves, which the parent's work has to fit.
+python: school_runs.school_run_cars
+reads: [persons.run_rank, persons.ride_there, persons.ride_back, households.chauf1, households.chauf2,
+        tours.tour_type, tours.tour_category, tours.start, tours.end, escort_alts]
+writes: [tours.start, tours.end, tours.duration, persons.drop_off, persons.pick_up, persons.run_out, persons.run_in, persons.way_kids,
+         households.child1, households.child2, households.child3,
+         households.school_escorting_outbound_cond, households.school_escorting_inbound]

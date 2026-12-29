@@ -111,14 +111,14 @@ def first(decl: Declarations, panels: Sequence[Panel]) -> str | None:
 
 
 def telling(models: Mapping[str, object]) -> str | None:
-    """The name of the one to look at first: a model with many options that not everyone has. models: name -> its spec."""
+    """The name of the one to look at first: a model with many rules on who has an option. models: name -> its spec."""
 
-    def ruled(spec: object) -> int:
+    def rules(spec: object) -> int:  # one that holds for many options counts once
         if not isinstance(spec, ChoiceModel) or spec.kind == "probabilities":
             return 0
-        return sum(a.available is not None for a in spec.alternatives)
+        return len({a.available.source for a in spec.alternatives if a.available is not None})
 
-    some = {name: ruled(spec) for name, spec in models.items()}
+    some = {name: rules(spec) for name, spec in models.items()}
     # the first that has about as many as any: tours come before their trips
     many = 0.75 * max(some.values(), default=0)
     return next((name for name, n in some.items() if n >= many), None)

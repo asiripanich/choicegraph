@@ -879,7 +879,8 @@ same command by itself and talks to it over standard input and output. Nothing l
 |---|---|
 | `about_project` | the constants, skims and models that a scenario can change, the scenarios and the runs |
 | `coefficients` | the coefficients of one model, with their values and what each is of |
-| `write_scenario` | writes a new file of `scenarios/`, checked first, and says each number before and after |
+| `write_scenario` | writes a new file of `scenarios/`, checked first, and says each number before and after. A change can be for [one group of people](one-group.md) |
+| `name_group` | adds a group of people to `segments.yaml`, by what is known of them before a run |
 | `run_scenario` | runs it, and the project as it is first where that has no run yet |
 | `run_status`, `stop_run` | how far a run is; stops one that the chat started |
 | `open_app` | opens [the browser app](ui.md) on this computer, on the results of a run |

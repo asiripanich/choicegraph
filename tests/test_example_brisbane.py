@@ -3,10 +3,12 @@ the census knows, and a build that says so when a publisher has replaced a file.
 run here (docs/brisbane-reproduce.md)."""
 
 import importlib
+import io
 import shutil
 import sys
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import numba
 import numpy as np
@@ -38,7 +40,7 @@ def scripts(monkeypatch):
 
 
 def _copy(folder: Path, *leave: str) -> Path:
-    """The example without its data. The build makes two tables of shares that the specs name: here they are one row each."""
+    """The example without its data. The build makes four tables of shares that the specs name: here they are one row each."""
     for name in ("project", "survey", "calibrated", "tasha"):
         shutil.copytree(CITY / name, folder / name, ignore=shutil.ignore_patterns("inputs", "runs", *leave))
     for name in ("project", "calibrated"):
@@ -47,6 +49,8 @@ def _copy(folder: Path, *leave: str) -> Path:
     for name, head, row in (
         ("stop_purposes", "primary_purpose,outbound,early,child,escort,shopping", "work,true,true,false,0.5,0.5"),
         ("stop_hours", f"tour_kind,outbound,window,{hours}", "work,true,0,1" + ",0" * 18),
+        ("siblings", "elder,school_segment,share", "1,0,0.5"),
+        ("bell", "way,school_segment,hour,minutes,share", "there,1,8,30,0.3"),
     ):
         (folder / "project/inputs" / f"{name}.csv").write_text(f"{head}\n{row}\n", encoding="utf-8")
     return folder / "project"
@@ -126,6 +130,16 @@ def test_the_study_draws_every_number_that_the_estimations_fitted(tmp_path, scen
     drawn = Changes.of(study, decl, None).fitted
     assert sorted(of.name for of, _ in drawn) == ESTIMATIONS
     assert all(len(mine) >= len(of.rows) for of, mine in drawn)
+
+
+@pytest.mark.parametrize(
+    ("policy", "constant", "value"),
+    [("walk_to_school", "walk_to_school_km", 2), ("high_schools_later", "high_schools_later", 30)],
+)
+def test_a_policy_for_schools_sets_a_number_that_is_0_without_it(tmp_path, policy, constant, value):
+    calibrated = _copy(tmp_path).parent / "calibrated"
+    assert ProjectDecl.load(calibrated).constants.values[constant] == 0
+    assert ProjectDecl.load(calibrated, scenario=policy).constants.values[constant] == value
 
 
 def test_the_people_add_up_to_the_census_of_each_zone(scripts):
@@ -393,11 +407,18 @@ def test_everyone_on_a_joint_tour_boards(scripts, tmp_path, monkeypatch):
     pl.DataFrame({"household_id": [1]}).write_parquet(inputs / "households.parquet")
     with omx.open_file(str(inputs / "skims.omx"), "w") as f:
         f["CAR_DIST"], f["TRANSIT_BOARDS__MD"] = np.ones((3, 3)), np.array([[1, 1, 1], [1, 1, 2], [1, 1, 1]])
-    person = {"person_id": 1, "household_id": 1, "pemploy": 1, "licence": True, "cdap_activity": "N"}
+    person = {"person_id": 1, "household_id": 1, "age": 40, "pemploy": 1, "licence": True, "cdap_activity": "N"}
     person |= {"workplace_zone_id": 2, "work_from_home": False, "telecommute_frequency": "none"}
     tour = {"tour_mode": "WALK_TRANSIT", "tour_type": "shopping", "person_id": 1, "destination": 2, "station": None}
     tour |= {"start": 12, "end": 13, "number_of_participants": 1}
-    trip = {"trip_mode": "WALK_TRANSIT", "depart": 12, "outbound": True, "origin": 1, "destination": 2}
+    trip = {
+        "trip_mode": "WALK_TRANSIT",
+        "depart": 12,
+        "outbound": True,
+        "origin": 1,
+        "destination": 2,
+        "purpose": "shopping",
+    }
     rows = {
         "households": [{"household_id": 1, "home_zone_id": 1, "auto_ownership": 1}],
         "persons": [person],
@@ -453,13 +474,44 @@ def test_who_takes_the_car_and_the_homes_with_more_out_than_they_own(scripts):
     assert dict(side.takes_the_car().iter_rows()) == {"work": 1.0, "escort": 2 / 3}  # by the homes' weights
 
 
+def test_the_rides_to_school_in_whose_hour_someone_of_the_home_drives(scripts):
+    """Two children are driven to school at eight. In the first home a parent drives at that hour, and nobody does when the child comes
+    home. The home of the other has no driver on the road."""
+    pytest.importorskip("aequilibrae")
+    import check
+
+    homes = pl.DataFrame({"household_id": [1, 2], "auto_ownership": 1, "home_zone_id": 1, "weight": [2.0, 1.0]})
+    people = pl.DataFrame({"person_id": [11, 12, 22], "household_id": [1, 1, 2], "age": [40, 8, 8]})
+    people = people.with_columns(licence=pl.col("age") > 16, cdap_activity=pl.lit("M"), workplace_zone_id=1)
+    people = people.with_columns(ride_there=pl.Series([None, "P1_WAY", "NOBODY"]))
+    tours = pl.DataFrame({"tour_id": [1, 2, 3], "person_id": [11, 12, 22], "tour_type": ["work", "school", "school"]})
+    tours = tours.with_columns(
+        tour_mode=pl.Series(["SHARED2", "RIDE", "RIDE"]), destination=1, number_of_participants=1
+    )
+    tours = tours.with_columns(tour_category=pl.lit("mandatory"), start=8, end=14)
+    rows = [(1, "escort", 8), (1, "work", 8), (2, "school", 8), (2, "home", 14), (3, "school", 8)]
+    trips = pl.DataFrame(rows, schema=["tour_id", "purpose", "depart"], orient="row")
+    tables = {
+        "households": homes,
+        "persons": people,
+        "tours": tours,
+        "trips": trips.with_columns(trip_mode=pl.lit("SHARED2")),
+    }
+    side = check.Side(tables, lambda a, b: pl.Series([1.0] * len(a)))
+    assert side.driver_on_the_road()["n"].to_list() == [2 / 5]
+    assert dict(side.drives_a_child("ride_there").iter_rows()) == {
+        "a parent on the way": 2 / 3,
+        "nobody of the home": 1 / 3,
+    }
+
+
 def _tours(*rows: tuple[int, str, str, str]) -> pl.DataFrame:
     """Tours of one household from home: person, purpose, mode, and what `same` says of its trips' times and places."""
     columns = ["person_id", "tour_type", "tour_mode", "same"]
     tours = pl.DataFrame(rows, schema=columns, orient="row")
     return tours.with_columns(
         HHID=pl.lit("a"), tour=pl.int_range(1, pl.len() + 1), sub=pl.lit(0), tour_category=pl.lit("non_mandatory"),
-        drove=pl.col("person_id") == 2,
+        drove=pl.col("person_id") == 2, run=pl.lit(False),
     )  # fmt: skip
 
 
@@ -500,6 +552,173 @@ def test_who_is_driven_has_a_mode_of_their_own(scripts):
     assert modes == ["SHARED2", "RIDE", "RIDE", "RIDE", "WALK", "SHARED2", "RIDE"]
 
 
+def _diary(*rows: tuple[int, int, int, int, int, str, str]) -> pl.DataFrame:
+    """Trips as survey.day_trips gives them: person, when they left and arrived, from and to where, what for, and whether they drove."""
+    columns = ["person_id", "leave", "arrive", "ORIG_zone", "DEST_zone", "purpose", "seat"]
+    trips = pl.DataFrame(rows, schema=columns, orient="row").sort("person_id", "leave").with_row_index("trip")
+    place = {1: "My home", 5: "Primary or secondary school", 9: "My workplace"}
+    return trips.with_columns(
+        HHID=pl.lit("a"), trip_mode=pl.lit("SHARED2"), drove=pl.col("seat") == "drove", rode=pl.col("seat") == "rode",
+        stay=pl.col("leave").shift(-1).over("person_id") - pl.col("arrive"), vague=pl.lit(False), CUMDIST=pl.lit(1.0),
+        from_home=pl.col("ORIG_zone") == 1, to_home=pl.col("DEST_zone") == 1, ORIG_sa1="ORIG_zone", DEST_sa1="DEST_zone",
+        ORIGPLACE=pl.col("ORIG_zone").replace_strict(place), DESTPLACE=pl.col("DEST_zone").replace_strict(place),
+        age=pl.col("person_id").replace_strict({1: 40, 2: 41, 3: 8}), ptype=pl.col("person_id").replace_strict({1: 1, 2: 4, 3: 7}),
+    )  # fmt: skip
+
+
+def test_who_drove_a_child_to_school_and_home(scripts):
+    """The mother takes the child along on her way to work. The father goes only to bring the child home, and leaves a minute later."""
+    import survey
+
+    trips = _diary(
+        (1, 220, 230, 1, 5, "escort", "drove"),
+        (1, 231, 260, 5, 9, "work", "drove"),
+        (1, 780, 810, 9, 1, "home", "drove"),
+        (2, 640, 650, 1, 5, "escort", "drove"),
+        (2, 661, 671, 5, 1, "home", "drove"),
+        (3, 220, 230, 1, 5, "school", "rode"),
+        (3, 660, 671, 5, 1, "home", "rode"),
+    )
+    people = pl.DataFrame(
+        {"person_id": [1, 2, 3], "household_id": 1, "age": [40, 41, 8], "licence": [True, True, False]}
+    )
+    people = people.with_columns(went_out=True, began=pl.lit("home"))
+    lifted = survey.school_lifts(trips)
+    assert lifted.select("driver", "there").rows() == [(1, True), (2, False)]
+    _, from_home, from_work = survey.build_tours(trips, people, lifted)
+    tours, legs = survey.assemble(from_home, from_work)
+    assert dict(tours.select("person_id", "tour_type").iter_rows()) == {1: "work", 2: "escort", 3: "school"}
+    tours, who = survey.together(tours)
+    assert who.is_empty()  # a school run is no tour together
+    tours = survey.number(tours)
+    _, parents, rides = survey.school_rides(lifted, tours, legs, people)
+    assert parents.select("chauf1", "chauf2").row(0) == (1, 2)
+    assert dict(rides.select("there", "ride").iter_rows()) == {True: "P1_WAY", False: "P2_ONLY"}
+    runs = survey.with_a_run(rides).join(tours.select("tour_id", "person_id"), on="tour_id").sort("person_id")
+    assert runs.select("out_run", "back_run", "only", "kids").rows() == [
+        (True, False, False, 1),
+        (False, True, True, 1),
+        (True, True, False, 0),
+    ]
+
+
+def test_who_may_drive_the_children_to_school(scripts):
+    """Of the adults with a licence, the two nearest to a parent's age, and nobody who goes to class that day. A child who also works is
+    left out."""
+    from survey import school_runs
+
+    ages = {11: 70, 12: 41, 13: 38, 14: 44, 15: 12, 16: 8, 17: 17, 21: 35, 22: 6}
+    people = pl.DataFrame({"person_id": list(ages), "age": list(ages.values())})
+    people = people.with_columns(home=pl.col("person_id") // 10, licence=~pl.col("person_id").is_in([13, 15, 16, 22]))
+    study = [(15, 1, 5), (16, 1, 5), (17, 2, 6), (21, 1, 8), (22, 1, 7)]
+    tours = pl.DataFrame(study, schema=["person_id", "tour_count", "destination"], orient="row")
+    tours = tours.with_columns(tour_category=pl.lit("mandatory"), tour_type=pl.lit("school"))
+    kids, parents = school_runs.may_drive(people, tours)
+    assert kids.rows() == [(16, 1, 1, False, None), (15, 1, 2, True, 16), (22, 2, 1, False, None)]
+    assert parents.rows() == [(1, 12, 14)]
+
+
+def test_children_who_go_with_one_parent_share_the_car(scripts):
+    """The youngest and the third go with the mother, who drops them on her way to work and brings the second home before that. The
+    second goes with the father, who drives only for it."""
+    from survey import school_runs
+
+    kids = pl.DataFrame({"household": 1, "run_rank": [1, 2, 3], "start": [8, 9, 8], "end": [14, 7, 15]})
+    kids = kids.with_columns(there=pl.Series([1, 4, 1]), back=pl.Series([0, 1, 0]))
+    cars = school_runs.kids_in_cars(kids, "there").row(0, named=True)
+    assert [cars[c] for c in school_runs.CARS] == [1, 4, 1, 1, 2, 1]
+    homes = pl.DataFrame({"household_id": [1], "chauf1": [12], "chauf2": [14]})
+    of = {row.pop("person_id"): row for row in school_runs.hours(kids, homes).iter_rows(named=True)}
+    none = {"drop_off": None, "pick_up": None, "run_out": None, "run_in": None, "way_kids": 0}
+    assert of == {12: none | {"drop_off": 8, "way_kids": 2}, 14: none | {"run_out": 9}}
+
+
+def test_a_car_has_one_hour_and_nobody_goes_home_before_school(scripts):
+    """Two children who go together have the hours of the younger one. In the other home the second is taken at 17, and the third too, who
+    was home at 15 that day: now both ways are at 17."""
+    from survey import school_runs
+
+    names = ["household", "run_rank", "there", "back", "start", "end"]
+    kids = [(1, 1, 1, 2, 8, 15), (1, 2, 1, 2, 9, 14), (2, 1, 1, 1, 7, 18), (2, 2, 4, 1, 17, 18), (2, 3, 4, 4, 8, 15)]
+    found = school_runs.hours_in_cars(pl.DataFrame(kids, schema=names, orient="row"))
+    assert found.select("start", "end").rows() == [(8, 15), (8, 15), (7, 18), (17, 18), (17, 17)]
+
+
+def test_who_leaves_in_another_hour_when_school_starts_later(scripts):
+    """Two pupils leave home in the hour from seven. One is at school at 8:10 and goes straight home at 14:50. The other is there at 7:20,
+    long before school, and stops on the way home."""
+    import survey
+
+    people = pl.DataFrame({"person_id": [1, 2, 3], "school_segment": [1, 1, 0]})
+    tours = pl.DataFrame({"tour_id": [1, 2, 3], "person_id": [1, 2, 3]})
+    tours = tours.with_columns(tour_category=pl.lit("mandatory"), tour_type=pl.lit("school"), around=pl.lit(False))
+    trips = [(1, True, 1, 1, 7, 40, 30), (1, False, 1, 1, 14, 50, 20), (2, True, 1, 1, 7, 5, 15), (2, False, 1, 2, 14, 50, 5),
+             (2, False, 2, 2, 15, 10, 9), (3, True, 1, 1, 7, 40, 30)]  # fmt: skip
+    names = ["tour_id", "outbound", "trip_num", "trip_count", "depart", "minute", "minutes"]
+    shares = survey.bell(people, tours, pl.DataFrame(trips, schema=names, orient="row"))
+    of = {row[:4]: row[4] for row in shares.iter_rows()}
+    assert {by for _, _, _, by in of} == {-60, -45, 15, 30, 45, 60} and set(of.values()) == {0.5, 1.0}
+    assert of["there", 1, 7, 30] == 0.5 and ("there", 1, 7, 15) not in of  # 7:55 is still seven
+    assert of["back", 1, 14, 15] == 1 and ("back", 1, 15, 60) not in of
+
+
+def test_a_school_day_moves_by_the_kind_of_school_and_by_zone(scripts):
+    """High schools start 30 minutes later, and the primary schools of zone 5 an hour earlier. Nobody else's hours move, and pupil 1, whose
+    first tour would run into the second, keeps those of both."""
+    from survey import school_runs
+
+    of = {"person_id": [1, 2, 3, 4, 5], "school_segment": [2, 1, 1, 0, 2], "school_zone_id": [4, 5, 4, 5, 4]}
+    people = pl.DataFrame(of)
+    tours = pl.DataFrame(
+        {"tour_id": [10, 11, 20, 30, 40, 50], "person": [1, 1, 2, 3, 4, 5], "start": [7, 14, 8, 8, 8, 7]}
+    )
+    tours = tours.with_columns(
+        end=pl.Series([14, 16, 15, 15, 15, 14]), tour_type=pl.lit("school"), tour_category=pl.lit("mandatory")
+    )
+    zones, none = pl.DataFrame({"zone_id": [4, 5], "primary": [0, -60], "high": [0, 0]}), pl.lit(0)
+    shares = pl.DataFrame([(w, k, h, m, 1.0) for w, h in (("there", 7), ("there", 8), ("back", 14), ("back", 15)) for k in (1, 2) for m in (-60, 30)],
+                          schema=["way", "school_segment", "hour", "minutes", "share"], orient="row")  # fmt: skip
+
+    def moved(later: pl.Expr, zones: pl.DataFrame, tmp: list) -> list[tuple]:
+        tables = {"persons": people.with_columns(school_later=later), "tours": tours, "school_times": zones}
+        step = SimpleNamespace(table=tables.__getitem__, options={"moves": ""}, file=lambda _: io.StringIO(shares.write_csv()),
+                               draw=lambda _, keys: np.zeros((len(keys), 1)), world=SimpleNamespace(update=lambda _, rows: tmp.append(rows)))  # fmt: skip
+        school_runs.school_times(step)
+        return tmp[0].sort("tour_id").select("tour_id", "start", "end").rows() if tmp else []
+
+    assert moved(none, zones.with_columns(primary=none), []) == []
+    high = pl.when(pl.col("school_segment") == 2).then(30).otherwise(0)
+    assert moved(high, zones, []) == [(20, 7, 14), (50, 8, 15)]
+    with pytest.raises(ValueError, match="can move by .* not by .20."):
+        moved(pl.when(pl.col("school_segment") == 2).then(20).otherwise(0), zones, [])
+
+
+def test_two_children_get_out_at_one_school_together(scripts):
+    """A parent on the way to work with one child for each of two stops at the same school, which becomes one stop."""
+    from survey import school_runs
+
+    trips = pl.DataFrame(
+        {"trip_id": [1, 2, 3, 4], "tour": 7, "outbound": [True, True, True, False], "trip_num": [1, 2, 3, 1]}
+    )
+    trips = trips.with_columns(
+        purpose=pl.Series(["escort", "escort", "work", "home"]), origin=pl.Series([1, 5, 5, 9]), destination=pl.Series([5, 5, 9, 1]),
+        school_escort=True, num_escortees=pl.Series([2, 1, 0, 0]), trip_count=pl.Series([3, 3, 3, 1]),
+    )  # fmt: skip
+    tables = {"trips": trips}
+
+    def remove(name: str, ids: np.ndarray) -> None:
+        tables[name] = tables[name].filter(~pl.col("trip_id").is_in(ids))
+
+    def update(name: str, rows: pl.DataFrame) -> None:
+        tables[name] = tables[name].update(rows, on="trip_id") if name in tables else rows
+
+    step = SimpleNamespace(table=tables.__getitem__, world=SimpleNamespace(remove=remove, update=update))
+    school_runs.one_stop_a_school(step)
+    left = tables["trips"].select("trip_id", "purpose", "trip_num", "trip_count").rows()
+    assert left == [(1, "escort", 1, 2), (3, "work", 2, 2), (4, "home", 1, 1)]
+    assert tables["tours"].rows() == [(7, "1out_0in")]
+
+
 def test_the_middle_of_a_suburb_is_no_address_in_any_spelling(scripts):
     """The file of 2020-21 writes a small c. Only where a trip ends counts, not where it changes to a bus."""
     import survey
@@ -522,7 +741,7 @@ def test_a_tour_ends_in_the_hour_that_its_last_trip_leaves(scripts):
     legs = legs.with_columns(pl.lit(1).alias(c) for c in ("person_id", "tour", "DEST_zone", "ORIG_zone", "DEST_sa1"))
     legs = legs.with_columns(pl.lit(1).alias(c) for c in ("main_zone", "main_sa1", "CUMDIST"))
     legs = legs.with_columns(pl.lit("school").alias(c) for c in ("main_purpose", "purpose", "HHID", "DESTPLACE"))
-    legs = legs.with_columns(pl.lit(False).alias(c) for c in ("main_vague", "vague", "loop"))
+    legs = legs.with_columns(pl.lit(False).alias(c) for c in ("main_vague", "vague", "loop", "drops", "picks"))
     legs = legs.with_columns(trip_mode=pl.lit("WALK"), drove=pl.lit(False), sub=pl.lit(0, pl.Int64))
     tours, trips = survey.assemble(legs, legs.head(0))
     assert tours.select("start", "end").rows() == [(8, 14)] and len(trips) == 2

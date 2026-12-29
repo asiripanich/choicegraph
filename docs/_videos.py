@@ -238,11 +238,11 @@ VIDEOS = (
     Video(
         "brisbane-tasha",
         "Brisbane, the TASHA way",
-        "6:44",
+        "7:19",
         "brisbane-tasha",
         "A home plans its day together: what they do, who has the car, and who drives whom. How it works, step by step, and how close it comes.",
         "Made on a cloud machine with 4 cores and 16 GB, December 2026",
-        commit="7b3e8b95d5949548707131b5bab02e4517fd813a",
+        commit="8a84f41de841ae24fb6ad459787b10feda91d4e1",
     ),
     Video(
         "how-sure-is-a-target",
@@ -338,6 +338,15 @@ VIDEOS = (
         "brisbane-cars",
         "A home near Brisbane with two drivers and one car: who takes it, how it comes home, and what the survey says.",
         commit="7d01e70e854c7757123cbb0187a65de2e7dc6b75",
+    ),
+    Video(
+        "brisbane-lifts",
+        "Who takes the children to school?",
+        "2:05",
+        "brisbane-lifts",
+        "A home in Brisbane with one car and two parents who work: who drives the children, what the survey says, and what a policy for schools changes.",
+        "Made on a cloud machine with 4 cores and 16 GB, December 2026",
+        commit="8a84f41de841ae24fb6ad459787b10feda91d4e1",
     ),
     Video(
         "estimate-day",
@@ -570,6 +579,16 @@ VIDEOS = (
         commit="3851cf085fef89b20d2eae0709a12e669d66d469",
         section="#in-the-browser-app",
         group="videos-app",
+    ),
+    Video(
+        "who-gains-by-group",
+        "Who gains when a policy is for some",
+        "0:48",
+        "one-group",
+        "Dearer transit that is free from age 65 and half price for low incomes: what each group gains or loses, what each change did, and how to ask in an AI chat.",
+        "Recorded with the development version, December 2026, with ActivitySim's example data",
+        commit="42f97fde6864100f8683bf1380adc9686bdd1d4b",
+        section="#who-gains-and-what-each-change-did",
     ),
     Video(
         "how-sure-is-your-forecast",

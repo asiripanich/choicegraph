@@ -1,8 +1,10 @@
 # The models in the order they choose. A step's settings and spec are in models/<step>.yaml.
 steps:
   accessibility: [accessibility]
-  long_term: [auto_ownership, school_location, work_from_home, workplace_location, telecommute_frequency]
-  daily_pattern: [cdap, mandatory_tour_frequency, mandatory_tour_scheduling_work, mandatory_tour_scheduling_school]
+  long_term: [auto_ownership, school_location, siblings, work_from_home, workplace_location, telecommute_frequency]
+  daily_pattern: [cdap, mandatory_tour_frequency, mandatory_tour_scheduling_school, school_times]
+  school_runs: [school_run_people, school_ride_there, school_ride_back, school_run_cars]
+  work_hours: [mandatory_tour_scheduling_work, school_escort_tours, school_run_hours]
   joint_tours: [joint_tour_frequency, joint_tour_composition, joint_tour_participation, joint_tour_destination,
                 joint_tour_scheduling]
   non_mandatory_tours: [non_mandatory_tour_frequency, renumber_tours, non_mandatory_tour_destination,
@@ -10,5 +12,6 @@ steps:
   tour_mode: [tour_mode_choice]
   atwork_subtours: [atwork_subtour_frequency, atwork_subtour_destination, atwork_subtour_scheduling,
                     atwork_subtour_mode_choice]
-  trips: [stop_frequency, trip_purpose, trip_destination, trip_scheduling, trip_mode_choice]
+  trips: [stop_frequency, school_escort_trips, one_stop_a_school, trip_purpose, trip_destination, trip_scheduling,
+          trip_mode_choice, school_escort_trip_modes]
   outputs: [write_tables]

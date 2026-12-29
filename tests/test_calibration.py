@@ -2162,24 +2162,37 @@ files: {other_alts: other_counts.csv}
 """
 
 
-def test_rows_two_frequencies_make_are_each_ones_own_and_a_persons_count_weights_the_earlier_draw(tmp_path):
-    """Tours by type from two frequencies: each model's tours are its own, worked out from its own probabilities. A
-    person's count of all tours reads both: the later frequency is worked out, the earlier one's draw weights it."""
+TOURS = "tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count"
+
+
+def _two_frequencies(root: Path, all_tours: str, marked: str = "") -> Path:
+    """The project of two tour frequencies, whose tours a person counts by `all_tours`. marked: a Python step that says of each tour there is
+    that it is no errand, `before` the second frequency or `after` it."""
     from generation_project import ENTITIES, WITH, make
 
-    root = make(tmp_path)
+    make(root)
     pkg = root / "packages" / "travel"
     (pkg / "entities.yaml").write_text(
         ENTITIES.replace(
             "persons: {key: person_id, attrs: [worker]}",
-            'persons: {key: person_id, attrs: [worker], derived: {all_tours: "count(tours)"}}',
-        ).replace("links: {person: {to: persons}}", "links: {person: {to: persons, back: tours}}")
+            f'persons: {{key: person_id, attrs: [worker], derived: {{all_tours: "{all_tours}"}}}}',
+        )
+        .replace(
+            "links: {person: {to: persons}}",
+            "links: {person: {to: persons, back: tours}}, derived: {errand: isnull(label)}",
+        )
+        .replace(f"[{TOURS}, label]", "{" + TOURS.replace(",", ": {},") + ": {}, label: {type: str, missing: ok}}")
         + "  other_alts: {key: row, attrs: [alt, shop]}\n"
     )
     other = WITH.replace("counts: mtf_alts, types: [work, school]", "counts: other_alts, types: [shop]")
     other = other.replace("tour_category: mandatory", "tour_category: other")
+    other = f"  - model: models/other.yaml\n    kind: activitysim.generation\n    with: {other}\n"
+    mark = "  - python: steps.mark\n    reads: [tours.tour_id]\n    writes: [tours.label]\n"
     with (pkg / "package.yaml").open("a") as f:
-        f.write(f"  - model: models/other.yaml\n    kind: activitysim.generation\n    with: {other}\n")
+        f.write({"": other, "before": mark + other, "after": other + mark}[marked])
+    (pkg / "steps.py").write_text(
+        'import polars as pl\n\ndef mark(tours):\n    return tours.select("tour_id", label=pl.lit("no errand"))\n'
+    )
     (pkg / "models" / "other.yaml").write_text(OTHER)
     (pkg / "models" / "other.csv").write_text("name,index,value,note\nb_shop,*,0.4,\n")
     (pkg / "models" / "other_counts.csv").write_text("alt,shop\nnone,0\nshop1,1\n")
@@ -2188,7 +2201,13 @@ def test_rows_two_frequencies_make_are_each_ones_own_and_a_persons_count_weights
         "  by_type: {from: tours, share_of: tour_type}\n"
         "  per_person: {from: persons, value: all_tours, stat: mean}\n"
     )
-    cg = choicegraph.open(root)
+    return root
+
+
+def test_rows_two_frequencies_make_are_each_ones_own_and_a_persons_count_weights_the_earlier_draw(tmp_path):
+    """Tours by type from two frequencies: each model's tours are its own, worked out from its own probabilities. A
+    person's count of all tours reads both: the later frequency is worked out, the earlier one's draw weights it."""
+    cg = choicegraph.open(_two_frequencies(tmp_path, "count(tours)"))
     found_s = cg.declarations.packages["travel"].summaries
     wanted = {name: found_s[name] for name in ("by_type", "per_person")}
     found, _ = calibrate.drivers(cg, wanted)
@@ -2212,6 +2231,21 @@ def test_rows_two_frequencies_make_are_each_ones_own_and_a_persons_count_weights
     assert per.models == ["other", "mtf"]
     drawn = cg.view("tours").filter(pl.col("tour_category") == "mandatory").height
     assert np.isclose(per.table(p)["mean"][0], (drawn + share["other"]["shop1"]) / 4)
+
+
+@pytest.mark.parametrize("marked", ["before", "after"])
+def test_a_count_can_leave_out_the_rows_that_an_earlier_step_marked(tmp_path, marked):
+    """A person's errands: the tours that a step marked are none. It marks before the second frequency makes its tours, so theirs stay
+    blank, and the count is worked out from that model alone. A step that marks after it could mark any of them."""
+    cg = choicegraph.open(_two_frequencies(tmp_path, "count(tours, errand)", marked))
+    errands = cg.declarations.packages["travel"].summaries["per_person"]
+    found = calibrate.drivers(cg, {"errands": errands})[0]["errands"]
+    assert [d.name for d in found] == (["other"] if marked == "before" else [])
+    if marked == "before":
+        call = calibrate._walk(cg, found, len(cg.plan))[0]["other"]
+        p = {"other": calibrate._bound(call).probabilities()}
+        shops = call.probabilities().filter(pl.col("alternative") == "shop1")["prob"].sum()
+        assert np.isclose(calibrate.View(cg, "travel", errands, [(found[0], call)]).table(p)["mean"][0], shops / 4)
 
 
 def test_a_target_that_reads_a_choice_of_other_rows_too_is_not_worked_out_row_by_row(city):

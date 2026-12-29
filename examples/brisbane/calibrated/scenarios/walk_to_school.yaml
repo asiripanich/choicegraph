@@ -1,0 +1,3 @@
+description: pupils who live within 2 km of their school go there on foot, by bike or by bus
+constants:
+  walk_to_school_km: 2

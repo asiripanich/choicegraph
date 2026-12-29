@@ -1,0 +1,116 @@
+# Who drives a child home from school: one of two parents, on the way home from work or only for it, or nobody of the home. The
+# youngest child first, then the next one, who often goes along. school_run_people says who the two parents are (chauf1 and chauf2).
+type: mnl
+unit: persons
+filter: chooser.run_rank > 0 and chooser.school_zone_id >= 0
+logsums: {tour_mode_choice: tour_mode_choice.yaml}   # how well the child gets there without a parent
+sequence: {rounds: run_rank, keep: [ride_back]}
+alternatives_from: ride_alts
+files: {ride_alts: school_ride_alts.csv}
+prepare:
+  derived:
+    lives_near: age >= 5 and skim('WALK_DIST', 'MD', home_zone_id, school_zone_id) < c.walk_to_school_km   # a policy, see constants.yaml
+    there_and_back: skim('CAR_TIME', 'PM', home_zone_id, school_zone_id) + skim('CAR_TIME', 'PM', school_zone_id, home_zone_id)
+    younger_has: where(isnull(younger.ride_back), '', younger.ride_back)
+    school_starts: sum(tours, where(tour_category == 'mandatory' and tour_type == 'school', start, 0))
+    school_ends: sum(tours, where(tour_category == 'mandatory' and tour_type == 'school', end, 0))
+    there: where(isnull(ride_there), '', ride_there)
+    no_cars: household.no_cars
+    one_car: household.one_car
+    few_cars: household.few_cars
+    # the first parent: how many minutes longer the way home is by the school (-1: no work today), and which children they take already
+    p1_here: not isnull(household.chauf1.age)
+    p1_mother: where(household.chauf1.female, True, False)
+    p1_full_time: where(household.chauf1.pemploy == 1, True, False)
+    p1_goes_out: where(household.chauf1.travel_active, True, False)
+    p1_young: where(household.chauf1.age < 25, True, False)
+    p1_teaches: where(household.chauf1.industry == 'education', True, False)
+    p1_trade: where(household.chauf1.industry in ['construction', 'manufacturing', 'transport'], True, False)
+    p1_work: household.chauf1.work_zone_today
+    p1_detour: >-
+      where(isnull(p1_work), -1, max(skim('CAR_TIME', 'PM', p1_work, school_zone_id)
+      + skim('CAR_TIME', 'PM', school_zone_id, home_zone_id) - skim('CAR_TIME', 'PM', p1_work, home_zone_id), 0))
+    p1_way: household.p1_back_way
+    p1_only: household.p1_back_only
+    p1_drove: household.p1_there_way or household.p1_there_only
+    # the second parent, and which children they take already
+    p2_here: not isnull(household.chauf2.age)
+    p2_mother: where(household.chauf2.female, True, False)
+    p2_full_time: where(household.chauf2.pemploy == 1, True, False)
+    p2_goes_out: where(household.chauf2.travel_active, True, False)
+    p2_young: where(household.chauf2.age < 25, True, False)
+    p2_teaches: where(household.chauf2.industry == 'education', True, False)
+    p2_trade: where(household.chauf2.industry in ['construction', 'manufacturing', 'transport'], True, False)
+    p2_work: household.chauf2.work_zone_today
+    p2_detour: >-
+      where(isnull(p2_work), -1, max(skim('CAR_TIME', 'PM', p2_work, school_zone_id)
+      + skim('CAR_TIME', 'PM', school_zone_id, home_zone_id) - skim('CAR_TIME', 'PM', p2_work, home_zone_id), 0))
+    p2_way: household.p2_back_way
+    p2_only: household.p2_back_only
+    p2_drove: household.p2_there_way or household.p2_there_only
+    # what the mode choice logsum reads
+    purpose: "'school'"
+    origin: home_zone_id
+    destination: school_zone_id
+    out_period: where(school_starts < 6, 'EA', where(school_starts < 9, 'AM', where(school_starts < 15, 'MD', where(school_starts < 19, 'PM', 'EV'))))
+    in_period: where(school_ends < 6, 'EA', where(school_ends < 9, 'AM', where(school_ends < 15, 'MD', where(school_ends < 19, 'PM', 'EV'))))
+    joint: "False"
+    children_in_car: 0
+    ways_driven: 0
+    party: 1
+    parent_mode: "''"
+    hhsize: household.hhsize
+    car_available: household.auto_ownership > 0
+    after_covid: household.after_covid
+    cheap_fares: household.cheap_fares
+attributes:   # of the parent who would drive
+  here: where(alt.parent == 1, chooser.p1_here, chooser.p2_here)
+  mother: where(alt.parent == 1, chooser.p1_mother, chooser.p2_mother)
+  young: where(alt.parent == 1, chooser.p1_young, chooser.p2_young)
+  full_time: where(alt.parent == 1, chooser.p1_full_time, chooser.p2_full_time)
+  teaches: where(alt.parent == 1, chooser.p1_teaches, chooser.p2_teaches)
+  trade: where(alt.parent == 1, chooser.p1_trade, chooser.p2_trade)
+  goes_out: where(alt.parent == 1, chooser.p1_goes_out, chooser.p2_goes_out)
+  detour: where(alt.parent == 1, chooser.p1_detour, chooser.p2_detour)
+  works: detour >= 0
+  has_way: where(alt.parent == 1, chooser.p1_way, chooser.p2_way)
+  has_only: where(alt.parent == 1, chooser.p1_only, chooser.p2_only)
+  other_has: where(alt.parent == 1, chooser.p2_way or chooser.p2_only, chooser.p1_way or chooser.p1_only)
+  nobody: alt.nobody == 1
+  as_younger: chooser.younger_has == alt.ride_back
+  other_drove: where(alt.parent == 1, chooser.p2_drove, chooser.p1_drove)
+  as_there: chooser.there == alt.ride_there
+  took_there: where(alt.parent == 1, chooser.there == 'P1_WAY' or chooser.there == 'P1_ONLY', chooser.there == 'P2_WAY' or chooser.there == 'P2_ONLY')
+utilities:
+- p.way * alt.way
+- p.only * alt.only
+- p.way_mother * (alt.way * mother)
+- p.only_mother * (alt.only * mother)
+- p.way_minutes * (alt.way * detour)
+- p.only_minutes * (alt.only * chooser.there_and_back)
+- p.way_full_time * (alt.way * full_time)
+- p.only_works * (alt.only * works)
+- p.only_from_home * (alt.only * (not goes_out))
+- p.few_cars * ((alt.parent > 0) * chooser.few_cars)
+- p.with_younger * ((alt.parent > 0) * as_younger)
+- p.with_younger_same_school * ((alt.parent > 0) * (as_younger and chooser.same_school))
+- p.other_took_younger * ((alt.parent > 0) * other_has)
+- p.nobody_as_younger * (nobody * as_younger)
+- p.nobody_mode_logsum * (nobody * logsum.tour_mode_choice)
+- p.nobody_under_5 * (nobody * (chooser.age < 5))
+- p.nobody_under_10 * (nobody * (chooser.age < 10))
+- p.nobody_age_10_to_14 * (nobody * (10 <= chooser.age < 15))
+- p.nobody_as_there * (nobody * as_there)
+- p.took_there * ((alt.parent > 0) * took_there)
+- p.same_way_as_there * ((alt.parent > 0) * as_there)
+- p.young * ((alt.parent > 0) * young)
+- p.way_teaches * (alt.way * teaches)
+- p.way_trade * (alt.way * trade)
+- p.way_from_16 * (alt.way * (chooser.school_ends >= 16))
+- p.way_from_18 * (alt.way * (chooser.school_ends >= 18))
+- p.nobody_from_16 * (nobody * (chooser.school_ends >= 16))
+availability: >-
+  nobody or (here and not chooser.lives_near and not chooser.no_cars and chooser.run_rank <= 3 and not (chooser.one_car and (other_has or other_drove))
+  and ((alt.only and not has_way) or (alt.way and works and not has_only)))
+logsum_inputs:
+  tour_mode_choice: {no_parent_drives: alt.nobody}

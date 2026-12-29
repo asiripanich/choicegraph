@@ -1,0 +1,2 @@
+# The tours that are only to take children to school or home, and which other tours take one along.
+with: {drop_off_order: minutes_to_school, pick_up_order: minutes_from_school}   # the nearest school first, and on the way home the farthest

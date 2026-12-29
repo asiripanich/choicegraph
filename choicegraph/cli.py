@@ -224,7 +224,8 @@ def add_compare(commands: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--by",
         metavar="TABLE.COLUMN",
-        help="with --benefits, what the groups are of, such as persons.age (default: the income of the households)",
+        help="with --benefits, what the groups are of, such as persons.age, or groups for those that the scenario changes something "
+        "for alone (default: these where it has some, else the income of the households)",
     )
     p.add_argument(
         "--parts",

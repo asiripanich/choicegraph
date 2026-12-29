@@ -12,6 +12,9 @@ prepare:
     out_period: "'AM'"
     in_period: "'MD'"
     joint: "False"
+    children_in_car: 0   # who drives whom to school is chosen later
+    ways_driven: 0
+    no_parent_drives: "False"
     party: 1
     parent_mode: "''"
     hhsize: household.hhsize
