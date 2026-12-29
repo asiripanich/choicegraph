@@ -1,7 +1,7 @@
 # The estimates
 
 **The survey's people chose, and the fit finds the coefficients that make those choices most likely.** [`choicegraph estimate`](estimation.md)
-fitted 25 models on the years 2017 to 2024: 1,304 coefficients, in eight estimations that take 7 minutes together.
+fitted 25 models on the years 2017 to 2024: 1,329 coefficients, in eight estimations that take 8 minutes together.
 
 ![The mode choice models are fitted first, then the models of where people go and when they work, which read how easy each zone is to reach. The others can be fitted at any time](_static/brisbane/order.svg)
 
@@ -30,13 +30,13 @@ A coefficient by itself says little. Divided by the one of a minute on board, it
 
 | For a tour to work | feels like | likely between |
 | --- | ---: | ---: |
-| a minute walking to a stop or waiting there | 1.7 minutes on board | 1.3 and 2.2 |
-| a minute walking the whole way | 3.0 minutes | 2.4 and 3.8 |
-| 10 km of driving, beside its time | 11 minutes | 9 and 13 |
-| transit since Covid, to someone who walks to the stop | 28 minutes **more** | 20 and 39 |
-| fares of 50 cents, since August 2024 | 16 minutes **less** | 3 and 30 |
+| a minute walking to a stop or waiting there | 1.8 minutes on board | 1.4 and 2.5 |
+| a minute walking the whole way | 3.3 minutes | 2.6 and 4.3 |
+| 10 km of driving, beside its time | 12 minutes | 9 and 15 |
+| transit since Covid, to someone who walks to the stop | 32 minutes **more** | 22 and 45 |
+| fares of 50 cents, since August 2024 | 20 minutes **less** | 5 and 37 |
 
-- **Some of these are uncertain.** The 50-cent fare has been there for the last five months of the years we fitted on, so its range is wide. The base
+- **Some of these are uncertain.** [What that does to a forecast](how-sure.md#brisbane-a-forecast-with-its-range) is worked out too. The 50-cent fare has been there for the last five months of the years we fitted on, so its range is wide. The base
   year, which [the calibration](brisbane-calibration.md) uses, will tell more.
 - **Working from home** depends most on the industry: common in IT and finance, rare in transport, hotels and restaurants.
 
@@ -53,26 +53,26 @@ gets a high one easily, so compare it only between versions of the same model.
 | Cars owned | `long_term` | 31,864 | 44 | 0.52 |
 | Always works from home | `long_term` | 16,528 | 26 | 0.60 |
 | Days a week worked from home | `long_term` | 14,969 | 30 | 0.54 |
-| Who goes to work or school, or stays in | `days` | 27,462 | 143 | 0.37 |
-| Tours to work and school | `days` | 32,326 | 15 | 0.89 |
+| Who goes to work or school, or stays in | `days` | 27,462 | 145 | 0.37 |
+| Tours to work and school | `days` | 34,148 | 16 | 0.85 |
 | Tours made together | `days` | 15,177 | 21 | 0.64 |
 | Adults, children or both | `days` | 6,415 | 24 | 0.60 |
 | Who comes along | `days` | 6,415 | 10 | 0.28 |
-| Other tours | `days` | 57,339 | 83 | 0.75 |
-| Mode of a tour, also from work | `modes` | 61,665 | 193 | 0.52 |
-| Mode of a trip | `modes` | 144,066 | 57 | 0.51 |
+| Other tours | `days` | 57,339 | 85 | 0.75 |
+| Mode of a tour, also from work | `modes` | 59,930 | 215 | 0.56 |
+| Mode of a trip | `modes` | 143,596 | 54 | 0.24 |
 | School | `destinations` | 12,264 | 24 | 0.56 |
 | Workplace | `destinations` | 16,183 | 15 | 0.33 |
 | Where other tours go, alone or together | `destinations` | 32,140 | 50 | 0.51 |
 | Where tours from work go | `destinations` | 862 | 16 | 0.58 |
-| Where stops are | `trips` | 22,193 | 41 | 0.43 |
+| Where stops are | `trips` | 22,184 | 41 | 0.43 |
 | Hours of school tours | `times` | 12,078 | 100 | 0.57 |
 | Hours of joint tours | `times` | 6,074 | 120 | 0.21 |
 | Hours of other tours | `times` | 29,617 | 154 | 0.26 |
 | Hours of tours from work | `times` | 1,030 | 15 | 0.26 |
 | Hours of work tours | `work_times` | 22,375 | 46 | 0.30 |
 | Tours from work | `stops` | 22,267 | 35 | 0.89 |
-| Stops on the way | `stops` | 70,593 | 42 | 0.70 |
+| Stops on the way | `stops` | 70,593 | 43 | 0.70 |
 
 </details>
 
@@ -84,7 +84,7 @@ gets a high one easily, so compare it only between versions of the same model.
 | --- | --- | --- |
 | More minutes make a mode better, for one purpose | too few tours of that purpose to tell | one coefficient for several purposes |
 | A constant runs far below zero | almost nobody in the survey chose it | made it unavailable, or held it at a small share |
-| A constant runs far above zero, and others with it | of the 104 students who had a workplace and a school to go to, nobody only worked | held one of them at a high value, and fitted the others |
+| A constant runs far above zero, and others with it | class was available only to those whose school the survey knows, and they are those who went there that day | made it available to everyone who studies |
 | "Too few choices tell" | under 10 people chose it, or could have | left it at its starting value |
 | "Only moves together with others" | two terms say the same thing | took one out, or left it at its starting value |
 | A long way makes a workplace a little more attractive | past 25 km few people work, and other terms say how far they go | held it at 0 |
@@ -99,6 +99,6 @@ gets a high one easily, so compare it only between versions of the same model.
 ## What was left out
 
 - **What a stop is for and when its trips leave**: shares of the survey, by the kind of tour, in place of models.
-- **Vehicle type and which car a tour takes**, and **children escorted to school**: left out on purpose.
+- **Vehicle type** and **children escorted to school**: left out on purpose.
 - **Free parking at work and transit passes**: the survey does not ask.
 - **Money**: the survey has no fares and no fuel, so distance stands for them. Income was asked from 2021 only, and half of the people or more did not say.

@@ -77,8 +77,8 @@ prototype_mtc runs without it; uncomment it to run it. Its member spec
 `cdap_joint_tour_coefficients.csv`. On 2,000 MTC households over 3 seeds, every joint
 utility matches ActivitySim's for households of 2 to 5 members (largest difference 7e-15),
 with the two inputs below at 0 on both sides.
-Two terms are left at 0: shopping accessibility, which comes from disaggregate
-accessibility (off in the MTC project), and the work tour logsum, which nothing feeds CDAP yet.
+The MTC project leaves two terms at 0: shopping accessibility, which comes from disaggregate accessibility (off there), and
+the work tour logsum. The SANDAG project has both.
 
 ## departures
 
@@ -152,8 +152,8 @@ the types.
 names, so a household's joint tours belong to its point person. The kind runs the
 spec's `prepare:` block first, so that column can come from it.
 
-The extension defines `activitysim.mandatory_tour_frequency` with all of these
-options but `counts:`, and the MTC project's spec has one table (`files: {mtf_alts: ...}`), so the step needs no
+The extension defines `activitysim.mandatory_tour_frequency` with the options
+it needs but `counts:`, and the MTC project's spec has one table (`files: {mtf_alts: ...}`), so the step needs no
 settings: `mandatory_tour_frequency` in package.yaml is all of it.
 
 `slots:` takes the place of `types:` when each alternative lists its rows one at a
@@ -239,6 +239,7 @@ settings and their defaults are ActivitySim's names in lower case: `method`
 `with: {keep: {workplace_modechoice_logsum: tour_mode_choice}}` also stores, on each
 chooser, that logsum of the spec's `logsums:` at the zone chosen
 (`MODE_CHOICE_LOGSUM_COLUMN_NAME`), for a later model to read.
+`with: {logsum_as: workplace_location_logsum}` stores the logsum of the location model itself (`DEST_CHOICE_LOGSUM_COLUMN_NAME`).
 
 - ctramp multiplies each zone's size term by a factor that starts at 1 and becomes
   factor × (1 + (target / modelled − 1) × damping). The spec's size term must be
@@ -285,7 +286,9 @@ default. The simulation method compares shares and needs no scaling.
   choices don't either;
 - a run starts from an earlier run's prices when it names that run's folder, relative to
   the project: `choicegraph run . --option shadow_prices=runs/base`. Several scenarios
-  can read one base run at the same time.
+  can read one base run at the same time;
+- a scenario's run starts from the prices of its base run, for each zone whose target is the same in the scenario.
+  `--cold` turns this off.
 
 A zone or segment the saved prices don't have starts as usual. `max_iterations_saved`
 limits the iterations from saved prices (ActivitySim's `MAX_ITERATIONS_SAVED`); left
@@ -294,6 +297,11 @@ out, it is `max_iterations`, and the step stops as soon as the fit is good enoug
 The simulation method always starts afresh. It closes zones once they are over their
 share, and most are closed by the end, so its last state says nothing about where the
 next run should start.
+
+## mode
+
+Tour mode choice: a plain choice. With `with: {pnr: ...}` the tours at a [full park and ride lot](park-and-ride.md#when-a-lot-is-full) choose
+again, and with `with: {cars: ...}` a household [shares its cars](household-cars.md).
 
 ## od
 
@@ -354,7 +362,7 @@ mode only.
 ```yaml
 trip_destination:                    # the extension's models.yaml
   choosers: trips
-  filter: chooser.trip_num < chooser.trip_count
+  filter: chooser.trip_num < chooser.trip_count and not chooser.school_escort
   kind: stops
   link: destination
   with: {round: trip_num, leg: [tour, outbound], next: origin}

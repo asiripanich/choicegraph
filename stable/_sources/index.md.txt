@@ -1,8 +1,10 @@
 # choicegraph
 
-**choicegraph runs ActivitySim's travel models faster and in less memory.** The models are the same
-ones, written as YAML specs with CSV coefficients. A run is usually a demand and supply loop: the models
-and a road assignment repeat until trips settle. These docs are written for people who know ActivitySim.
+**See what a policy would do to a whole region's travel, on one ordinary computer.**
+
+choicegraph simulates the daily choices of every household, several times [faster than ActivitySim](performance.md) and in less memory. So you
+can run [many scenarios](scenarios.md) and get [a range](how-sure.md) for each forecast, not a single number. Models are plain YAML and CSV
+files. [Import one](import-activitysim.md) from ActivitySim, change it in the [browser app](ui.md), or ask it questions from [an AI chat](ai-chat.md).
 
 **[Try it in your browser](in-your-browser.md)**: change a number and run a real model, with nothing to install.
 
@@ -11,7 +13,7 @@ and a road assignment repeat until trips settle. These docs are written for peop
 ```
 
 :::{note}
-choicegraph v0.4.0 is an **early release**: names and file formats may still change, with no backward
+choicegraph v0.5.0 is an **early release**: names and file formats may still change, with no backward
 compatibility. Much of the code and these docs were written with Claude, an AI model, and not all of it has
 been reviewed by a person. Check results against a model you trust before relying on them
 ([more](status.md#about-this-project)). [Status](status.md) says what works today.
@@ -25,9 +27,12 @@ been reviewed by a person. Check results against a model you trust before relyin
 | run something now | [Quickstart](quickstart.md) |
 | change and run a model without installing it | [Run a model in your browser](in-your-browser.md) |
 | let an AI agent do it with you | [Agent skills](agent-skills.md) |
+| ask from an AI chat what a change would do, and see the chart there | [Ask from an AI chat](ai-chat.md) |
 | bring your own ActivitySim configs | [Import your ActivitySim configs](import-activitysim.md) |
+| run an ActivitySim model of another region | [ActivitySim's models](activitysim-models.md) |
 | see a whole region modelled, step by step | [The Bay Area](bay-area.md), or [Brisbane](brisbane.md) from open data only |
-| see what a policy changes | [Scenarios](scenarios.md) |
+| see what a policy changes, and how sure that is | [Scenarios](scenarios.md), and [How sure is a forecast?](how-sure.md) |
+| know what a toll or a fare must be to reach a goal | [Find a value](find-a-value.md) |
 | know what works today | [Status](status.md) |
 
 The menu has everything else, in the order you need it: build a model, run it, calibrate it, compare scenarios.
@@ -46,8 +51,8 @@ in one log. Road assignment turns the trips into new skims, and the loop runs ag
 <summary>The same run as an interactive step graph</summary>
 
 The same run, step by step, as an interactive graph (the MTC example: which steps feed
-which, and the columns between them). Every saved run holds this page as `graph.html`, and
-[`choicegraph status`](cli.md#status) says which of its steps an edit made stale.
+which, and the columns between them). `choicegraph graph PROJECT -o page.html` makes this page for your project, and
+[`choicegraph status`](cli.md#status) says which steps of a saved run an edit made stale.
 
 <iframe src="graphs/mtc-loop.html" title="The step graph of the MTC example" loading="lazy"
   style="width:100%;height:560px;border:1px solid #ccc;border-radius:6px"></iframe>
@@ -76,6 +81,7 @@ in-your-browser
 activitysim-users
 videos
 agent-skills
+ai-chat
 ```
 
 ```{toctree}
@@ -83,6 +89,7 @@ agent-skills
 :caption: Examples
 
 MTC loop <mtc-loop>
+ActivitySim's models <activitysim-models>
 All examples <examples>
 The Bay Area <bay-area>
 Build a model from open data (Brisbane) <brisbane>
@@ -128,8 +135,14 @@ Match observed targets <calibration>
 :caption: Compare scenarios
 
 Scenarios: what if? <scenarios>
+Future years: what if, in 2050? <future-years>
+A new base: make a scenario the project <new-base>
 Segments: who is affected? <segments>
-Studies: how sure is it? <studies>
+What did what? <what-did-what>
+How sure is a forecast? <how-sure>
+Studies: uncertain numbers <studies>
+Find a value that meets a goal <find-a-value>
+Who gains, in dollars and minutes <who-gains>
 ```
 
 ```{toctree}

@@ -39,17 +39,17 @@ the totals.
 ```
 
 **Try it:** click through the households of [the model in your browser](../in-your-browser.md), with nothing to install. For a run of your own, open the project with `choicegraph ui`
-and choose the tab **Households** ([how to read it](../ui-results.md#households)).
+and choose the tab **Explain** ([how to read it](../ui-results.md#explain)).
 
 ## See what people could choose
 
-Few people take the bus. Is there none for them, or do they prefer something else? The Compare tab shows, for each option and each group of
+Few people take the bus. Is there none for them, or do they prefer something else? The Results tab shows, for each option and each group of
 people, how many it was available to beside how many chose it.
 
 ```{clips} app-could
 ```
 
-**Try it:** open a run on the Compare tab and press **What they could choose** ([how to read it](../ui-results.md#what-people-could-choose)). The
+**Try it:** open a run on the Results tab and press **What they could choose** ([how to read it](../ui-results.md#what-people-could-choose)). The
 [model in your browser](../in-your-browser.md) has it too, with nothing to install.
 
 ## Calibrate to your survey
@@ -132,7 +132,7 @@ Put two uncertainty studies side by side: what each takes as uncertain, the rang
 ```{clips} compare-studies
 ```
 
-**Try it:** pick the studies on the Compare tab ([how](../ui-results.md#how-sure-the-numbers-are)).
+**Try it:** pick the studies on the Results tab ([how](../ui-results.md#how-sure-the-numbers-are)).
 
 ## Set how long a loop runs
 

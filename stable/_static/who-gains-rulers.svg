@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 242" width="720" height="242" role="img" aria-label="What a household loses when a mile of driving costs half as much again, by its income in a year. In dollars those with $110,000 and over lose most, $6.41 a day against $1.40 of those under $20,000. In minutes it is 58 against 24. As a share of a day’s income those under $20,000 lose most: 6.1% against 1.2%." font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <rect width="720" height="242" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <text class="cg-title" x="14" y="26" font-weight="600" font-size="15" fill="var(--cg-ink, #17141f)">Who loses most from dearer driving? It depends on what you measure</text>
+  <text x="166" y="56" font-weight="600" fill="var(--cg-ink, #17141f)">In dollars a day</text>
+  <rect x="166" y="70" width="26" height="18" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+  <text x="198" y="83.5">$1.40</text>
+  <rect x="166" y="98" width="50" height="18" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+  <text x="222" y="111.5">$2.70</text>
+  <rect x="166" y="126" width="74" height="18" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+  <text x="246" y="139.5">$4.02</text>
+  <rect x="166" y="154" width="104" height="18" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+  <text x="276" y="167.5">$5.66</text>
+  <rect x="166" y="182" width="118" height="18" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+  <text x="290" y="195.5" font-weight="600" fill="var(--cg-ink, #17141f)">$6.41</text>
+  <text x="354" y="56" font-weight="600" fill="var(--cg-ink, #17141f)">In minutes a day</text>
+  <rect x="354" y="70" width="49" height="18" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+  <text x="409" y="83.5">24</text>
+  <rect x="354" y="98" width="83" height="18" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+  <text x="443" y="111.5">41</text>
+  <rect x="354" y="126" width="96" height="18" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+  <text x="456" y="139.5">47</text>
+  <rect x="354" y="154" width="116" height="18" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+  <text x="476" y="167.5">57</text>
+  <rect x="354" y="182" width="118" height="18" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+  <text x="478" y="195.5" font-weight="600" fill="var(--cg-ink, #17141f)">58</text>
+  <text x="542" y="56" font-weight="600" fill="var(--cg-ink, #17141f)">Of a day’s income</text>
+  <rect x="542" y="70" width="118" height="18" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+  <text x="666" y="83.5" font-weight="600" fill="var(--cg-ink, #17141f)">6.1%</text>
+  <rect x="542" y="98" width="66" height="18" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+  <text x="614" y="111.5">3.4%</text>
+  <rect x="542" y="126" width="52" height="18" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+  <text x="600" y="139.5">2.7%</text>
+  <rect x="542" y="154" width="46" height="18" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+  <text x="594" y="167.5">2.4%</text>
+  <rect x="542" y="182" width="23" height="18" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+  <text x="571" y="195.5">1.2%</text>
+  <text x="14" y="83.5" fill="var(--cg-ink, #17141f)">Under $20,000</text>
+  <text x="14" y="111.5" fill="var(--cg-ink, #17141f)">$20,000 to $40,000</text>
+  <text x="14" y="139.5" fill="var(--cg-ink, #17141f)">$40,000 to $70,000</text>
+  <text x="14" y="167.5" fill="var(--cg-ink, #17141f)">$70,000 to $110,000</text>
+  <text x="14" y="195.5" fill="var(--cg-ink, #17141f)">$110,000 and over</text>
+  <text x="706" y="230" text-anchor="end" font-size="12">What a household loses, by its income in a year. 50,000 Bay Area households, driving half as dear again</text>
+</svg>

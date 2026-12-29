@@ -81,6 +81,12 @@ const work = {
     answer.destroy();
     postMessage({ id, status, text });
   },
+  zip({ id, folder }) {
+    const file = app.zip(folder);
+    const [name, body] = file.toJs();
+    file.destroy();
+    postMessage({ id, name, body }, [body.buffer]);
+  },
   heard({ run, ...said }) {
     app.runner.heard(run, python.toPy(said));
   },

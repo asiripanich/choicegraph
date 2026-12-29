@@ -5,7 +5,7 @@ What a user needs is on [The skim store](../skims.md) and [Two zone levels](../t
 ## The files of a store
 
 ```text
-<store>/manifest.json            format, shape, dtype, zone ids, the data file, matrices (offset, dtype), source
+<store>/manifest.json            shape, dtype, zones, the data file, when it was made, source, matrices (offset, dtype)
 <store>/zones.npy                zone ids in matrix row order
 <store>/skims.bin                every matrix, each starting at a multiple of 16,384 bytes, then the tables of values
 <store>/transposed/<digest>/<NAME>__<PERIOD>.npy   a matrix transposed, made the first time a kernel needs it
@@ -34,6 +34,26 @@ process or any other on the store, maps it.
   that of the store's manifest.
 - The files are not in the manifest, so they are not copied by `local_copy` or counted in its digest.
 
+### Skims larger than the memory
+
+The operating system reads a page of the data file when a cell in it is first touched, with the 128 KB around it, and keeps it as long as there
+is room. SANDAG's 989 matrices are 50 GB, so on a machine of 16 GB they push each other out at every chunk of choosers. But the
+households of a chunk live near each other, so it reads few rows of each matrix:
+
+| The matrices of a model | What is read from the disk |
+|---|---|
+| fit in 70% of the free memory | all of them once, before the first chunk, in one pass |
+| do not fit | the pages that a chunk's kernel is about to read, asked for together before it starts (`choicegraph/ahead.py`) |
+
+- `plan.by_periods` has the zones of every leg, and tells the skims which cells come next (`Skims.expect`). A store works out their pages only
+  when its matrices do not fit. The legs between the same zones share that work.
+- A page that several legs read is asked for once, and runs of pages up to 4 apart as one.
+- The processes of a run together ask for no more than 70% of the free memory at a time, each for the share that it has of the cores, and the
+  matrices with the fewest pages first.
+- What is left out is read when it is touched, and then a page alone, without the 128 KB around it (`MADV_RANDOM`): these would push out what
+  the other processes need.
+- Windows takes no such request, so there the pages are read as they are touched. A model computed with NumPy reads them so too.
+
 ## Two zone levels
 
 `TwoZoneSkims` (`choicegraph/twozone.py`) stands where a `SkimStore` would. It turns small
@@ -41,8 +61,21 @@ zones into positions of large ones, reads the store, and lays the pairs over the
 Pairs are rows sorted by origin and destination: where each origin starts, the
 destinations, and one array per skim. A lookup is a binary search in one origin's row.
 
-Both evaluation paths go through it. The NumPy engine calls `lookup()`. The compiled kernel
-reads a few origins at a time with `block()`.
+The NumPy engine calls `lookup()`, and a step that reads whole rows of zones calls `block()`. The compiled kernels do the
+same inside their loops: a leg of the skims comes to them as the large-zone matrix and each zone's position in it, with the arrays
+of the pairs where the skim has any.
+
+- A kernel that reads one cell searches the origin's pairs first, then reads the matrix.
+- The kernel that draws a sample computes utilities for every small zone of one chooser, so it lays out the row of that chooser's
+  zone once: the large-zone values, with the pairs written over them.
+- A leg read by column, every zone to one destination, needs the pairs in order of the destination. The first one to ask makes
+  them as a file beside the pairs, in `transposed/<digest>`, under the rules of [a transposed matrix](#a-matrix-read-by-column).
+
+A model that computes utilities for every small zone with NumPy, such as an accessibility, works out what it can between large
+zones (`_LargeZones` in `evaluator.py`). An expression that reads a zone only through skims from or to the chooser's own, such as
+`exp((od.TIME + do.TIME) * -0.05)`, is worked out for one small zone of each large one and laid out over them all, then worked out
+again at the listed pairs. The numbers are the same to the last bit. And where a model reads nothing of its origins but skims between
+large zones, `CompiledModel.like_origins` says so, and accessibility computes one origin for each large zone.
 
 ### Sampling among small zones
 
@@ -77,15 +110,14 @@ The main model then computes utilities for only the zones drawn: 30 numbers a ch
 
 A sample model that doesn't split this way (a pair skim, or a term that multiplies a
 destination column by a skim) has its utilities computed in full, as with one zone level, and says so in a
-warning. At a region's size that is too slow, so the spec should be changed.
+warning. With SEMCOG's 28,637 small zones that is about ten times the work of the split.
 
 Where each large zone's small zones are next to each other in the zones table, the draws are
 also the same ones, number for number, as computing utilities for every small zone gives. Otherwise each zone
 is drawn as often, by other random numbers.
 
 Computing utilities for the large zones for a block of choosers keeps within about 64 MB, plus one row of
-25,000 for each group in the block. A result by zone (`attractions()`, `branch()`) is spread
-back over every zone, so it holds one number for each chooser and zone.
+25,000 for each group in the block. 
 
 ### Alternatives rejected
 

@@ -1,4 +1,4 @@
-// What the Compare screen says of many runs: what each study takes as uncertain, side by side, and one row of an open panel
+// What the Results screen says of many runs: what each study takes as uncertain, side by side, and one row of an open panel
 // in every seed and every draw behind it, with the inputs that move it.
 import { html, useEffect, useState } from "./vendor/preact-htm.js";
 import { api, plural, soft } from "./common.js";
@@ -42,10 +42,10 @@ const UP = 6;  // from a dot to the one on top of it, in pixels
 const HIGH = 42;  // the most that dots on top of each other take
 const INPUTS = 6;  // the inputs drawn
 
-// ask: the question the screen is an answer to, {base, runs, filters, anyway}, and when its runs were made; view: "change", or "values"
+// ask: the question the screen is an answer to, {base, own, runs, filters, anyway}, and when its runs were made; view: "change", or "values"
 export function EveryRun({ ask, panel, row, nest, columns, base, view }) {
   const [got, setGot] = useState({});  // {of, answer} or {of, error}, and the question with when its runs were made
-  const question = new URLSearchParams({ base: ask.base, runs: ask.runs.join(","), filters: JSON.stringify(ask.filters), anyway: ask.anyway.join(","), panel: panel.name, key: JSON.stringify(row.key), nest: nest ? "1" : "" }).toString();
+  const question = new URLSearchParams({ base: ask.base, bases: JSON.stringify(ask.own), runs: ask.runs.join(","), filters: JSON.stringify(ask.filters), anyway: ask.anyway.join(","), panel: panel.name, key: JSON.stringify(row.key), nest: nest ? "1" : "" }).toString();
   const of = JSON.stringify([question, ask.made]);
   useEffect(() => {
     let gone = false;
@@ -99,7 +99,7 @@ function note(lanes, studies) {
   return [
     "A dot is one run.",
     held.length ? `The shade holds ${held.join(" or ")} of a study's runs.` : "",
-    seeds ? "The shade of seeds is where their mean lies, 95 times in 100: they differ by chance alone." : "",
+    seeds ? "The shade of seeds is where their mean lies, 95 times in 100: they differ by chance alone." : lanes.some((l) => l.kind === "run") ? "The shade of one run is chance alone: other random numbers, and other households like these." : "",
     "The upright line is the number in the table.",
     studies ? "The percent beside an input is its share of the ups and downs. A pale bar could be chance." : "",
   ].filter(Boolean).join(" ");

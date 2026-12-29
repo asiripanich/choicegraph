@@ -7,7 +7,7 @@ nothing you do is sent anywhere. (**Streets**, a button on the map of a househol
 10 seconds)</p>
 
 <a href="in-your-browser/index.html"><img src="_static/in-your-browser.png" width="100%"
-  alt="The Compare screen inside a browser tab, under a black bar that says that everything runs in this tab: a run with a change beside the run without it"></a>
+  alt="The Results screen inside a browser tab, under a black bar that says that everything runs in this tab: a run with a change beside the run without it"></a>
 
 It is [the browser app](ui.md) as you would have it on your computer, with ActivitySim's example for the San Francisco Bay Area: 25 zones, 5,000 made-up
 households and 45 steps. A saved run, `base`, is there to look at first.
@@ -20,8 +20,31 @@ households and 45 steps. A saved run, `base`, is there to look at first.
 
 1. **Change a number.** Under **Models**, open any step and click a number, such as the one for bikes in `tour_mode_choice`.
 2. **Run it.** Under **Run**, press **Start the run**. Every household chooses again, in about half a minute.
-3. **Compare.** Under **Compare**, put your run beside `base`: who changed, and to what.
-4. **Ask why.** Under **Households**, follow one of them through its day on a map, and click a trip to see why it was chosen.
+3. **Compare.** Under **Results**, tick your run beside `base`: who changed, and to what.
+4. **Ask why.** Under **Explain**, follow one household through its day on a map, and click a trip to see why it was chosen.
+5. **Keep it.** Press **Download this project** on the black bar.
+
+(download-this-project)=
+## Take your model home
+
+```{raw} html
+:file: _generated/showcase/video-download-this-project.html
+```
+
+![In the browser tab you change the model. Download this project gives myregion.zip, with the project and all your changes. Unzipped on your
+computer it is the same project, and makes the same choices](_static/in-your-browser-download.svg)
+
+**Download this project** is on the black bar, and under **Project**, **Files**. The zip has every file of the project as you left it, about 2.4 MB in all. On a computer with
+[choicegraph installed](install.md):
+
+```bash
+unzip myregion.zip          # or double-click it
+choicegraph ui myregion
+```
+
+The saved runs are not in it, so run the project again: it makes the same choices as in the tab. One scenario can leave as a
+[project of its own](new-base.md#save-it-as-a-project-of-its-own), also as a zip. On an iPhone or iPad, Safari asks first and then puts the zip in **Files**, under
+Downloads. Send it to your computer from there.
 
 ## What runs where
 
@@ -40,7 +63,7 @@ worker, which does the run and sends its progress and results back. Stopping the
 
 ## What to know
 
-- **A reload forgets.** Your changes and runs last as long as the page is open.
+- **A reload forgets.** Your changes and runs last as long as the page is open. To keep your changes, [download the project](#download-this-project).
 - **It needs memory:** while a run goes, about 1.4 GB in Chrome and 2.2 GB in Safari. Use a recent Chrome, Edge, Firefox or Safari.
 - **On a phone or a tablet** the app takes less, about 1 GB in Chrome and 1.7 GB in Safari, and waits while a run goes: the black bar names the step it is at, and a run can't be stopped.
   We tried it on an iPhone. A phone ends a page that takes too much memory, so an older one may not finish a run.

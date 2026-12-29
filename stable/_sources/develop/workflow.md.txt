@@ -115,6 +115,10 @@ then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shape
    another version or the tests have not passed, and it never publishes.
 4. **The maintainer reads the draft and presses Publish.** The upload to PyPI and the release's docs start by themselves.
 
+<https://cg.amarin.dev> opens the docs of `dev`, which follow `main`, until 1.0 is released. From then on it opens `stable`, the latest
+release (`scripts/publish_docs.py`). The links in `README.md` name `dev` too: change `/dev/` to `/stable/` there in the release pull request of 1.0.
+The list of versions at the top left of a page leads to every other one.
+
 To correct the description of any release, change its file, merge, and run the same workflow with its version.
 
 <details>

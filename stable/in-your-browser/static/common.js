@@ -1,8 +1,10 @@
 // What every screen uses: the calls to the server, the text that is being written, a box to write in, what the page
 // remembers of a step, and how a number shows.
-import { createContext, html, useContext, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { createContext, html, useContext, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 
-const TOKEN = new URLSearchParams(location.search).get("token") || "";
+const ASKED = new URLSearchParams(location.search), TOKEN = ASKED.get("token") || "", PROJECT = ASKED.get("project");
+// the first page, which opens and makes projects; none where the app has no server
+export const OTHERS = TOKEN ? `/?token=${encodeURIComponent(TOKEN)}&start=1` : "";
 
 // whether the server has gone: nothing can be saved, so the cells are read only
 export const Stopped = createContext(false);
@@ -11,6 +13,7 @@ const gone = () => Object.assign(new Error(GONE), { stopped: true });
 
 export async function api(path, body) {
   const init = { headers: { "X-Token": TOKEN } };
+  if (PROJECT) init.headers["X-Project"] = encodeURIComponent(PROJECT);
   if (body !== undefined) {
     init.method = "POST";
     init.headers["Content-Type"] = "application/json";
@@ -23,40 +26,68 @@ export async function api(path, body) {
   return out;
 }
 
-// what is being written and not saved yet: leaving it asks first
-const draft = { text: null, what: "" };
+// what is being written and not saved yet: leaving it asks first, unless it can be saved on the way
+const draft = { text: null, what: "", save: null };
 export function leave() {
-  if (draft.text !== null && !confirm(`The ${draft.what} you are writing is not saved. Leave it?`)) return false;
+  if (draft.text !== null && !(draft.save && draft.save()) && !confirm(`The ${draft.what} you are writing is not saved. Leave it?`)) return false;
   draft.text = null;
   return true;
 }
 addEventListener("beforeunload", (e) => { if (draft.text !== null) e.preventDefault(); });
-// text: what is written, or null when it is nothing yet or as it was
-export function useDraft(text, what = "term") {
-  useEffect(() => { Object.assign(draft, { text, what }); }, [text]);
-  useEffect(() => () => { draft.text = null; }, []);
+// text: what is written, or null when it is nothing yet or as it was. save(): sends it, and says whether it is fit for that.
+// Gives sent(edit), for a form that stays until its edit is answered: what is on its way to the file can be left, unless the answer is no
+export function useDraft(text, what = "term", save = null) {
+  const [sent, setSent] = useState(null);
+  const open = text === sent ? null : text;
+  useLayoutEffect(() => { Object.assign(draft, { text: open, what }); }, [open]);  // before the next click, however late the page is painted
+  useLayoutEffect(() => { draft.save = save; });
+  useLayoutEffect(() => () => { draft.text = draft.save = null; }, []);
+  return async (edit) => { setSent(text); try { return await edit; } finally { setSent(null); } };
 }
+
+// What a control shows while its edit is on the way: [what is sent, or else `value`; send it]. save(v): resolves once the
+// page has read the edit, or was told no
+export function useSent(value, save) {
+  const [sent, setSent] = useState(null);  // {v}; null: nothing is on its way
+  const saves = useRef(0);
+  const put = async (v) => {
+    const mine = ++saves.current;
+    setSent({ v });
+    const out = await save(v);
+    if (saves.current === mine) setSent(null);
+    return out;
+  };
+  return [sent ? sent.v : value, put];
+}
+
+// A list to pick from, and a box to tick
+export const Pick = ({ value, save, children, ...more }) => { const [now, put] = useSent(value, save); return html`<select value=${now} onChange=${(e) => put(e.target.value)} ...${more}>${children}</select>`; };
+export const Tick = ({ value, save, ...more }) => { const [now, put] = useSent(value, save); return html`<input type="checkbox" checked=${now} onChange=${(e) => put(e.target.checked)} ...${more} />`; };
 
 // A box of text: Enter, or leaving it, saves what is typed, and Escape drops it. As a number of the sheet (Num): what is typed
 // stays there when an answer or another's edit of the file comes in. begins: told when the typing starts
-export function Box({ value, save, begins, ...more }) {
+export function Box({ value, save, begins, tag = "input", ...more }) {
   const [text, setText] = useState(null);  // what is typed and not confirmed yet; null when nothing is
-  const [sent, setSent] = useState(null);  // what is confirmed and not in the file yet
+  const [now, send] = useSent(value, save);
   const own = useRef(null);
-  const saves = useRef(0);
   const locked = useContext(Stopped);
-  const now = sent === null ? value : sent;
   const type = (e) => { if (text === null && begins) begins(); setText(e.target.value); };
-  const put = async () => {
+  const put = () => {
     setText(null);
-    if (text === null || text.trim() === now) return;
-    const mine = ++saves.current;
-    setSent(text.trim());
-    await save(text.trim());
-    if (saves.current === mine) setSent(null);
+    if (text !== null && text.trim() !== now) send(text.trim());
   };
-  return html`<input ref=${own} spellcheck="false" readonly=${locked} value=${text === null ? now : text} onInput=${type} onBlur=${put}
+  return html`<${tag} ref=${own} readonly=${locked} value=${text === null ? now : text} onInput=${type} onBlur=${put}
     onKeyDown=${(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { setText(null); requestAnimationFrame(() => own.current && own.current.blur()); } }} ...${more} />`;
+}
+
+// a box of several lines is as tall as its text, which a phone shows larger while it is typed in
+export function useTall(box, text) {
+  const fit = ({ target }) => {
+    target.style.height = "auto";
+    target.style.height = `${target.scrollHeight + target.offsetHeight - target.clientHeight}px`;
+  };
+  useLayoutEffect(() => { fit({ target: box.current }); }, [text]);
+  useEffect(() => { for (const what of ["focus", "blur"]) box.current.addEventListener(what, fit); }, []);
 }
 
 // state that is still there when the page of the step is opened again: its tab, the row that is open, ...
@@ -80,8 +111,22 @@ export function useAway(box, close) {
 export const Fold = ({ name, at, shown, show }) => html`<button class="fold" aria-expanded=${shown ? "true" : "false"} onClick=${() => show(!shown)}>
   <b>${shown ? "Close" : name}</b><span>${shown ? "" : at}</span></button>`;
 
-// puts the keyboard on what find() gives, once the page shows the last change
-export const focusOn = (find) => requestAnimationFrame(() => { const to = find(); if (to) to.focus(); });
+// puts the keyboard on what find() gives, at once. Not when somebody is in a box by then, as after an answer that took a while: what
+// is typed next would be lost
+export const giveKeyboard = (find) => {
+  if (document.activeElement && document.activeElement.matches("input:not([type=checkbox]):not([type=radio]), textarea")) return;
+  const to = find();
+  if (to) to.focus();
+};
+// the same once the page shows the last change, for what is not there yet
+export const focusOn = (find) => requestAnimationFrame(() => giveKeyboard(find));
+
+// the box that has the keyboard when a form opens: ref=${useFirst()}
+export function useFirst() {
+  const box = useRef(null);
+  useEffect(() => { if (box.current) box.current.focus(); }, []);
+  return box;
+}
 
 // a number as the table shows it: three decimals, or two digits of a small one
 export function fmt(v, digits = 3) {
@@ -122,8 +167,50 @@ export function hourName(h) {
 }
 
 export const stageName = (s) => { const t = (s || "steps").replace(/_/g, " "); return t[0].toUpperCase() + t.slice(1); };
+// an example of a name, in capitals where the model's own options are
+export const inCase = (model, name) => model.options.length && model.options[0].code === model.options[0].code.toUpperCase() ? name.toUpperCase() : name;
 export const labelOf = (id) => id.slice(id.indexOf(".") + 1);
+const APPLE = /Mac|iPhone|iPad/.test(navigator.platform || "");  // how a key is written there
+export const CTRL = APPLE ? "⌘" : "Ctrl+", SHIFT = APPLE ? "⇧" : "Shift+", ALT = APPLE ? "⌥" : "Alt+";
+// the key that was pressed: "Enter", or what it writes, in small letters. With Ctrl or ⌘ it is the key of a Latin keyboard: Ctrl and
+// the Z of a Thai one write ผ
+export const keyOf = ({ key, code, ctrlKey, metaKey }) => key.length > 1 ? key : !(ctrlKey || metaKey) || key < "\u007f" ? key.toLowerCase() :
+  /^Key[A-Z]$/.test(code) ? code[3].toLowerCase() : code === "Slash" ? "/" : key;
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-// a long name may break after an underscore
-export const soft = (s) => String(s).replace(/([_.])/g, "$1\u200b");
+// words or pieces of the page as a sentence lists them: a, b and c
+export const and = (its) => its.flatMap((x, k) => k ? [k === its.length - 1 ? " and " : ", ", x] : [x]);
+// a long name may break after an underscore, a dot or a slash
+export const soft = (s) => String(s).replace(/([_./])/g, "$1\u200b");
 export const first = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
+
+// what the server says, as a sentence; a name of a run or of a file at its start stays as it is
+export const sentence = (text, names = []) => {
+  const t = text.trim();
+  const named = /^\S+[/._]\w/.test(t) || names.some((n) => t.startsWith(n) && !/\w/.test(t[n.length] || " "));
+  return (named ? t : first(t)) + (/[.!?]$/.test(t) ? "" : ".");
+};
+// a sentence with its `commands` set as such
+export const coded = (text) => text.split("`").map((part, i) => i % 2 ? html`<span class="mono">${part}</span>` : part);
+// a text with these names in it set as such; `study: scenario` is one name too
+const NAMES = /((?:[\w-]+(?:\.[\w-]+)*: )?[\w-]+(?:\.[\w-]+)*)/;
+export const named = (text, names) => text.split(NAMES).map((part, i) => i % 2 && names.includes(part) ? html`<span class="mono">${part}</span>` : part);
+// puts the keyboard on this, where the button that was pressed goes away
+export const focusNow = (what) => { if (what) what.focus({ preventScroll: true }); };
+
+// A button that saves a page the server makes (ui/saved_page.py) as a file, where the browser saves its downloads.
+// of: which one; says: what it is good for; said(text): shows what went wrong
+export function SavePage({ of, says, said }) {
+  const [state, setState] = useState("");  // "", busy, or done for a moment
+  const save = async () => {
+    setState("busy");
+    try {
+      const { name, text } = await api(`page/${of}`);
+      const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([text], { type: "text/html" })), download: name });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);  // Safari asks the person first, and reads it after that
+      setState("done");
+      setTimeout(() => setState(""), 3000);
+    } catch (e) { setState(""); said(String(e.message || e)); }
+  };
+  return html`<button class="btn savepage" title=${says} disabled=${state === "busy"} onClick=${save}>${{ busy: "Saving…", done: "Saved" }[state] || "Save as a page"}</button>`;
+}

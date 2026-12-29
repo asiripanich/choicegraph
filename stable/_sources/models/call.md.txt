@@ -51,8 +51,8 @@ with the extension's overlay. `m.coefficients(of="logsum.tour_mode_choice")` and
 default) every zone, `"run"` the sample the run draws for it (the same draws, since they
 are keyed by chooser), or a number to draw that many with the spec's sample model. A
 destination model is the case where choosers times zones is large, so a call on every
-zone works in chunks that fit the step's `chunk_mb` (256 MB when neither the step nor the
-project sets one), whatever the number of choosers:
+zone works in chunks that fit the step's `chunk_mb` (256 MB when neither the step nor
+`local.yaml` sets one), whatever the number of choosers:
 
 - `logsums()` and `shares()` stream over the chunks and hold one at a time.
 - `utilities(keys=[...])`, `probabilities(keys=[...])` and `terms(key)` bind only the
@@ -63,8 +63,8 @@ project sets one), whatever the number of choosers:
 
 A choice among entities (`chooser:`, `alternatives:`) has its utilities computed on the same tables the run
 reads, with the capacity constants the balance finds on them, so the utilities include the
-shadow price or the price premium the run would settle on. Shadow prices of the
-`location` kind (ActivitySim school and work location) come with model kinds.
+shadow price or the price premium the run would settle on. For the shadow prices of the
+`location` kind (ActivitySim's school and work location), see [model kinds](#model-kinds).
 
 ## Model kinds
 
@@ -75,7 +75,7 @@ ActivitySim's are:
 | kind | what the call computes |
 |---|---|
 | `activitysim.start_end` | the `<start>_<end>` choice; writing the tours' hours is left out |
-| `activitysim.mode` | the tour mode choice on the tours as they stand; with `pnr:` a note says the lots are those the tables hold, not the rounds that moved tours off full lots |
+| `activitysim.mode` | the tour mode choice on the tours as they stand; with `pnr:` a note says the lots are those the tables hold, not the rounds that moved tours off full lots. With `cars:` a tour that found no car can't drive, as in its last choice; before the run, each tour of a home with a car has one |
 | `activitysim.location` | the destination choice, with the shadow prices the run settled on |
 | `activitysim.generation` | the frequency choice (mandatory, non-mandatory, joint tour frequency): its probabilities and shares; the tour rows the step makes are left out and the world is not touched |
 
@@ -189,6 +189,19 @@ m3 = m.with_coefficients({"sample.dist_0_1": -0.5})  # the sample model's own co
 `logsum.<name>.<coefficient>` is the logsum model of that name, `sample.<coefficient>`
 the sample model; the rest is a key as above. Both the logsum and the destination utilities
 move, and the result is what a project on the edited CSVs gives.
+
+## The same people under another run
+
+`under=` asks a saved run's people the question of another run: who they are and what they did is of the first run, and the skims, constants and
+coefficients are of the second.
+
+```python
+base, tolls = choicegraph.load("runs/base"), choicegraph.load("runs/tolls")
+before = base.model("trip_mode_choice").logsums()
+after = base.model("trip_mode_choice", under=tolls).logsums()  # the same trips, with the tolls
+```
+
+`choicegraph compare tolls --benefits` works out from such calls [who gains](../who-gains.md#how-it-is-worked-out).
 
 ## Which specs a loaded run uses
 
@@ -357,3 +370,4 @@ save: {checkpoints: all}                     # or none, or [cdap, tour_mode_choi
 - No checkpoint is made inside a loop, or after the run's last step, which is the finished run.
 - Checkpoints as the run goes do not go with `save: {state: false}`, and need
   the run's folder to put them in (not `--no-save`). `--until` saves one checkpoint and cannot go with `--checkpoint`.
+- A run that makes checkpoints is in one piece, so it can take longer than one [in blocks](../workers-memory-chunks.md#what-a-run-picks).

@@ -63,8 +63,8 @@ computed with NumPy, with the same result.
   compiles one function per spec row, and choicegraph one per alternative
   ([why](develop/kernels.md)).
 
-The cost is a slower first run: compiling is paid once per checkout and cached after that, so
-a run on a new machine pays the compile once.
+The cost is a slower first run: compiling is paid once on each machine and cached after that. Every project and
+version on the machine shares the cache.
 
 </details>
 
@@ -156,16 +156,16 @@ a store back out for other tools.
 </details>
 
 <details>
-<summary>6. Households run in blocks inside a memory budget you set</summary>
+<summary>6. Households run in blocks, one for each core, inside a memory budget</summary>
 
 **ActivitySim.** Memory grows with the number of households. ActivitySim can split a run
 into chunks and into several processes, each set by its own settings.
 
-**choicegraph.** You give one number, `--memory 16` (gigabytes), or nothing, in which case
-the run uses what the machine has free less a margin. choicegraph estimates what each part
-of the run needs. If the whole run fits, it runs in one piece. If it does not, it splits the
-households into blocks, runs a few at a time, and puts the results together at the end. So
-the peak depends on the size of a block and not on the size of the region.
+**choicegraph.** You give nothing. The run counts the households, the cores and the free
+memory (or you say how much it may use, `--memory 16`), and estimates what each part needs.
+Then it splits the households into blocks, runs as many at a time as the cores and the
+memory allow, and puts the results together at the end. So every core has work, and the
+peak depends on the size of a block and not on the size of the region.
 
 **What it was worth.** The whole MTC region (2,875,192 households) took 15.6 GB in one piece and 8.9 GB in 16 blocks, four at
 once, in half the time and with the same choices ([every row](performance.md#less-memory-say-how-much-you-have)). On a 4-core

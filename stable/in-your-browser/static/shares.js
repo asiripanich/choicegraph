@@ -1,7 +1,7 @@
 // A step drawn from a table of shares: the strip of keys the table is matched by, where each key's value comes from
 // and how to change it, and the table itself.
 import { html, useRef, useState } from "./vendor/preact-htm.js";
-import { hourName, labelOf, leave, percent, plural, soft, useDraft } from "./common.js";
+import { hourName, labelOf, leave, percent, plural, soft, useDraft, useTall } from "./common.js";
 import { Files } from "./sheet.js";
 
 const ROWS_SHOWN = 40;
@@ -10,7 +10,7 @@ const ROWS_SHOWN = 40;
 export function Steps({ ids, open, most = 3 }) {
   const [all, setAll] = useState(false);
   const shown = all || ids.length <= most + 1 ? ids : ids.slice(0, most);
-  return html`${shown.map((s, i) => html`<button class="slink" onClick=${() => open(s)}>${labelOf(s)}</button>${i < shown.length - 1 ? ", " : ""}`)}
+  return html`${shown.map((s, i) => html`${i ? " " : ""}<span class="nobr"><button class="slink" onClick=${() => open(s)}>${labelOf(s)}</button>${i < shown.length - 1 ? "," : ""}</span>`)}
     ${shown.length < ids.length ? html` <button class="link sm" onClick=${() => setAll(true)}>and ${ids.length - shown.length} more</button>` : null}`;
 }
 
@@ -73,12 +73,14 @@ export function Shares({ step, edit, undo, open, find, finder, changes }) {
 function MatchPanel({ item, file, change, edit, undo, open }) {
   const [draft, setDraft] = useState(null);  // what is typed and not confirmed yet; null when nothing is
   const [sent, setSent] = useState(null);  // what is confirmed and not in the file yet, which gets it on one line
+  const box = useRef(null);
   const last = useRef(null);  // the save before, which the next waits for
   const now = sent === null ? item.source : sent;
   const text = draft === null ? now : draft;
   const typed = text.trim() !== now.trim();
   const saved = text.trim() === item.source.trim();
-  useDraft(!saved && text.trim() ? text : null, "formula");
+  useTall(box, text);
+  useDraft(typed && text.trim() ? text : null, "formula");
   const put = async (value) => {
     const mine = Promise.resolve(last.current).then(() => edit("set_value", { path: ["prepare", "derived", item.key], value: value.trim() === item.standard ? "" : value.trim(), text: true }));
     last.current = mine;
@@ -99,7 +101,7 @@ function MatchPanel({ item, file, change, edit, undo, open }) {
       ${item.steps.length ? html`<p class="mut sm gap4">Written by <${Steps} ids=${item.steps} open=${open} /></p>` : null}
       ${item.inputs.length ? html`<p class="mut sm gap4">Comes from the inputs: <span class="mono">${item.inputs.slice(0, 4).join(", ")}</span>${item.inputs.length > 4 ? ` and ${item.inputs.length - 4} more` : ""}</p>` : null}</div>
     <div><label class="sm"><b>Take the value from</b>
-        <textarea class=${`txt area${change ? " edited" : ""}`} rows=${item.source.length > 90 ? 5 : 2} spellcheck="false" value=${text} onInput=${(e) => setDraft(e.target.value)} onBlur=${() => { if (!typed) setDraft(null); }}
+        <textarea ref=${box} class=${`txt area${change ? " edited" : ""}`} rows="2" value=${text} onInput=${(e) => setDraft(e.target.value)} onBlur=${() => { if (!typed) setDraft(null); }}
           onKeyDown=${(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if (typed && text.trim()) put(text); } if (e.key === "Escape") setDraft(null); }} /></label>
       ${item.options.length > 1 ? html`<div class="opts">${item.options.map((o) => html`<button class=${`opt${text.trim() === o ? " on" : ""}`} onClick=${() => { if (o !== now) put(o); else setDraft(null); }}>${o}</button>`)}</div>` : null}
       ${warning ? html`<p class="warn">${warning}</p>` : null}

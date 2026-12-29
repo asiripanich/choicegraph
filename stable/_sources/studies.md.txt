@@ -2,7 +2,7 @@
 
 A forecast rests on numbers nobody knows exactly: the price of fuel, next year's fares, a coefficient estimated from a
 survey. A study says how uncertain they are, runs the project many times with other values of them, and tells you how
-far each result can move and **which number moves it most**:
+far each result can move and **which number moves it most**. Chance has [a range of its own](how-sure.md), which needs no study:
 
 ```{raw} html
 :file: _generated/showcase/study-flow.html
@@ -17,7 +17,7 @@ base or for a scenario against it.
 
 ## Write one
 
-A study is one file, `studies/NAME.yaml` in the project:
+In [the browser app](ui-studies.md) a study is a column that you type ranges in, and no file to write. Without the app, it is one file, `studies/NAME.yaml` in the project:
 
 ```yaml
 # studies/fares_and_fuel.yaml
@@ -68,6 +68,7 @@ off stays as it is. A plain number would undo what the scenario changes, so the 
 | `skims:` | skims by name without the period, `*` for any text and `a\|b` for either. Always a percent; the skim store stays shared, as when a scenario [scales skims](scenarios.md#scale-skims) |
 | `coefficients:` | by model: a coefficient with all its rows, `coef_ivt`, or some, `coef_ivt[work]` and `asc[*/walk]` (the last key is the alternative), as [`coefficients:` of a project](concepts/changing-a-project.md#changing-a-few-coefficients) names them |
 | `options:` | an option of the project, with `values:` |
+| `estimations:` | the names of [estimations](estimation.md): every coefficient that they fitted, by the [errors of the fit](#coefficients-that-you-estimated) |
 
 Every cell of a skim is scaled, also one that stands for "no path", such as 999: with a rule such as `ivt < 999`, a draw
 below 0% would open those pairs.
@@ -81,12 +82,34 @@ call it. To move two entries together, give one the range and let the other foll
     trip_mode_choice: {coef_ivt: {as: tour_mode_choice.coef_ivt}}
 ```
 
+### Coefficients that you estimated
+
+A fit gives each coefficient a standard error, and says which of them go together. One line has a study use both:
+
+```yaml
+vary:
+  estimations: [modes, destinations]
+```
+
+[`choicegraph estimate NAME --accept`](estimation.md#6-try-the-new-values-then-keep-them) leaves them in the project, in `estimations/NAME/covariance.csv`.
+
+- **All coefficients of a fit are drawn together.** Where time counts a little less than estimated, the constants count a little more, and the survey is matched
+  as well as before. Drawn one by one, they would give results that the survey rules out: in [Brisbane](how-sure.md#brisbane-a-forecast-with-its-range) the
+  ranges would be 2 to 10 times too wide.
+- **A draw is a change from the estimate**, added to the project's own value. So a constant that was [calibrated](calibration.md) since keeps what the calibration
+  gave it. The bounds of the estimation hold, and so does 0 to 1 for the scale of a nest.
+- **What was held or fixed counts as certain**, as the fit has no error for it.
+- **The results have them as one input**, *estimated coefficients*. There are hundreds, so their share is what the other inputs do not explain.
+- A coefficient can't stand under `coefficients:` too, and two estimations can't have fitted the same one.
+
 ## Run it
 
 ```console
 $ choicegraph study fares_and_fuel --plan
 $ choicegraph study fares_and_fuel
 ```
+
+In [the browser app](ui-run.md#start-a-run), tick it on the Run tab.
 
 `--plan` checks the study and says what it would run. Without it, the project runs once as it is, and then with every
 draw, as many runs at once as fit [the memory and the cores](scenarios.md#memory-and-time):
@@ -99,7 +122,7 @@ draw, as many runs at once as fit [the memory and the cores](scenarios.md#memory
   the others.
 - **Want a narrower answer?** `--runs 200` adds 100 runs to the 100 that are there.
 - **Changed the project, or a range?** Runs of two different projects can't be put together, so the command names what
-  changed and stops. `--again` makes them all again. An edit while the study runs stops it too: undo the edit to carry
+  changed and stops, also when it is the version of choicegraph. `--again` makes them all again. An edit while the study runs stops it too: undo the edit to carry
   on. (A change to the input data itself is not noticed.)
 - **`choicegraph study`** alone lists the project's studies.
 
@@ -140,6 +163,8 @@ That range is often much narrower than the results' own, as most of what is unce
 :file: _generated/showcase/study-pairs.html
 ```
 
+A scenario that [starts from another one](future-years.md), as a policy of 2050 does, is taken beside that one. Name both under `scenarios:`, else its change holds that of 2050 too.
+
 The study's folder holds the rest:
 
 | In `runs/NAME/` | |
@@ -152,7 +177,7 @@ The study's folder holds the rest:
 | `runs/base_007/` | the project with draw 7; `base_000` is the project as it is, kept whole. `choicegraph compare NAME/free_transit_007 --base NAME/base_007` compares the summaries of one pair |
 | `runs/base_007/outputs/panels.parquet` | the tables of that run, for everyone and for [each segment](#for-a-part-of-the-population) |
 | `changes/base_007.yaml` | the scenario file of that run |
-| `panels/` | what the Compare screen worked out of the runs, for the next time you open the study |
+| `panels/` | what the Results screen worked out of the runs, for the next time you open the study |
 
 To look into one draw, make its run again and keep all of it, with the `--option` and `--sample` that the study had:
 
@@ -173,7 +198,7 @@ commuters:
   tours: tour_type == 'work'
 ```
 
-As each run of the study ends, it works out its tables for everyone and for every segment. The [Compare screen](ui-results.md#compare)
+As each run of the study ends, it works out its tables for everyone and for every segment. The [Results screen](ui-results.md#compare)
 then shows the study as one entry: the project's own value in every table, its range, and what moves it most. It also puts
 [several studies side by side](ui-results.md#how-sure-the-numbers-are), and draws every run behind a number.
 `choicegraph compare NAME --segment low_income` prints it.
@@ -187,12 +212,10 @@ then shows the study as one entry: the project's own value in every table, its r
   let the study say `keep: runs`: it then answers any filter, for the disk that whole runs take, and takes longer the
   first time.
 - **A mistake in `segments.yaml`** stops the study before its first run, or after it when only the data can show it.
-- **A study from before segments** has the project's summaries for everyone, but no table of a model. `--again` gives it
-  all of them.
 
 ### The columns of the files
 
-`ranges/<table>.csv` has a row for the base, for each scenario and for each scenario's change (`free_transit beside base`):
+`ranges/<table>.csv` has a row for the base, for each scenario and for each scenario's change (`free_transit beside base`, `2050_dearer_driving beside 2050`):
 
 | Column | |
 | --- | --- |
@@ -209,10 +232,10 @@ input which does nothing would stay under in 19 of 20 studies.
 
 ## What the range is, and is not
 
-- **Every run has the same households and the same random draws**, so runs differ only by the inputs. (A
+- **Every draw has the same households and the same random numbers**, so the draws differ only by the inputs. (A
   [loop](models/loops.md) stops when it is close enough, which leaves small differences of its own.) A study doesn't
-  measure the noise of the draws: several [seeds](scenarios.md#is-the-change-real-or-chance) do.
-- **It is the range of your inputs' doubt.** What the study doesn't vary counts as certain, also the model itself.
+  measure chance: [`choicegraph compare`](how-sure.md#chance-shown-by-itself) does, from one run of each side.
+- **It is the range of your inputs' doubt.** What the study doesn't vary counts as certain, also [the model itself](how-sure.md#the-model-itself-in-no-range).
 - The draws are spread evenly over each range ([randomised Halton
   points](https://en.wikipedia.org/wiki/Halton_sequence)), so fewer
   runs are enough: in our tests 100 gave the range about as closely as 300 random ones with up to four inputs, and as 200

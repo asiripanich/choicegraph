@@ -3,19 +3,19 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="What a run writes" href="run-output.html"><link rel="prev" title="Run and calibrate in the app" href="ui-run.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Explain a whole model" href="ui-whole-model.html"><link rel="prev" title="Estimate in the app" href="ui-estimate.html">
         <link rel="canonical" href="https://cg.amarin.dev/stable/ui-results.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Results, compare and households - choicegraph 0.4.0</title>
+        <title>Results and Explain - choicegraph 0.5.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=60c7b287" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=9e2146f9" />
     
     
 
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.4.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.5.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.4.0</p>
+</a><p class="cg-version">Version 0.5.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -210,39 +210,54 @@
 <li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-chat.html">Ask from an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">MTC loop</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="activitysim-models.html">ActivitySim's models</a><input aria-label="Toggle navigation of ActivitySim's models" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/mtc.html">MTC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/mtc-extended.html">MTC extended</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/arc.html">ARC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/mwcog.html">MWCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/psrc.html">PSRC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/semcog.html">SEMCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/sandag.html">SANDAG</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="examples.html">All examples</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="bay-area.html">The Bay Area</a><input aria-label="Toggle navigation of The Bay Area" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="bay-area.html">The Bay Area</a><input aria-label="Toggle navigation of The Bay Area" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="bay-area-counts.html">Traffic counts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="bay-area-targets.html">Targets</a></li>
 <li class="toctree-l2"><a class="reference internal" href="bay-area-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-policies.html">Policies</a></li>
 </ul>
 </li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="brisbane.html">Build a model from open data (Brisbane)</a><input aria-label="Toggle navigation of Build a model from open data (Brisbane)" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="brisbane.html">Build a model from open data (Brisbane)</a><input aria-label="Toggle navigation of Build a model from open data (Brisbane)" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-survey.html">Survey</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-network.html">Network</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-estimates.html">Estimates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-cars.html">Cars</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-roads.html">Traffic</a></li>
 <li class="toctree-l2"><a class="reference internal" href="brisbane-reproduce.html">Reproduce</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-tasha.html">The TASHA way</a></li>
 </ul>
 </li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a><input aria-label="Toggle navigation of Import your ActivitySim configs" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a><input aria-label="Toggle navigation of Import your ActivitySim configs" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="import-check.html">Check that it chooses the same</a></li>
 </ul>
 </li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="concepts/changing-a-project.html">Change a project without editing its models</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
@@ -257,16 +272,26 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="estimation.html">Fit a model to a survey</a><input aria-label="Toggle navigation of Fit a model to a survey" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="estimation.html">Fit a model to a survey</a><input aria-label="Toggle navigation of Fit a model to a survey" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="estimation-models.html">Fit destinations, schedules and vehicles</a></li>
 </ul>
 </li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul class="current">
-<li class="toctree-l1 current has-children"><a class="reference internal" href="ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" checked="" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" checked="" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="ui-start.html">Open or make a project in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-project.html">Project settings in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-model.html">Build a model in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-scenarios.html">Scenarios side by side</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-studies.html">Studies in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
-<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Results, compare and households</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-estimate.html">Estimate in the app</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Results and Explain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-whole-model.html">Explain a whole model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-summaries.html">Your own summaries and groups</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-map.html">Where it changes, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-roads.html">The roads and the transit lines, on a map</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="run-output.html">What a run writes</a></li>
@@ -276,7 +301,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="calibration-targets.html">Targets, and how far to trust them</a></li>
 <li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
 </ul>
@@ -285,16 +310,23 @@
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios: what if?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="future-years.html">Future years: what if, in 2050?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="new-base.html">A new base: make a scenario the project</a></li>
 <li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
-<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: how sure is it?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="what-did-what.html">What did what?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="how-sure.html">How sure is a forecast?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: uncertain numbers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="find-a-value.html">Find a value that meets a goal</a></li>
+<li class="toctree-l1"><a class="reference internal" href="who-gains.html">Who gains, in dollars and minutes</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/household-cars.html">Cars of a household</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/park-and-ride.html">Park and ride</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
@@ -305,7 +337,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
@@ -314,17 +346,17 @@
 <li class="toctree-l2"><a class="reference internal" href="api/engine.html">Engine</a></li>
 </ul>
 </li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
 <li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
 <li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
 </ul>
 </li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="skims.html">The skim store</a><input aria-label="Toggle navigation of The skim store" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="skims.html">The skim store</a><input aria-label="Toggle navigation of The skim store" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
 </ul>
 </li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="performance.html">Speed and memory</a><input aria-label="Toggle navigation of Speed and memory" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="performance.html">Speed and memory</a><input aria-label="Toggle navigation of Speed and memory" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
 </ul>
 </li>
@@ -341,7 +373,8 @@
 <p class="caption" role="heading"><span class="caption-text">About</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-16" name="toctree-checkbox-16" role="switch" type="checkbox"/><label for="toctree-checkbox-16"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
@@ -391,10 +424,10 @@
           </label>
         </div>
         <article role="main" id="furo-main-content">
-          <section class="tex2jax_ignore mathjax_ignore" id="results-compare-and-households">
-<h1>Results, compare and households<a class="headerlink" href="#results-compare-and-households" title="Link to this heading">¶</a></h1>
-<p><strong>Open a saved run on the Results tab, put it beside others on Compare, and see on Households why people chose what they did.</strong>
-This page shows how to read these three tabs of <a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a>.</p>
+          <section class="tex2jax_ignore mathjax_ignore" id="results-and-explain">
+<h1>Results and Explain<a class="headerlink" href="#results-and-explain" title="Link to this heading">¶</a></h1>
+<p><strong>The Results tab shows what a saved run gave, and puts several runs beside each other. The Explain tab shows why its people chose what they did.</strong>
+This page shows how to read these two tabs of <a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a>.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -403,79 +436,89 @@ This page shows how to read these three tabs of <a class="reference internal" hr
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>what a run gave, and how long each step took</p></td>
+<tr class="row-even"><td><p>what a run gave</p></td>
 <td><p><a class="reference internal" href="#results">Results</a></p></td>
 </tr>
-<tr class="row-odd"><td><p>whether a calibration met its targets</p></td>
-<td><p><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a></p></td>
+<tr class="row-odd"><td><p>what a scenario changes, and for whom</p></td>
+<td><p><a class="reference internal" href="#compare">What they chose</a></p></td>
 </tr>
-<tr class="row-even"><td><p>what a scenario changes, and for whom</p></td>
-<td><p><a class="reference internal" href="#compare">Compare</a></p></td>
+<tr class="row-even"><td><p>where it changes something</p></td>
+<td><p><a class="reference internal" href="ui-map.html"><span class="std std-doc">On a map</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>why few people take the bus</p></td>
+<tr class="row-odd"><td><p>which change did what</p></td>
+<td><p><a class="reference internal" href="what-did-what.html"><span class="std std-doc">What did what</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>who gains, in dollars and minutes</p></td>
+<td><p><a class="reference internal" href="who-gains.html"><span class="std std-doc">Who gains</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>which roads are full</p></td>
+<td><p><a class="reference internal" href="ui-roads.html"><span class="std std-doc">Roads and transit</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>why few people take the bus</p></td>
 <td><p><a class="reference internal" href="#what-people-could-choose">What people could choose</a></p></td>
 </tr>
-<tr class="row-even"><td><p>why one person chose this</p></td>
-<td><p><a class="reference internal" href="#households">Households</a></p></td>
+<tr class="row-odd"><td><p>how long each step took, and what an edit makes out of date</p></td>
+<td><p><a class="reference internal" href="#how-it-ran">How it ran</a></p></td>
+</tr>
+<tr class="row-even"><td><p>whether a calibration met its targets</p></td>
+<td><p><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a></p></td>
+</tr>
+<tr class="row-odd"><td><p>why one person chose this</p></td>
+<td><p><a class="reference internal" href="#explain">Explain</a></p></td>
+</tr>
+<tr class="row-even"><td><p>why few take an option</p></td>
+<td><p><a class="reference internal" href="ui-whole-model.html"><span class="std std-doc">A whole model</span></a></p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <section id="results">
 <h2>Results<a class="headerlink" href="#results" title="Link to this heading">¶</a></h2>
-<p><img alt="a saved run: how long it took, what an edit since would recompute, and its summaries" src="_images/ui-results.png" /></p>
-<p>The <strong>Results</strong> tab opens <code class="docutils literal notranslate"><span class="pre">base</span></code> until you click another run in the list. It shows:</p>
-<ul class="simple">
-<li><p>the run's <strong>summaries</strong> as tables, and its <strong>time per step</strong>,</p></li>
-<li><p>under <strong>Since this run</strong>, the steps that an edit made since would recompute, as <a class="reference internal" href="cli.html#status"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code></span></a> says.</p></li>
-</ul>
-<p><strong>Compare with</strong> opens the run on the <a class="reference internal" href="#compare">Compare</a> tab: a scenario beside the project as it is, any other run as the base. A run that failed or was stopped opens too, with its message and the
-steps it got through. A run of several seeds is listed with a run for each seed.</p>
-<section id="the-report-of-a-calibration">
-<h3>The report of a calibration<a class="headerlink" href="#the-report-of-a-calibration" title="Link to this heading">¶</a></h3>
 <figure class="cg-video">
-<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-calibration.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/348226607b6499b7eed6957ffa1957970b05cc5b/videos/app-calibration.mp4" aria-label="Video: Read a calibration in the browser, 1:12"></video>
-<figcaption><strong>Video, 1:12.</strong> How many targets are met, which are still off and why, and what the calibration changed. Recorded with the development version, December 2026, with made-up targets; the voice is computer-generated,
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-results.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/67833310cfe0c5c887303030cdfd08eb3f9b094e/videos/app-results.mp4" aria-label="Video: Read your results in the browser, 1:17"></video>
+<figcaption><strong>Video, 1:17.</strong> Tick one run for its results, or two to put them side by side: who changed, what they could choose, and how long each step took. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p><img alt="the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, the command that keeps the new numbers, and every row before and after beside its target" src="_images/ui-calibration.png" /></p>
-<p>A run made by a <a class="reference internal" href="calibration.html"><span class="std std-doc">calibration</span></a> opens on its report. The targets shown are made up.</p>
+<p><img alt="One saved run: the list of runs with a box for each and one of them ticked, the parts of the page in a row, who is counted, and the run's own numbers" src="_images/ui-results.png" /></p>
+<p><strong>Tick the runs that you want to see</strong>, in the list at the left:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Ticked</p></th>
+<th class="head"><p>What you see</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>one run</p></td>
+<td><p>its own results</p></td>
+</tr>
+<tr class="row-odd"><td><p>two or more</p></td>
+<td><p>what each changes, in its own colour</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <ul class="simple">
-<li><p><strong>The answer first</strong>: how many target rows are met, which are still off, by how much, and why the calibration ended.</p></li>
-<li><p><strong>What to do next</strong>: where the new numbers are, a link that compares them with the base, and the command that makes them your project's own. Until
-you run it, your project does not change.</p></li>
-<li><p><strong>Before and after</strong>: a line for each row, from where it was (hollow) to where it is (filled). The green band is the tolerance.</p></li>
-<li><p><strong>Sample</strong>: how many observations the row itself has, such as the 7 tours by taxi of the 2,124 in a survey. Yellow marks a target that
-<a class="reference internal" href="calibration-targets.html#how-sure-is-a-target"><span class="std std-ref">few observations</span></a> make unsure, and a frame one that rests on far too few.</p></li>
+<li><p><strong>Click the name of a run</strong> to see that run and no other.</p></li>
+<li><p><strong>Each scenario stands beside the one it starts from</strong>, if that is ticked too: <a class="reference internal" href="future-years.html#in-the-browser-app"><span class="std std-ref">a policy of 2050</span></a> beside 2050. The others stand
+beside the project. <strong>Compared with</strong> puts them all beside one.</p></li>
+<li><p><strong>A run that failed or was stopped has no box to tick.</strong> Click its name to see its message and the steps it got through.</p></li>
+<li><p><strong>A run of several seeds</strong> is one run in the list. Click its name to have its seeds under it.</p></li>
 </ul>
-<p><strong>Click a row</strong> to see what moved it, by about how much, and what its sample did to its tolerance. It also says when nothing that the calibration may
-change moves a row that is still off:</p>
-<p><img alt="one row opened: from 3.1% to 0.9% against a target of 1.2%, a target that rests on 2 of 190 observations, which makes the tolerance wider, and the shifts that moved it, each with a bar" src="_images/ui-calibration-row.png" /></p>
-<p><strong>What it changed</strong> lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after.
-<strong>could be off</strong> says <a class="reference internal" href="calibration-targets.html#does-anything-hold-this-shift"><span class="std std-ref">how far the shift could go</span></a> before the targets showed it. A shift that hardly any target holds, or
-that rests on few observations, is named under the table:</p>
-<p><img alt="the shifts of the calibration as bars, one opened to its two coefficients, before and after" src="_images/ui-calibration-changed.png" /></p>
-<p>Below are the targets that were only reported, the watched summaries and the passes. <strong>Summaries and steps</strong> has the rest of the run, and <strong>Calibrate again</strong>
-goes back to <a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref">the Run tab</span></a>.</p>
-</section>
+<p>The tab opens with <code class="docutils literal notranslate"><span class="pre">base</span></code> beside one other run. The address holds all you picked.
+The row under the title says what to see of these runs.</p>
 </section>
 <section id="compare">
-<h2>Compare<a class="headerlink" href="#compare" title="Link to this heading">¶</a></h2>
-<figure class="cg-video">
-<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-compare.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/app-compare.mp4" aria-label="Video: Compare runs in the browser, 1:06"></video>
-<figcaption><strong>Video, 1:06.</strong> Free transit beside the base, for everyone and for the poorer households. Recorded with the development version, December 2026; the voice is computer-generated,
-and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
-</figure>
+<span id="what-they-chose"></span><h2>What they chose<a class="headerlink" href="#compare" title="Link to this heading">¶</a></h2>
 <p><img alt="a scenario beside its base for poorer households of two counties: the runs and the decisions on the left, what is counted at each level, and the headline figures" src="_images/ui-compare.png" /></p>
 <ol class="arabic simple">
-<li><p>Pick the base under <strong>Compared with</strong>, and tick the runs to put beside it. Each keeps its colour on every chart.</p></li>
+<li><p>Tick the runs. With one, every number is that run's own.</p></li>
 <li><p>Under <strong>Who and what to count</strong>, add filters to look at a part of the population.</p></li>
 <li><p>Read the headline figures, then the panel of each decision, in run order or the biggest change first.</p></li>
 </ol>
-<p>The line under the title is the <a class="reference internal" href="cli.html#compare"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code></span></a> command that prints the same numbers, and <strong>Save these tables</strong> writes the tables that it writes.
-The address holds all you picked, so a reload shows the same.</p>
+<p>With two runs or more, the line under the title is the <a class="reference internal" href="cli.html#compare"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code></span></a> command that prints the same numbers, and <strong>Save these tables</strong> writes the
+tables that it writes.</p>
 <section id="filters-and-segments">
 <h3>Filters and segments<a class="headerlink" href="#filters-and-segments" title="Link to this heading">¶</a></h3>
 <p><strong>+ Filter</strong> has a box for each level: households, people, tours and trips. Tick values, give a from and a to, or write the expression yourself, as in
@@ -483,36 +526,39 @@ the <code class="docutils literal notranslate"><span class="pre">where:</span></
 uses its own.</p>
 <p><img alt="the filter on the counties that households live in: a tick for each county, with how many households live there" src="_images/ui-compare-filter.png" /></p>
 <p>A filter keeps the rows on its own level and what belongs to them on the levels after it. A filter on trips leaves the households whole.</p>
-<p><strong>Save as segment</strong> gives the filters a <a class="reference internal" href="segments.html"><span class="std std-doc">name</span></a>, which also works on the command line. It shows the lines that it adds to <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>, and
-<strong>Save segment</strong> writes them. A study can show everyone, and the segments that were saved before its runs.</p>
+<p><strong>Save as segment</strong> gives the filters a <a class="reference internal" href="segments.html"><span class="std std-doc">name</span></a> for the command line too, and <a class="reference internal" href="ui-summaries.html#save-a-group"><span class="std std-ref"><strong>Change</strong></span></a> renames or deletes it.
+A study can show everyone, and the segments saved before its runs.</p>
 </section>
 <section id="the-panels">
 <h3>The panels<a class="headerlink" href="#the-panels" title="Link to this heading">¶</a></h3>
-<p><img alt="the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range over seeds or over the runs of a study" src="_images/ui-compare-panels.png" /></p>
+<p><img alt="the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range" src="_images/ui-compare-panels.png" /></p>
 <ul class="simple">
-<li><p><strong>Change</strong> draws a dot for each run: how far a share moved, in percentage points, or a count, in percent.</p></li>
-<li><p><strong>A filled dot</strong> is a change whose range over the seeds leaves out zero. <strong>A hollow dot</strong> could be chance, as every change of a single run could.
-With a 95% range, about 1 change in 20 looks clear by chance.</p></li>
+<li><p><strong>Change</strong> draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. The line is its
+<a class="reference internal" href="how-sure.html#chance-shown-by-itself"><span class="std std-ref">range</span></a>. One run alone has no change to show.</p></li>
+<li><p><strong>A filled dot</strong> is a change whose range leaves out zero. <strong>A hollow dot</strong> could be chance.
+About 1 change in 20 looks clear by chance.</p></li>
 <li><p><strong>Faded</strong> changes are of fewer than 500 rows.</p></li>
 <li><p><strong>Values</strong> draws the base and each run as bars, and <strong>Table</strong> gives the numbers.</p></li>
-<li><p><strong>Open</strong> shows one decision at full width, with all its options. Nests stand first.</p></li>
+<li><p><strong>Open</strong> shows one decision with all its options.</p></li>
+<li><p><strong>+ New summary</strong> at the left <a class="reference internal" href="ui-summaries.html"><span class="std std-doc">adds a table of your own</span></a>.</p></li>
 </ul>
-<p>Roads, transit, the trips in the matrices, time and memory are at the foot of the page, for everyone: no filter reaches them. A run of other households or
-another seed than the base is shown only after you press <strong>Compare anyway</strong>, with a warning.</p>
+<p>At the foot are the roads, transit and the matrices, and the summary tables with every column. They are for
+everyone: no filter reaches them. Only <a class="reference internal" href="how-sure.html#when-to-run-several-seeds"><span class="std std-ref">several seeds</span></a> give the first three a range. A run of another sample or another seed than the
+base is shown only after you press <strong>Compare anyway</strong>.</p>
 </section>
 <section id="how-sure-the-numbers-are">
 <h3>How sure the numbers are<a class="headerlink" href="#how-sure-the-numbers-are" title="Link to this heading">¶</a></h3>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/compare-studies.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/8da7f47e26dc631c1f09a803b7f7bf6153754966/videos/compare-studies.mp4" aria-label="Video: Compare uncertainty studies in the browser, 1:25"></video>
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/a9d6213a5c566d84b32ca0c6fd86287dcc722ace/videos/compare-studies.mp4" aria-label="Video: Compare uncertainty studies in the browser, 1:25"></video>
 <figcaption><strong>Video, 1:25.</strong> Two studies side by side: what each takes as uncertain, the range of a result, and every run behind it. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p>Tick a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a>, or several. Read <strong>What is uncertain</strong> before the ranges: it says what each study takes as unsure, and how far its runs went from the
+<p>For how far the coefficients and the inputs could move a result, tick a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a>, or several. Read <strong>What is uncertain</strong> before the ranges: it says what each study takes as unsure, and how far its runs went from the
 project's own value. A study that varies less has narrower ranges, and is no surer for it.</p>
 <p><img alt="two studies side by side: one varies the cost of driving, the fares and the weight of travel time, the other only the cost of driving" src="_images/ui-compare-uncertain.png" /></p>
 <p>In the panels, the line of a study is how far the uncertain inputs move a number, with the input that moves it most under it. It says nothing about
-chance, as all runs of a study have the same households and random draws. A filled dot goes the same way in every draw (in nearly every
+chance, as every draw has the same households and random numbers. A filled dot goes the same way in every draw (in nearly every
 one, where there are 20 or more), and a hollow one up in some and down in others.</p>
 <p><img alt="tour_mode_choice, open, with two studies: the range of the project as it is and of free transit in each, and the input that moves each mode most" src="_images/ui-compare-study.png" /></p>
 <p>Click a row of an open decision to see <strong>every run</strong> behind it, a dot for each draw or seed. <strong>What moves it</strong> has a bar for each input of a
@@ -528,7 +574,7 @@ study: how far the result goes when that input goes from low to high, and its sh
 <figcaption><strong>Video, 1:29.</strong> Few take the bus: could they not, or did they prefer something else? For each option, who had it beside who chose it. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p>Few people take the bus. Is there none for them, or do they prefer something else? Press <strong>What they could choose</strong>, at the top of the Compare tab. The light
+<p>Few people take the bus. Is there none for them, or do they prefer something else? Press <strong>What they could choose</strong>, under the title. The light
 bar is how many an option was <strong>available</strong> to, and the dark bar on it how many <strong>chose</strong> it.</p>
 <p><img alt="tour_mode_choice by the kind of person: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group" src="_images/ui-could.png" /></p>
 <ul class="simple">
@@ -540,20 +586,72 @@ bar is how many an option was <strong>available</strong> to, and the dark bar on
 gave a real chance:</p>
 <p><img alt="the same tours, with only the options counted that had a 5% chance or more: the light bars of cycling and transit are much shorter" src="_images/ui-could-likely.png" /></p>
 <p><strong>Group by</strong> splits the choosers by any column of their own, or of their person or household. The filters work here too, and buttons above the table pick the run.</p>
-<p>The app works the options out again from the run's tables, skims and coefficients, which takes a few seconds for each decision. Some limits:</p>
+<p>Working the options out takes a few seconds for each decision.</p>
+<details>
+<summary>Its limits</summary>
 <ul class="simple">
 <li><p>Of more than 100,000 households it reads 100,000, evenly picked, and says so.</p></li>
 <li><p>When a later step changed what a choice had read, a line counts the choices that do not fit any more.</p></li>
-<li><p>Two kinds of decision are grey in the list: a choice of a zone, as every zone has its own answer (follow it on <a class="reference internal" href="#households">Households</a>), and one with
+<li><p>Two kinds of decision are grey in the list: a choice of a zone, as every zone has its own answer (follow it on <a class="reference internal" href="#explain">Explain</a>), and one with
 more than 64 options.</p></li>
 <li><p>A fractional run, and one saved without its tables, cannot be shown.</p></li>
 </ul>
+</details>
 </section>
-<section id="households">
-<h2>Households<a class="headerlink" href="#households" title="Link to this heading">¶</a></h2>
-<p><img alt="The day of a household of four: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely" src="_images/ui-household.png" /></p>
-<p>The <strong>Households</strong> tab follows one simulated household through its day. Look at a few before you trust the totals of a run, to find a fault in
-a model, or to explain a result.</p>
+<section id="how-it-ran">
+<h2>How it ran<a class="headerlink" href="#how-it-ran" title="Link to this heading">¶</a></h2>
+<p><img alt="Three runs side by side: when each ran, how long it took, its memory and disk, how many of its steps are out of date, and the seconds of every step with the difference from the base" src="_images/ui-results-how.png" /></p>
+<ul class="simple">
+<li><p><strong>One run</strong>: under <strong>Since this run</strong>, the steps that an edit made since makes out of date, and <a class="reference internal" href="ui-run.html#run-only-what-changed"><span class="std std-ref"><strong>Run only what changed</strong></span></a>. Then the time,
+rows and peak memory of every step.</p></li>
+<li><p><strong>Several runs</strong>: a column for each. The small number beside a step is the difference from the base.</p></li>
+<li><p><strong>A run of several seeds</strong> has the average of its seeds for each step, and the highest peak.</p></li>
+</ul>
+<p>A line under the title says when an edit has made a run out of date, whichever part you look at.</p>
+</section>
+<section id="the-report-of-a-calibration">
+<h2>The report of a calibration<a class="headerlink" href="#the-report-of-a-calibration" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-calibration.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/348226607b6499b7eed6957ffa1957970b05cc5b/videos/app-calibration.mp4" aria-label="Video: Read a calibration in the browser, 1:12"></video>
+<figcaption><strong>Video, 1:12.</strong> How many targets are met, which are still off and why, and what the calibration changed. Recorded with the development version, December 2026, with made-up targets; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, a button that accepts the new numbers, and every row before and after beside its target" src="_images/ui-calibration.png" /></p>
+<p>A run made by a <a class="reference internal" href="calibration.html"><span class="std std-doc">calibration</span></a> opens on its report. The targets shown are made up.</p>
+<ul class="simple">
+<li><p><strong>The answer first</strong>: how many target rows are met, which are still off, by how much, and why the calibration ended.</p></li>
+<li><p><strong>What to do next</strong>: where the new numbers are, a link that compares them with the base, and a button that makes them your project's own. Your
+project does not change until then.</p></li>
+<li><p><strong>Before and after</strong>: a line for each row, from where it was (hollow) to where it is (filled). The green band is the tolerance.</p></li>
+<li><p><strong>Sample</strong>: how many observations the row itself has, such as the 7 tours by taxi of the 2,124 in a survey. Yellow marks a target that
+<a class="reference internal" href="calibration-targets.html#how-sure-is-a-target"><span class="std std-ref">few observations</span></a> make unsure, and a frame one that rests on far too few.</p></li>
+</ul>
+<p><strong>Click a row</strong> to see what moved it, by about how much, and what its sample did to its tolerance. It also says when nothing that the calibration may
+change moves a row that is still off:</p>
+<p><img alt="one row opened: from 3.1% to 0.9% against a target of 1.2%, a target that rests on 2 of 190 observations, which makes the tolerance wider, and the shifts that moved it, each with a bar" src="_images/ui-calibration-row.png" /></p>
+<details>
+<summary>What it changed: each shift, and how sure it is</summary>
+<p><strong>What it changed</strong> lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after.
+<strong>could be off</strong> says <a class="reference internal" href="calibration-targets.html#does-anything-hold-this-shift"><span class="std std-ref">how far the shift could go</span></a> before the targets showed it. A shift that hardly any target holds, or
+that rests on few observations, is named under the table:</p>
+<p><img alt="the shifts of the calibration as bars, one opened to its two coefficients, before and after" src="_images/ui-calibration-changed.png" /></p>
+<p>Below it are the targets that were only reported, the watched summaries and the passes.</p>
+</details>
+<p><strong>Calibrate again</strong> goes back to <a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref">the Run tab</span></a>.</p>
+<section id="accept-its-numbers">
+<h3>Accept its numbers<a class="headerlink" href="#accept-its-numbers" title="Link to this heading">¶</a></h3>
+<p><strong>Accept these numbers</strong> writes them in your project, as <a class="reference internal" href="calibration.html#keep-it"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">--accept</span></code></span></a> does. Each one is then in the changes list of the <strong>Models</strong> tab, with <strong>Undo</strong>,
+and you can still change it there like any other number:</p>
+<p><img alt="the changes list after a calibration was accepted: each number before and after, with Undo, and Revert all" src="_images/ui-calibrate-accepted.png" /></p>
+<p>When a number is no longer what the calibration started from, the page says which, and writes nothing.</p>
+</section>
+</section>
+<section id="explain">
+<h2>Explain<a class="headerlink" href="#explain" title="Link to this heading">¶</a></h2>
+<p><img alt="The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely" src="_images/ui-household.png" /></p>
+<p><span id="households"></span>The <strong>Explain</strong> tab follows one simulated household through its day. Look at a few before you trust a run, or to explain a result.
+In a terminal, use <a class="reference internal" href="explain.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code></span></a>.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/households.jpg"
  src="https://raw.githubusercontent.com/asiripanich/choicegraph/ebdedee83a9df23195578d6fd577073ba7cd82d5/videos/households.mp4" aria-label="Video: Follow a household through its day, 1:44"></video>
@@ -566,35 +664,51 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <li><p><strong>The panel</strong> says what each person does at that time, and which choices were the least likely.</p></li>
 <li><p><strong>Click a person</strong> for their day alone, and a place or a trip to see why it was chosen.</p></li>
 </ul>
-<p><a class="reference internal" href="in-your-browser.html"><span class="std std-doc">Try it in your browser</span></a>, with 5,000 households to click through. The family in these pictures is from an earlier run of <a class="reference internal" href="brisbane.html"><span class="std std-doc">Brisbane</span></a>.</p>
+<p><a class="reference internal" href="in-your-browser.html"><span class="std std-doc">Try it in your browser</span></a>, with 5,000 households to click through. The family in these pictures is household 1747146 in a run of the <a class="reference internal" href="quickstart.html"><span class="std std-doc">MTC starter</span></a> with <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>.</p>
+<details>
+<summary>What is only drawn, and why more cars can be out than a household owns</summary>
 <p><strong>What is only drawn.</strong> A run knows the zones of a trip and the hour in which it begins. The minutes inside the hour and the straight lines are the page's.</p>
-<p><strong>2 cars out, owns 1</strong> is no mistake of the page: each person chooses how to travel without asking who else has the car. The row counts
+<p><strong>2 cars out, owns 1</strong> is no mistake of the page: each person chooses how to travel without asking who else has the car, unless the model
+lets a household <a class="reference internal" href="extensions/activitysim/household-cars.html"><span class="std std-doc">share its cars</span></a>. The row counts
 only trips that take a car of the household for certain, as when someone drives alone.</p>
+<p><strong>A run made again under its name</strong> shows what its households do now a few seconds after it has finished.</p>
+</details>
 <section id="find-a-household">
 <h3>Find a household<a class="headerlink" href="#find-a-household" title="Link to this heading">¶</a></h3>
 <p><img alt="The list of households, the least likely choices first: each row has the people, the place they live in, the choice it is listed for with its chance, the trips and the cars" src="_images/ui-household-find.png" /></p>
 <p><strong>Find a household</strong> takes a number, or a part of the name of the place they live in. The list has three orders: <strong>Least likely</strong> (the household with the least
 likely choice of each kind first), <strong>Most trips</strong> and <strong>Number</strong>.</p>
+<details>
+<summary>What the least likely choices tell you</summary>
 <p><strong>Rare means rare for its kind.</strong> A choice is set beside all others that the same model made in the run. One in 100 is always among the least likely 1%, so a single
 one says little. When many of one kind look odd in the same way, look at that model.</p>
+</details>
 </section>
 <section id="one-person">
 <h3>One person<a class="headerlink" href="#one-person" title="Link to this heading">¶</a></h3>
-<p><img alt="The boy's day: his way to school on the map, a row each for when, where and how, and his 11 choices in the order they were made" src="_images/ui-household-person.png" /></p>
-<p>The panel lists all choices of a person in the order the run made them, each with its chance. An orange diamond marks one in the least likely 1% of its kind. This boy
-goes to school in Bundamba, 24 km from home. Click the choice to see why.</p>
+<p><img alt="The woman's day: her trips on the map, a line each for walking and transit, and her 36 choices in order" src="_images/ui-household-person.png" /></p>
+<p>The panel lists all choices of a person in the order the run made them, each with its chance. An orange diamond marks one in the least likely 1% of its kind. This woman
+works in zone 19, the 22nd likeliest of 25. Click the choice to see why.</p>
+<p><strong>How has a line for each mode</strong>, so that a short trip says how it was made. This woman walks to three places, takes transit to work and back, and walks again. On a busier day:</p>
+<p><img alt="A day with 14 trips, each on the line of its mode: walk, transit, car or taxi" src="_images/ui-household-modes.png" /></p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/every-trips-mode.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/3f369af92860e13294f16a0fb5fe05484f0eb716/videos/every-trips-mode.mp4" aria-label="Video: Every trip&#x27;s mode, in one look, 0:49"></video>
+<figcaption><strong>Video, 0:49.</strong> One person&#x27;s day has a line for each mode, so that a trip of a few minutes says how it was made. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
 </section>
 <section id="one-choice">
 <h3>One choice<a class="headerlink" href="#one-choice" title="Link to this heading">¶</a></h3>
-<p><img alt="Where the boy goes to school: the map with the chance of every zone, dark around his home, and the school far outside of it; the panel with the zone he took and the likeliest others" src="_images/ui-household-choice.png" /></p>
+<p><img alt="Where the woman goes to work: the map with the chance of every zone, dark around her home, and her work outside of it; the panel with the zone she took and the likeliest others" src="_images/ui-household-choice.png" /></p>
 <ul class="simple">
-<li><p><strong>The box at the top</strong> says how likely the choice was. A run <a class="reference internal" href="models/spec.html#sampling-alternatives"><span class="std std-ref">samples some zones</span></a>, here 31, and chooses among these.</p></li>
+<li><p><strong>The box at the top</strong> says how likely the choice was. A run <a class="reference internal" href="models/spec.html#sampling-alternatives"><span class="std std-ref">samples some zones</span></a>, here 13, and chooses among these.</p></li>
 <li><p><strong>What was available</strong> lists the likeliest zones, and a darker zone on the map has a higher chance. Click one to set it beside the one that was taken.</p></li>
 </ul>
-<p><img alt="Why Bundamba and not South Brisbane: a bar for each part of the utility and one for the random draw, then what would have changed the choice, and small maps of what the chance is made of, with distance on the large map" src="_images/ui-household-why.png" /></p>
+<p><img alt="Why zone 19 and not zone 2: a bar for each part of the utility and one for the random draw, then what would have changed the choice, and small maps of what the chance is made of, with distance on the large map" src="_images/ui-household-why.png" /></p>
 <ul class="simple">
-<li><p><strong>Why this and not</strong> another one: each bar is a part of the utility, and how far it speaks for one side. Distance speaks for South Brisbane, and the random draw for
-Bundamba. The draw stands for all that the model does not know about the boy: this is a rare draw, and no fault of the model.</p></li>
+<li><p><strong>Why this and not</strong> another one: each bar is a part of the utility, and how far it speaks for one side. The jobs speak for zone 2, and the random draw for
+zone 19. The draw stands for all that the model does not know about the woman: this is a rare draw, and no fault of the model.</p></li>
 <li><p><strong>What would have changed it</strong> says how much more or less one part must count for another choice.</p></li>
 <li><p><strong>What the chance is made of</strong> has a small map for each part. Click one to see it on the large map.</p></li>
 </ul>
@@ -602,14 +716,17 @@ Bundamba. The draw stands for all that the model does not know about the boy: th
 </section>
 <section id="what-a-run-must-have">
 <h3>What a run must have<a class="headerlink" href="#what-a-run-must-have" title="Link to this heading">¶</a></h3>
+<details>
+<summary>Which runs the Explain tab lists, and what it says of each</summary>
 <p>The tab lists the runs that kept their tables, as every run does without <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{state:</span> <span class="pre">false}</span></code>. Without the <a class="reference internal" href="models/inputs.html"><span class="std std-doc">skims</span></a> it shows the day, but not why. A
 run with <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">fractional</span></code> has no single day to show. With <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">monte_carlo</span></code>, as in the MTC and SANDAG starters, there is no bar for the random draw, and nothing
 on what would have changed the choice. The project that <a class="reference internal" href="in-your-browser.html"><span class="std std-doc">runs in your browser</span></a> has <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>, and shows both.</p>
+</details>
 </section>
 <section id="keys">
 <h3>Keys<a class="headerlink" href="#keys" title="Link to this heading">¶</a></h3>
 <details>
-<summary>Every key of the Households tab</summary>
+<summary>Every key of the Explain tab</summary>
 <p>Tab goes to everything that you can click, with a way past the timeline to the panel, and to these:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -658,32 +775,40 @@ on what would have changed the choice. The project that <a class="reference inte
 <td><p>the name of each place; the first such column counts</p></td>
 <td><p><em>zone 614</em></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">asks:</span></code> in a <a class="reference internal" href="ui.html#plain-names"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">words.yaml</span></code></span></a></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">looks:</span></code> in a <a class="reference internal" href="ui.html#plain-names"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">words.yaml</span></code></span></a></p></td>
+<td><p>how a mode is drawn: <code class="docutils literal notranslate"><span class="pre">walk</span></code>, <code class="docutils literal notranslate"><span class="pre">bike</span></code>, <code class="docutils literal notranslate"><span class="pre">car</span></code>, <code class="docutils literal notranslate"><span class="pre">taxi</span></code> or <code class="docutils literal notranslate"><span class="pre">transit</span></code></p></td>
+<td><p>the page goes by its plain name, such as <em>Walk to bus</em>, and for a mode without one by the nest that it is in</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">asks:</span></code> in a <a class="reference internal" href="ui.html#plain-names"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">words.yaml</span></code></span></a></p></td>
 <td><p>what a step decides, such as <em>Where to go to school</em></p></td>
 <td><p>the <a class="reference internal" href="ui.html#plain-names"><span class="std std-ref">plain name</span></a> of the step</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">labels:</span></code> in a model</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">labels:</span></code> in a model</p></td>
 <td><p>the <a class="reference internal" href="models/spec.html#labels"><span class="std std-ref">parts of its utility</span></a>, for the bars and the small maps</p></td>
 <td><p>a part for each coefficient, with its plain name</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">minutes</span></code>, a derived column of the trips</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">minutes</span></code>, a derived column of the trips</p></td>
 <td><p>how long each trip takes</p></td>
 <td><p>every trip is drawn ten minutes long</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">uses_car</span></code>, a derived column of the trips</p></td>
-<td><p>whether a trip takes a car of the household for certain</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">uses_car</span></code>, a derived column of the trips</p></td>
+<td><p>whether a trip takes a car of the household for certain; <code class="docutils literal notranslate"><span class="pre">tour.car</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> where a household <a class="reference internal" href="extensions/activitysim/household-cars.html"><span class="std std-doc">shares its cars</span></a></p></td>
 <td><p>no row for the cars</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">clock</span></code>, a derived column of the trips</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">clock</span></code>, a derived column of the trips</p></td>
 <td><p>the hour at which a period begins, where the periods are not hours</p></td>
 <td><p>no times and no timeline: the trips are a list</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The steps of ActivitySim have their words already. For a step of your own, say what it decides in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/words.yaml</span></code>:</p>
+<p>The steps and modes of ActivitySim have their words already. For a step or a mode of your own, write them in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/words.yaml</span></code>:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">asks</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">bike_parking</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Where to leave the bike</span>
+<span class="nt">names</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">WALK_BRT</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Rapid line</span>
+<span class="nt">looks</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">WALK_BRT</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">transit</span>
 </pre></div>
 </div>
 <p>The three columns stand in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/entities.yaml</span></code>, and no model reads them:</p>
@@ -698,8 +823,9 @@ on what would have changed the choice. The project that <a class="reference inte
 <span class="w">      </span><span class="nt">clock</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3 + (depart - 1) / 2</span>
 </pre></div>
 </div>
-<p>The MTC starter has <code class="docutils literal notranslate"><span class="pre">minutes</span></code> and <code class="docutils literal notranslate"><span class="pre">uses_car</span></code>, the SANDAG starter has <code class="docutils literal notranslate"><span class="pre">uses_car</span></code> and <code class="docutils literal notranslate"><span class="pre">clock</span></code>, and a project that extends one has them too.</p>
-<p>A change of <code class="docutils literal notranslate"><span class="pre">map:</span></code> or <code class="docutils literal notranslate"><span class="pre">asks:</span></code> shows at once, also for the runs that you have. The others are read from the run's own copy of the
+<p>The MTC and SANDAG starters have the columns that they need, and so has a project that extends one or is
+<a class="reference internal" href="import-activitysim.html#what-becomes-what"><span class="std std-ref">imported from ActivitySim</span></a>.</p>
+<p>A change of <code class="docutils literal notranslate"><span class="pre">map:</span></code> or of <code class="docutils literal notranslate"><span class="pre">words.yaml</span></code> shows at once, also for the runs that you have. The others are read from the run's own copy of the
 project, so run it again after you change one.</p>
 </details>
 </section>
@@ -711,23 +837,23 @@ project, so run it again after you change one.</p>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="run-output.html">
+          <a class="next-page" href="ui-whole-model.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">What a run writes</div>
+                <div class="title">Explain a whole model</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="ui-run.html">
+          <a class="prev-page" href="ui-estimate.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Run and calibrate in the app</div>
+                <div class="title">Estimate in the app</div>
                 
               </div>
             </a>
@@ -761,19 +887,21 @@ project, so run it again after you change one.</p>
         <div class="toc-tree-container">
           <div class="toc-tree">
             <ul>
-<li><a class="reference internal" href="#">Results, compare and households</a><ul>
-<li><a class="reference internal" href="#results">Results</a><ul>
-<li><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#compare">Compare</a><ul>
+<li><a class="reference internal" href="#">Results and Explain</a><ul>
+<li><a class="reference internal" href="#results">Results</a></li>
+<li><a class="reference internal" href="#compare">What they chose</a><ul>
 <li><a class="reference internal" href="#filters-and-segments">Filters and segments</a></li>
 <li><a class="reference internal" href="#the-panels">The panels</a></li>
 <li><a class="reference internal" href="#how-sure-the-numbers-are">How sure the numbers are</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#what-people-could-choose">What people could choose</a></li>
-<li><a class="reference internal" href="#households">Households</a><ul>
+<li><a class="reference internal" href="#how-it-ran">How it ran</a></li>
+<li><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a><ul>
+<li><a class="reference internal" href="#accept-its-numbers">Accept its numbers</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#explain">Explain</a><ul>
 <li><a class="reference internal" href="#find-a-household">Find a household</a></li>
 <li><a class="reference internal" href="#one-person">One person</a></li>
 <li><a class="reference internal" href="#one-choice">One choice</a></li>
@@ -793,7 +921,7 @@ project, so run it again after you change one.</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=6c02275b"></script>
+</div><script src="_static/documentation_options.js?v=1dd76d02"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

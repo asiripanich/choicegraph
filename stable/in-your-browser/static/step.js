@@ -1,22 +1,22 @@
 // The page of one step: its name and what it does, whether it fits, what it reads, and its tabs.
-import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { focusOn, kept, labelOf, leave, plural, useAway, useKept } from "./common.js";
-import { Flow, Settings } from "./flow.js";
-import { PartRow, useAsked } from "./names.js";
+import { Flow } from "./flow.js";
+import { countPart, Formulas, Options, PARTS } from "./formulas.js";
 import { badNests, countNests, Nests } from "./nests.js";
+import { Views } from "./pills.js";
 import { tableRoles } from "./roles.js";
-import { Files, Fixed, Legend, Sheet, Together } from "./sheet.js";
+import { Fixed, Legend, Sheet, Together } from "./sheet.js";
 import { Shares, sharesWarning } from "./shares.js";
+import { countSettings, StepSettings } from "./step-settings.js";
+import { Spec } from "./vocab.js";
 
-const PARTS = {
-  availability: { title: "Availability", about: "When each option is on offer. One that is not listed always is." },
-  prepare: { title: "Prepared columns", about: "Columns made for the choosers before this step runs. They are not kept in the tables." },
-  attributes: { title: "Attributes", about: "Values that the utilities and the availability name. One under an option, or a set of them, holds for those only; elsewhere it is 0." },
-};
-
-export function StepPage({ step, open, edit, stepEdit, undo, changes, showing, seeGraph }) {
+export function StepPage({ step, open, edit, stepEdit, undo, turn, changes, showing, seeGraph }) {
   const model = step.model;
-  const here = `${step.id}|${((step.files || []).find((f) => f.open) || {}).file || ""}`;
+  const file = ((step.files || []).find((f) => f.open) || {}).file || null;
+  const here = `${step.id}|${file || ""}`;
+  const [view, setView] = useKept("view", "words");  // how the names of every formula show
+  const spec = useMemo(() => ({ id: step.id, file, view }), [step.id, file, view]);
   const [tab, setTab] = useKept(`${here}|tab`, "table");
   const [find, setFind] = useKept(`${here}|find`, "");
   const [picked, setPicked] = useKept(`${here}|picked`, []);
@@ -41,15 +41,13 @@ export function StepPage({ step, open, edit, stepEdit, undo, changes, showing, s
   const now = files.find((f) => f.open) || { borrowed: false, role: "" };
   const own = now.borrowed ? [now] : files.filter((f) => !f.borrowed).sort((a, b) => (b.role === "member_model") - (a.role === "member_model"));
   const borrowed = files.filter((f) => f.borrowed && !f.open);
-  const count = (section) => model.parts.filter((p) => p.section === section).length;
   const size = sheet && sheet.shape === "shares" ? sheet.rows.length : sheet && sheet.shape === "together" ? sheet.count : sheet && sheet.shape === "fixed" ? sheet.rows.length : model ? model.terms.length : 0;
-  const settings = step.settings && step.settings.groups.filter((g) => g.rows.some((r) => !r.fixed));
   const tabs = !model ? [] : [
     ...own.map((f) => [f.open ? "table" : `file:${f.file}`, f.name && !f.borrowed ? f.name : sheet && sheet.shape === "shares" ? "Shares" : "Utility", f.open ? size : f.count, f]),
-    ...Object.entries(PARTS).map(([k, p]) => [k, p.title, count(k)]),
-    ["nests", "Nests", model.tree ? countNests(model.tree) : 0],
-    ["settings", "Settings", settings && !now.borrowed ? settings.reduce((n, g) => n + g.rows.length, 0) : 0],
-  ].filter(([k, , n]) => n || k === "table" && (sheet || model.key) || k === tab);
+    ...Object.entries(PARTS).map(([k, p]) => [k, p.title, countPart(model, k), null, !!model.key && (k !== "alternatives" || !model.alternatives_from)]),
+    ["nests", "Nests", model.tree ? countNests(model.tree) : 0, null, !!model.key && !!model.options.length],
+    ["settings", "Settings", now.borrowed ? 0 : countSettings(step.settings)],
+  ].filter(([k, , n, , always]) => n || always || k === "table" && (sheet || model.key) || k === tab);
   const at = tabs.some(([k]) => k === tab) ? tab : tabs.length ? tabs[0][0] : "table";
   const show = (k, f) => {
     if (k === at || !leave()) return;
@@ -70,12 +68,12 @@ export function StepPage({ step, open, edit, stepEdit, undo, changes, showing, s
   const table = at === "table" && sheet;
   const list = step.list;
   const finder = html`<input class="find" type="search" aria-label="Find" placeholder=${PARTS[at] ? "Find a name" : sheet && ["shares", "together"].includes(sheet.shape) ? "Find a row" : "Find a term"}
-    spellcheck="false" value=${find} onInput=${(e) => setFind(e.target.value)} />`;
+    value=${find} onInput=${(e) => setFind(e.target.value)} />`;
   const move = async (to) => {  // the menu stays open, to move the step further
     await stepEdit(step.id, "move_step", { index: list.index, to });
     focusOn(() => document.activeElement === document.body && menus.current && menus.current.querySelector(".pop .btn:not(:disabled)"));
   };
-  return html`<div class="head" ref=${top}><h1>${step.label}</h1><p class="mut say">${step.says}</p>
+  return html`<${Spec.Provider} value=${spec}><div class="head" ref=${top}><h1>${step.label}</h1><p class="mut say">${step.says}</p>
       <div class="menus" ref=${menus}>
         ${!step.checked ? html`<span class="mut sm">Checking…</span>` : problems.length ? html`<button class="nofit" aria-expanded=${pop === "fits" ? "true" : "false"} onClick=${() => menu("fits")}>Does not fit</button>` :
           step.reads_unfit.length ? html`<button class="nofit" aria-expanded=${pop === "fits" ? "true" : "false"} onClick=${() => menu("fits")}>Reads a step that does not fit</button>` : html`<span class="fits" title="Lint finds nothing wrong with this step">✓ Fits</span>`}
@@ -96,7 +94,7 @@ export function StepPage({ step, open, edit, stepEdit, undo, changes, showing, s
           <h3>Written in</h3><p class="mono sm">${step.declared.file}${step.declared.line ? `, line ${step.declared.line}` : ""}</p>
           ${model && at !== "settings" && !now.borrowed ? html`<h3>Settings</h3><p><button class="link" onClick=${() => { if (!leave()) return; setPop(null); setTab("settings"); }}>Add a setting</button></p>` : null}</div>` : null}
       </div></div>
-    ${!model ? html`<${Flow} step=${step} edit=${edit} open=${open} />` : html`
+    ${!model ? html`<${Flow} step=${step} edit=${edit} undo=${undo} changes=${changes} open=${open} />` : html`
     <nav class="tabbar" aria-label="Parts of the model">
       ${now.borrowed ? html`<button class="link" onClick=${() => show("back", { ...files[0], open: false })}>‹ ${step.label}</button><b class="mono sm">${now.file}</b>` : null}
       ${tabs.map(([k, name, n, f]) => html`<button class="sht" aria-current=${k === at ? "true" : "false"} onClick=${() => show(k, f)}>${name} <span class="mut">${n || ""}</span></button>`)}
@@ -106,35 +104,19 @@ export function StepPage({ step, open, edit, stepEdit, undo, changes, showing, s
       ${table && !["fixed", "shares"].includes(sheet.shape) || PARTS[at] ? html`<div class="toolbar">${finder}
         ${table ? (sheet.picks || []).map((p, i) => p.options.length < 2 ? null : p.options.length > 12 ? html`<label class="sm">${p.name} <select value=${picked[i] || 0} onChange=${(e) => { const x = [...picked]; x[i] = Number(e.target.value); setPicked(x); }}>${p.options.map((o, k) => html`<option value=${k}>${o.name}</option>`)}</select></label>` :
           html`<div class="segs" role="group" aria-label=${p.name}>${p.options.map((o, k) => html`<button class=${`seg${k === (picked[i] || 0) ? " on" : ""}`} aria-pressed=${k === (picked[i] || 0) ? "true" : "false"} title=${o.id} onClick=${() => { const x = [...picked]; x[i] = k; setPicked(x); }}>${o.name}</button>`)}</div>`) : null}
+        ${table && !["fixed", "shares", "together"].includes(sheet.shape) || PARTS[at] && at !== "alternatives" ? html`<${Views} view=${view} pick=${setView} />` : null}
         ${table ? html`<${Legend} model=${model} />` : null}
         ${PARTS[at] ? html`<span class="mut sm">${PARTS[at].about}</span>` : null}</div>` : null}
       ${at === "nests" ? html`<${Nests} step=${step} edit=${edit} changes=${changes} />` :
-        at === "settings" ? html`<div class="sheet"><div class="setpage"><${Settings} step=${step} edit=${edit} /></div></div>` :
-        PARTS[at] ? html`<${Parts} key=${at} model=${model} section=${at} find=${find} open=${open} step=${step} />` :
-        !sheet ? html`<${Sheet} step=${{ ...step, model: { ...model, sheet: EMPTY } }} edit=${edit} open=${open} find=${find} picked=${picked} changes=${changes} />` :
+        at === "settings" ? html`<div class="sheet"><${StepSettings} step=${step} edit=${edit} undo=${undo} changes=${changes} open=${open} /></div>` :
+        at === "alternatives" ? html`<${Options} model=${model} find=${find} edit=${edit} />` :
+        PARTS[at] ? html`<${Formulas} key=${at} model=${model} section=${at} find=${find} open=${open} step=${step} edit=${edit} />` :
+        !sheet ? html`<${Sheet} step=${{ ...step, model: { ...model, sheet: EMPTY } }} edit=${edit} open=${open} find=${find} picked=${picked} changes=${changes} turn=${turn} />` :
         sheet.shape === "shares" ? html`<${Shares} step=${step} edit=${edit} undo=${undo} open=${open} find=${find} finder=${finder} changes=${changes} />` :
-        sheet.shape === "together" ? html`<${Together} step=${step} edit=${edit} find=${find} changes=${changes} />` :
+        sheet.shape === "together" ? html`<${Together} step=${step} edit=${edit} find=${find} changes=${changes} turn=${turn} />` :
         sheet.shape === "fixed" ? html`<${Fixed} step=${step} />` :
-        html`<${Sheet} step=${step} edit=${edit} open=${open} find=${find} picked=${picked} changes=${changes} />`}`}`}`;
+        html`<${Sheet} step=${step} edit=${edit} open=${open} find=${find} picked=${picked} changes=${changes} turn=${turn} />`}`}`}<//>`;
 }
 
 // a spec with no terms yet
-const EMPTY = { shape: "value", columns: [{ id: "value", name: "Value", short: "Value" }], groups: [], picks: [], refs: [], labels: [], rows: [], blocks: null, unused: [] };
-
-function Parts({ model, section, find, open, step }) {
-  const asked = useAsked(model, open, step.id);
-  const words = find.trim().toLowerCase();
-  const rows = model.parts.filter((p) => p.section === section && (!words || `${p.under} ${p.name} ${p.text}`.toLowerCase().includes(words)));
-  let under = null;
-  return html`<div class="sheet"><div class="parts">
-    ${section === "availability" && model.alternatives_from ? html`<p class="note">Each row of ${model.alternatives_from} is an option.</p>` : null}
-    ${rows.map((p) => {
-      const title = section === "availability" ? null : p.under && p.under !== under ? html`<h3 class="mono under">${p.under}</h3>` : null;
-      under = p.under;
-      const at = `p${p.index}`;
-      return html`<div key=${p.index}>${title}<${PartRow} part=${p} name=${section === "availability" ? p.under || "every option" : p.name} ask=${asked.ask(at)} on=${asked.on(at)} />${asked.answer(at)}</div>`;
-    })}
-    ${rows.length ? null : html`<p class="mut none">Nothing matches.</p>`}
-    <p class="mut sm help">Click a name to see what it is. To change this part, edit ${model.file}: the page follows.</p>
-    <${Files} model=${{ file: model.file, owned: model.owned, overrides: model.overrides }} /></div></div>`;
-}
+const EMPTY = { shape: "value", columns: [{ id: "value", name: "Value", short: "Value" }], groups: [], picks: [], refs: [], labels: [], rows: [], off: [], blocks: null, unused: [] };

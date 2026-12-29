@@ -1,4 +1,4 @@
-// What the Compare screen draws and says of its numbers: the mark of each run, a change with its range, an axis, and a
+// What the Results screen draws and says of its numbers: the mark of each run, a change with its range, an axis, and a
 // filter's expression taken apart and put together again. Nothing here touches the page or the server.
 import { html } from "./vendor/preact-htm.js";
 import { first } from "./common.js";
@@ -74,8 +74,8 @@ function digits(d) {
   return lost ? 2 : 1;
 }
 
-// What the range of a run's change says. Of seeds: whether the change may be chance. The runs of a study have the same people
-// and the same random draws, so nothing there is chance: whether the change goes the same way whatever the inputs are.
+// What the range of a run's change says. Of runs and their seeds: whether the change may be chance. Every draw of a study has the same people
+// and random numbers, so nothing there is chance: whether the change goes the same way whatever the inputs are.
 export const drawnWords = (column) => ({
   same: /^all /.test(column.range || "") ? "the same way in every draw" : "the same way in at least 19 of 20 draws",
   both: "up in some draws and down in others",
@@ -91,9 +91,8 @@ function note(d, column) {
 // for its number, as it does not change.
 export function words(d, column) {
   if (!d) return { text: "none", range: "", note: "not in both runs" };
-  const none = column.kind === "study" ? "no range" : column.n === 1 ? "1 seed" : `${column.n} seeds`;
   if (d.x === null) return { text: d.plain, range: "from 0", note: note(d, column) };
-  if (d.lo === null) return { text: signed(d.x) + d.unit, range: none, note: note(d, column) };
+  if (d.lo === null) return { text: signed(d.x) + d.unit, range: "no range", note: note(d, column) };
   const k = digits(d);
   const range = d.still ? "no change" : `${signed(d.lo, k)} to ${signed(d.hi, k)}`;
   if (column.own && d.x === 0) return { text: d.still ? "0" : range + d.unit, range: "", note: note(d, column) };

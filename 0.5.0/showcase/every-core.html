@@ -1,0 +1,55 @@
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 432" role="img" aria-label="With nothing set, a run looks at the cores, the free memory and the number of households, and picks one number of blocks for the whole run. A large run on 4 cores goes in 4 blocks at once. Less memory makes the blocks smaller, still 4 at once. A small run stays in one piece. Below, the seconds of a run in one piece and with every core: 18 for 5,000 households, which stay in one piece; 43 and 34 for 50,000; 71 and 45 for 100,000; 294 and 139 for 500,000.">
+  <defs><marker id="cg-echead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="16" y="34" width="150" height="150" rx="10"/>
+  <text class="cg-name" x="30" y="60" text-anchor="start">The run looks at</text>
+  <text class="cg-sub cg-strong" x="30" y="90" text-anchor="start">cores: 4</text>
+  <text class="cg-sub cg-strong" x="30" y="114" text-anchor="start">free memory: 14 GB</text>
+  <text class="cg-sub cg-strong" x="30" y="138" text-anchor="start">households: 500,000</text>
+  <text class="cg-sub" x="30" y="166" text-anchor="start">and picks, once</text>
+  <path class="cg-arrow" d="M170,109 L200,109" marker-end="url(#cg-echead)"/>
+  <text class="cg-name" x="290.0" y="24" text-anchor="middle">Large run</text>
+  <rect class="cg-cmd" x="210" y="34.0" width="160" height="34.5" rx="5"/>
+  <rect class="cg-cmd" x="210" y="72.5" width="160" height="34.5" rx="5"/>
+  <rect class="cg-cmd" x="210" y="111.0" width="160" height="34.5" rx="5"/>
+  <rect class="cg-cmd" x="210" y="149.5" width="160" height="34.5" rx="5"/>
+  <text class="cg-sub cg-strong" x="290.0" y="204" text-anchor="middle">4 blocks, 4 at once</text>
+  <text class="cg-sub" x="290.0" y="221" text-anchor="middle">one for each core</text>
+  <text class="cg-name" x="475.0" y="24" text-anchor="middle">Large run, less memory</text>
+  <rect class="cg-cmd" x="395" y="34.0" width="160" height="15.2" rx="5"/>
+  <rect class="cg-cmd" x="395" y="53.2" width="160" height="15.2" rx="5"/>
+  <rect class="cg-cmd" x="395" y="72.5" width="160" height="15.2" rx="5"/>
+  <rect class="cg-cmd" x="395" y="91.8" width="160" height="15.2" rx="5"/>
+  <rect class="cg-wait" x="395" y="111.0" width="160" height="15.2" rx="5"/>
+  <rect class="cg-wait" x="395" y="130.2" width="160" height="15.2" rx="5"/>
+  <rect class="cg-wait" x="395" y="149.5" width="160" height="15.2" rx="5"/>
+  <rect class="cg-wait" x="395" y="168.8" width="160" height="15.2" rx="5"/>
+  <text class="cg-sub cg-strong" x="475.0" y="204" text-anchor="middle">8 blocks, 4 at once</text>
+  <text class="cg-sub" x="475.0" y="221" text-anchor="middle">smaller blocks, every core</text>
+  <text class="cg-name" x="660.0" y="24" text-anchor="middle">Small run</text>
+  <rect class="cg-cmd" x="580" y="34.0" width="160" height="150.0" rx="5"/>
+  <text class="cg-sub cg-strong" x="660.0" y="204" text-anchor="middle">one piece</text>
+  <text class="cg-sub" x="660.0" y="221" text-anchor="middle">blocks would save little</text>
+  <text class="cg-name" x="16" y="262" text-anchor="start">Seconds of a run, 4 cores</text>
+  <text class="cg-sub cg-strong" x="150" y="295" text-anchor="end">5,000 households</text>
+  <rect x="160" y="278" width="28.8" height="13" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+  <rect x="160" y="293" width="28.8" height="13" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-sub" x="194.77551020408163" y="289" text-anchor="start">18</text>
+  <text class="cg-sub cg-strong" x="194.77551020408163" y="304" text-anchor="start">18 (stays in one piece)</text>
+  <text class="cg-sub cg-strong" x="150" y="332" text-anchor="end">50,000</text>
+  <rect x="160" y="315" width="68.7" height="13" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+  <rect x="160" y="330" width="54.4" height="13" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-sub" x="234.74149659863946" y="326" text-anchor="start">43</text>
+  <text class="cg-sub cg-strong" x="220.35374149659864" y="341" text-anchor="start">34</text>
+  <text class="cg-sub cg-strong" x="150" y="369" text-anchor="end">100,000</text>
+  <rect x="160" y="352" width="113.5" height="13" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+  <rect x="160" y="367" width="71.9" height="13" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-sub" x="279.5034013605442" y="363" text-anchor="start">71</text>
+  <text class="cg-sub cg-strong" x="237.9387755102041" y="378" text-anchor="start">45</text>
+  <text class="cg-sub cg-strong" x="150" y="406" text-anchor="end">500,000</text>
+  <rect x="160" y="389" width="470.0" height="13" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+  <rect x="160" y="404" width="222.2" height="13" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-sub" x="636.0" y="400" text-anchor="start">294 in one piece</text>
+  <text class="cg-sub cg-strong" x="388.2108843537415" y="415" text-anchor="start">139 with every core</text>
+</svg>
+</div>

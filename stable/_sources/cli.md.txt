@@ -10,6 +10,7 @@ prints the same options.
 |---|---|
 | [What a run writes](run-output.md) | the run's folder, the time and memory of each step, a run that fails, and how to keep less |
 | [The browser app](ui.md) | everything about `choicegraph ui` |
+| [Ask from an AI chat](ai-chat.md) | what to ask with `choicegraph mcp`, and what the AI sees |
 
 | command | reads | does |
 |---|---|---|
@@ -19,8 +20,10 @@ prints the same options.
 | [`ui`](ui.md) | YAML only | opens the project in your browser: read and edit models, run them and compare the results |
 | [`run`](#run) | everything | lints, then runs the project in its run order |
 | [`study`](#study) | everything | runs the project many times with uncertain numbers drawn, and says how far its results can move and why |
+| [`find`](#find) | everything | runs the project until a result is what you want, and gives the value of one number at which it is |
 | [`new`](#new) | a starter | makes a project folder with every file of a starter, yours to change |
 | [`copy`](#copy) | YAML only | in a project that extends another, brings one model's files into it, to edit there |
+| [`promote`](#promote) | the YAML and the skim names | makes a scenario the project, and what the project was a scenario |
 | [`import`](#import) | another tool's configs | turns an ActivitySim configs folder into a project |
 | [`list`](#list) | each run's run.json | lists the project's saved runs |
 | [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
@@ -29,13 +32,14 @@ prints the same options.
 | [`calibrate`](#calibrate) | everything | moves coefficients until the summaries you name meet their targets |
 | [`estimate`](#estimate) | a survey project | experimental: fits the models' coefficients to what its people chose |
 | [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
-| [`compile`](#compile) | YAML only | builds the kernels the project's models need, so that runs start warm |
+| [`compile`](#compile) | YAML and the skims | builds the kernels the project's models need, so that runs start warm |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
 | [`coefficients`](#coefficients) | one spec and its CSV | prints coefficients by key and alternative |
 | [`spec show`](#spec-show) | one spec | prints the joined terms and attributes |
 | [`tables`](#tables) | YAML only | describes every table: its columns, units, ranges, codes and links |
 | [`schema`](#schema) | nothing | writes JSON Schemas so editors check and complete the YAML |
 | [`skills`](#skills) | nothing | puts the agent skills choicegraph ships into a folder an AI agent reads |
+| [`mcp`](#mcp) | everything | lets an AI program on this computer read totals, write scenarios and run them |
 
 ```{raw} html
 :file: _generated/showcase/workflow.html
@@ -75,7 +79,8 @@ The output on this page is from the MTC example, most of it run on the whole reg
 
 ## Finding the project and the run
 
-- **A project** left out is the nearest folder, at or above this one, that holds a project.yaml.
+- **A project** left out is the nearest folder, at or above this one, that holds a project.yaml. Where there is none, `choicegraph ui` opens on
+  [a page that opens or makes one](ui-start.md).
 - **A run** is a folder or a name. A path that exists wins, else it is `runs/NAME` of that project. So `choicegraph explain
   base tour_mode_choice` and `choicegraph run --from base --name base2` work from inside the project.
 - One run of several seeds is `base/seed_3`, and one of a study `fares_and_fuel/base_007`.
@@ -116,7 +121,7 @@ Checks a project without its data. It exits with 1 when it finds a problem.
 | `--blocks` | also show the phase of each step in [a run in blocks](workers-memory-chunks.md#blocks-blocks), and what such a run cannot do |
 | `--calibration NAME` | also check [a calibration](calibration.md#2-check-it), print what it will do, and write its `parameters.csv`, a row for every cell that may move |
 | `--estimation NAME` | check [an estimation](estimation.md) and its survey project instead |
-| `--packages`, `--flow`, `--scenario`, `--option`, `--sample`, `--inputs-dir`, `--skims-dir` | check what a run with them would read ([shared flags](#every-command)). Without `--scenario`, a line names the scenarios that were not checked |
+| `--packages`, `--flow`, `--scenario`, `--option`, `--sample`, `--inputs-dir`, `--skims-dir` | check what a run with them would read ([shared flags](#every-command)). Without `--scenario`, each scenario's file is only read, and a line names them |
 
 What it checks:
 
@@ -125,8 +130,8 @@ What it checks:
 - **The names**: entities, links, attributes, measures, and the columns that specs and Python steps read. It reads the source of
   a Python step and does not run it.
 - **Mistakes that look fine and quietly do nothing.** Steps that no flow runs are a problem. These are notes: a coefficient row
-  that no term reads, and, in a project that extends another, a spec or a CSV of coefficients that nothing reads and a folder of
-  `packages/` with nearly the name of a package that runs. So is a scheduling model with no
+  or a name under [`labels:`](models/spec.md#labels) that no term reads, and, in a project that extends another, a spec or a
+  CSV of coefficients that nothing reads and a folder of `packages/` with nearly the name of a package that runs. So is a scheduling model with no
   [`keep:`](models/group-and-scheduling.md) whose choosers have columns for the times it chooses.
 - **The files that are there.** Lint reads the header of each file under `inputs:` and the list of matrices of each
   [skim store](skims.md), and names the [columns](models/inputs.md#what-the-models-need-from-inputs), tables and skims that a step
@@ -139,7 +144,7 @@ name for a misspelt one:
 $ choicegraph lint my_project
 my_project: 3 problems
   - packages/travel/models/tour_mode.yaml:33: travel.steps[1] tour_mode: reads person.has_transit_pas, which persons does not declare; did you mean 'has_transit_pass'?
-  - packages/travel/package.yaml:11: travel.steps[2] accessibility: reads 'zonez', which is not a table, a declared measure, od_matrices.NAME or log
+  - packages/travel/package.yaml:11: travel.steps[2] accessibility: reads 'zonez', which is not a table, a table.column, a declared measure, od_matrices.NAME or log
   - packages/travel/models/tour_mode.yaml:50: travel.steps[1]: tour_mode.nests.auto: give the nest's members, as a list or the name of a set
 ```
 
@@ -167,7 +172,7 @@ mtc_small: not on this machine yet, and a run needs it:
       .../.venv/bin/python .../benchmarks/aequilibrae/network.py .../inputs/network/cache .../inputs/network/links.parquet
   - missing: inputs/network/transit_segments and inputs/network/walk_links. To bring the transit lines, run:
       .../.venv/bin/python .../benchmarks/aequilibrae/transit.py .../inputs/network/cache .../inputs/network
-  - AequilibraE is not installed, and aequilibrae.free_flow, aequilibrae.assign and aequilibrae.transit_assign need it. To install it, run:
+  - AequilibraE is not installed, and aequilibrae.free_flow, aequilibrae.assign, aequilibrae.transit_assign and aequilibrae.road_users need it. To install it, run:
       uv sync --inexact --project ... --extra aequilibrae
 mtc_small: no problems in 2 packages and 33 models (names and links checked; data is not loaded)
 ```
@@ -184,11 +189,11 @@ the file it came from. It loads no data.
 $ choicegraph config examples/mtc_small
 mtc_small: examples/mtc_small
 extends activitysim/mtc: .../extensions/activitysim/projects/mtc
-  method             eet                                                    project.yaml
-  skims              skims.omx                                              activitysim/mtc
-  inputs.households  {"file": "households", "rename": {"HHID": "househol…   activitysim/mtc
-  inputs.links       {"file": "network/links", "python": "adapters.py:r…   project.yaml
-  seed               0                                                      (default)
+  method             eet                                                           project.yaml
+  skims              skims.omx                                                     activitysim/mtc
+  inputs.households  {"file": "households", "rename": {"HHID": "household_id", "…  activitysim/mtc
+  inputs.links       {"file": "network/links", "python": "adapters.py:region_lin…  project.yaml
+  seed               0                                                             (default)
   ...
 ```
 
@@ -204,12 +209,16 @@ Makes a project folder with every file of a starter, yours to change ([what is i
 $ choicegraph new my_city --from mtc
 made my_city: a copy of mtc; its models and their coefficients are in my_city/packages
 next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph lint
+agent skills (for writing specs and projects): choicegraph skills install my_city copies them to match this version
 ```
 
 | option | meaning |
 |---|---|
 | `--from STARTER` | copy a starter (`mtc`, `sandag` or `extension/starter`; default `mtc`) or a project folder |
 | `--extends STARTER` | [hold only what you change](#hold-only-what-you-change), and read the rest from the starter or project folder |
+| `--scenario NAME` | with `--from PROJECT`: [the project as that scenario is](new-base.md#save-it-as-a-project-of-its-own), with the scenarios that start from it |
+| `--alone` | with `--scenario`: without those scenarios |
+| `--with-inputs` | with `--scenario`: copy the input files too. Without it, both projects read the same ones |
 
 - **The folder** must not exist, or be empty. Its `.gitignore` keeps `inputs/`, `runs/` and `local.yaml` out of Git.
 - **A copy of a project folder** has its segments, scenarios, studies, calibrations and estimations too, but not its data, runs or
@@ -230,6 +239,8 @@ A project that others start from can add lines to that list: write them in a `ne
 ```console
 $ choicegraph new my_city --extends mtc
 made my_city: extends mtc, and holds only what you change
+next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph lint
+agent skills (for writing specs and projects): choicegraph skills install my_city copies them to match this version
 ```
 
 Its `project.yaml` says `extends: activitysim/mtc`, so the starter is read each time.
@@ -264,6 +275,25 @@ It takes several steps at once, and `--project FOLDER` for a project elsewhere.
 Often less will do: `steps:` in project.yaml [changes a step's settings](concepts/changing-a-project.md#changing-one-step), and
 `coefficients:` [a few coefficients](concepts/changing-a-project.md#changing-a-few-coefficients).
 
+## promote
+
+Makes a scenario the project, and keeps what the project was as a scenario. Every scenario keeps its numbers, and the saved runs stay good
+([Make a scenario the project](new-base.md)).
+
+```console
+$ choicegraph promote 2050 --keep-as today
+```
+
+| option | meaning |
+|---|---|
+| `--keep-as NAME` | what the project was is called this, as a scenario. Default: `description:` in `project.yaml`, if that can be a name |
+| `--others keep` | the other scenarios that started from the project start from that one, so they keep their numbers (the default) |
+| `--others follow` | they go on from the project, with its new numbers, and need a new run |
+| `--project FOLDER` | a project elsewhere |
+
+It compares what every scenario reads before and after, and writes nothing if a number would be another one. While a run goes, it is refused. The last line that it prints
+is the command that takes it back.
+
 ## import
 
 Makes a project from an ActivitySim configs folder, and writes `OUT_DIR/import_report.md` with what it could not convert and why.
@@ -283,23 +313,27 @@ $ choicegraph import activitysim CONFIGS_DIR OUT_DIR
 ## compare
 
 Puts a [scenario](scenarios.md#compare-it-with-the-base)'s saved run beside its base run: summaries, trips, roads, and the time and
-memory of each run. It prints what changed most and writes every table to `runs/NAME/compare/`. It loads no model.
+memory of each run, each change with [the range that chance leaves it](how-sure.md#chance-shown-by-itself). It prints what changed most and writes every table to
+`runs/NAME/compare/`. It loads no model, but for `--parts`.
 
 ```console
 $ choicegraph compare dearer_driving
 $ choicegraph compare dearer_driving --base b2
 $ choicegraph compare dearer_driving,fast_transit --segment low_income
+$ choicegraph compare dearer_driving --benefits
 ```
 
 | give | to compare |
 | --- | --- |
-| `dearer_driving` | with `runs/base`, or the run that `run --base` gave it |
-| `a,b,c` | [several runs](scenarios.md#several-scenarios-at-once) in one table, a column each |
+| `dearer_driving` | with `runs/base`, or the run of the scenario that it [starts from](future-years.md#run-and-compare), or the one that `run --base` gave it |
+| `a,b,c` | [several runs](scenarios.md#several-scenarios-at-once) in one table, a column each, with the change from its own base |
 | `STUDY` | a [study](studies.md): its own runs of the project and of its scenarios, each result with its range |
-| `--base b2` | with `runs/b2`. `--base STUDY/base_000` is a study's own run of the project as it is |
+| `--base b2` | with `runs/b2`, all of them when you give several. `--base STUDY/base_000` is a study's own run of the project as it is |
 | `--segment low_income` | a [segment](segments.md) of the project's `segments.yaml` |
 | `--models` | what every model chose too, of one run; several runs, a segment and a study have it anyway |
-| `--anyway` | also runs of different households or seeds, which are refused otherwise |
+| `--benefits` | [who gains](who-gains.md), in dollars and minutes a day, by income. `--by persons.age` takes other groups. It takes about a minute for 50,000 households |
+| `--parts` | [what each change of the scenario did](what-did-what.md), from a few more runs that it makes. `--memory`, `--cores` and `--at-once` are those of [`run`](#run), and `--again` makes them all again |
+| `--anyway` | also runs of another sample or seed, which are refused otherwise |
 
 Households that either run skipped are left out of both. A `note:` line names whatever else differs between the runs: an option,
 a file edited in between, or the version of choicegraph. The command exits with 2 when a run is missing or did not finish. With
@@ -321,7 +355,7 @@ $ choicegraph compare activitysim ASIM_OUTPUT OUT_DIR --model stop_frequency
 |---|---|
 | `--model NAME` | this model alone, with the utilities of the first choices that differ; repeatable |
 | `--base-seed N` | the ActivitySim run's `rng_base_seed`, if it had one |
-| `--out FOLDER` | where `differences.csv` and `columns.csv` go (default `compare-activitysim/`) |
+| `--out FOLDER` | where `differences.csv`, `columns.csv` and `report.json` go (default `compare-activitysim/`) |
 | `--inputs-dir`, `--skims-dir` | where the data is ([shared flags](#every-command)) |
 
 It exits with 0 when nothing is left for you to look into, with 1 when something is, and with 2 when the two cannot be compared.
@@ -331,7 +365,7 @@ exit code covers, how to find the cause of a difference, and what it does not co
 ## estimate
 
 Experimental. Fits the coefficients that `estimations/NAME/estimation.yaml` names to what a survey's people chose.
-[Estimation](estimation.md) is the guide.
+[Estimation](estimation.md) is the guide, and [the browser app](ui-estimate.md) does the same with buttons.
 
 ```console
 $ choicegraph lint my_project --estimation modes      # check it, with no data loaded
@@ -341,7 +375,7 @@ $ choicegraph estimate modes my_project --accept
 
 | option | meaning |
 |---|---|
-| `--accept` | make the values of the last fit the project's own, without fitting again |
+| `--accept` | make the values of the last fit the project's own, without fitting again, and leave their errors in `estimations/NAME/covariance.csv` for a [study](studies.md#coefficients-that-you-estimated) |
 | `--bundle-only` | write what each model computes on the survey, and fit nothing |
 
 It writes a `report.md` and the data of each model to `runs/NAME/estimation/`, and the new values as the scenario `NAME_estimated`. It
@@ -354,8 +388,8 @@ Lists the project's saved runs, one line each. The runs of several seeds, or of 
 ```console
 $ choicegraph list
 name            status    started           seconds  peak GB  sample  scenario        seed  disk
-base            finished  2026-12-16 09:12  612.0    6.4      50000   -               0     1.8 GB
-dearer_driving  finished  2026-12-16 10:30  598.0    6.4      50000   dearer_driving  0     1.8 GB
+base            finished  2026-12-16 09:12  612.4    6.4      50000   -               0     1.8 GB
+dearer_driving  finished  2026-12-16 10:30  598.1    6.4      50000   dearer_driving  0     1.8 GB
 ```
 
 A run whose process is gone without writing its end shows as `stopped`. To delete a run, delete its folder: `rm -r runs/NAME`.
@@ -387,7 +421,7 @@ Without a run it takes `base`. A project folder after the run compares against t
 | the run order | every step from the first difference |
 | a step in a loop | the whole loop |
 | project.yaml's `seed:`, `method:`, `sample:`, `options:`, `skip_failed_households:`, `inputs:` or `skims:`, or the Python that reads the data | every step, unless the command gave the seed or the option |
-| a column's unit, limits or description, a table's `checks:`, a comment | nothing: they change no result |
+| a column's unit, limits or description, a table's `checks:`, a comment, the order of the rows in a coefficients CSV | nothing: they change no result |
 | the input data, the skims, `summaries.yaml` | nothing: status does not look at them |
 | choicegraph itself | nothing, but status names the version that made the run |
 
@@ -421,7 +455,8 @@ $ choicegraph trace tours.tour_mode examples/mtc_small
 
 A model writes its choices to the chooser table's column of its name. A step that reads all of a table, or adds rows to it, is marked
 `(the whole table)`. One that reads a column worked out from it is marked with that column, such as `(through households.income_group)`. To see
-the same in the [interactive page](#the-interactive-page), open `graph.html#trace=tours.tour_mode`.
+the same in the [interactive page](#the-interactive-page), make it with `choicegraph graph PROJECT -o graph.html`
+and open `graph.html#trace=tours.tour_mode`.
 
 ## graph
 
@@ -442,8 +477,8 @@ $ choicegraph graph examples/mtc_small --packages activitysim -o activitysim.svg
 ### The interactive page
 
 `-o page.html` writes one file that opens in any browser, with no network.
-<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>. The [Graph tab](ui.md#the-graph) of
-`choicegraph ui` has the same drawing, always up to date, and each finished run has one as `graph.html`.
+<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>. The [Run tab](ui-run.md#the-graph) of
+`choicegraph ui` has the same drawing, always up to date, and **Save as a page** there writes this file.
 
 ![the graph of the MTC example with the households table picked: the steps that write it in blue, the steps that only read it in orange](ui-graph-table.png)
 
@@ -533,10 +568,10 @@ In a file or a pipe it prints [a row for each step](run-output.md#the-time-and-m
 |---|---|
 | `--packages`, `--flow`, `--sample`, `--option`, `--inputs-dir`, `--skims-dir` | as in [every command](#every-command). A run of another flow is named after the flow |
 | `--scenario NAME` | run [a scenario](scenarios.md#run-it), saved to `runs/NAME`. It also takes a file, `FILE.yaml`, or several names, `a,b` |
-| `--base RUN` | the base run whose road times and shadow prices a scenario starts from, [instead of `runs/base`](scenarios.md#memory-and-time) |
+| `--base RUN` | the run whose road times and shadow prices a scenario starts from, instead of [the one that it would take](scenarios.md#starting-from-another-run) |
 | `--cold` | start a scenario's loop from the project's own skims, and its shadow prices afresh |
 | `--seed K` | the seed of the random draws, instead of project.yaml's |
-| `--seeds N` | run with N seeds, saved to `runs/NAME/seed_K`, to see [whether a change is chance](scenarios.md#is-the-change-real-or-chance) |
+| `--seeds N` | run with N seeds, saved to `runs/NAME/seed_K`, for [the range of what one run can't tell](how-sure.md#when-to-run-several-seeds), such as traffic |
 | `--mode fractional` | [weighted segments](concepts/packages.md#how-choices-are-drawn) instead of individuals (`micro`, the default). The run stops at the start if a step needs one choice for each row |
 
 **How it uses the machine** ([Workers, memory and chunks](workers-memory-chunks.md))
@@ -545,8 +580,8 @@ In a file or a pipe it prints [a row for each step](run-output.md#the-time-and-m
 |---|---|
 | `--memory 16` | the memory the run may use, in GB or as a percent of the machine's (`80%`). Default: `memory:` in [local.yaml](#local-yaml), else [what is free](workers-memory-chunks.md#which-option-when) |
 | `--cores N` | [the most cores](workers-memory-chunks.md#cores-cores), threads and processes together. Give it in a container with a limit on processor time |
-| `--workers N` | [run N blocks of households at once](workers-memory-chunks.md#workers-workers), or `auto`. Not with `--from`, `--until` or `--checkpoint` |
-| `--blocks B` | [the number of blocks](workers-memory-chunks.md#blocks-blocks), instead of the one that `--memory` or `--workers` picks |
+| `--workers N` | [run N blocks of households at once](workers-memory-chunks.md#workers-workers), instead of [as many as the cores and the memory allow](workers-memory-chunks.md#what-a-run-picks). `auto`: as many as the cores, however small the run. Not with `--from`, `--until` or `--checkpoint` |
+| `--blocks B` | [the number of blocks](workers-memory-chunks.md#blocks-blocks), instead of the one that the run picks |
 | `--at-once N` | how many runs go at once, with `--seeds` or several scenarios. Default: as many as fit [the memory](scenarios.md#memory-and-time) and the cores |
 | `--no-compile` | compile a kernel only when a step first needs it: for tests and quick runs on small data. A run with `--from` always does so |
 
@@ -581,6 +616,8 @@ of its own: the old run is left as it was. Without `--resume-after`, it looks at
 first stale step. It does nothing when no step is stale, and stops when no checkpoint is early enough. It is refused when
 something changed that a step of the checkpoint ran with, and when only a new run can take in what `entities.yaml` declares
 now ([a new column of the inputs, another `draw:`](models/call.md#carrying-on-from-a-checkpoint)).
+
+The browser app does the same with [**Only what changed**](ui-run.md#run-only-what-changed) on its Run tab.
 
 ### The project's own options
 
@@ -636,15 +673,44 @@ $ choicegraph study fares_and_fuel
 | `--runs N` | how many draws, instead of the file's `runs:`. A higher number adds runs to those that are there |
 | `--again` | make every run again: needed once the project or a range has changed |
 | `--at-once N` | how many runs go at the same time (default: as many as fit the memory and the cores) |
-| `--memory GB` | the memory all its runs may use together |
+| `--memory GB` | the memory all its runs may use together, in GB or as a percent of the machine's |
 | `--flow`, `--sample`, `--inputs-dir`, `--skims-dir`, `--option`, `--cores` | for every run ([shared flags](#every-command)) |
 
 It writes every result to `runs/NAME/`, and exits with 1 when a run failed. The same command then tries that run again, and makes any run
 that is missing.
 
+## find
+
+Finds the value of one number at which a result is what you want. Three values run at the same time, then one after another, each nearer.
+[Find a value](find-a-value.md) is the guide.
+
+```console
+$ choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[AUTO]' --is -5%
+$ choicegraph find '*_FAR' --between 0 1 --until 'trip_mode_choice[TRANSIT]' --is +10% --keep cheaper_transit
+```
+
+The first word is what changes: a constant, one number of a table of constants (`fare_factor[bus]`), or skims by name, which are read times the number.
+
+| option | meaning |
+|---|---|
+| `--between LOW HIGH` | the lowest and the highest value to try, or changes from the project's own, `+10%` |
+| `--until TABLE[ROWS]` | the result to watch: a table of the [Results tab](ui-results.md), and in brackets its rows, added up. `*` is any text, `a\|b` is either, `a/b` is one for each column that names the rows, and a nest is all its alternatives |
+| `--is GOAL` | a change from the base, `-5%` or `+2000`, or the value itself: `330000`, or `12%` of a share |
+| `--value COLUMN` | what to watch of the table: `count` (the default), `share`, `mean` ... |
+| `--within NEAR` | how near is near enough, `0.1%` or `500` (default: a hundredth of the way to the goal) |
+| `--runs N` | the most runs to make (default 10) |
+| `--keep SCENARIO` | write the answer as `scenarios/SCENARIO.yaml` |
+| `--base RUN` | the saved run to start from (default: the project's own) |
+| `--name NAME` | the folder in `runs/` for its runs (default: `find-` and the number's name) |
+| `--again` | make every run again, also those that are there |
+| `--at-once N`, `--memory GB`, `--cores N`, `--flow` | as for [`study`](#study) |
+
+It exits with 1 when no value gives the goal, and says the nearest. The same command goes on from the runs that are there.
+
 ## local.yaml
 
-A file at the project root, not in Git, with this machine's settings. Every key may be left out:
+A file at the project root, not in Git, with this machine's settings. The browser app has them under [This machine](ui-project.md#this-machine).
+Every key may be left out:
 
 ```yaml
 inputs_dir: ~/data/mtc     # the folder of the input files, instead of the project's inputs/
@@ -742,15 +808,16 @@ mode attributes (a blank reads as 0):
 
 ## tables
 
-Describes every table of the project as Markdown, from what [`entities.yaml` says each column holds](concepts/entities.md#what-a-column-holds).
+Describes every table of the project, as a page or as Markdown, from what [`entities.yaml` says each column holds](concepts/entities.md#what-a-column-holds).
 
 ```console
-$ choicegraph tables examples/mtc_small --out tables.md
+$ choicegraph tables examples/mtc_small -o tables.html
+$ choicegraph tables examples/mtc_small -o tables.md
 ```
 
 | option | meaning |
 |---|---|
-| `--out FILE` | the file to write; without it the text is printed |
+| `--out FILE`, `-o` | the file to write: `.html` for [a page to send to someone](ui-model.md#save-as-a-page), any other name for Markdown. Without it, the Markdown is printed |
 | `--packages a,b` | only the tables of these packages |
 
 Each table has its columns (type, unit, range or codes, whether one may be missing, what it means), links, derived columns and checks.
@@ -795,6 +862,35 @@ $ choicegraph skills list my_city
 `skills list` shows which skills the folder holds, and of which version. Installing again replaces the older copies and leaves
 other skills alone; a link of the same name is refused. `lint` and `run` print a warning when a project's skills are another version's:
 [install them again after an upgrade](agent-skills.md#install-them-again-after-an-upgrade).
+
+## mcp
+
+Lets an AI program on the same computer use a project, over the [Model Context Protocol](https://modelcontextprotocol.io). It needs
+`pip install "choicegraph[mcp]"`.
+
+```console
+$ choicegraph mcp my_city
+```
+
+Typed in a terminal, it prints how to connect the Claude desktop app, Claude Code or another program, and ends. The program then starts the
+same command by itself and talks to it over standard input and output. Nothing listens on a port until the chat opens the app.
+
+| tool | what it answers |
+|---|---|
+| `about_project` | the constants, skims and models that a scenario can change, the scenarios and the runs |
+| `coefficients` | the coefficients of one model, with their values and what each is of |
+| `write_scenario` | writes a new file of `scenarios/`, checked first, and says each number before and after |
+| `run_scenario` | runs it, and the project as it is first where that has no run yet |
+| `run_status`, `stop_run` | how far a run is; stops one that the chat started |
+| `open_app` | opens [the browser app](ui.md) on this computer, on the results of a run |
+| `results` | totals and shares beside the run without the scenario, with ranges, and a chart where the program can show one |
+
+| option | meaning |
+|---|---|
+| `--name NAME` | what you call the project in the chat, such as `brisbane`, when you connect [several](ai-chat.md#several-projects): up to 24 letters, digits, `-` and `_` |
+| `--flow NAME` | another [flow of `run:`](concepts/packages.md#the-order-of-the-run) than the first |
+
+[Ask from an AI chat](ai-chat.md) shows what to ask, and what the AI gets to see.
 
 ## Planned commands
 

@@ -149,16 +149,19 @@ entities:
   reports a spec or a formula that compares the column with any other value, such as
   `ptype == 9`.
 - **missing: ok** allows rows with no value. Without it, a missing value is an error.
+- **draw** fills the column with a random number for each row, `{normal: vot}` or `{uniform: name}`
+  ([random inputs](../models/inputs.md#random-inputs)).
 - **unit** and **description** are for readers.
 - **checks** are formulas that every row should meet. They are written like derived
   columns, so they can follow links and count related rows; put quotes around a formula
   that has a comma in it. `level: warn` reports and
-  carries on; by default a check stops the run. A row where the formula has no value, because
+  carries on; by default a check stops the run. `level: none` ends a check of the project that yours extends. A row where the formula has no value, because
   it reads a missing one, passes.
 
 [The input checks](../models/inputs.md#input-checks) say when these run and what the
 report looks like. When two packages declare the same column, one can leave it
-bare; if both say what it holds, they must agree.
+bare; if both say what it holds, they must agree. A project's own file [goes over its
+starter's](changing-a-project.md#package-files) instead, key by key.
 
 ### Links to many rows
 

@@ -1,16 +1,18 @@
-// The Households screen: one household of a saved run, through its day. The bar picks the household and the person; under it the map
+// The Explain screen: one household of a saved run, through its day. The bar picks the household and the person; under it the map
 // (zone-map.js) lies over the timeline (day-timeline.js), and the panel beside them says what each person does and leads from every
 // trip and place to the choice behind it (household-choice.js). What is picked stands in the address:
 //
-// #households/RUN/HOUSEHOLD/N/CHOICE      N: the number of a person, 0 for everyone; CHOICE: the id of a choice, model:key
+// #explain/RUN/HOUSEHOLD/N/CHOICE      N: the number of a person, 0 for everyone; CHOICE: the id of a choice, model:key
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { api, first, plural, useAway, useKept } from "./common.js";
+import { asks, useAnswer } from "./answer.js";
 import { count } from "./choice-space.js";
 import {
   atHome, chanceSays, colourOf, Disc, ended, goesHome, hm, Icon, iconOf, lower, makeClock, notDrawn, ONLY, RARE, read, sentence, span, startOf, Timeline,
   timeSays, useClock, whereIs, whoseSays,
 } from "./day-timeline.js";
 import { HouseholdChoice, Legend, useChoice, Views } from "./household-choice.js";
+import { Halves } from "./whole-model.js";
 import { ZoneMap } from "./zone-map.js";
 
 const SORTS = { rare: "Least likely", trips: "Most trips", id: "Number" };
@@ -18,45 +20,10 @@ const people = (n) => n === 1 ? "1 person" : `${n} people`;
 const tripsSay = (n) => n ? plural(n, "trip") : "no trips";
 const carsSay = (n) => n ? plural(n, "car") : "no car";
 
-// ---------------------------------------------------------------------- what the server says
-// The answer to a question of the server, kept when the screen is left. It stays as it was until the next one is there, and when that is an
-// error: fresh says whether it is the answer to this question, error what the server said of this question. Asked again, an answer
-// that says the same is the same object, so nothing is drawn again. again: changes when it is to be asked again
-function useAnswer(name, question, again) {
-  const [last, setLast] = useKept(`households.${name}`, null);
-  const [wrong, setWrong] = useState(null);
-  const [tries, setTries] = useState(0);
-  const got = last && last.question === question ? last : recent.get(question) || last;
-  useEffect(() => {
-    if (!question) return;
-    let stop = false, later = 0;
-    api(question).then((answer) => {
-      if (stop) return;
-      const text = JSON.stringify(answer), before = recent.get(question);
-      setLast(before && before.text === text ? before : remember({ question, text, answer }));
-      setWrong(null);
-    }, (e) => {
-      if (stop) return;
-      if (e.stopped) later = setTimeout(() => setTries((n) => n + 1), 2000);  // it did not get through: the page above says so when that lasts
-      else setWrong({ question, text: String(e.message || e) });
-    });
-    return () => { stop = true; clearTimeout(later); };
-  }, [question, again, tries]);
-  return { answer: got && got.answer, fresh: !!got && got.question === question, error: wrong && wrong.question === question ? wrong.text : null };
-}
-const recent = new Map();  // the last answers by their questions: what was shown a moment ago is there at once, while it is asked again
-function remember(got) {
-  recent.delete(got.question);
-  recent.set(got.question, got);
-  if (recent.size > 20) recent.delete(recent.keys().next().value);
-  return got;
-}
-const asks = (route, query) => `${route}?${new URLSearchParams(query)}`;
-
 // ---------------------------------------------------------------------- the screen
 // place: {run, id, n, choice}, as the address has it; visit(place, replace): goes to another; toRun(): the Run screen;
 // signature: changes with the project's files
-export function HouseholdsScreen({ place, visit, toRun, signature }) {
+export function ExplainScreen({ place, visit, toRun, signature }) {
   const [finder, setFinder] = useKept("households.finder", { sort: "rare", page: 0, find: "" });
   const [back, setBack] = useState(0);
   const [moving, setMoving] = useState(null);  // the run that is gone to
@@ -82,7 +49,7 @@ export function HouseholdsScreen({ place, visit, toRun, signature }) {
     return () => document.removeEventListener("visibilitychange", on);
   }, []);
   // A run made again under its name has other people and choices: it is asked for again a few seconds after it has finished
-  // (till then it is in no list), as the Compare screen does
+  // (till then it is in no list), as the Results screen does
   const made = useRef({});  // {run, ended} of the one that is shown
   const saw = (runs) => {
     const now = runs.find((r) => r.name === run) || runs.find((r) => r.name === run.split("/")[0]);  // base/seed_1 is a part of base
@@ -147,7 +114,7 @@ export function HouseholdsScreen({ place, visit, toRun, signature }) {
   const way = !gone || !list.fresh && !list.error ? "" : here ? "Open the first household of this run" : run && run !== newest ? "Open the newest run" : "";
   const out = () => { setFinder({ ...finder, page: 0, find: "" }); visit(here ? { run } : {}); };
   return html`<main class="hh" aria-busy=${!!moving || !ready && !failed}>
-    <${Bar} place=${place} h=${gone ? null : h} n=${n} list=${list} finder=${finder} setFinder=${setFinder} open=${open} rerun=${rerun} moving=${moving} />
+    <${Bar} place=${place} visit=${visit} h=${gone ? null : h} n=${n} list=${list} finder=${finder} setFinder=${setFinder} open=${open} rerun=${rerun} moving=${moving} />
     <div role="status">${lacks && lacks.run === run && !failed ? html`<p class="hh-note"><span class="mono">${run}</span> has no household ${lacks.id}.${" "}
       This is the first of its list. <button class="link" onClick=${() => setLacks(null)}>Close</button></p>` : null}</div>
     ${failed ? html`<div class="notice" role="alert"><span>${ended(failed)}</span>
@@ -160,7 +127,7 @@ export function HouseholdsScreen({ place, visit, toRun, signature }) {
 const dayOf = (c, n) => c.who.length === 1 ? c.who[0] : c.who.includes(n) ? n : 0;
 
 // ---------------------------------------------------------------------- the bar
-function Bar({ place, h, n, list, finder, setFinder, open, rerun, moving }) {
+function Bar({ place, visit, h, n, list, finder, setFinder, open, rerun, moving }) {
   const all = list.answer;
   const chips = useRef(null);
   const over = useRef(0);  // 1 or -1: gone over the end of the page, so the first or last household of the next one is wanted
@@ -188,8 +155,9 @@ function Bar({ place, h, n, list, finder, setFinder, open, rerun, moving }) {
   const chip = (k, body) => html`<button class="hh-chip" aria-pressed=${n === k} onClick=${() => open({ n: k })}>${body}</button>`;
   const runs = all ? all.runs : [], run = place.run || all && all.run, its = runs.find((r) => r.name === run);
   return html`<div class="hh-bar">
+    <${Halves} place=${place} visit=${visit} />
     <div class="hh-step" role="group" aria-label="The list of households">${stepper(-1, "‹", "The household before")}${stepper(1, "›", "The next household")}</div>
-    <h1>${h ? h.title : place.id ? `Household ${place.id}` : "Households"}</h1>
+    <h1>${h ? h.title : place.id ? `Household ${place.id}` : "Explain"}</h1>
     <div class="hh-chips" role="group" aria-label="Whose day" ref=${chips} onWheel=${(e) => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY; }}>
       ${h && h.people.length ? html`${chip(0, "Everyone")}${h.people.map((p) => chip(p.n, html`<${Disc} n=${p.n} /> ${p.name}`))}` : null}</div>
     <div class="hh-right">
@@ -260,17 +228,19 @@ function Day({ h, n, choice, zones, clock, open, again }) {
   const panel = useRef(null), go = useRef(open);
   go.current = open;
   const house = `${h.run}|${h.id}`, key = `${house}|${n}|${choice ? choice.id : ""}`;
-  const was = useRef({ house, key });
+  const was = useRef({ house, key, n, choice });
   useLayoutEffect(() => {
     if (was.current.key === key) return;
-    const other = was.current.house !== house, box = panel.current, page = box.closest(".hh"), head = box.firstElementChild;
-    was.current = { house, key };
+    const other = was.current.house !== house, back = !choice && was.current.choice && was.current.n === n, box = panel.current, page = box.closest(".hh"), head = box.firstElementChild;
+    was.current = { house, key, n, choice };
     box.scrollTop = 0;
     if (document.activeElement === document.body) box.focus({ preventScroll: true });  // what was pressed is not there any more
     if (page.scrollHeight <= page.clientHeight) return;
-    // in a small window it is the page that scrolls: to its top for another household, down to the head of the panel only for a choice
+    // in a small window it is the page that scrolls: to its top for another household, down to the head of the panel only for a choice.
+    // Back from one the panel stays before the reader: WebKit goes to the top of the page by itself when the long text of a choice goes
     const past = head.getBoundingClientRect().top < page.getBoundingClientRect().top, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (other) page.scrollTop = 0;
+    else if (back) head.scrollIntoView();
     else if (choice || past) head.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
   }, [key]);
   const person = n ? h.people[n - 1] : null, there = zones.fresh ? zones.answer : null;

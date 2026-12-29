@@ -33,6 +33,7 @@ myregion/
   packages/activitysim/
     package.yaml            which steps run, in order
     entities.yaml           the columns of the tables
+    words.yaml              the plain names that the browser app shows
     models/                 each model, NAME.yaml, and its coefficients beside it, NAME.csv
   inputs/                   your data goes here
   runs/                     each run is saved here
@@ -52,7 +53,7 @@ $ cd ..
 In Windows PowerShell 5.1, write `curl.exe` in place of `curl`.
 
 These are ActivitySim's files, under ActivitySim's licence. `choicegraph lint .` checks the
-project without loading data, and says which files and columns are missing. For a file it shows the command above, with the paths filled in.
+project without loading data, and says which files and columns are missing. For a file it shows the command above, with the paths filled in. [The browser app](ui-run.md#when-the-button-is-grey) runs it when you press **Get it**.
 
 ## 3. Run it
 
@@ -70,8 +71,8 @@ to run all 5,000.
 
 The run is saved in `runs/base/`. What you open is in `runs/base/outputs/`, one folder for each package that
 writes some: ActivitySim's final tables (`final_trips` and the rest, as Parquet) and the trip matrices in
-`outputs/activitysim/`, its summaries as CSV files in `outputs/activitysim/summaries/`. Beside `outputs/` are a
-`graph.html` of the steps and the time and memory of each step. Look inside the folder for the file names.
+`outputs/activitysim/`, its summaries as CSV files in `outputs/activitysim/summaries/`. Beside `outputs/`,
+`steps.csv` has the time and memory of each step. Look inside the folder for the file names.
 
 ```console
 $ choicegraph list
@@ -99,14 +100,15 @@ $ cd ..
 $ choicegraph ui .
 ```
 
-Its **Households** tab has a map, the times of the day, and the reasons for each choice:
+Its **Explain** tab has a map, the times of the day, and the reasons for each choice:
 
 ![Three adults of zone 11 in San Francisco, in the browser app: a map of the zones with a line for each of their 12 trips, to work, for leisure and on
 errands; the timeline of their day below it; and beside it who they are and their least likely choices](ui-household-starter.png)
 
 ## 5. Make it yours
 
-Edit the files, and run `choicegraph lint` after each change: it checks them all in a few seconds, and names the file and the
+Change it in the browser app, whose [Project tab](ui-project.md) has the settings and [Models tab](ui.md#editing-a-model) the models, or edit the files.
+After an edit by hand, `choicegraph lint` checks them all in a few seconds, and names the file and the
 line of a mistake. Put the project in Git first, and `git diff` shows what you changed.
 
 | to change | edit |
@@ -121,6 +123,8 @@ To try something and leave the models as they are, write it in `project.yaml`:
 [`steps:`](concepts/changing-a-project.md#changing-one-step) changes one step, and
 [`coefficients:`](concepts/changing-a-project.md#changing-a-few-coefficients) a few values. The comments at the end of the file show both.
 Take the `# ` off a line to use it, and `choicegraph lint` says what it goes over.
+
+To make a project without a terminal, run `choicegraph ui` in an empty folder ([the first page of the app](ui-start.md)).
 
 `choicegraph new myregion --extends mtc` makes the other kind of project: it holds only what you change and reads the rest from
 the starter each time, with its later fixes ([which one to use](cli.md#hold-only-what-you-change)).
@@ -145,8 +149,8 @@ $ choicegraph compare slower_walking
 
 ## Bigger runs
 
-`--memory 16` keeps a run inside 16 GB by running households in blocks, and `--workers 4`
-runs four blocks at once. See [Workers, memory and chunks](workers-memory-chunks.md).
+A larger run uses every core by itself: it divides the households into blocks that fit the free memory.
+`--memory 16` holds it to 16 GB, and `--workers 2` to two blocks at once. See [Workers, memory and chunks](workers-memory-chunks.md).
 
 ## Next
 

@@ -29,5 +29,6 @@ ActivitySim's own tours and vehicles over 4 seeds, the chosen types, grouped by 
 fuel and age band, match what our probabilities expect at every level (the largest gap is
 2.1 standard errors among the cells with variance over 5). In our own runs about 53.5% of
 tours borrow a vehicle at each level, against ActivitySim's 53.8%, and the body and fuel
-shares differ no more than ActivitySim's own seeds differ from each other. ActivitySim's
-extended tour mode choice reads these columns; our MTC tour mode spec doesn't yet.
+shares differ no more than ActivitySim's own seeds differ from each other. It looks at each tour alone: for no car to be in two places at once, the tour mode choice
+[shares them](household-cars.md). ActivitySim's
+extended tour mode choice reads these columns. The MTC project's spec does not, and the SANDAG project's reads the operating cost of the vehicle.
