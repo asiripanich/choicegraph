@@ -4362,6 +4362,7 @@ def lies_under(page, name: str) -> None:
     page.get_by_role("radio", name=name, exact=True).check()
     page.keyboard.press("Escape")
     page.get_by_role("radio").first.wait_for(state="detached")
+    page.locator("button:focus", has_text="Base map").wait_for()  # the keyboard goes back to it
 
 
 def test_the_streets_lie_where_the_zones_are_once_somebody_picks_them(shaped, browser):
@@ -4391,8 +4392,13 @@ def test_the_streets_lie_where_the_zones_are_once_somebody_picks_them(shaped, br
     assert not asked and credit.count() == 0  # nobody is asked for anything before that
     lies_under(page, "OpenStreetMap")
     credit.wait_for()
-    red = once(page, lambda: page.evaluate(REDDER, [before, look()]))  # the pictures come one by one
-    assert red == pytest.approx([zone["x"], zone["y"]], abs=20)  # a step of spot
+    page.evaluate(
+        "document.activeElement.blur()"
+    )  # the ring of the button that has the keyboard is redder than the page was, too
+    there = pytest.approx([zone["x"], zone["y"]], abs=20)  # a step of spot
+    once(
+        page, lambda: page.evaluate(REDDER, [before, look()]), lambda red: red == there
+    )  # the pictures come one by one
     assert set(asked) == {
         f"http://127.0.0.1:{shaped.port}/"
     }  # no more than that, as the rules of OpenStreetMap want it

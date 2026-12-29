@@ -9,7 +9,8 @@ const KINDS = [[NONE, "None"], [QUIET, "Quiet"], [DARK, "Quiet, dark"], [STREETS
 export function GroundPicker({ choice, choose, quiet, globe }) {
   const [open, setOpen] = useState(false), box = useRef(null), { kind } = choice;
   useAway(box, () => setOpen(false));
-  return html`<div class="zm-ground-pick" ref=${box}>
+  const back = (e) => { if (open && e.key === "Escape") box.current.querySelector("button").focus(); };  // what has the keyboard goes away with the menu
+  return html`<div class="zm-ground-pick" ref=${box} onKeyDown=${back}>
     <button type="button" class=${kind === NONE ? "" : "on"} aria-expanded=${open ? "true" : "false"} title="A map under the zones" onClick=${() => setOpen(!open)}>Base map</button>
     ${open ? html`<div class="zm-grounds" role="group" aria-label="Base map">
       <div role="radiogroup" aria-label="What lies under the zones">${KINDS.map(([value, name]) => html`<label key=${value}><input type="radio" name="ground" checked=${kind === value} onChange=${() => choose({ kind: value })} />${name}</label>`)}</div>
