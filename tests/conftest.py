@@ -262,8 +262,11 @@ gc.callbacks.append(_time_full_collections)
 def _cpu_seconds() -> float:
     """CPU time used so far by this process (all threads) and the child processes it waited for, less the
     full garbage collections (their cost is the worker's heap, not the test that happened to set one off)."""
-    t = os.times()
-    return t.user + t.system + t.children_user + t.children_system - _FULL_COLLECTIONS["cpu"]
+    while True:
+        collections = _FULL_COLLECTIONS["cpu"]
+        t = os.times()  # makes a tuple, which can itself set off a collection: that one would only be in one of the two
+        if collections == _FULL_COLLECTIONS["cpu"]:
+            return t.user + t.system + t.children_user + t.children_system - collections
 
 
 def _measure_cpu(item, phase):
